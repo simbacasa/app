@@ -14,9 +14,7 @@ import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
 import { VerifiedMark, PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
-import {
-  RoomTypeBadge, FlintaBadge, AnmeldungBadge, PetsBadge, DepositBadge, GuestsBadge,
-} from "@/components/badges";
+import { PixelLion } from "@/components/brand/pixel-lion";
 
 export const dynamic = "force-dynamic";
 
@@ -36,152 +34,198 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     ? { lat: listing.lat, lng: listing.lng }
     : { lat: approximate(listing.lat), lng: approximate(listing.lng) };
 
+  const rates = quotedRates(listing);
+  const stayRule = listing.minNights && listing.maxNights
+    ? `${listing.minNights} to ${listing.maxNights} nights`
+    : listing.minNights
+      ? `${listing.minNights} nights or more`
+      : listing.maxNights ? `Up to ${listing.maxNights} nights` : "Any length";
+
+  // Conditions as plain facts. Only what the host actually told us.
+  const basics: [string, string][] = [
+    ["Type of place", listing.roomType === "whole_flat"
+      ? "Whole flat"
+      : listing.flatmateCount ? `Shared, with ${listing.flatmateCount} flatmate${listing.flatmateCount === 1 ? "" : "s"}` : "Shared flat"],
+    ["Sleeps", String(listing.maxGuests)],
+    ["Length of stay", stayRule],
+    ["Deposit", listing.depositCents === 0 ? "None" : formatMoney(listing.depositCents, listing.currency)],
+    ["Anmeldung", listing.anmeldung ? "Possible" : "Not offered"],
+    ["Pets", listing.petsAllowed ? "Welcome" : "Not mentioned"],
+    ...(listing.flintaOnly ? [["Who it's for", "FLINTA people only"] as [string, string]] : []),
+  ];
+
+  const price = (
+    <>
+      <p className="text-[1.375rem] font-semibold tabular-nums leading-tight">
+        {formatAllRates(listing, listing.currency)}
+      </p>
+      {rates.length === 1 && rates[0][0] !== "night" && (
+        <p className="mt-0.5 text-xs text-ink-faint">
+          about {formatMoney(listing.pricePerNightCents, listing.currency)} a night
+        </p>
+      )}
+    </>
+  );
+
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:py-10">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
-          This place has been taken. It's kept here for reference.
+          This place has been taken. It&apos;s kept here for reference.
         </p>
       )}
 
       {/* Photos first, one at a time: the details stay a swipe away. */}
-      {photos.length > 0 && (
-        <div className="mb-5">
+      {photos.length > 0 ? (
+        <div className="mb-6 max-w-4xl">
           <PhotoCarousel urls={photos.map((key) => photoUrl(key, 1600))} sharedAt={listing.createdAt} />
+        </div>
+      ) : (
+        <div className="mb-6 max-w-4xl v3-thumb bg-paper grid place-items-center py-8"
+             style={{ backgroundImage: "var(--v3-grain)" }}>
+          <div className="flex flex-col items-center gap-2 text-petrol/55">
+            <PixelLion size={34} />
+            <span className="font-retro text-[1rem] leading-none tracking-[0.08em] uppercase text-ink-muted">
+              No photos yet
+            </span>
+          </div>
         </div>
       )}
 
-      <div className="sm:flex sm:items-start sm:justify-between sm:gap-4">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
         <div className="min-w-0">
           <PostKind kind="offer" />
-          <h1 className="mt-2 text-[1.625rem] sm:text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-balance">{listing.title}</h1>
+          <h1 className="mt-2 text-[1.625rem] sm:text-[2.125rem] leading-tight font-semibold tracking-[-0.02em] text-balance">
+            {listing.title}
+          </h1>
           <p className="mt-1.5 text-sm text-ink-muted">
             {full ? listing.address : areaOf(listing.address, listing.city)}
           </p>
-        </div>
-        <div className="mt-3 sm:mt-7 sm:text-right shrink-0">
-          <p className="text-title font-semibold tabular-nums">
-            {formatAllRates(listing, listing.currency)}
-          </p>
-          {quotedRates(listing).length === 1 && quotedRates(listing)[0][0] !== "night" && (
-            <p className="text-xs text-ink-faint">
-              about {formatMoney(listing.pricePerNightCents, listing.currency)} a night
+          <div className="mt-4 lg:hidden">{price}</div>
+
+          {/* The person behind the home: the same member line as everywhere. */}
+          {full ? (
+            <Link href={`/members/${listing.host.id}`}
+                  className="mt-6 flex items-center gap-3 border-y border-line py-4 group">
+              <Avatar name={listing.host.name} image={listing.host.image} size={48} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm text-ink-muted">Shared by a member</span>
+                <span className="block font-semibold group-hover:underline underline-offset-2">{listing.host.name ?? "A member"}</span>
+              </span>
+              <span className="flex flex-col items-end gap-1">
+                {listing.host.idChecked && <VerifiedMark />}
+                {listing.fairRentPledged && <PledgeMark />}
+              </span>
+            </Link>
+          ) : listing.fairRentPledged ? (
+            <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
+          ) : null}
+
+          {!full && (
+            <div className="mt-6 v3-paper rounded-[4px] border border-line p-4 text-sm text-ink-soft">
+              {viewer ? (
+                <>
+                  The address, description, all the photos and who&apos;s hosting are
+                  for approved members.{" "}
+                  <Link href="/join" className="underline underline-offset-2">Your membership</Link>
+                </>
+              ) : (
+                <>
+                  The address, description, all the photos and who&apos;s hosting are
+                  for members.{" "}
+                  <Link href={`/sign-in?next=/listing/${listing.id}`} className="underline underline-offset-2">
+                    Sign in
+                  </Link>{" "}
+                  to see them.
+                </>
+              )}
+            </div>
+          )}
+
+          {full && listing.description && (
+            <section className="mt-8 max-w-prose">
+              <h2 className="font-retro text-[1.0625rem] leading-none tracking-[0.08em] uppercase text-petrol">
+                In the host&apos;s words
+              </h2>
+              <p className="mt-3 whitespace-pre-wrap leading-relaxed text-ink-soft">
+                {listing.description}
+              </p>
+            </section>
+          )}
+
+          <section className="mt-10">
+            <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">The basics</h2>
+            <dl className="mt-3 grid sm:grid-cols-2 gap-x-8 border-t border-line">
+              {basics.map(([k, v]) => (
+                <div key={k} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-sm">
+                  <dt className="text-ink-muted">{k}</dt>
+                  <dd className="font-medium text-right">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">When it&apos;s free</h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              As the host posted it. Dates marked &ldquo;maybe&rdquo; are worth asking about.
             </p>
-          )}
+            <div className="mt-4">
+              <AvailabilityCalendar blocks={listing.blocks} flexibleDays={listing.flexibleDays} />
+            </div>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">Where it is</h2>
+            {!full && <p className="mt-1 text-sm text-ink-soft">Roughly: the pin is within about 500 m.</p>}
+            <div className="mt-3 h-64">
+              <ListingMapPanel
+                pins={[{
+                  id: listing.id, lat: pin.lat, lng: pin.lng, title: listing.title,
+                  pricePerNightCents: listing.pricePerNightCents, currency: listing.currency,
+                }]}
+              />
+            </div>
+          </section>
         </div>
-      </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        <RoomTypeBadge roomType={listing.roomType} flatmateCount={listing.flatmateCount} />
-        <GuestsBadge maxGuests={listing.maxGuests} />
-        <DepositBadge depositCents={listing.depositCents} currency={listing.currency} />
-        {listing.flintaOnly && <FlintaBadge />}
-        {listing.anmeldung && <AnmeldungBadge />}
-        {listing.petsAllowed && <PetsBadge />}
-      </div>
-
-      {/* The person behind the home: the same member line as everywhere. */}
-      {full ? (
-        <Link href={`/members/${listing.host.id}`}
-              className="mt-6 flex items-center gap-3 border-y border-line py-4 group">
-          <Avatar name={listing.host.name} image={listing.host.image} size={44} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm text-ink-muted">Shared by</span>
-            <span className="block font-semibold group-hover:underline underline-offset-2">{listing.host.name ?? "A member"}</span>
-          </span>
-          <span className="flex flex-col items-end gap-1">
-            {listing.host.idChecked && <VerifiedMark />}
-            {listing.fairRentPledged && <PledgeMark />}
-          </span>
-        </Link>
-      ) : listing.fairRentPledged ? (
-        <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
-      ) : null}
-
-      {!full && (
-        <div className="mt-6 card bg-paper p-4 text-sm text-ink-soft">
-          {viewer ? (
-            <>
-              The address, description, all the photos and who's hosting are
-              for approved members.{" "}
-              <Link href="/join" className="underline underline-offset-2">Your membership</Link>
-            </>
-          ) : (
-            <>
-              The address, description, all the photos and who's hosting are
-              for members.{" "}
-              <Link href={`/sign-in?next=/listing/${listing.id}`} className="underline underline-offset-2">
-                Sign in
-              </Link>{" "}
-              to see them.
-            </>
-          )}
-        </div>
-      )}
-
-      {full && listing.description && (
-        <div className="mt-8 max-w-prose">
-          <p className="whitespace-pre-wrap leading-relaxed text-ink-soft">
-            {listing.description}
-          </p>
-        </div>
-      )}
-
-      <section className="mt-10">
-        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">When it's free</h2>
-        {(listing.minNights || listing.maxNights) && (
-          <p className="mt-1 text-sm text-ink-soft">
-            {listing.minNights && listing.maxNights
-              ? `Stays of ${listing.minNights} to ${listing.maxNights} nights.`
-              : listing.minNights
-                ? `Stays of ${listing.minNights} nights or more.`
-                : `Stays of up to ${listing.maxNights} nights.`}
-          </p>
-        )}
-        <div className="mt-4">
-          <AvailabilityCalendar blocks={listing.blocks} flexibleDays={listing.flexibleDays} />
-        </div>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">Where it is</h2>
-        {!full && <p className="mt-1 text-sm text-ink-soft">Roughly: the pin is within about 500 m.</p>}
-        <div className="mt-3 h-64">
-          <ListingMapPanel
-            pins={[{
-              id: listing.id, lat: pin.lat, lng: pin.lng, title: listing.title,
-              pricePerNightCents: listing.pricePerNightCents, currency: listing.currency,
-            }]}
-          />
-        </div>
-      </section>
-
-      <section className="mt-10 card p-5">
-        {isOwner ? (
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-sm text-ink-soft">This is your listing.</p>
-            <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>
+        {/* Contact, not checkout: members arrange everything between them. */}
+        <aside className="lg:sticky lg:top-6 lg:self-start space-y-4">
+          <div className="card p-5">
+            <div className="hidden lg:block mb-4 pb-4 border-b border-line">{price}</div>
+            {isOwner ? (
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-sm text-ink-soft">This is your listing.</p>
+                <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>
+              </div>
+            ) : (
+              <>
+                <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
+                               member={viewer ? isMember(viewer) : false}
+                               hasContact={viewer ? hasContact(viewer) : false} />
+                <p className="mt-4 text-xs text-ink-muted">
+                  SimbaCasa doesn&apos;t take bookings or payments: you agree
+                  dates, money and keys member to member.
+                </p>
+              </>
+            )}
           </div>
-        ) : (
-          <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
-                         member={viewer ? isMember(viewer) : false}
-                         hasContact={viewer ? hasContact(viewer) : false} />
-        )}
-      </section>
 
-      <p className="mt-4 text-sm text-ink-muted">
-        This home is shared within our verified community. Everyone who posts
-        has had their ID checked by an admin; that tells you who someone is,
-        not how they&apos;ll behave, so meet and agree things the way you
-        normally would.
-      </p>
+          <p className="text-xs leading-relaxed text-ink-muted">
+            Everyone who posts has had their ID checked by an admin. That tells
+            you who someone is, not how they&apos;ll behave, so meet and agree
+            things the way you normally would.
+            {listing.fairRentPledged && " The Fair Rent Pledge is the host's own promise, not a price check by us."}
+          </p>
 
-      {viewer && !isOwner && (
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-          <p className="text-sm text-ink-muted">Does this price seem unfair? Let us know.</p>
-          <ReportButton listingId={listing.id} />
-        </div>
-      )}
+          {viewer && !isOwner && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <p className="text-sm text-ink-muted">Does this price seem unfair?</p>
+              <ReportButton listingId={listing.id} />
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

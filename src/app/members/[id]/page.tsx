@@ -72,6 +72,38 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>
       )}
 
+      {/* What the marks mean, in plain words. They confirm facts we checked,
+          nothing more: never a promise about how someone will behave. */}
+      <section className="mt-8 rounded-[4px] border border-line bg-surface p-4 sm:p-5">
+        <h2 className="font-retro text-[1.0625rem] leading-none tracking-[0.08em] uppercase text-petrol">
+          What we checked
+        </h2>
+        <ul className="mt-3 space-y-2 text-sm text-ink-soft">
+          <li className="flex gap-2.5">
+            <Check on={person.memberStatus === "member"} />
+            <span>
+              <span className="font-medium text-ink">Approved member.</span>{" "}
+              {person.memberStatus === "member"
+                ? "Invited by a member, or already in the Telegram group, and approved by an admin."
+                : "Not approved yet."}
+            </span>
+          </li>
+          <li className="flex gap-2.5">
+            <Check on={person.idCheckStatus === "verified"} />
+            <span>
+              <span className="font-medium text-ink">ID checked.</span>{" "}
+              {person.idCheckStatus === "verified"
+                ? "An admin compared a photo ID with a selfie. The photos were then deleted."
+                : "Not yet. It's needed before posting a home or a search."}
+            </span>
+          </li>
+        </ul>
+        <p className="mt-3 text-xs text-ink-muted">
+          These tell you who someone is, not how they&apos;ll behave. Meet and
+          agree things the way you normally would.
+        </p>
+      </section>
+
       {/* Written reviews from people they've hosted or stayed with. */}
       <section className="mt-10">
         <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">
@@ -103,9 +135,17 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
-      {places.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">Sharing</h2>
+      {/* Same sections for everyone, so hosting doesn't rank above looking.
+          Home searches stay private, so only shared homes are listed. */}
+      <section className="mt-10">
+        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">
+          Homes shared{places.length > 0 && <span className="text-ink-muted font-normal"> · {places.length}</span>}
+        </h2>
+        {places.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-muted">
+            {isSelf ? "You're not sharing a home right now." : "Not sharing a home right now."}
+          </p>
+        ) : (
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {places.map((p) => (
               <li key={p.id}>
@@ -119,8 +159,22 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
     </div>
+  );
+}
+
+function Check({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={`mt-0.5 grid size-[1.125rem] shrink-0 place-items-center rounded-full ${
+      on ? "bg-petrol text-white" : "border border-line-strong text-ink-faint"}`}>
+      {on ? (
+        <svg viewBox="0 0 12 12" width={10} height={10}>
+          <path d="M2.5 6.3l2.3 2.2L9.5 3.8" fill="none" stroke="currentColor" strokeWidth={1.8}
+                strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : <span className="text-[0.625rem] leading-none">–</span>}
+    </span>
   );
 }
