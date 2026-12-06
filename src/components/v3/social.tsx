@@ -174,7 +174,7 @@ export function SocialPhotoLine() {
 export function SocialPhotoStory() {
   return (
     <FullBleed photo="dishes" ratio="aspect-[9/16]" label="Story · full-bleed photo (9:16)">
-      <p className="retro absolute left-[7cqw] bottom-[26cqw] text-[6cqw] leading-none text-gold">SOMEWHERE IN BERLIN</p>
+      <p className="retro absolute left-[7cqw] bottom-[36cqw] text-[6cqw] leading-none text-gold">SOMEWHERE IN BERLIN</p>
       <p className="display absolute inset-x-[7cqw] bottom-[13cqw] text-[8cqw] italic leading-[1.05] text-background">Someone&apos;s kitchen. Soon, maybe yours.</p>
     </FullBleed>
   );
