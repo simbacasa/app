@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { runSearch, parseBbox } from "@/lib/search";
+import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
 import { basicsOnly } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
@@ -10,6 +10,8 @@ import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
 import { PixelLion } from "@/components/brand/pixel-lion";
+import { ProgressiveList } from "@/components/progressive-list";
+import { formatRange } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +59,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const exact = full ? results.exact : results.exact.map(basicsOnly);
   const nearMisses = full ? results.nearMisses : results.nearMisses.map(basicsOnly);
   const nothing = exact.length === 0 && nearMisses.length === 0;
+  // Who's hosting is members-only, like on the listing page.
+  const hosts = full
+    ? await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map())
+    : new Map();
+  const nights = checkOut - checkIn;
 
   return (
     <Shell checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
@@ -66,30 +73,38 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             <EmptyState />
           ) : (
             <>
-              <section>
-                <h2 className="text-title font-semibold tracking-[-0.01em]">
-                  {exact.length === 0
-                    ? "Nothing matches those dates exactly"
-                    : `${exact.length} ${exact.length === 1 ? "place fits" : "places fit"} your dates`}
-                </h2>
-                <div className="mt-3 space-y-4">
-                  {exact.map((l) => (
-                    <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut} />
-                  ))}
-                </div>
+              <section aria-labelledby="fits">
+                <SectionHead id="fits" kicker="Exact matches"
+                  title={exact.length === 0
+                    ? "Nothing fits those dates exactly."
+                    : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
+                  note={exact.length === 0
+                    ? nearMisses.length > 0 ? "But some come close: see below." : null
+                    : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
+                {exact.length > 0 && (
+                  <div className="mt-4">
+                    <ProgressiveList noun="homes">
+                      {exact.map((l) => (
+                        <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                     host={hosts.get(l.id) ?? null} />
+                      ))}
+                    </ProgressiveList>
+                  </div>
+                )}
               </section>
 
               {nearMisses.length > 0 && (
-                <section className="mt-10">
-                  <h2 className="v3-title text-[1.75rem]">Not quite, but close.</h2>
-                  <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
-                    These don&apos;t fit your dates as posted. Hosts here are often
-                    flexible, so it&apos;s worth saying hello.
-                  </p>
-                  <div className="mt-3 space-y-4">
-                    {nearMisses.map((l) => (
-                      <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut} />
-                    ))}
+                <section aria-labelledby="close" className="mt-12 pt-8 border-t border-dashed border-line">
+                  <SectionHead id="close" kicker="Near matches" tone="near"
+                    title="Not quite, but close."
+                    note="These don't fit your dates as posted, and each card says exactly why. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
+                  <div className="mt-4">
+                    <ProgressiveList initial={5} step={5} noun="near matches">
+                      {nearMisses.map((l) => (
+                        <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                      host={hosts.get(l.id) ?? null} />
+                      ))}
+                    </ProgressiveList>
                   </div>
                 </section>
               )}
@@ -122,6 +137,21 @@ function Shell({
       </Suspense>
       <div className="mt-4 sm:mt-6">{children}</div>
     </div>
+  );
+}
+
+function SectionHead({ id, kicker, title, note, tone = "fits" }: {
+  id: string; kicker: string; title: string; note: string | null; tone?: "fits" | "near";
+}) {
+  return (
+    <header>
+      <p className={`font-retro text-[1.0625rem] leading-none tracking-[0.08em] uppercase ${
+        tone === "fits" ? "text-petrol" : "text-flexible"}`}>
+        {kicker}
+      </p>
+      <h2 id={id} className="v3-title mt-1.5 text-[1.625rem] sm:text-[1.875rem]">{title}</h2>
+      {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
+    </header>
   );
 }
 

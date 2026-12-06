@@ -642,7 +642,7 @@ function Product({ homes }: { homes: ShowcaseHome[] }) {
   const today = toDayNumber(new Date().toISOString().slice(0, 10));
   const h = homes[0];
   const sample: ResultListing = {
-    id: h?.id ?? 0, title: h?.title ?? "Bright room with a balcony, Neukölln",
+    id: h?.id ?? 0, title: h?.title ?? "Bright room with a balcony, Neukölln", area: h?.area ?? "Neukölln, Berlin",
     description: null, lat: 52.48, lng: 13.43,
     priceNightCents: null, priceWeekCents: null, priceMonthCents: h?.priceMonthCents ?? 64000,
     pricePerNightCents: h?.pricePerNightCents ?? 2133, currency: h?.currency ?? "EUR",

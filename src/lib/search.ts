@@ -8,13 +8,14 @@
 import { getSql } from "@/db";
 import {
   exactMatchQuery, relaxedQuery, blocksForListingsQuery,
-  flexibleDaysForListingsQuery, coverPhotosQuery, type SearchParams,
+  flexibleDaysForListingsQuery, coverPhotosQuery, hostsForListingsQuery, type SearchParams,
 } from "./search-query";
 import {
   scoreNearMiss, compareNearMiss, countFlexibleNights, NEAR_MISS_LIMIT,
   type Block, type NearMiss, type HostTerms,
 } from "./matching";
 import { todayInBerlin } from "./dates";
+import { areaOf } from "./visibility";
 
 interface ListingRow {
   id: number;
@@ -22,6 +23,7 @@ interface ListingRow {
   title: string;
   description: string | null;
   address: string;
+  city: string;
   lat: number;
   lng: number;
   price_night_cents: number | null;
@@ -46,6 +48,8 @@ interface ListingRow {
 export interface ResultListing {
   id: number;
   title: string;
+  /** Neighbourhood and city, never the street: fine for anyone to see. */
+  area: string;
   description: string | null;
   lat: number;
   lng: number;
@@ -114,6 +118,7 @@ export async function runSearch(raw: SearchParams): Promise<SearchResults> {
   const toResult = (row: ListingRow): ResultListing => ({
     id: row.id,
     title: row.title,
+    area: areaOf(row.address, row.city),
     description: row.description,
     lat: row.lat,
     lng: row.lng,
@@ -195,6 +200,29 @@ async function fetchCoverPhotos(ids: number[]): Promise<Map<number, string>> {
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; r2_key: string }[];
   return new Map(rows.map((r) => [r.listing_id, r.r2_key]));
+}
+
+export interface ResultHost {
+  id: string;
+  name: string | null;
+  image: string | null;
+  idChecked: boolean;
+  pledged: boolean;
+}
+
+/**
+ * Hosts of a page of results, by listing id. Only call this for approved
+ * members: host identity is members-only (see visibility.ts).
+ */
+export async function hostsForListings(ids: number[]): Promise<Map<number, ResultHost>> {
+  if (ids.length === 0) return new Map();
+  const q = hostsForListingsQuery(ids);
+  const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
+    { listing_id: number; host_id: string; name: string | null; image: string | null;
+      id_checked: boolean; pledged: boolean }[];
+  return new Map(rows.map((r) => [r.listing_id, {
+    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, pledged: r.pledged,
+  }]));
 }
 
 export { parseBbox } from "./bbox";

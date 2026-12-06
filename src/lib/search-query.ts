@@ -33,7 +33,7 @@ export interface SearchParams {
 
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
-  l.id, l.host_id, l.title, l.description, l.address, l.lat, l.lng,
+  l.id, l.host_id, l.title, l.description, l.address, l.city, l.lat, l.lng,
   l.price_night_cents, l.price_week_cents, l.price_month_cents,
   l.price_per_night_cents, l.currency,
   l.room_type, l.flatmate_count, l.max_guests,
@@ -184,6 +184,22 @@ export function blocksForListingsQuery(ids: number[]): { sql: string; binds: unk
 export function flexibleDaysForListingsQuery(ids: number[]): { sql: string; binds: unknown[] } {
   return {
     sql: `SELECT listing_id, day FROM flexible_days WHERE listing_id = ANY($1)`,
+    binds: [ids],
+  };
+}
+
+/**
+ * Who shares each listing, for the small host line on result cards. Members
+ * only: the caller decides whether to run it at all. Name, photo and whether
+ * an admin checked their ID — nothing else about them.
+ */
+export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unknown[] } {
+  return {
+    sql: `SELECT l.id AS listing_id, u.id AS host_id, u.name, u.image,
+                 u.id_check_status = 'verified' AS id_checked,
+                 l.fair_rent_pledged_at IS NOT NULL AS pledged
+          FROM listings l JOIN users u ON u.id = l.host_id
+          WHERE l.id = ANY($1)`,
     binds: [ids],
   };
 }
