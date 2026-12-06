@@ -8,7 +8,7 @@ export default function NotFound() {
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
       <PixelLion size={81} reveal className="mx-auto text-gold" />
       <p className="retro mt-6 text-retro text-petrol">ERROR 404 · PAGE NOT FOUND</p>
-      <h1 className="display text-editorial mt-3">Wrong door. <em>It happens.</em></h1>
+      <h1 className="v3-title mt-3 text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)]">Wrong door. It happens.</h1>
       <p className="mt-4 text-body text-ink-muted">
         This page doesn&apos;t exist, or the home it pointed to has been taken down.
       </p>

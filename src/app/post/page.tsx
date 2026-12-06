@@ -10,7 +10,7 @@ export const metadata = { title: "Post · SimbaCasa" };
 export default function PostPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
-      <h1 className="display text-editorial">What would you like <em>to share?</em></h1>
+      <h1 className="v3-title text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)]">What would you like to share?</h1>
       <p className="mt-3 text-ink-muted max-w-md">
         Everyone posts the same way and is verified the same way. You can do both.
       </p>

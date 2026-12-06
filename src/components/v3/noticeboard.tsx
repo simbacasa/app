@@ -115,7 +115,7 @@ function OfferCard({ home }: { home: ShowcaseHome }) {
   );
 }
 
-function EmptyOffers() {
+export function EmptyOffers() {
   return (
     <div className="grid grid-cols-[auto_1fr] items-center gap-4 rounded-md border border-dashed border-line-strong p-4">
       <PixelLion size={52} className="text-petrol" />
@@ -136,8 +136,8 @@ function SearchInvite() {
     <Link href="/requests/new" className="group grid grid-cols-[38%_1fr] items-center gap-4 rounded-md p-1 hover:bg-white/60">
       <span className="v3-print block p-1.5">
         <span className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-petrol text-gold">
-          <PixelLion size={56} />
-          <span className="retro absolute left-2 top-1.5 text-[0.9375rem] text-background/80">YOUR SEARCH</span>
+          <PixelLion size={56} className="mt-3 w-[44%] h-auto" />
+          <span className="retro absolute left-2 top-1 text-[0.875rem] leading-none text-background/80">YOUR SEARCH</span>
         </span>
       </span>
       <span className="min-w-0">

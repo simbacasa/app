@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MembershipPicker } from "@/components/membership-picker";
 import { SunRays } from "@/components/brand/sun-rays";
+import { TapeLabel } from "@/components/v3/kit";
 
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 
@@ -20,8 +21,9 @@ export default function MembershipPage() {
 
       <div className="grid gap-12 lg:grid-cols-[1fr_1.15fr]">
         <div>
-          <h1 className="display text-editorial">A little from everyone. <em>A better place for all.</em></h1>
-          <p className="mt-4 text-body text-ink-muted max-w-md">
+          <TapeLabel>Membership</TapeLabel>
+          <h1 className="v3-title mt-6 text-[clamp(2.25rem,1.5rem+3vw,3.75rem)]">A little from everyone, a better place for all.</h1>
+          <p className="mt-4 text-[1.0625rem] leading-relaxed text-ink-muted max-w-md">
             One community. One membership. Choose what feels right for you.
           </p>
 
@@ -40,15 +42,15 @@ export default function MembershipPage() {
             </div>
             <div className="border-t border-line pt-4">
               <dt className="font-semibold">Hosting for the first time?</dt>
-              <dd className="mt-1 text-ink-muted">The first 100 hosts get three months free. <Link href="/first-pride" className="link text-ink">The First Pride</Link></dd>
+              <dd className="mt-1 text-ink-muted">The first 100 hosts are planned to get three months free. <Link href="/first-pride" className="link text-ink">The First Pride</Link></dd>
             </div>
           </dl>
         </div>
 
         <div className="relative">
-          <div className="card relative overflow-hidden p-6 sm:p-8">
+          <div className="v3-board-card relative overflow-hidden rounded-md p-6 sm:p-8">
             <SunRays className="pointer-events-none absolute -right-[22%] -top-[40%] w-[55%] text-gold/25" />
-            <p className="relative text-title font-semibold">Your yearly contribution</p>
+            <p className="relative display text-[1.75rem] font-[650] leading-tight">Your yearly contribution</p>
             <p className="relative mt-1 text-sm text-ink-muted">From €10. Suggested €25.</p>
             <div className="relative mt-6"><MembershipPicker /></div>
           </div>

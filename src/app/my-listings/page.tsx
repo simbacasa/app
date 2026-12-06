@@ -41,7 +41,7 @@ export default async function MyListingsPage() {
     <div className="mx-auto max-w-3xl px-4 py-8">
       {toReview.length > 0 && (
         <section className="mb-12">
-          <h2 className="display text-section">Reviews to write</h2>
+          <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Reviews to write</h2>
           <div className="mt-4 space-y-3">
             {toReview.map((s) => (
               <article key={s.id} className="card p-4">
@@ -64,7 +64,7 @@ export default async function MyListingsPage() {
       )}
 
       <div className="flex items-center justify-between gap-4">
-        <h1 className="display text-section">Homes you&apos;re sharing</h1>
+        <h1 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Homes you&apos;re sharing</h1>
         <Link href="/new" className="btn btn-primary">Share a home</Link>
       </div>
 
@@ -104,7 +104,7 @@ export default async function MyListingsPage() {
       )}
 
       <div className="mt-12 flex items-center justify-between gap-4">
-        <h2 className="display text-section">Homes you&apos;re looking for</h2>
+        <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Homes you&apos;re looking for</h2>
         <Link href="/requests/new" className="btn btn-primary">Introduce yourself</Link>
       </div>
 

@@ -5,7 +5,7 @@
  */
 export function PostKind({ kind, className = "" }: { kind: "offer" | "search"; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 text-petrol text-[0.6875rem] font-semibold tracking-[0.1em] uppercase ${className}`}>
+    <span className={`v3-kind ${className}`}>
       {kind === "offer" ? (
         // A doorway: someone has a home to share.
         <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden>

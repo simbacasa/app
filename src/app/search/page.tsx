@@ -81,7 +81,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
               {nearMisses.length > 0 && (
                 <section className="mt-10">
-                  <h2 className="display text-[1.75rem] leading-tight">Not quite, <em>but close.</em></h2>
+                  <h2 className="v3-title text-[1.75rem]">Not quite, but close.</h2>
                   <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
                     These don&apos;t fit your dates as posted. Hosts here are often
                     flexible, so it&apos;s worth saying hello.
@@ -129,7 +129,7 @@ function EmptyState() {
   return (
     <div className="card px-6 py-12 text-center">
       <PixelLion size={54} className="mx-auto text-petrol/80" />
-      <p className="display mt-5 text-[1.75rem] leading-tight">Nothing here <em>just yet.</em></p>
+      <p className="v3-title mt-5 text-[1.75rem]">Nothing here just yet.</p>
       <p className="mt-2 text-sm text-ink-muted max-w-sm mx-auto">
         Try widening the dates or raising the budget. Or post a home search:
         it keeps your dates and budget, and shows the homes that match.

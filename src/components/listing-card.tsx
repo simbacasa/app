@@ -137,7 +137,7 @@ function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boo
     <div className={base +
       // Phone: a wide banner. Desktop: a 4:3 print beside the text.
       "aspect-[3/2] w-full border-b " +
-      "sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border"}>
+      "sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border v3-thumb"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photoUrl(listing.coverPhotoKey, 800)} alt=""
            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]" loading="lazy" />

@@ -89,7 +89,7 @@ export function HomeSearchCard({
 /** The person's photo, or their initial under a quiet slice of sun. */
 function Portrait({ name, image }: { name: string; image: string | null }) {
   const cls = "relative overflow-hidden shrink-0 aspect-[3/2] w-full border-b border-line " +
-    "sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border";
+    "sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border v3-thumb";
   if (image) {
     return (
       <div className={cls}>

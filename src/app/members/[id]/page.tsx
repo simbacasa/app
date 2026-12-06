@@ -41,16 +41,21 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
       {/* One profile for everyone: host today, seeker tomorrow, same card. */}
-      <header className="relative overflow-hidden rounded-md bg-petrol-tint px-5 py-7 sm:px-8 sm:py-9">
-        <SunRays className="absolute -right-[18%] -top-[60%] w-[60%] text-petrol/[0.07]" />
-        <div className="relative flex items-center gap-5">
-          <AvatarZoom name={person.name} image={person.image} size={96} />
+      <header className="v3-board relative overflow-hidden rounded-md px-5 py-7 sm:px-8 sm:py-9">
+        <div className="relative flex items-center gap-5 sm:gap-7">
+          {/* A portrait framed by rays: the lion's sun, behind the person. */}
+          <div className="relative shrink-0">
+            <SunRays className="pointer-events-none absolute left-1/2 top-1/2 w-[190%] -translate-x-1/2 -translate-y-1/2 text-gold/60" />
+            <div className="v3-print relative rotate-[-2deg] p-1.5">
+              <AvatarZoom name={person.name} image={person.image} size={96} />
+            </div>
+          </div>
           <div className="min-w-0">
-            <h1 className="display text-[2.25rem] leading-none tracking-tight">{person.name ?? "A member"}</h1>
-            <p className="mt-2 text-sm text-ink-muted">
-              Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+            <p className="retro text-[1.125rem] leading-none text-petrol">
+              MEMBER SINCE {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }).toUpperCase()}
             </p>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <h1 className="v3-title mt-2 text-[clamp(2rem,1.6rem+1.6vw,2.75rem)]">{person.name ?? "A member"}</h1>
+            <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
               {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
               {person.idCheckStatus === "verified" && <VerifiedMark />}
             </div>

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { IdCheckForm } from "@/components/id-check-form";
-import { HappyPopup } from "@/components/brand/happy-popup";
+import { RetroDialog, TapeLabel } from "@/components/v3/kit";
 import { PixelLion } from "@/components/brand/pixel-lion";
 import { VerifiedMark } from "@/components/brand/trust";
 
@@ -27,7 +27,8 @@ export default async function VerifyPage({ searchParams }: {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
-      <h1 className="display text-editorial">Everyone verifies. <em>Everyone belongs.</em></h1>
+      <TapeLabel>Step 2 of 2</TapeLabel>
+      <h1 className="v3-title mt-6 text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)]">Everyone verifies. Everyone belongs.</h1>
       <p className="mt-4 text-body text-ink-muted max-w-prose">
         Knowing who we&apos;re sharing with makes all the difference. Before you
         publish a home or a search, an admin checks your ID. Hosts and seekers,
@@ -53,11 +54,11 @@ export default async function VerifyPage({ searchParams }: {
       <div className="mt-8">
         {verified ? (
           // Good news gets the happy pop-up. Nothing else on this page does.
-          <HappyPopup title="simbacasa · id check" heading={<>You&apos;re in.</>}
-            actions={<Link href={next} className="btn btn-primary">Make yourself at home</Link>}>
-            <p className="display text-[1.25rem] text-ink italic -mt-1 mb-2">Welcome to the pride.</p>
-            Your identity has been verified. You can publish homes and searches now.
-          </HappyPopup>
+          <RetroDialog title="SimbaCasa.exe · ID check" className="mx-auto max-w-md"
+            action={<Link href={next} className="v3-retro-btn retro inline-flex min-h-11 items-center px-5 text-[1.25rem] leading-none text-ink">Make yourself at home</Link>}>
+            <p className="display text-[1.75rem] font-[700] leading-tight">You&apos;re in.</p>
+            <p className="mt-1">Welcome to the pride. Your identity has been verified: you can publish homes and searches now.</p>
+          </RetroDialog>
         ) : user.idCheckStatus === "submitted" ? (
           <div className="card p-6 flex items-start gap-5">
             <PixelLion size={44} reveal className="shrink-0 text-gold" />

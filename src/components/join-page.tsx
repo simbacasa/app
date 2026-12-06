@@ -31,7 +31,7 @@ export function JoinPage({
           </h1>
         </div>
       ) : (
-        <h1 className="display text-editorial">Good to <em>see you.</em></h1>
+        <h1 className="v3-title text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)]">Good to see you.</h1>
       )}
       <p className="mt-4 text-body text-ink-muted">
         SimbaCasa is a community for finding and sharing rooms and flats,

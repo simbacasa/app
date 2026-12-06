@@ -103,7 +103,7 @@ function Matches({ results }: { results: Awaited<ReturnType<typeof runSearch>> }
 
       {nearMisses.length > 0 && (
         <section className="mt-10">
-          <h2 className="display text-[1.75rem] leading-tight">Not quite, <em>but close.</em></h2>
+          <h2 className="v3-title text-[1.75rem]">Not quite, but close.</h2>
           <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
             These don&apos;t fit your request as posted. Hosts here are often
             flexible, so it&apos;s worth saying hello.
