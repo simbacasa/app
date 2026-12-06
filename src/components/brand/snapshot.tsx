@@ -53,3 +53,19 @@ export function SnapshotPhoto({
     </div>
   );
 }
+
+/**
+ * Where a real photo will go. Used only on brand pages when no listing photo
+ * is available (local work without a database). Says so, rather than
+ * pretending with stock imagery.
+ */
+export function PhotoPlaceholder({ label = "Member photo", className = "", date }:
+  { label?: string; className?: string; date?: Date | number }) {
+  return (
+    <div className={`relative overflow-hidden bg-petrol-tint text-petrol ${className}`}>
+      <div className="absolute inset-0 halftone opacity-[0.12]" />
+      <span className="absolute left-3 top-3 text-[0.6875rem] font-semibold tracking-[0.1em] uppercase">{label}</span>
+      {date != null && <DateStamp date={date} className="absolute right-3 bottom-2.5" />}
+    </div>
+  );
+}

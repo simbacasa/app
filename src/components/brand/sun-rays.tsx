@@ -20,7 +20,7 @@ function rayPath(angleDeg: number, inner: number, outer: number, width: number):
   const r = [ux * outer - nx * hw, uy * outer - ny * hw];
   const f = (n: number) => n.toFixed(2);
   // Inner point → outer edge → a round cap → back to the point.
-  return `M${f(tip[0])} ${f(tip[1])}L${f(r[0])} ${f(r[1])}A${f(hw)} ${f(hw)} 0 0 0 ${f(l[0])} ${f(l[1])}Z`;
+  return `M${f(tip[0])} ${f(tip[1])}L${f(r[0])} ${f(r[1])}A${f(hw)} ${f(hw)} 0 0 1 ${f(l[0])} ${f(l[1])}Z`;
 }
 
 export function SunRays({

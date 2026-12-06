@@ -36,15 +36,16 @@ function scallop(cx: number, cy: number, r: number, depth: number, n: number): s
 }
 
 export function Sticker({
-  kind, size = 132, tilt, number = "027", className = "", animate = false,
+  kind, size = 132, tilt, number = "027", className = "", animate = false, delay = 0,
 }: {
   kind: StickerKind; size?: number; tilt?: number; number?: string;
-  className?: string; animate?: boolean;
+  className?: string; animate?: boolean; delay?: number;
 }) {
   const t = tilt ?? DEFAULT_TILT[kind];
   const style: CSSProperties & { "--tilt": string } = {
     width: size, transform: `rotate(${t}deg)`, "--tilt": `${t}deg`,
     filter: "drop-shadow(0 1px 1.5px rgb(16 38 36 / 0.22))",
+    animationDelay: delay ? `${delay}ms` : undefined,
   };
   return (
     <span className={`inline-block shrink-0 ${animate ? "animate-sticker" : ""} ${className}`}
@@ -74,8 +75,8 @@ const ART: Record<StickerKind, (n: string) => React.ReactNode> = {
       </defs>
       <path d={scallop(70, 70, 62, 5, 20)} fill={PETROL} {...OUTLINE} />
       <circle cx={70} cy={70} r={34} fill="none" stroke={GOLD} strokeWidth={0.8} opacity={0.6} />
-      <text fill={OFF} style={{ fontFamily: SANS, fontSize: 8.4, fontWeight: 650, letterSpacing: "0.2em" }}>
-        <textPath href="#sv-ring" startOffset="0">SIMBA-VERIFIED · EVERYONE VERIFIES ·</textPath>
+      <text fill={OFF} style={{ fontFamily: SANS, fontSize: 8.4, fontWeight: 650 }}>
+        <textPath href="#sv-ring" startOffset="0" textLength={272} lengthAdjust="spacing">SIMBA-VERIFIED · EVERYONE VERIFIES ·</textPath>
       </text>
       <image href="/brand/lion-gold.png" x={50} y={48} width={40} height={44} preserveAspectRatio="xMidYMid meet" />
     </svg>
@@ -90,7 +91,7 @@ const ART: Record<StickerKind, (n: string) => React.ReactNode> = {
       <text x={85} y={22} textAnchor="middle" fill={INK}
             style={{ fontFamily: SANS, fontSize: 8, fontWeight: 700, letterSpacing: "0.24em" }}>SIMBACASA</text>
       <text x={85} y={60} textAnchor="middle" fill={INK}
-            style={{ fontFamily: DISPLAY, fontSize: 24, fontStyle: "italic", fontVariationSettings: '"SOFT" 100, "WONK" 1' }}>
+            style={{ fontFamily: DISPLAY, fontSize: 20, fontStyle: "italic", fontVariationSettings: '"SOFT" 100, "WONK" 1' }}>
         The First Pride
       </text>
       <text x={85} y={86} textAnchor="middle" fill={PETROL} style={{ fontFamily: RETRO, fontSize: 19 }}>
