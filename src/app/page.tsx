@@ -37,9 +37,9 @@ function Hero({ homes }: { homes: ShowcaseHome[] }) {
   return (
     <section className="surface-petrol grain on-petrol relative overflow-hidden">
       {/* The sun rising into the frame: the logo's rays, cropped. */}
-      <SunRays className="absolute -right-[38%] -bottom-[48%] w-[115vw] text-gold sm:-right-[14%] sm:-bottom-[78%] sm:w-[min(820px,80vw)] motion-safe:animate-rays" />
+      <SunRays className="absolute -right-[40%] -bottom-[62%] w-[110vw] text-gold sm:-right-[14%] sm:-bottom-[78%] sm:w-[min(820px,80vw)] motion-safe:animate-rays" />
 
-      <div className="relative z-[2] mx-auto max-w-6xl px-4 pt-14 pb-12 sm:pt-24 sm:pb-24 grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:items-center">
+      <div className="relative z-[2] mx-auto max-w-6xl px-4 pt-14 pb-36 sm:pt-24 sm:pb-24 grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:items-center">
         <div className="animate-reveal">
           <h1 className="display text-hero text-background max-w-[12ch]">
             Find your people. <em>Find your place.</em>
@@ -180,7 +180,7 @@ function Origin() {
   return (
     <section className="mx-auto max-w-6xl px-4 pt-24 sm:pt-32">
       <div className="relative overflow-hidden rounded-md bg-gold-tint px-6 py-12 sm:px-12 sm:py-16">
-        <Sticker kind="beginning" size={150} tilt={4} className="absolute right-6 top-6 hidden lg:inline-block" />
+        <div className="absolute right-6 top-6 hidden lg:block"><Sticker kind="beginning" size={150} tilt={4} /></div>
         <div className="relative grid gap-8 md:grid-cols-[auto_1fr] md:items-end">
           <p className="display text-[clamp(4rem,3rem+6vw,8.5rem)] leading-[0.85] tracking-[-0.03em] text-petrol">17,000</p>
           <div className="max-w-md md:pb-3">

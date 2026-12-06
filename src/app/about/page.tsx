@@ -98,7 +98,7 @@ export default function AboutPage() {
 
       <section className="mx-auto max-w-5xl px-4 pt-24 sm:pt-32">
         <div className="relative overflow-hidden rounded-md bg-gold-tint px-6 py-12 sm:px-12">
-          <Sticker kind="fair" size={120} tilt={-6} className="absolute right-6 top-6 hidden sm:inline-block" />
+          <div className="absolute right-6 top-6 hidden sm:block"><Sticker kind="fair" size={120} tilt={-6} /></div>
           <h2 className="display text-editorial max-w-[16ch]">A little from everyone. <em>A better place for all.</em></h2>
           <p className="mt-4 max-w-lg text-body text-ink-muted">
             Browsing is free. Everyone who publishes contributes through one

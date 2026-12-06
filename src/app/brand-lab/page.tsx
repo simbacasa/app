@@ -818,7 +818,7 @@ function Pride() {
           </div>
           <div className="relative w-full max-w-[380px] lg:w-[380px]">
             <FirstPrideCard number={27} name="Jonas Weber" />
-            <Sticker kind="beginning" size={140} className="absolute -bottom-12 -left-10 hidden sm:inline-block" />
+            <div className="absolute -bottom-12 -left-10 hidden sm:block"><Sticker kind="beginning" size={140} /></div>
           </div>
         </div>
       </div>
