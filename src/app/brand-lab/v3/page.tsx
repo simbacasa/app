@@ -15,7 +15,7 @@ import {
 } from "@/components/v3/kit";
 import { Noticeboard, DEMO_POSTS, EmptyOffers, AboutWindow } from "@/components/v3/noticeboard";
 import { PrideTicket, PridePass } from "@/components/v3/pride";
-import { SocialSetV3 } from "@/components/v3/social";
+import { SocialSetV3, SocialVariationsV31 } from "@/components/v3/social";
 
 export const metadata: Metadata = {
   title: "Brand Lab · V3 · SimbaCasa",
@@ -92,11 +92,10 @@ export default function BrandLabV3() {
         <p className="mt-3 text-sm text-ink-muted">Sample content. The offer card mirrors the real ListingCard layout.</p>
       </Section>
 
-      <Section n="05" id="profiles" title="Member profiles" intro="One profile for hosts and seekers. The portrait is framed by the lion's sun, not by a badge.">
+      <Section n="05" id="profiles" title="Member profiles" intro="One profile for hosts and seekers. Quiet on purpose: a print-edged portrait, the date they joined, and checks only when they're true.">
         <div className="v3-board relative max-w-2xl overflow-hidden rounded-md px-5 py-7 sm:px-8 sm:py-9">
           <div className="relative flex items-center gap-5 sm:gap-7">
             <div className="relative shrink-0">
-              <SunRays className="pointer-events-none absolute left-1/2 top-1/2 w-[190%] -translate-x-1/2 -translate-y-1/2 text-gold/60" />
               <div className="v3-print relative rotate-[-2deg] p-1.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={SAMPLES.portraitStreet.src} alt={SAMPLES.portraitStreet.alt} className="size-24 object-cover" />
@@ -171,8 +170,11 @@ export default function BrandLabV3() {
         </div>
       </Section>
 
-      <Section n="09" id="social" title="Social templates" intro="Six related formats, not one layout repeated. Placeholder names and sample photos only.">
+      <Section n="09" id="social" title="Social templates" intro="Six related formats, not one layout repeated, plus V3.1 variations. Placeholder names and sample photos only. Rays appear in two of ten.">
         <SocialSetV3 />
+        <h3 className="mt-14 text-[1.25rem] font-semibold">V3.1: full-bleed photography and minimal off-white</h3>
+        <p className="mt-1 max-w-2xl text-[0.9375rem] text-ink-muted">Quieter companions to the six formats: the photograph carries the post, or the words do. No sun rays.</p>
+        <div className="mt-6"><SocialVariationsV31 /></div>
       </Section>
 
       <Section n="10" id="open" title="Still to decide" intro="Kept apart from styling. None of these is implemented.">
@@ -184,7 +186,6 @@ export default function BrandLabV3() {
             "How fair-price reports are handled.",
             "Final photography of real members, with consent.",
             "A vector master of the lion (only a PNG exists).",
-            "The 17,000 figure in the origin story needs confirming.",
           ].map((t) => <li key={t} className="v3-board-card rounded-sm p-4">{t}</li>)}
         </ul>
       </Section>
@@ -256,7 +257,7 @@ function SampleOfferCard() {
       <div className="block sm:flex sm:gap-5 sm:p-3">
         <div className="v3-thumb relative aspect-[3/2] w-full shrink-0 overflow-hidden border-b border-line sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={SAMPLES.livingArmchair.src} alt={SAMPLES.livingArmchair.alt} className="size-full object-cover" />
+          <img src={SAMPLES.windowLight.src} alt={SAMPLES.windowLight.alt} className="size-full object-cover" />
           <DateStamp date={new Date("2026-11-21T12:00:00Z")} className="absolute right-2.5 bottom-2 sm:text-[1.125rem]" />
         </div>
         <div className="min-w-0 flex-1 p-4 sm:p-0 sm:pt-1 sm:pr-2">

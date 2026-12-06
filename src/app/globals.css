@@ -480,20 +480,30 @@
  * ── V3 · Warm Web: analogue soul, digital community ──────────────────
  * Approved direction (Dec 2026). Classes behind src/components/v3/kit.tsx.
  */
+
+/* V3.1 analogue paper: fine grain, long fibres, soft mottling. Brand surfaces only. */
+:root {
+  --v3-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.36  0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0.07 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");
+  --v3-fibre: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.33  0 0 0 0 0.22  0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+  --v3-mottle: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.008 0.012' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.36  0 0 0 0 0.22  0 0 0 0.055 -0.01'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+  --v3-grain-light: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.97  0 0 0 0 0.9  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+}
+
 @layer components {
   /* Paper: off-white with a faint fibre, for brand canvases only. */
   .v3-canvas {
     background-color: var(--color-background);
     background-image:
       radial-gradient(1200px 600px at 85% -10%, rgb(255 241 220 / 0.7), transparent 60%),
-      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.36  0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0.07 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");
+      var(--v3-grain), var(--v3-fibre), var(--v3-mottle);
   }
   /* Petrol with depth: a soft vignette and grain, as in the mobile reference. */
   .v3-petrol {
     background-color: var(--color-petrol);
     background-image:
       radial-gradient(900px 500px at 20% 0%, rgb(255 255 255 / 0.06), transparent 60%),
-      radial-gradient(800px 600px at 100% 100%, rgb(0 0 0 / 0.16), transparent 60%);
+      radial-gradient(800px 600px at 100% 100%, rgb(0 0 0 / 0.16), transparent 60%),
+      var(--v3-grain-light);
     color: var(--color-background);
   }
 
@@ -519,7 +529,7 @@
     letter-spacing: -0.035em;
   }
   @media (min-width: 1024px) {
-    .v3-hero-title { font-size: clamp(3.5rem, 0.6rem + 4.6vw, 5.5rem); white-space: nowrap; }
+    .v3-hero-title { font-size: clamp(3.875rem, 0.7rem + 5.1vw, 5.85rem); white-space: nowrap; }
   }
   .v3-hero-title .italic { font-variation-settings: "SOFT" 60, "WONK" 1; }
   /* Section headings on brand pages: one voice, Fraunces bold. */
@@ -604,8 +614,9 @@
     background-color: color-mix(in srgb, var(--color-gold-tint) 55%, var(--color-background));
     background-image:
       linear-gradient(rgb(222 216 204 / 0.45) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(222 216 204 / 0.45) 1px, transparent 1px);
-    background-size: 28px 28px;
+      linear-gradient(90deg, rgb(222 216 204 / 0.45) 1px, transparent 1px),
+      var(--v3-grain), var(--v3-mottle);
+    background-size: 28px 28px, 28px 28px, auto, auto;
   }
   /* Functional cards: the photo sits in a quiet white print edge from sm up. */
   @media (min-width: 640px) {
@@ -621,6 +632,19 @@
     background: var(--color-petrol-tint); color: var(--color-petrol-deep);
     font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase;
   }
+  /* The search form, inside the V3 system: card stock, quiet labels, tall fields. */
+  .v3-search {
+    background: #fffdf8;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 22px 36px -28px rgb(16 38 36 / 0.5);
+  }
+  .v3-search .label {
+    font-size: 0.75rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--color-ink-muted); margin-bottom: 0.4375rem;
+  }
+  .v3-search .field { min-height: 3rem; border-radius: 6px; background: var(--color-background); font-size: 1rem; }
+  .v3-search .field:focus { background: #fff; }
   .v3-board-card {
     background: color-mix(in srgb, var(--color-gold-tint) 35%, #fffdf8);
     border: 1px solid var(--color-line);

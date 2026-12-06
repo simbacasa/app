@@ -9,7 +9,6 @@ import { AvatarZoom } from "@/components/avatar-zoom";
 import { Avatar } from "@/components/avatar";
 import { reviewsAbout } from "@/lib/stays";
 import { VerifiedMark } from "@/components/brand/trust";
-import { SunRays } from "@/components/brand/sun-rays";
 import { PostKind } from "@/components/post-kind";
 
 export const dynamic = "force-dynamic";
@@ -45,9 +44,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <div className="relative flex items-center gap-5 sm:gap-7">
           {/* A portrait framed by rays: the lion's sun, behind the person. */}
           <div className="relative shrink-0">
-            <SunRays className="pointer-events-none absolute left-1/2 top-1/2 w-[190%] -translate-x-1/2 -translate-y-1/2 text-gold/60" />
             <div className="v3-print relative rotate-[-2deg] p-1.5">
-              <AvatarZoom name={person.name} image={person.image} size={96} />
+              <AvatarZoom name={person.name} image={person.image} size={88} />
             </div>
           </div>
           <div className="min-w-0">

@@ -180,7 +180,7 @@ function DemoCard({ post }: { post: DemoPost }) {
 /** Sample posts for the Brand Lab demo. */
 export const DEMO_POSTS: { offers: DemoPost[]; searches: DemoPost[] } = {
   offers: [
-    { kind: "offer", src: SAMPLES.livingPlants.src, alt: SAMPLES.livingPlants.alt, title: "Room in Neukölln", sub: "in a lovely 3-person WG", meta: ["1 room", "3 people"], date: new Date("2026-11-21T12:00:00Z") },
+    { kind: "offer", src: SAMPLES.windowLight.src, alt: SAMPLES.windowLight.alt, title: "Room in Neukölln", sub: "in a lovely 3-person WG", meta: ["1 room", "3 people"], date: new Date("2026-11-21T12:00:00Z") },
   ],
   searches: [
     { kind: "search", src: SAMPLES.portraitStreet.src, alt: SAMPLES.portraitStreet.alt, title: "Looking for a room", sub: "from March onwards", meta: ["1 person", "from Mar 1"], date: new Date("2026-11-21T12:00:00Z") },

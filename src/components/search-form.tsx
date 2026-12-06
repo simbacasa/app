@@ -7,6 +7,7 @@ import { hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
+import { Arrow } from "@/components/v3/kit";
 
 /**
  * The seeker's own dates, exactly. No flexibility controls here on purpose:
@@ -57,7 +58,7 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} suppressHydrationWarning className="card p-4 sm:p-5">
+    <form onSubmit={submit} suppressHydrationWarning className="v3-search p-4 sm:p-6">
       <div className="mb-3">
         <label className="label" htmlFor="place">Where</label>
         <PlaceInput id="place" place={place} onChange={setPlace} placeholder="Any city — leave empty for everywhere" />
@@ -80,18 +81,18 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
-      <div className="mt-2 min-h-5 text-xs">
+      <div className="mt-2 min-h-6 text-xs" aria-live="polite">
         {invalid ? (
           <span className="text-flinta">Check-out needs to be after check-in.</span>
         ) : nights > 0 ? (
-          <span className="text-ink-faint">
-            {nights} {nights === 1 ? "night" : "nights"}
+          <span className="retro inline-block rounded-sm bg-petrol-tint px-1.5 text-[1rem] leading-6 text-petrol-deep">
+            {nights} {nights === 1 ? "NIGHT" : "NIGHTS"}
           </span>
         ) : null}
       </div>
 
       {showFilters ? (
-        <div className="mt-3 pt-4 border-t border-line grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="maxPrice">
               Max price per night{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
@@ -130,14 +131,15 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setShowFilters(true)}
-                className="btn btn-secondary w-full mt-1">
-          More filters
+        <button type="button" onClick={() => setShowFilters(true)} aria-expanded={false}
+                className="mt-1 inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-petrol underline-offset-4 hover:underline">
+          <span aria-hidden className="grid size-5 place-items-center rounded-full border-[1.5px] border-current text-[0.875rem] leading-none">+</span>
+          More filters: price, type of place, FLINTA, pets
         </button>
       )}
 
-      <button type="submit" className="btn btn-primary w-full mt-4" disabled={invalid}>
-        Search
+      <button type="submit" className="v3-action v3-action-petrol mt-5 !flex w-full !min-h-14 !text-[1.125rem] disabled:opacity-50" disabled={invalid}>
+        Search homes <Arrow className="v3-action-arrow !size-6" />
       </button>
     </form>
   );

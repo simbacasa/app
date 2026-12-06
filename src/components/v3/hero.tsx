@@ -22,7 +22,7 @@ export function HomeHero() {
       <div aria-hidden className="v3-petrol absolute inset-0 -z-10 lg:hidden" />
       <div aria-hidden className="v3-canvas absolute inset-0 -z-10 hidden lg:block" />
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-8 pb-12 sm:px-6 sm:pt-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-8 lg:pt-14 lg:pb-14">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-8 pb-12 sm:px-6 sm:pt-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8 lg:pt-14 lg:pb-14">
         <div className="relative z-[2] lg:pt-6">
           <p className="retro hidden text-[1.25rem] tracking-[0.08em] text-ink lg:block">
             BERLIN <span className="mx-2">/</span> ROOMS <span className="mx-2">/</span> FLATSHARES <span className="mx-2">/</span> SUBLETS
@@ -47,7 +47,7 @@ export function HomeHero() {
           {/* Desktop actions and trust row. */}
           <div className="mt-9 hidden max-w-[38rem] grid-cols-2 gap-5 lg:grid">
             <Link href="/#find" className="v3-action v3-action-petrol">Find a home <Arrow className="v3-action-arrow" /></Link>
-            <Link href="/new" className="v3-action v3-action-outline">Share a home <Arrow className="v3-action-arrow" /></Link>
+            <Link href="/new" className="v3-action v3-action-gold">Share a home <Arrow className="v3-action-arrow" /></Link>
           </div>
           <TrustRow className="mt-10 hidden text-ink lg:flex" />
         </div>
@@ -73,7 +73,7 @@ function MobileCollage() {
     <div className="relative mx-auto aspect-[1/0.86] w-full max-w-[560px] lg:hidden">
       <SunRays className="pointer-events-none absolute -right-[4%] -top-[10%] w-[40%] text-gold"
                only={(i) => i <= 3 || i >= 18} />
-      <Print src={SAMPLES.livingPlants.src} alt={SAMPLES.livingPlants.alt}
+      <Print src={SAMPLES.coffee.src} alt={SAMPLES.coffee.alt}
              date={SAMPLE_DATE} dateLabel="Sample photo" tilt={4}
              className="absolute right-[1%] top-[6%] z-[1] w-[52%]" aspect="aspect-[4/3.3]" />
       <Print src={SAMPLES.dinner.src} alt={SAMPLES.dinner.alt} date={SAMPLE_DATE} dateLabel="Sample photo"
@@ -92,7 +92,7 @@ function DesktopCollage() {
              tilt={-3} tape="top-left" eager className="absolute left-[2%] top-0 z-[2] w-[76%]" aspect="aspect-[4/3]" />
       <Print src={SAMPLES.shelf.src} alt={SAMPLES.shelf.alt} tilt={-5}
              className="absolute bottom-[10%] left-[8%] z-[1] w-[22%]" aspect="aspect-[3/4]" edge="p-[5%]" />
-      <Print src={SAMPLES.livingPlants.src} alt={SAMPLES.livingPlants.alt} date={SAMPLE_DATE} dateLabel="Sample photo"
+      <Print src={SAMPLES.coffee.src} alt={SAMPLES.coffee.alt} date={SAMPLE_DATE} dateLabel="Sample photo"
              tilt={-2} className="absolute bottom-0 left-[22%] z-[3] w-[54%]" aspect="aspect-[4/2.7]" />
       <GoldSeal size={150} className="absolute right-[3%] -top-[2%] z-[4]" tilt={-12} />
       <PaperNote className="absolute bottom-[14%] right-[4%] z-[4]" tilt={-7}>Berlin <span aria-hidden>♡</span></PaperNote>

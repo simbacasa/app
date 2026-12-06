@@ -44,9 +44,9 @@ export default function AboutPage() {
           </div>
           <div className="relative mx-auto aspect-[1/0.8] w-full max-w-[560px]">
             <SunRays className="pointer-events-none absolute -right-[6%] -top-[12%] w-[34%] text-gold" only={(i) => i >= 1 && i <= 5} />
-            <Print src={SAMPLES.pizza.src} alt={SAMPLES.pizza.alt} tilt={-4} tape="top-left"
+            <Print src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} tilt={-4} tape="top-left"
                    className="absolute left-0 top-[6%] w-[62%]" aspect="aspect-[4/3]" />
-            <Print src={SAMPLES.portraitStreet.src} alt={SAMPLES.portraitStreet.alt} tilt={3.5}
+            <Print src={SAMPLES.portraitFridge.src} alt={SAMPLES.portraitFridge.alt} tilt={3.5}
                    className="absolute right-0 bottom-[4%] z-[2] w-[48%]" aspect="aspect-[4/5]" />
             <p className="absolute -bottom-3 left-0 text-[0.75rem] text-background/70">Sample photos, not members</p>
           </div>
@@ -57,43 +57,37 @@ export default function AboutPage() {
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 sm:pt-24">
         <div className="v3-board relative rounded-md px-5 pt-12 pb-10 sm:px-10 lg:px-14">
           <TapeLabel className="absolute -top-4 left-6 sm:left-10">How it started</TapeLabel>
-          <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-start">
-            <p className="display text-[clamp(1.5rem,1.15rem+1.3vw,2.375rem)] leading-snug font-[420] text-ink">
-              It started as a Telegram group in Berlin. People posted rooms,
-              people posted what they needed, and other people helped. It grew
-              to about 17,000 members: a city&apos;s worth of spare rooms, summer
-              sublets and &ldquo;my friend is leaving in March&rdquo;.
-            </p>
-            <div className="space-y-5 text-[1rem] leading-relaxed text-ink-muted">
-              <p>
-                Group chats are wonderful and chaotic. Good offers scroll away in
-                an hour, nobody knows who&apos;s real, and prices creep up because
-                someone, somewhere, will pay.
-              </p>
-              <p>
-                SimbaCasa keeps what worked, people helping people, and adds a
-                little structure: approved members, verified identities, a
-                fair-price pledge, and search that shows you what nearly fits as
-                well as what fits exactly.
-              </p>
-            </div>
-          </div>
+          <p className="display max-w-[30ch] text-[clamp(1.625rem,1.2rem+1.5vw,2.5rem)] font-[430] leading-snug text-ink">
+            It started the way most good things in Berlin start: someone needed
+            a room, and someone else knew someone.
+          </p>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {[
+              ["THEN", "A Telegram group. People posted rooms, people posted what they needed, and other people helped. It grew to about 17,000 of us: spare rooms, summer sublets, “my friend is leaving in March”."],
+              ["THE CATCH", "Group chats are wonderful and chaotic. Good offers scrolled away in an hour, nobody knew who was real, and prices crept up because someone, somewhere, would pay."],
+              ["NOW", "We kept the part that worked, people helping people, and added a little structure: approved members, checked IDs, a fair-price pledge, and a search that shows what nearly fits too."],
+            ].map(([k, t]) => (
+              <li key={k}>
+                <p className="retro text-[1.375rem] leading-none text-petrol">{k}</p>
+                <p className="mt-2 text-[1rem] leading-relaxed text-ink-muted">{t}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
       {/* The name. */}
       <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
         <div className="grid items-center gap-10 md:grid-cols-[auto_1fr]">
-          <div className="v3-petrol relative grid size-60 place-items-center overflow-hidden rounded-md sm:size-72">
-            <SunRays className="pointer-events-none absolute left-1/2 top-1/2 w-[150%] -translate-x-1/2 -translate-y-1/2 text-gold/15" />
-            <LionMark size={160} className="relative text-gold" label="The SimbaCasa lion" />
+          <div className="v3-petrol grid size-64 place-items-center rounded-md sm:size-80">
+            <LionMark size={140} className="text-gold" label="The SimbaCasa lion" />
           </div>
           <div>
             <h2 className="v3-title text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Simba means lion. Casa means home.</h2>
             <p className="mt-4 max-w-md text-[1.0625rem] leading-relaxed text-ink-muted">
-              The lion looks after the home. Its mane is made of sun rays:
-              protection and warmth in one shape. Not a mascot, not a cartoon.
-              A guardian, and a neighbour.
+              Our lion looks after the home. Its mane is made of sun rays, so
+              it&apos;s protection and warmth in one shape. It isn&apos;t a mascot or a
+              cartoon: more like a neighbour who keeps an eye out.
             </p>
           </div>
         </div>

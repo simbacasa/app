@@ -8,7 +8,7 @@ import { SunRays } from "@/components/brand/sun-rays";
 import { SnapshotPhoto } from "@/components/brand/snapshot";
 import { HomeHero } from "@/components/v3/hero";
 import { Noticeboard, AboutWindow } from "@/components/v3/noticeboard";
-import { SAMPLES, Icon, TapeLabel } from "@/components/v3/kit";
+import { Print, SAMPLES, Icon, TapeLabel, Arrow } from "@/components/v3/kit";
 import { PrideTicket } from "@/components/v3/pride";
 
 export const dynamic = "force-dynamic";
@@ -45,16 +45,15 @@ function Board({ homes }: { homes: ShowcaseHome[] }) {
     <section aria-label="Community noticeboard" className="relative">
       <div aria-hidden className="v3-petrol absolute inset-x-0 top-0 h-10 lg:hidden" />
       <div aria-hidden className="v3-canvas absolute inset-0 -z-10 hidden lg:block" />
-      <div className="relative mx-auto max-w-7xl sm:px-6 lg:grid lg:grid-cols-[1fr_15rem] lg:gap-6 lg:pb-6">
+      <div className="relative mx-auto max-w-7xl sm:px-6 lg:grid lg:grid-cols-[1fr_15rem] lg:items-start lg:gap-6 lg:pb-6">
         <Noticeboard homes={homes} />
         <aside className="relative hidden lg:block" aria-label="About SimbaCasa">
           <SunRays className="pointer-events-none absolute -right-2 -top-6 w-28 text-gold" only={(i) => i >= 1 && i <= 4} />
           <AboutWindow className="relative mt-10" />
-          {/* The skyline: the TV tower sample, printed in one ink. */}
-          <div className="relative mt-6 aspect-[3/4] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_30%)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={SAMPLES.tvTower.src} alt="" className="absolute inset-0 size-full object-cover text-transparent mix-blend-multiply grayscale contrast-[1.6] brightness-[1.05] opacity-80" />
-          </div>
+          {/* A neighbour's window, pinned beside the board. */}
+          <Print src={SAMPLES.hinterhof.src} alt={SAMPLES.hinterhof.alt} tilt={2.5} tape="top"
+                 className="relative mt-7 mx-1" aspect="aspect-[4/3]" />
+          <p className="mt-3 text-right text-[0.75rem] text-ink-muted">Sample photo</p>
         </aside>
       </div>
     </section>
@@ -137,7 +136,7 @@ function Recent({ homes }: { homes: ShowcaseHome[] }) {
   );
 }
 
-/** Where it came from. The 17,000 figure is from the brief and needs checking before launch. */
+/** Where it came from: about 17,000 people in the Telegram group (confirmed by Boris, Dec 2026). */
 function Origin() {
   return (
     <section className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
@@ -200,10 +199,10 @@ function PrideBand() {
             <p className="retro text-[1.25rem] text-gold">THE FIRST PRIDE · 001—100</p>
             <h2 className="v3-title mt-3 max-w-[14ch] text-background">100 hosts. One new beginning.</h2>
             <p className="mt-4 max-w-md text-background/85">
-              The first hundred hosts get three months free. Help shape a
-              community before it has a shape.
+              Our community is moving to its own platform. The first hundred
+              hosts here are planned to get three months free.
             </p>
-            <Link href="/first-pride" className="btn btn-gold mt-7">Become one of the first</Link>
+            <Link href="/first-pride" className="v3-action v3-action-gold mt-7 !min-h-12 !text-[1.0625rem]">Become one of the first <Arrow className="v3-action-arrow !size-5" /></Link>
           </div>
           <div className="md:order-1">
             <PrideTicket notchBg="var(--color-petrol)" className="mx-auto -rotate-[3deg]" />

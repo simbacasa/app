@@ -30,8 +30,9 @@ export default function FirstPridePage() {
               100 hosts.<br /><span className="italic text-gold">One new beginning.</span>
             </h1>
             <p className="mt-6 max-w-[36ch] text-[1.0625rem] leading-relaxed text-background/85">
-              The first hundred people to share a home on SimbaCasa are planned
-              to get three months of membership free, and a place in the story.
+              SimbaCasa is a community of about 17,000 people, now moving to its
+              own platform. The first hundred hosts to share a home here are
+              planned to get three months of membership free.
             </p>
             <div className="mt-8 grid max-w-lg gap-3 sm:grid-cols-2">
               <Link href="/new" className="v3-action v3-action-gold">Share your home <Arrow className="v3-action-arrow" /></Link>
@@ -47,16 +48,18 @@ export default function FirstPridePage() {
       {/* Why: a story, a print, a note. */}
       <section className="mx-auto grid max-w-6xl gap-12 px-4 pt-20 sm:px-6 sm:pt-28 lg:grid-cols-2 lg:items-center">
         <div>
-          <h2 className="v3-title text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Every home has a beginning.</h2>
+          <h2 className="v3-title text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">An old community, a new chapter.</h2>
           <p className="mt-4 max-w-md text-[1.0625rem] leading-relaxed text-ink-muted">
-            This isn&apos;t a discount. It&apos;s an invitation: to be one of the
-            people who opened their door first, and to help shape what this
-            community becomes while it&apos;s still small enough to shape.
+            We&apos;re not starting from scratch. For years, people in our
+            Telegram group have been finding rooms, sublets and flatmates through
+            each other. What&apos;s new is this platform. The First Pride
+            celebrates the first hundred hosts who open their door on it, and
+            who help shape how it works while it&apos;s still early.
           </p>
         </div>
         <div className="relative mx-auto w-full max-w-[460px]">
-          <Print src={SAMPLES.keys.src} alt={SAMPLES.keys.alt} tilt={2.5} tape="top" className="w-full" />
-          <PaperNote className="absolute -bottom-6 -left-4 sm:-left-10" tilt={-5}>Door number one.</PaperNote>
+          <Print src={SAMPLES.familyTable.src} alt={SAMPLES.familyTable.alt} tilt={2.5} tape="top" className="w-full" />
+          <PaperNote className="absolute -bottom-6 -left-4 sm:-left-10" tilt={-5}>Room for one more.</PaperNote>
           <p className="mt-10 text-right text-[0.75rem] text-ink-muted">Sample photo, not a member.</p>
         </div>
       </section>

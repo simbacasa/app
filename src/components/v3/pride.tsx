@@ -91,7 +91,7 @@ export function PridePass({ number = 27, name = "[Name]", since = "[Month Year]"
           </dl>
         </div>
         <div className="mt-auto flex items-end justify-between gap-3 pt-[4cqw]">
-          <p className="text-[max(0.5rem,3.1cqw)] leading-snug">Three months on us.<br />Here from the beginning.</p>
+          <p className="text-[max(0.5rem,3.1cqw)] leading-snug">Three months on us.<br />One of the first 100 on the new platform.</p>
           <span className="retro text-[max(0.75rem,4.4cqw)] text-petrol/70">SAMPLE</span>
         </div>
       </div>
