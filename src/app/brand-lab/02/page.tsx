@@ -102,7 +102,7 @@ function Cover() {
       <div className="relative mx-auto max-w-6xl px-4 pt-12 pb-14 sm:pt-16 sm:pb-20">
         <div className="flex items-center justify-between gap-4">
           <p className="retro text-[1.125rem] leading-none text-petrol">BRAND LAB · ITERATION 02</p>
-          <Link href="/brand-lab" className="link text-sm text-ink-muted">Iteration 01</Link>
+          <span className="flex gap-4"><Link href="/brand-lab" className="link text-sm text-ink-muted">Iteration 01</Link><Link href="/brand-lab/v3" className="link text-sm text-ink-muted">V3, approved</Link></span>
         </div>
         <h1 className="mt-10">
           <span className="campaign block text-[clamp(3rem,11vw,8.5rem)] uppercase text-ink">Less boutique.</span>
