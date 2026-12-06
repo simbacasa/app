@@ -68,6 +68,8 @@ export interface ResultListing {
   coverPhotoKey: string | null;
   /** Nights of the requested stay the host marked "maybe". Exact matches only. */
   flexibleNights: number;
+  /** When it was posted (ms since epoch): the date stamp on its photo. */
+  createdAt: number;
 }
 
 export interface SearchResults {
@@ -132,6 +134,8 @@ export async function runSearch(raw: SearchParams): Promise<SearchResults> {
     blocks: blocksByListing.get(row.id) ?? [],
     coverPhotoKey: photoByListing.get(row.id) ?? null,
     flexibleNights: countFlexibleNights(flexByListing.get(row.id) ?? [], stay),
+    // int8 arrives from the driver as a string.
+    createdAt: Number(row.created_at),
   });
 
   const exact = exactRows.map(toResult);

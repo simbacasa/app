@@ -5,6 +5,8 @@ import { explainShortfall } from "@/lib/matching";
 import { formatRange } from "@/lib/dates";
 import { quoteForStay, formatMoney } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
+import { DateStamp } from "./brand/snapshot";
+import { PostKind } from "./post-kind";
 import {
   RoomTypeBadge, FlintaBadge, AnmeldungBadge, PetsBadge, DepositBadge, GuestsBadge,
   FlexibleNightsBadge, PriceTag,
@@ -27,20 +29,21 @@ export function ListingCard({ listing, checkIn, checkOut }: Props) {
   const quote = quoteForStay(listing, nights);
 
   return (
-    <article className="card overflow-hidden hover:border-line-strong transition-colors">
+    <article className="card overflow-hidden hover:border-ink-muted transition-colors group">
       <Link href={`/listing/${listing.id}`}
-            className="block sm:flex sm:gap-4 sm:p-3 active:bg-paper/60">
+            className="block sm:flex sm:gap-5 sm:p-3 active:bg-paper/60">
         <Cover listing={listing} />
 
-        <div className="min-w-0 flex-1 p-4 sm:p-0">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="font-medium leading-snug sm:truncate">{listing.title}</h3>
-            <span className="shrink-0 whitespace-nowrap">
+        <div className="min-w-0 flex-1 p-4 sm:p-0 sm:pt-1 sm:pr-2">
+          <PostKind kind="offer" />
+          <div className="mt-1.5 flex items-start justify-between gap-3">
+            <h3 className="text-title font-semibold tracking-[-0.01em] sm:truncate">{listing.title}</h3>
+            <span className="shrink-0 whitespace-nowrap text-title">
               <PriceTag prices={listing} currency={listing.currency} nights={nights} />
             </span>
           </div>
 
-          <p className="mt-1 text-sm text-accent-ink">
+          <p className="mt-1 text-sm text-petrol font-medium">
             Available {formatRange(checkIn, checkOut)} · {nights} {nights === 1 ? "night" : "nights"}
           </p>
           {quote && (
@@ -76,15 +79,16 @@ export function NearMissCard({ listing, checkIn, checkOut }:
   const nights = checkOut - checkIn;
 
   return (
-    <article className="card overflow-hidden border-dashed hover:border-line-strong transition-colors">
+    <article className="card overflow-hidden border-dashed hover:border-ink-muted transition-colors">
       <Link href={`/listing/${listing.id}`}
-            className="block sm:flex sm:gap-4 sm:p-3 active:bg-paper/60">
+            className="block sm:flex sm:gap-5 sm:p-3 active:bg-paper/60">
         <Cover listing={listing} muted />
 
-        <div className="min-w-0 flex-1 p-4 sm:p-0">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="font-medium leading-snug sm:truncate text-ink-soft">{listing.title}</h3>
-            <span className="shrink-0 whitespace-nowrap">
+        <div className="min-w-0 flex-1 p-4 sm:p-0 sm:pt-1 sm:pr-2">
+          <PostKind kind="offer" />
+          <div className="mt-1.5 flex items-start justify-between gap-3">
+            <h3 className="text-title font-semibold tracking-[-0.01em] sm:truncate text-ink-muted">{listing.title}</h3>
+            <span className="shrink-0 whitespace-nowrap text-title">
               <PriceTag prices={listing} currency={listing.currency} nights={nights} />
             </span>
           </div>
@@ -115,28 +119,30 @@ export function NearMissCard({ listing, checkIn, checkOut }:
 }
 
 function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boolean }) {
-  const base = "bg-paper border-line overflow-hidden shrink-0 " + (muted ? "opacity-75 " : "");
+  const base = "relative bg-paper border-line overflow-hidden shrink-0 " + (muted ? "opacity-80 " : "");
 
   // A full-bleed banner of nothing wastes most of a phone screen, so listings
-  // without a photo get a short strip instead of the 3:2 image area.
+  // without a photo get a short strip instead of the image area.
   if (!listing.coverPhotoKey) {
     return (
       <div className={base +
-        "h-12 w-full border-b grid place-items-center text-ink-faint text-xs " +
-        "sm:h-auto sm:aspect-square sm:size-28 sm:w-28 sm:rounded-lg sm:border"}>
-        No photo
+        "h-12 w-full border-b grid place-items-center text-ink-muted text-xs " +
+        "sm:h-auto sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border"}>
+        No photo yet
       </div>
     );
   }
 
   return (
     <div className={base +
-      // Phone: a wide banner. Desktop: a small square beside the text.
+      // Phone: a wide banner. Desktop: a 4:3 print beside the text.
       "aspect-[3/2] w-full border-b " +
-      "sm:aspect-square sm:size-28 sm:w-28 sm:rounded-lg sm:border"}>
+      "sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photoUrl(listing.coverPhotoKey, 800)} alt=""
-           className="size-full object-cover" loading="lazy" />
+           className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]" loading="lazy" />
+      {/* When it was shared, as a film imprint. Not when the photo was taken. */}
+      <DateStamp date={listing.createdAt} className="absolute right-2.5 bottom-2 sm:text-[1.125rem]" />
     </div>
   );
 }
@@ -153,7 +159,7 @@ function HostAvailability({ listing }: { listing: ResultListing }) {
       : "";
 
   return (
-    <p className="mt-1.5 text-xs text-ink-faint">
+    <p className="mt-2 text-xs text-ink-muted">
       Host free {shown.map((b) => formatRange(b.startDay, b.endDay)).join(", ")}
       {rest > 0 && ` +${rest} more`}
       {stay}
