@@ -25,10 +25,12 @@ export interface HomeSearchCardProps {
   areas?: string[];
   needs?: string[];
   aside?: React.ReactNode;
+  /** Actions under the card (the author's own controls). */
+  footer?: React.ReactNode;
 }
 
 export function HomeSearchCard({
-  href, member, city, checkIn, checkOut, guests, roomLabel, budget, note, areas = [], needs = [], aside,
+  href, member, city, checkIn, checkOut, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer,
 }: HomeSearchCardProps) {
   const nights = checkOut - checkIn;
   const name = member.name ?? "A member";
@@ -79,6 +81,7 @@ export function HomeSearchCard({
       ) : (
         <div className="block sm:flex sm:gap-5 sm:p-3">{body}</div>
       )}
+      {footer && <div className="border-t border-line px-4 py-3 sm:px-3">{footer}</div>}
     </article>
   );
 }

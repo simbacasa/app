@@ -9,6 +9,7 @@ import { SearchSummary } from "@/components/search-summary";
 import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
+import { PixelLion } from "@/components/brand/pixel-lion";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           ) : (
             <>
               <section>
-                <h2 className="text-sm font-medium text-ink-soft">
+                <h2 className="text-title font-semibold tracking-[-0.01em]">
                   {exact.length === 0
                     ? "Nothing matches those dates exactly"
                     : `${exact.length} ${exact.length === 1 ? "place fits" : "places fit"} your dates`}
@@ -80,10 +81,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
               {nearMisses.length > 0 && (
                 <section className="mt-10">
-                  <h2 className="text-sm font-medium text-ink-soft">Not quite, but close</h2>
-                  <p className="mt-1 text-sm text-ink-faint max-w-prose">
-                    These don't fit your dates as posted. Hosts here are often
-                    flexible — it's worth asking.
+                  <h2 className="display text-[1.75rem] leading-tight">Not quite, <em>but close.</em></h2>
+                  <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
+                    These don&apos;t fit your dates as posted. Hosts here are often
+                    flexible, so it&apos;s worth saying hello.
                   </p>
                   <div className="mt-3 space-y-4">
                     {nearMisses.map((l) => (
@@ -126,14 +127,15 @@ function Shell({
 
 function EmptyState() {
   return (
-    <div className="card p-8 text-center">
-      <p className="font-medium">Nothing here for those dates.</p>
-      <p className="mt-1.5 text-sm text-ink-soft max-w-sm mx-auto">
-        Try widening the dates or raising the budget — or post what you're
-        looking for and check back as new places come in.
+    <div className="card px-6 py-12 text-center">
+      <PixelLion size={54} className="mx-auto text-petrol/80" />
+      <p className="display mt-5 text-[1.75rem] leading-tight">Nothing here <em>just yet.</em></p>
+      <p className="mt-2 text-sm text-ink-muted max-w-sm mx-auto">
+        Try widening the dates or raising the budget. Or introduce yourself,
+        say what you need, and let hosts find you as new homes come in.
       </p>
-      <div className="mt-5 btn-row max-w-sm mx-auto">
-        <Link href="/requests/new" className="btn btn-primary">Post what you need</Link>
+      <div className="mt-6 btn-row max-w-sm mx-auto">
+        <Link href="/requests/new" className="btn btn-primary">Introduce yourself</Link>
         <Link href="/" className="btn btn-secondary">Start over</Link>
       </div>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { DateStamp } from "./brand/snapshot";
 
 /**
  * A listing's photos one at a time, swiped sideways on a phone or with the
@@ -10,7 +11,7 @@ import { useRef, useState } from "react";
  * It's the browser's own horizontal scrolling with snap points, so the swipe
  * feels native on every phone and needs no gesture code.
  */
-export function PhotoCarousel({ urls }: { urls: string[] }) {
+export function PhotoCarousel({ urls, sharedAt }: { urls: string[]; sharedAt?: number }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const count = urls.length;
@@ -22,7 +23,7 @@ export function PhotoCarousel({ urls }: { urls: string[] }) {
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-line bg-paper">
+    <div className="relative overflow-hidden rounded-md border border-line bg-paper">
       <div
         ref={track}
         onScroll={(e) => {
@@ -47,7 +48,7 @@ export function PhotoCarousel({ urls }: { urls: string[] }) {
 
       {count > 1 && (
         <>
-          <span className="absolute right-3 top-3 rounded-full bg-ink/60 px-2.5 py-1 text-xs font-medium text-white tabular-nums">
+          <span className="absolute right-3 top-3 rounded-sm bg-ink/65 px-2 py-1 text-xs font-medium text-white tabular-nums">
             {index + 1} / {count}
           </span>
 
@@ -65,6 +66,8 @@ export function PhotoCarousel({ urls }: { urls: string[] }) {
           <ArrowButton side="right" hidden={index === count - 1} onClick={() => show(index + 1)} />
         </>
       )}
+      {/* The day the home was shared, as a film imprint. */}
+      {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3.5 bottom-3" />}
     </div>
   );
 }

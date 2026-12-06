@@ -60,14 +60,19 @@ export interface FullListing {
   blocks: Block[];
   flexibleDays: number[];
   photoKeys: string[];
-  host: { id: string; name: string | null; image: string | null };
+  host: { id: string; name: string | null; image: string | null; idChecked: boolean };
+  /** When it was posted (ms since epoch). */
+  createdAt: number;
 }
 
 export async function getListing(id: number): Promise<FullListing | null> {
   const db = getDb();
 
   const rows = await db
-    .select({ listing: listings, host: { id: users.id, name: users.name, image: users.image } })
+    .select({
+      listing: listings,
+      host: { id: users.id, name: users.name, image: users.image, idCheckStatus: users.idCheckStatus },
+    })
     .from(listings)
     .innerJoin(users, eq(listings.hostId, users.id))
     .where(eq(listings.id, id))
@@ -97,7 +102,8 @@ export async function getListing(id: number): Promise<FullListing | null> {
     blocks: blocks.map((b) => ({ startDay: b.startDay, endDay: b.endDay })),
     flexibleDays: flex.map((f) => f.day).sort((a, b) => a - b),
     photoKeys: photos.map((p) => p.r2Key),
-    host,
+    host: { id: host.id, name: host.name, image: host.image, idChecked: host.idCheckStatus === "verified" },
+    createdAt: Number(l.createdAt),
   };
 }
 

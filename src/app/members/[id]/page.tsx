@@ -8,6 +8,9 @@ import { listings } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { Avatar } from "@/components/avatar";
 import { reviewsAbout } from "@/lib/stays";
+import { VerifiedMark } from "@/components/brand/trust";
+import { SunRays } from "@/components/brand/sun-rays";
+import { PostKind } from "@/components/post-kind";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Member · SimbaCasa" };
@@ -36,22 +39,30 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     .limit(20);
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-10">
-      <div className="flex items-center gap-4">
-        <AvatarZoom name={person.name} image={person.image} size={80} />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-medium tracking-tight">{person.name ?? "A member"}</h1>
-          <p className="mt-0.5 text-sm text-ink-faint">
-            Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
-          </p>
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+      {/* One profile for everyone: host today, seeker tomorrow, same card. */}
+      <header className="relative overflow-hidden rounded-md bg-petrol-tint px-5 py-7 sm:px-8 sm:py-9">
+        <SunRays className="absolute -right-[18%] -top-[60%] w-[60%] text-petrol/[0.07]" />
+        <div className="relative flex items-center gap-5">
+          <AvatarZoom name={person.name} image={person.image} size={96} />
+          <div className="min-w-0">
+            <h1 className="display text-[2.25rem] leading-none tracking-tight">{person.name ?? "A member"}</h1>
+            <p className="mt-2 text-sm text-ink-muted">
+              Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
+              {person.idCheckStatus === "verified" && <VerifiedMark />}
+            </div>
+          </div>
         </div>
-      </div>
+      </header>
 
       {person.bio ? (
-        <p className="mt-6 whitespace-pre-wrap leading-relaxed text-ink-soft">{person.bio}</p>
+        <p className="display mt-8 whitespace-pre-wrap text-[1.25rem] leading-relaxed text-ink">{person.bio}</p>
       ) : (
-        <p className="mt-6 text-sm text-ink-faint">
-          {isSelf ? "You haven't written anything about yourself yet." : "No description yet."}
+        <p className="mt-8 text-sm text-ink-muted">
+          {isSelf ? "You haven't introduced yourself yet. A few lines go a long way." : "No introduction yet."}
         </p>
       )}
       {isSelf && (
@@ -60,11 +71,11 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
 
       {/* Written reviews from people they've hosted or stayed with. */}
       <section className="mt-10">
-        <h2 className="font-medium">
-          Reviews{reviews.length > 0 && <span className="text-ink-faint font-normal"> · {reviews.length}</span>}
+        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">
+          Reviews{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
         </h2>
         {reviews.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-faint">No reviews yet.</p>
+          <p className="mt-2 text-sm text-ink-muted">No reviews yet.</p>
         ) : (
           <div className="mt-3 space-y-3">
             {reviews.map((r) => (
@@ -91,11 +102,17 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
 
       {places.length > 0 && (
         <section className="mt-10">
-          <h2 className="font-medium">Places</h2>
-          <ul className="mt-2 space-y-1.5 text-sm">
+          <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">Sharing</h2>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
             {places.map((p) => (
               <li key={p.id}>
-                <Link href={`/listing/${p.id}`} className="hover:underline">{p.title}</Link>
+                <Link href={`/listing/${p.id}`} className="flex items-center justify-between gap-4 py-3 group">
+                  <span className="min-w-0">
+                    <PostKind kind="offer" />
+                    <span className="mt-0.5 block font-medium truncate group-hover:underline underline-offset-2">{p.title}</span>
+                  </span>
+                  <span aria-hidden className="text-petrol">→</span>
+                </Link>
               </li>
             ))}
           </ul>

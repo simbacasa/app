@@ -12,6 +12,8 @@ import { ContactReveal } from "@/components/contact-reveal";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
+import { VerifiedMark, PledgeMark } from "@/components/brand/trust";
+import { PostKind } from "@/components/post-kind";
 import {
   RoomTypeBadge, FlintaBadge, AnmeldungBadge, PetsBadge, DepositBadge, GuestsBadge,
 } from "@/components/badges";
@@ -35,7 +37,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     : { lat: approximate(listing.lat), lng: approximate(listing.lng) };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:py-10">
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It's kept here for reference.
@@ -45,26 +47,20 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       {/* Photos first, one at a time: the details stay a swipe away. */}
       {photos.length > 0 && (
         <div className="mb-5">
-          <PhotoCarousel urls={photos.map((key) => photoUrl(key, 1600))} />
+          <PhotoCarousel urls={photos.map((key) => photoUrl(key, 1600))} sharedAt={listing.createdAt} />
         </div>
       )}
 
       <div className="sm:flex sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-medium tracking-tight text-balance">{listing.title}</h1>
-          <p className="mt-1 text-sm text-ink-faint">
+          <PostKind kind="offer" />
+          <h1 className="mt-2 text-[1.625rem] sm:text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-balance">{listing.title}</h1>
+          <p className="mt-1.5 text-sm text-ink-muted">
             {full ? listing.address : areaOf(listing.address, listing.city)}
           </p>
-          {full && (
-            <Link href={`/members/${listing.host.id}`}
-                  className="mt-3 inline-flex items-center gap-2 text-sm text-ink-soft hover:text-ink">
-              <Avatar name={listing.host.name} image={listing.host.image} size={28} />
-              Hosted by {listing.host.name ?? "a member"}
-            </Link>
-          )}
         </div>
-        <div className="mt-2 sm:mt-0 sm:text-right shrink-0">
-          <p className="text-lg font-medium tabular-nums">
+        <div className="mt-3 sm:mt-7 sm:text-right shrink-0">
+          <p className="text-title font-semibold tabular-nums">
             {formatAllRates(listing, listing.currency)}
           </p>
           {quotedRates(listing).length === 1 && quotedRates(listing)[0][0] !== "night" && (
@@ -84,6 +80,23 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         {listing.petsAllowed && <PetsBadge />}
       </div>
 
+      {/* The person behind the home: the same member line as everywhere. */}
+      {full ? (
+        <Link href={`/members/${listing.host.id}`}
+              className="mt-6 flex items-center gap-3 border-y border-line py-4 group">
+          <Avatar name={listing.host.name} image={listing.host.image} size={44} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm text-ink-muted">Shared by</span>
+            <span className="block font-semibold group-hover:underline underline-offset-2">{listing.host.name ?? "A member"}</span>
+          </span>
+          <span className="flex flex-col items-end gap-1">
+            {listing.host.idChecked && <VerifiedMark />}
+            {listing.fairRentPledged && <PledgeMark />}
+          </span>
+        </Link>
+      ) : listing.fairRentPledged ? (
+        <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
+      ) : null}
 
       {!full && (
         <div className="mt-6 card bg-paper p-4 text-sm text-ink-soft">
@@ -115,7 +128,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       )}
 
       <section className="mt-10">
-        <h2 className="font-medium">When it's free</h2>
+        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">When it's free</h2>
         {(listing.minNights || listing.maxNights) && (
           <p className="mt-1 text-sm text-ink-soft">
             {listing.minNights && listing.maxNights
@@ -131,7 +144,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       </section>
 
       <section className="mt-10">
-        <h2 className="font-medium">Where it is</h2>
+        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">Where it is</h2>
         {!full && <p className="mt-1 text-sm text-ink-soft">Roughly: the pin is within about 500 m.</p>}
         <div className="mt-3 h-64">
           <ListingMapPanel
@@ -156,8 +169,16 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         )}
       </section>
 
+      <p className="mt-4 text-sm text-ink-muted">
+        This home is shared within our verified community. Everyone who posts
+        has had their ID checked by an admin; that tells you who someone is,
+        not how they&apos;ll behave, so meet and agree things the way you
+        normally would.
+      </p>
+
       {viewer && !isOwner && (
-        <div className="mt-6 text-right">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <p className="text-sm text-ink-muted">Does this price seem unfair? Let us know.</p>
           <ReportButton listingId={listing.id} />
         </div>
       )}

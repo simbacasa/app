@@ -1,31 +1,41 @@
 import Link from "next/link";
+import { PostKind } from "@/components/post-kind";
 
 export const metadata = { title: "Post · SimbaCasa" };
 
 /**
  * Offers and searches are about half and half in the group, so "Post" asks
- * which one rather than favouring either.
+ * which one rather than favouring either. Two doors, the same size.
  */
 export default function PostPage() {
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
-      <h1 className="text-2xl font-medium tracking-tight">What do you want to post?</h1>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Choice href="/new" title="I have a place"
-                text="A room or flat, for a few nights or a few months." />
-        <Choice href="/requests/new" title="I'm looking for a place"
-                text="Say what you need. You'll see what fits right away, and hosts can find you." />
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
+      <h1 className="display text-editorial">What would you like <em>to share?</em></h1>
+      <p className="mt-3 text-ink-muted max-w-md">
+        Everyone posts the same way and is verified the same way. You can do both.
+      </p>
+      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <Choice href="/new" kind="offer" title="I have a home to share"
+                text="A room or a flat, for a few nights or a few months." cta="Share a home" />
+        <Choice href="/requests/new" kind="search" title="I'm looking for a home"
+                text="Introduce yourself and say what you need. You'll see what fits right away, and hosts can find you."
+                cta="Introduce yourself" />
       </div>
     </div>
   );
 }
 
-function Choice({ href, title, text }: { href: string; title: string; text: string }) {
+function Choice({ href, kind, title, text, cta }: {
+  href: string; kind: "offer" | "search"; title: string; text: string; cta: string;
+}) {
   return (
-    <Link href={href} className="card p-5 block hover:border-ink-faint transition-colors">
-      <p className="font-medium">{title}</p>
-      <p className="mt-1.5 text-sm text-ink-soft">{text}</p>
-      <p className="mt-4 text-sm text-accent-ink font-medium">Continue →</p>
+    <Link href={href} className="card p-6 flex flex-col hover:border-ink-muted transition-colors group">
+      <PostKind kind={kind} />
+      <p className="mt-3 text-title font-semibold tracking-[-0.01em]">{title}</p>
+      <p className="mt-1.5 text-sm text-ink-muted flex-1">{text}</p>
+      <p className="mt-6 text-sm text-petrol font-semibold">
+        {cta} <span aria-hidden className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
+      </p>
     </Link>
   );
 }

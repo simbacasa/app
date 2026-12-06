@@ -33,7 +33,7 @@ export function ContactReveal({
   if (!signedIn) {
     return (
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm text-ink-soft">Sign in to get in touch with the host.</p>
+        <p className="text-sm text-ink-soft">Sign in to say hello to the host.</p>
         <Link href={`/sign-in?next=/listing/${listingId}`} className="btn btn-primary w-full sm:w-auto">Sign in</Link>
       </div>
     );
@@ -90,14 +90,14 @@ export function ContactReveal({
   return (
     <div className="flex items-center justify-between gap-4 flex-wrap">
       <div>
-        <p className="text-sm font-medium">Interested?</p>
+        <p className="font-semibold">Interested? Say hello.</p>
         <p className="text-sm text-ink-soft">
-          Arrange it directly with the host — we're not involved after this.
+          You&apos;ll arrange everything directly with the host. We&apos;re not involved after this.
         </p>
         {error && <p className="mt-1.5 text-xs text-flinta">{error}</p>}
       </div>
       <button onClick={reveal} disabled={loading} className="btn btn-primary w-full sm:w-auto">
-        {loading ? "…" : "Show contact"}
+        {loading ? "…" : "Say hello"}
       </button>
     </div>
   );
