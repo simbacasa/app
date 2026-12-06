@@ -16,7 +16,7 @@ import { formatMoney } from "@/lib/pricing";
 import { LionMark } from "@/components/brand/lion-mark";
 import { PixelLion } from "@/components/brand/pixel-lion";
 import { DateStamp, formatStamp } from "@/components/brand/snapshot";
-import { SAMPLES, TapeLabel, SampleSlip, Icon, RetroDialog } from "./kit";
+import { SAMPLES, Tape, TapeLabel, SampleSlip, Icon, RetroDialog } from "./kit";
 
 export type DemoPost =
   | { kind: "offer"; src: string; alt: string; title: string; sub: string; meta: [string, string]; date: Date }
@@ -59,7 +59,7 @@ export function Noticeboard({ homes, demo, issue = new Date() }: {
       <div className="mt-6 grid gap-5 md:grid-cols-2 lg:gap-6">
         <Side label="Homes available" link={demo ? null : { href: "/#find", text: "Search all homes" }}>
           {demo ? demo.offers.map((p, i) => <DemoCard key={i} post={p} />)
-            : homes.length > 0 ? homes.slice(0, 2).map((h) => <OfferCard key={h.id} home={h} />)
+            : homes.length > 0 ? homes.slice(0, 2).map((h, i) => <OfferCard key={h.id} home={h} className={i > 0 ? "hidden md:grid" : ""} />)
             : <EmptyOffers />}
         </Side>
         <Side label="People looking" link={demo ? null : { href: "/requests/new", text: "Post a home search" }}>
@@ -89,12 +89,12 @@ function Side({ label, link, children }: { label: string; link: { href: string; 
 }
 
 /** A real listing, as a pinned print plus the facts. No filters on the photo. */
-function OfferCard({ home }: { home: ShowcaseHome }) {
+function OfferCard({ home, className = "" }: { home: ShowcaseHome; className?: string }) {
   const price = home.priceMonthCents
     ? `${formatMoney(home.priceMonthCents, home.currency)} / month`
     : `${formatMoney(home.pricePerNightCents, home.currency)} / night`;
   return (
-    <Link href={`/listing/${home.id}`} className="group grid grid-cols-[38%_1fr] items-center gap-4 rounded-md p-1 hover:bg-white/60">
+    <Link href={`/listing/${home.id}`} className={`group grid grid-cols-[38%_1fr] items-center gap-4 rounded-md p-1 hover:bg-white/60 ${className}`}>
       <span className="v3-print block p-1.5">
         <span className="relative block aspect-[4/3] overflow-hidden bg-petrol-tint">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -115,13 +115,29 @@ function OfferCard({ home }: { home: ShowcaseHome }) {
   );
 }
 
+/**
+ * The board before the first homes arrive. Welcoming, not abandoned: it says
+ * plainly that the board is new and the community isn't, and invites the
+ * first pin. No invented counts or sample posts.
+ */
 export function EmptyOffers() {
   return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-4 rounded-md border border-dashed border-line-strong p-4">
-      <PixelLion size={52} className="text-petrol" />
-      <div>
-        <p className="font-semibold text-ink">The board is waiting for its first homes.</p>
-        <p className="mt-1 text-[0.875rem] text-ink-muted">Have a room or a flat? <Link href="/new" className="link text-ink">Pin it up</Link>.</p>
+    <div className="relative rotate-[-0.6deg] rounded-[3px] bg-[#FFFDF8] px-5 pt-7 pb-5 shadow-[0_1px_0_rgb(16_38_36/0.08),0_10px_22px_-16px_rgb(16_38_36/0.5)]">
+      <Tape className="-top-3 left-1/2 -translate-x-1/2 rotate-[2deg]" width="w-20" />
+      <div className="grid grid-cols-[auto_1fr] items-start gap-4">
+        <PixelLion size={44} className="mt-1 text-petrol" />
+        <div>
+          <p className="retro text-[1rem] leading-none tracking-[0.08em] text-petrol">NEW BOARD, SAME NEIGHBOURS</p>
+          <p className="mt-2 text-[1.0625rem] font-semibold leading-snug text-ink">
+            We&apos;ve just moved in from the Telegram group. The first homes go up here soon.
+          </p>
+          <p className="mt-1.5 text-[0.875rem] leading-snug text-ink-muted">
+            Have a room or a flat coming free? Be one of the first to pin it up.
+          </p>
+          <Link href="/new" className="retro mt-3 inline-flex min-h-11 items-center gap-1.5 text-[1.125rem] tracking-[0.04em] text-ink hover:text-petrol">
+            <Icon name="arrow" className="size-4" /> SHARE A HOME
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -147,7 +163,7 @@ function SearchInvite() {
         </span>
         <span className="mt-1.5 block text-[0.875rem] leading-snug text-ink-muted">
           Dates, budget, area. We keep it and show you every home that fits.
-          Searches are private: only you see yours.
+          {" "}Searches are private: only you see yours.
         </span>
       </span>
     </Link>

@@ -160,13 +160,30 @@ export default function BrandLabV3() {
         </div>
       </Section>
 
-      <Section n="08" id="pride" title="The First Pride" intro="A petrol ticket with a gold stub. On live pages the stub reads 001—100 EDITION: no invented serials. The pass is proposed recognition, pending approval.">
+      <Section n="08" id="pride" title="The First Pride" intro="A petrol ticket with a gold stub. On live pages the stub reads 001—100 EDITION: no invented serials. Since V3.2 the numbered grid and the pass live only here, as proposals, until their mechanics are approved.">
         <div className="grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
           <div className="grid gap-8">
             <PrideTicket />
             <PrideTicket number={27} name="Sample Host" sample />
           </div>
           <PridePass number={27} name="Sample Host" since="Nov 2026" photo={SAMPLES.portraitStreet} className="mx-auto rotate-[-2deg]" />
+        </div>
+
+        {/* Moved here from /first-pride in V3.2: proposal only. */}
+        <div className="mt-12 v3-board relative rounded-md px-4 pt-12 pb-8 sm:px-8">
+          <TapeLabel as="h3" className="absolute -top-4 left-5 sm:left-8">One hundred places</TapeLabel>
+          <p className="retro text-[1.125rem] text-petrol">PROPOSAL · PENDING APPROVAL · NOT ON THE LIVE PAGE</p>
+          <p className="mt-2 max-w-lg text-[0.9375rem] text-ink-muted">
+            Each founding host would get their own number, printed on their
+            ticket. Eligibility, numbering and the pass are still to be decided.
+          </p>
+          <ol className="mt-6 grid grid-cols-5 gap-px overflow-hidden rounded-sm border border-line bg-line sm:grid-cols-10" aria-label="Numbers 001 to 100, none claimed">
+            {Array.from({ length: 100 }, (_, i) => (
+              <li key={i} className="retro grid aspect-[1.4/1] place-items-center bg-[#fffdf8] text-[1.125rem] text-ink-muted sm:aspect-[1.8/1] sm:text-[1.25rem]">
+                {String(i + 1).padStart(3, "0")}
+              </li>
+            ))}
+          </ol>
         </div>
       </Section>
 

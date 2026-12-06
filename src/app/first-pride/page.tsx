@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SunRays, RayLines } from "@/components/brand/sun-rays";
-import { PrideTicket, PridePass } from "@/components/v3/pride";
-import { Print, SAMPLES, TapeLabel, Arrow, PaperNote } from "@/components/v3/kit";
+import { PrideTicket } from "@/components/v3/pride";
+import { Print, SAMPLES, Arrow, PaperNote } from "@/components/v3/kit";
 
 export const metadata = {
   title: "The First Pride · SimbaCasa",
@@ -81,38 +81,9 @@ export default function FirstPridePage() {
         </div>
       </section>
 
-      {/* One hundred places: a printed sheet, none claimed. */}
-      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
-        <div className="v3-board relative rounded-md px-4 pt-12 pb-8 sm:px-8">
-          <TapeLabel as="h2" className="absolute -top-4 left-5 sm:left-8">One hundred places</TapeLabel>
-          <p className="max-w-lg text-[0.9375rem] text-ink-muted">
-            A proposal: each founding host gets their own number, printed on
-            their ticket. Nothing is claimed yet, and numbering is still to be
-            decided.
-          </p>
-          <ol className="mt-6 grid grid-cols-5 gap-px overflow-hidden rounded-sm border border-line bg-line sm:grid-cols-10" aria-label="Numbers 001 to 100, none claimed">
-            {Array.from({ length: 100 }, (_, i) => (
-              <li key={i} className="retro grid aspect-[1.4/1] place-items-center bg-[#fffdf8] text-[1.125rem] text-ink-muted sm:aspect-[1.8/1] sm:text-[1.25rem]">
-                {String(i + 1).padStart(3, "0")}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* The pass: proposed recognition, shown as a sample. */}
-      <section className="mx-auto grid max-w-6xl gap-10 px-4 pt-20 sm:px-6 sm:pt-28 md:grid-cols-[auto_1fr] md:items-center">
-        <PridePass number={1} name="Your name" since="Launch" photo={SAMPLES.portraitStreet} className="mx-auto w-[260px] rotate-[-2deg]" />
-        <div>
-          <p className="retro text-[1.25rem] text-petrol">PROPOSAL · PENDING APPROVAL</p>
-          <h2 className="v3-title mt-2 text-[clamp(1.875rem,1.3rem+2vw,2.75rem)]">Here from the beginning.</h2>
-          <p className="mt-4 max-w-md text-[1.0625rem] leading-relaxed text-ink-muted">
-            We&apos;d like founding hosts to keep something to remember it by: a
-            small printed pass. Whether and how that happens is still being
-            decided, so this one is a sample.
-          </p>
-        </div>
-      </section>
+      {/* The numbered founding-host grid and the printed pass are proposals.
+          Until their mechanics are approved they live in the Brand Lab
+          (/brand-lab/v3#pride), not on this page. */}
 
       {/* Close. */}
       <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">

@@ -3,7 +3,7 @@
  * - Desktop (lg+): petrol header, cream canvas, headline left, photo
  *   collage right, two big actions, trust row.
  * - Phones and tablets: petrol hero, ivory and gold headline, compact
- *   collage, two equal actions early in the viewport, the signature line.
+ *   collage, two equal actions right under the headline, the signature line.
  *
  * The collage photos are licensed samples, labelled as such. No dialog,
  * no claim about the visitor: the retro "verification complete" window
@@ -40,6 +40,12 @@ export function HomeHero() {
             Berlin&apos;s verified community for rooms, flatshares and sublets.
             Real people, a fair-price pledge and more trust.
           </p>
+
+          {/* Phone actions: straight under the headline, side by side, equal. */}
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-md sm:gap-4 lg:hidden">
+            <Link href="/#find" className="v3-action v3-action-gold !px-4">Find a home <Arrow className="v3-action-arrow" /></Link>
+            <Link href="/new" className="v3-action v3-action-cream !px-4">Share a home <Arrow className="v3-action-arrow" /></Link>
+          </div>
           <p className="display mt-7 hidden text-[clamp(1.75rem,1.2rem+1.1vw,2.375rem)] font-light italic text-ink lg:block">
             Feeling home, wherever you go.
           </p>
@@ -55,11 +61,6 @@ export function HomeHero() {
         <MobileCollage />
         <DesktopCollage />
 
-        {/* Phone actions: right under the photos, side by side, equal. */}
-        <div className="relative z-[2] grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">
-          <Link href="/#find" className="v3-action v3-action-gold !px-4">Find a home <Arrow className="v3-action-arrow" /></Link>
-          <Link href="/new" className="v3-action v3-action-cream !px-4">Share a home <Arrow className="v3-action-arrow" /></Link>
-        </div>
         <p className="display -mt-1 text-center text-[clamp(1.5rem,6vw,2rem)] italic text-background lg:hidden">
           Feeling <span className="relative inline-block">home,<Swash /></span> wherever you go.
         </p>
