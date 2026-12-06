@@ -121,6 +121,7 @@ function Cover({ today }: { today: Date }) {
           feels inside the product. Everything on this page is a working
           component.
         </p>
+        <Link href="/brand-lab/02" className="btn btn-gold mt-8">See Iteration 02</Link>
       </div>
     </header>
   );
