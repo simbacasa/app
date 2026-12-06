@@ -111,7 +111,7 @@ export default async function MyListingsPage() {
       {requests.length === 0 ? (
         <div className="card p-8 mt-6 text-center">
           <p className="display text-[1.375rem]">Nothing here just yet.</p>
-          <p className="mt-1 text-sm text-ink-muted">Looking for somewhere? Say what you need and let hosts find you.</p>
+          <p className="mt-1 text-sm text-ink-muted">Looking for somewhere? Post a home search and see the homes that match.</p>
         </div>
       ) : (
         <div className="mt-6 space-y-3">

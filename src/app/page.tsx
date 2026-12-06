@@ -55,9 +55,9 @@ function Hero({ homes }: { homes: ShowcaseHome[] }) {
             <Door href="/new" kicker="I have a room or flat" title="Share a home" />
           </div>
           <p className="mt-4 text-sm text-background/75">
-            Looking, but no dates yet?{" "}
-            <Link href="/requests/new" className="link text-background">Introduce yourself</Link>{" "}
-            and let hosts find you.
+            Know roughly what you need?{" "}
+            <Link href="/requests/new" className="link text-background">Post a home search</Link>{" "}
+            and see the homes that match it.
           </p>
         </div>
 

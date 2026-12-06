@@ -131,8 +131,8 @@ function EmptyState() {
       <PixelLion size={54} className="mx-auto text-petrol/80" />
       <p className="display mt-5 text-[1.75rem] leading-tight">Nothing here <em>just yet.</em></p>
       <p className="mt-2 text-sm text-ink-muted max-w-sm mx-auto">
-        Try widening the dates or raising the budget. Or introduce yourself,
-        say what you need, and let hosts find you as new homes come in.
+        Try widening the dates or raising the budget. Or post a home search:
+        it keeps your dates and budget, and shows the homes that match.
       </p>
       <div className="mt-6 btn-row max-w-sm mx-auto">
         <Link href="/requests/new" className="btn btn-primary">Introduce yourself</Link>
