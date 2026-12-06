@@ -26,16 +26,17 @@ export function JoinPage({
       {inviter ? (
         <div className="flex items-center gap-3">
           <AvatarZoom name={inviter.name} image={inviter.image} size={48} />
-          <h1 className="text-2xl font-medium tracking-tight text-balance">
+          <h1 className="display text-[1.875rem] leading-tight tracking-tight text-balance">
             {inviterName} invited you to SimbaCasa
           </h1>
         </div>
       ) : (
-        <h1 className="text-2xl font-medium tracking-tight">Join SimbaCasa</h1>
+        <h1 className="display text-editorial">Good to <em>see you.</em></h1>
       )}
-      <p className="mt-3 text-sm text-ink-soft">
-        SimbaCasa is a community for finding and offering rooms and flats,
-        member to member. Every new member is approved by an admin.
+      <p className="mt-4 text-body text-ink-muted">
+        SimbaCasa is a community for finding and sharing rooms and flats,
+        member to member. Every new member is approved by an admin; everyone
+        who posts also verifies their identity.
       </p>
 
       <div className="mt-8">
@@ -51,7 +52,7 @@ function Step({ viewer, code, here }: {
   if (!viewer) {
     return (
       <>
-        <p className="mb-3 text-sm font-medium">1. Sign in with Telegram</p>
+        <p className="mb-3 text-sm font-semibold">1 · Sign in with Telegram</p>
         <Suspense fallback={<div className="card h-40 animate-pulse" />}>
           <SignInForm telegram={isTelegramConfigured()} next={here}
                       testMembers={isDevSignInEnabled() ? [...DEV_TEST_MEMBERS] : []} needsCode={testSignInNeedsCode()} />
@@ -79,8 +80,8 @@ function Step({ viewer, code, here }: {
 
   if (viewer.joinRequestedAt) {
     return (
-      <Notice title="Thanks, your request is in.">
-        An admin will look at it soon. Meanwhile you can{" "}
+      <Notice title="Good to have you here.">
+        Your request is in, and an admin will look at it soon. Meanwhile you can{" "}
         <Link href="/" className="underline underline-offset-2">browse places</Link>
         {" "}or{" "}
         <Link href="/profile" className="underline underline-offset-2">edit your profile</Link>.
@@ -105,8 +106,8 @@ function Step({ viewer, code, here }: {
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="card p-5">
-      <p className="font-medium">{title}</p>
+    <div className="card p-6">
+      <p className="display text-[1.5rem] leading-tight">{title}</p>
       <p className="mt-1.5 text-sm text-ink-soft">{children}</p>
     </div>
   );

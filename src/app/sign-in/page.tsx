@@ -9,9 +9,9 @@ export const metadata = { title: "Sign in · SimbaCasa" };
 export default function SignInPage() {
   return (
     <div className="mx-auto max-w-sm px-4 py-16">
-      <h1 className="text-2xl font-medium tracking-tight">Sign in</h1>
-      <p className="mt-2 text-sm text-ink-soft">
-        To post a place or get in touch with a host.
+      <h1 className="display text-editorial">Come on <em>in.</em></h1>
+      <p className="mt-3 text-sm text-ink-muted">
+        Sign in with Telegram to share a home, introduce yourself or say hello to a host.
       </p>
       <div className="mt-6">
         <Suspense fallback={<div className="card h-64 animate-pulse" />}>

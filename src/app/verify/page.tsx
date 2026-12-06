@@ -3,9 +3,12 @@ import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { IdCheckForm } from "@/components/id-check-form";
+import { HappyPopup } from "@/components/brand/happy-popup";
+import { PixelLion } from "@/components/brand/pixel-lion";
+import { VerifiedMark } from "@/components/brand/trust";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "ID check · SimbaCasa" };
+export const metadata = { title: "Verify your identity · SimbaCasa" };
 
 /** Only paths on this site, so the link can't send people elsewhere. */
 const safeNext = (next: string | undefined) =>
@@ -20,31 +23,55 @@ export default async function VerifyPage({ searchParams }: {
   if (!isMember(user)) redirect("/join");
   if (!hasContact(user)) redirect(`/profile?next=/verify`);
 
+  const verified = user.idCheckStatus === "verified";
+
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="text-2xl font-medium tracking-tight">ID check</h1>
-      <p className="mt-1.5 text-sm text-ink-soft max-w-prose">
-        Before you publish a place or a search, an admin checks who you are.
-        It's what lets everyone trust that the person behind a post is real.
-        Browsing and contacting people don't need it.
+    <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
+      <h1 className="display text-editorial">Everyone verifies. <em>Everyone belongs.</em></h1>
+      <p className="mt-4 text-body text-ink-muted max-w-prose">
+        Knowing who we&apos;re sharing with makes all the difference. Before you
+        publish a home or a search, an admin checks your ID. Hosts and seekers,
+        same rule. Browsing and saying hello don&apos;t need it.
       </p>
 
+      {/* Two separate things, said separately. */}
+      <ol className="mt-8 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2">
+        <li className="bg-surface p-4">
+          <p className="flex items-center justify-between gap-2 text-sm font-semibold">
+            1 · Community approval <VerifiedMark label="Done" />
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">An admin let you into SimbaCasa.</p>
+        </li>
+        <li className={`p-4 ${verified ? "bg-surface" : "bg-petrol-tint"}`}>
+          <p className="flex items-center justify-between gap-2 text-sm font-semibold">
+            2 · Verify your identity {verified && <VerifiedMark label="Done" />}
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">A photo of your ID and a selfie, compared by an admin.</p>
+        </li>
+      </ol>
+
       <div className="mt-8">
-        {user.idCheckStatus === "verified" ? (
-          <div className="card p-5">
-            <p className="text-sm">Your ID is checked. You can publish.</p>
-            <Link href={next} className="btn btn-primary mt-4">Continue</Link>
-          </div>
+        {verified ? (
+          // Good news gets the happy pop-up. Nothing else on this page does.
+          <HappyPopup title="simbacasa · id check" heading={<>You&apos;re in.</>}
+            actions={<Link href={next} className="btn btn-primary">Make yourself at home</Link>}>
+            <p className="display text-[1.25rem] text-ink italic -mt-1 mb-2">Welcome to the pride.</p>
+            Your identity has been verified. You can publish homes and searches now.
+          </HappyPopup>
         ) : user.idCheckStatus === "submitted" ? (
-          <div className="card p-5 text-sm text-ink-soft">
-            Thanks, your photos are with the admins. We'll message you on
-            Telegram once they've looked at them.
+          <div className="card p-6 flex items-start gap-5">
+            <PixelLion size={44} reveal className="shrink-0 text-gold" />
+            <div className="text-sm text-ink-muted">
+              <p className="font-semibold text-ink">Thanks, your photos are with the admins.</p>
+              <p className="mt-1">We&apos;ll message you on Telegram once they&apos;ve looked at them.</p>
+            </div>
           </div>
         ) : (
           <>
             {user.idCheckStatus === "rejected" && (
-              <p className="card bg-paper p-4 mb-4 text-sm text-ink-soft">
-                The admins couldn't confirm your ID from the last photos. You
+              // Serious and plain: no retro here.
+              <p role="alert" className="rounded-md border border-line-strong border-l-[3px] border-l-delete bg-surface p-4 mb-4 text-sm text-ink">
+                The admins couldn&apos;t confirm your ID from the last photos. You
                 can send new ones.
               </p>
             )}
@@ -53,13 +80,18 @@ export default async function VerifyPage({ searchParams }: {
         )}
       </div>
 
-      <section className="mt-8 text-sm text-ink-soft max-w-prose space-y-2">
-        <h2 className="font-medium text-ink">What happens to the photos</h2>
+      <section className="mt-12 border-t border-line pt-6 text-sm text-ink-muted max-w-prose space-y-3">
+        <h2 className="text-title font-semibold text-ink">What happens to the photos</h2>
         <p>
-          They're stored privately, only an admin can open them, and only for a
+          They&apos;re stored privately, only an admin can open them, and only for a
           few minutes at a time. As soon as the check is done, both photos are
           deleted. We keep only that your ID was checked, when, and by which
           admin.
+        </p>
+        <p>
+          A checked ID tells everyone that you are who you say you are. It
+          doesn&apos;t vouch for anyone&apos;s behaviour, so keep meeting and agreeing
+          things the way you normally would.
         </p>
       </section>
     </div>

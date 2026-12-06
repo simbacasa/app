@@ -89,7 +89,7 @@ export default async function BrandLabPage() {
       </Section>
 
       <Section n="11" id="social" title="Out in the world."
-               intro="Four editorial formats for Instagram and the Telegram group, built from the same handful of elements.">
+               intro="Four editorial formats for Instagram and the Telegram group, built from the same handful of elements. Names, quotes and numbers here are samples.">
         <Social homes={homes} />
       </Section>
 
