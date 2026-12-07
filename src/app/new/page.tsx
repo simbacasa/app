@@ -19,15 +19,12 @@ export default async function NewListingPage() {
   if (needsIdCheckToPublish(user)) redirect("/verify?next=/new");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="text-2xl font-medium tracking-tight">Post a place</h1>
-      <p className="mt-1.5 text-sm text-ink-soft">
-        People will message you directly on Telegram.
-      </p>
-      <div className="mt-8">
+    <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 sm:pt-10">
+      <div>
         {await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS ? (
-          <div className="card p-5">
-            <p className="text-sm text-ink-soft">{TOO_MANY_LISTINGS}</p>
+          <div>
+            <h1 className="v6-h1">You have {MAX_ACTIVE_LISTINGS} places up.</h1>
+            <p className="mt-2 text-[0.9375rem] text-ink-muted">{TOO_MANY_LISTINGS}</p>
             <Link href="/my-listings" className="btn btn-secondary mt-4">Your places</Link>
           </div>
         ) : (

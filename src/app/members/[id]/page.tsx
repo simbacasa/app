@@ -8,6 +8,8 @@ import { listings } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { Avatar } from "@/components/avatar";
 import { reviewsAbout } from "@/lib/stays";
+import { VerifiedMark } from "@/components/brand/trust";
+import { PostKind } from "@/components/post-kind";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Member · SimbaCasa" };
@@ -36,39 +38,45 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     .limit(20);
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-10">
-      <div className="flex items-center gap-4">
-        <AvatarZoom name={person.name} image={person.image} size={80} />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-medium tracking-tight">{person.name ?? "A member"}</h1>
-          <p className="mt-0.5 text-sm text-ink-faint">
-            Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
-          </p>
+    <div className="mx-auto max-w-2xl px-5 pt-6 pb-8 sm:pt-12">
+      {/* One profile for everyone: host today, seeker tomorrow, same page. */}
+      <header>
+        <AvatarZoom name={person.name} image={person.image} size={76} />
+        <h1 className="v6-h1 mt-4">{person.name ?? "A member"}.</h1>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
+          {person.idCheckStatus === "verified" && <VerifiedMark />}
         </div>
-      </div>
-
-      {person.bio ? (
-        <p className="mt-6 whitespace-pre-wrap leading-relaxed text-ink-soft">{person.bio}</p>
-      ) : (
-        <p className="mt-6 text-sm text-ink-faint">
-          {isSelf ? "You haven't written anything about yourself yet." : "No description yet."}
+        <p className="mt-1.5 text-sm text-ink-muted">
+          Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
         </p>
-      )}
-      {isSelf && (
-        <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>
-      )}
+      </header>
+
+      <section className="mt-8">
+        <h2 className="v6-h2">{isSelf ? "A little about me." : "A little about them."}</h2>
+        {person.bio ? (
+          <p className="mt-2 whitespace-pre-wrap text-[1rem] leading-relaxed text-ink">{person.bio}</p>
+        ) : (
+          <p className="mt-2 text-sm text-ink-muted">
+            {isSelf ? "You haven't introduced yourself yet. A few lines go a long way." : "No introduction yet."}
+          </p>
+        )}
+        {isSelf && (
+          <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>
+        )}
+      </section>
 
       {/* Written reviews from people they've hosted or stayed with. */}
       <section className="mt-10">
-        <h2 className="font-medium">
-          Reviews{reviews.length > 0 && <span className="text-ink-faint font-normal"> · {reviews.length}</span>}
+        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
+          Reviews.{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
         </h2>
         {reviews.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-faint">No reviews yet.</p>
+          <p className="mt-2 text-sm text-ink-muted">No reviews yet.</p>
         ) : (
           <div className="mt-3 space-y-3">
             {reviews.map((r) => (
-              <article key={r.id} className="card p-4">
+              <article key={r.id} className="border-b border-[#E8E1D6] py-4">
                 <div className="flex items-center gap-2.5">
                   <Avatar name={r.author.name} image={r.author.image} size={28} />
                   <div className="min-w-0 text-sm">
@@ -89,18 +97,79 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
-      {places.length > 0 && (
-        <section className="mt-10">
-          <h2 className="font-medium">Places</h2>
-          <ul className="mt-2 space-y-1.5 text-sm">
+      {/* Same sections for everyone, so hosting doesn't rank above looking.
+          Home searches stay private, so only shared homes are listed. */}
+      <section className="mt-10">
+        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
+          Homes shared.{places.length > 0 && <span className="text-ink-muted font-normal"> · {places.length}</span>}
+        </h2>
+        {places.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-muted">
+            {isSelf ? "You're not sharing a home right now." : "Not sharing a home right now."}
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line border-y border-line">
             {places.map((p) => (
               <li key={p.id}>
-                <Link href={`/listing/${p.id}`} className="hover:underline">{p.title}</Link>
+                <Link href={`/listing/${p.id}`} className="flex items-center justify-between gap-4 py-3 group">
+                  <span className="min-w-0">
+                    <PostKind kind="offer" />
+                    <span className="mt-0.5 block font-medium truncate group-hover:underline underline-offset-2">{p.title}</span>
+                  </span>
+                  <span aria-hidden className="text-petrol">→</span>
+                </Link>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
+
+      {/* What the marks mean, available but secondary. They confirm facts we
+          checked, nothing more: never a promise about how someone behaves. */}
+      <details className="group mt-10 border-t border-[#E8E1D6] pt-2">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+          What we checked
+          <span aria-hidden className="text-xl leading-none text-petrol transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <ul className="mt-1 space-y-2 text-sm text-ink-soft">
+          <li className="flex gap-2.5">
+            <Check on={person.memberStatus === "member"} />
+            <span>
+              <span className="font-medium text-ink">Approved member.</span>{" "}
+              {person.memberStatus === "member"
+                ? "Invited by a member, or already in the Telegram group, and approved by an admin."
+                : "Not approved yet."}
+            </span>
+          </li>
+          <li className="flex gap-2.5">
+            <Check on={person.idCheckStatus === "verified"} />
+            <span>
+              <span className="font-medium text-ink">ID checked.</span>{" "}
+              {person.idCheckStatus === "verified"
+                ? "An admin compared a photo ID with a selfie. The photos were then deleted."
+                : "Not yet. It's needed before posting a home or a search."}
+            </span>
+          </li>
+        </ul>
+        <p className="mt-3 text-xs text-ink-muted">
+          These tell you who someone is, not how they&apos;ll behave. Meet and
+          agree things the way you normally would.
+        </p>
+      </details>
     </div>
+  );
+}
+
+function Check({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={`mt-0.5 grid size-[1.125rem] shrink-0 place-items-center rounded-full ${
+      on ? "bg-petrol text-white" : "border border-line-strong text-ink-faint"}`}>
+      {on ? (
+        <svg viewBox="0 0 12 12" width={10} height={10}>
+          <path d="M2.5 6.3l2.3 2.2L9.5 3.8" fill="none" stroke="currentColor" strokeWidth={1.8}
+                strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : <span className="text-[0.625rem] leading-none">–</span>}
+    </span>
   );
 }

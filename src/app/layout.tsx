@@ -1,19 +1,46 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import { Fraunces, Inter, VT323 } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 
+/*
+ * The three brand typefaces, self-hosted by next/font: no request reaches
+ * Google from a visitor's browser.
+ */
+const fraunces = Fraunces({
+  subsets: ["latin", "latin-ext"],
+  style: ["normal", "italic"],
+  axes: ["SOFT", "WONK", "opsz"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz"],
+  variable: "--font-inter",
+  display: "swap",
+});
+const vt323 = VT323({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-vt323",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "SimbaCasa",
-  description: "Short-term housing, shared within our community.",
+  description: "Share and find homes within a verified community. Real people, fair prices and a little more trust.",
   appleWebApp: { title: "SimbaCasa" },
   // Stop iPhones turning dates, addresses and numbers into links: they'd be
   // wrong here ("8 Nov – 12 Nov" isn't an event to add to a calendar).
   formatDetection: { telephone: false, date: false, address: false, email: false },
 };
 
-/** The browser's top bar on phones, in the header's petrol. */
+/** The browser's top bar on phones, in the canvas off-white. */
 export const viewport: Viewport = {
-  themeColor: "#014e4b",
+  themeColor: "#FAF6EF",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -23,18 +50,40 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // before React loads; extensions such as ColorZilla do the same
     // to <body>. suppressHydrationWarning only ignores attribute differences
     // on that one element, never on anything inside it.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning
+          className={`${fraunces.variable} ${inter.variable} ${vt323.variable}`}>
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
         <SiteHeader />
         <main className="flex-1">{children}</main>
-        <footer className="border-t border-line mt-16">
-          <div className="mx-auto max-w-6xl px-4 py-6 text-xs text-ink-faint flex flex-wrap gap-x-5 gap-y-2">
-            <span>A free noticeboard for our community. Not a booking service.</span>
-            <a href="/privacy" className="hover:text-ink-soft underline underline-offset-2">Privacy</a>
-            <a href="/terms" className="hover:text-ink-soft underline underline-offset-2">Terms</a>
-          </div>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
+  );
+}
+
+/**
+ * V6: a minimal off-white footer. The tagline, the links people need (legal
+ * included), nothing decorative.
+ */
+function SiteFooter() {
+  const links: [string, string][] = [
+    ["/search", "Find a home"], ["/post", "Share a home"], ["/about", "About"],
+    ["/first-pride", "The First Pride"], ["/membership", "Membership"],
+    ["/privacy", "Privacy"], ["/terms", "Terms"],
+  ];
+  return (
+    <footer className="mt-20 border-t border-[#E8E1D6]">
+      <div className="mx-auto max-w-6xl px-5 py-7 lg:px-6">
+        <p className="display text-[1.0625rem] italic text-petrol">Feeling home, wherever you go.</p>
+        <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-muted">
+          {links.map(([href, label]) => (
+            <Link key={href} href={href} className="inline-flex min-h-11 items-center hover:text-petrol hover:underline">{label}</Link>
+          ))}
+        </nav>
+        <p className="mt-1 text-[0.75rem] text-ink-muted">
+          A member-to-member community from Berlin. Not a booking service.
+        </p>
+      </div>
+    </footer>
   );
 }

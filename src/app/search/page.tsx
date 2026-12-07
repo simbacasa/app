@@ -1,14 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { runSearch, parseBbox } from "@/lib/search";
+import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
 import { basicsOnly } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
 import { SearchSummary } from "@/components/search-summary";
+import { SearchForm } from "@/components/search-form";
 import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
+import { ProgressiveList } from "@/components/progressive-list";
+import { formatRange } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
+
+  // Explore with no dates yet: the form, on its own page.
+  if (!raw.checkIn && !raw.checkOut) return <Explore />;
   const parsed = searchSchema.safeParse({
     checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
     // A budget is in the searched city's currency, so it needs a city.
@@ -56,6 +62,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const exact = full ? results.exact : results.exact.map(basicsOnly);
   const nearMisses = full ? results.nearMisses : results.nearMisses.map(basicsOnly);
   const nothing = exact.length === 0 && nearMisses.length === 0;
+  // Who's hosting is members-only, like on the listing page.
+  const hosts = full
+    ? await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map())
+    : new Map();
+  const nights = checkOut - checkIn;
 
   return (
     <Shell checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
@@ -65,30 +76,38 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             <EmptyState />
           ) : (
             <>
-              <section>
-                <h2 className="text-sm font-medium text-ink-soft">
-                  {exact.length === 0
-                    ? "Nothing matches those dates exactly"
-                    : `${exact.length} ${exact.length === 1 ? "place fits" : "places fit"} your dates`}
-                </h2>
-                <div className="mt-3 space-y-4">
-                  {exact.map((l) => (
-                    <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut} />
-                  ))}
-                </div>
+              <section aria-labelledby="fits">
+                <SectionHead id="fits" kicker="Exact matches"
+                  title={exact.length === 0
+                    ? "Nothing fits those dates exactly."
+                    : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
+                  note={exact.length === 0
+                    ? nearMisses.length > 0 ? "But some come close: see below." : null
+                    : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
+                {exact.length > 0 && (
+                  <div className="mt-2">
+                    <ProgressiveList noun="homes">
+                      {exact.map((l) => (
+                        <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                     host={hosts.get(l.id) ?? null} />
+                      ))}
+                    </ProgressiveList>
+                  </div>
+                )}
               </section>
 
               {nearMisses.length > 0 && (
-                <section className="mt-10">
-                  <h2 className="text-sm font-medium text-ink-soft">Not quite, but close</h2>
-                  <p className="mt-1 text-sm text-ink-faint max-w-prose">
-                    These don't fit your dates as posted. Hosts here are often
-                    flexible — it's worth asking.
-                  </p>
-                  <div className="mt-3 space-y-4">
-                    {nearMisses.map((l) => (
-                      <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut} />
-                    ))}
+                <section aria-labelledby="close" className="mt-12">
+                  <SectionHead id="close" kicker="Near matches" tone="near"
+                    title="Not quite, but close."
+                    note="These don't fit your dates as posted, and each card says exactly why. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
+                  <div className="mt-2">
+                    <ProgressiveList initial={5} step={5} noun="near matches">
+                      {nearMisses.map((l) => (
+                        <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                      host={hosts.get(l.id) ?? null} />
+                      ))}
+                    </ProgressiveList>
                   </div>
                 </section>
               )}
@@ -124,17 +143,54 @@ function Shell({
   );
 }
 
+function SectionHead({ id, kicker, title, note, tone = "fits" }: {
+  id: string; kicker: string; title: string; note: string | null; tone?: "fits" | "near";
+}) {
+  return (
+    <header>
+      <p className={`v6-edition ${tone === "near" ? "!text-flexible" : ""}`}>{kicker}</p>
+      <h2 id={id} className="v6-h2 mt-2">{title}</h2>
+      {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
+    </header>
+  );
+}
+
+/** Explore before any dates: the search form, with room to breathe. */
+function Explore() {
+  return (
+    <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 lg:pt-14">
+      <p className="v6-edition">Explore</p>
+      <h1 className="v6-h1 mt-2">Find a home.</h1>
+      <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
+        Tell us the dates you actually need. We&apos;ll show what fits, and then
+        what nearly fits, with the reason.
+      </p>
+      <div className="mt-6 -mx-4">
+        <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
+          <SearchForm />
+        </Suspense>
+      </div>
+      <p className="mt-4 text-sm text-ink-muted">
+        Rather keep a search running?{" "}
+        <Link href="/requests/new" className="v6-link">Post a home search</Link>
+      </p>
+    </div>
+  );
+}
+
 function EmptyState() {
   return (
-    <div className="card p-8 text-center">
-      <p className="font-medium">Nothing here for those dates.</p>
-      <p className="mt-1.5 text-sm text-ink-soft max-w-sm mx-auto">
-        Try widening the dates or raising the budget — or post what you're
-        looking for and check back as new places come in.
+    <div className="max-w-lg py-6">
+      <p className="v6-edition">No matches</p>
+      <p className="v6-h2 mt-2">Nothing here just yet.</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+        Nothing fits or nearly fits those dates. Try widening the dates or
+        raising the budget. Or post a home search: it keeps your dates and
+        budget, and shows you the homes that match as they come in.
       </p>
-      <div className="mt-5 btn-row max-w-sm mx-auto">
-        <Link href="/requests/new" className="btn btn-primary">Post what you need</Link>
-        <Link href="/" className="btn btn-secondary">Start over</Link>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Link href="/requests/new" className="btn btn-primary">Post a home search</Link>
+        <Link href="/search" className="v6-link inline-flex min-h-11 items-center">Change the search</Link>
       </div>
     </div>
   );

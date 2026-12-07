@@ -16,13 +16,8 @@ export default async function NewRequestPage() {
   if (needsIdCheckToPublish(user)) redirect("/verify?next=/requests/new");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="text-2xl font-medium tracking-tight">Look for a place</h1>
-      <p className="mt-1.5 text-sm text-ink-soft">
-        Say what you need. We'll show you the places that fit right away, and
-        hosts can see your profile when they reach out.
-      </p>
-      <div className="mt-8">
+    <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 sm:pt-10">
+      <div>
         <RequestForm />
       </div>
     </div>

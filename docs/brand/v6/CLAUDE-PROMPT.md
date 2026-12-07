@@ -1,0 +1,11 @@
+# Claude Code — implement SimbaCasa V6
+Work in the existing separate SimbaCasa design branch. Do not merge or deploy. Read BRAND-AND-UI.md and open SimbaCasa-V6/index.html with its local assets. V6 is the approved visual direction and supersedes V3–V5 styling where they conflict. The production repository remains authoritative for functionality, permissions and data. Do not copy the prototype JavaScript or replace real forms with its simplified demo.
+
+1. Audit existing routes, components, tokens, fonts, logo, data gates and tests. Identify gaps and record baseline screenshots. Preserve existing functionality.
+2. Implement shared tokens, typography, buttons, form controls, mobile navigation, minimal footer and accessible states. Remove generic diagonal arrows, repetitive cards, heavy headings, ornamental separators and corporate footer. Use the original logo; no redraw. Keep gold restrained.
+3. Implement the V6 mobile homepage, Explore, listing, member profile and posting flow. Preserve exact/near matching, map, all form fields, validation, auth and privacy. Adapt desktop thoughtfully. Extend to join, verification, membership, About, First Pride and error/empty states using the guidelines. Keep campaign and social expression separate from everyday utility.
+4. Update development-only /brand-lab with approved V6 direction, tokens, components, Snapshot, Stamp, Moment and campaign/social examples. Keep earlier iterations archived if useful. Never expose fixtures publicly or present sample images as members.
+5. Run existing lint, typecheck, tests and build. Browser-test real routes with safe local fixtures, signed-out and signed-in states, mobile and desktop. Check keyboard, contrast, touch targets, safe areas, overflow, date validation, map fallback, pricing consistency and permissions. Export screenshots at 320/390/768/1440px. Commit in stages.
+6. Report files changed, screenshots, test results, blockers and unresolved decisions. Do not claim tests passed if not run. Stop before merge/deploy. Ask for approval before altering search visibility, payments, renewal, verification rules, First Pride eligibility or credits. Routine visual implementation does not need further approval.
+
+Deliver working branch code, not just another design proposal. Preserve the warmth and restraint of V6; do not reinterpret it into a generic SaaS website.

@@ -95,6 +95,7 @@ export function ListingsMap({
   const markerEls = useRef<Map<number, HTMLButtonElement>>(new Map());
   const resizeObserver = useRef<ResizeObserver | null>(null);
   const [ready, setReady] = useState(false);
+  const [tilesFailed, setTilesFailed] = useState(false);
   // Held in a ref so changing the handler doesn't force every marker to rebuild.
   const onPinClickRef = useRef(onPinClick);
   onPinClickRef.current = onPinClick;
@@ -143,6 +144,17 @@ export function ListingsMap({
       instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.current = instance;
       setReady(true);
+
+      // If the background tiles can't be fetched (offline, blocked network,
+      // tile server down), say so rather than leave a blank panel. Pins and
+      // "Search this area" keep working on top of the plain ground.
+      instance.on("error", (e: { error?: { status?: number; message?: string } }) => {
+        const msg = e?.error?.message ?? "";
+        if (e?.error?.status || /fetch|load|network|style/i.test(msg)) setTilesFailed(true);
+      });
+      instance.once("idle", () => {
+        if (instance.isStyleLoaded()) setTilesFailed(false);
+      });
 
       // The container is often not laid out yet when the map is constructed,
       // and MapLibre caches that zero size — it then never works out which
@@ -244,7 +256,13 @@ export function ListingsMap({
 
   return (
     <div className={`relative ${className}`}>
-      <div ref={container} className="size-full rounded-xl overflow-hidden border border-line" />
+      {/* Plain paper ground under the map, so a missing background never reads as broken white. */}
+      <div ref={container} className="size-full rounded-xl overflow-hidden border border-line bg-[#EFEBE3]" />
+      {tilesFailed && (
+        <p role="status" className="pointer-events-none absolute inset-x-3 bottom-3 rounded-md bg-background/95 px-3 py-2 text-xs text-ink-muted shadow-sm">
+          The map background couldn&apos;t load. The pins are still in the right places.
+        </p>
+      )}
       {onSearchArea && (
         <button
           type="button"

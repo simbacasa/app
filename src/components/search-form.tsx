@@ -27,7 +27,11 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
   const [flintaOnly, setFlintaOnly] = useState(params.get("flintaOnly") === "1");
   const [anmeldung, setAnmeldung] = useState(params.get("anmeldung") === "1");
   const [pets, setPets] = useState(params.get("pets") === "1");
-  const [showFilters, setShowFilters] = useState(!compact);
+  // Secondary filters start folded away everywhere; open only if one is on.
+  const activeFilters =
+    [maxPrice && place, roomType, flintaOnly, anmeldung && hasAnmeldung(place?.country), pets]
+      .filter(Boolean).length;
+  const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
   const nights =
     checkIn && checkOut
@@ -57,12 +61,16 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} suppressHydrationWarning className="card p-4 sm:p-5">
-      <div className="mb-3">
-        <label className="label" htmlFor="place">Where</label>
-        <PlaceInput id="place" place={place} onChange={setPlace} placeholder="Any city — leave empty for everywhere" />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+    <form onSubmit={submit} suppressHydrationWarning className={`v3-search ${compact ? "p-4 lg:p-5" : "p-4 sm:p-6"}`}>
+      {/* The essentials, always visible. On a wide screen with `compact`
+          (the results page) they sit in one row with the button. */}
+      <div className={compact
+        ? "grid gap-3 grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem_auto] lg:items-end"
+        : "grid gap-3 grid-cols-2 sm:grid-cols-[1fr_1fr_6rem]"}>
+        <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-3"}>
+          <label className="label" htmlFor="place">Where</label>
+          <PlaceInput id="place" place={place} onChange={setPlace} placeholder="Any city, or leave empty" />
+        </div>
         <div>
           <label className="label" htmlFor="checkIn">Check in</label>
           <input suppressHydrationWarning id="checkIn" type="date" className="field" required min={today}
@@ -73,25 +81,46 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
           <input suppressHydrationWarning id="checkOut" type="date" className="field" required min={checkIn || today}
                  value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
         </div>
-        <div className="sm:w-24">
+        <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-1"}>
           <label className="label" htmlFor="guests">People</label>
           <input suppressHydrationWarning id="guests" type="number" min={1} max={20} className="field"
                  value={guests} onChange={(e) => setGuests(e.target.value)} />
         </div>
+        {compact && (
+          <button type="submit" disabled={invalid}
+                  className="hidden lg:inline-flex btn btn-primary !min-h-12 px-6">
+            Search
+          </button>
+        )}
       </div>
 
-      <div className="mt-2 min-h-5 text-xs">
-        {invalid ? (
-          <span className="text-flinta">Check-out needs to be after check-in.</span>
-        ) : nights > 0 ? (
-          <span className="text-ink-faint">
-            {nights} {nights === 1 ? "night" : "nights"}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="text-xs" aria-live="polite">
+          {invalid ? (
+            <span className="text-flinta">Check-out needs to be after check-in.</span>
+          ) : nights > 0 ? (
+            <span className="text-[0.8125rem] text-ink-muted">
+              {nights} {nights === 1 ? "night" : "nights"}
+            </span>
+          ) : null}
+        </div>
+        <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
+                aria-controls="more-filters"
+                className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-petrol underline-offset-4 hover:underline">
+          <span aria-hidden className="grid size-5 place-items-center rounded-full border-[1.5px] border-current text-[0.875rem] leading-none">
+            {showFilters ? "–" : "+"}
           </span>
-        ) : null}
+          {showFilters ? "Fewer filters" : "More filters"}
+          {activeFilters > 0 && (
+            <span className="text-[0.8125rem] font-normal text-ink-muted tabular-nums">
+              · {activeFilters} on
+            </span>
+          )}
+        </button>
       </div>
 
-      {showFilters ? (
-        <div className="mt-3 pt-4 border-t border-line grid gap-3 sm:grid-cols-2">
+      {showFilters && (
+        <div id="more-filters" className="mt-2 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="maxPrice">
               Max price per night{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
@@ -129,15 +158,11 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
             </label>
           </div>
         </div>
-      ) : (
-        <button type="button" onClick={() => setShowFilters(true)}
-                className="btn btn-secondary w-full mt-1">
-          More filters
-        </button>
       )}
 
-      <button type="submit" className="btn btn-primary w-full mt-4" disabled={invalid}>
-        Search
+      <button type="submit" disabled={invalid}
+              className={`btn btn-primary mt-4 !flex w-full !min-h-12 ${compact ? "lg:!hidden" : ""}`}>
+        Search homes
       </button>
     </form>
   );

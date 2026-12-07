@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
+import { Moment } from "@/components/v6/moment";
 import { currentUser } from "@/lib/session";
 import { getRequest, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { runSearch } from "@/lib/search";
@@ -8,6 +9,7 @@ import { formatRate } from "@/lib/pricing";
 import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { RequestActions } from "@/components/request-actions";
 import { RequestStatusBadge } from "@/components/request-status-badge";
+import { PostKind } from "@/components/post-kind";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your request · SimbaCasa" };
@@ -18,8 +20,11 @@ const ROOM_LABEL = {
   shared: "A room in a shared flat",
 } as const;
 
-export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function RequestPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const id = Number((await params).id);
+  const justPosted = (await searchParams).posted === "1";
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?next=/requests/${id}`);
 
@@ -41,12 +46,19 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   ].filter((x): x is string => Boolean(x));
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-5 py-8">
+      {justPosted && (
+        <Moment title="Your search is up." className="mb-6 max-w-md">
+          It&apos;s private: only you see it. The homes that fit are below, and
+          we&apos;ll keep matching as new ones are posted.
+        </Moment>
+      )}
       <section className="card p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs text-ink-faint">Looking for a place in {request.city}</p>
-            <h1 className="mt-0.5 text-xl font-medium tracking-tight">
+            <PostKind kind="search" />
+            <p className="mt-2 text-xs text-ink-muted">Looking for a home in {request.city}</p>
+            <h1 className="mt-0.5 text-[1.5rem] font-semibold tracking-[-0.02em]">
               {formatRange(request.checkIn, request.checkOut)}
             </h1>
             <p className="mt-0.5 text-sm text-ink-soft">
@@ -57,7 +69,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               )}
             </p>
             {request.note && (
-              <p className="mt-2 text-sm whitespace-pre-wrap">{request.note}</p>
+              <p className="display mt-3 text-[1.125rem] leading-snug whitespace-pre-wrap"><em>“{request.note}”</em></p>
             )}
             {request.areas.length > 0 && (
               <p className="mt-1 text-sm text-ink-soft">{request.areas.join(", ")}</p>
@@ -101,10 +113,10 @@ function Matches({ results }: { results: Awaited<ReturnType<typeof runSearch>> }
 
       {nearMisses.length > 0 && (
         <section className="mt-10">
-          <h2 className="text-sm font-medium text-ink-soft">Not quite, but close</h2>
-          <p className="mt-1 text-sm text-ink-faint max-w-prose">
-            These don't fit your request as posted. Hosts here are often
-            flexible — it's worth asking.
+          <h2 className="v3-title text-[1.75rem]">Not quite, but close.</h2>
+          <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
+            These don&apos;t fit your request as posted. Hosts here are often
+            flexible, so it&apos;s worth saying hello.
           </p>
           <div className="mt-3 space-y-3">
             {nearMisses.map((l) => (

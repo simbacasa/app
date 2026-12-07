@@ -11,6 +11,8 @@ import { areasFor } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput } from "./place-input";
+import { formatRange } from "@/lib/dates";
+import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
 type RoomType = "whole_flat" | "shared" | "either";
 type Period = "night" | "week" | "month";
@@ -41,6 +43,10 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // New searches: details (stage 2), then a preview (stage 3) before posting.
+  const flow = !e;
+  const [preview, setPreview] = useState(false);
+  const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
 
   const nights =
     checkIn && checkOut
@@ -71,6 +77,8 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
       return;
     }
 
+    if (flow && !preview) { showStep(true); return; }
+
     setSaving(true);
     const response = await fetch(e ? `/api/requests/${e.id}` : "/api/requests", {
       method: e ? "PUT" : "POST",
@@ -90,11 +98,52 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
       setSaving(false);
       return;
     }
-    router.push(`/requests/${body.id}`);
+    router.push(e ? `/requests/${body.id}` : `/requests/${body.id}?posted=1`);
   }
 
+  const roomLabel = { either: "A room or a whole flat", whole_flat: "Only a whole flat", shared: "Only a room in a shared flat" }[roomType];
+
   return (
-    <form onSubmit={submit} suppressHydrationWarning className="space-y-8">
+    <form onSubmit={submit} suppressHydrationWarning>
+      {flow && (preview ? (
+        <>
+          <StepBar step={3} back={() => showStep(false)} />
+          <h1 className="v6-h1">Ready to post?</h1>
+          <p className="mt-2 text-[0.9375rem] text-ink-muted">
+            Your search stays private: only you see it. We use it to show you the homes that fit.
+          </p>
+          <dl className="mt-5 border-t border-[#E8E1D6]">
+            <PreviewRow label="Where">
+              {place?.name ?? "—"}{areas.length > 0 && <span className="block text-xs font-normal text-ink-muted">{areas.join(", ")}</span>}
+            </PreviewRow>
+            <PreviewRow label="When">
+              {checkIn && checkOut && !invalidDates ? formatRange(toDayNumber(checkIn), toDayNumber(checkOut)) : "—"}
+              {datesFlexible && <span className="block text-xs font-normal text-ink-muted">Dates flexible</span>}
+            </PreviewRow>
+            <PreviewRow label="Type">{roomLabel}</PreviewRow>
+            <PreviewRow label="People">
+              {guests}{withChildren ? ", with children" : ""}{withPets ? ", with a pet" : ""}
+            </PreviewRow>
+            <PreviewRow label="Budget">{budget ? `${symbol}${budget} / ${budgetPeriod}` : "Any"}</PreviewRow>
+            <PreviewRow label="Also">
+              {[needsAnmeldung && place?.country === "DE" && "Needs Anmeldung", flintaOnly && "FLINTA housing only"]
+                .filter(Boolean).join(" · ") || "Nothing else"}
+            </PreviewRow>
+          </dl>
+          {note.trim() && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{note}</p>}
+          <PreviewNote />
+        </>
+      ) : (
+        <>
+          <StepBar step={2} back="/post" />
+          <h1 className="v6-h1">Tell us what you need.</h1>
+          <p className="mt-2 text-[0.9375rem] text-ink-muted">
+            We&apos;ll show you the places that fit right away. Your search stays private.
+          </p>
+        </>
+      ))}
+
+      <div hidden={preview} className={`space-y-8 ${flow ? "mt-8" : ""}`}>
       <Section title="When">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -134,9 +183,9 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
             return (
               <button key={area} type="button" onClick={() => toggleArea(area)}
                       aria-pressed={on}
-                      className={`rounded-full border px-3.5 py-2 text-sm transition-colors
-                        ${on ? "bg-accent text-white border-accent"
-                             : "bg-surface text-ink-soft border-line hover:border-line-strong"}`}>
+                      className={`min-h-11 rounded-[3px] border px-3.5 text-sm transition-colors
+                        ${on ? "bg-petrol text-background border-petrol"
+                             : "bg-transparent text-ink border-[#C9C4B8] hover:border-ink-muted"}`}>
                 {area}
               </button>
             );
@@ -202,16 +251,20 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
         </div>
       </Section>
 
-      {error && <p className="text-sm text-flinta">{error}</p>}
+      </div>
+
+      {error && <p role="alert" className="mt-6 text-sm text-delete">{error}</p>}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
-      <div className="btn-row">
-        <Link href={e ? "/my-listings" : "/"} className="btn btn-secondary">
-          Cancel
-        </Link>
+      <div className="btn-row mt-8">
+        {preview ? (
+          <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
+        ) : (
+          <Link href={e ? "/my-listings" : "/"} className="btn btn-secondary">Cancel</Link>
+        )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
-          {saving ? "Saving…" : e ? "Save changes" : "Post request"}
+          {saving ? "Posting…" : e ? "Save changes" : preview ? "Post search" : "Preview"}
         </button>
       </div>
     </form>
@@ -235,10 +288,10 @@ function Check({ checked, onChange, label, hint }:
 function Section({ title, hint, children }:
   { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="card p-5 space-y-4">
+    <section className="space-y-4 border-t border-[#E8E1D6] pt-6">
       <div>
-        <h2 className="font-medium">{title}</h2>
-        {hint && <p className="text-xs text-ink-faint mt-0.5">{hint}</p>}
+        <h2 className="v6-h2 !text-[1.375rem]">{title}</h2>
+        {hint && <p className="text-sm text-ink-muted mt-1">{hint}</p>}
       </div>
       {children}
     </section>

@@ -17,7 +17,7 @@ export default async function ProfilePage({
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8">
-      <h1 className="text-2xl font-medium tracking-tight">Your profile</h1>
+      <h1 className="v3-title text-[clamp(2rem,1.6rem+1.6vw,2.5rem)]">Your profile</h1>
       <p className="mt-1.5 text-sm text-ink-soft">
         {user.telegramHandle ?? "Signed in with Telegram"}
         {" · "}

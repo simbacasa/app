@@ -9,7 +9,7 @@ export function ReportButton({ listingId }: { listingId: number }) {
   const [error, setError] = useState<string | null>(null);
 
   if (state === "sent") {
-    return <p className="text-sm text-ink-soft">Thanks — we'll take a look.</p>;
+    return <p className="text-sm text-ink-soft">Thanks. We'll take a look.</p>;
   }
 
   if (!open) {
@@ -43,7 +43,7 @@ export function ReportButton({ listingId }: { listingId: number }) {
       <textarea suppressHydrationWarning id="reason" required minLength={10} maxLength={1000} rows={3}
                 className="field resize-y" value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="A scam, a duplicate, something offensive…" />
+                placeholder="A price that seems unfair, a scam, a duplicate, something offensive…" />
       {error && <p className="mt-1.5 text-xs text-flinta">{error}</p>}
       <div className="mt-3 btn-row">
         <button type="button" onClick={() => setOpen(false)} className="btn btn-secondary">

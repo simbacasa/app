@@ -22,20 +22,22 @@ export function JoinPage({
   const here = code ? `/join/${code}` : "/join";
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
+    <div className="mx-auto max-w-md px-5 pt-6 pb-12 sm:pt-12">
+      <JoinProgress />
       {inviter ? (
         <div className="flex items-center gap-3">
           <AvatarZoom name={inviter.name} image={inviter.image} size={48} />
-          <h1 className="text-2xl font-medium tracking-tight text-balance">
+          <h1 className="v6-h2 text-balance">
             {inviterName} invited you to SimbaCasa
           </h1>
         </div>
       ) : (
-        <h1 className="text-2xl font-medium tracking-tight">Join SimbaCasa</h1>
+        <h1 className="v6-h1">Good to see you.</h1>
       )}
-      <p className="mt-3 text-sm text-ink-soft">
-        SimbaCasa is a community for finding and offering rooms and flats,
-        member to member. Every new member is approved by an admin.
+      <p className="mt-4 text-body text-ink-muted">
+        SimbaCasa is a community for finding and sharing rooms and flats,
+        member to member. Every new member is approved by an admin; everyone
+        who posts also verifies their identity.
       </p>
 
       <div className="mt-8">
@@ -51,7 +53,7 @@ function Step({ viewer, code, here }: {
   if (!viewer) {
     return (
       <>
-        <p className="mb-3 text-sm font-medium">1. Sign in with Telegram</p>
+        <p className="mb-3 text-sm font-semibold">1 · Sign in with Telegram</p>
         <Suspense fallback={<div className="card h-40 animate-pulse" />}>
           <SignInForm telegram={isTelegramConfigured()} next={here}
                       testMembers={isDevSignInEnabled() ? [...DEV_TEST_MEMBERS] : []} needsCode={testSignInNeedsCode()} />
@@ -79,8 +81,8 @@ function Step({ viewer, code, here }: {
 
   if (viewer.joinRequestedAt) {
     return (
-      <Notice title="Thanks, your request is in.">
-        An admin will look at it soon. Meanwhile you can{" "}
+      <Notice title="Good to have you here.">
+        Your request is in, and an admin will look at it soon. Meanwhile you can{" "}
         <Link href="/" className="underline underline-offset-2">browse places</Link>
         {" "}or{" "}
         <Link href="/profile" className="underline underline-offset-2">edit your profile</Link>.
@@ -103,10 +105,20 @@ function Step({ viewer, code, here }: {
   );
 }
 
+/** Joining is two steps: approval here, then the ID check on /verify. */
+function JoinProgress() {
+  return (
+    <ol className="mb-5 flex gap-4 text-[0.8125rem]" aria-label="Progress">
+      <li className="font-medium text-petrol" aria-current="step">1 · Join the community</li>
+      <li className="text-ink-muted">2 · Verify your ID</li>
+    </ol>
+  );
+}
+
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="card p-5">
-      <p className="font-medium">{title}</p>
+    <div className="border-l-2 border-petrol pl-4">
+      <p className="v6-h2">{title}</p>
       <p className="mt-1.5 text-sm text-ink-soft">{children}</p>
     </div>
   );

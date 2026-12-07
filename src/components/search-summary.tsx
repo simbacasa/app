@@ -39,7 +39,7 @@ export function SearchSummary({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="w-full card px-4 py-3 flex items-center gap-3 text-left active:bg-paper"
+          className="w-full border border-[#C9C4B8] rounded-[3px] px-4 py-3 flex items-center gap-3 text-left active:bg-white"
         >
           <SearchIcon />
           <span className="min-w-0 flex-1">
@@ -51,6 +51,7 @@ export function SearchSummary({
               {guests} {guests === 1 ? "person" : "people"}
             </span>
           </span>
+          <span className="text-sm font-medium text-petrol underline underline-offset-4">Edit</span>
         </button>
 
         {open && (
