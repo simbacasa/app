@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { MembershipPicker } from "@/components/membership-picker";
-import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT } from "@/lib/launch-copy";
+import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT, chargingNotice } from "@/lib/launch-copy";
 
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
+// The free-period copy names the charging date while it is ahead, so it must not be frozen at build time.
+export const dynamic = "force-dynamic";
 
 /**
  * DESIGN PREVIEW. No payments exist in the app yet: there's no provider,
@@ -41,7 +43,7 @@ export default function MembershipPage() {
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">Free while we get started</dt>
-              <dd className="mt-1 text-ink-muted">{LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
+              <dd className="mt-1 text-ink-muted">{chargingNotice() ?? LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
             </div>
           </dl>
         </div>

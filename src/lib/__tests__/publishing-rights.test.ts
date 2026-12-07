@@ -32,3 +32,20 @@ describe("charging start", () => {
     expect(chargingHasStarted(at("2027-06-30T22:00:00Z"), day)).toBe(true);
   });
 });
+
+import { chargingNotice } from "../launch-copy";
+import { toDayNumber } from "../dates";
+
+describe("advance notice of paid publishing", () => {
+  const start = toDayNumber("2027-03-01");
+  it("is silent while no charging date is set", () => {
+    expect(chargingNotice(new Date("2027-02-01T12:00:00Z"), null)).toBeNull();
+  });
+  it("names the date while it is ahead", () => {
+    expect(chargingNotice(new Date("2027-02-28T22:59:00Z"), start)).toBe(
+      "Paid publishing starts on 1 Mar 2027. Until then, posting and editing stay free.");
+  });
+  it("disappears from 00:00 Berlin on the charging day", () => {
+    expect(chargingNotice(new Date("2027-02-28T23:00:00Z"), start)).toBeNull();
+  });
+});

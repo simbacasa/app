@@ -9,12 +9,32 @@ model (a 42-day campaign, with posts free for good).
 - **From the day it starts,** anything that puts a post up or changes it needs an active membership:
   posting, editing, "Available again", "Still looking" and new dates.
 - **Taking a post down is always free:** marking it taken or found, closing it, deleting it.
-- **Posts already up stay up until their dates pass.** That includes posts that went up before
+- **Posts already up stay up until their dates pass** (current implementation; see the open
+  decision below). That includes posts that went up before
   charging started and posts made under a membership that has since ended. They just can't be
   changed or put back up without a membership.
 
 The same rule covers the start and any membership that ends. Nothing is stored per post, and
 nothing is paused or taken down when a membership ends.
+
+## Telling the community first
+
+Boris, 7 Dec 2026: the charging date is announced to the community before it starts, and is never
+hard-coded or set without his approval.
+
+- Once `CHARGING_STARTS` is set to a future date, the home, membership and First Pride pages say
+  "Paid publishing starts on <date>. Until then, posting and editing stay free." (`chargingNotice()`
+  in `src/lib/launch-copy.ts`). The notice disappears at 00:00 Berlin on that day.
+- Announce it in the Telegram group (and by bot DM to members with posts up, once that exists) when
+  the date is set. The notice period is an open decision.
+
+## Open decisions
+
+- **OPEN: existing active posts on the charging date.** Today they stay up until their dates pass
+  but can't be edited or put back up without a membership. Alternatives: a grace period, or pausing
+  them until the owner has a membership.
+- **OPEN: the charging date itself, and how many days' notice the community gets.**
+- **OPEN: Telegram announcement / bot DM before charging** (not built).
 
 ## Setting it
 
