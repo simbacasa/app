@@ -52,6 +52,22 @@ Apply with the existing `npm run db:migrate`, in order. Tested on a fresh DB and
 |---|---|
 | `0013_telegram_posts.sql` | Creates `telegram_posts`; **backfills** one row per listing with a `telegram_message_id` (state `sent`). |
 | `0014_account_deletion.sql` | `reports.reporter_id` becomes nullable with `ON DELETE SET NULL` (was CASCADE); creates `deletion_cleanup`. |
+
+### What account deletion keeps (records that may need to be retained)
+
+Checked against the schema on this branch:
+
+| Record | On deletion | Why |
+|---|---|---|
+| Payments, invoices, tax records | — | **None exist** (no Stripe yet). Nothing financial can be destroyed. Retention rules must be designed in before payments ship. |
+| Reports the member filed about others | **Kept**, reporter anonymised | Moderation/safety record about someone else's listing. (On `main` these were deleted with the reporter.) |
+| Admin decisions about other members (`reviewed_by`, `id_checked_by`) | **Kept**, admin anonymised | Unchanged behaviour. |
+| Reports about the member's own listings | Deleted with the listing | Unchanged (cascade from listings). Decide whether these must be kept. |
+| Ban status | Not reachable | Banned members can't delete themselves (`requireUser` refuses them); admins handle those cases. |
+| Sessions, logins, profile, posts, photos, ID images, reveals, stays they hosted, reviews, introductions | Deleted | Not needed once the account is gone (spec ch. 16). |
+| Server logs (Vercel), Telegram's own copies | Outside the app | Retention set by those services; for the privacy policy. |
+
+No retention periods were invented. Open for legal review: whether any security/moderation record must be kept longer or in a different form, and the retention design for payments.
 | `0015_introductions.sql` | Adds `users.intro_requests_paused`, `users.bot_dm_status`; creates `introductions`, `member_blocks`. |
 
 Deploy order: migrate first, then deploy code (the previous app version keeps working against the migrated DB).
@@ -76,7 +92,8 @@ After changing the bot: re-run `scripts/telegram-setup.mjs` so the webhook also 
 
 ## 5. Security findings
 
-* **SEC-01 (test sign-in):** on `main`, the test sign-in is switched on for any deployment where `TEST_SIGN_IN_CODE` is set, and the seed data includes an admin test member. Whether production is exposed depends on its configuration and database, which were **not** accessed. **Immediate action for Ezequiel, before any pilot invitation and independent of this branch:** run the read-only checks in the private note `SECURITY_FINDING_SEC-01_TEST_LOGIN.md` (shared privately, not in this public repo), remove the variable from Production if present, and check the logs/sessions listed there. This branch closes the code path for production regardless of configuration (regression tests: unit, route-level 404 without cookie, seed guard).
+* **URGENT — SEC-01 (test sign-in):** on `main`, a test-only sign-in path can be enabled on a deployed environment by configuration. Whether production is exposed depends on its configuration and database, which were **not** accessed. **Immediate action for Ezequiel, before any pilot invitation and independent of this branch:** run the read-only checks in the private note "SEC-01" (shared privately, deliberately not in this public repo) and apply its mitigation. This branch closes the code path for production regardless of configuration (regression tests: unit, route-level 404 without cookie, seed guard).
+* **URGENT — production database connections:** `src/db/index.ts` creates a new Postgres client on every `getDb()` call when `NODE_ENV=production` (only development reuses one). Each client keeps its own pool, so a busy serverless instance can open far more connections than needed and exhaust Neon's limit. Not changed in this sprint. **Check:** Neon dashboard → active connections over time, and Vercel logs for "too many connections"/"remaining connection slots". Fix is small (reuse one client per instance, as development already does) and should be its own reviewed PR.
 * **Fixed on this branch:** racy post limit (3 parallel reactivations gave 4 live offers; now 10 parallel → exactly 2); duplicate group posts on edit errors/concurrency; account deletion leaving group posts and R2 files (listing photos, avatar, ID images); hosts could re-publish a listing an admin had hidden.
 * **Still open:** ID image handling is paused, not fixed (no expiry for unreviewed submissions, every admin can view, no viewing log, keys not bound to uploader, no server-side size limit, bucket settings unverified). Members see the full street address of listings (P0-9). No persistent rate limit on test sign-in (now limited to isolated previews). `src/db/index.ts` creates a new Postgres client per `getDb()` call in production (connection leak, flagged earlier).
 
@@ -99,10 +116,12 @@ Not run: tests against a real Telegram bot (no test bot/credentials available), 
 
 1. SEC-01 configuration on production (above) — independent of this branch.
 2. Deploying with defaults pauses ID uploads (intended) and keeps the ID publish rule (see §4).
-3. Copy states that published searches are visible to approved members and shared in Telegram; the behaviour (People looking, search posts in Telegram) is Sprint 2 (P0-6/P0-7). The mismatch errs on the side of less privacy promised, not more.
-4. Migration 0014 changes report retention on account deletion (kept, anonymised) — confirm with legal (§8).
-5. `unknown` Telegram sends require a manual check (rare; logged by the daily cron as `heldUnknown`).
-6. Introductions must stay off until tested with a test bot and group.
+3. **Copy is ahead of behaviour: published home searches are NOT yet visible to other members and are NOT yet posted to Telegram**, although the updated copy says they are (Boris's requested model). The behaviour is Sprint 2 (P0-6/P0-7). The mismatch errs on the side of less privacy promised, not more, but should not go live for long without the feature.
+4. **Street-address exposure (for review):** approved members see a listing's full address, including house number, on the listing page (visitors see only the area; Telegram posts show only the area). Boris's decision is area publicly, street only if the host opts in, exact address only privately (P0-9, DEC-4). Not changed in this sprint.
+5. Migration 0014 changes report retention on account deletion (kept, anonymised) — confirm with legal (§8).
+6. `unknown` Telegram sends require a manual check (rare; logged by the daily cron as `heldUnknown`).
+7. Introductions must stay off until tested with a test bot and group.
+8. Production database connection handling (§5).
 
 ## 8. Unresolved decisions (not assumed approved)
 
@@ -137,7 +156,7 @@ Optional: `INTRODUCTIONS_ENABLED=true` in `.env.local` to see the prototype (`/l
 
 ## 10. Recommended next actions
 
-1. **Ezequiel:** SEC-01 production checks and mitigation (private note) — first gate.
+1. **Ezequiel:** SEC-01 production checks and mitigation (private note) — first gate. Then the production database connection check (§5).
 2. Review this branch (or `sprint1-backend-only` first), then decide: merge this branch and close PR #1.
 3. Decide DEC-2 (sets `ID_CHECK_REQUIRED_TO_PUBLISH`) and DEC-3.
 4. Create a test bot, test group (with Homes / People looking topics) and 3 test accounts (with username / without / without + private forwards); run the introductions test matrix from `TELEGRAM_INTRODUCTIONS_POC_PLAN.md` on an isolated preview DB.
