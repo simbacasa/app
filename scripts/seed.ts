@@ -135,14 +135,16 @@ async function main() {
     const nightly = pick([35, 40, 45, 50, 55, 65, 80]) * 100;
     const shape = i % 4;
     const priceNight = shape === 3 ? null : nightly;
-    const priceWeek = shape === 1 || shape === 2 ? Math.round(nightly * 7 * 0.85) : null;
-    const priceMonth = shape === 2 || shape === 3 ? Math.round(nightly * 30 * 0.6) : null;
+    // Whole euros only, like a host would type them (the form takes no cents).
+    const euros = (cents: number) => Math.round(cents / 100) * 100;
+    const priceWeek = shape === 1 || shape === 2 ? euros(nightly * 7 * 0.85) : null;
+    const priceMonth = shape === 2 || shape === 3 ? euros(nightly * 30 * 0.6) : null;
 
     const perNight = Math.min(
       ...[
         priceNight,
-        priceWeek === null ? null : Math.round(priceWeek / 7),
-        priceMonth === null ? null : Math.round(priceMonth / 30),
+        priceWeek === null ? null : euros(priceWeek / 7),
+        priceMonth === null ? null : euros(priceMonth / 30),
       ].filter((n): n is number => n !== null),
     );
 
