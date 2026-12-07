@@ -13,7 +13,6 @@ import { NIGHTS_IN, type PricePeriod } from "./pricing";
 import { currencyFor } from "./currency";
 import type { RequestInput } from "./validation";
 import type { SearchParams } from "./search-query";
-import { endFreeStatus, publishingNow } from "./publishing-rights";
 import type { Executor } from "./post-limits";
 
 export type HousingRequest = typeof housingRequests.$inferSelect;
@@ -139,8 +138,4 @@ export async function setRequestStatus(
   await db.update(housingRequests)
     .set({ status, updatedAt: Date.now() })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)));
-  // Found or closed by its owner: the free launch status ends for good.
-  if (status !== "open") {
-    await endFreeStatus(db, "search", id, seekerId, status === "found" ? "fulfilled" : "withdrawn", publishingNow());
-  }
 }

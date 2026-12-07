@@ -1,6 +1,6 @@
 # First Pride — Sprint 1 handover
 
-> **Update 7 Dec 2026:** bot-mediated introductions are **CANCELLED — NOT REQUIRED** (Boris). The P0-H prototype has been removed in a follow-up commit (migration `0017_remove_introductions.sql`); rows below about introductions are kept as history. Replacement workstream: **Direct Telegram Contact — Privacy-Safe Implementation** (`docs/DIRECT_TELEGRAM_CONTACT.md`). Launch-free listing rules: `docs/LAUNCH_FREE_LISTINGS_HANDOVER.md`.
+> **Update 7 Dec 2026:** bot-mediated introductions are **CANCELLED — NOT REQUIRED** (Boris). The P0-H prototype has been removed in a follow-up commit (migration `0017_remove_introductions.sql`); rows below about introductions are kept as history. Replacement workstream: **Direct Telegram Contact — Privacy-Safe Implementation** (`docs/DIRECT_TELEGRAM_CONTACT.md`). Paid publishing rules (replaced the launch-free model, 7 Dec 2026): `docs/PAID_PUBLISHING.md`.
 
 For: Ezequiel (review, merge, deploy) · Requested by: Boris · Prepared: 7 Dec 2026
 Branch: `feature/first-pride-foundation` (local only, **not pushed**) · Base: `main` @ `6d40dad`

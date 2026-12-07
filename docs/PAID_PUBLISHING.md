@@ -1,0 +1,42 @@
+# Paid publishing
+
+Decided by Ezequiel and Boris on 7 Dec 2026. It replaces the launch-free
+model (a 42-day campaign, with posts free for good).
+
+## The rule
+
+- **Until charging starts,** posting and editing are free for every approved member.
+- **From the day it starts,** anything that puts a post up or changes it needs an active membership:
+  posting, editing, "Available again", "Still looking" and new dates.
+- **Taking a post down is always free:** marking it taken or found, closing it, deleting it.
+- **Posts already up stay up until their dates pass.** That includes posts that went up before
+  charging started and posts made under a membership that has since ended. They just can't be
+  changed or put back up without a membership.
+
+The same rule covers the start and any membership that ends. Nothing is stored per post, and
+nothing is paused or taken down when a membership ends.
+
+## Setting it
+
+| Variable | Meaning |
+|---|---|
+| `CHARGING_STARTS` | A Berlin calendar date, `YYYY-MM-DD`. From 00:00 Berlin that day, posting and editing need a membership. **Unset means free.** |
+
+Don't set it in production until members can get a membership. Until Stripe is built, an admin
+can add one by hand:
+
+```sql
+INSERT INTO publishing_memberships (user_id, starts_at, ends_at, source)
+VALUES ('<user id>', now(), now() + interval '1 year', 'admin');
+```
+
+## Where it lives
+
+- `src/lib/publishing-rights.ts`: the rule.
+- `src/lib/post-limits.ts` (`publishWithinLimit`): every path that puts a post up or edits it runs
+  the check in one transaction, together with the two-post limit.
+- `drizzle/migrations/0016_publishing_memberships.sql`: the `publishing_memberships` table,
+  plus `paused_reason` for the coming availability confirmation.
+- When refused, the API answers `402` with `needsPublishingMembership: true`.
+- Tests: `src/lib/__tests__/publishing-rights.test.ts` (dates) and
+  `publishing-rights.db.test.ts` (every case through the real routes, for offers and searches).

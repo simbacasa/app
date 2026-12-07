@@ -40,7 +40,7 @@ export default function MembershipPage() {
               <dd className="mt-1 text-ink-muted">Planned: once a year. We&apos;ll remind you on Telegram before it runs out, and you choose the amount again each time.</dd>
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
-              <dt className="font-semibold">Free publishing at launch</dt>
+              <dt className="font-semibold">Free while we get started</dt>
               <dd className="mt-1 text-ink-muted">Planned for our public launch: {LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
             </div>
           </dl>

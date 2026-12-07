@@ -1,10 +1,10 @@
 /**
- * The one wording of the launch offer (Boris, 7 Dec 2026), used everywhere
- * it appears so the pages can't drift apart. Rules: src/lib/publishing-rights.ts.
- * The campaign hasn't started, so pages present it as planned for the public launch.
+ * The one wording of the free period, used everywhere it appears so the
+ * pages can't drift apart. Rules: src/lib/publishing-rights.ts.
+ * Charging hasn't started, so pages present it as planned.
  */
 export const LAUNCH_OFFER =
-  "Publish your home or search for free during our first six weeks. Your listing stays free until you've found your match or choose to take it down.";
+  "Posting your home or your search is free while we get started. We'll tell you well before that changes.";
 
 export const LAUNCH_OFFER_SMALL_PRINT =
-  "Free doesn't mean forever live: you still confirm from time to time that it's available, and it comes down when its dates pass. Posts first published after the six weeks need an annual membership.";
+  "Once memberships begin, posting something new or changing a post needs one. Posts already up stay up until their dates pass, and taking a post down is always free.";

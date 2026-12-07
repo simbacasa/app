@@ -15,9 +15,8 @@ export const metadata = {
  *
  * Sprint 1 (P0-B): the First Pride is the pilot of about 30–50 members
  * (Product Spec V1.0, App. C). The earlier "first 100 hosts, three months
- * free" offer is superseded and no longer shown. The public-launch campaign
- * (six weeks of free publishing; each post first published in it stays free
- * until its owner finds a match or takes it down) is marked planned. Nothing in the data marks pilot members, so this page shows no
+ * free" offer is superseded and no longer shown. Free posting until
+ * memberships begin (src/lib/publishing-rights.ts) is marked planned. Nothing in the data marks pilot members, so this page shows no
  * counts and no serials.
  */
 export default function FirstPridePage() {

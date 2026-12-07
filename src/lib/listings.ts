@@ -19,7 +19,6 @@ import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE } from "./list
 
 export { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE };
 import type { Block } from "./matching";
-import { endFreeStatus, publishingNow } from "./publishing-rights";
 import { countActiveOffers, type Executor } from "./post-limits";
 
 /**
@@ -214,12 +213,6 @@ export async function setListingStatus(
   await db.update(listings)
     .set({ status, updatedAt: Date.now() })
     .where(and(eq(listings.id, id), eq(listings.hostId, hostId)));
-  // The owner taking it down or marking it taken ends its free launch status
-  // for good (it can't be reused for another place). Date expiry, pauses and
-  // moderation never go through here.
-  if (status !== "published") {
-    await endFreeStatus(db, "offer", id, hostId, status === "taken" ? "fulfilled" : "withdrawn", publishingNow());
-  }
 }
 
 /**

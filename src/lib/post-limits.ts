@@ -16,7 +16,7 @@ import { housingRequests, listings } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
-import { checkPublishingRight, recordPublication, publishingNow } from "./publishing-rights";
+import { checkPublishingRight, clearPause, publishingNow } from "./publishing-rights";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -70,11 +70,9 @@ export function countActive(db: Executor, kind: PostKind, userId: string, except
  * the limit existed. `write` runs in the same transaction. For a new post,
  * `write` must return its id.
  *
- * Every live-making write also passes the publishing-rights check (launch
- * campaign / annual membership, src/lib/publishing-rights.ts) and, the first
- * time a post goes live, records its first publication and basis — all in
- * this one transaction, so neither the limit nor the campaign boundary can
- * be raced.
+ * Every live-making write (posting, editing, putting back up) also passes
+ * the publishing-rights check (once charging has started, a membership is
+ * needed: src/lib/publishing-rights.ts), in this same transaction.
  */
 export async function publishWithinLimit<T>(
   kind: PostKind,
@@ -89,12 +87,11 @@ export async function publishWithinLimit<T>(
     if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
       throw new PostLimitError(kind);
     }
-    const now = publishingNow();
-    const decided = await checkPublishingRight(tx, kind, opts.postId, userId, now);
+    await checkPublishingRight(tx, userId, publishingNow());
     const result = await write(tx);
     const id = opts.postId ?? (typeof result === "number" ? result : null);
     if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
-    if (decided && result !== false) await recordPublication(tx, kind, id, decided, now);
+    if (result !== false) await clearPause(tx, kind, id);
     return result;
   });
 }

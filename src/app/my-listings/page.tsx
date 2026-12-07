@@ -9,7 +9,6 @@ import { formatRange, todayInBerlin, fromDayNumber } from "@/lib/dates";
 import { guestCandidates, reviewsToWrite } from "@/lib/stays";
 import { Avatar } from "@/components/avatar";
 import { RequestStatusBadge } from "@/components/request-status-badge";
-import { isLaunchFree } from "@/lib/publishing-rights";
 import { RequestActions } from "@/components/request-actions";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { PostKind } from "@/components/post-kind";
@@ -90,11 +89,8 @@ export default async function MyListingsPage() {
                   {l.status === "taken" && <span className="badge bg-paper text-ink-soft border border-line">Taken</span>}
                   {l.status === "hidden" && <span className="badge bg-flinta-soft text-flinta">Hidden by an admin</span>}
                   {l.status === "paused" && (
-                    <span className="badge bg-flexible-soft text-flexible">
-                      {l.pausedReason === "membership" ? "Paused: membership ended" : "Paused: confirm it's still available"}
-                    </span>
+                    <span className="badge bg-flexible-soft text-flexible">Paused: confirm it&apos;s still available</span>
                   )}
-                  {isLaunchFree(l) && <span className="badge bg-paper text-ink-soft border border-line">Free launch listing</span>}
                   {l.expired && l.status === "published" && (
                     <span className="badge bg-flexible-soft text-flexible">Dates have passed</span>
                   )}
