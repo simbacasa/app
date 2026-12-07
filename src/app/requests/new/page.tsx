@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { currentUser, isMember, isIdVerified } from "@/lib/session";
+import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { RequestForm } from "@/components/request-form";
 
@@ -13,7 +13,7 @@ export default async function NewRequestPage() {
   // Hosts reply in chat, so the handle comes first — same as posting a place.
   if (!hasContact(user)) redirect("/profile?next=/requests/new");
   // Publishing an offer or a search needs an ID an admin has checked.
-  if (!isIdVerified(user)) redirect("/verify?next=/requests/new");
+  if (needsIdCheckToPublish(user)) redirect("/verify?next=/requests/new");
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { currentUser, isMember, isIdVerified } from "@/lib/session";
+import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import Link from "next/link";
 import { ListingForm } from "@/components/listing-form";
@@ -16,7 +16,7 @@ export default async function NewListingPage() {
   // A listing nobody can reply to is useless, so the handle comes first.
   if (!hasContact(user)) redirect("/profile?next=/new");
   // Publishing an offer or a search needs an ID an admin has checked.
-  if (!isIdVerified(user)) redirect("/verify?next=/new");
+  if (needsIdCheckToPublish(user)) redirect("/verify?next=/new");
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">

@@ -25,6 +25,7 @@ import { getListing } from "./listings";
 import { formatAllRates } from "./pricing";
 import { formatRange } from "./dates";
 import { areaOf } from "./visibility";
+import { idUploadsPaused, reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, postsNeedingAttention, postsWithDeferredEdits,
@@ -103,7 +104,9 @@ export async function onMemberRejected(userId: string) {
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
   await quietly("send the ID check result", () => dm(userId, decision === "verified"
     ? `Your ID is checked. You can now publish a place or a search: ${siteUrl("/post")}`
-    : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
+    : idUploadsPaused()
+      ? "The admins couldn't confirm your ID from the photos you sent. Your photos have been deleted. New ID checks are paused during the pilot; we'll let you know when they reopen."
+      : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
 }
 
 /* ---------------------------------------------------------- stays, reviews */
@@ -130,7 +133,7 @@ export async function onStayRecorded(stayId: number) {
     if (!stay?.guestId) return;
     const lines = [
       `${escapeHtml(await nameOf(stay.hostId))} marked <b>${escapeHtml(stay.listingTitle)}</b> as taken, with you staying.`,
-      "After your stay, you'll be asked to write a short review of each other.",
+      ...(reviewsEnabled() ? ["After your stay, you'll be asked to write a short review of each other."] : []),
     ];
     if (await needsMembershipInvite(stay.guestId)) {
       lines.push("", `Deal closed? Become a member: ${siteUrl("/membership")}`);
@@ -145,7 +148,8 @@ export async function onStayRecorded(stayId: number) {
  * once the bot can actually send, so nothing is skipped while it's off.
  */
 export async function sendReviewRequests(): Promise<number> {
-  if (!isBotConfigured()) return 0;
+  // Reviews are off during the pilot (REVIEWS_ENABLED): nobody is asked.
+  if (!isBotConfigured() || !reviewsEnabled()) return 0;
   const due = await staysDueForReviewRequest();
   for (const stay of due) {
     const link = siteUrl(`/stays/${stay.id}/review`);
@@ -162,6 +166,7 @@ export async function sendReviewRequests(): Promise<number> {
  * (agreed plan: "review received by a non-member"), alert the admins too.
  */
 export async function onReviewWritten(reviewId: number) {
+  if (!reviewsEnabled()) return;
   await quietly("tell someone about their review", async () => {
     const [review] = await getDb().select().from(reviews).where(eq(reviews.id, reviewId)).limit(1);
     if (!review) return;

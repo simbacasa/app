@@ -2,12 +2,15 @@ import { after } from "next/server";
 import { onReviewWritten } from "@/lib/bot";
 import { hasReviewed, reviewOpen, saveReview, stayForReview, REVIEW_MAX, REVIEW_MIN } from "@/lib/stays";
 import { requireContactableUser, authErrorResponse } from "@/lib/session";
+import { reviewsEnabled } from "@/lib/pilot-flags";
 
 /** Write a review of the other person in a stay: once each, once it's ended. */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // Reputation is TBD: no new reviews during the pilot. Existing ones are kept.
+  if (!reviewsEnabled()) return Response.json({ error: "Not found." }, { status: 404 });
   try {
     const user = await requireContactableUser();
     const stay = await stayForReview(Number((await params).id), user.id);

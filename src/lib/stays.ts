@@ -7,6 +7,7 @@
  * sides lets each of them write one review of the other. Reviews are written
  * text only: with so few stays per person a star rating would say little.
  */
+import { reviewsEnabled } from "./pilot-flags";
 import { and, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
@@ -101,6 +102,8 @@ export function reviewOpen(stay: { endsOn: number | null }, today = todayInBerli
 
 /** Stays this user can review and hasn't yet, newest first. */
 export async function reviewsToWrite(userId: string): Promise<StayForReview[]> {
+  // Reviews are off during the pilot (P0-F): nothing to write, data kept.
+  if (!reviewsEnabled()) return [];
   const today = todayInBerlin();
   const rows = await getDb()
     .select({ id: stays.id })
@@ -147,6 +150,8 @@ export interface ReviewShown {
 
 /** Reviews about this person, newest first. */
 export async function reviewsAbout(userId: string): Promise<ReviewShown[]> {
+  // Reviews are off during the pilot (P0-F): none shown, data kept.
+  if (!reviewsEnabled()) return [];
   const author = alias(users, "author");
   const rows = await getDb()
     .select({

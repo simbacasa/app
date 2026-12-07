@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { currentUser } from "@/lib/session";
+import { reviewsEnabled } from "@/lib/pilot-flags";
 import { hasReviewed, reviewOpen, stayForReview, REVIEW_MAX, REVIEW_MIN } from "@/lib/stays";
 import { formatDay } from "@/lib/dates";
 import { Avatar } from "@/components/avatar";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Write a review · SimbaCasa" };
 
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+  if (!reviewsEnabled()) notFound();
   const id = Number((await params).id);
   const user = await currentUser();
   if (!user) redirect(`/sign-in?next=/stays/${id}/review`);

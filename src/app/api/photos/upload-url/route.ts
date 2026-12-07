@@ -1,5 +1,6 @@
 import { createUploadUrl, photoKey, isAllowedPhotoType, idBucket, idCheckKey } from "@/lib/photos";
 import { requireContactableUser, requireUser, authErrorResponse } from "@/lib/session";
+import { idUploadsPaused, ID_UPLOADS_PAUSED_MESSAGE } from "@/lib/pilot-flags";
 
 export async function POST(request: Request) {
   try {
@@ -16,6 +17,10 @@ export async function POST(request: Request) {
     }
 
     // ID photos and selfies go to the private bucket, never the public one.
+    // Paused for the pilot (P0-C): no upload URL is issued at all.
+    if (purpose === "id-check" && idUploadsPaused()) {
+      return Response.json({ error: ID_UPLOADS_PAUSED_MESSAGE, paused: true }, { status: 423 });
+    }
     if (purpose === "id-check") {
       return Response.json(await createUploadUrl(idCheckKey(contentType), contentType, idBucket()));
     }

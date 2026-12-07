@@ -12,6 +12,7 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
+import { idCheckRequiredToPublish, idUploadsPaused } from "./pilot-flags";
 
 /** The signed-in user, or null. */
 export async function currentUser(): Promise<User | null> {
@@ -44,12 +45,18 @@ export async function requireContactableUser(): Promise<User> {
 
 /**
  * A member who may publish an offer or a search: everything above, plus an
- * ID an admin has checked. Browsing and contacting don't need the ID check.
+ * ID an admin has checked — while ID_CHECK_REQUIRED_TO_PUBLISH is on (the
+ * default). Browsing and contacting don't need the ID check.
  */
 export async function requirePublisher(): Promise<User> {
   const user = await requireContactableUser();
-  if (!isIdVerified(user)) throw new IdCheckRequiredError();
+  if (needsIdCheckToPublish(user)) throw new IdCheckRequiredError();
   return user;
+}
+
+/** Whether this member still has to pass the ID check before publishing. */
+export function needsIdCheckToPublish(user: Pick<User, "idCheckStatus">): boolean {
+  return idCheckRequiredToPublish() && !isIdVerified(user);
 }
 
 export function isIdVerified(user: Pick<User, "idCheckStatus">): boolean {
@@ -80,7 +87,11 @@ export class MembershipRequiredError extends Error {
   constructor() { super("An admin needs to approve your membership first."); }
 }
 export class IdCheckRequiredError extends Error {
-  constructor() { super("We need to check your ID before you can publish."); }
+  constructor() {
+    super(idUploadsPaused()
+      ? "Publishing is open to members whose ID was already checked. New ID checks are paused during the pilot."
+      : "We need to check your ID before you can publish.");
+  }
 }
 export class ForbiddenError extends Error {
   constructor() { super("You don't have access to that."); }

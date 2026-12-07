@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { submitIdCheck } from "@/lib/id-check";
 import { requireContactableUser, authErrorResponse } from "@/lib/session";
+import { idUploadsPaused, ID_UPLOADS_PAUSED_MESSAGE } from "@/lib/pilot-flags";
 
 const schema = z.object({ docKey: z.string(), selfieKey: z.string() });
 
@@ -8,6 +9,10 @@ const schema = z.object({ docKey: z.string(), selfieKey: z.string() });
 export async function POST(request: Request) {
   try {
     const user = await requireContactableUser();
+    // Paused for the pilot (P0-C): don't accept new submissions either.
+    if (idUploadsPaused()) {
+      return Response.json({ error: ID_UPLOADS_PAUSED_MESSAGE, paused: true }, { status: 423 });
+    }
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return Response.json({ error: "Upload both photos." }, { status: 400 });
     const outcome = await submitIdCheck(user, parsed.data.docKey, parsed.data.selfieKey);
