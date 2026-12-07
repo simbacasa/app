@@ -4,17 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /**
- * Signed-in phones: Home, Explore, Post, Profile, always within thumb reach.
+ * Signed-in phones: Explore, Post, My posts, Profile (spec D12), always within
+ * thumb reach. The logo in the masthead goes home.
  * Maps to existing routes. Hidden from lg up, where the header has room.
  */
 const ITEMS: { href: string; label: string; icon: React.ReactNode; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Home", match: (p) => p === "/",
-    icon: <path d="M4 11.5L12 5l8 6.5V20h-5.2v-5.5H9.2V20H4z" /> },
   { href: "/search", label: "Explore", match: (p) => p.startsWith("/search") || p.startsWith("/listing"),
     icon: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.6-4.6" /></> },
   { href: "/post", label: "Post", match: (p) => p === "/post" || p === "/new" || p.startsWith("/requests/new"),
     icon: <path d="M12 5v14M5 12h14" /> },
-  { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p.startsWith("/members") || p.startsWith("/my-listings"),
+  { href: "/my-listings", label: "My posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p) || p.startsWith("/introductions"),
+    icon: <><rect x="5" y="4" width="14" height="16" rx="1.5" /><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" /></> },
+  { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p.startsWith("/members"),
     icon: <><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19.5c.9-3.3 3.4-5 6.5-5s5.6 1.7 6.5 5" /></> },
 ];
 

@@ -8,6 +8,7 @@ import { listings } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { Avatar } from "@/components/avatar";
 import { reviewsAbout } from "@/lib/stays";
+import { reviewsEnabled } from "@/lib/pilot-flags";
 import { VerifiedMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
 
@@ -45,7 +46,6 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <h1 className="v6-h1 mt-4">{person.name ?? "A member"}.</h1>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
-          {person.idCheckStatus === "verified" && <VerifiedMark />}
         </div>
         <p className="mt-1.5 text-sm text-ink-muted">
           Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
@@ -66,8 +66,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
-      {/* Written reviews from people they've hosted or stayed with. */}
-      <section className="mt-10">
+      {/* Written reviews: hidden during the pilot (P0-F, REVIEWS_ENABLED). Data is kept. */}
+      {reviewsEnabled() && <section className="mt-10">
         <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
           Reviews.{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
         </h2>
@@ -95,10 +95,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       {/* Same sections for everyone, so hosting doesn't rank above looking.
-          Home searches stay private, so only shared homes are listed. */}
+          Home searches aren't listed on profiles yet (People looking, Sprint 2). */}
       <section className="mt-10">
         <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
           Homes shared.{places.length > 0 && <span className="text-ink-muted font-normal"> · {places.length}</span>}
@@ -141,19 +141,12 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                 : "Not approved yet."}
             </span>
           </li>
-          <li className="flex gap-2.5">
-            <Check on={person.idCheckStatus === "verified"} />
-            <span>
-              <span className="font-medium text-ink">ID checked.</span>{" "}
-              {person.idCheckStatus === "verified"
-                ? "An admin compared a photo ID with a selfie. The photos were then deleted."
-                : "Not yet. It's needed before posting a home or a search."}
-            </span>
-          </li>
         </ul>
         <p className="mt-3 text-xs text-ink-muted">
-          These tell you who someone is, not how they&apos;ll behave. Meet and
-          agree things the way you normally would.
+          Community approval isn&apos;t an official ID verification: how SimbaCasa
+          verifies identity is still being decided. It tells you someone is part
+          of the community, not how they&apos;ll behave. Meet and agree things the
+          way you normally would.
         </p>
       </details>
     </div>

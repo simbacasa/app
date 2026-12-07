@@ -106,7 +106,7 @@ function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }:
         <div className="sheet-handle sm:hidden" aria-hidden />
         <h2 className="text-lg font-medium">Who&apos;s staying?</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          So you and your guest can review each other after the stay.
+          So we can count the homes SimbaCasa helped with. Nothing is shown publicly.
           {candidates.length > 0 ? " These are the members who asked for your contact." : ""}
         </p>
 
@@ -133,7 +133,7 @@ function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }:
             <label className="label" htmlFor="ends-on">Move-out day</label>
             <input suppressHydrationWarning id="ends-on" type="date" className="field" value={endsOn}
                    onChange={(e) => setEndsOn(e.target.value)} />
-            <p className="mt-1 text-xs text-ink-faint">You can both write a review from this day.</p>
+            <p className="mt-1 text-xs text-ink-faint">The day your guest moves out.</p>
           </div>
         )}
 

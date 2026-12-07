@@ -13,8 +13,10 @@ import { ContactReveal } from "@/components/contact-reveal";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
-import { VerifiedMark, PledgeMark } from "@/components/brand/trust";
+import { PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
+import { IntroRequest } from "@/components/intro-request";
+import { introductionsEnabled } from "@/lib/pilot-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -117,7 +119,6 @@ export default async function ListingPage({ params, searchParams }: {
                 <span className="block font-semibold group-hover:underline underline-offset-2">{listing.host.name ?? "A member"}</span>
               </span>
               <span className="flex flex-col items-end gap-1">
-                {listing.host.idChecked && <VerifiedMark />}
                 {listing.fairRentPledged && <PledgeMark />}
               </span>
             </Link>
@@ -205,6 +206,11 @@ export default async function ListingPage({ params, searchParams }: {
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
                                hasContact={viewer ? hasContact(viewer) : false} />
+                {introductionsEnabled() && viewer && isMember(viewer) && (
+                  <div className="mt-4">
+                    <IntroRequest listingId={listing.id} hasUsername={Boolean(viewer.telegramHandle)} />
+                  </div>
+                )}
                 <p className="mt-4 text-xs text-ink-muted">
                   SimbaCasa doesn&apos;t take bookings or payments: you agree
                   dates, money and keys member to member.
@@ -214,9 +220,9 @@ export default async function ListingPage({ params, searchParams }: {
           </div>
 
           <p className="text-xs leading-relaxed text-ink-muted">
-            Everyone who posts has had their ID checked by an admin. That tells
-            you who someone is, not how they&apos;ll behave, so meet and agree
-            things the way you normally would.
+            Everyone who posts is an approved member of the community. That isn&apos;t
+            an official ID check, and it doesn&apos;t tell you how someone will behave,
+            so meet and agree things the way you normally would.
             {listing.fairRentPledged && " The Fair Rent Pledge is the host's own promise, not a price check by us."}
           </p>
 

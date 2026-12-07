@@ -2,6 +2,10 @@ import { redirect } from "next/navigation";
 import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { RequestForm } from "@/components/request-form";
+import Link from "next/link";
+import { getDb } from "@/db";
+import { countActiveSearches } from "@/lib/post-limits";
+import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "@/lib/request-rules";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Look for a place · SimbaCasa" };
@@ -18,7 +22,15 @@ export default async function NewRequestPage() {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 sm:pt-10">
       <div>
-        <RequestForm />
+        {await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES ? (
+          <div>
+            <h1 className="v6-h1">You have {MAX_ACTIVE_SEARCHES} searches up.</h1>
+            <p className="mt-2 text-[0.9375rem] text-ink-muted">{TOO_MANY_SEARCHES}</p>
+            <Link href="/my-listings" className="btn btn-secondary mt-4">Your posts</Link>
+          </div>
+        ) : (
+          <RequestForm />
+        )}
       </div>
     </div>
   );

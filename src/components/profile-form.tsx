@@ -126,7 +126,11 @@ function AccountActions({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <div className="card p-4">
-      <p className="text-sm text-ink-soft text-center">Delete everything, permanently?</p>
+      <p className="text-sm text-ink-soft text-center">Delete your account, permanently?</p>
+      <p className="mt-1 text-xs text-ink-muted text-center">
+        Your profile, homes, searches, photos and their posts in the Telegram group are removed.
+        Reports you sent about others are kept without your name.
+      </p>
       <div className="btn-row mt-3">
         <button onClick={() => setConfirming(false)} className="btn btn-secondary">
           No
