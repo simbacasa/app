@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
-import { currentUser, isMember } from "@/lib/session";
+import { currentUser, isIdVerified, isMember } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -209,7 +209,8 @@ export default async function ListingPage({ params, searchParams }: {
               <>
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
-                               hasContact={viewer ? hasContact(viewer) : false} />
+                               hasContact={viewer ? hasContact(viewer) : false}
+                               idCheckStatus={viewer?.idCheckStatus ?? "none"} />
                 <p className="mt-4 text-xs text-ink-muted">
                   SimbaCasa doesn&apos;t take bookings or payments: you agree
                   dates, money and keys member to member.

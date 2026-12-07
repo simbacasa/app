@@ -1,5 +1,5 @@
 import { revealContact } from "@/lib/contact";
-import { requireContactableUser, authErrorResponse } from "@/lib/session";
+import { requireContactableUser, requireVerifiedContact, authErrorResponse } from "@/lib/session";
 
 /**
  * Revealing a contact requires having given one yourself. The board only works
@@ -11,6 +11,7 @@ export async function POST(
 ) {
   try {
     const user = await requireContactableUser();
+    requireVerifiedContact(user);
     const listingId = Number((await params).id);
     if (!Number.isInteger(listingId)) {
       return Response.json({ error: "Unknown listing." }, { status: 400 });

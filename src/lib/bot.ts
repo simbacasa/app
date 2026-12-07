@@ -103,7 +103,7 @@ export async function onMemberRejected(userId: string) {
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
   await quietly("send the ID check result", () => dm(userId, decision === "verified"
-    ? `Your ID is checked. You can now publish a place or a search: ${siteUrl("/post")}`
+    ? `Your ID verification is complete. You can now contact hosts on SimbaCasa: ${siteUrl("/search")}`
     : idUploadsPaused()
       ? "The admins couldn't confirm your ID from the photos you sent. Your photos have been deleted. New ID checks are paused during the pilot; we'll let you know when they reopen."
       : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
