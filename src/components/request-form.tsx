@@ -225,7 +225,7 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
         </div>
       </Section>
 
-      <Section title="Budget" hint={`Optional. The most you'd pay, in ${currency}${place ? "" : " until you pick a city"}.`}>
+      <Section title="Budget" hint={place ? `Optional. The most you'd pay, in ${currency}.` : "Optional. The most you'd pay, in the local currency."}>
         <div className="flex items-center gap-2">
           <div className="relative flex-1 sm:max-w-40">
             <input suppressHydrationWarning type="number" min={0} step="1" className="field pr-12" value={budget}
