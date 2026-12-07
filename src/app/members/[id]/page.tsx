@@ -11,6 +11,7 @@ import { reviewsAbout } from "@/lib/stays";
 import { reviewsEnabled } from "@/lib/pilot-flags";
 import { VerifiedMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
+import { socialLabel } from "@/lib/social-link";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Member · SimbaCasa" };
@@ -59,6 +60,13 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         ) : (
           <p className="mt-2 text-sm text-ink-muted">
             {isSelf ? "You haven't introduced yourself yet. A few lines go a long way." : "No introduction yet."}
+          </p>
+        )}
+        {socialLabel(person.socialUrl) && (
+          <p className="mt-3 text-sm">
+            <a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">
+              {socialLabel(person.socialUrl)}
+            </a>
           </p>
         )}
         {isSelf && (

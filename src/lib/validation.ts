@@ -19,6 +19,8 @@ export const profileSchema = z.object({
   bio: z.string().trim().max(600, "Keep it under 600 characters").optional(),
   /** Omitted: keep the current photo. Null: remove it. */
   avatarKey: avatarKey.nullable().optional(),
+  /** Omitted: keep the current link. Empty: remove it. Checked by normaliseSocialLink(). */
+  socialUrl: z.string().max(300).nullable().optional(),
 });
 
 /**

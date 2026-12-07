@@ -54,6 +54,8 @@ export const users = pgTable("users", {
 
   /** A few lines about themselves, shown on their profile. */
   bio: text("bio"),
+  /** Optional link to their Instagram or other social profile; members only. See src/lib/social-link.ts. */
+  socialUrl: text("social_url"),
 
   /* ---- Joining: every member is invited by another one (or was already in
      the Telegram group). An admin approves each new person. */

@@ -8,12 +8,14 @@ import { AvatarPicker } from "./avatar-picker";
 export function ProfileForm({
   name: initialName,
   bio: initialBio,
+  socialUrl: initialSocialUrl,
   image: initialImage,
   telegramHandle,
   next,
 }: {
   name: string | null;
   bio: string | null;
+  socialUrl: string | null;
   image: string | null;
   telegramHandle: string | null;
   next: string | null;
@@ -21,6 +23,7 @@ export function ProfileForm({
   const router = useRouter();
   const [name, setName] = useState(initialName ?? "");
   const [bio, setBio] = useState(initialBio ?? "");
+  const [socialUrl, setSocialUrl] = useState(initialSocialUrl ?? "");
   // undefined: photo unchanged; null: removed; string: newly uploaded key.
   const [avatarKey, setAvatarKey] = useState<string | null | undefined>(undefined);
   const [uploading, setUploading] = useState(false);
@@ -36,7 +39,7 @@ export function ProfileForm({
     const response = await fetch("/api/profile", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, bio, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
+      body: JSON.stringify({ name, bio, socialUrl, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
     });
 
     if (!response.ok) {
@@ -79,6 +82,17 @@ export function ProfileForm({
                     onChange={(e) => { setBio(e.target.value); setSaved(false); }}
                     placeholder="What you do, where you're based, what you're like to live with…" />
           <p className="mt-1.5 text-xs text-ink-faint text-right tabular-nums">{bio.length}/600</p>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="social">Instagram or other social profile <span className="font-normal text-ink-faint">(optional)</span></label>
+          <input suppressHydrationWarning id="social" className="field" value={socialUrl} maxLength={200}
+                 inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                 onChange={(e) => { setSocialUrl(e.target.value); setSaved(false); }}
+                 placeholder="@yourname or a link to your profile" />
+          <p className="mt-1.5 text-xs text-ink-faint">
+            Helps members get a feel for who you are. Only approved members see it, on your profile.
+          </p>
         </div>
 
         <div>
