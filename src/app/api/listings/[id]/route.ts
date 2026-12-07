@@ -153,7 +153,7 @@ export async function DELETE(
     // Cascades to blocks, flexible days and photos via the schema's foreign keys.
     await getDb().delete(listings).where(eq(listings.id, id));
     after(async () => {
-      await removeListingPost(existing.telegramMessageId);
+      await removeListingPost(id, existing.telegramMessageId);
       // The rows are gone with the listing; the files would otherwise stay in R2.
       await Promise.allSettled(existing.photoKeys.map((key) => deletePhoto(key)));
     });

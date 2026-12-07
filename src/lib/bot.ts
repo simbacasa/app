@@ -25,12 +25,12 @@ import { getListing } from "./listings";
 import { formatAllRates } from "./pricing";
 import { formatRange } from "./dates";
 import { areaOf } from "./visibility";
+import { botCall, isBotConfigured } from "./telegram-api";
+import {
+  syncTelegramPost, removeTelegramPost, offerKey, postsNeedingAttention, postsWithDeferredEdits,
+} from "./telegram-posts";
 
-const API = "https://api.telegram.org";
-
-export function isBotConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_BOT_TOKEN);
-}
+export { botCall, isBotConfigured };
 
 function siteUrl(path = ""): string {
   return (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "") + path;
@@ -39,27 +39,6 @@ function siteUrl(path = ""): string {
 /** The group: its numeric chat id, e.g. -1001234567890. */
 function groupId(): string | null {
   return process.env.TELEGRAM_GROUP_ID || null;
-}
-
-class TelegramError extends Error {
-  constructor(public method: string, public description: string) {
-    super(`Telegram ${method}: ${description}`);
-  }
-}
-
-/** One Bot API call. Throws TelegramError when Telegram says no. */
-export async function botCall<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) throw new TelegramError(method, "TELEGRAM_BOT_TOKEN isn't set");
-  const response = await fetch(`${API}/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
-    signal: AbortSignal.timeout(10_000),
-  });
-  const body = (await response.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
-  if (!body.ok) throw new TelegramError(method, body.description ?? `HTTP ${response.status}`);
-  return body.result as T;
 }
 
 /**
@@ -273,65 +252,40 @@ async function listingPostText(listingId: number): Promise<string | null> {
 /**
  * Bring the group post in line with the listing: post it when it goes up,
  * update it when it's edited, take it down when it's no longer available.
+ * Idempotent and safe to retry: see src/lib/telegram-posts.ts.
  */
 export async function syncListingPost(listingId: number) {
   await quietly(`update the group post for listing ${listingId}`, async () => {
-    const group = groupId();
-    if (!group) return;
-    const [row] = await getDb()
-      .select({ status: listings.status, messageId: listings.telegramMessageId })
+    const [row] = await getDb().select({ status: listings.status })
       .from(listings).where(eq(listings.id, listingId)).limit(1);
-    if (!row) return;
-
-    if (row.status !== "published") {
-      if (row.messageId) {
-        await removePost(row.messageId);
-        await getDb().update(listings).set({ telegramMessageId: null }).where(eq(listings.id, listingId));
-      }
-      return;
+    const text = row?.status === "published" ? await listingPostText(listingId) : null;
+    const outcome = await syncTelegramPost(offerKey(listingId), text);
+    if (outcome === "send_unknown" || outcome === "held_unknown" || outcome === "send_failed" || outcome === "edit_deferred") {
+      console.warn(`Bot: group post for listing ${listingId}: ${outcome}`);
     }
-
-    const text = await listingPostText(listingId);
-    if (!text) return;
-    if (row.messageId) {
-      try {
-        await botCall("editMessageText", {
-          chat_id: group, message_id: row.messageId, text, parse_mode: "HTML",
-          link_preview_options: { is_disabled: true },
-        });
-        return;
-      } catch (error) {
-        // Unchanged text is fine; a post someone deleted by hand gets reposted.
-        if (error instanceof TelegramError && error.description.includes("not modified")) return;
-      }
-    }
-    const topic = process.env.TELEGRAM_LISTINGS_TOPIC_ID;
-    const sent = await botCall<{ message_id: number }>("sendMessage", {
-      chat_id: group, text, parse_mode: "HTML",
-      ...(topic ? { message_thread_id: Number(topic) } : {}),
-      link_preview_options: { is_disabled: true },
-    });
-    await getDb().update(listings).set({ telegramMessageId: sent.message_id }).where(eq(listings.id, listingId));
   });
 }
 
-/** For a listing that's about to be deleted outright. */
-export async function removeListingPost(messageId: number | null) {
-  if (messageId) await quietly("take down a group post", () => removePost(messageId));
+/** For a listing that's about to be (or was just) deleted outright. */
+export async function removeListingPost(listingId: number, legacyMessageId: number | null = null) {
+  await quietly("take down a group post", () => removeTelegramPost(offerKey(listingId), legacyMessageId));
 }
 
 /**
- * Delete the post; if Telegram won't (old messages sometimes can't be),
- * strike it through instead so nobody chases a place that's gone.
+ * Daily (cron): retry group posts whose last attempt Telegram refused, and
+ * edits that didn't go through. "unknown" sends are left for an admin: they
+ * may already be in the group. Returns how many were retried and held.
  */
-async function removePost(messageId: number) {
-  const group = groupId();
-  if (!group) return;
-  try {
-    await botCall("deleteMessage", { chat_id: group, message_id: messageId });
-  } catch {
-    await botCall("editMessageText", {
-      chat_id: group, message_id: messageId, text: "This place is no longer available.",
-    });
+export async function retryTelegramPosts(): Promise<{ retried: number; heldUnknown: number }> {
+  if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
+  const attention = await postsNeedingAttention();
+  const deferred = await postsWithDeferredEdits();
+  let retried = 0;
+  for (const post of [...attention.filter((p) => p.state === "failed"), ...deferred]) {
+    const [kind, id] = post.postKey.split(":");
+    if (kind === "offer") { await syncListingPost(Number(id)); retried++; }
   }
+  const heldUnknown = attention.filter((p) => p.state === "unknown" || p.state === "pending").length;
+  if (heldUnknown > 0) console.warn(`Bot: ${heldUnknown} group post(s) need an admin to check the group (state unknown).`);
+  return { retried, heldUnknown };
 }

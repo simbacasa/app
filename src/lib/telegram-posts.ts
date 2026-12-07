@@ -1,0 +1,195 @@
+/**
+ * Idempotent distribution of website posts to the Telegram group (P0-E).
+ *
+ * Each post has a stable key ("offer:<listing id>"). syncTelegramPost(key,
+ * text) makes the group match: post once, edit in place, take down. It is
+ * safe to call any number of times, concurrently, and after failures:
+ *
+ *  - A per-post advisory lock serialises syncs of the same post, so two
+ *    concurrent saves can't both send a new message.
+ *  - Unchanged text (same hash) is a no-op: retries cost nothing.
+ *  - An edit that fails for any reason other than "message is gone" never
+ *    falls back to sending a new post; the next sync retries the edit.
+ *  - A send that got no answer is marked "unknown" and is never re-sent
+ *    automatically, since it may already be in the group. An admin reconciles
+ *    it (see docs/FIRST_PRIDE_SPRINT_1_HANDOVER.md).
+ *  - A send that Telegram refused is "failed" and is retried by the daily cron.
+ */
+import { createHash } from "node:crypto";
+import { eq, inArray, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { listings, telegramPosts } from "@/db/schema";
+import {
+  botCall, isBotConfigured, isMessageGone, isNotModified, TelegramError, TelegramUnreachableError,
+} from "./telegram-api";
+import type { Executor, Tx } from "./post-limits";
+
+export type PostKey = `offer:${number}` | `search:${number}`;
+
+export const offerKey = (listingId: number): PostKey => `offer:${listingId}`;
+
+export type SyncOutcome =
+  | "skipped" | "unchanged" | "sent" | "edited" | "removed"
+  | "edit_deferred" | "send_failed" | "send_unknown" | "held_unknown";
+
+export interface PostTarget { chatId: string; topicId: number | null }
+
+/** The group and topic offers go to, or null when the bot or group isn't configured. */
+export function offerTarget(): PostTarget | null {
+  const chatId = process.env.TELEGRAM_GROUP_ID;
+  if (!isBotConfigured() || !chatId) return null;
+  const topic = process.env.TELEGRAM_LISTINGS_TOPIC_ID;
+  return { chatId, topicId: topic ? Number(topic) : null };
+}
+
+export function contentHash(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
+
+/**
+ * Make the group post for `key` match `text` (null = it shouldn't be up).
+ * Never throws for Telegram problems: they are recorded on the row.
+ */
+export async function syncTelegramPost(
+  key: PostKey, text: string | null, target: PostTarget | null = offerTarget(),
+): Promise<SyncOutcome> {
+  if (!target) return "skipped";
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('telegram_post'), hashtext(${key}))`);
+    const [row] = await tx.select().from(telegramPosts).where(eq(telegramPosts.postKey, key)).limit(1);
+    const chatId = row?.chatId ?? target.chatId;
+
+    if (text === null) {
+      if (!row?.messageId) {
+        if (row && row.state !== "removed") await save(tx, key, { state: "removed", lastError: null });
+        await mirror(tx, key, null);
+        return row?.state === "unknown" ? "held_unknown" : "unchanged";
+      }
+      await deleteOrStrike(chatId, row.messageId);
+      await save(tx, key, { state: "removed", messageId: null, contentHash: null, lastError: null });
+      await mirror(tx, key, null);
+      return "removed";
+    }
+
+    const hash = contentHash(text);
+    if (row?.messageId && row.state === "sent" && row.contentHash === hash) return "unchanged";
+
+    if (row?.messageId) {
+      try {
+        await botCall("editMessageText", {
+          chat_id: chatId, message_id: row.messageId, text, parse_mode: "HTML",
+          link_preview_options: { is_disabled: true },
+        });
+        await save(tx, key, { state: "sent", contentHash: hash, lastError: null });
+        return "edited";
+      } catch (error) {
+        if (isNotModified(error)) {
+          await save(tx, key, { state: "sent", contentHash: hash, lastError: null });
+          return "unchanged";
+        }
+        if (!isMessageGone(error)) {
+          // Timeout, rate limit, server error…: keep the message, retry the edit later.
+          await save(tx, key, { lastError: errorText(error), attempts: (row.attempts ?? 0) + 1 });
+          return "edit_deferred";
+        }
+        // Someone deleted the post by hand: post it again below.
+      }
+    } else if (row?.state === "unknown" || row?.state === "pending") {
+      // A previous send may have gone out. Don't risk a duplicate.
+      return "held_unknown";
+    }
+
+    // Claim the send in its own committed write, outside this transaction: if
+    // the process dies after Telegram accepted the message, the row still says
+    // "pending" and no later sync will post it a second time.
+    await save(getDb(), key, { state: "pending", chatId: target.chatId, messageId: null });
+    try {
+      const sent = await botCall<{ message_id: number }>("sendMessage", {
+        chat_id: target.chatId, text, parse_mode: "HTML",
+        ...(target.topicId ? { message_thread_id: target.topicId } : {}),
+        link_preview_options: { is_disabled: true },
+      });
+      await save(tx, key, {
+        state: "sent", messageId: sent.message_id, contentHash: hash, lastError: null,
+        attempts: (row?.attempts ?? 0) + 1,
+      });
+      await mirror(tx, key, sent.message_id);
+      return "sent";
+    } catch (error) {
+      const known = error instanceof TelegramError;
+      await save(tx, key, {
+        state: known ? "failed" : "unknown", messageId: null, lastError: errorText(error),
+        attempts: (row?.attempts ?? 0) + 1,
+      });
+      await mirror(tx, key, null);
+      if (!known && !(error instanceof TelegramUnreachableError)) throw error;
+      return known ? "send_failed" : "send_unknown";
+    }
+  });
+}
+
+/** For a post that is being deleted outright. Never throws. */
+export async function removeTelegramPost(key: PostKey, legacyMessageId?: number | null): Promise<void> {
+  try {
+    const [row] = await getDb().select({ messageId: telegramPosts.messageId }).from(telegramPosts)
+      .where(eq(telegramPosts.postKey, key)).limit(1);
+    if (!row && legacyMessageId) {
+      // A post from before telegram_posts existed and wasn't backfilled.
+      await getDb().insert(telegramPosts).values({ postKey: key, messageId: legacyMessageId, state: "sent" })
+        .onConflictDoNothing();
+    }
+    await syncTelegramPost(key, null);
+  } catch (error) {
+    console.warn(`Telegram: couldn't take down ${key}:`, errorText(error));
+  }
+}
+
+/** Posts whose last attempt didn't finish cleanly: for the daily retry and admins. */
+export async function postsNeedingAttention() {
+  return getDb().select().from(telegramPosts)
+    .where(inArray(telegramPosts.state, ["failed", "unknown", "pending"]));
+}
+
+/** Posts with a deferred edit (still live, but the last edit didn't go through). */
+export async function postsWithDeferredEdits() {
+  return getDb().select().from(telegramPosts)
+    .where(sql`${telegramPosts.state} = 'sent' AND ${telegramPosts.lastError} IS NOT NULL`);
+}
+
+/** An admin checked the group by hand: the "unknown" send did (or didn't) arrive. */
+export async function resolveUnknownPost(key: PostKey, messageId: number | null) {
+  await getDb().update(telegramPosts).set(messageId
+    ? { state: "sent", messageId, contentHash: null, lastError: null, updatedAt: new Date() }
+    : { state: "failed", lastError: "resolved by admin: not in the group", updatedAt: new Date() })
+    .where(eq(telegramPosts.postKey, key));
+}
+
+async function save(tx: Executor, key: PostKey, values: Partial<typeof telegramPosts.$inferInsert>) {
+  await tx.insert(telegramPosts).values({ postKey: key, ...values, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: telegramPosts.postKey, set: { ...values, updatedAt: new Date() } });
+}
+
+/** Keep listings.telegram_message_id in step, for the previous app version. */
+async function mirror(tx: Tx, key: PostKey, messageId: number | null) {
+  const [kind, id] = key.split(":");
+  if (kind === "offer") {
+    await tx.update(listings).set({ telegramMessageId: messageId }).where(eq(listings.id, Number(id)));
+  }
+}
+
+/**
+ * Delete the post; if Telegram won't (old messages sometimes can't be),
+ * strike it through instead so nobody chases a place that's gone.
+ */
+async function deleteOrStrike(chatId: string, messageId: number) {
+  try {
+    await botCall("deleteMessage", { chat_id: chatId, message_id: messageId });
+  } catch (error) {
+    if (isMessageGone(error)) return;
+    await botCall("editMessageText", {
+      chat_id: chatId, message_id: messageId, text: "This place is no longer available.",
+    }).catch((e) => { if (!isMessageGone(e)) throw e; });
+  }
+}

@@ -415,6 +415,21 @@ export const reviews = pgTable("reviews", {
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
+/* ------------------------------------------------ telegram distribution */
+
+/** See drizzle/migrations/0013_telegram_posts.sql and src/lib/telegram-posts.ts. */
+export const telegramPosts = pgTable("telegram_posts", {
+  postKey: text("post_key").primaryKey(),
+  chatId: text("chat_id"),
+  messageId: bigint("message_id", { mode: "number" }),
+  contentHash: text("content_hash"),
+  state: text("state", { enum: ["pending", "sent", "unknown", "failed", "removed"] }).notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("idx_telegram_posts_state").on(t.state)]);
+
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type AvailabilityBlock = typeof availabilityBlocks.$inferSelect;
