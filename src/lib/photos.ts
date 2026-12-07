@@ -70,6 +70,9 @@ export async function createUploadUrl(
  * three widths below rather than passing arbitrary ones.
  */
 export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
+  // Local sample data (scripts/seed.ts) points at the licensed images in
+  // public/samples. Never in production: real keys come from uploads.
+  if (key.startsWith("samples/") && process.env.NODE_ENV !== "production") return `/${key}`;
   const base = (process.env.NEXT_PUBLIC_PHOTOS_BASE_URL ?? "").replace(/\/$/, "");
   const canTransform = !base.includes(".r2.dev");
   if (!width || !canTransform) return `${base}/${key}`;
@@ -121,8 +124,34 @@ export function idBucket(): string {
   return requireEnv("R2_ID_BUCKET");
 }
 
-export function idCheckKey(contentType: PhotoType): string {
-  return `id-checks/${crypto.randomUUID()}.${EXTENSION[contentType]}`;
+/** ID photos can be large phone pictures; this only stops absurd uploads. */
+export const MAX_ID_PHOTO_BYTES = 25 * 1024 * 1024; // 25 MB
+
+/** Account ids are letters, digits, "_" and "-"; anything else is refused rather than escaped. */
+const SAFE_USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * An ID photo's key names the person it was issued to, so a submission can
+ * only use photos its own sender uploaded: id-checks/<user id>/<random>.jpg
+ */
+export function idCheckKey(userId: string, contentType: PhotoType): string {
+  if (!SAFE_USER_ID.test(userId)) throw new Error("Unexpected account id for an ID upload.");
+  return `id-checks/${userId}/${crypto.randomUUID()}.${EXTENSION[contentType]}`;
+}
+
+/** Was this key issued to this person by idCheckKey()? */
+export function isOwnIdCheckKey(userId: string, key: string): boolean {
+  if (!SAFE_USER_ID.test(userId)) return false;
+  const prefix = `id-checks/${userId}/`;
+  return key.startsWith(prefix) && /^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(key.slice(prefix.length));
+}
+
+/** Size in bytes of a stored object, or null if it isn't there. */
+export async function objectSize(key: string, bucket: string): Promise<number | null> {
+  const response = await r2Client().fetch(objectUrl(bucket, key), { method: "HEAD" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Could not check ${key}: ${response.status}`);
+  return Number(response.headers.get("content-length") ?? 0);
 }
 
 /** How long an admin's link to an ID photo works. */

@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 /**
  * Database integration tests (*.db.test.ts): concurrency of post limits,
- * Telegram post idempotency, account deletion, introductions.
+ * Telegram post idempotency, account deletion, paid publishing.
  *
  * They need an ISOLATED, disposable Postgres + PostGIS with the migrations
  * applied, given as TEST_DATABASE_URL — never a shared or production one.

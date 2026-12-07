@@ -63,8 +63,7 @@ if (!secret || !group) {
 await call("setWebhook", {
   url: `${domain}/api/telegram/webhook`,
   secret_token: secret,
-  // callback_query: buttons in introduction requests (prototype, INTRODUCTIONS_ENABLED).
-  allowed_updates: ["message", "chat_join_request", "callback_query"],
+  allowed_updates: ["message", "chat_join_request"],
 });
 console.log(`Webhook: ${domain}/api/telegram/webhook`);
 

@@ -25,7 +25,7 @@ import { getListing } from "./listings";
 import { formatAllRates } from "./pricing";
 import { formatRange } from "./dates";
 import { areaOf } from "./visibility";
-import { idUploadsPaused, reviewsEnabled, introductionsEnabled } from "./pilot-flags";
+import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, postsNeedingAttention, postsWithDeferredEdits,
@@ -33,7 +33,7 @@ import {
 
 export { botCall, isBotConfigured };
 
-function siteUrl(path = ""): string {
+export function siteUrl(path = ""): string {
   return (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "") + path;
 }
 
@@ -103,10 +103,8 @@ export async function onMemberRejected(userId: string) {
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
   await quietly("send the ID check result", () => dm(userId, decision === "verified"
-    ? `Your ID is checked. You can now publish a place or a search: ${siteUrl("/post")}`
-    : idUploadsPaused()
-      ? "The admins couldn't confirm your ID from the photos you sent. Your photos have been deleted. New ID checks are paused during the pilot; we'll let you know when they reopen."
-      : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
+    ? `Your ID verification is complete. You can now contact hosts on SimbaCasa: ${siteUrl("/search")}`
+    : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
 }
 
 /* ---------------------------------------------------------- stays, reviews */
@@ -190,20 +188,11 @@ export async function onReviewWritten(reviewId: number) {
 export interface TelegramUpdate {
   update_id: number;
   message?: { chat: { id: number; type: string }; text?: string; from?: { id: number } };
-  callback_query?: { id: string; from: { id: number }; data?: string };
   chat_join_request?: { chat: { id: number }; from: { id: number }; user_chat_id: number };
 }
 
 /** Handle one update Telegram sent to the webhook. */
 export async function handleUpdate(update: TelegramUpdate) {
-  // Introductions prototype: buttons in an introduction request.
-  if (update.callback_query) {
-    if (!introductionsEnabled()) return;
-    const { handleIntroCallback } = await import("./introductions");
-    await handleIntroCallback(update.callback_query);
-    return;
-  }
-
   const request = update.chat_join_request;
   if (request) {
     if (String(request.chat.id) !== groupId()) return;

@@ -22,6 +22,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
 
   const [title, setTitle] = useState(existing?.title ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
+  const [summary, setSummary] = useState(existing?.summary ?? "");
   const [address, setAddress] = useState(existing?.address ?? "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     existing ? { lat: existing.lat, lng: existing.lng } : null,
@@ -114,6 +115,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
       body: JSON.stringify({
         title,
         description: description || undefined,
+        summary: summary || undefined,
         address,
         lat: coords?.lat ?? null,
         lng: coords?.lng ?? null,
@@ -184,6 +186,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
             </PreviewRow>
             <PreviewRow label="Fair Rent Pledge">{pledged ? "Signed" : "Not signed"}</PreviewRow>
           </dl>
+          {summary && <p className="mt-5 text-[0.9375rem] font-medium text-ink">{summary}</p>}
           {description && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{description}</p>}
           <PreviewNote />
         </>
@@ -206,12 +209,23 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         </div>
 
         <div>
+          <label className="label" htmlFor="summary">Short description <span className="font-normal text-ink-faint">(optional)</span></label>
+          <input suppressHydrationWarning id="summary" maxLength={160} className="field" value={summary}
+                 onChange={(e) => setSummary(e.target.value)}
+                 placeholder="Bright room with a balcony, two calm flatmates, close to the canal" />
+          <p className="mt-1 text-xs text-ink-faint">
+            Everyone can see this, including people who aren&apos;t members yet. Leave out your address and names.
+            <span className="float-right tabular-nums">{summary.length}/160</span>
+          </p>
+        </div>
+
+        <div>
           <label className="label" htmlFor="description">Description</label>
           <textarea suppressHydrationWarning id="description" rows={6} maxLength={4000} className="field resize-y"
                     value={description} onChange={(e) => setDescription(e.target.value)}
                     placeholder="What's it like? Who lives there? Anything worth knowing." />
           <p className="mt-1 text-xs text-ink-faint">
-            Write it however you like — there's no form to fill in.
+            Write it however you like — there's no form to fill in. Only approved members see it.
           </p>
         </div>
 

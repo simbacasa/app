@@ -1,5 +1,7 @@
 # First Pride — Sprint 1 handover
 
+> **Update 7 Dec 2026:** bot-mediated introductions are **CANCELLED — NOT REQUIRED** (Boris). The P0-H prototype has been removed in a follow-up commit (migration `0017_remove_introductions.sql`); rows below about introductions are kept as history. Replacement workstream: **Direct Telegram Contact — Privacy-Safe Implementation** (`docs/DIRECT_TELEGRAM_CONTACT.md`). Paid publishing rules (replaced the launch-free model, 7 Dec 2026): `docs/PAID_PUBLISHING.md`.
+
 For: Ezequiel (review, merge, deploy) · Requested by: Boris · Prepared: 7 Dec 2026
 Branch: `feature/first-pride-foundation` (local only, **not pushed**) · Base: `main` @ `6d40dad`
 Status: all Sprint 1 items implemented and tested locally. Nothing merged, pushed or deployed. No production system, credential or real member was touched.
@@ -12,12 +14,12 @@ Commits, oldest first (first-parent history):
 
 | Commit | Item | Summary |
 |---|---|---|
-| `40219cc` | P0-A | Test sign-in can never run or grant admin on production; seed guard |
+| `40219cc` | P0-A | Test sign-in can never run or grant admin on production (reverted 7 Dec, see below); seed guard |
 | `396c267` | P0-D | Two live offers and two live searches per member, race-safe |
 | `b61d9d3` | P0-E | Idempotent Telegram group posts (no duplicates on retry/edit) |
 | `3873fb4` | P0-C, P0-F | Pause new ID uploads; hide reviews (pilot settings) |
 | `09d5007` | P0-G | Account deletion incl. Telegram posts and stored files |
-| `9cdae15` | P0-H | Bot-mediated introductions prototype (off by default) |
+| `9cdae15` | P0-H | Bot-mediated introductions prototype (off by default) — **removed 7 Dec, cancelled** |
 | `89f7bd0` | PR #1 | **Merge** of design PR #1 (`claude/project-thread-zexouk` @ `2be97a2`, full history kept) |
 | `67c22bf` | P0-B | Outdated product copy corrected on the V6 screens |
 | `fd1c118` | Pilot UI | ID-pause notice, reviews hidden, limit message, nav, introductions UI |
@@ -33,7 +35,7 @@ Local tag `sprint1-backend-only` = `9cdae15`: every backend/security change **wi
 
 | Area | Change | Files |
 |---|---|---|
-| Test sign-in | Never registered/accepted when `VERCEL_ENV=production` or `APP_ENV=production`. Elsewhere needs `ALLOW_TEST_SIGN_IN=true` **and** `TEST_SIGN_IN_CODE` ≥ 24 chars. Outside `next dev` refuses admins and accounts linked to a real Telegram login. | `src/lib/dev-sign-in.ts` |
+| Test sign-in | On under `next dev`. On any deployment (the live site included) only while `TEST_SIGN_IN_CODE` is set, and every sign-in needs that code. Restored to the original rule on 7 Dec 2026 (Ezequiel): the stricter version is not needed during testing. | `src/lib/dev-sign-in.ts` |
 | Seed | `db:seed` / sample contacts refuse non-local DBs (override `SEED_ALLOW_NON_LOCAL_DATABASE=i-understand-this-erases-data`) and refuse production outright. | `src/lib/seed-guard.ts`, `scripts/seed.ts`, `scripts/sample-contacts.ts` |
 | Post limits | `publishWithinLimit()`: transaction → `SELECT … FOR UPDATE` on the member's `users` row → count live posts → write. Used by every path that makes an offer or search live (create, edit-reopen, PATCH). Live = offer `published`; search `open` and check-out not passed. Drafts, taken, archived, hidden, found, closed, expired don't count. Editing an already-live post never trips it. Hosts can no longer re-publish a listing an admin hid. | `src/lib/post-limits.ts`, listing/request routes |
 | Telegram posts | New `telegram_posts` table keyed by stable website post id (`offer:<id>`; `search:<id>` reserved). Stores message id, content hash, state. Per-post advisory lock; unchanged text = no call; failed edits retried as edits (re-post only if Telegram says the message is gone); a send is "claimed" in a committed write first, so a timeout/crash never leads to a second post (`unknown`, left for an admin); refused sends retried by the daily cron. `listings.telegram_message_id` still kept in step (rollback-safe). | `src/lib/telegram-posts.ts`, `src/lib/telegram-api.ts`, `src/lib/bot.ts` |
@@ -41,7 +43,7 @@ Local tag `sprint1-backend-only` = `9cdae15`: every backend/security change **wi
 | ID pause | No ID upload URL issued and no submission accepted while paused (HTTP 423). Pending submissions and existing images untouched; admins can still finish them. Avatar/listing photos unaffected. Publishing gate follows `ID_CHECK_REQUIRED_TO_PUBLISH`. | `upload-url`, `id-check` routes, `session.ts`, `/verify` |
 | Reviews | Hidden, not offered, not written (404), not requested by the bot. Tables and data kept. | `src/lib/stays.ts`, review route/page, `bot.ts`, member profile |
 | Account deletion | `deleteAccount()`: lock user → archive offers / close searches (out of discovery at once) → queue external cleanup (group posts, listing photos, own avatar, ID images; **keys only**) → delete user (FK cascades: sessions, logins, posts, reveals, hosted stays, reviews, introductions). Queue processed immediately; failures retried by daily cron; nothing skipped silently. Reports a member filed are **kept with the reporter anonymised**. | `src/lib/account-deletion.ts`, `api/profile` |
-| Introductions (prototype) | Request on an offer → bot DM to owner with Accept / Decline / Block / Stop-all buttons → nothing shared until accept → each side gets only what the other chose (@username or temporary Telegram contact link; no phone, no address). Callback answered only by the recipient's own Telegram id; double taps no-ops; 403 → `bot_dm_status=blocked`, request still on `/introductions`. | `src/lib/introductions.ts`, `api/introductions*`, `/introductions`, webhook |
+| ~~Introductions (prototype)~~ **removed** | Request on an offer → bot DM to owner with Accept / Decline / Block / Stop-all buttons → nothing shared until accept → each side gets only what the other chose (@username or temporary Telegram contact link; no phone, no address). Callback answered only by the recipient's own Telegram id; double taps no-ops; 403 → `bot_dm_status=blocked`, request still on `/introductions`. | `src/lib/introductions.ts`, `api/introductions*`, `/introductions`, webhook |
 | Tests | `npm run test:db` (new) runs DB integration tests against a disposable local Postgres; Telegram and R2 are fakes (stubbed `fetch`). | `vitest.db.config.mts`, `src/test/*` |
 
 ## 3. Migrations (all additive or relaxing; nothing dropped or rewritten)
@@ -76,26 +78,23 @@ Deploy order: migrate first, then deploy code (the previous app version keeps wo
 
 | Variable | Scope | Default if unset | Action |
 |---|---|---|---|
-| `TEST_SIGN_IN_CODE` | — | — | **Remove from Production** (see §5). On its own it no longer enables anything. |
-| `ALLOW_TEST_SIGN_IN` | Isolated previews only | off | Set `true` only on a preview with its **own** database. Never Production. |
-| `APP_ENV` | Non-Vercel hosting | — | Set `production` if production ever runs outside Vercel. |
-| `ID_UPLOADS_PAUSED` | All | **paused** | Leave unset for the pilot. `false` reopens ID uploads (needs approval). |
+| `TEST_SIGN_IN_CODE` | Production and previews, during testing | — | Turns test sign-in on, and is the code it asks for. Remove it to switch test sign-in off. |
 | `ID_CHECK_REQUIRED_TO_PUBLISH` | All | **required** | Unchanged production rule. Set `false` only after DEC-2 is decided; otherwise members without a checked ID can't publish while uploads are paused. |
 | `REVIEWS_ENABLED` | All | off | Leave unset for the pilot. |
 | `INTRODUCTIONS_ENABLED` | Test deployment only | off | `true` only with a test bot + test group. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_GROUP_ID`, `TELEGRAM_LISTINGS_TOPIC_ID`, `TELEGRAM_WEBHOOK_SECRET` | Test deployment | — | Point at a **dedicated test bot and test group** for pilot testing. |
 | `SEED_ALLOW_NON_LOCAL_DATABASE` | Never in Vercel | — | Only for seeding a disposable remote test DB. |
 
-After changing the bot: re-run `scripts/telegram-setup.mjs` so the webhook also receives `callback_query` (introduction buttons).
+After changing the bot: re-run `scripts/telegram-setup.mjs`. Since the introductions removal the webhook no longer needs `callback_query`.
 
 **Behaviour change to be aware of on deploy:** with defaults, ID uploads are paused but publishing still requires a checked ID. New members without one will see the paused notice and can't publish until DEC-2 sets `ID_CHECK_REQUIRED_TO_PUBLISH=false` (or uploads are reopened). This is deliberate: the code neither collects new ID documents nor silently drops the verification rule.
 
 ## 5. Security findings
 
-* **URGENT — SEC-01 (test sign-in):** on `main`, a test-only sign-in path can be enabled on a deployed environment by configuration. Whether production is exposed depends on its configuration and database, which were **not** accessed. **Immediate action for Ezequiel, before any pilot invitation and independent of this branch:** run the read-only checks in the private note "SEC-01" (shared privately, deliberately not in this public repo) and apply its mitigation. This branch closes the code path for production regardless of configuration (regression tests: unit, route-level 404 without cookie, seed guard).
+* **URGENT — SEC-01 (test sign-in):** on `main`, a test-only sign-in path can be enabled on a deployed environment by configuration. Whether production is exposed depends on its configuration and database, which were **not** accessed. **Immediate action for Ezequiel, before any pilot invitation and independent of this branch:** run the read-only checks in the private note "SEC-01" (shared privately, deliberately not in this public repo) and apply its mitigation. This branch closes the code path for production regardless of configuration (regression tests: unit, route-level 404 without cookie, seed guard). *(7 Dec 2026, Ezequiel: accepted for the testing phase. Test sign-in stays on the live site behind `TEST_SIGN_IN_CODE`; remove that variable to switch it off.)*
 * **URGENT — production database connections:** `src/db/index.ts` creates a new Postgres client on every `getDb()` call when `NODE_ENV=production` (only development reuses one). Each client keeps its own pool, so a busy serverless instance can open far more connections than needed and exhaust Neon's limit. Not changed in this sprint. **Check:** Neon dashboard → active connections over time, and Vercel logs for "too many connections"/"remaining connection slots". Fix is small (reuse one client per instance, as development already does) and should be its own reviewed PR.
 * **Fixed on this branch:** racy post limit (3 parallel reactivations gave 4 live offers; now 10 parallel → exactly 2); duplicate group posts on edit errors/concurrency; account deletion leaving group posts and R2 files (listing photos, avatar, ID images); hosts could re-publish a listing an admin had hidden.
-* **Still open:** ID image handling is paused, not fixed (no expiry for unreviewed submissions, every admin can view, no viewing log, keys not bound to uploader, no server-side size limit, bucket settings unverified). Members see the full street address of listings (P0-9). No persistent rate limit on test sign-in (now limited to isolated previews). `src/db/index.ts` creates a new Postgres client per `getDb()` call in production (connection leak, flagged earlier).
+* **Still open:** ~~ID image handling is paused~~ *(7 Dec 2026: ID uploads reopened, no pause switch. Upload keys are bound to the uploader, photos over 25 MB are refused, and every admin view is logged in `id_check_views`. All admins can still view. Cloudflare, checked 7 Dec 2026: bucket `id-checks` has no custom domain and its public development URL is disabled; location Western Europe.)* Members see the full street address of listings (P0-9). No persistent rate limit on test sign-in (now limited to isolated previews). `src/db/index.ts` creates a new Postgres client per `getDb()` call in production (connection leak, flagged earlier).
 
 ## 6. Test results (local, 7 Dec 2026)
 
@@ -114,13 +113,13 @@ Not run: tests against a real Telegram bot (no test bot/credentials available), 
 
 ## 7. Production risks
 
-1. SEC-01 configuration on production (above) — independent of this branch.
+1. SEC-01 configuration on production (above) — independent of this branch. *(7 Dec 2026, Ezequiel: accepted for the testing phase. Test sign-in stays on the live site behind `TEST_SIGN_IN_CODE`; remove that variable to switch it off.)*
 2. Deploying with defaults pauses ID uploads (intended) and keeps the ID publish rule (see §4).
 3. **Copy is ahead of behaviour: published home searches are NOT yet visible to other members and are NOT yet posted to Telegram**, although the updated copy says they are (Boris's requested model). The behaviour is Sprint 2 (P0-6/P0-7). The mismatch errs on the side of less privacy promised, not more, but should not go live for long without the feature.
 4. **Street-address exposure (for review):** approved members see a listing's full address, including house number, on the listing page (visitors see only the area; Telegram posts show only the area). Boris's decision is area publicly, street only if the host opts in, exact address only privately (P0-9, DEC-4). Not changed in this sprint.
 5. Migration 0014 changes report retention on account deletion (kept, anonymised) — confirm with legal (§8).
 6. `unknown` Telegram sends require a manual check (rare; logged by the daily cron as `heldUnknown`).
-7. Introductions must stay off until tested with a test bot and group.
+7. ~~Introductions must stay off~~ Introductions removed (cancelled).
 8. Production database connection handling (§5).
 
 ## 8. Unresolved decisions (not assumed approved)
@@ -131,11 +130,11 @@ Exact wording from the audit backlog (`FIRST_PRIDE_PILOT_BACKLOG.md`, "P0 · Pro
 |---|---|---|
 | DEC-1 | Allow a limited bot relay of first messages when neither side can share a reachable link? | No for pilot (spec: no internal DM at launch); use temporary profile links |
 | DEC-2 | ID for pilot: pause collection (recommended) or fix and keep as optional interim step | Pause |
-| DEC-3 | Introduction limits (proposal: 5/day, 20/week, 30-day cooldown after decline) | Accept as pilot defaults |
+| ~~DEC-3~~ | ~~Introduction limits~~ | Cancelled with introductions |
 | DEC-4 | Street sharing default for hosts | Off |
 | DEC-5 | Who among admins may see ID images if collection resumes | Named verification reviewers only |
 
-Where the code depends on them: DEC-2 → `ID_CHECK_REQUIRED_TO_PUBLISH` (default keeps the rule); DEC-3 → `INTRO_LIMITS` in `src/lib/introductions.ts` (proposal values, prototype only); DEC-1/4/5 not implemented.
+Where the code depends on them: DEC-2 → `ID_CHECK_REQUIRED_TO_PUBLISH` (default keeps the rule); DEC-1/4/5 not implemented.
 
 Other open items: legal retention periods for deleted accounts (none invented; reports kept anonymised, nothing else retained; no payment records exist yet); whether a banned member's Telegram id should be retained to prevent re-joining (today banned members can't self-delete); ID verification architecture; reputation system.
 
@@ -146,19 +145,19 @@ git checkout feature/first-pride-foundation        # once the branch is shared w
 npm ci
 # Postgres 16 + PostGIS on localhost (any port); .env.local with DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL=http://localhost:4000
 npm run db:migrate && npm run db:seed
-npm run dev                                         # http://localhost:4000, test sign-in works under next dev only
+npm run dev                                         # http://localhost:4000, test sign-in works without a code under next dev
 npx vitest run && npx tsc --noEmit
 createdb simbacasa_test && psql -d simbacasa_test -c 'create extension postgis'
 DATABASE_URL=postgres://…/simbacasa_test node scripts/migrate.mjs
 TEST_DATABASE_URL=postgres://…@localhost:5432/simbacasa_test npm run test:db
 ```
-Optional: `INTRODUCTIONS_ENABLED=true` in `.env.local` to see the prototype (`/listing/<id>` → "Ask for an introduction", `/introductions`).
+
 
 ## 10. Recommended next actions
 
-1. **Ezequiel:** SEC-01 production checks and mitigation (private note) — first gate. Then the production database connection check (§5).
+1. **Ezequiel:** SEC-01 production checks and mitigation (private note) — first gate. Then the production database connection check (§5). *(7 Dec 2026, Ezequiel: accepted for the testing phase. Test sign-in stays on the live site behind `TEST_SIGN_IN_CODE`; remove that variable to switch it off.)*
 2. Review this branch (or `sprint1-backend-only` first), then decide: merge this branch and close PR #1.
 3. Decide DEC-2 (sets `ID_CHECK_REQUIRED_TO_PUBLISH`) and DEC-3.
-4. Create a test bot, test group (with Homes / People looking topics) and 3 test accounts (with username / without / without + private forwards); run the introductions test matrix from `TELEGRAM_INTRODUCTIONS_POC_PLAN.md` on an isolated preview DB.
+4. Create a test bot, test group (with Homes / People looking topics) for search posts (P0-7) and, if DC-2 is approved, the direct-contact fallback test in `docs/DIRECT_TELEGRAM_CONTACT.md`.
 5. Check the R2 ID bucket (no public access, EU, lifecycle rule) and delete pending ID images after review.
-6. Sprint 2: People looking (P0-6), search posts in Telegram with two topics (P0-7, reusing `telegram_posts`), introductions as the contact path (P0-8, drop the username requirement), address visibility (P0-9), group-member recognition (P0-10), connection confirmation (P0-12), 2-year date horizon, minimal CI (install, tests, typecheck, `test:db` with a Postgres service), then the pilot walkthrough (P0-14) on a preview with its own database.
+6. Sprint 2: People looking (P0-6), search posts in Telegram with two topics (P0-7, reusing `telegram_posts`), Direct Telegram Contact (P0-8, option A: username needed to be contactable, explained in copy), address visibility (P0-9), group-member recognition (P0-10), connection confirmation (P0-12), 2-year date horizon, minimal CI (install, tests, typecheck, `test:db` with a Postgres service), then the pilot walkthrough (P0-14) on a preview with its own database.

@@ -62,7 +62,7 @@ export async function revealContact(
     .where(eq(listings.id, listingId))
     .limit(1);
 
-  if (rows.length === 0 || rows[0].status === "hidden") {
+  if (rows.length === 0 || rows[0].status === "hidden" || rows[0].status === "paused") {
     return { ok: false, reason: "not_found", message: "That listing isn't available." };
   }
 

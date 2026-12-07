@@ -4,7 +4,9 @@
  * Agreed with Boris on 13 Nov 2026: anyone can browse the basics (what kind of
  * place, roughly where, how much, when). The full details (exact address,
  * description, all the photos, who's hosting) and the contact button are
- * for approved members. It keeps the board useful to look at from outside
+ * for approved members. Since 7 Dec 2026 the host's short description
+ * (`summary`, a separate field they write knowing it's public) is a basic too;
+ * the full description stays members-only. It keeps the board useful to look at from outside
  * while not handing hosts' addresses and names to anyone who opens a link.
  */
 

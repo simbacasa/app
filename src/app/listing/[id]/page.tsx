@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
-import { currentUser, isMember } from "@/lib/session";
+import { currentUser, isIdVerified, isMember } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -15,8 +15,6 @@ import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
 import { PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
-import { IntroRequest } from "@/components/intro-request";
-import { introductionsEnabled } from "@/lib/pilot-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +30,8 @@ export default async function ListingPage({ params, searchParams }: {
 
   const viewer = await currentUser().catch(() => null);
   const isOwner = viewer?.id === listing.hostId;
+  // Paused (availability not confirmed, or membership ran out): only its owner sees it.
+  if (listing.status === "paused" && !isOwner) notFound();
   // Approved members (and admins) see everything; everyone else the basics.
   const full = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
   const photos = full ? listing.photoKeys : listing.photoKeys.slice(0, 1);
@@ -126,17 +126,21 @@ export default async function ListingPage({ params, searchParams }: {
             <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
           ) : null}
 
+          {listing.summary && (
+            <p className="mt-6 max-w-prose text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
+          )}
+
           {!full && (
             <div className="mt-6 bg-petrol-tint p-4 text-sm text-ink">
               {viewer ? (
                 <>
-                  The address, description, all the photos and who&apos;s hosting are
+                  The address, full description, all the photos and who&apos;s hosting are
                   for approved members.{" "}
                   <Link href="/join" className="underline underline-offset-2">Your membership</Link>
                 </>
               ) : (
                 <>
-                  The address, description, all the photos and who&apos;s hosting are
+                  The address, full description, all the photos and who&apos;s hosting are
                   for members.{" "}
                   <Link href={`/sign-in?next=/listing/${listing.id}`} className="underline underline-offset-2">
                     Sign in
@@ -205,12 +209,8 @@ export default async function ListingPage({ params, searchParams }: {
               <>
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
-                               hasContact={viewer ? hasContact(viewer) : false} />
-                {introductionsEnabled() && viewer && isMember(viewer) && (
-                  <div className="mt-4">
-                    <IntroRequest listingId={listing.id} hasUsername={Boolean(viewer.telegramHandle)} />
-                  </div>
-                )}
+                               hasContact={viewer ? hasContact(viewer) : false}
+                               idCheckStatus={viewer?.idCheckStatus ?? "none"} />
                 <p className="mt-4 text-xs text-ink-muted">
                   SimbaCasa doesn&apos;t take bookings or payments: you agree
                   dates, money and keys member to member.

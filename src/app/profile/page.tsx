@@ -50,6 +50,7 @@ export default async function ProfilePage({
         <ProfileForm
           name={user.name}
           bio={user.bio}
+          socialUrl={user.socialUrl}
           image={user.image}
           telegramHandle={user.telegramHandle}
           next={next ?? null}

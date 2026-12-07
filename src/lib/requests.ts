@@ -16,7 +16,7 @@ import type { SearchParams } from "./search-query";
 import type { Executor } from "./post-limits";
 
 export type HousingRequest = typeof housingRequests.$inferSelect;
-export type RequestStatus = "open" | "found" | "closed" | "expired";
+export type RequestStatus = "open" | "paused" | "found" | "closed" | "expired";
 
 /**
  * The status to show and act on. "expired" is never stored: a request lapses

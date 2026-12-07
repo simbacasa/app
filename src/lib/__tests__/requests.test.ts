@@ -10,6 +10,7 @@ const request = (over: Partial<HousingRequest> = {}): HousingRequest => ({
   roomType: "either", guests: 2, withChildren: false, withPets: false,
   maxBudgetCents: null, budgetPeriod: null, needsAnmeldung: false, flintaOnly: false,
   status: "open", telegramMessageId: null, createdAt: 0, updatedAt: 0,
+  pausedReason: null,
   ...over,
 });
 

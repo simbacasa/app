@@ -28,7 +28,7 @@ export default async function AdminPage() {
 
   const [requests, idChecks, members, rows] = await Promise.all([
     pendingJoinRequests(),
-    pendingIdChecks(),
+    pendingIdChecks(user.id),
     allMembers(),
     getDb()
       .select({

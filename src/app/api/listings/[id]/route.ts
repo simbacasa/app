@@ -5,6 +5,7 @@ import { guestCandidates, recordStay, type GuestChoice } from "@/lib/stays";
 import { toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { listings } from "@/db/schema";
+import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
 import { listingSchema } from "@/lib/validation";
 import {
@@ -62,7 +63,7 @@ export async function PUT(
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }
@@ -130,7 +131,7 @@ export async function PATCH(
     });
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
   }

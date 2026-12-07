@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  pgTable, serial, integer, text, boolean, real, bigint, timestamp, jsonb,
+  pgTable, serial, integer, text, boolean, real, bigint, timestamp,
   index, uniqueIndex, check, primaryKey, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -54,6 +54,8 @@ export const users = pgTable("users", {
 
   /** A few lines about themselves, shown on their profile. */
   bio: text("bio"),
+  /** Optional link to their Instagram or other social profile; members only. See src/lib/social-link.ts. */
+  socialUrl: text("social_url"),
 
   /* ---- Joining: every member is invited by another one (or was already in
      the Telegram group). An admin approves each new person. */
@@ -83,9 +85,7 @@ export const users = pgTable("users", {
   idCheckedById: text("id_checked_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
 
   isAdmin: boolean("is_admin").notNull().default(false),
-  /** Introductions prototype: they asked not to receive introduction requests. */
-  introRequestsPaused: boolean("intro_requests_paused").notNull().default(false),
-  /** Whether the bot can message them: unknown, ok, or blocked (Telegram said no). */
+  /** Whether the bot can send them notifications: unknown, ok (pressed Start), or blocked (Telegram said no). */
   botDmStatus: text("bot_dm_status", { enum: ["unknown", "ok", "blocked"] }).notNull().default("unknown"),
   isBanned: boolean("is_banned").notNull().default(false),
 
@@ -161,6 +161,8 @@ export const listings = pgTable("listings", {
 
   title: text("title").notNull(),
   description: text("description"),
+  /** Short description, up to 160 characters, shown to everyone including visitors. See src/lib/visibility.ts. */
+  summary: text("summary"),
 
   // Geocoded once at save time, then never again. Anywhere in the world.
   address: text("address").notNull(),
@@ -203,8 +205,11 @@ export const listings = pgTable("listings", {
   maxNights: integer("max_nights"),
 
   status: text("status", {
-    enum: ["draft", "published", "taken", "hidden", "archived"],
+    enum: ["draft", "published", "paused", "taken", "hidden", "archived"],
   }).notNull().default("draft"),
+  /** Set while status is "paused": availability not confirmed in time. */
+  pausedReason: text("paused_reason", { enum: ["confirmation"] }),
+
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
   fairRentPledgedAt: timestamp("fair_rent_pledged_at", { withTimezone: true }),
@@ -367,7 +372,10 @@ export const housingRequests = pgTable("housing_requests", {
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
   flintaOnly: boolean("flinta_only").notNull().default(false),
 
-  status: text("status", { enum: ["open", "found", "closed"] }).notNull().default("open"),
+  status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
+  /** Set while status is "paused": availability not confirmed in time. */
+  pausedReason: text("paused_reason", { enum: ["confirmation"] }),
+
   /** The bot's post about it in the group, so it can be taken down. */
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
 
@@ -447,33 +455,37 @@ export const deletionCleanup = pgTable("deletion_cleanup", {
   doneAt: timestamp("done_at", { withTimezone: true }),
 });
 
-/* ------------------------------------------ introductions (prototype) */
+/* ------------------------------------------- annual publishing membership */
 
-export type IntroShare = { kind: "username" } | { kind: "link"; url: string };
-
-/** See drizzle/migrations/0015_introductions.sql and src/lib/introductions.ts. */
-export const introductions = pgTable("introductions", {
+/** Who may publish once charging has started (src/lib/publishing-rights.ts,
+ * drizzle/migrations/0016_publishing_memberships.sql). Payments not built yet. */
+export const publishingMemberships = pgTable("publishing_memberships", {
   id: serial("id").primaryKey(),
-  requesterId: text("requester_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  postKind: text("post_kind", { enum: ["offer", "search"] }).notNull(),
-  postId: integer("post_id").notNull(),
-  status: text("status", { enum: ["pending", "accepted", "declined", "cancelled"] }).notNull().default("pending"),
-  requesterShare: jsonb("requester_share").$type<IntroShare>().notNull(),
-  recipientShare: jsonb("recipient_share").$type<IntroShare>(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  source: text("source", { enum: ["payment", "voluntary_contribution", "admin"] }).notNull(),
+  externalRef: text("external_ref").unique(),
+  amountCents: integer("amount_cents"),
+  currency: text("currency"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  respondedAt: timestamp("responded_at", { withTimezone: true }),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-}, (t) => [
-  index("idx_intros_recipient").on(t.recipientId, t.status),
-  index("idx_intros_requester").on(t.requesterId, t.createdAt),
-]);
+}, (t) => [index("idx_memberships_user").on(t.userId, t.endsAt)]);
 
-export const memberBlocks = pgTable("member_blocks", {
-  blockerId: text("blocker_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  blockedId: text("blocked_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+/** Each time an admin opened someone's ID photos (src/lib/id-check.ts). */
+export const idCheckViews = pgTable("id_check_views", {
+  id: serial("id").primaryKey(),
+  adminId: text("admin_id").references(() => users.id, { onDelete: "set null" }),
+  subjectId: text("subject_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("idx_id_check_views_subject").on(t.subjectId, t.viewedAt)]);
+
+/** Bot messages sent once per person (src/lib/member-notices.ts). */
+export const botNotices = pgTable("bot_notices", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  noticeKey: text("notice_key").notNull(),
+  outcome: text("outcome", { enum: ["sending", "sent", "blocked"] }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })]);
+}, (t) => [primaryKey({ columns: [t.userId, t.noticeKey] })]);
 
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;

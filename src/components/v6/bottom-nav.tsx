@@ -13,7 +13,7 @@ const ITEMS: { href: string; label: string; icon: React.ReactNode; match: (p: st
     icon: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.6-4.6" /></> },
   { href: "/post", label: "Post", match: (p) => p === "/post" || p === "/new" || p.startsWith("/requests/new"),
     icon: <path d="M12 5v14M5 12h14" /> },
-  { href: "/my-listings", label: "My posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p) || p.startsWith("/introductions"),
+  { href: "/my-listings", label: "My posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p),
     icon: <><rect x="5" y="4" width="14" height="16" rx="1.5" /><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" /></> },
   { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p.startsWith("/members"),
     icon: <><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19.5c.9-3.3 3.4-5 6.5-5s5.6 1.7 6.5 5" /></> },

@@ -1,6 +1,6 @@
 /**
  * The Telegram Bot API transport, on its own so it can be shared (bot.ts,
- * telegram-posts.ts, introductions.ts) and replaced by a mock in tests: every
+ * telegram-posts.ts) and replaced by a mock in tests: every
  * call goes through global fetch.
  *
  * Errors are split in two, because retries depend on it:

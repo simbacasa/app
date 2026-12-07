@@ -34,6 +34,7 @@ export interface FullListing {
   hostId: string;
   title: string;
   description: string | null;
+  summary: string | null;
   address: string;
   city: string;
   country: string;
@@ -89,7 +90,7 @@ export async function getListing(id: number): Promise<FullListing | null> {
   ]);
 
   return {
-    id: l.id, hostId: l.hostId, title: l.title, description: l.description,
+    id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary,
     address: l.address, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
     priceMonthCents: l.priceMonthCents, pricePerNightCents: l.pricePerNightCents,
@@ -141,6 +142,7 @@ export async function saveListing(
     hostId,
     title: input.title,
     description: input.description ?? null,
+    summary: input.summary || null,
     address: input.address,
     lat: geo.lat,
     lng: geo.lng,

@@ -65,6 +65,14 @@ const SHARED_TITLES = ["Sunny room with a balcony", "Bright room in a shared fla
 const WHOLE_TITLES = ["Whole flat, top floor", "Small studio near the canal",
   "Whole flat with a garden", "Compact flat, everything nearby",
   "Quiet studio off the courtyard", "Bright flat facing the park"];
+/** Short descriptions everyone can see; some hosts leave it empty. */
+const SUMMARIES = [
+  "Bright room with a balcony, two calm flatmates, close to the canal.",
+  "Quiet flat on a leafy street, good for working from home.",
+  null,
+  "Big kitchen, lots of plants, and a cat who will want to meet you.",
+] as const;
+
 const SHARED_DESCS = [
   "We're two people who work normal hours and cook a lot. Cat included, unfortunately.",
   "Friendly flat, everyone does their own thing but we eat together sometimes.",
@@ -77,6 +85,15 @@ const STREETS = ["Weserstr", "Sonnenallee", "Kastanienallee", "Boxhagener Str", 
 
 /** Deterministic PRNG, so reseeding gives the same data. */
 let seed = 7;
+/**
+ * Licensed sample images (public/samples, see CREDITS.md) used as cover photos
+ * so pages that only show listings with a photo ("Recently shared") have
+ * something to show locally. Places and rooms only, no portraits. Served from
+ * /samples in development by photoUrl(); never uploaded to R2.
+ */
+const SAMPLE_PHOTOS = ["window-light.jpg", "door.jpg", "hinterhof.jpg", "shelf.jpg", "record-player.jpg",
+  "window-night.jpg", "coffee.jpg", "dishes.jpg", "reading.jpg", "tv-tower.jpg"] as const;
+
 const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
 
@@ -101,6 +118,7 @@ async function main() {
 
   let blockCount = 0;
   let flexCount = 0;
+  let photoCount = 0;
 
   for (let i = 1; i <= 30; i++) {
     const host = MEMBERS[i % MEMBERS.length];
@@ -117,14 +135,16 @@ async function main() {
     const nightly = pick([35, 40, 45, 50, 55, 65, 80]) * 100;
     const shape = i % 4;
     const priceNight = shape === 3 ? null : nightly;
-    const priceWeek = shape === 1 || shape === 2 ? Math.round(nightly * 7 * 0.85) : null;
-    const priceMonth = shape === 2 || shape === 3 ? Math.round(nightly * 30 * 0.6) : null;
+    // Whole euros only, like a host would type them (the form takes no cents).
+    const euros = (cents: number) => Math.round(cents / 100) * 100;
+    const priceWeek = shape === 1 || shape === 2 ? euros(nightly * 7 * 0.85) : null;
+    const priceMonth = shape === 2 || shape === 3 ? euros(nightly * 30 * 0.6) : null;
 
     const perNight = Math.min(
       ...[
         priceNight,
-        priceWeek === null ? null : Math.round(priceWeek / 7),
-        priceMonth === null ? null : Math.round(priceMonth / 30),
+        priceWeek === null ? null : euros(priceWeek / 7),
+        priceMonth === null ? null : euros(priceMonth / 30),
       ].filter((n): n is number => n !== null),
     );
 
@@ -136,16 +156,17 @@ async function main() {
 
     const title = `${(shared ? SHARED_TITLES : WHOLE_TITLES)[i % 6]}, ${area}`;
     const description = (shared ? SHARED_DESCS : WHOLE_DESCS)[i % 3];
+    const summary = SUMMARIES[i % SUMMARIES.length];
     const address = `${Math.floor(rand() * 180) + 1} ${pick(STREETS)}, ${area}`;
 
     const [{ id }] = await sql<{ id: number }[]>`
-      INSERT INTO listings (host_id, title, description, address, lat, lng, location,
+      INSERT INTO listings (host_id, title, description, summary, address, lat, lng, location,
         price_night_cents, price_week_cents, price_month_cents,
         price_per_night_cents, room_type, flatmate_count,
         max_guests, flinta_only, deposit_cents, anmeldung, pets_allowed,
         min_nights, max_nights, status,
         created_at, updated_at)
-      VALUES (${host.id}, ${title}, ${description}, ${address}, ${lat}, ${lng},
+      VALUES (${host.id}, ${title}, ${description}, ${summary}, ${address}, ${lat}, ${lng},
         ST_MakePoint(${lng}, ${lat})::geography,
         ${priceNight}, ${priceWeek}, ${priceMonth},
         ${perNight}, ${shared ? "shared" : "whole_flat"},
@@ -153,6 +174,13 @@ async function main() {
         ${i % 3 === 0}, ${i % 5 === 0},
         ${minN}, ${maxN}, 'published', ${Date.now()}, ${Date.now()})
       RETURNING id`;
+
+    // Most places get a sample cover photo; a few stay without, as in reality.
+    if (i % 5 !== 4) {
+      await sql`INSERT INTO listing_photos (listing_id, r2_key, sort_order, created_at)
+                VALUES (${id}, ${"samples/" + SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length]}, 0, ${Date.now()})`;
+      photoCount++;
+    }
 
     // A mix of long spans, short windows, gaps, and near-miss shapes.
     const spans: [number, number][] = [
@@ -180,7 +208,7 @@ async function main() {
     }
   }
 
-  console.log(`Seeded 30 listings, ${blockCount} availability blocks, ${flexCount} flexible days.`);
+  console.log(`Seeded 30 listings, ${photoCount} sample photos, ${blockCount} availability blocks, ${flexCount} flexible days.`);
   console.log(`Availability starts ${new Date(DAY0 * MS_PER_DAY).toISOString().slice(0, 10)}.`);
   // Members who asked for each place's contact, so "Mark as taken" has guests to pick.
   const contacts = await addSampleContacts(sql);

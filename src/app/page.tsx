@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { recentHomes, type ShowcaseHome } from "@/lib/showcase";
 import { currentUser } from "@/lib/session";
+import { LAUNCH_OFFER, chargingNotice } from "@/lib/launch-copy";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
 
@@ -167,7 +168,7 @@ function Pride() {
         <div>
           <p className="v6-edition">The First Pride</p>
           <p className="v6-h2 mt-2">Our pilot: about 30 to 50 members try SimbaCasa first.</p>
-          <p className="mt-1 text-sm text-ink-muted">When we open more widely, publishing is planned to be free for six weeks.</p>
+          <p className="mt-1 text-sm text-ink-muted">{chargingNotice() ?? LAUNCH_OFFER}</p>
         </div>
         <Link href="/first-pride" className="v6-link mt-3 inline-flex min-h-11 shrink-0 items-center lg:mt-0">Read about it</Link>
       </div>

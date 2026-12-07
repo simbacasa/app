@@ -12,7 +12,7 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
-import { idCheckRequiredToPublish, idUploadsPaused } from "./pilot-flags";
+import { idCheckRequiredToPublish } from "./pilot-flags";
 
 /** The signed-in user, or null. */
 export async function currentUser(): Promise<User | null> {
@@ -46,12 +46,16 @@ export async function requireContactableUser(): Promise<User> {
 /**
  * A member who may publish an offer or a search: everything above, plus an
  * ID an admin has checked — while ID_CHECK_REQUIRED_TO_PUBLISH is on (the
- * default). Browsing and contacting don't need the ID check.
+ * default).
  */
 export async function requirePublisher(): Promise<User> {
   const user = await requireContactableUser();
   if (needsIdCheckToPublish(user)) throw new IdCheckRequiredError();
   return user;
+}
+
+export function requireVerifiedContact(user: Pick<User, "idCheckStatus">): void {
+  if (!isIdVerified(user)) throw new ContactVerificationRequiredError();
 }
 
 /** Whether this member still has to pass the ID check before publishing. */
@@ -88,11 +92,13 @@ export class MembershipRequiredError extends Error {
 }
 export class IdCheckRequiredError extends Error {
   constructor() {
-    super(idUploadsPaused()
-      ? "Publishing is open to members whose ID was already checked. New ID checks are paused during the pilot."
-      : "We need to check your ID before you can publish.");
+    super("We need to check your ID before you can publish.");
   }
 }
+class ContactVerificationRequiredError extends Error {
+  constructor() { super("Verify your ID to contact the host."); }
+}
+
 export class ForbiddenError extends Error {
   constructor() { super("You don't have access to that."); }
 }
@@ -104,6 +110,7 @@ export function authErrorResponse(error: unknown): Response | null {
   if (error instanceof ContactRequiredError) return json(403, error.message, { needsContact: true });
   if (error instanceof MembershipRequiredError) return json(403, error.message, { needsMembership: true });
   if (error instanceof IdCheckRequiredError) return json(403, error.message, { needsIdCheck: true });
+  if (error instanceof ContactVerificationRequiredError) return json(403, error.message, { needsIdCheck: true });
   if (error instanceof ForbiddenError) return json(403, error.message);
   return null;
 }

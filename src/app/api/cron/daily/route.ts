@@ -1,11 +1,13 @@
 import { expireStaleListings } from "@/lib/listings";
 import { syncListingPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
+import { sendMemberNotices } from "@/lib/member-notices";
 
 /**
  * Once a day (vercel.json): archive places whose dates have all passed, and
  * take their posts out of the group; retry group posts that failed and cleanup left over from deleted accounts; ask people whose stay just ended to
- * review each other (once the bot is set up). Vercel sends CRON_SECRET as a bearer
+ * review each other (once the bot is set up); send the paid-publishing
+ * announcement, reminder and membership-ending messages (src/lib/member-notices.ts). Vercel sends CRON_SECRET as a bearer
  * token; anyone else gets a 401.
  */
 export async function GET(request: Request) {
@@ -18,5 +20,8 @@ export async function GET(request: Request) {
   const telegram = await retryTelegramPosts();
   const deletionCleanup = await processDeletionCleanup();
   const reviewRequests = await sendReviewRequests();
-  return Response.json({ expired: expired.length, reviewRequests, telegram, deletionCleanup });
+  const notices = await sendMemberNotices();
+  return Response.json({
+    expired: expired.length, reviewRequests, notices, telegram, deletionCleanup,
+  });
 }

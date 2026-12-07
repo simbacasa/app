@@ -14,7 +14,7 @@
  *     - the users row is deleted. Foreign keys remove the rest: sessions and
  *       logins (signs them out everywhere), offers, searches, availability,
  *       photo rows, contact reveals, stays they hosted, reviews they wrote or
- *       received, introductions. Reports they filed are kept with the
+ *       received. Reports they filed are kept with the
  *       reporter anonymised (moderation records). Admin decisions they made
  *       about others stay, with "by" anonymised.
  *  2. The queue is worked through right away (Telegram, R2).

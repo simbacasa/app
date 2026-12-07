@@ -56,6 +56,10 @@ export function MyListingActions({ id, status, candidates = [], lastDay = null }
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Available again
           </button>
+        ) : status === "paused" ? (
+          <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
+            Put it back up
+          </button>
         ) : null}
       </div>
       {error && !asking && <p className="mt-2 text-sm text-delete">{error}</p>}

@@ -1,0 +1,169 @@
+/**
+ * Paid publishing, end to end: the real route handlers and the real
+ * publishing transaction, with a fixed clock and a test-only charging date.
+ * Runs every case for offers AND searches. Only the session, geocoding and
+ * `after` are stubbed.
+ */
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
+
+let currentUserId = "";
+vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("@/lib/geo", async (orig) => ({
+  ...(await orig<typeof import("@/lib/geo")>()),
+  geocodeAddress: async () => ({ ok: true, result: {
+    lat: 52.48, lng: 13.43, displayName: "Teststraße 1, Berlin", city: "Berlin", country: "DE",
+  } }),
+}));
+vi.mock("@/lib/session", async (orig) => {
+  const real = await orig<typeof import("@/lib/session")>();
+  const user = async () => {
+    const { getDb } = await import("@/db");
+    const { users } = await import("@/db/schema");
+    const { eq } = await import("drizzle-orm");
+    const [u] = await getDb().select().from(users).where(eq(users.id, currentUserId));
+    return u;
+  };
+  return { ...real, requireUser: user, requireContactableUser: user, requirePublisher: user };
+});
+
+type Kind = "offer" | "search";
+
+// Test-only charging date (Berlin): free until the end of 10 Jan 2027.
+const CHARGING = "2027-01-11";
+const BEFORE = "2027-01-05T09:00:00+01:00";
+const LAST_FREE_SECOND = "2027-01-10T23:59:59+01:00";
+const FIRST_PAID_SECOND = "2027-01-11T00:00:00+01:00";
+const LATER = "2027-03-01T09:00:00+01:00";
+
+const setClock = (iso: string) => vi.setSystemTime(new Date(iso));
+const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+const jsonReq = (method: string, body: unknown) =>
+  new Request("http://localhost/api", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const params = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
+
+const offerBody = (title = "Room in Neukölln") => ({
+  title, description: "Bright room", address: "Teststraße 1, 12043 Berlin", lat: 52.48, lng: 13.43,
+  priceNightCents: null, priceWeekCents: null, priceMonthCents: 60000,
+  roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,
+  anmeldung: false, petsAllowed: false, minNights: null, maxNights: null,
+  blocks: [{ start: iso(5), end: iso(300) }], flexibleDays: [], photoKeys: [], fairRentPledge: true,
+});
+const searchBody = (note: string | null = null) => ({
+  checkIn: iso(5), checkOut: iso(300), datesFlexible: false, city: "Berlin", country: "DE",
+  cityLat: 52.52, cityLng: 13.405, areas: [], note, roomType: "either", guests: 1,
+  withChildren: false, withPets: false, maxBudgetCents: null, budgetPeriod: "month",
+  needsAnmeldung: false, flintaOnly: false,
+});
+
+/** The same verbs for both kinds, through the real routes. */
+const api = {
+  async create(kind: Kind, variant?: string): Promise<Response> {
+    if (kind === "offer") return (await import("@/app/api/listings/route")).POST(jsonReq("POST", offerBody(variant)));
+    return (await import("@/app/api/requests/route")).POST(jsonReq("POST", searchBody(variant ?? null)));
+  },
+  async edit(kind: Kind, id: number, variant: string): Promise<Response> {
+    if (kind === "offer") return (await import("@/app/api/listings/[id]/route")).PUT(jsonReq("PUT", offerBody(variant)), params(id));
+    return (await import("@/app/api/requests/[id]/route")).PUT(jsonReq("PUT", searchBody(variant)), params(id));
+  },
+  async set(kind: Kind, id: number, to: "live" | "withdrawn" | "fulfilled"): Promise<Response> {
+    const status = kind === "offer"
+      ? { live: "published", withdrawn: "archived", fulfilled: "taken" }[to]
+      : { live: "open", withdrawn: "closed", fulfilled: "found" }[to];
+    const mod = kind === "offer" ? await import("@/app/api/listings/[id]/route") : await import("@/app/api/requests/[id]/route");
+    return mod.PATCH(jsonReq("PATCH", { status }), params(id));
+  },
+};
+
+async function createdId(res: Response): Promise<number> {
+  expect(res.status).toBe(200);
+  return (await res.json()).id as number;
+}
+
+describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
+  const sql = hasTestDatabase ? testSql() : null!;
+  const tableOf = (kind: Kind) => (kind === "offer" ? "listings" : "housing_requests");
+  const liveStatus = (kind: Kind) => (kind === "offer" ? "published" : "open");
+  const status = async (kind: Kind, id: number) =>
+    (await sql`SELECT status FROM ${sql(tableOf(kind))} WHERE id = ${id}`)[0].status as string;
+  const giveMembership = (from: string, to: string, userId = currentUserId) => sql`
+    INSERT INTO publishing_memberships (user_id, starts_at, ends_at, source)
+    VALUES (${userId}, ${new Date(from)}, ${new Date(to)}, 'admin')`;
+  const refused = async (res: Response) => {
+    expect(res.status).toBe(402);
+    expect(await res.json()).toMatchObject({ needsPublishingMembership: true });
+  };
+
+  beforeAll(() => cleanup(sql));
+  afterAll(async () => { await cleanup(sql); await sql.end(); });
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.stubEnv("CHARGING_STARTS", CHARGING);
+    await cleanup(sql);
+    currentUserId = "itest_paid";
+    await createUser(sql, currentUserId);
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+  describe.each(["offer", "search"] as const)("%s", (kind) => {
+    it("is free to post and edit before charging starts, up to the last second", async () => {
+      setClock(BEFORE);
+      const id = await createdId(await api.create(kind));
+      setClock(LAST_FREE_SECOND);
+      expect((await api.edit(kind, id, "edited")).status).toBe(200);
+    });
+
+    it("needs a membership to post from the first second of the charging day", async () => {
+      setClock(FIRST_PAID_SECOND);
+      await refused(await api.create(kind));
+    });
+
+    it("keeps a post that went up free, but editing it needs a membership", async () => {
+      setClock(BEFORE);
+      const id = await createdId(await api.create(kind));
+      setClock(LATER);
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+      await refused(await api.edit(kind, id, "edited"));
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+    });
+
+    it("lets a member post and edit while their membership is active", async () => {
+      setClock(LATER);
+      await giveMembership("2027-02-01T00:00:00Z", "2028-02-01T00:00:00Z");
+      const id = await createdId(await api.create(kind));
+      expect((await api.edit(kind, id, "edited")).status).toBe(200);
+    });
+
+    it("keeps posts up when a membership ends, but refuses changes", async () => {
+      setClock("2027-02-10T09:00:00+01:00");
+      await giveMembership("2027-02-01T00:00:00Z", "2027-02-20T00:00:00Z");
+      const id = await createdId(await api.create(kind));
+      setClock(LATER);
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+      await refused(await api.edit(kind, id, "edited"));
+    });
+
+    it("never charges for taking a post down, but putting it back up needs a membership", async () => {
+      setClock(BEFORE);
+      const id = await createdId(await api.create(kind));
+      setClock(LATER);
+      expect((await api.set(kind, id, "fulfilled")).status).toBe(200);
+      await refused(await api.set(kind, id, "live"));
+      expect((await api.set(kind, id, "withdrawn")).status).toBe(200);
+    });
+
+    it("someone else's membership doesn't count", async () => {
+      setClock(LATER);
+      await createUser(sql, "itest_paid_other");
+      await giveMembership("2027-02-01T00:00:00Z", "2028-02-01T00:00:00Z", "itest_paid_other");
+      await refused(await api.create(kind));
+    });
+  });
+
+  it("is free indefinitely while CHARGING_STARTS is unset", async () => {
+    vi.stubEnv("CHARGING_STARTS", "");
+    setClock("2030-01-01T09:00:00+01:00");
+    const id = await createdId(await api.create("offer"));
+    expect((await api.edit("offer", id, "edited")).status).toBe(200);
+  });
+});

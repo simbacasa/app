@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SunRays, RayLines } from "@/components/brand/sun-rays";
 import { PrideTicket } from "@/components/v3/pride";
+import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT, chargingNotice } from "@/lib/launch-copy";
 import { Print, SAMPLES, PaperNote } from "@/components/v3/kit";
 
 export const metadata = {
@@ -8,15 +9,17 @@ export const metadata = {
   description: "The First Pride is SimbaCasa's pilot: about 30 to 50 members try the new platform first and help shape it.",
 };
 
+// The free-period copy names the charging date while it is ahead, so it must not be frozen at build time.
+export const dynamic = "force-dynamic";
+
 /**
  * The First Pride: launch campaign landing page. In V6 the campaign keeps
  * its own expression (petrol, ticket, rays) apart from everyday utility.
  *
  * Sprint 1 (P0-B): the First Pride is the pilot of about 30–50 members
  * (Product Spec V1.0, App. C). The earlier "first 100 hosts, three months
- * free" offer is superseded and no longer shown. The launch campaign (six
- * weeks of free publishing, 30 days individually where it applies) is marked
- * planned. Nothing in the data marks pilot members, so this page shows no
+ * free" offer is superseded and no longer shown. Free posting until
+ * memberships begin (src/lib/publishing-rights.ts) is marked planned. Nothing in the data marks pilot members, so this page shows no
  * counts and no serials.
  */
 export default function FirstPridePage() {
@@ -94,8 +97,7 @@ export default function FirstPridePage() {
           <p className="v3-title relative mx-auto max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Have a home to share, or need one?</p>
           <Link href="/post" className="btn btn-primary relative mx-auto mt-8 !flex !min-h-12 max-w-xs">Post a home or a search</Link>
           <p className="relative mx-auto mt-4 max-w-md text-xs text-ink-muted">
-            When SimbaCasa opens more widely, publishing is planned to be free for six weeks. If you first publish
-            later in that period, you get 30 free days from your first post. Planned; terms confirmed at launch.
+            {chargingNotice() ?? LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT}
           </p>
         </div>
       </section>

@@ -5,6 +5,7 @@ import { profileSchema } from "@/lib/validation";
 import { requireUser, authErrorResponse } from "@/lib/session";
 import { photoUrl } from "@/lib/photos";
 import { deleteAccount } from "@/lib/account-deletion";
+import { normaliseSocialLink } from "@/lib/social-link";
 
 export async function PUT(request: Request) {
   try {
@@ -17,11 +18,14 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { name, bio, avatarKey } = parsed.data;
+    const { name, bio, avatarKey, socialUrl } = parsed.data;
+    const social = socialUrl === undefined ? undefined : normaliseSocialLink(socialUrl);
+    if (social && "error" in social) return Response.json({ error: social.error }, { status: 400 });
     await getDb().update(users).set({
       name: name || null,
       bio: bio || null,
       ...(avatarKey !== undefined ? { image: avatarKey ? photoUrl(avatarKey) : null } : {}),
+      ...(social ? { socialUrl: social.url } : {}),
       updatedAt: new Date(),
     }).where(eq(users.id, user.id));
 

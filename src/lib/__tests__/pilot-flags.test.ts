@@ -1,28 +1,22 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { idUploadsPaused, idCheckRequiredToPublish, reviewsEnabled, introductionsEnabled } from "../pilot-flags";
+import { idCheckRequiredToPublish, reviewsEnabled } from "../pilot-flags";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("pilot settings", () => {
-  it("defaults: ID uploads paused, ID still required to publish, reviews and introductions off", () => {
-    for (const k of ["ID_UPLOADS_PAUSED", "ID_CHECK_REQUIRED_TO_PUBLISH", "REVIEWS_ENABLED", "INTRODUCTIONS_ENABLED"]) vi.stubEnv(k, "");
-    expect(idUploadsPaused()).toBe(true);
+  it("defaults: ID still required to publish, reviews off", () => {
+    for (const k of ["ID_CHECK_REQUIRED_TO_PUBLISH", "REVIEWS_ENABLED"]) vi.stubEnv(k, "");
     expect(idCheckRequiredToPublish()).toBe(true);
     expect(reviewsEnabled()).toBe(false);
-    expect(introductionsEnabled()).toBe(false);
   });
 
   it("only an explicit value changes them", () => {
-    vi.stubEnv("ID_UPLOADS_PAUSED", "false");
     vi.stubEnv("ID_CHECK_REQUIRED_TO_PUBLISH", "FALSE");
     vi.stubEnv("REVIEWS_ENABLED", "true");
-    vi.stubEnv("INTRODUCTIONS_ENABLED", "true");
-    expect(idUploadsPaused()).toBe(false);
     expect(idCheckRequiredToPublish()).toBe(false);
     expect(reviewsEnabled()).toBe(true);
-    expect(introductionsEnabled()).toBe(true);
-    vi.stubEnv("ID_UPLOADS_PAUSED", "no");
-    expect(idUploadsPaused()).toBe(true); // anything but "false" keeps uploads paused
+    vi.stubEnv("ID_CHECK_REQUIRED_TO_PUBLISH", "no");
+    expect(idCheckRequiredToPublish()).toBe(true); // anything but "false" keeps the rule
   });
 });
 

@@ -1,4 +1,3 @@
-import { idUploadsPaused } from "@/lib/pilot-flags";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { User } from "@/db/schema";
@@ -106,11 +105,8 @@ function Step({ viewer, code, here }: {
   );
 }
 
-/** Joining: approval here. The ID step only shows while ID uploads are open (P0-C). */
+/** Joining: approval here, then the ID check. */
 function JoinProgress() {
-  if (idUploadsPaused()) {
-    return <p className="mb-5 text-[0.8125rem] font-medium text-petrol">Join the community</p>;
-  }
   return (
     <ol className="mb-5 flex gap-4 text-[0.8125rem]" aria-label="Progress">
       <li className="font-medium text-petrol" aria-current="step">1 · Join the community</li>

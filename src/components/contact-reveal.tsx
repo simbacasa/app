@@ -11,20 +11,20 @@ interface Contact {
 }
 
 /**
- * Handles sit behind a click. It doesn't make them secret — anyone signed in
- * can press the button — but it stops casual bulk scraping and gives us a log
- * when someone works through the whole board.
+ * Verified members can reveal a host's Telegram contact on demand.
  */
 export function ContactReveal({
   listingId,
   signedIn,
   member,
   hasContact,
+  idCheckStatus,
 }: {
   listingId: number;
   signedIn: boolean;
   member: boolean;
   hasContact: boolean;
+  idCheckStatus: "none" | "submitted" | "verified" | "rejected";
 }) {
   const [contact, setContact] = useState<Contact | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +57,21 @@ export function ContactReveal({
           Set a Telegram username first, so hosts can reply to you.
         </p>
         <Link href="/profile" className="btn btn-primary w-full sm:w-auto">How to</Link>
+      </div>
+    );
+  }
+
+  if (idCheckStatus !== "verified") {
+    const pending = idCheckStatus === "submitted";
+    return (
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <p className="text-sm text-ink-soft">
+          {pending ? "Verification pending. We'll notify you on Telegram after review."
+            : "Verify your ID for free to contact the host."}
+        </p>
+        <Link href={`/verify?next=/listing/${listingId}`} className="btn btn-primary w-full sm:w-auto">
+          {pending ? "View verification status" : "Verify your ID"}
+        </Link>
       </div>
     );
   }
