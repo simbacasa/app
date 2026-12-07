@@ -38,83 +38,45 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     .limit(20);
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-      {/* One profile for everyone: host today, seeker tomorrow, same card. */}
-      <header className="v3-board relative overflow-hidden rounded-md px-5 py-7 sm:px-8 sm:py-9">
-        <div className="relative flex items-center gap-5 sm:gap-7">
-          {/* A portrait framed by rays: the lion's sun, behind the person. */}
-          <div className="relative shrink-0">
-            <div className="v3-print relative rotate-[-2deg] p-1.5">
-              <AvatarZoom name={person.name} image={person.image} size={88} />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <p className="retro text-[1.125rem] leading-none text-petrol">
-              MEMBER SINCE {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }).toUpperCase()}
-            </p>
-            <h1 className="v3-title mt-2 text-[clamp(2rem,1.6rem+1.6vw,2.75rem)]">{person.name ?? "A member"}</h1>
-            <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-              {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
-              {person.idCheckStatus === "verified" && <VerifiedMark />}
-            </div>
-          </div>
+    <div className="mx-auto max-w-2xl px-5 pt-6 pb-8 sm:pt-12">
+      {/* One profile for everyone: host today, seeker tomorrow, same page. */}
+      <header>
+        <AvatarZoom name={person.name} image={person.image} size={76} />
+        <h1 className="v6-h1 mt-4">{person.name ?? "A member"}.</h1>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
+          {person.idCheckStatus === "verified" && <VerifiedMark />}
         </div>
+        <p className="mt-1.5 text-sm text-ink-muted">
+          Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+        </p>
       </header>
 
-      {person.bio ? (
-        <p className="display mt-8 whitespace-pre-wrap text-[1.25rem] leading-relaxed text-ink">{person.bio}</p>
-      ) : (
-        <p className="mt-8 text-sm text-ink-muted">
-          {isSelf ? "You haven't introduced yourself yet. A few lines go a long way." : "No introduction yet."}
-        </p>
-      )}
-      {isSelf && (
-        <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>
-      )}
-
-      {/* What the marks mean, in plain words. They confirm facts we checked,
-          nothing more: never a promise about how someone will behave. */}
-      <section className="mt-8 rounded-[4px] border border-line bg-surface p-4 sm:p-5">
-        <h2 className="font-retro text-[1.0625rem] leading-none tracking-[0.08em] uppercase text-petrol">
-          What we checked
-        </h2>
-        <ul className="mt-3 space-y-2 text-sm text-ink-soft">
-          <li className="flex gap-2.5">
-            <Check on={person.memberStatus === "member"} />
-            <span>
-              <span className="font-medium text-ink">Approved member.</span>{" "}
-              {person.memberStatus === "member"
-                ? "Invited by a member, or already in the Telegram group, and approved by an admin."
-                : "Not approved yet."}
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <Check on={person.idCheckStatus === "verified"} />
-            <span>
-              <span className="font-medium text-ink">ID checked.</span>{" "}
-              {person.idCheckStatus === "verified"
-                ? "An admin compared a photo ID with a selfie. The photos were then deleted."
-                : "Not yet. It's needed before posting a home or a search."}
-            </span>
-          </li>
-        </ul>
-        <p className="mt-3 text-xs text-ink-muted">
-          These tell you who someone is, not how they&apos;ll behave. Meet and
-          agree things the way you normally would.
-        </p>
+      <section className="mt-8">
+        <h2 className="v6-h2">{isSelf ? "A little about me." : "A little about them."}</h2>
+        {person.bio ? (
+          <p className="mt-2 whitespace-pre-wrap text-[1rem] leading-relaxed text-ink">{person.bio}</p>
+        ) : (
+          <p className="mt-2 text-sm text-ink-muted">
+            {isSelf ? "You haven't introduced yourself yet. A few lines go a long way." : "No introduction yet."}
+          </p>
+        )}
+        {isSelf && (
+          <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>
+        )}
       </section>
 
       {/* Written reviews from people they've hosted or stayed with. */}
       <section className="mt-10">
-        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">
-          Reviews{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
+        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
+          Reviews.{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
         </h2>
         {reviews.length === 0 ? (
           <p className="mt-2 text-sm text-ink-muted">No reviews yet.</p>
         ) : (
           <div className="mt-3 space-y-3">
             {reviews.map((r) => (
-              <article key={r.id} className="card p-4">
+              <article key={r.id} className="border-b border-[#E8E1D6] py-4">
                 <div className="flex items-center gap-2.5">
                   <Avatar name={r.author.name} image={r.author.image} size={28} />
                   <div className="min-w-0 text-sm">
@@ -138,8 +100,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       {/* Same sections for everyone, so hosting doesn't rank above looking.
           Home searches stay private, so only shared homes are listed. */}
       <section className="mt-10">
-        <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] border-t border-line pt-5">
-          Homes shared{places.length > 0 && <span className="text-ink-muted font-normal"> · {places.length}</span>}
+        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
+          Homes shared.{places.length > 0 && <span className="text-ink-muted font-normal"> · {places.length}</span>}
         </h2>
         {places.length === 0 ? (
           <p className="mt-2 text-sm text-ink-muted">
@@ -161,6 +123,39 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           </ul>
         )}
       </section>
+
+      {/* What the marks mean, available but secondary. They confirm facts we
+          checked, nothing more: never a promise about how someone behaves. */}
+      <details className="group mt-10 border-t border-[#E8E1D6] pt-2">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+          What we checked
+          <span aria-hidden className="text-xl leading-none text-petrol transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <ul className="mt-1 space-y-2 text-sm text-ink-soft">
+          <li className="flex gap-2.5">
+            <Check on={person.memberStatus === "member"} />
+            <span>
+              <span className="font-medium text-ink">Approved member.</span>{" "}
+              {person.memberStatus === "member"
+                ? "Invited by a member, or already in the Telegram group, and approved by an admin."
+                : "Not approved yet."}
+            </span>
+          </li>
+          <li className="flex gap-2.5">
+            <Check on={person.idCheckStatus === "verified"} />
+            <span>
+              <span className="font-medium text-ink">ID checked.</span>{" "}
+              {person.idCheckStatus === "verified"
+                ? "An admin compared a photo ID with a selfie. The photos were then deleted."
+                : "Not yet. It's needed before posting a home or a search."}
+            </span>
+          </li>
+        </ul>
+        <p className="mt-3 text-xs text-ink-muted">
+          These tell you who someone is, not how they&apos;ll behave. Meet and
+          agree things the way you normally would.
+        </p>
+      </details>
     </div>
   );
 }

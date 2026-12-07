@@ -5,8 +5,6 @@ import { explainShortfall } from "@/lib/matching";
 import { formatRange } from "@/lib/dates";
 import { quoteForStay, formatMoney, formatAllRates } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
-import { DateStamp } from "./brand/snapshot";
-import { PixelLion } from "./brand/pixel-lion";
 import { VerifiedMark } from "./brand/trust";
 import { Avatar } from "./avatar";
 
@@ -29,15 +27,15 @@ export function ListingCard({ listing, checkIn, checkOut, host }: Props) {
   const nights = checkOut - checkIn;
 
   return (
-    <article className="card overflow-hidden hover:border-ink-muted transition-colors group">
+    <article className="group">
       <Link href={`/listing/${listing.id}`}
-            className="block sm:flex sm:gap-5 sm:p-3 active:bg-paper/60">
+            className="block py-5 sm:flex sm:gap-6">
         <Cover listing={listing} />
 
-        <div className="min-w-0 flex-1 flex flex-col p-4 sm:p-0 sm:py-1 sm:pr-2">
+        <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
           <FitsStamp flexibleNights={listing.flexibleNights} />
 
-          <h3 className="mt-2 text-[1.1875rem] leading-snug font-semibold tracking-[-0.015em] line-clamp-2">
+          <h3 className="mt-1.5 text-[1.1875rem] leading-snug font-medium tracking-[-0.01em] line-clamp-2 group-hover:underline underline-offset-4">
             {listing.title}
           </h3>
           <Area area={listing.area} />
@@ -67,28 +65,28 @@ export function NearMissCard({ listing, checkIn, checkOut, host }:
   const nights = checkOut - checkIn;
 
   return (
-    <article className="card overflow-hidden border-dashed hover:border-ink-muted transition-colors group">
+    <article className="group">
       <Link href={`/listing/${listing.id}`}
-            className="block sm:flex sm:gap-5 sm:p-3 active:bg-paper/60">
+            className="block py-5 sm:flex sm:gap-6">
         <Cover listing={listing} muted />
 
-        <div className="min-w-0 flex-1 flex flex-col p-4 sm:p-0 sm:py-1 sm:pr-2">
+        <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
           {/* The reason leads: it is the most useful thing on the card. */}
-          <div className="rounded-[3px] bg-gold-tint/70 border border-dashed border-[#E9C68F] px-3 py-2">
-            <p className="font-retro text-[0.9375rem] leading-none tracking-[0.06em] uppercase text-flexible">
+          <div className="border-l-2 border-gold pl-3">
+            <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-flexible">
               What doesn&apos;t fit
             </p>
             <ul className="mt-1.5 space-y-0.5">
               {listing.near.shortfalls.map((s, i) => (
                 <li key={i} className="text-sm text-ink flex items-start gap-2">
-                  <span aria-hidden className="mt-[0.5rem] size-1.5 rounded-full bg-flexible shrink-0" />
+                  <span aria-hidden className="mt-[0.55rem] h-px w-2 bg-flexible shrink-0" />
                   {explainShortfall(s, listing.currency)}
                 </li>
               ))}
             </ul>
           </div>
 
-          <h3 className="mt-3 text-[1.1875rem] leading-snug font-semibold tracking-[-0.015em] line-clamp-2">
+          <h3 className="mt-3 text-[1.1875rem] leading-snug font-medium tracking-[-0.01em] line-clamp-2 group-hover:underline underline-offset-4">
             {listing.title}
           </h3>
           <Area area={listing.area} />
@@ -109,19 +107,18 @@ export function NearMissCard({ listing, checkIn, checkOut, host }:
 /** "Fits your dates": a small stamp, so exact matches read at a glance. */
 function FitsStamp({ flexibleNights }: { flexibleNights: number }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      <span className="inline-flex items-center gap-1.5 rounded-[3px] bg-petrol px-2 py-[0.1875rem]
-                       font-retro text-[0.9375rem] leading-none tracking-[0.06em] uppercase text-white">
-        <svg viewBox="0 0 12 12" width={11} height={11} aria-hidden>
-          <path d="M2 6.3l2.6 2.5L10 3.4" fill="none" stroke="currentColor" strokeWidth={1.8}
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
+      <span className="inline-flex items-center gap-1.5 font-medium text-petrol">
+        <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden>
+          <path d="M2 6.3l2.6 2.5L10 3.4" fill="none" stroke="currentColor" strokeWidth={1.6}
                 strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         Fits your dates
       </span>
       {flexibleNights > 0 && (
-        <span className="text-xs text-flexible"
+        <span className="text-flexible"
               title="The host marked these nights as not yet certain: worth asking about">
-          {flexibleNights} {flexibleNights === 1 ? "night" : "nights"} still to confirm
+          {flexibleNights} {flexibleNights === 1 ? "night" : "nights"} not yet certain
         </span>
       )}
     </p>
@@ -223,22 +220,14 @@ function HostLine({ host }: { host: ResultHost }) {
 
 function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boolean }) {
   const frame =
-    "relative overflow-hidden shrink-0 bg-paper border-line " +
-    "aspect-[3/2] w-full border-b sm:aspect-[4/3] sm:w-60 md:w-64 sm:border-0 sm:self-start v3-thumb " +
+    "relative overflow-hidden shrink-0 bg-[#EEE9DF] aspect-[16/10] w-full sm:aspect-[4/3] sm:w-56 md:w-64 sm:self-start " +
     (muted ? "sm:opacity-90 " : "");
 
-  // No photo yet: a quiet paper print with the lion, not a grey hole. Shorter
-  // on phones, so it doesn't push the details off the screen.
+  // No photo yet: a quiet placeholder, not a grey hole or a fake picture.
   if (!listing.coverPhotoKey) {
     return (
-      <div className={frame.replace("aspect-[3/2]", "aspect-[3/1]") + " grid place-items-center"}
-           style={{ backgroundImage: "var(--v3-grain)" }}>
-        <div className="flex flex-col items-center gap-2 text-petrol/55">
-          <PixelLion size={30} />
-          <span className="font-retro text-[0.9375rem] leading-none tracking-[0.08em] uppercase text-ink-muted">
-            No photo yet
-          </span>
-        </div>
+      <div className={frame + "grid place-items-center"}>
+        <span className="text-xs text-ink-muted">No photo yet</span>
       </div>
     );
   }
@@ -247,9 +236,7 @@ function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boo
     <div className={frame}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photoUrl(listing.coverPhotoKey, 800)} alt=""
-           className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]" loading="lazy" />
-      {/* When it was shared, as a film imprint. Not when the photo was taken. */}
-      <DateStamp date={listing.createdAt} className="absolute right-2.5 bottom-2 sm:text-[1.125rem]" />
+           className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]" loading="lazy" />
     </div>
   );
 }

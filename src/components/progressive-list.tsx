@@ -16,11 +16,11 @@ export function ProgressiveList({
 
   return (
     <>
-      <div className="space-y-4">{items.slice(0, shown)}</div>
+      <div className="divide-y divide-[#E8E1D6] border-b border-[#E8E1D6]">{items.slice(0, shown)}</div>
       {rest > 0 && (
         <div className="mt-5 flex justify-center">
           <button type="button" onClick={() => setShown((n) => n + step)}
-                  className="v3-action v3-action-outline">
+                  className="btn btn-secondary">
             Show {Math.min(step, rest)} more {noun}
             <span className="text-ink-muted font-normal">· {rest} left</span>
           </button>

@@ -7,7 +7,6 @@ import { hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
-import { Arrow } from "@/components/v3/kit";
 
 /**
  * The seeker's own dates, exactly. No flexibility controls here on purpose:
@@ -89,8 +88,8 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
         </div>
         {compact && (
           <button type="submit" disabled={invalid}
-                  className="hidden lg:inline-flex v3-action v3-action-petrol !min-h-12 disabled:opacity-50">
-            Search <Arrow className="v3-action-arrow" />
+                  className="hidden lg:inline-flex btn btn-primary !min-h-12 px-6">
+            Search
           </button>
         )}
       </div>
@@ -100,8 +99,8 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
           {invalid ? (
             <span className="text-flinta">Check-out needs to be after check-in.</span>
           ) : nights > 0 ? (
-            <span className="retro inline-block rounded-sm bg-petrol-tint px-1.5 text-[1rem] leading-6 text-petrol-deep">
-              {nights} {nights === 1 ? "NIGHT" : "NIGHTS"}
+            <span className="text-[0.8125rem] text-ink-muted">
+              {nights} {nights === 1 ? "night" : "nights"}
             </span>
           ) : null}
         </div>
@@ -113,8 +112,8 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
           </span>
           {showFilters ? "Fewer filters" : "More filters"}
           {activeFilters > 0 && (
-            <span className="rounded-full bg-petrol px-1.5 text-[0.75rem] leading-5 text-white tabular-nums">
-              {activeFilters} on
+            <span className="text-[0.8125rem] font-normal text-ink-muted tabular-nums">
+              · {activeFilters} on
             </span>
           )}
         </button>
@@ -162,8 +161,8 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
       )}
 
       <button type="submit" disabled={invalid}
-              className={`v3-action v3-action-petrol mt-4 !flex w-full !min-h-14 !text-[1.125rem] disabled:opacity-50 ${compact ? "lg:!hidden" : ""}`}>
-        Search homes <Arrow className="v3-action-arrow !size-6" />
+              className={`btn btn-primary mt-4 !flex w-full !min-h-12 ${compact ? "lg:!hidden" : ""}`}>
+        Search homes
       </button>
     </form>
   );

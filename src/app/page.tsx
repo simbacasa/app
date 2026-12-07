@@ -1,213 +1,174 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import { SearchForm } from "@/components/search-form";
 import { recentHomes, type ShowcaseHome } from "@/lib/showcase";
-import { photoUrl } from "@/lib/photos";
-import { formatMoney } from "@/lib/pricing";
-import { SunRays } from "@/components/brand/sun-rays";
-import { SnapshotPhoto } from "@/components/brand/snapshot";
-import { HomeHero } from "@/components/v3/hero";
-import { Noticeboard, AboutWindow } from "@/components/v3/noticeboard";
-import { Print, SAMPLES, Icon, TapeLabel, Arrow } from "@/components/v3/kit";
-import { PrideTicket } from "@/components/v3/pride";
+import { currentUser } from "@/lib/session";
+import { SAMPLES } from "@/components/v3/kit";
+import { HomeRow } from "@/components/v6/home-row";
 
 export const dynamic = "force-dynamic";
 
 /*
- * The homepage: brand layer on top (hero, promise, origin), product core in
- * the middle (the search, unchanged). Two equal ways in: find a home, share
- * a home.
+ * V6 homepage, "The Neighbourhood Edit": a light editorial front page.
+ * Headline, one candid photo with a small stamp, two clear ways in, then the
+ * noticeboard (real posts or a truthful empty state), the origin and the
+ * three promises. Search itself lives on Explore (/search).
  */
 export default async function HomePage() {
-  const homes = await recentHomes(6);
+  const [homes, viewer] = await Promise.all([
+    recentHomes(4),
+    currentUser().catch(() => null),
+  ]);
 
   return (
     <>
-      <HomeHero />
-      <Board homes={homes} />
-      <FindSection />
-      <Promise />
-      {homes.length >= 3 && <Recent homes={homes} />}
+      <Front signedIn={!!viewer} />
+      <Noticeboard homes={homes} />
       <Origin />
-      <ShareSection />
-      <PrideBand />
+      <Promises />
+      <Pride />
     </>
   );
 }
 
-/**
- * The noticeboard straight under the hero. On phones it rises out of the
- * petrol hero like a sheet of card; on desktop it sits on the cream canvas
- * with the "about" window and the skyline beside it.
- */
-function Board({ homes }: { homes: ShowcaseHome[] }) {
+function Front({ signedIn }: { signedIn: boolean }) {
   return (
-    <section aria-label="Community noticeboard" className="relative">
-      <div aria-hidden className="v3-petrol absolute inset-x-0 top-0 h-10 lg:hidden" />
-      <div aria-hidden className="v3-canvas absolute inset-0 -z-10 hidden lg:block" />
-      <div className="relative mx-auto max-w-7xl sm:px-6 lg:grid lg:grid-cols-[1fr_15rem] lg:items-start lg:gap-6 lg:pb-6">
-        <Noticeboard homes={homes} />
-        <aside className="relative hidden lg:block" aria-label="About SimbaCasa">
-          <SunRays className="pointer-events-none absolute -right-2 -top-6 w-28 text-gold" only={(i) => i >= 1 && i <= 4} />
-          <AboutWindow className="relative mt-10" />
-          {/* A neighbour's window, pinned beside the board. */}
-          <Print src={SAMPLES.hinterhof.src} alt={SAMPLES.hinterhof.alt} tilt={2.5} tape="top"
-                 className="relative mt-7 mx-1" aspect="aspect-[4/3]" />
-          <p className="mt-3 text-right text-[0.75rem] text-ink-muted">Sample photo</p>
-        </aside>
-      </div>
-    </section>
-  );
-}
-
-function FindSection() {
-  return (
-    <section id="find" className="mx-auto grid max-w-7xl scroll-mt-4 gap-10 px-4 pt-20 sm:px-6 sm:pt-28 lg:grid-cols-[1fr_1.35fr]">
+    <section className="mx-auto max-w-6xl px-5 pt-5 pb-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16 lg:px-6 lg:pt-14 lg:pb-10">
       <div>
-        <p className="retro text-[1.25rem] tracking-[0.06em] text-petrol">FIND A HOME</p>
-        <h2 className="v3-title mt-3 max-w-[13ch]">Tell us the dates you actually need.</h2>
-        <p className="mt-5 max-w-sm text-body text-ink-muted">
-          We&apos;ll show what fits, and then what nearly fits. Hosts here are
-          often flexible: a near miss is worth a hello.
+        <p className="v6-edition flex justify-between lg:justify-start lg:gap-10">
+          <span>Berlin, with love.</span><span>01 / Community</span>
         </p>
-      </div>
-      <div>
-        <Suspense fallback={<div className="card h-64 animate-pulse" />}>
-          <SearchForm />
-        </Suspense>
-        <p className="mt-3 text-sm text-ink-muted">
-          Rather keep a search running?{" "}
-          <Link href="/requests/new" className="link text-ink">Post what you&apos;re looking for</Link>
+        <h1 className="v6-display mt-4 text-petrol lg:mt-8">
+          Find your people.<br />Find your place.
+        </h1>
+        <p className="mt-6 hidden max-w-sm text-[1.0625rem] leading-relaxed lg:block">
+          Rooms, flatshares and sublets.<br />From one person to another.
         </p>
+        <Actions className="mt-8 hidden lg:grid" signedIn={signedIn} />
+      </div>
+
+      <figure className="relative mt-6 mr-3 lg:mt-0 lg:mr-6">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={SAMPLES.dinner.src} alt={SAMPLES.dinner.alt} fetchPriority="high"
+             className="block aspect-[1.65] w-full object-cover lg:aspect-[1.25]" />
+        <figcaption className="mt-2 flex justify-between gap-2 text-[0.6875rem] text-ink-muted">
+          <span>Somewhere in Berlin.</span><span>Sample photograph, not members</span>
+        </figcaption>
+        <span className="v6-stamp absolute -right-3 bottom-9 lg:-right-6 lg:bottom-14 lg:text-[1.25rem]" aria-hidden>
+          Room for<br />one more.
+        </span>
+      </figure>
+
+      <div className="lg:hidden">
+        <p className="mt-6 text-base leading-relaxed">
+          Rooms, flatshares and sublets.<br />From one person to another.
+        </p>
+        <Actions className="mt-4 grid" signedIn={signedIn} />
       </div>
     </section>
   );
 }
 
-function Promise() {
-  const items: [Parameters<typeof Icon>[0]["name"], string, React.ReactNode][] = [
-    ["verified", "Verified people.",
-      <>Everyone who publishes a home or a search has their ID checked by one of our admins first. Hosts and seekers, same rule.</>],
-    ["fair", "Fair prices.",
-      <>Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. Does a price seem unfair? Report it and we&apos;ll take a look.</>],
-    ["people", "Shared homes.",
-      <>Rooms and flats, offered member to member. You arrange everything directly with each other.</>],
-  ];
+function Actions({ className = "" }: { className?: string; signedIn?: boolean }) {
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
-      <div className="grid gap-10 border-t-[1.5px] border-ink pt-8 md:grid-cols-3">
-        {items.map(([icon, h, p]) => (
-          <div key={h}>
-            <Icon name={icon} className="size-10 text-petrol" />
-            <p className="v3-title mt-4 !text-[clamp(1.5rem,1.2rem+1vw,2rem)]">{h}</p>
-            <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-muted">{p}</p>
-          </div>
-        ))}
-      </div>
-      <p className="mt-8 text-sm">
-        <Link href="/about#trust" className="btn-tertiary">How verification works</Link>
-      </p>
-    </section>
+    <div className={`max-w-sm gap-2 ${className}`}>
+      <Link href="/search" className="btn btn-primary !min-h-12 w-full">Find a home</Link>
+      <Link href="/new" className="v6-link inline-flex min-h-11 items-center justify-center lg:justify-start">
+        Share a home
+      </Link>
+      <p className="mt-1 text-[0.8125rem] text-ink-muted lg:mt-3">Verified people. Fair prices. Shared homes.</p>
+    </div>
   );
 }
 
-function Recent({ homes }: { homes: ShowcaseHome[] }) {
+/** Real, published homes only. Searches stay private, so that side invites. */
+function Noticeboard({ homes }: { homes: ShowcaseHome[] }) {
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="v3-title">Recently shared.</h2>
-        <Link href="#find" className="btn-tertiary shrink-0">Search by dates</Link>
-      </div>
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
-        {homes.slice(0, 6).map((h) => (
-          <Link key={h.id} href={`/listing/${h.id}`} className="group block">
-            <SnapshotPhoto src={photoUrl(h.coverPhotoKey, 800)} date={h.createdAt}
-                           className="aspect-[4/3] rounded-md" imgClassName="transition-transform duration-500 group-hover:scale-[1.02]" />
-            <p className="mt-3 line-clamp-1 text-title font-semibold tracking-[-0.01em]">{h.title}</p>
-            <p className="mt-0.5 text-sm text-ink-muted">
-              {h.area} · <span className="tabular-nums text-ink">
-                {h.priceMonthCents ? `${formatMoney(h.priceMonthCents, h.currency)} / month` : `${formatMoney(h.pricePerNightCents, h.currency)} / night`}
-              </span>
-            </p>
-          </Link>
-        ))}
+    <section aria-labelledby="board" className="mx-auto max-w-6xl px-5 pt-10 lg:px-6 lg:pt-20">
+      <p className="v6-edition flex justify-between"><span>The noticeboard</span><span>Berlin</span></p>
+      <h2 id="board" className="v6-h2 mt-3">Recently shared.</h2>
+
+      {homes.length > 0 ? (
+        <div className="mt-1 grid divide-y divide-[#E8E1D6] lg:grid-cols-2 lg:gap-x-12 lg:divide-y-0">
+          {homes.slice(0, 4).map((h, i) => (
+            <div key={h.id} className={i > 1 ? "hidden lg:block" : ""}><HomeRow home={h} /></div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-5 max-w-xl border-l-2 border-gold pl-4">
+          <p className="text-[1.0625rem] font-medium">New board, same neighbours.</p>
+          <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
+            We&apos;ve just moved over from the Telegram group, so the first homes
+            are still to be pinned up. Have a room or a flat coming free?
+          </p>
+          <Link href="/new" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</Link>
+        </div>
+      )}
+
+      <div className="mt-6 border-t border-[#E8E1D6] pt-6 lg:flex lg:items-center lg:gap-6">
+        <p className="text-[0.9375rem]">Looking for something else?</p>
+        <p className="mt-1 text-sm text-ink-muted lg:mt-0 lg:flex-1">
+          Post a home search with your dates and budget. It stays private, and shows you every home that fits.
+        </p>
+        <Link href="/requests/new" className="btn btn-secondary mt-3 lg:mt-0">Post a home search</Link>
       </div>
     </section>
   );
 }
 
-/** Where it came from: about 17,000 people in the Telegram group (confirmed by Boris, Dec 2026). */
+/** Where it came from: about 17,000 people in the Telegram group (confirmed by Boris, Dec 2026). Historical, not a live count. */
 function Origin() {
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
-      <div className="v3-board relative overflow-hidden rounded-[18px] px-6 py-12 sm:px-12 sm:py-16">
-        <TapeLabel className="absolute -top-0.5 left-6 sm:left-12" tilt={-3}>How it started</TapeLabel>
-        <div className="relative grid gap-8 md:grid-cols-[auto_1fr] md:items-end">
-          <p className="text-[clamp(4.5rem,3rem+7vw,10rem)] leading-[0.82] tracking-[-0.04em] text-petrol"
-             style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontVariationSettings: '"SOFT" 60, "WONK" 1' }}>17,000</p>
-          <div className="max-w-md md:pb-3">
-            <p className="text-[1.625rem] font-bold leading-tight tracking-[-0.02em]">people, one group chat.</p>
-            <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-muted">
-              SimbaCasa grew out of a Berlin Telegram group of about 17,000
-              people helping each other find somewhere to live. This is the
-              same idea with a little more structure: everyone who joins here
-              is approved, and everyone who posts is verified.
-            </p>
-          </div>
-        </div>
+    <section className="mx-auto max-w-6xl px-5 pt-14 lg:grid lg:grid-cols-[auto_1fr] lg:items-end lg:gap-14 lg:px-6 lg:pt-24">
+      <div>
+        <p className="v6-edition">From the group chat</p>
+        <p className="mt-3 font-[family-name:var(--font-display)] text-[3.25rem] leading-none tracking-[-0.04em] text-petrol lg:text-[5.5rem]">
+          17,000.
+        </p>
+      </div>
+      <div className="mt-4 max-w-md lg:mt-0">
+        <h2 className="v6-h2">People. One community.</h2>
+        <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+          SimbaCasa grew out of a Berlin Telegram group of about 17,000 people
+          helping each other find somewhere to live. Now it has a place of its
+          own: everyone who joins is approved, everyone who posts is verified.
+        </p>
+        <Link href="/about" className="v6-link mt-2 inline-flex min-h-11 items-center">Our story</Link>
       </div>
     </section>
   );
 }
 
-function ShareSection() {
-  const steps: [string, string][] = [
-    ["Post your place", "A room for a month or a flat for the summer. Paste your Telegram post and we'll draft it for you."],
-    ["Verify once", "An admin checks your ID before your first post. Seekers do the same."],
-    ["Meet people, not applications", "Near-miss matching shows your place to people whose dates almost fit. Say hello on Telegram."],
+function Promises() {
+  const items: [string, React.ReactNode][] = [
+    ["Verified people.", <>Everyone who publishes a home or a search has their ID checked by an admin first. Hosts and seekers, same rule.</>],
+    ["Fair prices.", <>Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. A price seems unfair? Report it.</>],
+    ["Shared homes.", <>Rooms and flats, member to member. You arrange everything directly with each other.</>],
   ];
   return (
-    <section className="mx-auto grid max-w-7xl gap-10 px-4 pt-24 sm:px-6 sm:pt-32 lg:grid-cols-[1fr_1.35fr]">
-      <div>
-        <p className="retro text-[1.25rem] tracking-[0.06em] text-petrol">SHARE A HOME</p>
-        <h2 className="v3-title mt-3 max-w-[12ch]">Have a room or a flat to share?</h2>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/new" className="btn btn-primary">Share a home</Link>
-          <Link href="/requests/new" className="btn btn-secondary">Post a home search</Link>
-        </div>
-      </div>
-      <ol className="grid gap-6 sm:grid-cols-3">
-        {steps.map(([h, p], i) => (
-          <li key={h} className="border-t-[1.5px] border-ink pt-4">
-            <span className="retro text-[1.5rem] text-petrol">{String(i + 1).padStart(2, "0")}</span>
-            <p className="mt-1 font-semibold">{h}</p>
-            <p className="mt-1.5 text-sm text-ink-muted">{p}</p>
-          </li>
+    <section className="mx-auto max-w-6xl px-5 pt-14 lg:px-6 lg:pt-24">
+      <dl className="grid gap-6 md:grid-cols-3 md:gap-10">
+        {items.map(([h, p]) => (
+          <div key={h}>
+            <dt className="v6-h2 !text-[1.375rem]">{h}</dt>
+            <dd className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{p}</dd>
+          </div>
         ))}
-      </ol>
+      </dl>
+      <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How verification works</Link>
     </section>
   );
 }
 
-function PrideBand() {
+/** Campaign, kept apart and short. The offer is planned, not live. */
+function Pride() {
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
-      <div className="v3-petrol grain on-petrol relative overflow-hidden rounded-[18px]">
-        <SunRays className="pointer-events-none absolute -bottom-[70%] -left-[14%] w-[52%] min-w-[420px] text-gold/90" />
-        <div className="relative z-[2] grid gap-10 px-6 py-12 sm:px-12 sm:py-16 md:grid-cols-[1fr_1.1fr] md:items-center">
-          <div className="md:order-2">
-            <p className="retro text-[1.25rem] text-gold">THE FIRST PRIDE · 001—100</p>
-            <h2 className="v3-title mt-3 max-w-[14ch] text-background">100 hosts. One new beginning.</h2>
-            <p className="mt-4 max-w-md text-background/85">
-              Our community is moving to its own platform. The first hundred
-              hosts here are planned to get three months free.
-            </p>
-            <Link href="/first-pride" className="v3-action v3-action-gold mt-7 !min-h-12 !text-[1.0625rem]">Become one of the first <Arrow className="v3-action-arrow !size-5" /></Link>
-          </div>
-          <div className="md:order-1">
-            <PrideTicket notchBg="var(--color-petrol)" className="mx-auto -rotate-[3deg]" />
-          </div>
+    <section className="mx-auto max-w-6xl px-5 pt-14 lg:px-6 lg:pt-24">
+      <div className="bg-gold-tint px-5 py-7 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:px-10">
+        <div>
+          <p className="v6-edition">The First Pride</p>
+          <p className="v6-h2 mt-2">The first 100 hosts here are planned to get three months free.</p>
+          <p className="mt-1 text-sm text-ink-muted">Planned offer. Details to be confirmed at launch.</p>
         </div>
+        <Link href="/first-pride" className="v6-link mt-3 inline-flex min-h-11 shrink-0 items-center lg:mt-0">Read about it</Link>
       </div>
     </section>
   );

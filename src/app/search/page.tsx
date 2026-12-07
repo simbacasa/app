@@ -6,10 +6,10 @@ import { basicsOnly } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
 import { SearchSummary } from "@/components/search-summary";
+import { SearchForm } from "@/components/search-form";
 import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
-import { PixelLion } from "@/components/brand/pixel-lion";
 import { ProgressiveList } from "@/components/progressive-list";
 import { formatRange } from "@/lib/dates";
 
@@ -19,6 +19,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
+
+  // Explore with no dates yet: the form, on its own page.
+  if (!raw.checkIn && !raw.checkOut) return <Explore />;
   const parsed = searchSchema.safeParse({
     checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
     // A budget is in the searched city's currency, so it needs a city.
@@ -82,7 +85,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                     ? nearMisses.length > 0 ? "But some come close: see below." : null
                     : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
                 {exact.length > 0 && (
-                  <div className="mt-4">
+                  <div className="mt-2">
                     <ProgressiveList noun="homes">
                       {exact.map((l) => (
                         <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
@@ -94,11 +97,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               </section>
 
               {nearMisses.length > 0 && (
-                <section aria-labelledby="close" className="mt-12 pt-8 border-t border-dashed border-line">
+                <section aria-labelledby="close" className="mt-12">
                   <SectionHead id="close" kicker="Near matches" tone="near"
                     title="Not quite, but close."
                     note="These don't fit your dates as posted, and each card says exactly why. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
-                  <div className="mt-4">
+                  <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
                       {nearMisses.map((l) => (
                         <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
@@ -145,28 +148,49 @@ function SectionHead({ id, kicker, title, note, tone = "fits" }: {
 }) {
   return (
     <header>
-      <p className={`font-retro text-[1.0625rem] leading-none tracking-[0.08em] uppercase ${
-        tone === "fits" ? "text-petrol" : "text-flexible"}`}>
-        {kicker}
-      </p>
-      <h2 id={id} className="v3-title mt-1.5 text-[1.625rem] sm:text-[1.875rem]">{title}</h2>
+      <p className={`v6-edition ${tone === "near" ? "!text-flexible" : ""}`}>{kicker}</p>
+      <h2 id={id} className="v6-h2 mt-2">{title}</h2>
       {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
     </header>
   );
 }
 
+/** Explore before any dates: the search form, with room to breathe. */
+function Explore() {
+  return (
+    <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 lg:pt-14">
+      <p className="v6-edition">Explore</p>
+      <h1 className="v6-h1 mt-2">Find a home.</h1>
+      <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
+        Tell us the dates you actually need. We&apos;ll show what fits, and then
+        what nearly fits, with the reason.
+      </p>
+      <div className="mt-6 -mx-4">
+        <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
+          <SearchForm />
+        </Suspense>
+      </div>
+      <p className="mt-4 text-sm text-ink-muted">
+        Rather keep a search running?{" "}
+        <Link href="/requests/new" className="v6-link">Post a home search</Link>
+      </p>
+    </div>
+  );
+}
+
 function EmptyState() {
   return (
-    <div className="card px-6 py-12 text-center">
-      <PixelLion size={54} className="mx-auto text-petrol/80" />
-      <p className="v3-title mt-5 text-[1.75rem]">Nothing here just yet.</p>
-      <p className="mt-2 text-sm text-ink-muted max-w-sm mx-auto">
-        Try widening the dates or raising the budget. Or post a home search:
-        it keeps your dates and budget, and shows the homes that match.
+    <div className="max-w-lg py-6">
+      <p className="v6-edition">No matches</p>
+      <p className="v6-h2 mt-2">Nothing here just yet.</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+        Nothing fits or nearly fits those dates. Try widening the dates or
+        raising the budget. Or post a home search: it keeps your dates and
+        budget, and shows you the homes that match as they come in.
       </p>
-      <div className="mt-6 btn-row max-w-sm mx-auto">
-        <Link href="/requests/new" className="btn btn-primary">Introduce yourself</Link>
-        <Link href="/" className="btn btn-secondary">Start over</Link>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Link href="/requests/new" className="btn btn-primary">Post a home search</Link>
+        <Link href="/search" className="v6-link inline-flex min-h-11 items-center">Change the search</Link>
       </div>
     </div>
   );

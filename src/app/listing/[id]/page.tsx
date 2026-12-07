@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
 import { currentUser, isMember } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
@@ -14,12 +15,14 @@ import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
 import { VerifiedMark, PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
-import { PixelLion } from "@/components/brand/pixel-lion";
 
 export const dynamic = "force-dynamic";
 
-export default async function ListingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ListingPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const id = Number((await params).id);
+  const justPosted = (await searchParams).posted === "1";
   if (!Number.isInteger(id)) notFound();
 
   const listing = await getListing(id);
@@ -56,7 +59,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
   const price = (
     <>
-      <p className="text-[1.375rem] font-semibold tabular-nums leading-tight">
+      <p className="text-[1.125rem] font-semibold tabular-nums leading-snug lg:text-[1.375rem]">
         {formatAllRates(listing, listing.currency)}
       </p>
       {rates.length === 1 && rates[0][0] !== "night" && (
@@ -68,34 +71,35 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
+    <div className="mx-auto max-w-6xl px-5 pt-0 pb-6 sm:pt-6 lg:px-6 lg:pt-10">
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.
         </p>
       )}
 
+      {justPosted && isOwner && (
+        <Moment title="Your home is up." className="mb-6 max-w-md">
+          It&apos;s on the board now. People searching your dates will find it
+          and can say hello on Telegram.
+        </Moment>
+      )}
+
       {/* Photos first, one at a time: the details stay a swipe away. */}
       {photos.length > 0 ? (
-        <div className="mb-6 max-w-4xl">
-          <PhotoCarousel urls={photos.map((key) => photoUrl(key, 1600))} sharedAt={listing.createdAt} />
+        <div className="-mx-5 mb-6 sm:mx-0 lg:max-w-4xl">
+          <PhotoCarousel urls={photos.map((key) => photoUrl(key, 1600))} />
         </div>
       ) : (
-        <div className="mb-6 max-w-4xl v3-thumb bg-paper grid place-items-center py-8"
-             style={{ backgroundImage: "var(--v3-grain)" }}>
-          <div className="flex flex-col items-center gap-2 text-petrol/55">
-            <PixelLion size={34} />
-            <span className="font-retro text-[1rem] leading-none tracking-[0.08em] uppercase text-ink-muted">
-              No photos yet
-            </span>
-          </div>
+        <div className="-mx-5 mb-6 grid aspect-[16/9] max-h-72 place-items-center bg-[#EEE9DF] sm:mx-0 lg:max-w-4xl">
+          <span className="text-sm text-ink-muted">No photos yet</span>
         </div>
       )}
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
         <div className="min-w-0">
           <PostKind kind="offer" />
-          <h1 className="mt-2 text-[1.625rem] sm:text-[2.125rem] leading-tight font-semibold tracking-[-0.02em] text-balance">
+          <h1 className="v6-h1 mt-2 text-balance">
             {listing.title}
           </h1>
           <p className="mt-1.5 text-sm text-ink-muted">
@@ -122,7 +126,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           ) : null}
 
           {!full && (
-            <div className="mt-6 v3-paper rounded-[4px] border border-line p-4 text-sm text-ink-soft">
+            <div className="mt-6 bg-petrol-tint p-4 text-sm text-ink">
               {viewer ? (
                 <>
                   The address, description, all the photos and who&apos;s hosting are
@@ -144,9 +148,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
           {full && listing.description && (
             <section className="mt-8 max-w-prose">
-              <h2 className="font-retro text-[1.0625rem] leading-none tracking-[0.08em] uppercase text-petrol">
-                In the host&apos;s words
-              </h2>
+              <h2 className="v6-h2">In the host&apos;s words.</h2>
               <p className="mt-3 whitespace-pre-wrap leading-relaxed text-ink-soft">
                 {listing.description}
               </p>
@@ -154,10 +156,10 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           )}
 
           <section className="mt-10">
-            <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">The basics</h2>
-            <dl className="mt-3 grid sm:grid-cols-2 gap-x-8 border-t border-line">
+            <h2 className="v6-h2">The basics</h2>
+            <dl className="mt-3 grid sm:grid-cols-2 gap-x-8 border-t border-[#E8E1D6]">
               {basics.map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-sm">
+                <div key={k} className="flex items-baseline justify-between gap-4 border-b border-[#E8E1D6] py-3 text-[0.9375rem]">
                   <dt className="text-ink-muted">{k}</dt>
                   <dd className="font-medium text-right">{v}</dd>
                 </div>
@@ -166,7 +168,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           </section>
 
           <section className="mt-10">
-            <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">When it&apos;s free</h2>
+            <h2 className="v6-h2">When it&apos;s free</h2>
             <p className="mt-1 text-sm text-ink-soft">
               As the host posted it. Dates marked &ldquo;maybe&rdquo; are worth asking about.
             </p>
@@ -176,7 +178,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           </section>
 
           <section className="mt-10">
-            <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em]">Where it is</h2>
+            <h2 className="v6-h2">Where it is</h2>
             {!full && <p className="mt-1 text-sm text-ink-soft">Roughly: the pin is within about 500 m.</p>}
             <div className="mt-3 h-64">
               <ListingMapPanel
@@ -191,7 +193,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
         {/* Contact, not checkout: members arrange everything between them. */}
         <aside className="lg:sticky lg:top-6 lg:self-start space-y-4">
-          <div className="card p-5">
+          <div className="border-t border-petrol pt-5 lg:border lg:border-line lg:p-5">
             <div className="hidden lg:block mb-4 pb-4 border-b border-line">{price}</div>
             {isOwner ? (
               <div className="flex items-center justify-between gap-4">
