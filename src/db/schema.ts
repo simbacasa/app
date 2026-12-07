@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  pgTable, serial, integer, text, boolean, real, bigint, timestamp,
+  pgTable, serial, integer, text, boolean, real, bigint, timestamp, jsonb,
   index, uniqueIndex, check, primaryKey, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -83,6 +83,10 @@ export const users = pgTable("users", {
   idCheckedById: text("id_checked_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
 
   isAdmin: boolean("is_admin").notNull().default(false),
+  /** Introductions prototype: they asked not to receive introduction requests. */
+  introRequestsPaused: boolean("intro_requests_paused").notNull().default(false),
+  /** Whether the bot can message them: unknown, ok, or blocked (Telegram said no). */
+  botDmStatus: text("bot_dm_status", { enum: ["unknown", "ok", "blocked"] }).notNull().default("unknown"),
   isBanned: boolean("is_banned").notNull().default(false),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -442,6 +446,34 @@ export const deletionCleanup = pgTable("deletion_cleanup", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   doneAt: timestamp("done_at", { withTimezone: true }),
 });
+
+/* ------------------------------------------ introductions (prototype) */
+
+export type IntroShare = { kind: "username" } | { kind: "link"; url: string };
+
+/** See drizzle/migrations/0015_introductions.sql and src/lib/introductions.ts. */
+export const introductions = pgTable("introductions", {
+  id: serial("id").primaryKey(),
+  requesterId: text("requester_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  postKind: text("post_kind", { enum: ["offer", "search"] }).notNull(),
+  postId: integer("post_id").notNull(),
+  status: text("status", { enum: ["pending", "accepted", "declined", "cancelled"] }).notNull().default("pending"),
+  requesterShare: jsonb("requester_share").$type<IntroShare>().notNull(),
+  recipientShare: jsonb("recipient_share").$type<IntroShare>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  respondedAt: timestamp("responded_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [
+  index("idx_intros_recipient").on(t.recipientId, t.status),
+  index("idx_intros_requester").on(t.requesterId, t.createdAt),
+]);
+
+export const memberBlocks = pgTable("member_blocks", {
+  blockerId: text("blocker_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  blockedId: text("blocked_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })]);
 
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;

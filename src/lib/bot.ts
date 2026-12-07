@@ -25,7 +25,7 @@ import { getListing } from "./listings";
 import { formatAllRates } from "./pricing";
 import { formatRange } from "./dates";
 import { areaOf } from "./visibility";
-import { idUploadsPaused, reviewsEnabled } from "./pilot-flags";
+import { idUploadsPaused, reviewsEnabled, introductionsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, postsNeedingAttention, postsWithDeferredEdits,
@@ -190,11 +190,20 @@ export async function onReviewWritten(reviewId: number) {
 export interface TelegramUpdate {
   update_id: number;
   message?: { chat: { id: number; type: string }; text?: string; from?: { id: number } };
+  callback_query?: { id: string; from: { id: number }; data?: string };
   chat_join_request?: { chat: { id: number }; from: { id: number }; user_chat_id: number };
 }
 
 /** Handle one update Telegram sent to the webhook. */
 export async function handleUpdate(update: TelegramUpdate) {
+  // Introductions prototype: buttons in an introduction request.
+  if (update.callback_query) {
+    if (!introductionsEnabled()) return;
+    const { handleIntroCallback } = await import("./introductions");
+    await handleIntroCallback(update.callback_query);
+    return;
+  }
+
   const request = update.chat_join_request;
   if (request) {
     if (String(request.chat.id) !== groupId()) return;
@@ -222,6 +231,10 @@ export async function handleUpdate(update: TelegramUpdate) {
   // Private messages: there's no conversation, just point to the site.
   const message = update.message;
   if (message && message.chat.type === "private") {
+    // Pressing Start means the bot may write to them: remember it.
+    if (message.from && message.text?.startsWith("/start")) {
+      await getDb().update(users).set({ botDmStatus: "ok" }).where(eq(users.telegramId, message.from.id));
+    }
     await botCall("sendMessage", {
       chat_id: message.chat.id,
       link_preview_options: { is_disabled: true },
