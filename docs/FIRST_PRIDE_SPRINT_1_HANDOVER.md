@@ -14,7 +14,7 @@ Commits, oldest first (first-parent history):
 
 | Commit | Item | Summary |
 |---|---|---|
-| `40219cc` | P0-A | Test sign-in can never run or grant admin on production; seed guard |
+| `40219cc` | P0-A | Test sign-in can never run or grant admin on production (reverted 7 Dec, see below); seed guard |
 | `396c267` | P0-D | Two live offers and two live searches per member, race-safe |
 | `b61d9d3` | P0-E | Idempotent Telegram group posts (no duplicates on retry/edit) |
 | `3873fb4` | P0-C, P0-F | Pause new ID uploads; hide reviews (pilot settings) |
@@ -35,7 +35,7 @@ Local tag `sprint1-backend-only` = `9cdae15`: every backend/security change **wi
 
 | Area | Change | Files |
 |---|---|---|
-| Test sign-in | Never registered/accepted when `VERCEL_ENV=production` or `APP_ENV=production`. Elsewhere needs `ALLOW_TEST_SIGN_IN=true` **and** `TEST_SIGN_IN_CODE` ≥ 24 chars. Outside `next dev` refuses admins and accounts linked to a real Telegram login. | `src/lib/dev-sign-in.ts` |
+| Test sign-in | On under `next dev`. On any deployment (the live site included) only while `TEST_SIGN_IN_CODE` is set, and every sign-in needs that code. Restored to the original rule on 7 Dec 2026 (Ezequiel): the stricter version is not needed during testing. | `src/lib/dev-sign-in.ts` |
 | Seed | `db:seed` / sample contacts refuse non-local DBs (override `SEED_ALLOW_NON_LOCAL_DATABASE=i-understand-this-erases-data`) and refuse production outright. | `src/lib/seed-guard.ts`, `scripts/seed.ts`, `scripts/sample-contacts.ts` |
 | Post limits | `publishWithinLimit()`: transaction → `SELECT … FOR UPDATE` on the member's `users` row → count live posts → write. Used by every path that makes an offer or search live (create, edit-reopen, PATCH). Live = offer `published`; search `open` and check-out not passed. Drafts, taken, archived, hidden, found, closed, expired don't count. Editing an already-live post never trips it. Hosts can no longer re-publish a listing an admin hid. | `src/lib/post-limits.ts`, listing/request routes |
 | Telegram posts | New `telegram_posts` table keyed by stable website post id (`offer:<id>`; `search:<id>` reserved). Stores message id, content hash, state. Per-post advisory lock; unchanged text = no call; failed edits retried as edits (re-post only if Telegram says the message is gone); a send is "claimed" in a committed write first, so a timeout/crash never leads to a second post (`unknown`, left for an admin); refused sends retried by the daily cron. `listings.telegram_message_id` still kept in step (rollback-safe). | `src/lib/telegram-posts.ts`, `src/lib/telegram-api.ts`, `src/lib/bot.ts` |
@@ -78,9 +78,7 @@ Deploy order: migrate first, then deploy code (the previous app version keeps wo
 
 | Variable | Scope | Default if unset | Action |
 |---|---|---|---|
-| `TEST_SIGN_IN_CODE` | — | — | **Remove from Production** (see §5). On its own it no longer enables anything. |
-| `ALLOW_TEST_SIGN_IN` | Isolated previews only | off | Set `true` only on a preview with its **own** database. Never Production. |
-| `APP_ENV` | Non-Vercel hosting | — | Set `production` if production ever runs outside Vercel. |
+| `TEST_SIGN_IN_CODE` | Production and previews, during testing | — | Turns test sign-in on, and is the code it asks for. Remove it to switch test sign-in off. |
 | `ID_UPLOADS_PAUSED` | All | **paused** | Leave unset for the pilot. `false` reopens ID uploads (needs approval). |
 | `ID_CHECK_REQUIRED_TO_PUBLISH` | All | **required** | Unchanged production rule. Set `false` only after DEC-2 is decided; otherwise members without a checked ID can't publish while uploads are paused. |
 | `REVIEWS_ENABLED` | All | off | Leave unset for the pilot. |
@@ -94,7 +92,7 @@ After changing the bot: re-run `scripts/telegram-setup.mjs`. Since the introduct
 
 ## 5. Security findings
 
-* **URGENT — SEC-01 (test sign-in):** on `main`, a test-only sign-in path can be enabled on a deployed environment by configuration. Whether production is exposed depends on its configuration and database, which were **not** accessed. **Immediate action for Ezequiel, before any pilot invitation and independent of this branch:** run the read-only checks in the private note "SEC-01" (shared privately, deliberately not in this public repo) and apply its mitigation. This branch closes the code path for production regardless of configuration (regression tests: unit, route-level 404 without cookie, seed guard).
+* **URGENT — SEC-01 (test sign-in):** on `main`, a test-only sign-in path can be enabled on a deployed environment by configuration. Whether production is exposed depends on its configuration and database, which were **not** accessed. **Immediate action for Ezequiel, before any pilot invitation and independent of this branch:** run the read-only checks in the private note "SEC-01" (shared privately, deliberately not in this public repo) and apply its mitigation. This branch closes the code path for production regardless of configuration (regression tests: unit, route-level 404 without cookie, seed guard). *(7 Dec 2026, Ezequiel: accepted for the testing phase. Test sign-in stays on the live site behind `TEST_SIGN_IN_CODE`; remove that variable to switch it off.)*
 * **URGENT — production database connections:** `src/db/index.ts` creates a new Postgres client on every `getDb()` call when `NODE_ENV=production` (only development reuses one). Each client keeps its own pool, so a busy serverless instance can open far more connections than needed and exhaust Neon's limit. Not changed in this sprint. **Check:** Neon dashboard → active connections over time, and Vercel logs for "too many connections"/"remaining connection slots". Fix is small (reuse one client per instance, as development already does) and should be its own reviewed PR.
 * **Fixed on this branch:** racy post limit (3 parallel reactivations gave 4 live offers; now 10 parallel → exactly 2); duplicate group posts on edit errors/concurrency; account deletion leaving group posts and R2 files (listing photos, avatar, ID images); hosts could re-publish a listing an admin had hidden.
 * **Still open:** ID image handling is paused, not fixed (no expiry for unreviewed submissions, every admin can view, no viewing log, keys not bound to uploader, no server-side size limit, bucket settings unverified). Members see the full street address of listings (P0-9). No persistent rate limit on test sign-in (now limited to isolated previews). `src/db/index.ts` creates a new Postgres client per `getDb()` call in production (connection leak, flagged earlier).
@@ -116,7 +114,7 @@ Not run: tests against a real Telegram bot (no test bot/credentials available), 
 
 ## 7. Production risks
 
-1. SEC-01 configuration on production (above) — independent of this branch.
+1. SEC-01 configuration on production (above) — independent of this branch. *(7 Dec 2026, Ezequiel: accepted for the testing phase. Test sign-in stays on the live site behind `TEST_SIGN_IN_CODE`; remove that variable to switch it off.)*
 2. Deploying with defaults pauses ID uploads (intended) and keeps the ID publish rule (see §4).
 3. **Copy is ahead of behaviour: published home searches are NOT yet visible to other members and are NOT yet posted to Telegram**, although the updated copy says they are (Boris's requested model). The behaviour is Sprint 2 (P0-6/P0-7). The mismatch errs on the side of less privacy promised, not more, but should not go live for long without the feature.
 4. **Street-address exposure (for review):** approved members see a listing's full address, including house number, on the listing page (visitors see only the area; Telegram posts show only the area). Boris's decision is area publicly, street only if the host opts in, exact address only privately (P0-9, DEC-4). Not changed in this sprint.
@@ -148,7 +146,7 @@ git checkout feature/first-pride-foundation        # once the branch is shared w
 npm ci
 # Postgres 16 + PostGIS on localhost (any port); .env.local with DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL=http://localhost:4000
 npm run db:migrate && npm run db:seed
-npm run dev                                         # http://localhost:4000, test sign-in works under next dev only
+npm run dev                                         # http://localhost:4000, test sign-in works without a code under next dev
 npx vitest run && npx tsc --noEmit
 createdb simbacasa_test && psql -d simbacasa_test -c 'create extension postgis'
 DATABASE_URL=postgres://…/simbacasa_test node scripts/migrate.mjs
@@ -158,7 +156,7 @@ TEST_DATABASE_URL=postgres://…@localhost:5432/simbacasa_test npm run test:db
 
 ## 10. Recommended next actions
 
-1. **Ezequiel:** SEC-01 production checks and mitigation (private note) — first gate. Then the production database connection check (§5).
+1. **Ezequiel:** SEC-01 production checks and mitigation (private note) — first gate. Then the production database connection check (§5). *(7 Dec 2026, Ezequiel: accepted for the testing phase. Test sign-in stays on the live site behind `TEST_SIGN_IN_CODE`; remove that variable to switch it off.)*
 2. Review this branch (or `sprint1-backend-only` first), then decide: merge this branch and close PR #1.
 3. Decide DEC-2 (sets `ID_CHECK_REQUIRED_TO_PUBLISH`) and DEC-3.
 4. Create a test bot, test group (with Homes / People looking topics) for search posts (P0-7) and, if DC-2 is approved, the direct-contact fallback test in `docs/DIRECT_TELEGRAM_CONTACT.md`.
