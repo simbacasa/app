@@ -1,7 +1,7 @@
 /**
  * The one wording of the free period, used everywhere it appears so the
  * pages can't drift apart. Rules: src/lib/publishing-rights.ts.
- * Charging hasn't started, so pages present it as planned.
+ * It describes today (free) and what changes once memberships begin.
  */
 export const LAUNCH_OFFER =
   "Posting your home or your search is free while we get started. We'll tell you well before that changes.";

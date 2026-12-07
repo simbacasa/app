@@ -168,7 +168,7 @@ function Pride() {
         <div>
           <p className="v6-edition">The First Pride</p>
           <p className="v6-h2 mt-2">Our pilot: about 30 to 50 members try SimbaCasa first.</p>
-          <p className="mt-1 text-sm text-ink-muted">Planned for our public launch: {LAUNCH_OFFER}</p>
+          <p className="mt-1 text-sm text-ink-muted">{LAUNCH_OFFER}</p>
         </div>
         <Link href="/first-pride" className="v6-link mt-3 inline-flex min-h-11 shrink-0 items-center lg:mt-0">Read about it</Link>
       </div>

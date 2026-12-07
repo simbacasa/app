@@ -94,7 +94,7 @@ export default function FirstPridePage() {
           <p className="v3-title relative mx-auto max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Have a home to share, or need one?</p>
           <Link href="/post" className="btn btn-primary relative mx-auto mt-8 !flex !min-h-12 max-w-xs">Post a home or a search</Link>
           <p className="relative mx-auto mt-4 max-w-md text-xs text-ink-muted">
-            Planned for our public launch: {LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT}
+            {LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT}
           </p>
         </div>
       </section>

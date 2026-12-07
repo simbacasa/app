@@ -41,7 +41,7 @@ export default function MembershipPage() {
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">Free while we get started</dt>
-              <dd className="mt-1 text-ink-muted">Planned for our public launch: {LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
+              <dd className="mt-1 text-ink-muted">{LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
             </div>
           </dl>
         </div>
