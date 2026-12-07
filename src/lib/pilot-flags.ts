@@ -13,8 +13,6 @@
  *                               pilot only once DEC-2 is decided.
  *  REVIEWS_ENABLED              default: off. Reputation is TBD (P0-F); review
  *                               data is kept, just not shown or requested.
- *  INTRODUCTIONS_ENABLED        default: off. Bot-mediated introductions
- *                               prototype (P0-H); test bot and group only.
  */
 const flag = (name: string) => (process.env[name] ?? "").trim().toLowerCase();
 
@@ -28,10 +26,6 @@ export function idCheckRequiredToPublish(): boolean {
 
 export function reviewsEnabled(): boolean {
   return flag("REVIEWS_ENABLED") === "true";
-}
-
-export function introductionsEnabled(): boolean {
-  return flag("INTRODUCTIONS_ENABLED") === "true";
 }
 
 /** The plain message shown wherever an ID upload would have been offered. */

@@ -15,8 +15,6 @@ import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
 import { PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
-import { IntroRequest } from "@/components/intro-request";
-import { introductionsEnabled } from "@/lib/pilot-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -208,11 +206,6 @@ export default async function ListingPage({ params, searchParams }: {
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
                                hasContact={viewer ? hasContact(viewer) : false} />
-                {introductionsEnabled() && viewer && isMember(viewer) && (
-                  <div className="mt-4">
-                    <IntroRequest listingId={listing.id} hasUsername={Boolean(viewer.telegramHandle)} />
-                  </div>
-                )}
                 <p className="mt-4 text-xs text-ink-muted">
                   SimbaCasa doesn&apos;t take bookings or payments: you agree
                   dates, money and keys member to member.

@@ -14,7 +14,6 @@ import { RequestActions } from "@/components/request-actions";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { PostKind } from "@/components/post-kind";
 import { formatRate } from "@/lib/pricing";
-import { introductionsEnabled } from "@/lib/pilot-flags";
 
 const ROOM_LABEL = {
   either: "A room or a flat",
@@ -41,9 +40,6 @@ export default async function MyListingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      {introductionsEnabled() && (
-        <Link href="/introductions" className="v6-link mb-6 inline-flex min-h-11 items-center">Introductions (prototype)</Link>
-      )}
       {toReview.length > 0 && (
         <section className="mb-12">
           <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Reviews to write</h2>
