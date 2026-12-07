@@ -13,6 +13,9 @@ import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import type { ListingDraft } from "@/lib/listing-draft";
 import type { FullListing } from "@/lib/listings";
 import { FAIR_RENT_PLEDGE } from "@/lib/listing-rules";
+import { formatRange } from "@/lib/dates";
+import { photoUrl } from "@/lib/photos";
+import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
 export function ListingForm({ existing, aiEnabled = false }: { existing?: FullListing; aiEnabled?: boolean }) {
   const router = useRouter();
@@ -79,6 +82,11 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // New posts: details (stage 2), then a preview (stage 3) before publishing.
+  // The fields stay mounted while previewing, so Back keeps everything.
+  const flow = !existing;
+  const [preview, setPreview] = useState(false);
+  const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -96,6 +104,8 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
       setError("Pick an address from the suggestions so the map pin is right.");
       return;
     }
+
+    if (flow && !preview) { showStep(true); return; }
 
     setSaving(true);
     const response = await fetch(existing ? `/api/listings/${existing.id}` : "/api/listings", {
@@ -132,11 +142,60 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
       setSaving(false);
       return;
     }
-    router.push(`/listing/${body.id}`);
+    router.push(existing ? `/listing/${body.id}` : `/listing/${body.id}?posted=1`);
   }
 
+  const rates = ([["night", priceNight], ["week", priceWeek], ["month", priceMonth]] as const)
+    .filter(([, v]) => v).map(([p, v]) => `${symbol}${v} / ${p}`).join(" · ");
+
   return (
-    <form onSubmit={submit} suppressHydrationWarning className="space-y-8">
+    <form onSubmit={submit} suppressHydrationWarning>
+      {flow && (preview ? (
+        <>
+          <StepBar step={3} back={() => showStep(false)} />
+          <h1 className="v6-h1">Ready to share?</h1>
+          <p className="mt-2 text-[0.9375rem] text-ink-muted">Check it reads right. You can still change anything.</p>
+          {photoKeys.length > 0 && (
+            <div className="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 no-scrollbar sm:mx-0 sm:px-0">
+              {photoKeys.map((k) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={k} src={photoUrl(k, 400)} alt="" className="aspect-[4/3] w-44 shrink-0 object-cover" />
+              ))}
+            </div>
+          )}
+          <p className="mt-5 text-[1.25rem] font-medium leading-snug">{title}</p>
+          <p className="mt-1 text-sm text-ink-muted">{address}</p>
+          <dl className="mt-4 border-t border-[#E8E1D6]">
+            <PreviewRow label="Type">
+              {roomType === "whole_flat" ? "Whole flat" : `Room, ${flatmateCount} already living there`} · sleeps {maxGuests}
+            </PreviewRow>
+            <PreviewRow label="Rates">{rates || "None yet"}</PreviewRow>
+            <PreviewRow label="Deposit">{Number(deposit) > 0 ? `${symbol}${deposit}` : "None"}</PreviewRow>
+            <PreviewRow label="Free">
+              {daysToBlocks(availability.days).map((b) => formatRange(toDayNumber(b.start), toDayNumber(b.end))).join(", ") || "No dates marked"}
+              {availability.flexible.length > 0 && <span className="block text-xs font-normal text-flexible">{availability.flexible.length} not yet certain</span>}
+            </PreviewRow>
+            <PreviewRow label="Length of stay">
+              {minNights || maxNights ? `${minNights || 1}–${maxNights || "any"} nights` : "Any"}
+            </PreviewRow>
+            <PreviewRow label="Also">
+              {[flintaOnly && "FLINTA only", anmeldung && hasAnmeldung(country) && "Anmeldung possible", petsAllowed && "Pets allowed"]
+                .filter(Boolean).join(" · ") || "Nothing else"}
+            </PreviewRow>
+            <PreviewRow label="Fair Rent Pledge">{pledged ? "Signed" : "Not signed"}</PreviewRow>
+          </dl>
+          {description && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{description}</p>}
+          <PreviewNote />
+        </>
+      ) : (
+        <>
+          <StepBar step={2} back="/post" />
+          <h1 className="v6-h1">Tell us about your home.</h1>
+          <p className="mt-2 text-[0.9375rem] text-ink-muted">People will message you directly on Telegram.</p>
+        </>
+      ))}
+
+      <div hidden={preview} className={`space-y-8 ${flow ? "mt-8" : ""}`}>
       {aiEnabled && !existing && <CreateWithAi onDraft={applyDraft} />}
       <Section title="The place">
         <div>
@@ -265,7 +324,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         </div>
       </Section>
 
-      <section className="card p-5">
+      <section className="border-t border-[#E8E1D6] pt-6">
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input suppressHydrationWarning type="checkbox" className="mt-0.5" required checked={pledged}
                  onChange={(e) => setPledged(e.target.checked)} />
@@ -276,16 +335,20 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         </label>
       </section>
 
-      {error && <p className="text-sm text-flinta">{error}</p>}
+      </div>
+
+      {error && <p role="alert" className="mt-6 text-sm text-delete">{error}</p>}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
-      <div className="btn-row">
-        <Link href={existing ? "/my-listings" : "/"} className="btn btn-secondary">
-          Cancel
-        </Link>
+      <div className="btn-row mt-8">
+        {preview ? (
+          <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
+        ) : (
+          <Link href={existing ? "/my-listings" : "/"} className="btn btn-secondary">Cancel</Link>
+        )}
         <button type="submit" disabled={saving} className="btn btn-primary">
-          {saving ? "Saving…" : existing ? "Save changes" : "Post it"}
+          {saving ? "Publishing…" : existing ? "Save changes" : preview ? "Publish" : "Preview post"}
         </button>
       </div>
     </form>
@@ -310,10 +373,10 @@ function RateField({ label, symbol, value, onChange }:
 function Section({ title, hint, children }:
   { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="card p-5 space-y-4">
+    <section className="space-y-4 border-t border-[#E8E1D6] pt-6">
       <div>
-        <h2 className="font-medium">{title}</h2>
-        {hint && <p className="text-xs text-ink-faint mt-0.5">{hint}</p>}
+        <h2 className="v6-h2 !text-[1.375rem]">{title}</h2>
+        {hint && <p className="text-sm text-ink-muted mt-1">{hint}</p>}
       </div>
       {children}
     </section>

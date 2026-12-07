@@ -1,4 +1,3 @@
-import { PostKind } from "@/components/post-kind";
 import { redirect } from "next/navigation";
 import { currentUser, isMember, isIdVerified } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
@@ -20,17 +19,12 @@ export default async function NewListingPage() {
   if (!isIdVerified(user)) redirect("/verify?next=/new");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-      {/* Same header for both sides: neither kind of post ranks higher. */}
-      <PostKind kind="offer" />
-      <h1 className="v3-title mt-3 text-[clamp(2rem,1.6rem+1.6vw,2.75rem)]">Share a home.</h1>
-      <p className="mt-2 max-w-prose text-[0.9375rem] text-ink-muted">
-        People will message you directly on Telegram.
-      </p>
-      <div className="mt-8">
+    <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 sm:pt-10">
+      <div>
         {await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS ? (
-          <div className="card p-5">
-            <p className="text-sm text-ink-soft">{TOO_MANY_LISTINGS}</p>
+          <div>
+            <h1 className="v6-h1">You have {MAX_ACTIVE_LISTINGS} places up.</h1>
+            <p className="mt-2 text-[0.9375rem] text-ink-muted">{TOO_MANY_LISTINGS}</p>
             <Link href="/my-listings" className="btn btn-secondary mt-4">Your places</Link>
           </div>
         ) : (

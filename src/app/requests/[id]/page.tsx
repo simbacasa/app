@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
+import { Moment } from "@/components/v6/moment";
 import { currentUser } from "@/lib/session";
 import { getRequest, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { runSearch } from "@/lib/search";
@@ -19,8 +20,11 @@ const ROOM_LABEL = {
   shared: "A room in a shared flat",
 } as const;
 
-export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function RequestPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const id = Number((await params).id);
+  const justPosted = (await searchParams).posted === "1";
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?next=/requests/${id}`);
 
@@ -42,7 +46,13 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   ].filter((x): x is string => Boolean(x));
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-5 py-8">
+      {justPosted && (
+        <Moment title="Your search is up." className="mb-6 max-w-md">
+          It&apos;s private: only you see it. The homes that fit are below, and
+          we&apos;ll keep matching as new ones are posted.
+        </Moment>
+      )}
       <section className="card p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
