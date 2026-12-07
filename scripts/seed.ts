@@ -9,10 +9,12 @@
 import "dotenv/config";
 import postgres from "postgres";
 import { addSampleContacts } from "./sample-contacts";
+import { seedRefusal } from "../src/lib/seed-guard";
 
 const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) {
-  console.error("DATABASE_URL is not set. Copy .env.example to .env.local first.");
+const refusal = seedRefusal(DATABASE_URL);
+if (refusal || !DATABASE_URL) {
+  console.error(refusal);
   process.exit(1);
 }
 

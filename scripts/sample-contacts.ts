@@ -10,6 +10,7 @@
  * don't count against anyone's daily contact limit. Safe to run again: it
  * only adds what's missing. scripts/seed.ts runs it at the end too.
  */
+import { seedRefusal } from "../src/lib/seed-guard";
 import type { Sql } from "postgres";
 
 export const SAMPLE_CONTACTS = [
@@ -57,6 +58,8 @@ export async function addSampleContacts(sql: Sql) {
 if (process.argv[1]?.endsWith("sample-contacts.ts")) {
   (async () => {
     const { default: postgres } = await import("postgres");
+    const refusal = seedRefusal(process.env.DATABASE_URL);
+    if (refusal) { console.error(refusal); process.exit(1); }
     const sql = postgres(process.env.DATABASE_URL!, { prepare: false });
     const result = await addSampleContacts(sql);
     console.log(`Sample contacts: ${result.contacts} added across ${result.places} places.`);
