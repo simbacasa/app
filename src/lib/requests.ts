@@ -13,6 +13,7 @@ import { NIGHTS_IN, type PricePeriod } from "./pricing";
 import { currencyFor } from "./currency";
 import type { RequestInput } from "./validation";
 import type { SearchParams } from "./search-query";
+import type { Executor } from "./post-limits";
 
 export type HousingRequest = typeof housingRequests.$inferSelect;
 export type RequestStatus = "open" | "found" | "closed" | "expired";
@@ -60,6 +61,11 @@ export async function getRequest(id: number): Promise<HousingRequest | null> {
   return rows[0] ?? null;
 }
 
+/** Whether a request is live right now (open, dates not passed). */
+export function isActiveRequest(r: Pick<HousingRequest, "status" | "checkOut">): boolean {
+  return effectiveStatus(r) === "open";
+}
+
 /** A seeker's own requests, newest first. */
 export async function getRequestsBySeeker(seekerId: string): Promise<HousingRequest[]> {
   return getDb().select().from(housingRequests)
@@ -92,9 +98,11 @@ function requestValues(input: RequestInput) {
   };
 }
 
-export async function saveRequest(input: RequestInput, seekerId: string): Promise<number> {
+export async function saveRequest(
+  input: RequestInput, seekerId: string, db: Executor = getDb(),
+): Promise<number> {
   const now = Date.now();
-  const inserted = await getDb().insert(housingRequests).values({
+  const inserted = await db.insert(housingRequests).values({
     seekerId,
     ...requestValues(input),
     status: "open",
@@ -105,8 +113,10 @@ export async function saveRequest(input: RequestInput, seekerId: string): Promis
 }
 
 /** Edit a seeker's own request. Saving new dates reopens it. */
-export async function updateRequest(id: number, input: RequestInput, seekerId: string): Promise<boolean> {
-  const updated = await getDb().update(housingRequests)
+export async function updateRequest(
+  id: number, input: RequestInput, seekerId: string, db: Executor = getDb(),
+): Promise<boolean> {
+  const updated = await db.update(housingRequests)
     .set({ ...requestValues(input), status: "open", updatedAt: Date.now() })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)))
     .returning({ id: housingRequests.id });
@@ -123,8 +133,9 @@ export async function deleteRequest(id: number, seekerId: string): Promise<boole
 
 export async function setRequestStatus(
   id: number, seekerId: string, status: "open" | "found" | "closed",
+  db: Executor = getDb(),
 ) {
-  await getDb().update(housingRequests)
+  await db.update(housingRequests)
     .set({ status, updatedAt: Date.now() })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)));
 }

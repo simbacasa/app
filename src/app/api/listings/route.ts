@@ -2,12 +2,14 @@ import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
 import { syncListingPost } from "@/lib/bot";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
+import { publishWithinLimit, postLimitResponse } from "@/lib/post-limits";
 import { geocodeAddress } from "@/lib/geo";
 import { requirePublisher, authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
   try {
     const user = await requirePublisher();
+    // Early answer before geocoding; the binding check is in the transaction below.
     if (await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS) {
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
@@ -26,11 +28,12 @@ export async function POST(request: Request) {
       return Response.json({ error: geo.message }, { status: 400 });
     }
 
-    const id = await saveListing(parsed.data, geo.result, user.id);
+    const id = await publishWithinLimit("offer", user.id, {},
+      (tx) => saveListing(parsed.data, geo.result, user.id, undefined, tx));
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

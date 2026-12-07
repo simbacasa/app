@@ -1,0 +1,114 @@
+/**
+ * P0-D: at most two live offers and two live searches per member, enforced
+ * server-side and safe under concurrent requests. Runs the real route
+ * handlers against a disposable database; only the session is stubbed.
+ */
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { hasTestDatabase, testSql, createUser, createListing, createRequest, cleanup } from "@/test/db-fixtures";
+
+let currentUserId = "";
+vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("@/lib/session", async (orig) => {
+  const real = await orig<typeof import("@/lib/session")>();
+  const user = async () => {
+    const { getDb } = await import("@/db");
+    const { users } = await import("@/db/schema");
+    const { eq } = await import("drizzle-orm");
+    const [u] = await getDb().select().from(users).where(eq(users.id, currentUserId));
+    return u;
+  };
+  return { ...real, requireUser: user, requireContactableUser: user, requirePublisher: user };
+});
+
+const d = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const searchBody = () => ({
+  checkIn: d(20), checkOut: d(50), datesFlexible: false, city: "Berlin", country: "DE",
+  cityLat: 52.52, cityLng: 13.405, areas: [], note: null, roomType: "either", guests: 1,
+  withChildren: false, withPets: false, maxBudgetCents: null, budgetPeriod: "month",
+  needsAnmeldung: false, flintaOnly: false,
+});
+const jsonReq = (method: string, body: unknown) =>
+  new Request("http://localhost/api", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
+  const sql = hasTestDatabase ? testSql() : null!;
+  beforeAll(() => cleanup(sql));
+  afterAll(async () => { await cleanup(sql); await sql.end(); });
+  beforeEach(async () => {
+    await cleanup(sql);
+    currentUserId = "itest_limits";
+    await createUser(sql, currentUserId);
+  });
+
+  const activeOffers = async () => Number((await sql`SELECT count(*) AS n FROM listings
+    WHERE host_id = ${currentUserId} AND status = 'published'`)[0].n);
+  const activeSearches = async () => Number((await sql`SELECT count(*) AS n FROM housing_requests
+    WHERE seeker_id = ${currentUserId} AND status = 'open'`)[0].n);
+
+  it("10 concurrent reactivations of offers leave at most 2 live", async () => {
+    const { PATCH } = await import("@/app/api/listings/[id]/route");
+    const ids = await Promise.all(Array.from({ length: 10 }, () => createListing(sql, currentUserId)));
+    const results = await Promise.all(ids.map((id) =>
+      PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })));
+    expect(await activeOffers()).toBe(2);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(8);
+  });
+
+  it("10 concurrent new searches leave at most 2 live; the third gets 409", async () => {
+    const { POST } = await import("@/app/api/requests/route");
+    const results = await Promise.all(Array.from({ length: 10 }, () => POST(jsonReq("POST", searchBody()))));
+    expect(await activeSearches()).toBe(2);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(8);
+    const body = await results.find((r) => r.status === 409)!.json();
+    expect(body.error).toMatch(/2 searches/);
+  });
+
+  it("concurrent reopening of closed searches is also capped", async () => {
+    const { PATCH } = await import("@/app/api/requests/[id]/route");
+    const ids = await Promise.all(Array.from({ length: 6 }, () => createRequest(sql, currentUserId, "closed")));
+    await Promise.all(ids.map((id) =>
+      PATCH(jsonReq("PATCH", { status: "open" }), { params: Promise.resolve({ id: String(id) }) })));
+    expect(await activeSearches()).toBe(2);
+  });
+
+  it("drafts, taken, archived, found, closed and expired posts don't count; it isn't a lifetime limit", async () => {
+    for (const status of ["draft", "taken", "archived", "archived", "taken"]) await createListing(sql, currentUserId, status);
+    for (const status of ["found", "closed", "closed"]) await createRequest(sql, currentUserId, status);
+    // An "open" search whose dates have passed is expired, not live.
+    await sql`INSERT INTO housing_requests (seeker_id, check_in, check_out, room_type, status, created_at, updated_at)
+      VALUES (${currentUserId}, 100, 200, 'either', 'open', 0, 0)`;
+    const offers = await import("@/app/api/listings/[id]/route");
+    const searches = await import("@/app/api/requests/route");
+    const fresh = await createListing(sql, currentUserId, "archived");
+    const fresh2 = await createListing(sql, currentUserId, "archived");
+    for (const id of [fresh, fresh2]) {
+      const r = await offers.PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) });
+      expect(r.status).toBe(200);
+    }
+    expect((await searches.POST(jsonReq("POST", searchBody()))).status).toBe(200);
+    expect((await searches.POST(jsonReq("POST", searchBody()))).status).toBe(200);
+    expect((await searches.POST(jsonReq("POST", searchBody()))).status).toBe(409);
+  });
+
+  it("editing a post that is already live never trips the limit (even with legacy extras)", async () => {
+    const ids = await Promise.all([1, 2, 3].map(() => createRequest(sql, currentUserId, "open")));
+    const { PUT } = await import("@/app/api/requests/[id]/route");
+    const r = await PUT(jsonReq("PUT", searchBody()), { params: Promise.resolve({ id: String(ids[0]) }) });
+    expect(r.status).toBe(200);
+  });
+
+  it("another member's limit is independent", async () => {
+    await createUser(sql, "itest_other");
+    await Promise.all([1, 2].map(() => createRequest(sql, "itest_other", "open")));
+    const { POST } = await import("@/app/api/requests/route");
+    expect((await POST(jsonReq("POST", searchBody()))).status).toBe(200);
+  });
+
+  it("a host can't put back up a place an admin hid", async () => {
+    const id = await createListing(sql, currentUserId, "hidden");
+    const { PATCH } = await import("@/app/api/listings/[id]/route");
+    const r = await PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) });
+    expect(r.status).toBe(403);
+  });
+});

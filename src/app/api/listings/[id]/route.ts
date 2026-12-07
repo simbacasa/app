@@ -5,6 +5,7 @@ import { guestCandidates, recordStay, type GuestChoice } from "@/lib/stays";
 import { toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { listings } from "@/db/schema";
+import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
 import { listingSchema } from "@/lib/validation";
 import {
   saveListing, getListing, setListingStatus,
@@ -27,6 +28,10 @@ export async function PUT(
     if (existing.hostId !== user.id) {
       return Response.json({ error: "That isn't your listing." }, { status: 403 });
     }
+    // An admin hid it: saving must not put it back up.
+    if (existing.status === "hidden") {
+      return Response.json({ error: HIDDEN_BY_ADMIN }, { status: 403 });
+    }
 
     const parsed = listingSchema.safeParse(await request.json());
     if (!parsed.success) {
@@ -38,6 +43,7 @@ export async function PUT(
 
     // Saving an archived or taken place puts it back up, so then it counts
     // against the limit like a new one. Editing one that's up doesn't.
+    // (Early answer; the binding check is in the transaction below.)
     if (existing.status !== "published" && await activeListingCount(user.id, id) >= MAX_ACTIVE_LISTINGS) {
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
@@ -51,15 +57,18 @@ export async function PUT(
       geo = result.result;
     }
 
-    await saveListing(parsed.data, geo, user.id, id);
+    await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
+      (tx) => saveListing(parsed.data, geo, user.id, id, tx));
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }
 }
+
+const HIDDEN_BY_ADMIN = "An admin has hidden this place. Ask an admin before putting it back up.";
 
 /** Mark taken or archived. Hosts don't hard-delete: links stay meaningful. */
 export async function PATCH(
@@ -77,7 +86,15 @@ export async function PATCH(
       return Response.json({ error: "Unknown status." }, { status: 400 });
     }
 
-    if (status === "published" && await activeListingCount(user.id, id) >= MAX_ACTIVE_LISTINGS) {
+    const existing = await getListing(id);
+    if (!existing || existing.hostId !== user.id) {
+      return Response.json({ error: "Not found." }, { status: 404 });
+    }
+    if (existing.status === "hidden") {
+      return Response.json({ error: HIDDEN_BY_ADMIN }, { status: 403 });
+    }
+    if (status === "published" && existing.status !== "published"
+        && await activeListingCount(user.id, id) >= MAX_ACTIVE_LISTINGS) {
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
@@ -101,14 +118,19 @@ export async function PATCH(
       stayId = await recordStay(id, user.id, guest, endDay);
     }
 
-    await setListingStatus(id, user.id, status);
+    if (status === "published") {
+      await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
+        (tx) => setListingStatus(id, user.id, status, tx));
+    } else {
+      await setListingStatus(id, user.id, status);
+    }
     after(async () => {
       await syncListingPost(id);
       if (stayId !== null) await onStayRecorded(stayId);
     });
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
   }
@@ -141,4 +163,10 @@ export async function DELETE(
       { error: "Couldn't delete that." }, { status: 500 },
     );
   }
+}
+
+async function isPublished(tx: Tx, id: number): Promise<boolean> {
+  const [row] = await tx.select({ status: listings.status }).from(listings)
+    .where(eq(listings.id, id)).limit(1);
+  return row?.status === "published";
 }

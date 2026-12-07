@@ -1,4 +1,7 @@
-import { setRequestStatus, getRequest, updateRequest, deleteRequest } from "@/lib/requests";
+import { eq } from "drizzle-orm";
+import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest } from "@/lib/requests";
+import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
+import { housingRequests } from "@/db/schema";
 import { requestSchema } from "@/lib/validation";
 import { todayInBerlin } from "@/lib/dates";
 import { requireContactableUser, requirePublisher, authErrorResponse } from "@/lib/session";
@@ -26,10 +29,15 @@ export async function PATCH(
       }
     }
 
-    await setRequestStatus(id, user.id, status);
+    if (status === "open") {
+      await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) },
+        (tx) => setRequestStatus(id, user.id, status, tx));
+    } else {
+      await setRequestStatus(id, user.id, status);
+    }
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
   }
@@ -50,12 +58,16 @@ export async function PUT(
         { status: 400 },
       );
     }
-    if (!(await updateRequest(id, parsed.data, user.id))) {
+    // Saving reopens the search, so a closed or found one counts against the limit again.
+    const saved = await publishWithinLimit("search", user.id,
+      { postId: id, isAlreadyActive: (tx) => isActive(tx, id) },
+      (tx) => updateRequest(id, parsed.data, user.id, tx));
+    if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }
@@ -78,4 +90,10 @@ export async function DELETE(
       { error: "Couldn't delete that." }, { status: 500 },
     );
   }
+}
+
+async function isActive(tx: Tx, id: number): Promise<boolean> {
+  const [row] = await tx.select({ status: housingRequests.status, checkOut: housingRequests.checkOut })
+    .from(housingRequests).where(eq(housingRequests.id, id)).limit(1);
+  return row ? isActiveRequest(row) : false;
 }

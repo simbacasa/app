@@ -5,7 +5,7 @@
  * pruneFlexibleDays(): matching assumes stored blocks are maximal contiguous
  * runs, and SQLite cannot enforce that itself.
  */
-import { eq, and, desc, ne, sql, count } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import {
   listings, availabilityBlocks, flexibleDays, listingPhotos, users,
@@ -19,15 +19,14 @@ import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE } from "./list
 
 export { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE };
 import type { Block } from "./matching";
+import { countActiveOffers, type Executor } from "./post-limits";
 
-/** How many published listings this host has, leaving one out (when editing it). */
+/**
+ * How many published listings this host has, leaving one out (when editing it).
+ * For display only: the enforced check is publishWithinLimit() in post-limits.ts.
+ */
 export async function activeListingCount(hostId: string, exceptId?: number): Promise<number> {
-  const [row] = await getDb().select({ n: count() }).from(listings)
-    .where(and(
-      eq(listings.hostId, hostId), eq(listings.status, "published"),
-      ...(exceptId ? [ne(listings.id, exceptId)] : []),
-    ));
-  return Number(row?.n ?? 0);
+  return countActiveOffers(getDb(), hostId, exceptId);
 }
 
 export interface FullListing {
@@ -123,8 +122,8 @@ export async function saveListing(
   geo: { lat: number; lng: number; city: string; country: string },
   hostId: string,
   existingId?: number,
+  db: Executor = getDb(),
 ): Promise<number> {
-  const db = getDb();
   const now = Date.now();
 
   const blocks = mergeBlocks(
@@ -201,8 +200,9 @@ export async function saveListing(
 
 export async function setListingStatus(
   id: number, hostId: string, status: "published" | "taken" | "archived",
+  db: Executor = getDb(),
 ) {
-  await getDb().update(listings)
+  await db.update(listings)
     .set({ status, updatedAt: Date.now() })
     .where(and(eq(listings.id, id), eq(listings.hostId, hostId)));
 }
