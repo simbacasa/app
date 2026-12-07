@@ -49,7 +49,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className="mx-auto max-w-3xl px-5 py-8">
       {justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          It&apos;s private: only you see it. The homes that fit are below, and
+          Approved members can see it. The homes that fit are below, and
           we&apos;ll keep matching as new ones are posted.
         </Moment>
       )}

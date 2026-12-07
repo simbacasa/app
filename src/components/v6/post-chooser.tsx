@@ -10,7 +10,7 @@ export function PostChooser() {
   const [kind, setKind] = useState<"offer" | "search">("offer");
   const options: [typeof kind, string, string][] = [
     ["offer", "I have a home to share.", "A room, a flat or a place that's free for a while."],
-    ["search", "I'm looking for a home.", "Somewhere to stay, for a little while or longer. Your search stays private."],
+    ["search", "I'm looking for a home.", "Somewhere to stay, for a little while or longer. Approved members can see your search."],
   ];
   return (
     <form onSubmit={(e) => { e.preventDefault(); router.push(kind === "offer" ? "/new" : "/requests/new"); }}>
@@ -30,7 +30,7 @@ export function PostChooser() {
         ))}
       </fieldset>
       <p className="mt-4 text-sm text-ink-muted">
-        Everyone posts the same way and is verified the same way. You can do both.
+        Hosts and seekers post the same way, with the same rules. You can do both.
       </p>
       <button type="submit" className="btn btn-primary mt-6 w-full !min-h-12">Continue</button>
     </form>

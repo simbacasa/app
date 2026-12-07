@@ -8,8 +8,8 @@ export const metadata = {
 };
 
 const TRUST: [string, string][] = [
-  ["Approval", "Every new member is approved by an admin, often after an invite from someone already here. Approved members see full listings and can say hello."],
-  ["Identity", "Before you publish a home or a search, you send a photo of your ID and a selfie. An admin compares them, then both photos are deleted."],
+  ["Community approval", "Every new member is approved by an admin, often after an invite from someone already here. Approved members see full listings, see what others are looking for, and can say hello."],
+  ["Identity", "Community approval isn't an official ID verification. How SimbaCasa verifies identity is still being decided. During the pilot we aren't collecting new ID documents."],
   ["Fairness", "Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. If a price seems unfair, anyone can report it and an admin takes a look."],
 ];
 
@@ -31,7 +31,7 @@ export default function AboutPage() {
           <p className="mt-5 max-w-[40ch] text-[1.0625rem] leading-relaxed">
             SimbaCasa is a closed community board for rooms, flatshares and
             sublets in Berlin. People offer homes, people say what they need,
-            and everyone who posts is verified.
+            and every member is approved by the community first.
           </p>
         </div>
         <figure className="mt-8 lg:mt-0">
@@ -51,7 +51,7 @@ export default function AboutPage() {
           {[
             ["Then", "A Telegram group. People posted rooms, people posted what they needed, and other people helped. It grew to about 17,000 of us: spare rooms, summer sublets, “my friend is leaving in March”."],
             ["The catch", "Group chats are wonderful and chaotic. Good offers scrolled away in an hour, nobody knew who was real, and prices crept up because someone, somewhere, would pay."],
-            ["Now", "We kept the part that worked, people helping people, and added a little structure: approved members, checked IDs, a fair-price pledge, and a search that shows what nearly fits too."],
+            ["Now", "We kept the part that worked, people helping people, and added a little structure: approved members, a fair-price pledge, and a search that shows what nearly fits too."],
           ].map(([k, t]) => (
             <li key={k} className="border-t border-[#E8E1D6] pt-4">
               <p className="font-medium text-petrol">{k}</p>
@@ -77,7 +77,7 @@ export default function AboutPage() {
 
       <section id="trust" className="scroll-mt-6 pt-14 lg:pt-24">
         <p className="v6-edition">Trust</p>
-        <h2 className="v6-h1 mt-2">Everyone verifies.</h2>
+        <h2 className="v6-h1 mt-2">Approved by the community.</h2>
         <p className="mt-2 max-w-md text-[0.9375rem] leading-relaxed text-ink-muted">
           Knowing who we&apos;re sharing with makes all the difference. So we ask
           the same of everyone, hosts and seekers alike.
@@ -91,7 +91,7 @@ export default function AboutPage() {
           ))}
         </ol>
         <p className="mt-6 max-w-2xl text-sm text-ink-muted">
-          A verified identity tells you who someone is. It doesn&apos;t promise how
+          Being approved tells you someone is part of the community. It doesn&apos;t promise how
           they&apos;ll behave or make any arrangement safe on its own: meet, ask
           questions and agree things the way you would anywhere.
         </p>

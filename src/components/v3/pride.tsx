@@ -11,10 +11,13 @@ import { SunRays, RayLines } from "@/components/brand/sun-rays";
 
 const pad = (n: number) => String(n).padStart(3, "0");
 
-export function PrideTicket({ number = null, name, sample = false, className = "", notchBg = "var(--color-background)" }: {
+export function PrideTicket({ number = null, name, sample = false, className = "", notchBg = "var(--color-background)", pilot = false }: {
   number?: number | null; name?: string; sample?: boolean; className?: string; notchBg?: string;
+  /** The First Pride as the pilot (Sprint 1 copy): no "first 100", no free months. */
+  pilot?: boolean;
 }) {
-  const label = number != null ? `number ${pad(number)} of 100` : "for the first 100 hosts";
+  const label = pilot ? "the pilot, about 30 to 50 members"
+    : number != null ? `number ${pad(number)} of 100` : "for the first 100 hosts";
   return (
     <figure role="img" aria-label={`The First Pride ticket, ${label}${name ? `, ${name}` : ""}${sample ? ". Sample" : ""}`}
             className={`@container relative grid aspect-[2.3/1] w-full max-w-[560px] select-none grid-cols-[72%_28%] ${className}`}
@@ -30,26 +33,28 @@ export function PrideTicket({ number = null, name, sample = false, className = "
               <LionMark size={20} className="text-gold" />
               <span className="text-[max(0.5rem,2.1cqw)] font-bold tracking-[0.26em] text-background/90">SIMBACASA</span>
             </span>
-            <span className="retro text-[max(0.75rem,3cqw)] leading-none text-gold">ADMIT ONE HOST</span>
+            <span className="retro text-[max(0.75rem,3cqw)] leading-none text-gold">{pilot ? "ADMIT ONE MEMBER" : "ADMIT ONE HOST"}</span>
           </div>
           <p className="mt-auto font-[var(--font-display)] text-[10cqw] leading-[0.86] tracking-[-0.03em] text-background"
              style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontVariationSettings: '"SOFT" 60, "WONK" 1' }}>
             The First Pride
           </p>
           <p className="mt-[2.6cqw] flex flex-wrap items-baseline gap-x-[3cqw] gap-y-1">
-            <span className="text-[4.2cqw] font-extrabold tracking-[-0.03em] text-gold">Three months on us.</span>
-            <span className="text-[max(0.5625rem,2.2cqw)] text-background/80">Berlin · first 100 hosts{name ? ` · ${name}` : ""}</span>
+            <span className="text-[4.2cqw] font-extrabold tracking-[-0.03em] text-gold">{pilot ? "The pilot." : "Three months on us."}</span>
+            <span className="text-[max(0.5625rem,2.2cqw)] text-background/80">{pilot ? "Berlin · about 30–50 members" : "Berlin · first 100 hosts"}{name ? ` · ${name}` : ""}</span>
           </p>
         </div>
       </div>
       <div className="relative overflow-hidden rounded-r-[8px] bg-gold text-ink">
         <span aria-hidden className="perforation absolute inset-y-3 left-0 w-2 -translate-x-1/2" style={{ ["--perf-bg" as string]: notchBg }} />
         <div className="flex h-full flex-col items-center justify-center gap-[1cqw] px-[2cqw] text-center">
-          <span className="text-[max(0.5rem,1.9cqw)] font-bold tracking-[0.22em]">NO.</span>
-          {number != null
-            ? <span className="retro text-[13cqw] leading-[0.78]">{pad(number)}</span>
-            : <span className="retro text-[6.4cqw] leading-[0.9]">001<br />—100</span>}
-          <span className="retro text-[3.2cqw] leading-none">{number != null ? "/ 100" : "EDITION"}</span>
+          {!pilot && <span className="text-[max(0.5rem,1.9cqw)] font-bold tracking-[0.22em]">NO.</span>}
+          {pilot
+            ? <span className="retro text-[6.4cqw] leading-[0.9]">PILOT</span>
+            : number != null
+              ? <span className="retro text-[13cqw] leading-[0.78]">{pad(number)}</span>
+              : <span className="retro text-[6.4cqw] leading-[0.9]">001<br />—100</span>}
+          <span className="retro text-[3.2cqw] leading-none">{pilot ? "2026" : number != null ? "/ 100" : "EDITION"}</span>
           {sample ? <span className="retro mt-[1cqw] text-[2.8cqw] leading-none">SAMPLE</span> : <SunRays className="mt-[1.4cqw] w-[28%]" />}
         </div>
       </div>

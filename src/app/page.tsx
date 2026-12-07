@@ -74,12 +74,12 @@ function Actions({ className = "" }: { className?: string; signedIn?: boolean })
       <Link href="/new" className="v6-link inline-flex min-h-11 items-center justify-center lg:justify-start">
         Share a home
       </Link>
-      <p className="mt-1 text-[0.8125rem] text-ink-muted lg:mt-3">Verified people. Fair prices. Shared homes.</p>
+      <p className="mt-1 text-[0.8125rem] text-ink-muted lg:mt-3">Approved members. Fair prices. Shared homes.</p>
     </div>
   );
 }
 
-/** Real, published homes only. Searches stay private, so that side invites. */
+/** Real, published homes only. The search side invites (People looking comes in Sprint 2). */
 function Noticeboard({ homes }: { homes: ShowcaseHome[] }) {
   return (
     <section aria-labelledby="board" className="mx-auto max-w-6xl px-5 pt-10 lg:px-6 lg:pt-20">
@@ -106,7 +106,8 @@ function Noticeboard({ homes }: { homes: ShowcaseHome[] }) {
       <div className="mt-6 border-t border-[#E8E1D6] pt-6 lg:flex lg:items-center lg:gap-6">
         <p className="text-[0.9375rem]">Looking for something else?</p>
         <p className="mt-1 text-sm text-ink-muted lg:mt-0 lg:flex-1">
-          Post a home search with your dates and budget. It stays private, and shows you every home that fits.
+          Post a home search with your dates and budget. Approved members can see it, it&apos;s shared in the
+          community&apos;s Telegram group, and it shows you every home that fits.
         </p>
         <Link href="/requests/new" className="btn btn-secondary mt-3 lg:mt-0">Post a home search</Link>
       </div>
@@ -129,7 +130,7 @@ function Origin() {
         <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
           SimbaCasa grew out of a Berlin Telegram group of about 17,000 people
           helping each other find somewhere to live. Now it has a place of its
-          own: everyone who joins is approved, everyone who posts is verified.
+          own, where every member is approved by the community first.
         </p>
         <Link href="/about" className="v6-link mt-2 inline-flex min-h-11 items-center">Our story</Link>
       </div>
@@ -139,7 +140,7 @@ function Origin() {
 
 function Promises() {
   const items: [string, React.ReactNode][] = [
-    ["Verified people.", <>Everyone who publishes a home or a search has their ID checked by an admin first. Hosts and seekers, same rule.</>],
+    ["Approved members.", <>Every member is approved by the community before they can post. That isn&apos;t an official ID check: how we verify identity is still being decided.</>],
     ["Fair prices.", <>Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. A price seems unfair? Report it.</>],
     ["Shared homes.", <>Rooms and flats, member to member. You arrange everything directly with each other.</>],
   ];
@@ -153,20 +154,20 @@ function Promises() {
           </div>
         ))}
       </dl>
-      <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How verification works</Link>
+      <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How trust works</Link>
     </section>
   );
 }
 
-/** Campaign, kept apart and short. The offer is planned, not live. */
+/** Campaign, kept apart and short: the pilot. The launch offer is planned, not live. */
 function Pride() {
   return (
     <section className="mx-auto max-w-6xl px-5 pt-14 lg:px-6 lg:pt-24">
       <div className="bg-gold-tint px-5 py-7 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:px-10">
         <div>
           <p className="v6-edition">The First Pride</p>
-          <p className="v6-h2 mt-2">The first 100 hosts here are planned to get three months free.</p>
-          <p className="mt-1 text-sm text-ink-muted">Planned offer. Details to be confirmed at launch.</p>
+          <p className="v6-h2 mt-2">Our pilot: about 30 to 50 members try SimbaCasa first.</p>
+          <p className="mt-1 text-sm text-ink-muted">When we open more widely, publishing is planned to be free for six weeks.</p>
         </div>
         <Link href="/first-pride" className="v6-link mt-3 inline-flex min-h-11 shrink-0 items-center lg:mt-0">Read about it</Link>
       </div>

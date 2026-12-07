@@ -2,7 +2,6 @@ import Link from "next/link";
 import { formatRange } from "@/lib/dates";
 import { PostKind } from "./post-kind";
 import { SunRays } from "./brand/sun-rays";
-import { VerifiedMark } from "./brand/trust";
 
 /**
  * A home search: someone introducing themselves and what they need.
@@ -68,7 +67,6 @@ export function HomeSearchCard({
         )}
         <p className="mt-3 flex items-center gap-2 text-sm text-ink">
           <span className="font-medium">{name}</span>
-          {member.idChecked && <VerifiedMark size={14} />}
         </p>
       </div>
     </>

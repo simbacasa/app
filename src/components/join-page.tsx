@@ -1,3 +1,4 @@
+import { idUploadsPaused } from "@/lib/pilot-flags";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { User } from "@/db/schema";
@@ -36,8 +37,8 @@ export function JoinPage({
       )}
       <p className="mt-4 text-body text-ink-muted">
         SimbaCasa is a community for finding and sharing rooms and flats,
-        member to member. Every new member is approved by an admin; everyone
-        who posts also verifies their identity.
+        member to member. Every new member is approved by an admin. That&apos;s
+        community approval, not an official ID check.
       </p>
 
       <div className="mt-8">
@@ -105,12 +106,15 @@ function Step({ viewer, code, here }: {
   );
 }
 
-/** Joining is two steps: approval here, then the ID check on /verify. */
+/** Joining: approval here. The ID step only shows while ID uploads are open (P0-C). */
 function JoinProgress() {
+  if (idUploadsPaused()) {
+    return <p className="mb-5 text-[0.8125rem] font-medium text-petrol">Join the community</p>;
+  }
   return (
     <ol className="mb-5 flex gap-4 text-[0.8125rem]" aria-label="Progress">
       <li className="font-medium text-petrol" aria-current="step">1 · Join the community</li>
-      <li className="text-ink-muted">2 · Verify your ID</li>
+      <li className="text-ink-muted">2 · Check your ID</li>
     </ol>
   );
 }

@@ -39,8 +39,8 @@ export default function MembershipPage() {
               <dd className="mt-1 text-ink-muted">Planned: once a year. We&apos;ll remind you on Telegram before it runs out, and you choose the amount again each time.</dd>
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
-              <dt className="font-semibold">Hosting for the first time?</dt>
-              <dd className="mt-1 text-ink-muted">The first 100 hosts are planned to get three months free. <Link href="/first-pride" className="link text-ink">The First Pride</Link></dd>
+              <dt className="font-semibold">Free publishing at launch</dt>
+              <dd className="mt-1 text-ink-muted">When SimbaCasa opens more widely, publishing is planned to be free for six weeks, with 30 free days from your first post if you start later in that period. <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
             </div>
           </dl>
         </div>

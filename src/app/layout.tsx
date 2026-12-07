@@ -30,7 +30,7 @@ const vt323 = VT323({
 
 export const metadata: Metadata = {
   title: "SimbaCasa",
-  description: "Share and find homes within a verified community. Real people, fair prices and a little more trust.",
+  description: "Share and find homes within an approved community. Real people, fair prices and a little more trust.",
   appleWebApp: { title: "SimbaCasa" },
   // Stop iPhones turning dates, addresses and numbers into links: they'd be
   // wrong here ("8 Nov – 12 Nov" isn't an event to add to a calendar).

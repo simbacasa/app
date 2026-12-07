@@ -5,7 +5,6 @@ import { explainShortfall } from "@/lib/matching";
 import { formatRange } from "@/lib/dates";
 import { quoteForStay, formatMoney, formatAllRates } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
-import { VerifiedMark } from "./brand/trust";
 import { Avatar } from "./avatar";
 
 interface Props {
@@ -213,7 +212,6 @@ function HostLine({ host }: { host: ResultHost }) {
     <p className="mt-auto pt-3 flex items-center gap-2 text-xs text-ink-muted">
       <Avatar name={host.name} image={host.image} size={22} />
       <span className="truncate">Shared by <span className="text-ink font-medium">{host.name ?? "a member"}</span></span>
-      {host.idChecked && <VerifiedMark size={13} className="shrink-0" />}
     </p>
   );
 }

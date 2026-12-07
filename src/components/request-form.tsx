@@ -110,7 +110,8 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
           <StepBar step={3} back={() => showStep(false)} />
           <h1 className="v6-h1">Ready to post?</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            Your search stays private: only you see it. We use it to show you the homes that fit.
+            Once published, approved members can see your search and it&apos;s shared in the community&apos;s
+            Telegram group, without your name. We also use it to show you the homes that fit.
           </p>
           <dl className="mt-5 border-t border-[#E8E1D6]">
             <PreviewRow label="Where">
@@ -138,7 +139,7 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
           <StepBar step={2} back="/post" />
           <h1 className="v6-h1">Tell us what you need.</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            We&apos;ll show you the places that fit right away. Your search stays private.
+            We&apos;ll show you the places that fit right away. Approved members can see published searches.
           </p>
         </>
       ))}

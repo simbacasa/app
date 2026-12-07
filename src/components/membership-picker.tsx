@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 /**
- * Pay-what-you-want annual membership: €10 minimum, €25 and €50 suggested,
+ * Pay-what-you-want annual membership: €10 minimum, €25 suggested, €50 extra support,
  * or any amount above the minimum. Everyone gets the same membership: the
  * amount never shows anywhere on a profile.
  *
