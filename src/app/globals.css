@@ -111,6 +111,10 @@
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to   { opacity: 1; transform: none; }
 }
+@keyframes v6-load {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(300%); }
+}
 @keyframes pixel-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -672,4 +676,99 @@
   background-color: #fff1dc !important;
   border-color: #9c5f00 !important;
   color: #9c5f00 !important;
+}
+
+/*
+ * ── V6 · The Neighbourhood Edit (approved Dec 2026) ───────────────────
+ * Supersedes V3–V5 styling where they conflict. Off-white dominates, petrol
+ * is functional, gold is an occasional accent (ink on gold, never gold text
+ * on white). Regular-weight Fraunces for editorial headings, Inter for UI,
+ * VT323 only for deliberate retro moments. Whitespace and hairlines group
+ * things; no ornamental shadows, pills or heavy headings.
+ */
+:root { --v6-nav-h: 0px; }
+/* The signed-in mobile bottom bar reserves its height for fixed elements. */
+@media (max-width: 1023.98px) {
+  :root:has(.v6-bottom-nav) { --v6-nav-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+}
+body { padding-bottom: var(--v6-nav-h); }
+
+@layer components {
+  /* Controls: quieter, squarer, 44px+ targets. */
+  .btn { border-radius: 3px; font-weight: 500; font-size: 0.9375rem; }
+  .btn-primary { color: var(--color-background); }
+  .btn-secondary { background: transparent; color: var(--color-petrol); border-color: var(--color-petrol); }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-petrol-tint); border-color: var(--color-petrol); }
+  .btn-tertiary { font-weight: 500; text-underline-offset: 4px; }
+  .field {
+    background: transparent; border-color: #C9C4B8; border-radius: 3px; min-height: 3rem;
+  }
+  .field:hover:not(:disabled) { border-color: var(--color-ink-muted); }
+  .field:focus { background: #fff; }
+  .label { font-weight: 500; font-size: 0.8125rem; }
+  .card { border-radius: 4px; }
+  :focus-visible { outline-width: 3px; outline-offset: 3px; }
+
+  /* Earlier heavy display classes, brought down to V6's regular weight. */
+  .v3-title, .v3-hero-title {
+    font-weight: 400; font-variation-settings: "SOFT" 50, "WONK" 0; letter-spacing: -0.03em;
+  }
+  .v3-wordmark { font-weight: 500; }
+
+  /* The search panel loses its card stock: a plain, editable form. */
+  .v3-search { background: transparent; border: 0; box-shadow: none; border-radius: 0; }
+  .v3-search .label {
+    font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--color-ink);
+  }
+  .v3-search .field { background: transparent; border-radius: 3px; }
+  .v3-search .field:focus { background: #fff; }
+
+  /* ── V6 type ──────────────────────────────────────────────────────── */
+  .v6-display {
+    font-family: var(--font-display); font-optical-sizing: auto; font-weight: 400;
+    font-variation-settings: "SOFT" 50, "WONK" 0;
+    font-size: clamp(2.125rem, 1.4rem + 3.6vw, 3.75rem); line-height: 1.04; letter-spacing: -0.04em;
+  }
+  .v6-h1 {
+    font-family: var(--font-display); font-optical-sizing: auto; font-weight: 400;
+    font-variation-settings: "SOFT" 50, "WONK" 0;
+    font-size: clamp(1.875rem, 1.6rem + 1.2vw, 2.5rem); line-height: 1.08; letter-spacing: -0.03em;
+  }
+  .v6-h2 {
+    font-family: var(--font-display); font-optical-sizing: auto; font-weight: 400;
+    font-variation-settings: "SOFT" 50, "WONK" 0;
+    font-size: clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem); line-height: 1.12; letter-spacing: -0.025em;
+  }
+  /* The masthead line: small, spaced Inter capitals in petrol. */
+  .v6-edition {
+    font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--color-petrol);
+  }
+  .v6-link {
+    color: var(--color-petrol); font-weight: 500;
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+  }
+  .v6-link:hover { text-decoration-thickness: 2px; }
+
+  /* Simba Stamp: a printed gold accent, occasional, never a trust claim. */
+  .v6-stamp {
+    display: inline-block; background: var(--color-gold); color: var(--color-ink);
+    outline: 4px solid var(--color-gold); border: 1px dashed var(--color-petrol);
+    padding: 0.5rem 0.8rem; font-family: var(--font-display); font-style: italic; font-weight: 400;
+    font-size: 1.0625rem; line-height: 1.05; transform: rotate(-7deg);
+  }
+
+  /* Simba Moment: a restrained early-desktop window for real milestones. */
+  .v6-moment { border: 1px solid var(--color-petrol); background: var(--color-background); }
+  .v6-moment-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--color-petrol); color: var(--color-background);
+    font-family: var(--font-retro); font-size: 1.125rem; padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+  }
+
+  /* Offer / search label: plain petrol capitals, no chip. */
+  .v3-kind { background: none; padding: 0; color: var(--color-petrol); font-weight: 600; }
+
+  /* Hairline groups instead of cards. */
+  .v6-rule { border-top: 1px solid #E8E1D6; }
 }

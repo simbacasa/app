@@ -3,8 +3,6 @@ import Link from "next/link";
 import { Fraunces, Inter, VT323 } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
-import { LionMark } from "@/components/brand/lion-mark";
-import { RayLines } from "@/components/brand/sun-rays";
 
 /*
  * The three brand typefaces, self-hosted by next/font: no request reaches
@@ -39,9 +37,10 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false, date: false, address: false, email: false },
 };
 
-/** The browser's top bar on phones, in the header's petrol. */
+/** The browser's top bar on phones, in the canvas off-white. */
 export const viewport: Viewport = {
-  themeColor: "#014E4C",
+  themeColor: "#FAF6EF",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -62,34 +61,28 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 }
 
+/**
+ * V6: a minimal off-white footer. The tagline, the links people need (legal
+ * included), nothing decorative.
+ */
 function SiteFooter() {
+  const links: [string, string][] = [
+    ["/search", "Find a home"], ["/post", "Share a home"], ["/about", "About"],
+    ["/first-pride", "The First Pride"], ["/membership", "Membership"],
+    ["/privacy", "Privacy"], ["/terms", "Terms"],
+  ];
   return (
-    <footer className="v3-petrol relative mt-24 overflow-hidden">
-      {/* Quiet rays: the atmospheric register, felt more than seen. */}
-      <RayLines className="pointer-events-none absolute -right-[18%] -top-[60%] w-[70%] min-w-[560px] text-background/[0.07]" lines={100} inner={0.1} />
-      <div className="relative mx-auto grid max-w-7xl gap-10 px-4 pt-14 pb-10 sm:px-6 md:grid-cols-[1.2fr_1fr] md:items-end">
-        <div>
-          <span className="flex items-center gap-3">
-            <LionMark size={40} className="text-gold" />
-            <span className="v3-wordmark text-[1.75rem] text-background">SimbaCasa</span>
-          </span>
-          <p className="display mt-6 text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.05] italic text-background">
-            Feeling home, wherever you go.
-          </p>
-          <p className="mt-3 max-w-md text-sm text-background/75">
-            A noticeboard for our community, grown out of a Berlin Telegram
-            group. Not a booking service: you arrange everything member to member.
-          </p>
-        </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-2 text-[0.9375rem] sm:grid-cols-3 md:justify-self-end">
-          {[["/#find", "Find a home"], ["/new", "Share a home"], ["/about", "About"], ["/first-pride", "The First Pride"],
-            ["/membership", "Membership"], ["/privacy", "Privacy"], ["/terms", "Terms"]].map(([href, label]) => (
-            <Link key={href} href={href} className="py-1 text-background/85 hover:text-background hover:underline">{label}</Link>
+    <footer className="mt-20 border-t border-[#E8E1D6]">
+      <div className="mx-auto max-w-6xl px-5 py-7 lg:px-6">
+        <p className="display text-[1.0625rem] italic text-petrol">Feeling home, wherever you go.</p>
+        <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-muted">
+          {links.map(([href, label]) => (
+            <Link key={href} href={href} className="inline-flex min-h-11 items-center hover:text-petrol hover:underline">{label}</Link>
           ))}
         </nav>
-      </div>
-      <div className="relative border-t border-background/15">
-        <p className="retro mx-auto max-w-7xl px-4 py-4 text-[1rem] text-gold/90 sm:px-6">SIMBACASA · BERLIN · VERIFIED PEOPLE · FAIR-PRICE PLEDGE · SHARED HOMES</p>
+        <p className="mt-1 text-[0.75rem] text-ink-muted">
+          A member-to-member community from Berlin. Not a booking service.
+        </p>
       </div>
     </footer>
   );

@@ -67,8 +67,8 @@ export function MobileMapToggle({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-30
-                   btn bg-ink text-white shadow-lg px-5 py-2.5"
+        className="lg:hidden fixed bottom-[calc(var(--v6-nav-h)+1rem)] left-1/2 -translate-x-1/2 z-30
+                   btn btn-primary shadow-[0_6px_18px_-8px_rgb(16_38_36/0.6)] px-5 py-2.5"
       >
         <MapIcon />
         Map
