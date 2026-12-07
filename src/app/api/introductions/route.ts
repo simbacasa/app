@@ -1,4 +1,4 @@
-import { requireUser, authErrorResponse } from "@/lib/session";
+import { requireUser, requireVerifiedContact, authErrorResponse } from "@/lib/session";
 import { introductionsEnabled } from "@/lib/pilot-flags";
 import { requestIntroduction, shareFromInput } from "@/lib/introductions";
 
@@ -7,6 +7,7 @@ export async function POST(request: Request) {
   if (!introductionsEnabled()) return Response.json({ error: "Not found." }, { status: 404 });
   try {
     const user = await requireUser();
+    requireVerifiedContact(user);
     const body = (await request.json().catch(() => ({}))) as { listingId?: number; share?: { kind?: string; url?: string } };
     if (!Number.isInteger(body.listingId)) return Response.json({ error: "Which place?" }, { status: 400 });
     const share = shareFromInput(body.share ?? {}, user);

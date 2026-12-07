@@ -31,11 +31,10 @@ export default async function VerifyPage({ searchParams }: {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       <p className="v6-edition">Step 2 of 2 · Verify your ID</p>
-      <h1 className="v6-h1 mt-3">Check your ID.</h1>
+      <h1 className="v6-h1 mt-3">Verify your identity.</h1>
       <p className="mt-4 text-body text-ink-muted max-w-prose">
-        For now, before you publish a home or a search, an admin checks your ID.
-        Hosts and seekers, same rule. Browsing and saying hello don&apos;t need it.
-        How SimbaCasa verifies identity is still being decided, so this step may change.
+        ID verification is free. A SimbaCasa admin reviews your submission. You can keep
+        browsing while you wait and contact hosts once your ID is verified.
       </p>
 
       {/* Two separate things, said separately. */}
@@ -58,15 +57,16 @@ export default async function VerifyPage({ searchParams }: {
         {verified ? (
           // Good news gets the Simba Moment. Nothing else on this page does.
           <Moment title="You're in." className="max-w-md">
-            <p>Your identity has been verified: you can publish homes and searches now.</p>
+            <p>Your ID is verified. You can now contact hosts and publish homes or searches.</p>
             <Link href={next} className="btn btn-primary mt-4">Make yourself at home</Link>
           </Moment>
         ) : user.idCheckStatus === "submitted" ? (
           <div role="status" className="border-l-2 border-petrol pl-4">
             <div className="text-sm text-ink-muted">
-              <p className="font-semibold text-ink">Thanks, your photos are with the admins.</p>
-              <p className="mt-1">We&apos;ll message you on Telegram once they&apos;ve looked at them.</p>
+              <p className="font-semibold text-ink">Verification pending</p>
+              <p className="mt-1">You can keep browsing. The SimbaCasa bot will message you on Telegram when your review is complete.</p>
             </div>
+            <Link href={next} className="btn btn-secondary mt-4">Back to browsing</Link>
           </div>
         ) : (
           <>
@@ -145,7 +145,7 @@ function PausedVerifyPage({ next, status, canPublish }: { next: string; status: 
         ) : (
           <p className="max-w-prose text-body text-ink-muted">
             For now, publishing is open to members whose ID an admin already checked.
-            You can still browse and say hello. This page will change when ID checks reopen.
+            You can still browse. Contacting hosts requires a verified ID.
           </p>
         )}
       </div>
