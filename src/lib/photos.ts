@@ -70,6 +70,9 @@ export async function createUploadUrl(
  * three widths below rather than passing arbitrary ones.
  */
 export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
+  // Local sample data (scripts/seed.ts) points at the licensed images in
+  // public/samples. Never in production: real keys come from uploads.
+  if (key.startsWith("samples/") && process.env.NODE_ENV !== "production") return `/${key}`;
   const base = (process.env.NEXT_PUBLIC_PHOTOS_BASE_URL ?? "").replace(/\/$/, "");
   const canTransform = !base.includes(".r2.dev");
   if (!width || !canTransform) return `${base}/${key}`;

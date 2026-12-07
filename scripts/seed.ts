@@ -77,6 +77,15 @@ const STREETS = ["Weserstr", "Sonnenallee", "Kastanienallee", "Boxhagener Str", 
 
 /** Deterministic PRNG, so reseeding gives the same data. */
 let seed = 7;
+/**
+ * Licensed sample images (public/samples, see CREDITS.md) used as cover photos
+ * so pages that only show listings with a photo ("Recently shared") have
+ * something to show locally. Places and rooms only, no portraits. Served from
+ * /samples in development by photoUrl(); never uploaded to R2.
+ */
+const SAMPLE_PHOTOS = ["window-light.jpg", "door.jpg", "hinterhof.jpg", "shelf.jpg", "record-player.jpg",
+  "window-night.jpg", "coffee.jpg", "dishes.jpg", "reading.jpg", "tv-tower.jpg"] as const;
+
 const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
 
@@ -101,6 +110,7 @@ async function main() {
 
   let blockCount = 0;
   let flexCount = 0;
+  let photoCount = 0;
 
   for (let i = 1; i <= 30; i++) {
     const host = MEMBERS[i % MEMBERS.length];
@@ -154,6 +164,13 @@ async function main() {
         ${minN}, ${maxN}, 'published', ${Date.now()}, ${Date.now()})
       RETURNING id`;
 
+    // Most places get a sample cover photo; a few stay without, as in reality.
+    if (i % 5 !== 4) {
+      await sql`INSERT INTO listing_photos (listing_id, r2_key, sort_order, created_at)
+                VALUES (${id}, ${"samples/" + SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length]}, 0, ${Date.now()})`;
+      photoCount++;
+    }
+
     // A mix of long spans, short windows, gaps, and near-miss shapes.
     const spans: [number, number][] = [
       [[DAY0, DAY0 + 62]],
@@ -180,7 +197,7 @@ async function main() {
     }
   }
 
-  console.log(`Seeded 30 listings, ${blockCount} availability blocks, ${flexCount} flexible days.`);
+  console.log(`Seeded 30 listings, ${photoCount} sample photos, ${blockCount} availability blocks, ${flexCount} flexible days.`);
   console.log(`Availability starts ${new Date(DAY0 * MS_PER_DAY).toISOString().slice(0, 10)}.`);
   // Members who asked for each place's contact, so "Mark as taken" has guests to pick.
   const contacts = await addSampleContacts(sql);
