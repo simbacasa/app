@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest } from "@/lib/requests";
+import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
 import { housingRequests } from "@/db/schema";
 import { requestSchema } from "@/lib/validation";
@@ -37,7 +38,7 @@ export async function PATCH(
     }
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
   }
@@ -67,7 +68,7 @@ export async function PUT(
     }
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

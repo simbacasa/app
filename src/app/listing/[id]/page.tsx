@@ -32,6 +32,8 @@ export default async function ListingPage({ params, searchParams }: {
 
   const viewer = await currentUser().catch(() => null);
   const isOwner = viewer?.id === listing.hostId;
+  // Paused (availability not confirmed, or membership ran out): only its owner sees it.
+  if (listing.status === "paused" && !isOwner) notFound();
   // Approved members (and admins) see everything; everyone else the basics.
   const full = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
   const photos = full ? listing.photoKeys : listing.photoKeys.slice(0, 1);

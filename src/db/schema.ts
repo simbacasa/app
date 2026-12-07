@@ -203,8 +203,20 @@ export const listings = pgTable("listings", {
   maxNights: integer("max_nights"),
 
   status: text("status", {
-    enum: ["draft", "published", "taken", "hidden", "archived"],
+    enum: ["draft", "published", "paused", "taken", "hidden", "archived"],
   }).notNull().default("draft"),
+  /* ---- Launch campaign (migration 0016, src/lib/publishing-rights.ts). Set
+     once by the server at first publication and immutable (DB trigger). */
+  firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
+  publishBasis: text("publish_basis", { enum: ["launch_free", "membership", "pre_launch"] }),
+  publishBasisCampaign: text("publish_basis_campaign"),
+  publishBasisSource: text("publish_basis_source", { enum: ["publish", "backfill"] }),
+  /** One-way: the owner withdrew it or marked it fulfilled/found. */
+  launchFreeEndedAt: timestamp("launch_free_ended_at", { withTimezone: true }),
+  launchFreeEndReason: text("launch_free_end_reason", { enum: ["withdrawn", "fulfilled"] }),
+  /** Set while status is "paused". */
+  pausedReason: text("paused_reason", { enum: ["confirmation", "membership"] }),
+
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
   fairRentPledgedAt: timestamp("fair_rent_pledged_at", { withTimezone: true }),
@@ -367,7 +379,19 @@ export const housingRequests = pgTable("housing_requests", {
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
   flintaOnly: boolean("flinta_only").notNull().default(false),
 
-  status: text("status", { enum: ["open", "found", "closed"] }).notNull().default("open"),
+  status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
+  /* ---- Launch campaign (migration 0016, src/lib/publishing-rights.ts). Set
+     once by the server at first publication and immutable (DB trigger). */
+  firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
+  publishBasis: text("publish_basis", { enum: ["launch_free", "membership", "pre_launch"] }),
+  publishBasisCampaign: text("publish_basis_campaign"),
+  publishBasisSource: text("publish_basis_source", { enum: ["publish", "backfill"] }),
+  /** One-way: the owner withdrew it or marked it fulfilled/found. */
+  launchFreeEndedAt: timestamp("launch_free_ended_at", { withTimezone: true }),
+  launchFreeEndReason: text("launch_free_end_reason", { enum: ["withdrawn", "fulfilled"] }),
+  /** Set while status is "paused". */
+  pausedReason: text("paused_reason", { enum: ["confirmation", "membership"] }),
+
   /** The bot's post about it in the group, so it can be taken down. */
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
 
@@ -474,6 +498,21 @@ export const memberBlocks = pgTable("member_blocks", {
   blockedId: text("blocked_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })]);
+
+/* ------------------------------------------- annual publishing membership */
+
+/** See drizzle/migrations/0016_launch_free_listings.sql. Payments not built yet. */
+export const publishingMemberships = pgTable("publishing_memberships", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  source: text("source", { enum: ["payment", "voluntary_contribution", "admin"] }).notNull(),
+  externalRef: text("external_ref").unique(),
+  amountCents: integer("amount_cents"),
+  currency: text("currency"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("idx_memberships_user").on(t.userId, t.endsAt)]);
 
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;

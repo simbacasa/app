@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SunRays, RayLines } from "@/components/brand/sun-rays";
 import { PrideTicket } from "@/components/v3/pride";
+import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT } from "@/lib/launch-copy";
 import { Print, SAMPLES, PaperNote } from "@/components/v3/kit";
 
 export const metadata = {
@@ -14,9 +15,9 @@ export const metadata = {
  *
  * Sprint 1 (P0-B): the First Pride is the pilot of about 30–50 members
  * (Product Spec V1.0, App. C). The earlier "first 100 hosts, three months
- * free" offer is superseded and no longer shown. The launch campaign (six
- * weeks of free publishing, 30 days individually where it applies) is marked
- * planned. Nothing in the data marks pilot members, so this page shows no
+ * free" offer is superseded and no longer shown. The public-launch campaign
+ * (six weeks of free publishing; each post first published in it stays free
+ * until its owner finds a match or takes it down) is marked planned. Nothing in the data marks pilot members, so this page shows no
  * counts and no serials.
  */
 export default function FirstPridePage() {
@@ -94,8 +95,7 @@ export default function FirstPridePage() {
           <p className="v3-title relative mx-auto max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Have a home to share, or need one?</p>
           <Link href="/post" className="btn btn-primary relative mx-auto mt-8 !flex !min-h-12 max-w-xs">Post a home or a search</Link>
           <p className="relative mx-auto mt-4 max-w-md text-xs text-ink-muted">
-            When SimbaCasa opens more widely, publishing is planned to be free for six weeks. If you first publish
-            later in that period, you get 30 free days from your first post. Planned; terms confirmed at launch.
+            Planned for our public launch: {LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT}
           </p>
         </div>
       </section>

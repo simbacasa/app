@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MembershipPicker } from "@/components/membership-picker";
+import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT } from "@/lib/launch-copy";
 
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 
@@ -40,7 +41,7 @@ export default function MembershipPage() {
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">Free publishing at launch</dt>
-              <dd className="mt-1 text-ink-muted">When SimbaCasa opens more widely, publishing is planned to be free for six weeks, with 30 free days from your first post if you start later in that period. <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
+              <dd className="mt-1 text-ink-muted">Planned for our public launch: {LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
             </div>
           </dl>
         </div>

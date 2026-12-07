@@ -16,6 +16,7 @@ import { housingRequests, listings } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
+import { checkPublishingRight, recordPublication, publishingNow } from "./publishing-rights";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -61,11 +62,19 @@ export function countActive(db: Executor, kind: PostKind, userId: string, except
 }
 
 /**
- * Make (or keep) one post live, within the limit, atomically.
+ * Make (or keep) one post live, within the limit and the publishing rules,
+ * atomically.
  *
  * `isAlreadyActive` is read inside the lock: editing a post that is already
  * live never trips the limit, even for members who had more than two before
- * the limit existed. `write` runs in the same transaction.
+ * the limit existed. `write` runs in the same transaction. For a new post,
+ * `write` must return its id.
+ *
+ * Every live-making write also passes the publishing-rights check (launch
+ * campaign / annual membership, src/lib/publishing-rights.ts) and, the first
+ * time a post goes live, records its first publication and basis — all in
+ * this one transaction, so neither the limit nor the campaign boundary can
+ * be raced.
  */
 export async function publishWithinLimit<T>(
   kind: PostKind,
@@ -80,7 +89,13 @@ export async function publishWithinLimit<T>(
     if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
       throw new PostLimitError(kind);
     }
-    return write(tx);
+    const now = publishingNow();
+    const decided = await checkPublishingRight(tx, kind, opts.postId, userId, now);
+    const result = await write(tx);
+    const id = opts.postId ?? (typeof result === "number" ? result : null);
+    if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
+    if (decided && result !== false) await recordPublication(tx, kind, id, decided, now);
+    return result;
   });
 }
 

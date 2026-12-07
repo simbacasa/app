@@ -1,5 +1,6 @@
 import { requestSchema } from "@/lib/validation";
 import { saveRequest } from "@/lib/requests";
+import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse } from "@/lib/post-limits";
 import { requirePublisher, authErrorResponse } from "@/lib/session";
 
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
       (tx) => saveRequest(parsed.data, user.id, tx));
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

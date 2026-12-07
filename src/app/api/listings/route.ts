@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
 import { syncListingPost } from "@/lib/bot";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
+import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse } from "@/lib/post-limits";
 import { geocodeAddress } from "@/lib/geo";
 import { requirePublisher, authErrorResponse } from "@/lib/session";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }
