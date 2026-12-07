@@ -149,12 +149,12 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="checkIn">Move in</label>
-            <input suppressHydrationWarning id="checkIn" type="date" required min={today} className="field"
+            <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" required min={today} className="field"
                    value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
           </div>
           <div>
             <label className="label" htmlFor="checkOut">Move out</label>
-            <input suppressHydrationWarning id="checkOut" type="date" required min={checkIn || today} className="field"
+            <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" required min={checkIn || today} className="field"
                    value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
           </div>
         </div>
