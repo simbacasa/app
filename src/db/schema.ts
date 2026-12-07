@@ -367,6 +367,12 @@ export const housingRequests = pgTable("housing_requests", {
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
   flintaOnly: boolean("flinta_only").notNull().default(false),
 
+  /**
+   * LOCAL DRAFT: one of the seeker's own listings, offered as a swap for the
+   * stay. Null == no swap. Kept only while the listing exists.
+   */
+  swapListingId: integer("swap_listing_id").references(() => listings.id, { onDelete: "set null" }),
+
   status: text("status", { enum: ["open", "found", "closed"] }).notNull().default("open"),
   /** The bot's post about it in the group, so it can be taken down. */
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),

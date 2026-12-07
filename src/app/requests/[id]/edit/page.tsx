@@ -1,3 +1,4 @@
+import { ownPublishedPlaces } from "@/lib/swap";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { getRequest } from "@/lib/requests";
@@ -24,7 +25,7 @@ export default async function EditRequestPage({ params }: { params: Promise<{ id
         <DeleteButton endpoint={`/api/requests/${request.id}`} what="request" />
       </div>
       <div className="mt-8">
-        <RequestForm existing={request} />
+        <RequestForm existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
       </div>
     </div>
   );

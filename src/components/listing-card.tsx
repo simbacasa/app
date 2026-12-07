@@ -13,6 +13,10 @@ interface Props {
   checkOut: number;
   /** Who shares it. Only passed for approved members; null hides the line. */
   host?: ResultHost | null;
+  /** LOCAL DRAFT: the host offers this place as a swap in an active search. */
+  swap?: boolean;
+  /** LOCAL DRAFT: why it fits both ways, for the top section. */
+  bothWays?: string | null;
 }
 
 /**
@@ -22,7 +26,7 @@ interface Props {
  *
  * Phone: photo on top. From `sm`: a large print beside the text.
  */
-export function ListingCard({ listing, checkIn, checkOut, host }: Props) {
+export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null }: Props) {
   const nights = checkOut - checkIn;
 
   return (
@@ -32,6 +36,7 @@ export function ListingCard({ listing, checkIn, checkOut, host }: Props) {
         <Cover listing={listing} />
 
         <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+          {bothWays && <BothWaysReason reason={bothWays} />}
           <FitsStamp flexibleNights={listing.flexibleNights} />
 
           <h3 className="mt-1.5 text-[1.1875rem] leading-snug font-medium tracking-[-0.01em] line-clamp-2 group-hover:underline underline-offset-4">
@@ -46,7 +51,7 @@ export function ListingCard({ listing, checkIn, checkOut, host }: Props) {
 
           <StayPrice listing={listing} nights={nights} />
 
-          <Facts listing={listing} />
+          <Facts listing={listing} swap={swap} />
 
           {host && <HostLine host={host} />}
         </div>
@@ -59,7 +64,7 @@ export function ListingCard({ listing, checkIn, checkOut, host }: Props) {
  * A listing that doesn't fit as posted, with exactly what doesn't fit. It
  * never says "available": the host would have to agree to something first.
  */
-export function NearMissCard({ listing, checkIn, checkOut, host }:
+export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null }:
   Props & { listing: ResultListing & { near: NearMiss } }) {
   const nights = checkOut - checkIn;
 
@@ -70,6 +75,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host }:
         <Cover listing={listing} muted />
 
         <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+          {bothWays && <BothWaysReason reason={bothWays} />}
           {/* The reason leads: it is the most useful thing on the card. */}
           <div className="border-l-2 border-gold pl-3">
             <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-flexible">
@@ -94,7 +100,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host }:
 
           <StayPrice listing={listing} nights={nights} conditional />
 
-          <Facts listing={listing} />
+          <Facts listing={listing} swap={swap} />
 
           {host && <HostLine host={host} />}
         </div>
@@ -169,7 +175,7 @@ function StayPrice({ listing, nights, conditional = false }:
 }
 
 /** One quiet line of the facts that decide whether a place is for you. */
-function Facts({ listing }: { listing: ResultListing }) {
+function Facts({ listing, swap = false }: { listing: ResultListing; swap?: boolean }) {
   const facts = [
     listing.roomType === "whole_flat"
       ? "Whole flat"
@@ -182,6 +188,12 @@ function Facts({ listing }: { listing: ResultListing }) {
       {listing.flintaOnly && (
         <span className="badge bg-flinta-soft text-flinta" title="This place is offered to FLINTA people only">
           FLINTA only
+        </span>
+      )}
+      {swap && (
+        <span className="inline-flex items-center gap-1 text-petrol font-medium"
+              title="The host would also swap: they offer this place while they look for one elsewhere">
+          <SwapIcon />Swap possible
         </span>
       )}
     </p>
@@ -235,6 +247,28 @@ function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boo
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photoUrl(listing.coverPhotoKey, 800)} alt=""
            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]" loading="lazy" />
+    </div>
+  );
+}
+
+/** Two arrows passing each other: a swap. */
+function SwapIcon() {
+  return (
+    <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden className="shrink-0">
+      <path d="M2 4h7.5M7.5 2l2 2-2 2M10 8H2.5M4.5 6l-2 2 2 2" fill="none" stroke="currentColor"
+            strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** LOCAL DRAFT: the one-line reason a result fits both ways. */
+function BothWaysReason({ reason }: { reason: string }) {
+  return (
+    <div className="mb-3 border-l-2 border-petrol pl-3">
+      <p className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium uppercase tracking-[0.08em] text-petrol">
+        <SwapIcon />Fits both ways
+      </p>
+      <p className="mt-1 text-sm text-ink">{reason}</p>
     </div>
   );
 }

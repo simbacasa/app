@@ -14,6 +14,7 @@ import { currencyFor } from "./currency";
 import type { RequestInput } from "./validation";
 import type { SearchParams } from "./search-query";
 import type { Executor } from "./post-limits";
+import { isOwnPublishedListing, SwapListingError } from "./swap";
 
 export type HousingRequest = typeof housingRequests.$inferSelect;
 export type RequestStatus = "open" | "found" | "closed" | "expired";
@@ -95,12 +96,21 @@ function requestValues(input: RequestInput) {
     budgetPeriod: input.maxBudgetCents === null ? null : input.budgetPeriod,
     needsAnmeldung: input.needsAnmeldung,
     flintaOnly: input.flintaOnly,
+    swapListingId: input.swapListingId,
   };
+}
+
+/** A swap can only offer the seeker's own published place. */
+async function checkSwap(input: RequestInput, seekerId: string, db: Executor) {
+  if (input.swapListingId !== null && !(await isOwnPublishedListing(input.swapListingId, seekerId, db))) {
+    throw new SwapListingError();
+  }
 }
 
 export async function saveRequest(
   input: RequestInput, seekerId: string, db: Executor = getDb(),
 ): Promise<number> {
+  await checkSwap(input, seekerId, db);
   const now = Date.now();
   const inserted = await db.insert(housingRequests).values({
     seekerId,
@@ -116,6 +126,7 @@ export async function saveRequest(
 export async function updateRequest(
   id: number, input: RequestInput, seekerId: string, db: Executor = getDb(),
 ): Promise<boolean> {
+  await checkSwap(input, seekerId, db);
   const updated = await db.update(housingRequests)
     .set({ ...requestValues(input), status: "open", updatedAt: Date.now() })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)))

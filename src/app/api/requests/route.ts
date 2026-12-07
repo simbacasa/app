@@ -1,3 +1,4 @@
+import { SwapListingError } from "@/lib/swap";
 import { requestSchema } from "@/lib/validation";
 import { saveRequest } from "@/lib/requests";
 import { publishWithinLimit, postLimitResponse } from "@/lib/post-limits";
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
       (tx) => saveRequest(parsed.data, user.id, tx));
     return Response.json({ id });
   } catch (error) {
+    if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );

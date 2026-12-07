@@ -1,3 +1,4 @@
+import { SwapListingError } from "@/lib/swap";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest } from "@/lib/requests";
 import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
@@ -37,6 +38,7 @@ export async function PATCH(
     }
     return Response.json({ ok: true });
   } catch (error) {
+    if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
@@ -67,6 +69,7 @@ export async function PUT(
     }
     return Response.json({ id });
   } catch (error) {
+    if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );

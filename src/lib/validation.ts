@@ -122,6 +122,8 @@ export const requestSchema = z
     budgetPeriod: z.enum(["night", "week", "month"]),
     needsAnmeldung: z.boolean(),
     flintaOnly: z.boolean(),
+    // LOCAL DRAFT: one of their own published places, offered as a swap.
+    swapListingId: z.number().int().positive().nullable().default(null),
   })
   .refine((r) => toDayNumber(r.checkOut) > toDayNumber(r.checkIn), {
     message: "The move-out date must be after the move-in date",

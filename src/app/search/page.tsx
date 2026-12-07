@@ -12,6 +12,7 @@ import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
 import { ProgressiveList } from "@/components/progressive-list";
 import { formatRange } from "@/lib/dates";
+import { swapListingIds, swapOffersOf, hostSearchesFor, findBothWays } from "@/lib/swap";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     : new Map();
   const nights = checkOut - checkIn;
 
+  // LOCAL DRAFT, swaps: members only, like host identity.
+  const resultIds = [...exact, ...nearMisses].map((l) => l.id);
+  const swapIds = full ? await swapListingIds(resultIds).catch(() => new Set<number>()) : new Set<number>();
+  const offers = full && viewer ? await swapOffersOf(viewer.id).catch(() => []) : [];
+  const bothWays = new Map(
+    (offers.length > 0 && viewer
+      ? findBothWays(offers, await hostSearchesFor(resultIds, viewer.id).catch(() => []), { checkIn, checkOut })
+      : []).map((b) => [b.listingId, b.reason]));
+  const twoWayExact = exact.filter((l) => bothWays.has(l.id));
+  const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
+  const restExact = exact.filter((l) => !bothWays.has(l.id));
+  const restNear = nearMisses.filter((l) => !bothWays.has(l.id));
+
   return (
     <Shell checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
@@ -76,6 +90,24 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             <EmptyState />
           ) : (
             <>
+              {bothWays.size > 0 && (
+                <section aria-labelledby="both-ways" className="mb-12">
+                  <SectionHead id="both-ways" kicker="Swap"
+                    title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
+                    note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
+                  <div className="mt-2">
+                    {twoWayExact.map((l) => (
+                      <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                   host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
+                    ))}
+                    {twoWayNear.map((l) => (
+                      <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                    host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
+                    ))}
+                  </div>
+                </section>
+              )}
+
               <section aria-labelledby="fits">
                 <SectionHead id="fits" kicker="Exact matches"
                   title={exact.length === 0
@@ -84,28 +116,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   note={exact.length === 0
                     ? nearMisses.length > 0 ? "But some come close: see below." : null
                     : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
-                {exact.length > 0 && (
+                {restExact.length > 0 && (
                   <div className="mt-2">
                     <ProgressiveList noun="homes">
-                      {exact.map((l) => (
+                      {restExact.map((l) => (
                         <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
-                                     host={hosts.get(l.id) ?? null} />
+                                     host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>
                 )}
               </section>
 
-              {nearMisses.length > 0 && (
+              {restNear.length > 0 && (
                 <section aria-labelledby="close" className="mt-12">
                   <SectionHead id="close" kicker="Near matches" tone="near"
                     title="Not quite, but close."
                     note="These don't fit your dates as posted, and each card says exactly why. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
-                      {nearMisses.map((l) => (
+                      {restNear.map((l) => (
                         <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
-                                      host={hosts.get(l.id) ?? null} />
+                                      host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>

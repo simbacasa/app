@@ -1,3 +1,4 @@
+import { ownPublishedPlaces } from "@/lib/swap";
 import { redirect } from "next/navigation";
 import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
@@ -29,7 +30,7 @@ export default async function NewRequestPage() {
             <Link href="/my-listings" className="btn btn-secondary mt-4">Your posts</Link>
           </div>
         ) : (
-          <RequestForm />
+          <RequestForm ownPlaces={await ownPublishedPlaces(user.id)} />
         )}
       </div>
     </div>

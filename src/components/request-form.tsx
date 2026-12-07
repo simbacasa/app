@@ -17,8 +17,11 @@ import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 type RoomType = "whole_flat" | "shared" | "either";
 type Period = "night" | "week" | "month";
 
+/** One of the member's own published places, for offering a swap (local draft). */
+export interface OwnPlace { id: number; title: string; city: string }
+
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing }: { existing?: HousingRequest }) {
+export function RequestForm({ existing, ownPlaces = [] }: { existing?: HousingRequest; ownPlaces?: OwnPlace[] }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const e = existing;
@@ -40,6 +43,11 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
   const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? "month");
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
   const [flintaOnly, setFlintaOnly] = useState(e?.flintaOnly ?? false);
+  // LOCAL DRAFT: offer one of your own places as a swap.
+  const [offerSwap, setOfferSwap] = useState(e?.swapListingId != null);
+  const [swapListingId, setSwapListingId] = useState<number | null>(
+    e?.swapListingId ?? (ownPlaces.length === 1 ? ownPlaces[0].id : null));
+  const swapPlace = offerSwap ? ownPlaces.find((p) => p.id === swapListingId) ?? null : null;
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +85,11 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
       return;
     }
 
+    if (offerSwap && !swapPlace) {
+      setError("Pick which of your places you'd offer as a swap, or untick the swap.");
+      return;
+    }
+
     if (flow && !preview) { showStep(true); return; }
 
     setSaving(true);
@@ -89,6 +102,7 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
         budgetPeriod, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+        swapListingId: swapPlace?.id ?? null,
       }),
     });
 
@@ -126,6 +140,11 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
               {guests}{withChildren ? ", with children" : ""}{withPets ? ", with a pet" : ""}
             </PreviewRow>
             <PreviewRow label="Budget">{budget ? `${symbol}${budget} / ${budgetPeriod}` : "Any"}</PreviewRow>
+            <PreviewRow label="Swap">
+              {swapPlace ? (
+                <>Your place: {swapPlace.title}<span className="block text-xs font-normal text-ink-muted">{swapPlace.city}</span></>
+              ) : "No swap"}
+            </PreviewRow>
             <PreviewRow label="Also">
               {[needsAnmeldung && place?.country === "DE" && "Needs Anmeldung", flintaOnly && "FLINTA housing only"]
                 .filter(Boolean).join(" · ") || "Nothing else"}
@@ -240,6 +259,28 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
             <option value="month">per month</option>
           </select>
         </div>
+      </Section>
+
+      <Section title="Swap" hint="Optional. Offer your own place for the same time, so someone looking in your city can stay there while you stay with them.">
+        <Check checked={offerSwap} onChange={setOfferSwap} label="I can offer my own place as a swap" />
+        {offerSwap && (ownPlaces.length > 0 ? (
+          <div>
+            <label className="label" htmlFor="swapListing">Which place</label>
+            <select suppressHydrationWarning id="swapListing" className="field" value={swapListingId ?? ""}
+                    onChange={(ev) => setSwapListingId(ev.target.value ? Number(ev.target.value) : null)}>
+              {ownPlaces.length > 1 && <option value="">Pick one of your places</option>}
+              {ownPlaces.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.city}</option>)}
+            </select>
+            <p className="mt-1.5 text-xs text-ink-faint">
+              Its card in the results then says &ldquo;Swap possible&rdquo;. Nothing is agreed until you both say yes.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted">
+            You haven&apos;t shared a place yet.{" "}
+            <Link href="/post" className="v6-link">Offer a home</Link> first, then come back to add it here.
+          </p>
+        ))}
       </Section>
 
       <Section title="About your stay"

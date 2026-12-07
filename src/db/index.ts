@@ -26,7 +26,11 @@ function client() {
   if (process.env.NODE_ENV === "production") {
     return postgres(connectionString, { prepare: false });
   }
-  globalThis.__simbacasaSql ??= postgres(connectionString, { prepare: false });
+  // LOCAL: the PGlite test database (../local-db) serves every connection from
+  // one engine, and queries from parallel connections get mixed up. One
+  // connection avoids that; DATABASE_POOL_MAX=1 in .env.local turns it on.
+  const max = Number(process.env.DATABASE_POOL_MAX) || undefined;
+  globalThis.__simbacasaSql ??= postgres(connectionString, { prepare: false, ...(max ? { max } : {}) });
   return globalThis.__simbacasaSql;
 }
 
