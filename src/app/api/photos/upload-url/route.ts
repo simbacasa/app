@@ -1,6 +1,5 @@
 import { createUploadUrl, photoKey, isAllowedPhotoType, idBucket, idCheckKey } from "@/lib/photos";
 import { requireContactableUser, requireUser, authErrorResponse } from "@/lib/session";
-import { idUploadsPaused, ID_UPLOADS_PAUSED_MESSAGE } from "@/lib/pilot-flags";
 
 export async function POST(request: Request) {
   try {
@@ -9,20 +8,16 @@ export async function POST(request: Request) {
     };
     // Anyone signed in may set a profile photo, even before they're approved:
     // admins look at the profile when deciding. Listing photos need a member.
-    if (purpose === "avatar") await requireUser();
-    else await requireContactableUser();
+    const user = purpose === "avatar" ? await requireUser() : await requireContactableUser();
 
     if (!contentType || !isAllowedPhotoType(contentType)) {
       return Response.json({ error: "Only JPEG, PNG or WebP images." }, { status: 400 });
     }
 
-    // ID photos and selfies go to the private bucket, never the public one.
-    // Paused for the pilot (P0-C): no upload URL is issued at all.
-    if (purpose === "id-check" && idUploadsPaused()) {
-      return Response.json({ error: ID_UPLOADS_PAUSED_MESSAGE, paused: true }, { status: 423 });
-    }
+    // ID photos and selfies go to the private bucket, never the public one,
+    // under a key that names who they were issued to.
     if (purpose === "id-check") {
-      return Response.json(await createUploadUrl(idCheckKey(contentType), contentType, idBucket()));
+      return Response.json(await createUploadUrl(idCheckKey(user.id, contentType), contentType, idBucket()));
     }
 
     // Keyed by a random id rather than a listing id: the listing may not exist

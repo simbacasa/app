@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { areaOf, approximate, basicsOnly } from "../visibility";
 import { listingSchema } from "../validation";
-import { ID_CHECK_KEY } from "../id-check";
+import { idCheckKey, isOwnIdCheckKey } from "../photos";
 import { escapeHtml } from "../bot";
 
 describe("what people without an approved account see", () => {
@@ -59,10 +59,15 @@ describe("posting a place", () => {
 });
 
 describe("ID check uploads", () => {
-  it("only accepts keys in the private id-checks folder", () => {
-    expect(ID_CHECK_KEY.test("id-checks/123e4567-e89b-12d3-a456-426614174000.jpg")).toBe(true);
-    expect(ID_CHECK_KEY.test("avatars/123e4567-e89b-12d3-a456-426614174000.jpg")).toBe(false);
-    expect(ID_CHECK_KEY.test("id-checks/../avatars/x.jpg")).toBe(false);
+  it("only accepts the sender's own keys in the private id-checks folder", () => {
+    const key = idCheckKey("u_anna", "image/jpeg");
+    expect(key).toMatch(/^id-checks\/u_anna\/[0-9a-f-]{36}\.jpg$/);
+    expect(isOwnIdCheckKey("u_anna", key)).toBe(true);
+    expect(isOwnIdCheckKey("u_ben", key)).toBe(false);
+    expect(isOwnIdCheckKey("u_anna", "id-checks/123e4567-e89b-12d3-a456-426614174000.jpg")).toBe(false); // old, unowned format
+    expect(isOwnIdCheckKey("u_anna", "avatars/u_anna/123e4567-e89b-12d3-a456-426614174000.jpg")).toBe(false);
+    expect(isOwnIdCheckKey("u_anna", "id-checks/u_anna/../u_ben/123e4567-e89b-12d3-a456-426614174000.jpg")).toBe(false);
+    expect(() => idCheckKey("../x", "image/jpeg")).toThrow();
   });
 });
 

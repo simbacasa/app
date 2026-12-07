@@ -25,7 +25,7 @@ import { getListing } from "./listings";
 import { formatAllRates } from "./pricing";
 import { formatRange } from "./dates";
 import { areaOf } from "./visibility";
-import { idUploadsPaused, reviewsEnabled } from "./pilot-flags";
+import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, postsNeedingAttention, postsWithDeferredEdits,
@@ -104,9 +104,13 @@ export async function onMemberRejected(userId: string) {
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
   await quietly("send the ID check result", () => dm(userId, decision === "verified"
     ? `Your ID verification is complete. You can now contact hosts on SimbaCasa: ${siteUrl("/search")}`
-    : idUploadsPaused()
-      ? "The admins couldn't confirm your ID from the photos you sent. Your photos have been deleted. New ID checks are paused during the pilot; we'll let you know when they reopen."
-      : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
+    : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
+}
+
+/** Nobody reviewed their ID photos in time, so they were deleted. */
+export async function onIdCheckExpired(userId: string) {
+  await quietly("tell someone their ID check expired", () => dm(userId,
+    `Nobody got to your ID check in time, sorry. Your photos have been deleted. You can send new ones here: ${siteUrl("/verify")}`));
 }
 
 /* ---------------------------------------------------------- stays, reviews */

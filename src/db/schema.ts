@@ -471,6 +471,14 @@ export const publishingMemberships = pgTable("publishing_memberships", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("idx_memberships_user").on(t.userId, t.endsAt)]);
 
+/** Each time an admin opened someone's ID photos (src/lib/id-check.ts). */
+export const idCheckViews = pgTable("id_check_views", {
+  id: serial("id").primaryKey(),
+  adminId: text("admin_id").references(() => users.id, { onDelete: "set null" }),
+  subjectId: text("subject_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("idx_id_check_views_subject").on(t.subjectId, t.viewedAt)]);
+
 /** Bot messages sent once per person (src/lib/member-notices.ts). */
 export const botNotices = pgTable("bot_notices", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

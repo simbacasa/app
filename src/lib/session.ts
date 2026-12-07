@@ -12,7 +12,7 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
-import { idCheckRequiredToPublish, idUploadsPaused } from "./pilot-flags";
+import { idCheckRequiredToPublish } from "./pilot-flags";
 
 /** The signed-in user, or null. */
 export async function currentUser(): Promise<User | null> {
@@ -92,9 +92,7 @@ export class MembershipRequiredError extends Error {
 }
 export class IdCheckRequiredError extends Error {
   constructor() {
-    super(idUploadsPaused()
-      ? "Publishing is open to members whose ID was already checked. New ID checks are paused during the pilot."
-      : "We need to check your ID before you can publish.");
+    super("We need to check your ID before you can publish.");
   }
 }
 class ContactVerificationRequiredError extends Error {
