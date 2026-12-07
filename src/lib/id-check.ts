@@ -13,19 +13,13 @@
  *  - Each upload key names the person it was issued to, and a submission is
  *    only accepted with the sender's own keys, for photos that exist and are
  *    under MAX_ID_PHOTO_BYTES.
- *  - Photos nobody reviewed within ID_CHECK_EXPIRY_DAYS are deleted by the
- *    daily cron, and the person is told.
  *  - Every time an admin opens the list of waiting ID checks, one row per
  *    person shown goes into id_check_views.
  */
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { idCheckViews, users, type User } from "@/db/schema";
 import { createViewUrl, deletePhoto, idBucket, isOwnIdCheckKey, MAX_ID_PHOTO_BYTES, objectSize } from "./photos";
-import { onIdCheckExpired } from "./bot";
-
-/** Unreviewed ID photos are deleted after this many days. */
-export const ID_CHECK_EXPIRY_DAYS = 14;
 
 export async function submitIdCheck(
   user: User, docKey: string, selfieKey: string,
@@ -96,30 +90,4 @@ export async function pendingIdChecks(adminId: string) {
     docUrl: await createViewUrl(r.idDocKey!, bucket),
     selfieUrl: await createViewUrl(r.idSelfieKey!, bucket),
   })));
-}
-
-/**
- * Daily (cron): delete the photos of ID checks nobody reviewed within
- * ID_CHECK_EXPIRY_DAYS, put the person back to "not checked", and tell them.
- */
-export async function expireUnreviewedIdChecks(now: Date = new Date()): Promise<number> {
-  const db = getDb();
-  const cutoff = new Date(now.getTime() - ID_CHECK_EXPIRY_DAYS * 86_400_000);
-  const stale = await db.select().from(users)
-    .where(and(eq(users.idCheckStatus, "submitted"), lt(users.idSubmittedAt, cutoff)));
-  let expired = 0;
-  for (const person of stale) {
-    try {
-      await deleteIdPhotos(person);
-    } catch (error) {
-      console.warn("Couldn't delete expired ID photos; trying again tomorrow:", error instanceof Error ? error.message : error);
-      continue;
-    }
-    await db.update(users).set({
-      idCheckStatus: "none", idDocKey: null, idSelfieKey: null, idSubmittedAt: null, updatedAt: new Date(),
-    }).where(and(eq(users.id, person.id), eq(users.idCheckStatus, "submitted")));
-    await onIdCheckExpired(person.id);
-    expired++;
-  }
-  return expired;
 }

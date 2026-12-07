@@ -116,20 +116,6 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(views[0].admin_id).toBe("itest_admin");
   });
 
-  it("deletes photos nobody reviewed within 14 days, and tells the person", async () => {
-    await createUser(sql, "itest_recent", { idCheckStatus: "none" });
-    await sql`UPDATE users SET id_check_status = 'submitted', id_doc_key = 'id-checks/itest_id/a.jpg',
-      id_selfie_key = 'id-checks/itest_id/b.jpg', id_submitted_at = now() - interval '15 days' WHERE id = 'itest_id'`;
-    await sql`UPDATE users SET id_check_status = 'submitted', id_doc_key = 'id-checks/itest_recent/c.jpg',
-      id_selfie_key = 'id-checks/itest_recent/d.jpg', id_submitted_at = now() - interval '13 days' WHERE id = 'itest_recent'`;
-    const { expireUnreviewedIdChecks } = await import("@/lib/id-check");
-    expect(await expireUnreviewedIdChecks()).toBe(1);
-    expect(r2.deleted.sort()).toEqual(["id-checks/itest_id/a.jpg", "id-checks/itest_id/b.jpg"]);
-    expect(await status()).toMatchObject({ id_check_status: "none", id_doc_key: null });
-    expect((await status("itest_recent")).id_check_status).toBe("submitted");
-    expect(r2.dms).toEqual([{ chatId: 880001, text: expect.stringMatching(/photos have been deleted/) }]);
-  });
-
   it("contacting a host needs a checked ID", async () => {
     await createUser(sql, "itest_host");
     const listingId = await createListing(sql, "itest_host", "published");

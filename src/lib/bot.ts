@@ -107,12 +107,6 @@ export async function onIdChecked(userId: string, decision: "verified" | "reject
     : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
 }
 
-/** Nobody reviewed their ID photos in time, so they were deleted. */
-export async function onIdCheckExpired(userId: string) {
-  await quietly("tell someone their ID check expired", () => dm(userId,
-    `Nobody got to your ID check in time, sorry. Your photos have been deleted. You can send new ones here: ${siteUrl("/verify")}`));
-}
-
 /* ---------------------------------------------------------- stays, reviews */
 
 /**

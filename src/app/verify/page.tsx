@@ -82,9 +82,7 @@ export default async function VerifyPage({ searchParams }: {
         <p>
           They&apos;re stored privately, only an admin can open them, and only for a
           few minutes at a time. They&apos;re kept until an admin has looked at them,
-          then both photos are deleted. If nobody has looked at them within 14 days,
-          they&apos;re deleted anyway and you can send new ones. Each time an admin
-          opens them, that&apos;s recorded. We keep only that your ID was checked,
+          then both photos are deleted. We keep only that your ID was checked,
           when, and by which admin. If you delete your account, they&apos;re deleted too.
         </p>
         <p>
