@@ -161,6 +161,8 @@ export const listings = pgTable("listings", {
 
   title: text("title").notNull(),
   description: text("description"),
+  /** Short description, up to 160 characters, shown to everyone including visitors. See src/lib/visibility.ts. */
+  summary: text("summary"),
 
   // Geocoded once at save time, then never again. Anywhere in the world.
   address: text("address").notNull(),

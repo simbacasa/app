@@ -65,6 +65,14 @@ const SHARED_TITLES = ["Sunny room with a balcony", "Bright room in a shared fla
 const WHOLE_TITLES = ["Whole flat, top floor", "Small studio near the canal",
   "Whole flat with a garden", "Compact flat, everything nearby",
   "Quiet studio off the courtyard", "Bright flat facing the park"];
+/** Short descriptions everyone can see; some hosts leave it empty. */
+const SUMMARIES = [
+  "Bright room with a balcony, two calm flatmates, close to the canal.",
+  "Quiet flat on a leafy street, good for working from home.",
+  null,
+  "Big kitchen, lots of plants, and a cat who will want to meet you.",
+] as const;
+
 const SHARED_DESCS = [
   "We're two people who work normal hours and cook a lot. Cat included, unfortunately.",
   "Friendly flat, everyone does their own thing but we eat together sometimes.",
@@ -146,16 +154,17 @@ async function main() {
 
     const title = `${(shared ? SHARED_TITLES : WHOLE_TITLES)[i % 6]}, ${area}`;
     const description = (shared ? SHARED_DESCS : WHOLE_DESCS)[i % 3];
+    const summary = SUMMARIES[i % SUMMARIES.length];
     const address = `${Math.floor(rand() * 180) + 1} ${pick(STREETS)}, ${area}`;
 
     const [{ id }] = await sql<{ id: number }[]>`
-      INSERT INTO listings (host_id, title, description, address, lat, lng, location,
+      INSERT INTO listings (host_id, title, description, summary, address, lat, lng, location,
         price_night_cents, price_week_cents, price_month_cents,
         price_per_night_cents, room_type, flatmate_count,
         max_guests, flinta_only, deposit_cents, anmeldung, pets_allowed,
         min_nights, max_nights, status,
         created_at, updated_at)
-      VALUES (${host.id}, ${title}, ${description}, ${address}, ${lat}, ${lng},
+      VALUES (${host.id}, ${title}, ${description}, ${summary}, ${address}, ${lat}, ${lng},
         ST_MakePoint(${lng}, ${lat})::geography,
         ${priceNight}, ${priceWeek}, ${priceMonth},
         ${perNight}, ${shared ? "shared" : "whole_flat"},

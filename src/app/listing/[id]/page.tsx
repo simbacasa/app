@@ -126,17 +126,21 @@ export default async function ListingPage({ params, searchParams }: {
             <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
           ) : null}
 
+          {listing.summary && (
+            <p className="mt-6 max-w-prose text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
+          )}
+
           {!full && (
             <div className="mt-6 bg-petrol-tint p-4 text-sm text-ink">
               {viewer ? (
                 <>
-                  The address, description, all the photos and who&apos;s hosting are
+                  The address, full description, all the photos and who&apos;s hosting are
                   for approved members.{" "}
                   <Link href="/join" className="underline underline-offset-2">Your membership</Link>
                 </>
               ) : (
                 <>
-                  The address, description, all the photos and who&apos;s hosting are
+                  The address, full description, all the photos and who&apos;s hosting are
                   for members.{" "}
                   <Link href={`/sign-in?next=/listing/${listing.id}`} className="underline underline-offset-2">
                     Sign in

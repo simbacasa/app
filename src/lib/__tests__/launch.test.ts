@@ -28,6 +28,12 @@ describe("what people without an approved account see", () => {
     expect(out.description).toBeNull();
     expect(out.id).toBe(1);
   });
+
+  it("keeps the host's short description, which they wrote for everyone", () => {
+    const out = basicsOnly({ lat: 52.4871, lng: 13.4312, description: "Ring twice", summary: "Bright room, calm flatmates" });
+    expect(out.summary).toBe("Bright room, calm flatmates");
+    expect(out.description).toBeNull();
+  });
 });
 
 describe("posting a place", () => {
@@ -38,6 +44,12 @@ describe("posting a place", () => {
     minNights: null, maxNights: null, blocks: [{ start: "2027-01-01", end: "2027-02-01" }],
     flexibleDays: [], photoKeys: [],
   };
+
+  it("caps the public short description at 160 characters", () => {
+    const ok = { ...base, fairRentPledge: true, summary: "x".repeat(160) };
+    expect(listingSchema.safeParse(ok).success).toBe(true);
+    expect(listingSchema.safeParse({ ...ok, summary: "x".repeat(161) }).success).toBe(false);
+  });
 
   it("needs the Fair Rent Pledge", () => {
     expect(listingSchema.safeParse(base).success).toBe(false);

@@ -46,6 +46,8 @@ export const listingSchema = z
   .object({
     title: z.string().trim().min(4, "Give it a title").max(120, "Keep the title under 120 characters"),
     description: z.string().trim().max(4000, "Keep the description under 4000 characters").optional(),
+    /** Shown to everyone, members or not. */
+    summary: z.string().trim().max(160, "Keep the short description under 160 characters").optional(),
     address: z.string().trim().min(4, "Where is it?").max(200),
     // Captured when the host picks a suggestion, so the pin matches the text.
     lat: z.number().min(-90).max(90).nullable(),
