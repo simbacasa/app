@@ -131,7 +131,7 @@ function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }:
         {choice?.kind === "member" && (
           <div className="mt-4">
             <label className="label" htmlFor="ends-on">Move-out day</label>
-            <input suppressHydrationWarning id="ends-on" type="date" className="field" value={endsOn}
+            <input suppressHydrationWarning id="ends-on" type="date" max="9999-12-31" className="field" value={endsOn}
                    onChange={(e) => setEndsOn(e.target.value)} />
             <p className="mt-1 text-xs text-ink-faint">The day your guest moves out.</p>
           </div>

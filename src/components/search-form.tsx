@@ -73,12 +73,12 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
         </div>
         <div>
           <label className="label" htmlFor="checkIn">Check in</label>
-          <input suppressHydrationWarning id="checkIn" type="date" className="field" required min={today}
+          <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" className="field" required min={today}
                  value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
         </div>
         <div>
           <label className="label" htmlFor="checkOut">Check out</label>
-          <input suppressHydrationWarning id="checkOut" type="date" className="field" required min={checkIn || today}
+          <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" className="field" required min={checkIn || today}
                  value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
         </div>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-1"}>

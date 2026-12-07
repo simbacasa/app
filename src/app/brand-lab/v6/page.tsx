@@ -119,8 +119,8 @@ export default function BrandLabV6() {
             <Sub className="mt-8">Fields</Sub>
             <div className="grid max-w-sm grid-cols-2 gap-3">
               <div className="col-span-2"><label className="label" htmlFor="bl-where">Where</label><input id="bl-where" className="field" defaultValue="Berlin" /></div>
-              <div><label className="label" htmlFor="bl-in">Move in</label><input id="bl-in" type="date" className="field" defaultValue="2026-12-20" /></div>
-              <div><label className="label" htmlFor="bl-out">Move out</label><input id="bl-out" type="date" className="field" defaultValue="2027-01-10" /></div>
+              <div><label className="label" htmlFor="bl-in">Move in</label><input id="bl-in" type="date" max="9999-12-31" className="field" defaultValue="2026-12-20" /></div>
+              <div><label className="label" htmlFor="bl-out">Move out</label><input id="bl-out" type="date" max="9999-12-31" className="field" defaultValue="2027-01-10" /></div>
             </div>
             <p role="alert" className="mt-2 text-sm text-delete">Move-out needs to be after move-in.</p>
           </div>
