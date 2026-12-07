@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SunRays, RayLines } from "@/components/brand/sun-rays";
 import { PrideTicket } from "@/components/v3/pride";
-import { Print, SAMPLES, Arrow, PaperNote } from "@/components/v3/kit";
+import { Print, SAMPLES, PaperNote } from "@/components/v3/kit";
 
 export const metadata = {
   title: "The First Pride · SimbaCasa",
@@ -9,7 +9,8 @@ export const metadata = {
 };
 
 /**
- * The First Pride: launch campaign landing page, V3.
+ * The First Pride: launch campaign landing page. In V6 the campaign keeps
+ * its own expression (petrol, ticket, rays) apart from everyday utility.
  *
  * The offer (first 100 hosts, three months free) comes from the brand brief
  * and is still marked "planned". Numbering and the analogue pass are design
@@ -22,7 +23,7 @@ export default function FirstPridePage() {
       {/* Campaign hero: the most expressive surface on the site. */}
       <section className="v3-petrol on-petrol relative isolate overflow-hidden">
         <RayLines className="pointer-events-none absolute -right-1/4 top-1/2 -z-10 w-[110%] -translate-y-1/2 text-background/[0.07]" />
-        <SunRays className="pointer-events-none absolute -bottom-[60%] -right-[14%] -z-10 w-[min(760px,110vw)] text-gold/90 motion-safe:animate-rays" />
+        <SunRays className="pointer-events-none absolute -bottom-[60%] -right-[14%] -z-10 w-[min(760px,110vw)] text-gold/80" />
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pt-12 pb-20 sm:px-6 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-28">
           <div>
             <p className="retro text-[1.125rem] tracking-[0.08em] text-gold sm:text-[1.375rem]">THE FIRST PRIDE <span className="mx-1.5">·</span> 001—100 <span className="mx-1.5">·</span> BERLIN</p>
@@ -35,8 +36,8 @@ export default function FirstPridePage() {
               planned to get three months of membership free.
             </p>
             <div className="mt-8 grid max-w-lg gap-3 sm:grid-cols-2">
-              <Link href="/new" className="v3-action v3-action-gold">Share your home <Arrow className="v3-action-arrow" /></Link>
-              <Link href="#how" className="v3-action v3-action-cream">How it works <Arrow className="v3-action-arrow" /></Link>
+              <Link href="/new" className="btn btn-gold !min-h-12">Share your home</Link>
+              <Link href="#how" className="inline-flex min-h-12 items-center justify-center font-medium text-background underline underline-offset-4 sm:justify-start">How it works</Link>
             </div>
           </div>
           <div className="relative">
@@ -88,9 +89,8 @@ export default function FirstPridePage() {
       {/* Close. */}
       <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
         <div className="relative overflow-hidden rounded-md bg-gold-tint px-6 py-14 text-center sm:px-12">
-          <SunRays className="pointer-events-none absolute left-1/2 top-[72%] w-[min(760px,130%)] -translate-x-1/2 text-gold/45" />
           <p className="v3-title relative mx-auto max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Have a home to share? Be one of the first.</p>
-          <Link href="/new" className="v3-action v3-action-petrol relative mx-auto mt-8 !flex max-w-xs">Share your home <Arrow className="v3-action-arrow" /></Link>
+          <Link href="/new" className="btn btn-primary relative mx-auto mt-8 !flex !min-h-12 max-w-xs">Share your home</Link>
           <p className="relative mt-4 text-xs text-ink-muted">Planned offer. Terms to be confirmed at launch.</p>
         </div>
       </section>

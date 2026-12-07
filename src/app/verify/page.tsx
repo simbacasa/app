@@ -3,8 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
 import { IdCheckForm } from "@/components/id-check-form";
-import { RetroDialog, TapeLabel } from "@/components/v3/kit";
-import { PixelLion } from "@/components/brand/pixel-lion";
+import { Moment } from "@/components/v6/moment";
 import { VerifiedMark } from "@/components/brand/trust";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +25,9 @@ export default async function VerifyPage({ searchParams }: {
   const verified = user.idCheckStatus === "verified";
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
-      <TapeLabel>Step 2 of 2</TapeLabel>
-      <h1 className="v3-title mt-6 text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)]">Everyone verifies. Everyone belongs.</h1>
+    <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
+      <p className="v6-edition">Step 2 of 2 · Verify your ID</p>
+      <h1 className="v6-h1 mt-3">Everyone verifies. Everyone belongs.</h1>
       <p className="mt-4 text-body text-ink-muted max-w-prose">
         Knowing who we&apos;re sharing with makes all the difference. Before you
         publish a home or a search, an admin checks your ID. Hosts and seekers,
@@ -36,14 +35,14 @@ export default async function VerifyPage({ searchParams }: {
       </p>
 
       {/* Two separate things, said separately. */}
-      <ol className="mt-8 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2">
-        <li className="bg-surface p-4">
+      <ol className="mt-8 grid border-t border-[#E8E1D6] sm:grid-cols-2 sm:gap-6">
+        <li className="border-b border-[#E8E1D6] py-4">
           <p className="flex items-center justify-between gap-2 text-sm font-semibold">
             1 · Community approval <VerifiedMark label="Done" />
           </p>
           <p className="mt-1 text-sm text-ink-muted">An admin let you into SimbaCasa.</p>
         </li>
-        <li className={`p-4 ${verified ? "bg-surface" : "bg-petrol-tint"}`}>
+        <li className={`border-b py-4 ${verified ? "border-[#E8E1D6]" : "border-petrol"}`} aria-current={verified ? undefined : "step"}>
           <p className="flex items-center justify-between gap-2 text-sm font-semibold">
             2 · Verify your identity {verified && <VerifiedMark label="Done" />}
           </p>
@@ -53,15 +52,13 @@ export default async function VerifyPage({ searchParams }: {
 
       <div className="mt-8">
         {verified ? (
-          // Good news gets the happy pop-up. Nothing else on this page does.
-          <RetroDialog title="SimbaCasa.exe · ID check" className="mx-auto max-w-md"
-            action={<Link href={next} className="v3-retro-btn retro inline-flex min-h-11 items-center px-5 text-[1.25rem] leading-none text-ink">Make yourself at home</Link>}>
-            <p className="display text-[1.75rem] font-[700] leading-tight">You&apos;re in.</p>
-            <p className="mt-1">Welcome to the pride. Your identity has been verified: you can publish homes and searches now.</p>
-          </RetroDialog>
+          // Good news gets the Simba Moment. Nothing else on this page does.
+          <Moment title="You're in." className="max-w-md">
+            <p>Your identity has been verified: you can publish homes and searches now.</p>
+            <Link href={next} className="btn btn-primary mt-4">Make yourself at home</Link>
+          </Moment>
         ) : user.idCheckStatus === "submitted" ? (
-          <div className="card p-6 flex items-start gap-5">
-            <PixelLion size={44} reveal className="shrink-0 text-gold" />
+          <div role="status" className="border-l-2 border-petrol pl-4">
             <div className="text-sm text-ink-muted">
               <p className="font-semibold text-ink">Thanks, your photos are with the admins.</p>
               <p className="mt-1">We&apos;ll message you on Telegram once they&apos;ve looked at them.</p>
@@ -82,7 +79,7 @@ export default async function VerifyPage({ searchParams }: {
       </div>
 
       <section className="mt-12 border-t border-line pt-6 text-sm text-ink-muted max-w-prose space-y-3">
-        <h2 className="text-title font-semibold text-ink">What happens to the photos</h2>
+        <h2 className="v6-h2 !text-[1.375rem] text-ink">What happens to the photos</h2>
         <p>
           They&apos;re stored privately, only an admin can open them, and only for a
           few minutes at a time. As soon as the check is done, both photos are

@@ -1,12 +1,11 @@
-import { PixelLion } from "@/components/brand/pixel-lion";
-
-/** Loading state: the pixel lion arriving row by row, like a 90s modem. */
+/** Loading: quiet. A thin petrol line that moves, and words for screen readers. */
 export default function Loading() {
   return (
-    <div role="status" className="mx-auto grid max-w-xl place-items-center px-4 py-28 text-center">
-      <PixelLion size={64} reveal className="text-gold" />
-      <p className="retro mt-5 text-[1.375rem] text-petrol">LOADING…</p>
-      <span className="sr-only">Loading the page</span>
+    <div role="status" className="mx-auto max-w-6xl px-5 pt-10 lg:px-6">
+      <div className="h-0.5 w-full overflow-hidden bg-[#E8E1D6]">
+        <div className="h-full w-1/3 animate-[v6-load_1.2s_ease-in-out_infinite] bg-petrol motion-reduce:animate-none" />
+      </div>
+      <p className="mt-3 text-sm text-ink-muted">Loading…</p>
     </div>
   );
 }

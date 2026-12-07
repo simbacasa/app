@@ -22,16 +22,17 @@ export function JoinPage({
   const here = code ? `/join/${code}` : "/join";
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
+    <div className="mx-auto max-w-md px-5 pt-6 pb-12 sm:pt-12">
+      <JoinProgress />
       {inviter ? (
         <div className="flex items-center gap-3">
           <AvatarZoom name={inviter.name} image={inviter.image} size={48} />
-          <h1 className="display text-[1.875rem] leading-tight tracking-tight text-balance">
+          <h1 className="v6-h2 text-balance">
             {inviterName} invited you to SimbaCasa
           </h1>
         </div>
       ) : (
-        <h1 className="v3-title text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)]">Good to see you.</h1>
+        <h1 className="v6-h1">Good to see you.</h1>
       )}
       <p className="mt-4 text-body text-ink-muted">
         SimbaCasa is a community for finding and sharing rooms and flats,
@@ -104,10 +105,20 @@ function Step({ viewer, code, here }: {
   );
 }
 
+/** Joining is two steps: approval here, then the ID check on /verify. */
+function JoinProgress() {
+  return (
+    <ol className="mb-5 flex gap-4 text-[0.8125rem]" aria-label="Progress">
+      <li className="font-medium text-petrol" aria-current="step">1 · Join the community</li>
+      <li className="text-ink-muted">2 · Verify your ID</li>
+    </ol>
+  );
+}
+
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="card p-6">
-      <p className="display text-[1.5rem] leading-tight">{title}</p>
+    <div className="border-l-2 border-petrol pl-4">
+      <p className="v6-h2">{title}</p>
       <p className="mt-1.5 text-sm text-ink-soft">{children}</p>
     </div>
   );

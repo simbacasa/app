@@ -1,165 +1,134 @@
 import Link from "next/link";
-import { LionMark } from "@/components/brand/lion-mark";
-import { SunRays, RayLines } from "@/components/brand/sun-rays";
-import { Sticker } from "@/components/brand/sticker";
-import { PixelLion } from "@/components/brand/pixel-lion";
-import { Print, SAMPLES, TapeLabel, Swash, Icon, Arrow, PaperNote, type IconName } from "@/components/v3/kit";
+import { SAMPLES } from "@/components/v3/kit";
+import { LionSeal } from "@/components/v6/lion-seal";
 
 export const metadata = {
   title: "About · SimbaCasa",
   description: "A more human way to find home. How SimbaCasa grew out of a Berlin Telegram group, and how it works.",
 };
 
-const TRUST: [IconName, string, string][] = [
-  ["people", "Approval", "Every new member is approved by an admin, often after an invite from someone already here. Approved members see full listings and can say hello."],
-  ["verified", "Identity", "Before you publish a home or a search, you send a photo of your ID and a selfie. An admin compares them, then both photos are deleted."],
-  ["fair", "Fairness", "Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. If a price seems unfair, anyone can report it and an admin takes a look."],
+const TRUST: [string, string][] = [
+  ["Approval", "Every new member is approved by an admin, often after an invite from someone already here. Approved members see full listings and can say hello."],
+  ["Identity", "Before you publish a home or a search, you send a photo of your ID and a selfie. An admin compares them, then both photos are deleted."],
+  ["Fairness", "Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. If a price seems unfair, anyone can report it and an admin takes a look."],
 ];
 
-const BELIEFS: [string, string, number][] = [
-  ["People before properties.", "Every home has a person behind it, and every search is someone with a story.", -2],
-  ["Trust without coldness.", "Checks that protect everyone, explained like a friend would.", 1.5],
-  ["Fairness without hierarchy.", "Hosts and seekers, big and small contributions: same profile, same standing.", -1],
-  ["Independent.", "Grown out of a community, not a property portal. It should feel that way, too.", 2],
+const BELIEFS: [string, string][] = [
+  ["People before properties.", "Every home has a person behind it, and every search is someone with a story."],
+  ["Trust without coldness.", "Checks that protect everyone, explained like a friend would."],
+  ["Fairness without hierarchy.", "Hosts and seekers, big and small contributions: same profile, same standing."],
+  ["Independent.", "Grown out of a community, not a property portal. It should feel that way, too."],
 ];
 
-/** V3 brand page: the story, the name, how trust works, what we believe. */
+/** V6 About: the origin, the lion, how trust works and what we believe, in a light editorial layout. */
 export default function AboutPage() {
   return (
-    <>
-      {/* Hero: petrol, headline left, two prints right. */}
-      <section className="v3-petrol on-petrol relative isolate overflow-hidden">
-        <RayLines className="pointer-events-none absolute -right-1/4 top-1/2 -z-10 w-[110%] -translate-y-1/2 text-background/[0.06]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pt-12 pb-16 sm:px-6 sm:pt-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:pb-24">
-          <div>
-            <p className="retro text-[1.125rem] tracking-[0.08em] text-gold sm:text-[1.25rem]">ABOUT <span className="mx-1.5">/</span> BERLIN <span className="mx-1.5">/</span> SINCE THE GROUP CHAT</p>
-            <h1 className="v3-title mt-4 max-w-[13ch] text-[clamp(2.5rem,1.5rem+4.4vw,5rem)] text-background">
-              A more human way to find <span className="relative inline-block">home.<Swash /></span>
-            </h1>
-            <p className="mt-6 max-w-[38ch] text-[1.0625rem] leading-relaxed text-background/85">
-              SimbaCasa is a closed community board for rooms, flatshares and
-              sublets in Berlin. People offer homes, people say what they need,
-              and everyone who posts is verified.
-            </p>
-          </div>
-          <div className="relative mx-auto aspect-[1/0.8] w-full max-w-[560px]">
-            <SunRays className="pointer-events-none absolute -right-[6%] -top-[12%] w-[34%] text-gold" only={(i) => i >= 1 && i <= 5} />
-            <Print src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} tilt={-4} tape="top-left"
-                   className="absolute left-0 top-[6%] w-[62%]" aspect="aspect-[4/3]" />
-            <Print src={SAMPLES.portraitFridge.src} alt={SAMPLES.portraitFridge.alt} tilt={3.5}
-                   className="absolute right-0 bottom-[4%] z-[2] w-[48%]" aspect="aspect-[4/5]" />
-            <p className="absolute -bottom-3 left-0 text-[0.75rem] text-background/70">Sample photos, not members</p>
-          </div>
-        </div>
-      </section>
-
-      {/* How it started: pinned to the board. */}
-      <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 sm:pt-24">
-        <div className="v3-board relative rounded-md px-5 pt-12 pb-10 sm:px-10 lg:px-14">
-          <TapeLabel className="absolute -top-4 left-6 sm:left-10">How it started</TapeLabel>
-          <p className="display max-w-[30ch] text-[clamp(1.625rem,1.2rem+1.5vw,2.5rem)] font-[430] leading-snug text-ink">
-            It started the way most good things in Berlin start: someone needed
-            a room, and someone else knew someone.
+    <div className="mx-auto max-w-6xl px-5 lg:px-6">
+      <section className="pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-16 lg:pt-14">
+        <div>
+          <p className="v6-edition">About · Berlin · Since the group chat</p>
+          <h1 className="v6-display mt-4 max-w-[14ch] text-petrol">A more human way to find home.</h1>
+          <p className="mt-5 max-w-[40ch] text-[1.0625rem] leading-relaxed">
+            SimbaCasa is a closed community board for rooms, flatshares and
+            sublets in Berlin. People offer homes, people say what they need,
+            and everyone who posts is verified.
           </p>
-          <ol className="mt-10 grid gap-8 md:grid-cols-3">
-            {[
-              ["THEN", "A Telegram group. People posted rooms, people posted what they needed, and other people helped. It grew to about 17,000 of us: spare rooms, summer sublets, “my friend is leaving in March”."],
-              ["THE CATCH", "Group chats are wonderful and chaotic. Good offers scrolled away in an hour, nobody knew who was real, and prices crept up because someone, somewhere, would pay."],
-              ["NOW", "We kept the part that worked, people helping people, and added a little structure: approved members, checked IDs, a fair-price pledge, and a search that shows what nearly fits too."],
-            ].map(([k, t]) => (
-              <li key={k}>
-                <p className="retro text-[1.375rem] leading-none text-petrol">{k}</p>
-                <p className="mt-2 text-[1rem] leading-relaxed text-ink-muted">{t}</p>
-              </li>
-            ))}
-          </ol>
         </div>
+        <figure className="mt-8 lg:mt-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} className="aspect-[4/3] w-full object-cover" />
+          <figcaption className="mt-2 text-[0.6875rem] text-ink-muted">Sample photograph, not members.</figcaption>
+        </figure>
       </section>
 
-      {/* The name. */}
-      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
-        <div className="grid items-center gap-10 md:grid-cols-[auto_1fr]">
-          <div className="v3-petrol grid size-64 place-items-center rounded-md sm:size-80">
-            <LionMark size={140} className="text-gold" label="The SimbaCasa lion" />
-          </div>
+      <section className="pt-14 lg:pt-24">
+        <p className="v6-edition">How it started</p>
+        <p className="v6-h1 mt-3 max-w-[28ch]">
+          It started the way most good things in Berlin start: someone needed a
+          room, and someone else knew someone.
+        </p>
+        <ol className="mt-8 grid gap-6 md:grid-cols-3 md:gap-10">
+          {[
+            ["Then", "A Telegram group. People posted rooms, people posted what they needed, and other people helped. It grew to about 17,000 of us: spare rooms, summer sublets, “my friend is leaving in March”."],
+            ["The catch", "Group chats are wonderful and chaotic. Good offers scrolled away in an hour, nobody knew who was real, and prices crept up because someone, somewhere, would pay."],
+            ["Now", "We kept the part that worked, people helping people, and added a little structure: approved members, checked IDs, a fair-price pledge, and a search that shows what nearly fits too."],
+          ].map(([k, t]) => (
+            <li key={k} className="border-t border-[#E8E1D6] pt-4">
+              <p className="font-medium text-petrol">{k}</p>
+              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{t}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="pt-14 lg:pt-24">
+        <div className="flex items-start gap-6 lg:gap-10">
+          <LionSeal size={96} label="The SimbaCasa lion" className="shrink-0 lg:!size-36" />
           <div>
-            <h2 className="v3-title text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Simba means lion. Casa means home.</h2>
-            <p className="mt-4 max-w-md text-[1.0625rem] leading-relaxed text-ink-muted">
+            <h2 className="v6-h2">Simba means lion. Casa means home.</h2>
+            <p className="mt-2 max-w-md text-[0.9375rem] leading-relaxed text-ink-muted">
               Our lion looks after the home. Its mane is made of sun rays, so
-              it&apos;s protection and warmth in one shape. It isn&apos;t a mascot or a
-              cartoon: more like a neighbour who keeps an eye out.
+              it&apos;s protection and warmth in one shape. It isn&apos;t a mascot or
+              a cartoon: more like a neighbour who keeps an eye out.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Trust: plain and factual, so no stickers here. */}
-      <section id="trust" className="mx-auto max-w-6xl scroll-mt-6 px-4 pt-20 sm:px-6 sm:pt-28">
-        <div className="grid gap-10 border-t-2 border-ink pt-8 lg:grid-cols-[1fr_1.5fr]">
-          <div>
-            <h2 className="v3-title text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Everyone verifies.</h2>
-            <p className="mt-4 max-w-sm text-[1.0625rem] leading-relaxed text-ink-muted">
-              Knowing who we&apos;re sharing with makes all the difference. So we
-              ask the same of everyone, hosts and seekers alike.
-            </p>
-          </div>
-          <ol className="grid gap-8 sm:grid-cols-3 sm:gap-6">
-            {TRUST.map(([icon, h, p], i) => (
-              <li key={h}>
-                <div className="flex items-center gap-3 text-petrol">
-                  <Icon name={icon} className="size-8" />
-                  <span className="retro text-[1.375rem] leading-none">{String(i + 1).padStart(2, "0")}</span>
-                </div>
-                <p className="mt-3 text-[1.125rem] font-semibold">{h}</p>
-                <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{p}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <p className="mt-8 max-w-2xl text-sm text-ink-muted">
+      <section id="trust" className="scroll-mt-6 pt-14 lg:pt-24">
+        <p className="v6-edition">Trust</p>
+        <h2 className="v6-h1 mt-2">Everyone verifies.</h2>
+        <p className="mt-2 max-w-md text-[0.9375rem] leading-relaxed text-ink-muted">
+          Knowing who we&apos;re sharing with makes all the difference. So we ask
+          the same of everyone, hosts and seekers alike.
+        </p>
+        <ol className="mt-6 grid gap-6 md:grid-cols-3 md:gap-10">
+          {TRUST.map(([h, p], i) => (
+            <li key={h} className="border-t border-[#E8E1D6] pt-4">
+              <p className="font-medium"><span className="mr-2 text-petrol tabular-nums">{i + 1}</span>{h}</p>
+              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{p}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-6 max-w-2xl text-sm text-ink-muted">
           A verified identity tells you who someone is. It doesn&apos;t promise how
           they&apos;ll behave or make any arrangement safe on its own: meet, ask
           questions and agree things the way you would anywhere.
         </p>
       </section>
 
-      {/* Membership, in one strip. */}
-      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
-        <div className="relative overflow-hidden rounded-md bg-gold-tint px-6 py-12 sm:px-12">
-          <div className="absolute right-6 top-6 hidden sm:block"><Sticker kind="fair" size={120} tilt={-6} /></div>
-          <h2 className="v3-title max-w-[18ch] text-[clamp(1.875rem,1.3rem+2vw,2.75rem)]">A little from everyone, a better place for all.</h2>
-          <p className="mt-4 max-w-lg text-[1.0625rem] leading-relaxed text-ink-muted">
+      <section className="pt-14 lg:pt-24">
+        <div className="bg-gold-tint px-5 py-7 lg:px-10 lg:py-10">
+          <p className="v6-edition">Membership</p>
+          <h2 className="v6-h2 mt-2 max-w-[22ch]">A little from everyone, a better place for all.</h2>
+          <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-ink-muted">
             Browsing is free. The plan is one yearly, pay-what-you-want
             membership for everyone who publishes, from €10. Same membership,
             whatever you give.
           </p>
-          <Link href="/membership" className="v3-action v3-action-petrol mt-7 !min-h-12 !text-[1.0625rem]">About membership <Arrow className="v3-action-arrow !size-5" /></Link>
+          <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">About membership</Link>
         </div>
       </section>
 
-      {/* Beliefs: four notes pinned up. */}
-      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
-        <TapeLabel as="h2">What we believe</TapeLabel>
-        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {BELIEFS.map(([t, d, tilt]) => (
-            <li key={t} className="v3-board-card rounded-sm p-5" style={{ transform: `rotate(${tilt}deg)` }}>
-              <p className="display text-[1.375rem] font-[650] leading-tight">{t}</p>
-              <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">{d}</p>
+      <section className="pt-14 lg:pt-24">
+        <h2 className="v6-h2">What we believe.</h2>
+        <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {BELIEFS.map(([t, d]) => (
+            <li key={t} className="border-t border-[#E8E1D6] pt-4">
+              <p className="font-medium">{t}</p>
+              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{d}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      {/* Sign-off. */}
-      <section className="mx-auto max-w-5xl px-4 pt-24 pb-4 text-center sm:px-6 sm:pt-32">
-        <PixelLion size={54} className="mx-auto text-petrol" />
-        <p className="v3-title mt-6 text-[clamp(2rem,1.3rem+2.8vw,3.5rem)]">Find your people. <span className="italic">Find your place.</span></p>
-        <PaperNote className="mt-6 !text-[1.25rem]" tilt={-3}>Feeling home, wherever you go.</PaperNote>
-        <div className="mx-auto mt-10 grid max-w-xl gap-4 sm:grid-cols-2">
-          <Link href="/#find" className="v3-action v3-action-petrol">Find a home <Arrow className="v3-action-arrow" /></Link>
-          <Link href="/new" className="v3-action v3-action-outline">Share a home <Arrow className="v3-action-arrow" /></Link>
+      <section className="pt-16 lg:pt-28">
+        <p className="v6-display max-w-[16ch] text-petrol">Find your people.<br />Find your place.</p>
+        <div className="mt-6 grid max-w-sm gap-2">
+          <Link href="/search" className="btn btn-primary !min-h-12">Find a home</Link>
+          <Link href="/new" className="v6-link inline-flex min-h-11 items-center justify-center">Share a home</Link>
         </div>
       </section>
-    </>
+    </div>
   );
 }
