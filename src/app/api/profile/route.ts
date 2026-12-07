@@ -4,6 +4,7 @@ import { users } from "@/db/schema";
 import { profileSchema } from "@/lib/validation";
 import { requireUser, authErrorResponse } from "@/lib/session";
 import { photoUrl } from "@/lib/photos";
+import { deleteAccount } from "@/lib/account-deletion";
 
 export async function PUT(request: Request) {
   try {
@@ -33,15 +34,14 @@ export async function PUT(request: Request) {
 }
 
 /**
- * Delete the account and everything attached to it.
- * Listings, blocks, photos, reveals and reports cascade from the schema's
- * foreign keys, so this one statement really does remove it all.
+ * Delete the account and everything attached to it, including group posts
+ * and stored files outside the database. See src/lib/account-deletion.ts.
  */
 export async function DELETE() {
   try {
     const user = await requireUser();
-    await getDb().delete(users).where(eq(users.id, user.id));
-    return Response.json({ ok: true });
+    const report = await deleteAccount(user.id);
+    return Response.json({ ok: report.deleted });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json(
       { error: "Couldn't delete that." }, { status: 500 },

@@ -40,7 +40,7 @@ export default async function AdminPage() {
       })
       .from(reports)
       .innerJoin(listings, eq(reports.listingId, listings.id))
-      .innerJoin(users, eq(reports.reporterId, users.id))
+      .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
       .innerJoin(host, eq(listings.hostId, host.id))
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
       .orderBy(desc(reports.createdAt))
@@ -149,7 +149,7 @@ export default async function AdminPage() {
                   </p>
                   <p className="mt-1 text-sm text-ink-soft whitespace-pre-wrap">{report.reason}</p>
                   <p className="mt-1.5 text-xs text-ink-faint">
-                    from {reporter.telegramHandle ?? reporter.name ?? "a member"} · {date(new Date(report.createdAt))}
+                    from {reporter ? (reporter.telegramHandle ?? reporter.name ?? "a member") : "a deleted account"} · {date(new Date(report.createdAt))}
                     {listing.status === "hidden" && " · listing already hidden"}
                   </p>
                 </div>

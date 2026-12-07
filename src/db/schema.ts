@@ -305,7 +305,8 @@ export const contactReveals = pgTable("contact_reveals", {
 
 export const reports = pgTable("reports", {
   id: serial("id").primaryKey(),
-  reporterId: text("reporter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Null once the reporter deleted their account: the report itself is kept. */
+  reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
   listingId: integer("listing_id")
     .notNull()
     .references(() => listings.id, { onDelete: "cascade" }),
@@ -429,6 +430,18 @@ export const telegramPosts = pgTable("telegram_posts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("idx_telegram_posts_state").on(t.state)]);
+
+/** See drizzle/migrations/0014_account_deletion.sql and src/lib/account-deletion.ts. */
+export const deletionCleanup = pgTable("deletion_cleanup", {
+  id: serial("id").primaryKey(),
+  kind: text("kind", { enum: ["telegram_post", "r2_object"] }).notNull(),
+  ref: text("ref").notNull(),
+  bucket: text("bucket", { enum: ["photos", "id"] }),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+});
 
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;

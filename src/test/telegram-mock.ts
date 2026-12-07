@@ -12,8 +12,16 @@ export function fakeTelegram() {
   const messages = new Map<number, string>();
   let nextId = 1000;
   let script: Script = () => undefined;
+  const r2Deletes: string[] = [];
+  let r2Fails = false;
   const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
-    const href = String(url);
+    const href = String(url instanceof Request ? url.url : url);
+    if (href.includes(".r2.cloudflarestorage.com/")) {
+      // Fake R2 (S3 API): record deletes of stored files.
+      if (r2Fails) return new Response("AccessDenied", { status: 403 }); // 5xx would be retried by aws4fetch
+      r2Deletes.push(new URL(href).pathname.slice(1));
+      return new Response(null, { status: 204 });
+    }
     if (!href.startsWith("https://api.telegram.org/bot")) throw new Error(`unexpected fetch ${href}`);
     const method = href.split("/").pop()!;
     const params = JSON.parse(String(init?.body ?? "{}"));
@@ -42,7 +50,8 @@ export function fakeTelegram() {
   });
   vi.stubGlobal("fetch", fetchMock);
   return {
-    calls, messages,
+    calls, messages, r2Deletes,
+    failR2: (fail: boolean) => { r2Fails = fail; },
     sends: () => calls.filter((c) => c.method === "sendMessage"),
     script: (s: Script) => { script = s; },
     /** The bot's messages to the group (excludes DMs). */
