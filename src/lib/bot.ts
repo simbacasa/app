@@ -33,7 +33,7 @@ import {
 
 export { botCall, isBotConfigured };
 
-function siteUrl(path = ""): string {
+export function siteUrl(path = ""): string {
   return (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "") + path;
 }
 

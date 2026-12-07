@@ -25,16 +25,23 @@ hard-coded or set without his approval.
 - Once `CHARGING_STARTS` is set to a future date, the home, membership and First Pride pages say
   "Paid publishing starts on <date>. Until then, posting and editing stay free." (`chargingNotice()`
   in `src/lib/launch-copy.ts`). The notice disappears at 00:00 Berlin on that day.
-- Announce it in the Telegram group (and by bot DM to members with posts up, once that exists) when
-  the date is set. The notice period is an open decision.
+- Announce it in the Telegram group when the date is set (admins post it; the bot doesn't post in
+  the group). The notice period is an open decision.
+- The bot also tells members privately (`src/lib/member-notices.ts`, daily cron), once each:
+  - the announcement, as soon as a date more than 7 days away is set;
+  - a reminder in the last 7 days (11 Jan → 4 Jan);
+  - "your membership runs until …" 14 days before a membership ends, and "your membership ended"
+    within 7 days after (skipped if they already renewed, or if posting is still free then).
+  It goes to approved members with Telegram who haven't blocked the bot and won't already have a
+  membership on the first paid day. Moving the date sends both messages again for the new date.
+  Needs migration 0020 (`bot_notices`).
 
 ## Open decisions
 
-- **OPEN: existing active posts on the charging date.** Today they stay up until their dates pass
-  but can't be edited or put back up without a membership. Alternatives: a grace period, or pausing
-  them until the owner has a membership.
+- **Decided (7 Dec 2026): posts live by their dates.** A post stays up until its dates pass, then
+  expires. There is no fixed lifetime and no renewal. On the charging date, and when a membership
+  ends, existing posts stay up; editing or putting a post back up needs a membership.
 - **OPEN: the charging date itself, and how many days' notice the community gets.**
-- **OPEN: Telegram announcement / bot DM before charging** (not built).
 
 ## Setting it
 

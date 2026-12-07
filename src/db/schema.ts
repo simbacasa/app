@@ -471,6 +471,14 @@ export const publishingMemberships = pgTable("publishing_memberships", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("idx_memberships_user").on(t.userId, t.endsAt)]);
 
+/** Bot messages sent once per person (src/lib/member-notices.ts). */
+export const botNotices = pgTable("bot_notices", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  noticeKey: text("notice_key").notNull(),
+  outcome: text("outcome", { enum: ["sending", "sent", "blocked"] }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.noticeKey] })]);
+
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type AvailabilityBlock = typeof availabilityBlocks.$inferSelect;
