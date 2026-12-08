@@ -131,7 +131,7 @@ function FitsStamp({ flexibleNights }: { flexibleNights: number }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <FitMeter percent={100} />
       {flexibleNights > 0 && (
-        <span className="text-[0.8125rem] text-flexible"
+        <span className="text-[0.8125rem] text-ink-muted"
               title="The host marked these nights as not yet certain: worth asking about">
           {flexibleNights} {flexibleNights === 1 ? "night" : "nights"} not yet certain
         </span>

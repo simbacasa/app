@@ -142,7 +142,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
               {restNear.length > 0 && (
                 <section aria-labelledby="close" className="mt-12">
-                  <SectionHead id="close" kicker="Near matches" tone="near"
+                  <SectionHead id="close" kicker="Near matches"
                     title="Not quite, but close."
                     note="Each card explains why the home doesn't fit your dates as posted. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
                   <div className="mt-2">
@@ -186,12 +186,12 @@ function Shell({
   );
 }
 
-function SectionHead({ id, kicker, title, note, tone = "fits" }: {
-  id: string; kicker: string; title: string; note: string | null; tone?: "fits" | "near";
+function SectionHead({ id, kicker, title, note }: {
+  id: string; kicker: string; title: string; note: string | null;
 }) {
   return (
     <header>
-      <p className={`v6-edition ${tone === "near" ? "!text-flexible" : ""}`}>{kicker}</p>
+      <p className="v6-edition">{kicker}</p>
       <h2 id={id} className="v6-h2 mt-2">{title}</h2>
       {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
     </header>

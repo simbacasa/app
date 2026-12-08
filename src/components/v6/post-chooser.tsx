@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { StepBar } from "./post-steps";
@@ -32,8 +33,15 @@ export function PostChooser({ full = { offer: false, search: false } }: {
               <span className="block text-[1.0625rem] font-medium">{title}</span>
               <span className="mt-1 block text-sm leading-relaxed text-ink-muted">{hint}</span>
               {full[value] && (
-                <span className="mt-1 block text-sm text-flexible">
-                  {value === "offer" ? `You already have ${MAX_ACTIVE_LISTINGS} homes up, the most at once.` : `You already have ${MAX_ACTIVE_SEARCHES} searches up, the most at once.`}
+                <span className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
+                  <span className="retro text-[1.125rem] leading-none text-petrol">
+                    {value === "offer" ? `${MAX_ACTIVE_LISTINGS}/${MAX_ACTIVE_LISTINGS} HOMES UP` : `${MAX_ACTIVE_SEARCHES}/${MAX_ACTIVE_SEARCHES} SEARCHES UP`}
+                  </span>
+                  <span>
+                    {value === "offer" ? "Mark one as taken in " : "Close one in "}
+                    <Link href="/my-listings" className="v6-link">My Posts</Link>
+                    {value === "offer" ? " to share another." : " to post another."}
+                  </span>
                 </span>
               )}
             </span>
