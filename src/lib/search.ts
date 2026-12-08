@@ -91,6 +91,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
     ...raw,
     checkIn: Math.max(raw.checkIn, today),
     swapActiveSince: raw.swapOnly ? today : undefined,
+    membershipCheckedAt: new Date().toISOString(),
   };
   if (params.checkOut <= params.checkIn) {
     return { exact: [], nearMisses: [], checkIn: params.checkIn, checkOut: params.checkOut };

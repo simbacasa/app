@@ -209,7 +209,8 @@ export const listings = pgTable("listings", {
     enum: ["draft", "published", "paused", "taken", "hidden", "archived"],
   }).notNull().default("draft"),
   /** Set while status is "paused": availability not confirmed in time. */
-  pausedReason: text("paused_reason", { enum: ["confirmation"] }),
+  pausedReason: text("paused_reason", { enum: ["confirmation", "membership"] }),
+  requiresPublishingMembership: boolean("requires_publishing_membership").notNull().default(false),
 
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
@@ -414,6 +415,7 @@ export const stays = pgTable("stays", {
   guestId: text("guest_id").references(() => users.id, { onDelete: "set null" }),
   guestOutside: boolean("guest_outside").notNull().default(false),
   /** The move-out day, as a day number. Reviews open on it; the bot asks the day after. */
+  startsOn: integer("starts_on"),
   endsOn: integer("ends_on"),
   reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

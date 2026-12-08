@@ -19,9 +19,10 @@
  */
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, reviews, stays, users } from "@/db/schema";
+import { reviews, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
+import type { Executor } from "./post-limits";
 import { isOwnPublishedListing } from "./swap";
 import { getActiveMemberSearch, REQUEST_ROOM_LABEL } from "./requests";
 import { formatAllRates, formatRate } from "./pricing";
@@ -132,7 +133,9 @@ export async function onStayRecorded(stayId: number) {
     const [stay] = await getDb().select().from(stays).where(eq(stays.id, stayId)).limit(1);
     if (!stay?.guestId) return;
     const lines = [
-      `${escapeHtml(await nameOf(stay.hostId))} marked <b>${escapeHtml(stay.listingTitle)}</b> as taken, with you staying.`,
+      stay.startsOn !== null && stay.endsOn !== null
+        ? `${escapeHtml(await nameOf(stay.hostId))} marked ${escapeHtml(formatRange(stay.startsOn, stay.endsOn))} as taken at <b>${escapeHtml(stay.listingTitle)}</b>, with you staying.`
+        : `${escapeHtml(await nameOf(stay.hostId))} marked <b>${escapeHtml(stay.listingTitle)}</b> as taken, with you staying.`,
       ...(reviewsEnabled() ? ["After your stay, you'll be asked to write a short review of each other."] : []),
     ];
     if (await needsMembershipInvite(stay.guestId)) {
@@ -238,9 +241,9 @@ export async function handleUpdate(update: TelegramUpdate) {
 
 const ROOM = { whole_flat: "Whole flat", shared: "Room in a shared flat" } as const;
 
-async function listingPostText(listingId: number): Promise<string | null> {
-  const listing = await getListing(listingId);
-  if (!listing) return null;
+async function listingPostText(listingId: number, db: Executor): Promise<string | null> {
+  const listing = await getListing(listingId, db);
+  if (listing?.status !== "published") return null;
   const blocks = listing.blocks;
   const when = blocks.length > 0
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
@@ -265,10 +268,7 @@ async function listingPostText(listingId: number): Promise<string | null> {
  */
 export async function syncListingPost(listingId: number) {
   await quietly(`update the group post for listing ${listingId}`, async () => {
-    const [row] = await getDb().select({ status: listings.status })
-      .from(listings).where(eq(listings.id, listingId)).limit(1);
-    const text = row?.status === "published" ? await listingPostText(listingId) : null;
-    const outcome = await syncTelegramPost(offerKey(listingId), text);
+    const outcome = await syncTelegramPost(offerKey(listingId), (tx) => listingPostText(listingId, tx));
     if (outcome === "send_unknown" || outcome === "held_unknown" || outcome === "send_failed" || outcome === "edit_deferred") {
       console.warn(`Bot: group post for listing ${listingId}: ${outcome}`);
     }

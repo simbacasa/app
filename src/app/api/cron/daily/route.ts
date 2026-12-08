@@ -1,4 +1,5 @@
 import { expirePendingIdChecks } from "@/lib/id-check";
+import { pauseOffersWithExpiredMembership } from "@/lib/publishing-rights";
 import { expireStaleListings } from "@/lib/listings";
 import { syncListingPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
@@ -18,12 +19,13 @@ export async function GET(request: Request) {
   }
   const idChecks = await expirePendingIdChecks();
   const expired = await expireStaleListings();
-  for (const id of expired) await syncListingPost(id);
+  const paused = await pauseOffersWithExpiredMembership();
+  for (const id of [...expired, ...paused]) await syncListingPost(id);
   const telegram = await retryTelegramPosts();
   const deletionCleanup = await processDeletionCleanup();
   const reviewRequests = await sendReviewRequests();
   const notices = await sendMemberNotices();
   return Response.json({
-    expired: expired.length, idChecks, reviewRequests, notices, telegram, deletionCleanup,
+    expired: expired.length, paused: paused.length, idChecks, reviewRequests, notices, telegram, deletionCleanup,
   });
 }

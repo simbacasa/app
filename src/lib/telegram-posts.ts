@@ -17,7 +17,7 @@
  */
 import { createHash } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, withIndependentDb } from "@/db";
 import { housingRequests, listings, telegramPosts, users } from "@/db/schema";
 import {
   botCall, isBotConfigured, isMessageGone, isNotModified, TelegramError, TelegramUnreachableError,
@@ -118,7 +118,9 @@ export async function syncTelegramPost(
     // Claim the send in its own committed write, outside this transaction: if
     // the process dies after Telegram accepted the message, the row still says
     // "pending" and no later sync will post it a second time.
-    await save(getDb(), key, { state: "pending", chatId: target.chatId, messageId: null });
+    await withIndependentDb((db) => save(db, key, {
+      state: "pending", chatId: target.chatId, messageId: null,
+    }));
     try {
       const sent = await botCall<{ message_id: number }>("sendMessage", {
         chat_id: target.chatId, text, parse_mode: "HTML",

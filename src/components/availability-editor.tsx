@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { DateRangeCalendar } from "./date-range-calendar";
-import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { listingDateLimit } from "@/lib/listing-rules";
+import { fromDayNumber, todayInBerlin, toDayNumber } from "@/lib/dates";
 
-const MONTHS_AVAILABLE = 6;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The single selected range, inclusive at both ends. */
@@ -19,16 +19,10 @@ export function AvailabilityEditor({ days, onChange }: {
 }) {
   const [draft, setDraft] = useState({ start: "", end: "" });
 
-  const today = useMemo(() => {
-    const now = new Date();
-    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86_400_000;
-  }, []);
-
-  const currentDate = new Date(today * 86_400_000);
+  const now = useMemo(() => new Date(), []);
+  const today = todayInBerlin(now);
   const firstAllowed = fromDayNumber(today);
-  const lastAllowed = new Date(Date.UTC(
-    currentDate.getUTCFullYear(), currentDate.getUTCMonth() + MONTHS_AVAILABLE, 0,
-  )).toISOString().slice(0, 10);
+  const lastAllowed = listingDateLimit(now);
   const start = days.length ? fromDayNumber(Math.min(...days)) : draft.start;
   const end = days.length ? fromDayNumber(Math.max(...days)) : draft.end;
 

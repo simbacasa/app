@@ -5,7 +5,7 @@ import { getListingsByHost } from "@/lib/listings";
 import { formatAllRates } from "@/lib/pricing";
 import { MyListingActions } from "@/components/my-listing-actions";
 import { getRequestsBySeeker, effectiveStatus } from "@/lib/requests";
-import { formatRange, todayInBerlin, fromDayNumber } from "@/lib/dates";
+import { formatRange, todayInBerlin } from "@/lib/dates";
 import { guestCandidates, reviewsToWrite } from "@/lib/stays";
 import { Avatar } from "@/components/avatar";
 import { RequestStatusBadge } from "@/components/request-status-badge";
@@ -89,17 +89,24 @@ export default async function MyListingsPage() {
                   {l.status === "taken" && <span className="badge bg-paper text-ink-soft border border-line">Taken</span>}
                   {l.status === "hidden" && <span className="badge bg-flinta-soft text-flinta">Hidden by an admin</span>}
                   {l.status === "paused" && (
-                    <span className="badge bg-flexible-soft text-flexible">Paused: confirm it&apos;s still available</span>
+                    <span className="badge bg-flexible-soft text-flexible">{l.pausedReason === "membership" ? "Paused: membership expired" : "Paused: confirm it’s still available"}</span>
                   )}
                   {l.expired && l.status === "published" && (
                     <span className="badge bg-flexible-soft text-flexible">Dates have passed</span>
                   )}
                 </div>
               </div>
+              {(l.status === "published" || l.status === "paused") && !l.expired && (
+                <p className="mt-2 text-sm text-ink-muted">
+                  {l.blocks.filter((block) => block.endDay > today)
+                    .map((block) => formatRange(Math.max(block.startDay, today), block.endDay)).join(" · ")}
+                </p>
+              )}
               <div className="mt-4">
                 <MyListingActions id={l.id} status={l.status}
                                   candidates={candidates.get(l.id) ?? []}
-                                  lastDay={l.lastDay !== null ? fromDayNumber(l.lastDay) : null} />
+                                  blocks={l.blocks} expired={l.expired}
+                                  membershipPaused={l.status === "paused" && l.pausedReason === "membership"} />
               </div>
             </article>
           ))}

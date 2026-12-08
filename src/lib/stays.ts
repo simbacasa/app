@@ -13,6 +13,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { contactReveals, listings, reviews, stays, users } from "@/db/schema";
 import { todayInBerlin } from "./dates";
+import type { Executor } from "./post-limits";
 
 export const REVIEW_MIN = 20;
 export const REVIEW_MAX = 1000;
@@ -67,17 +68,18 @@ export type GuestChoice =
 /** Record who's staying when a place is marked taken. Returns the stay's id. */
 export async function recordStay(
   listingId: number, hostId: string, guest: GuestChoice, endsOn: number | null,
+  db: Executor = getDb(), startsOn: number | null = null,
 ): Promise<number> {
-  const [listing] = await getDb().select({ title: listings.title }).from(listings)
+  const [listing] = await db.select({ title: listings.title }).from(listings)
     .where(and(eq(listings.id, listingId), eq(listings.hostId, hostId))).limit(1);
   if (!listing) throw new Error("Not your listing");
-  const [row] = await getDb().insert(stays).values({
+  const [row] = await db.insert(stays).values({
     listingId,
     listingTitle: listing.title,
     hostId,
     guestId: guest.kind === "member" ? guest.id : null,
     guestOutside: guest.kind === "outside",
-    endsOn,
+    startsOn, endsOn,
   }).returning({ id: stays.id });
   return row.id;
 }

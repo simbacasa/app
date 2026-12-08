@@ -7,8 +7,8 @@ export const metadata = { title: "Membership · SimbaCasa", robots: { index: fal
 export const dynamic = "force-dynamic";
 
 /**
- * DESIGN PREVIEW. No payments exist in the app yet: there's no provider,
- * no membership table and no renewal logic. This page shows the intended
+ * DESIGN PREVIEW. The app has no payment provider or self-service renewal.
+ * This page shows the intended
  * experience and says so; the button does nothing. When payments are built,
  * pass a real `onContinue` to MembershipPicker and remove the preview note.
  */

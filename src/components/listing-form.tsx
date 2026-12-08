@@ -326,7 +326,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         </div>
       </Section>
 
-      <Section title="When it's free" hint="Use one date range per post.">
+      <Section title="When it's free" hint={existing ? "These are the dates still available." : "Choose one date range within a year of posting."}>
         {existing ? (
           <div className="text-sm text-ink-muted">
             <p>{existing.blocks.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(", ")}</p>

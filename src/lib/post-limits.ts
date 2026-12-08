@@ -12,11 +12,11 @@
  */
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, listings } from "@/db/schema";
+import { availabilityBlocks, housingRequests, listings } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
-import { checkPublishingRight, clearPause, publishingNow } from "./publishing-rights";
+import { checkPublishingRight, clearPause, publishingNow, chargingHasStarted, offerMembershipVisible } from "./publishing-rights";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -36,10 +36,13 @@ export const LIMITS: Record<PostKind, number> = {
   search: MAX_ACTIVE_SEARCHES,
 };
 
-/** Live offers: published. */
+/** Live offers: published, visible and with future availability. */
 export async function countActiveOffers(db: Executor, userId: string, exceptId?: number): Promise<number> {
   const [row] = await db.select({ n: count() }).from(listings).where(and(
-    eq(listings.hostId, userId), eq(listings.status, "published"),
+    eq(listings.hostId, userId), eq(listings.status, "published"), offerMembershipVisible(),
+    sql`EXISTS (SELECT 1 FROM ${availabilityBlocks}
+      WHERE ${availabilityBlocks.listingId} = ${listings.id}
+        AND ${availabilityBlocks.endDay} > ${todayInBerlin()})`,
     ...(exceptId ? [ne(listings.id, exceptId)] : []),
   ));
   return Number(row?.n ?? 0);
@@ -61,6 +64,14 @@ export function countActive(db: Executor, kind: PostKind, userId: string, except
   return kind === "offer" ? countActiveOffers(db, userId, exceptId) : countActiveSearches(db, userId, exceptId);
 }
 
+/** Serialise all availability and publishing writes from the same member. */
+export async function withPostOwnerLock<T>(userId: string, write: (tx: Tx) => Promise<T>): Promise<T> {
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`);
+    return write(tx);
+  });
+}
+
 /**
  * Make (or keep) one post live, within the limit and the publishing rules,
  * atomically.
@@ -80,18 +91,22 @@ export async function publishWithinLimit<T>(
   opts: { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean> },
   write: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  return getDb().transaction(async (tx) => {
-    // Serialise this member's publishing; other members aren't affected.
-    await tx.execute(sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`);
+  return withPostOwnerLock(userId, async (tx) => {
     const already = opts.isAlreadyActive ? await opts.isAlreadyActive(tx) : false;
     if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
       throw new PostLimitError(kind);
     }
-    await checkPublishingRight(tx, userId, publishingNow());
+    const now = publishingNow();
+    await checkPublishingRight(tx, userId, now);
     const result = await write(tx);
     const id = opts.postId ?? (typeof result === "number" ? result : null);
     if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
-    if (result !== false) await clearPause(tx, kind, id);
+    if (result !== false) {
+      await clearPause(tx, kind, id);
+      if (kind === "offer" && chargingHasStarted(now)) {
+        await tx.update(listings).set({ requiresPublishingMembership: true }).where(eq(listings.id, id));
+      }
+    }
     return result;
   });
 }

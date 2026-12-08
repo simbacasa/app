@@ -75,7 +75,14 @@ export default async function ListingPage({ params, searchParams }: {
         </p>
       )}
 
-      {justPosted && isOwner && (
+      {listing.status === "paused" && listing.pausedReason === "membership" && (
+        <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
+          This offer is paused because your publishing membership expired.{" "}
+          <Link href="/membership" className="v6-link">Membership</Link>
+        </p>
+      )}
+
+      {justPosted && isOwner && listing.status === "published" && (
         <Moment title="Your home is up." className="mb-6 max-w-md">
           It&apos;s on the board now. People searching your dates will find it
           and can say hello on Telegram.
@@ -205,7 +212,7 @@ export default async function ListingPage({ params, searchParams }: {
             {isOwner ? (
               <div className="flex items-center justify-between gap-4">
                 <p className="text-sm text-ink-soft">This is your listing.</p>
-                <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>
+                {listing.blocks.length > 0 && <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>}
               </div>
             ) : (
               <>

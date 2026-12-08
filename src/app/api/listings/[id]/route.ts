@@ -1,12 +1,13 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
-import { toDayNumber } from "@/lib/dates";
+import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
-import { listings } from "@/db/schema";
-import { publishingRightsResponse } from "@/lib/publishing-rights";
-import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
+import { availabilityBlocks, flexibleDays, listings } from "@/db/schema";
+import { offerMembershipVisible, publishingRightsResponse } from "@/lib/publishing-rights";
+import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
+import { pruneFlexibleDays, subtractStay } from "@/lib/blocks";
 import { listingSchema } from "@/lib/validation";
 import {
   saveListing, getListing, setListingStatus,
@@ -69,11 +70,6 @@ export async function PUT(
     const blocks = parsed.data.blocks
       .map(({ start, end }) => ({ startDay: toDayNumber(start), endDay: toDayNumber(end) }))
       .sort((a, b) => a.startDay - b.startDay);
-    if (blocks.length !== existing.blocks.length || blocks.some(({ startDay, endDay }, index) =>
-      startDay !== existing.blocks[index].startDay || endDay !== existing.blocks[index].endDay)) {
-      return Response.json({ error: "Create a new post to offer this home for other dates." }, { status: 400 });
-    }
-
     // Saving an archived or taken place puts it back up, so then it counts
     // against the limit like a new one. Editing one that's up doesn't.
     // (Early answer; the binding check is in the transaction below.)
@@ -90,8 +86,17 @@ export async function PUT(
       geo = result.result;
     }
 
-    await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
-      (tx) => saveListing(parsed.data, geo, user.id, id, tx));
+    const saved = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
+      async (tx) => {
+        const current = await tx.select().from(availabilityBlocks)
+          .where(eq(availabilityBlocks.listingId, id)).orderBy(availabilityBlocks.startDay);
+        if (blocks.length !== current.length || blocks.some(({ startDay, endDay }, index) =>
+          startDay !== current[index].startDay || endDay !== current[index].endDay)) return false;
+        return saveListing(parsed.data, geo, user.id, id, tx);
+      });
+    if (saved === false) {
+      return Response.json({ error: "The available dates have changed. Reload the page or create a new post for other dates." }, { status: 409 });
+    }
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {
@@ -111,8 +116,8 @@ export async function PATCH(
   try {
     const user = await requireContactableUser();
     const id = Number((await params).id);
-    const { status, guest, endsOn } = (await request.json()) as {
-      status?: string; guest?: GuestChoice; endsOn?: string | null;
+    const { status, guest, startsOn, endsOn } = (await request.json()) as {
+      status?: string; guest?: GuestChoice; startsOn?: string | null; endsOn?: string | null;
     };
 
     if (status !== "taken" && status !== "published" && status !== "archived") {
@@ -131,8 +136,6 @@ export async function PATCH(
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
-    // Marking taken says who's staying, so host and guest can review each other.
-    let stayId: number | null = null;
     if (status === "taken" && guest) {
       if (guest.kind === "member") {
         if (typeof guest.id !== "string" || !await canSelectGuest(user.id, guest.id)) {
@@ -141,20 +144,66 @@ export async function PATCH(
       } else if (guest.kind !== "outside" && guest.kind !== "unsaid") {
         return Response.json({ error: "Say who's staying." }, { status: 400 });
       }
-      let endDay: number | null = null;
-      if (endsOn) {
-        try { endDay = toDayNumber(endsOn); } catch {
-          return Response.json({ error: "That end date doesn't look right." }, { status: 400 });
-        }
-      }
-      stayId = await recordStay(id, user.id, guest, endDay);
     }
 
+    let startDay: number | null;
+    let endDay: number | null;
+    try {
+      startDay = startsOn == null ? null : toDayNumber(startsOn);
+      endDay = endsOn == null ? null : toDayNumber(endsOn);
+    } catch {
+      return Response.json({ error: "Check the move-in and move-out dates." }, { status: 400 });
+    }
+    if (status === "taken" && startDay !== null && (!guest || endDay === null || startDay >= endDay)) {
+      return Response.json({ error: "Choose a move-in and a later move-out date." }, { status: 400 });
+    }
+
+    let stayId: number | null = null;
     if (status === "published") {
-      await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
-        (tx) => setListingStatus(id, user.id, status, tx));
+      const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
+        async (tx) => {
+          const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
+            .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, todayInBerlin()))).limit(1);
+          if (!futureBlock) return false;
+          await setListingStatus(id, user.id, status, tx);
+          return true;
+        });
+      if (!republished) return Response.json({ error: "No available dates are left. Create a new post for other dates." }, { status: 409 });
     } else {
-      await setListingStatus(id, user.id, status);
+      const result = await withPostOwnerLock(user.id, async (tx) => {
+        const [current] = await tx.select({ status: listings.status }).from(listings)
+          .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update").limit(1);
+        if (!current || current.status === "hidden") return false;
+        if (status === "archived") {
+          await setListingStatus(id, user.id, status, tx);
+          return null;
+        }
+        if (current.status !== "published" && current.status !== "paused") return false;
+
+        if (startDay !== null && endDay !== null) {
+          const previous = await tx.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
+          const remaining = subtractStay(previous, { startDay, endDay });
+          if (!remaining) return false;
+          const flexible = await tx.select({ day: flexibleDays.day }).from(flexibleDays)
+            .where(eq(flexibleDays.listingId, id));
+          await tx.delete(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
+          if (remaining.length) await tx.insert(availabilityBlocks).values(remaining.map((block) => ({ ...block, listingId: id })));
+          await tx.delete(flexibleDays).where(eq(flexibleDays.listingId, id));
+          const keptDays = pruneFlexibleDays(flexible.map(({ day }) => day), remaining);
+          if (keptDays.length) await tx.insert(flexibleDays).values(keptDays.map((day) => ({ listingId: id, day })));
+          if (remaining.some((block) => block.endDay > todayInBerlin())) {
+            await tx.update(listings).set({ updatedAt: Date.now() }).where(eq(listings.id, id));
+          } else {
+            await setListingStatus(id, user.id, "taken", tx);
+          }
+        } else {
+          await setListingStatus(id, user.id, "taken", tx);
+        }
+
+        return guest ? recordStay(id, user.id, guest, endDay, tx, startDay) : null;
+      });
+      if (result === false) return Response.json({ error: "Those dates are no longer available. Reload to see the remaining dates." }, { status: 409 });
+      stayId = result;
     }
     after(async () => {
       await syncListingPost(id);
@@ -199,6 +248,6 @@ export async function DELETE(
 
 async function isPublished(tx: Tx, id: number): Promise<boolean> {
   const [row] = await tx.select({ status: listings.status }).from(listings)
-    .where(eq(listings.id, id)).limit(1);
+    .where(and(eq(listings.id, id), offerMembershipVisible())).limit(1);
   return row?.status === "published";
 }

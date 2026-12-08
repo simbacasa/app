@@ -55,3 +55,16 @@ export function lastAvailableDay(blocks: Block[]): number | null {
   if (blocks.length === 0) return null;
   return Math.max(...blocks.map((b) => b.endDay));
 }
+
+/** Remove one stay contained in an available block. Null means the dates aren't free. */
+export function subtractStay(blocks: Block[], stay: Block): Block[] | null {
+  if (stay.endDay <= stay.startDay) return null;
+  const containing = blocks.find((block) =>
+    block.startDay <= stay.startDay && block.endDay >= stay.endDay);
+  if (!containing) return null;
+  return mergeBlocks([
+    ...blocks.filter((block) => block !== containing),
+    { startDay: containing.startDay, endDay: stay.startDay },
+    { startDay: stay.endDay, endDay: containing.endDay },
+  ]);
+}

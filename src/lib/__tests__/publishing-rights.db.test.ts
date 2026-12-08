@@ -38,7 +38,7 @@ const LATER = "2027-03-01T09:00:00+01:00";
 
 const setClock = (iso: string) => vi.setSystemTime(new Date(iso));
 // Keep the post's dates fixed as the test clock moves through the charging date.
-const checkIn = "2027-01-10";
+const checkIn = "2027-04-01";
 const checkOut = "2027-11-01";
 const jsonReq = (method: string, body: unknown) =>
   new Request("http://localhost/api", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -136,13 +136,22 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       expect((await api.edit(kind, id, "edited")).status).toBe(200);
     });
 
-    it("keeps posts up when a membership ends, but refuses changes", async () => {
+    it("enforces renewal after a membership ends", async () => {
       setClock("2027-02-10T09:00:00+01:00");
       await giveMembership("2027-02-01T00:00:00Z", "2027-02-20T00:00:00Z");
       const id = await createdId(await api.create(kind));
       setClock(LATER);
-      expect(await status(kind, id)).toBe(liveStatus(kind));
+      const { pauseOffersWithExpiredMembership } = await import("@/lib/publishing-rights");
+      const { getListing } = await import("@/lib/listings");
+      if (kind === "offer") expect((await getListing(id))?.pausedReason).toBe("membership");
+      await pauseOffersWithExpiredMembership();
+      expect(await status(kind, id)).toBe(kind === "offer" ? "paused" : "open");
       await refused(await api.edit(kind, id, "edited"));
+      if (kind === "offer") {
+        await giveMembership("2027-03-01T00:00:00Z", "2028-03-01T00:00:00Z");
+        expect((await api.set(kind, id, "live")).status).toBe(200);
+        expect((await getListing(id))?.pausedReason).toBeNull();
+      }
     });
 
     it("never charges for taking a post down, but putting it back up needs a membership", async () => {
@@ -162,9 +171,42 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     });
   });
 
+  it("requires new offers to end within a year", async () => {
+    setClock(BEFORE);
+    const { POST } = await import("@/app/api/listings/route");
+    const make = (end: string) => POST(jsonReq("POST", { ...offerBody(), blocks: [{ start: checkIn, end }] }));
+    expect((await make("2028-01-06")).status).toBe(400);
+    expect((await make("2028-01-05")).status).toBe(200);
+  });
+
+  it("records a partial stay once and keeps both remaining ranges available", async () => {
+    setClock(BEFORE);
+    const id = await createdId(await api.create("offer"));
+    const { PATCH } = await import("@/app/api/listings/[id]/route");
+    const { getListing } = await import("@/lib/listings");
+    const { toDayNumber } = await import("@/lib/dates");
+    const book = (startsOn: string, endsOn: string) =>
+      PATCH(jsonReq("PATCH", { status: "taken", guest: { kind: "outside" }, startsOn, endsOn }), params(id));
+
+    const sameStay = await Promise.all([book("2027-05-01", "2027-05-10"), book("2027-05-01", "2027-05-10")]);
+    expect(sameStay.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect((await getListing(id))?.blocks).toEqual([
+      { startDay: toDayNumber(checkIn), endDay: toDayNumber("2027-05-01") },
+      { startDay: toDayNumber("2027-05-10"), endDay: toDayNumber(checkOut) },
+    ]);
+    expect(await status("offer", id)).toBe("published");
+    expect(await sql`SELECT starts_on, ends_on FROM stays WHERE listing_id = ${id}`).toEqual([
+      { starts_on: toDayNumber("2027-05-01"), ends_on: toDayNumber("2027-05-10") },
+    ]);
+    expect((await book(checkIn, "2027-05-01")).status).toBe(200);
+    expect((await book("2027-05-10", checkOut)).status).toBe(200);
+    expect(await status("offer", id)).toBe("taken");
+    expect((await api.set("offer", id, "live")).status).toBe(409);
+  });
+
   it("is free indefinitely while CHARGING_STARTS is unset", async () => {
     vi.stubEnv("CHARGING_STARTS", "");
-    setClock("2030-01-01T09:00:00+01:00");
+    setClock(LATER);
     const id = await createdId(await api.create("offer"));
     expect((await api.edit("offer", id, "edited")).status).toBe(200);
   });

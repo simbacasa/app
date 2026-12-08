@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Avatar } from "./avatar";
+import { formatRange, toDayNumber } from "@/lib/dates";
+import type { Block } from "@/lib/matching";
 
 interface Candidate { id: string; name: string | null; image: string | null; telegramHandle: string | null }
 
@@ -14,13 +16,14 @@ interface Candidate { id: string; name: string | null; image: string | null; tel
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, status, candidates = [], lastDay = null }: {
+export function MyListingActions({ id, status, candidates = [], blocks, expired, membershipPaused }: {
   id: number;
   status: string;
   /** Members who asked for this place's contact. */
   candidates?: Candidate[];
-  /** The place's last free day (YYYY-MM-DD), to suggest as the move-out day. */
-  lastDay?: string | null;
+  blocks: Block[];
+  expired: boolean;
+  membershipPaused: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -30,35 +33,43 @@ export function MyListingActions({ id, status, candidates = [], lastDay = null }
   async function setStatus(next: "taken" | "published", extra: Record<string, unknown> = {}) {
     setBusy(true);
     setError(null);
-    const response = await fetch(`/api/listings/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: next, ...extra }),
-    });
-    // Say why when it's refused, e.g. already 2 places up: silence looked broken.
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      setError(body.error ?? "Couldn't change that. Try again.");
-    } else {
-      setAsking(false);
+    try {
+      const response = await fetch(`/api/listings/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next, ...extra }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setError(body.error ?? "Couldn't change that. Try again.");
+      } else {
+        setAsking(false);
+      }
+      router.refresh();
+    } catch {
+      setError("Couldn't change that. Try again.");
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
-    setBusy(false);
   }
 
   return (
     <>
       <div className="btn-row">
-        <Link href={`/listing/${id}/edit`} className="btn btn-secondary">Edit</Link>
-        {status === "published" ? (
+        {blocks.length > 0 && <Link href={`/listing/${id}/edit`} className="btn btn-secondary">Edit</Link>}
+        {(expired || blocks.length === 0) && (
+          <Link href="/new" className="btn btn-secondary">Post new dates</Link>
+        )}
+        {membershipPaused && <Link href="/membership" className="btn btn-secondary">Membership</Link>}
+        {status === "published" && !expired ? (
           <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-gold">
-            Mark as taken
+            Mark dates as taken
           </button>
-        ) : status === "taken" ? (
+        ) : status === "taken" && !expired && blocks.length > 0 ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Available again
           </button>
-        ) : status === "paused" ? (
+        ) : status === "paused" && !expired && blocks.length > 0 ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Put it back up
           </button>
@@ -70,11 +81,11 @@ export function MyListingActions({ id, status, candidates = [], lastDay = null }
         <WhoIsStaying
           listingId={id}
           candidates={candidates}
-          lastDay={lastDay}
+          blocks={blocks}
           busy={busy}
           error={error}
           onCancel={() => { setAsking(false); setError(null); }}
-          onConfirm={(guest, endsOn) => setStatus("taken", { guest, endsOn })}
+          onConfirm={(guest, startsOn, endsOn) => setStatus("taken", { guest, startsOn, endsOn })}
         />
       )}
     </>
@@ -83,17 +94,28 @@ export function MyListingActions({ id, status, candidates = [], lastDay = null }
 
 type Choice = { kind: "member"; id: string } | { kind: "outside" };
 
-function WhoIsStaying({ listingId, candidates, lastDay, busy, error, onCancel, onConfirm }: {
+function WhoIsStaying({ listingId, candidates, blocks, busy, error, onCancel, onConfirm }: {
   listingId: number;
   candidates: Candidate[];
-  lastDay: string | null;
+  blocks: Block[];
   busy: boolean;
   error: string | null;
   onCancel: () => void;
-  onConfirm: (guest: Choice, endsOn: string | null) => void;
+  onConfirm: (guest: Choice, startsOn: string, endsOn: string) => void;
 }) {
   const [choice, setChoice] = useState<Choice | null>(null);
-  const [endsOn, setEndsOn] = useState(lastDay ?? "");
+  const [startsOn, setStartsOn] = useState("");
+  const [endsOn, setEndsOn] = useState("");
+  const startId = useId();
+  const validStay = (() => {
+    try {
+      const start = toDayNumber(startsOn);
+      const end = toDayNumber(endsOn);
+      return start < end && blocks.some((block) => block.startDay <= start && block.endDay >= end);
+    } catch {
+      return false;
+    }
+  })();
   const searchId = useId();
   const endsOnId = useId();
   const [query, setQuery] = useState("");
@@ -189,22 +211,35 @@ function WhoIsStaying({ listingId, candidates, lastDay, busy, error, onCancel, o
           })}
         </div>
 
-        {choice?.kind === "member" && (
-          <div className="mt-4">
-            <label className="label" htmlFor={endsOnId}>Move-out day</label>
-            <input suppressHydrationWarning id={endsOnId} type="date" max="9999-12-31" className="field" value={endsOn}
-                   onChange={(e) => setEndsOn(e.target.value)} />
-            <p className="mt-1 text-xs text-ink-faint">The day your guest moves out.</p>
+        <div className="mt-4">
+          <p className="text-sm text-ink-muted">Enter the dates this guest is staying. Any remaining dates stay available.</p>
+          <p className="mt-1 text-xs text-ink-muted">
+            Available: {blocks.map((block) => formatRange(block.startDay, block.endDay)).join(" · ")}
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label htmlFor={startId}>
+              <span className="label">Move-in day</span>
+              <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field"
+                     value={startsOn} onInput={(e) => setStartsOn(e.currentTarget.value)} />
+            </label>
+            <label htmlFor={endsOnId}>
+              <span className="label">Move-out day</span>
+              <input suppressHydrationWarning id={endsOnId} type="date" max="9999-12-31" className="field"
+                     value={endsOn} onInput={(e) => setEndsOn(e.currentTarget.value)} />
+            </label>
           </div>
-        )}
+          {startsOn && endsOn && !validStay && (
+            <RetroError title="Check your dates" className="mt-2">Choose a stay within one available date range.</RetroError>
+          )}
+        </div>
 
         {error && <RetroError className="mt-3">{error}</RetroError>}
 
         <div className="btn-row mt-5">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>
-          <button type="button" disabled={busy || choice === null} className="btn btn-gold"
-                  onClick={() => choice && onConfirm(choice, choice.kind === "member" && endsOn ? endsOn : null)}>
-            {busy ? "Saving…" : "Mark as taken"}
+          <button type="button" disabled={busy || choice === null || !validStay} className="btn btn-gold"
+                  onClick={() => choice && onConfirm(choice, startsOn, endsOn)}>
+            {busy ? "Saving…" : "Mark dates as taken"}
           </button>
         </div>
       </div>
