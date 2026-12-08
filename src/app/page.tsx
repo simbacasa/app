@@ -136,8 +136,9 @@ function Origin() {
       <h2 id="origin" className="v6-h2 text-petrol">A place of our own.</h2>
       <div className="mt-4 max-w-md lg:mt-0">
         <p className="text-[0.9375rem] leading-relaxed text-ink-muted">
-          Same people, same help, just easier to find again than a message
-          that scrolled away an hour ago.
+          SimbaCasa started as a Telegram group of about 17,000 people helping
+          each other find a room. Same people, same help, just easier to find
+          again than a message that scrolled away an hour ago.
         </p>
         <Link href="/about" className="v6-link mt-2 inline-flex min-h-11 items-center">Our story</Link>
       </div>

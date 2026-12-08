@@ -109,7 +109,7 @@ export default function AboutPage() {
 
       <section className="pt-14 lg:pt-24">
         <h2 className="v6-h2">What we believe.</h2>
-        <Link href="/#principles" className="v6-link mt-2 inline-flex min-h-11 items-center">Read our four principles</Link>
+        <Link href="/#principles" className="v6-link mt-2 inline-flex min-h-11 items-center">Read our house rules</Link>
       </section>
 
       <section className="pt-16 lg:pt-28">
