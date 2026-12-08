@@ -5,8 +5,8 @@ export default function TermsPage() {
     <div className="mx-auto max-w-prose px-4 py-12">
       <h1 className="text-2xl font-medium tracking-tight">Terms</h1>
       <p className="mt-4 text-ink-soft leading-relaxed">
-        Short version: this is a noticeboard, not an agency. We introduce
-        people and then get out of the way.
+        Short version: this is a noticeboard. We introduce people and then
+        get out of the way. We don&apos;t rent out, manage or broker homes.
       </p>
 
       <Section title="What this site does">
