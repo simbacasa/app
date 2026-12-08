@@ -1,7 +1,7 @@
 "use client";
 
 import { RetroError } from "@/components/v6/retro-error";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 /**
  * Pay-what-you-want annual membership: €10 minimum, €25 suggested, €50 extra support,
@@ -14,11 +14,17 @@ import { useId, useState } from "react";
  */
 const MIN = 10;
 const OPTIONS = [
-  { amount: 10, label: "Minimum contribution", note: "Absolutely fine. Same membership." },
-  { amount: 25, label: "Suggested contribution", note: "Helps keep SimbaCasa independent." },
-  { amount: 50, label: "Extra support", note: "For when you can give a little more." },
+  { amount: 10, tag: "minimum", line: "the minimum. Absolutely fine, same membership." },
+  { amount: 25, tag: "suggested", line: "the suggested amount. Helps keep SimbaCasa independent." },
+  { amount: 50, tag: "extra support", line: "extra support, for when you can give a little more." },
 ] as const;
 
+/**
+ * The amounts are price tags on a noticeboard, not pricing tiers: a notched
+ * end with a punched hole, the number in Fraunces, a one-word label. The
+ * chosen tag is filled petrol. One shared line below says what it means.
+ * Underneath it's a plain radio group, so arrows, Tab and screen readers work.
+ */
 export function MembershipPicker({ onContinue }: { onContinue?: (amount: number) => void }) {
   const id = useId();
   const [choice, setChoice] = useState<number | "custom">(25);
@@ -26,53 +32,48 @@ export function MembershipPicker({ onContinue }: { onContinue?: (amount: number)
   const customValue = Number(custom.replace(",", "."));
   const amount = choice === "custom" ? customValue : choice;
   const valid = Number.isFinite(amount) && amount >= MIN;
+  const chosen = OPTIONS.find((o) => o.amount === choice);
 
   return (
     <div>
       <fieldset>
         <legend className="sr-only">Choose your yearly contribution</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4">
           {OPTIONS.map((o) => (
-            <label key={o.amount}
-                   className={`relative flex cursor-pointer flex-col gap-1 rounded-md border bg-surface p-4 transition-colors ${
-                     choice === o.amount ? "border-petrol ring-1 ring-petrol" : "border-line-strong hover:border-ink-muted"}`}>
+            <PriceTag key={o.amount} on={choice === o.amount} label={o.tag}>
               <input type="radio" name={`${id}-amount`} className="sr-only" checked={choice === o.amount}
+                     aria-label={`€${o.amount}, ${o.tag}`}
                      onChange={() => setChoice(o.amount)} />
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="display text-[2rem] leading-none tabular-nums">€{o.amount}</span>
-                <Check on={choice === o.amount} />
-              </span>
-              <span className="text-sm font-medium">{o.label}</span>
-              <span className="text-xs text-ink-muted">{o.note}</span>
-            </label>
+              <span className="display text-[1.875rem] leading-none tabular-nums">€{o.amount}</span>
+            </PriceTag>
           ))}
-          <label className={`relative flex cursor-pointer flex-col gap-1 rounded-md border bg-surface p-4 transition-colors ${
-                   choice === "custom" ? "border-petrol ring-1 ring-petrol" : "border-line-strong hover:border-ink-muted"}`}>
+          <PriceTag on={choice === "custom"} label="your amount">
             <input type="radio" name={`${id}-amount`} className="sr-only" checked={choice === "custom"}
-                   onChange={() => setChoice("custom")} />
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="flex items-baseline gap-1">
-                <span className="display text-[2rem] leading-none">€</span>
-                <input inputMode="decimal" aria-label="Your own amount in euros" placeholder={`${MIN}+`}
-                       value={custom} onFocus={() => setChoice("custom")}
-                       onChange={(e) => { setCustom(e.target.value); setChoice("custom"); }}
-                       className="display w-[4ch] min-w-0 bg-transparent text-[2rem] leading-none outline-none placeholder:text-ink-muted/70 tabular-nums" />
-              </span>
-              <Check on={choice === "custom"} />
+                   aria-label="Your own amount" onChange={() => setChoice("custom")} />
+            <span className="flex items-baseline">
+              <span className="display text-[1.875rem] leading-none">€</span>
+              <input inputMode="decimal" aria-label="Your own amount in euros" placeholder={`${MIN}+`}
+                     value={custom} onFocus={() => setChoice("custom")}
+                     onChange={(e) => { setCustom(e.target.value); setChoice("custom"); }}
+                     className={`display h-[1.875rem] w-[3.5ch] min-w-0 bg-transparent p-0 text-[1.875rem] leading-none outline-none tabular-nums ${
+                       choice === "custom" ? "placeholder:text-background/70" : "placeholder:text-ink-muted"}`} />
             </span>
-            <span className="text-sm font-medium">Your own amount</span>
-            <span className="text-xs text-ink-muted">Anything from €{MIN}.</span>
-          </label>
+          </PriceTag>
         </div>
       </fieldset>
 
       {choice === "custom" && custom !== "" && !valid ? (
-        <RetroError title="Check the amount" className="mt-3">The minimum is €{MIN} a year.</RetroError>
+        <RetroError title="Check the amount" className="mt-4">The minimum is €{MIN} a year.</RetroError>
       ) : (
-        <p className="mt-3 min-h-5 text-sm text-ink-muted">Same membership whatever you choose. Nobody else sees the amount.</p>
+        <p className="mt-4 min-h-12 text-[0.9375rem] leading-relaxed text-ink" aria-live="polite">
+          {chosen ? <><span className="font-medium">€{chosen.amount}</span>, {chosen.line}</>
+            : valid ? <><span className="font-medium">€{amount}</span>, your own amount. Thank you.</>
+            : <>Anything from €{MIN} a year.</>}
+          <span className="block text-sm text-ink-muted">Same membership whatever you choose. Nobody else sees the amount.</span>
+        </p>
       )}
 
-      <button type="button" className="btn btn-primary mt-3 w-full sm:w-auto" disabled={!valid || !onContinue}
+      <button type="button" className="btn btn-primary mt-4 w-full sm:w-auto" disabled={!valid || !onContinue}
               onClick={() => valid && onContinue?.(amount)}>
         {valid ? `Contribute €${amount} for a year` : "Contribute"}
       </button>
@@ -80,14 +81,19 @@ export function MembershipPicker({ onContinue }: { onContinue?: (amount: number)
   );
 }
 
-function Check({ on }: { on: boolean }) {
+/**
+ * A price tag pointing left, with a punched hole. The clipped shape can't
+ * carry an outline, so the focus ring sits on the label around it.
+ */
+function PriceTag({ on, label, children }: { on: boolean; label: string; children: ReactNode }) {
   return (
-    <span aria-hidden className={`grid size-5 place-items-center rounded-full border ${on ? "border-petrol bg-petrol text-white" : "border-line-strong"}`}>
-      {on && (
-        <svg viewBox="0 0 12 12" width={10} height={10}>
-          <path d="M2.5 6.2l2.3 2.2 4.7-4.8" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
-    </span>
+    <label className="block cursor-pointer rounded-[3px] outline-offset-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-petrol has-[:focus-visible]:outline">
+      <span className={`relative flex min-h-[4.75rem] flex-col justify-center gap-1.5 py-3 pl-9 pr-3 transition-colors [clip-path:polygon(18px_0,100%_0,100%_100%,18px_100%,0_50%)] ${
+              on ? "bg-petrol text-background" : "bg-petrol-tint text-ink hover:bg-[#d9e7e5]"}`}>
+        <span aria-hidden className="absolute left-[14px] top-1/2 size-[7px] -translate-y-1/2 rounded-full bg-background" />
+        {children}
+        <span className={`text-[0.8125rem] leading-none ${on ? "text-background/85" : "text-ink-muted"}`}>{label}</span>
+      </span>
+    </label>
   );
 }

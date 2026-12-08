@@ -31,7 +31,7 @@ export default function MembershipPage() {
           <dl className="mt-10 space-y-6 text-[0.9375rem]">
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">When it&apos;s needed</dt>
-              <dd className="mt-1 text-ink-muted">When you publish: a home to share or a search. Browsing, saying hello and being found are free.</dd>
+              <dd className="mt-1 text-ink-muted">When you publish: a home to share or a home search. Searching for a place, saying hello and being found are free.</dd>
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">What it includes</dt>

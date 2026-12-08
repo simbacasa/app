@@ -101,8 +101,9 @@ export default function AboutPage() {
           <p className="v6-edition">Membership</p>
           <h2 className="v6-h2 mt-2 max-w-[22ch]">A little from everyone, a better place for all.</h2>
           <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-ink-muted">
-            Browsing is free. The plan is one yearly, pay-what-you-want
-            membership for everyone who publishes, from €10. Same membership,
+            Searching for a place is free. The plan is one yearly,
+            pay-what-you-want membership for everyone who publishes a home or
+            a home search, from €10. Same membership,
             whatever you give.
           </p>
           <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">About membership</Link>
