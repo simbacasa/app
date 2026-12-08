@@ -1,3 +1,4 @@
+import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import { SAMPLES } from "@/components/v3/kit";
 import { LionSeal } from "@/components/v6/lion-seal";
@@ -17,7 +18,8 @@ const TRUST: [string, string][] = [
 /** V6 About: the origin, the lion, how trust works, with a link to the principles, in a light editorial layout. */
 export default function AboutPage() {
   return (
-    <div className="mx-auto max-w-6xl px-5 lg:px-6">
+    <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-6">
+      <div className="mb-2"><HistoryBack fallback="/" /></div>
       <section className="pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-16 lg:pt-14">
         <div>
           <p className="v6-edition">About · Berlin · Since the group chat</p>

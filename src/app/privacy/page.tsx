@@ -1,8 +1,10 @@
+import { HistoryBack } from "@/components/v6/history-back";
 export const metadata = { title: "Privacy · SimbaCasa" };
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-prose px-4 py-12 prose-sm">
+    <div className="mx-auto max-w-prose px-4 pt-4 pb-12 prose-sm">
+      <div className="mb-2"><HistoryBack fallback="/" /></div>
       <h1 className="text-2xl font-medium tracking-tight">Privacy</h1>
       <p className="mt-4 text-ink-soft leading-relaxed">
         This is a small, free noticeboard run for our community. We keep as

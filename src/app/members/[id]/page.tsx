@@ -1,3 +1,4 @@
+import { HistoryBack } from "@/components/v6/history-back";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
@@ -40,7 +41,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     .limit(20);
 
   return (
-    <div className="mx-auto max-w-2xl px-5 pt-6 pb-8 sm:pt-12">
+    <div className="mx-auto max-w-2xl px-5 pt-4 pb-8 sm:pt-8">
+      <div className="mb-2"><HistoryBack fallback="/" /></div>
       {/* One profile for everyone: host today, seeker tomorrow, same page. */}
       <header>
         <AvatarZoom name={person.name} image={person.image} size={76} />

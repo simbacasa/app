@@ -1,3 +1,4 @@
+import { HistoryBack } from "@/components/v6/history-back";
 import { MembershipPicker } from "@/components/membership-picker";
 import { LAUNCH_OFFER_SMALL_PRINT, freePeriodText } from "@/lib/launch-copy";
 
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
  */
 export default function MembershipPage() {
   return (
-    <div className="mx-auto max-w-5xl px-5 pt-6 pb-10 sm:pt-12">
+    <div className="mx-auto max-w-5xl px-5 pt-4 pb-10 sm:pt-8">
+      <div className="mb-2"><HistoryBack fallback="/" /></div>
       <p role="note" className="mb-8 bg-petrol-tint px-4 py-3 text-sm text-ink">
         <b className="font-semibold text-ink">Design preview.</b> Membership payments aren&apos;t live yet,
         so nothing here charges you. Publishing works as it does today.

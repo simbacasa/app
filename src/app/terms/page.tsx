@@ -1,8 +1,10 @@
+import { HistoryBack } from "@/components/v6/history-back";
 export const metadata = { title: "Terms · SimbaCasa" };
 
 export default function TermsPage() {
   return (
-    <div className="mx-auto max-w-prose px-4 py-12">
+    <div className="mx-auto max-w-prose px-4 pt-4 pb-12">
+      <div className="mb-2"><HistoryBack fallback="/" /></div>
       <h1 className="text-2xl font-medium tracking-tight">Terms</h1>
       <p className="mt-4 text-ink-soft leading-relaxed">
         Short version: this is a noticeboard. We introduce people and then
