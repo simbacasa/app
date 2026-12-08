@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SunRays, RayLines } from "@/components/brand/sun-rays";
 import { PrideTicket } from "@/components/v3/pride";
-import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT, chargingNotice } from "@/lib/launch-copy";
+import { LAUNCH_OFFER_SMALL_PRINT, freePeriodText } from "@/lib/launch-copy";
 import { Print, SAMPLES, PaperNote } from "@/components/v3/kit";
 
 export const metadata = {
@@ -97,7 +97,7 @@ export default function FirstPridePage() {
           <p className="v3-title relative mx-auto max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">Have a home to share, or need one?</p>
           <Link href="/post" className="btn btn-primary relative mx-auto mt-8 !flex !min-h-12 max-w-xs">Post a home or a search</Link>
           <p className="relative mx-auto mt-4 max-w-md text-xs text-ink-muted">
-            {chargingNotice() ?? LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT}
+            {freePeriodText()} {LAUNCH_OFFER_SMALL_PRINT}
           </p>
         </div>
       </section>

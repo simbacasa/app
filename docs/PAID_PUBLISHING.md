@@ -20,6 +20,13 @@ model (a 42-day campaign, with posts free for good).
 
 ## Telling the community first
 
+Boris, 8 Dec 2026: we say publicly that **posting is free for the first 6 weeks after launch**;
+after that, publishing a home or a home search needs a membership. While `CHARGING_STARTS` is
+unset, the membership, First Pride and About pages say exactly that (`LAUNCH_OFFER` /
+`freePeriodText()` in `src/lib/launch-copy.ts`). Once a date is set they name the date instead, and
+from that day they say a membership is needed. The date itself still needs Boris's approval and is
+not set or hard-coded.
+
 Boris, 7 Dec 2026: the charging date is announced to the community before it starts, and is never
 hard-coded or set without his approval.
 

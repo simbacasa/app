@@ -33,7 +33,7 @@ describe("charging start", () => {
   });
 });
 
-import { chargingNotice } from "../launch-copy";
+import { chargingNotice, freePeriodText } from "../launch-copy";
 import { toDayNumber } from "../dates";
 
 describe("advance notice of paid publishing", () => {
@@ -47,5 +47,20 @@ describe("advance notice of paid publishing", () => {
   });
   it("disappears from 00:00 Berlin on the charging day", () => {
     expect(chargingNotice(new Date("2027-02-28T23:00:00Z"), start)).toBeNull();
+  });
+});
+
+describe("free-period sentence", () => {
+  const start = toDayNumber("2027-03-01");
+  it("promises six free weeks while no date is set", () => {
+    expect(freePeriodText(new Date("2027-02-01T12:00:00Z"), null)).toBe(
+      "Posting a home or a home search is free for the first 6 weeks after launch.");
+  });
+  it("names the date while it is ahead", () => {
+    expect(freePeriodText(new Date("2027-02-28T22:59:00Z"), start)).toContain("1 Mar 2027");
+  });
+  it("stops promising free posting once charging runs", () => {
+    expect(freePeriodText(new Date("2027-02-28T23:00:00Z"), start)).toBe(
+      "Posting a home or a home search needs a membership.");
   });
 });

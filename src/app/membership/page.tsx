@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MembershipPicker } from "@/components/membership-picker";
-import { LAUNCH_OFFER, LAUNCH_OFFER_SMALL_PRINT, chargingNotice } from "@/lib/launch-copy";
+import { LAUNCH_OFFER_SMALL_PRINT, freePeriodText } from "@/lib/launch-copy";
 
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 // The free-period copy names the charging date while it is ahead, so it must not be frozen at build time.
@@ -42,8 +42,8 @@ export default function MembershipPage() {
               <dd className="mt-1 text-ink-muted">Planned: once a year. We&apos;ll remind you on Telegram before it runs out and you choose the amount again each time. Posts you published during your year stay up through their dates either way.</dd>
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
-              <dt className="font-semibold">Free while we get started</dt>
-              <dd className="mt-1 text-ink-muted">{chargingNotice() ?? LAUNCH_OFFER} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
+              <dt className="font-semibold">Free for the first 6 weeks</dt>
+              <dd className="mt-1 text-ink-muted">{freePeriodText()} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
             </div>
           </dl>
         </div>
