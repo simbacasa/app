@@ -1,3 +1,4 @@
+import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -72,6 +73,7 @@ export default async function ListingPage({ params, searchParams }: {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pt-0 pb-6 sm:pt-6 lg:px-6 lg:pt-10">
+      <NavTab tab={isOwner && !searchUrl ? "my-posts" : "explore"} />
       <div className="mb-2">
         <BackLink href={searchUrl ?? (isOwner ? "/my-listings" : "/search")}>
           {searchUrl ? "Back to results" : isOwner ? "Back to My Posts" : "Back to Find a home"}

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useNavTabOverride } from "./nav-tab";
 
 /**
  * Signed-in phones: Explore, Post, My Posts, Profile (spec D12), always within
@@ -22,12 +23,14 @@ const ITEMS: { href: string; label: string; icon: string; match: (p: string) => 
 
 export function BottomNav() {
   const path = usePathname() ?? "/";
+  // A page can claim its tab (own listing or search: My Posts; someone else's search: Explore).
+  const override = useNavTabOverride();
   return (
     <nav aria-label="Quick" className="v6-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background lg:hidden"
          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <ul className="mx-auto grid h-15 max-w-[480px] grid-cols-4 px-2">
         {ITEMS.map((it) => {
-          const on = it.match(path);
+          const on = override ? it.icon === override : it.match(path);
           return (
             <li key={it.href}>
               <Link href={it.href} aria-current={on ? "page" : undefined}

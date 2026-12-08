@@ -1,3 +1,4 @@
+import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -53,6 +54,7 @@ export default async function RequestPage({ params, searchParams }: {
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-8">
+      <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
         <BackLink href={isOwner ? "/my-listings" : "/requests"}>
           {isOwner ? "Back to My Posts" : "Back to People looking"}
