@@ -37,3 +37,24 @@ export function AdminActions({
     </div>
   );
 }
+
+/** "Something wasn't right" after a stay: mark it as looked into. */
+export function FeedbackHandledButton({ feedbackId }: { feedbackId: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button disabled={busy} className="btn btn-secondary"
+            onClick={async () => {
+              setBusy(true);
+              await fetch("/api/admin", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "feedback-handled", feedbackId }),
+              });
+              router.refresh();
+              setBusy(false);
+            }}>
+      Mark as handled
+    </button>
+  );
+}

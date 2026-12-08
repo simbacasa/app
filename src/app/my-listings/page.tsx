@@ -7,6 +7,8 @@ import { MyListingActions } from "@/components/my-listing-actions";
 import { getRequestsBySeeker, effectiveStatus } from "@/lib/requests";
 import { formatRange, todayInBerlin } from "@/lib/dates";
 import { guestCandidates, reviewsToWrite } from "@/lib/stays";
+import { feedbackToGive } from "@/lib/stay-feedback";
+import { StayFeedbackForm } from "@/components/stay-feedback-form";
 import { Avatar } from "@/components/avatar";
 import { RequestStatusBadge } from "@/components/request-status-badge";
 import { RequestActions } from "@/components/request-actions";
@@ -23,12 +25,13 @@ const ROOM_LABEL = {
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Posts · SimbaCasa" };
 
-export default async function MyListingsPage() {
+export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ feedback?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/my-listings");
 
-  const [listings, requests, toReview] = await Promise.all([
+  const [listings, requests, toReview, feedback, { feedback: feedbackSent }] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
+    feedbackToGive(user.id), searchParams,
   ]);
   const today = todayInBerlin();
   // Who to offer when marking a place taken: the members who asked about it.
@@ -39,6 +42,31 @@ export default async function MyListingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      {feedbackSent === "sent" && (
+        <p className="mb-8 text-[0.9375rem] text-ink" role="status">Thank you. The SimbaCasa team will read it.</p>
+      )}
+
+      {/* Private check-in after a stay: only the team sees the answers (docs/STAY_FEEDBACK.md). */}
+      {feedback.length > 0 && (
+        <section aria-label="After your stays" className="mb-12 space-y-3">
+          {feedback.map((s) => {
+            const name = s.other.name ?? (s.asHost ? "your guest" : "your host");
+            return (
+              <article key={s.id} className="card p-4 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <Avatar name={s.other.name} image={s.other.image} size={40} />
+                  <div className="min-w-0">
+                    <h2 className="display text-[1.375rem] leading-tight text-ink">How did the stay with {name} go?</h2>
+                    <p className="text-sm text-ink-muted truncate">{s.asHost ? "Your guest at" : "Your stay at"} {s.listingTitle}</p>
+                  </div>
+                </div>
+                <div className="mt-4"><StayFeedbackForm stayId={s.id} onSavedHref="/my-listings?feedback=sent" /></div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
       {toReview.length > 0 && (
         <section className="mb-12">
           <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Reviews to write</h2>

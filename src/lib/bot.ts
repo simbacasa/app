@@ -19,7 +19,7 @@
  */
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { reviews, stays, users } from "@/db/schema";
+import { reviews, stayFeedback, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
@@ -185,6 +185,23 @@ export async function onReviewWritten(reviewId: number) {
     if (await needsMembershipInvite(review.subjectId)) {
       await dm(review.subjectId, `Become a member to keep using SimbaCasa: ${siteUrl("/membership")}`);
     }
+  });
+}
+
+/**
+ * Someone answered "Something wasn't right" after a stay: tell the admins,
+ * privately. The note itself stays on the site (/admin), not in Telegram.
+ */
+export async function onStayFeedbackFlagged(feedbackId: number) {
+  await quietly("tell the admins about stay feedback", async () => {
+    const [row] = await getDb()
+      .select({ authorId: stayFeedback.authorId, role: stayFeedback.role, title: stays.listingTitle })
+      .from(stayFeedback).innerJoin(stays, eq(stays.id, stayFeedback.stayId))
+      .where(eq(stayFeedback.id, feedbackId)).limit(1);
+    if (!row) return;
+    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look: ${siteUrl(`/admin#feedback-${feedbackId}`)}`;
+    const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
+    for (const a of admins) await dm(a.id, text);
   });
 }
 

@@ -6,7 +6,9 @@ import { currentUser } from "@/lib/session";
 import { getDb } from "@/db";
 import { reports, listings, users } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
-import { AdminActions } from "@/components/admin-actions";
+import { AdminActions, FeedbackHandledButton } from "@/components/admin-actions";
+import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
+import { formatDay, formatRange } from "@/lib/dates";
 import { JoinReviewActions, IdReviewActions } from "@/components/join-review-actions";
 import { pendingIdChecks } from "@/lib/id-check";
 import { AvatarZoom } from "@/components/avatar-zoom";
@@ -26,7 +28,7 @@ export default async function AdminPage() {
   if (!user) redirect("/sign-in?next=/admin");
   if (!user.isAdmin || user.isBanned) redirect("/");
 
-  const [requests, idChecks, members, rows] = await Promise.all([
+  const [requests, idChecks, members, rows, feedback] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
     allMembers(),
@@ -45,7 +47,9 @@ export default async function AdminPage() {
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
       .orderBy(desc(reports.createdAt))
       .limit(100),
+    feedbackForAdmin(),
   ]);
+  const openFlags = feedback.filter((f) => f.flagOpen).length;
 
   const open = rows.filter((r) => r.report.status === "open");
   const closed = rows.filter((r) => r.report.status !== "open");
@@ -175,6 +179,47 @@ export default async function AdminPage() {
             ))}
           </div>
         </details>
+      )}
+
+      {/* Private feedback after stays: only admins ever see this (docs/STAY_FEEDBACK.md). */}
+      <h2 id="stay-feedback" className="mt-12 scroll-mt-6 text-xl font-medium tracking-tight">After stays</h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        Private check-ins from hosts and guests. Never shown to the other person.
+        {openFlags > 0 && <span className="font-medium text-delete"> {openFlags} open {openFlags === 1 ? "flag" : "flags"}.</span>}
+      </p>
+      {feedback.length === 0 ? (
+        <p className="card p-8 mt-6 text-center text-ink-soft">No answers yet.</p>
+      ) : (
+        <div className="mt-6 space-y-3">
+          {feedback.map((f) => (
+            <article key={f.id} id={`feedback-${f.id}`}
+                     className={`card scroll-mt-6 p-4 ${f.flagOpen ? "border-l-4 border-l-delete" : ""}`}>
+              <p className={`font-medium ${f.mood === "not_right" ? "text-delete" : "text-ink"}`}>
+                {MOOD_LABEL[f.mood]}
+                {f.flagOpen && <span className="text-sm font-normal"> · open</span>}
+              </p>
+              <p className="mt-1 text-sm">
+                <Link href={`/members/${f.author.id}`} className="font-medium hover:underline">{f.author.name ?? "A member"}</Link>
+                <span className="text-ink-soft"> ({f.role}) about </span>
+                {f.other
+                  ? <Link href={`/members/${f.other.id}`} className="font-medium hover:underline">{f.other.name ?? "a member"}</Link>
+                  : <span className="text-ink-soft">a deleted account</span>}
+              </p>
+              {f.note && <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{f.note}</p>}
+              <p className="mt-1.5 text-xs text-ink-faint">
+                {f.listingId !== null
+                  ? <Link href={`/listing/${f.listingId}`} className="underline underline-offset-2">{f.listingTitle}</Link>
+                  : f.listingTitle}
+                {f.startsOn !== null && f.endsOn !== null ? ` · ${formatRange(f.startsOn, f.endsOn)}`
+                  : f.endsOn !== null ? ` · until ${formatDay(f.endsOn)}` : ""}
+                {" · stay #"}{f.stayId}{" · answered "}{date(f.createdAt)}
+                {f.updatedAt.getTime() - f.createdAt.getTime() > 60_000 && `, changed ${date(f.updatedAt)}`}
+                {f.handledAt && ` · handled ${date(f.handledAt)}${f.handledByName ? ` by ${f.handledByName}` : ""}`}
+              </p>
+              {f.flagOpen && <div className="mt-4"><FeedbackHandledButton feedbackId={f.id} /></div>}
+            </article>
+          ))}
+        </div>
       )}
 
       <h2 className="mt-12 text-xl font-medium tracking-tight">Members</h2>

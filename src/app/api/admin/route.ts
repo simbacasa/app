@@ -5,13 +5,15 @@ import { reports, listings, users } from "@/db/schema";
 import { requireAdmin, authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { reviewIdCheck } from "@/lib/id-check";
+import { markFeedbackHandled } from "@/lib/stay-feedback";
 import { onMemberApproved, onMemberRejected, onIdChecked, syncListingPost } from "@/lib/bot";
 
 export async function POST(request: Request) {
   try {
     const admin = await requireAdmin();
-    const { action, reportId, listingId, hostId, userId } = (await request.json()) as {
+    const { action, reportId, listingId, hostId, userId, feedbackId } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
+      feedbackId?: number;
     };
 
     const db = getDb();
@@ -63,6 +65,13 @@ export async function POST(request: Request) {
           return Response.json({ error: "That ID check was already handled." }, { status: 409 });
         }
         after(() => onIdChecked(userId, action === "verify-id" ? "verified" : "rejected"));
+        break;
+
+      // "Something wasn't right" after a stay: an admin has looked into it.
+      case "feedback-handled":
+        if (!Number.isInteger(feedbackId) || !(await markFeedbackHandled(feedbackId!, admin.id))) {
+          return Response.json({ error: "That was already handled." }, { status: 409 });
+        }
         break;
 
       default:

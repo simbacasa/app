@@ -1,0 +1,137 @@
+/**
+ * Private stay feedback (src/lib/stay-feedback.ts) against the real database,
+ * with a fake Telegram and fixed clocks: when it's asked, one answer per
+ * person, privacy, flags for the team, the bot reminder and account deletion.
+ */
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
+import { fakeTelegram } from "@/test/telegram-mock";
+import { todayInBerlin } from "@/lib/dates";
+
+const at = (iso: string) => new Date(iso);
+const END_MOMENT = at("2027-03-01T12:00:00+01:00");
+const END = todayInBerlin(END_MOMENT);
+const dayAfter = (n: number) => new Date(END_MOMENT.getTime() + n * 86_400_000);
+
+describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () => {
+  const sql = hasTestDatabase ? testSql() : null!;
+  let tg: ReturnType<typeof fakeTelegram>;
+  const lib = () => import("@/lib/stay-feedback");
+  const dmsTo = (telegramId: number) => tg.sends().filter((c) => c.params.chat_id === telegramId);
+
+  async function stay(guestId: string | null = "itest_guest", endsOn: number | null = END) {
+    const [row] = await sql<{ id: number }[]>`INSERT INTO stays (listing_title, host_id, guest_id, starts_on, ends_on)
+      VALUES ('Sunny room', 'itest_host', ${guestId}, ${endsOn === null ? null : endsOn - 14}, ${endsOn}) RETURNING id`;
+    return row.id;
+  }
+
+  beforeAll(() => cleanup(sql));
+  afterAll(async () => { await cleanup(sql); await sql.end(); });
+  beforeEach(async () => {
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:fake");
+    vi.stubEnv("CHARGING_STARTS", "");
+    tg = fakeTelegram();
+    await cleanup(sql);
+    await createUser(sql, "itest_host", { telegramId: 880001 });
+    await createUser(sql, "itest_guest", { telegramId: 880002 });
+    await createUser(sql, "itest_admin", { telegramId: 880009, isAdmin: true });
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it("asks host and guest from the move-out day, and stops asking after 30 days", async () => {
+    const { feedbackToGive } = await lib();
+    const id = await stay();
+    await stay(null); // nobody from SimbaCasa stayed: nothing to ask
+    expect(await feedbackToGive("itest_host", dayAfter(-1))).toHaveLength(0);
+    const host = await feedbackToGive("itest_host", END_MOMENT);
+    const guest = await feedbackToGive("itest_guest", END_MOMENT);
+    expect(host.map((s) => [s.id, s.asHost, s.other.id])).toEqual([[id, true, "itest_guest"]]);
+    expect(guest.map((s) => [s.id, s.asHost, s.other.id])).toEqual([[id, false, "itest_host"]]);
+    expect(await feedbackToGive("itest_host", dayAfter(29))).toHaveLength(1);
+    expect(await feedbackToGive("itest_host", dayAfter(30))).toHaveLength(0);
+    expect(await feedbackToGive("itest_admin", END_MOMENT)).toHaveLength(0);
+  });
+
+  it("takes one answer per person, editable for 7 days, never shown to the other side", async () => {
+    const { saveFeedback, feedbackStay, feedbackToGive } = await lib();
+    const id = await stay();
+    expect(await saveFeedback(id, "itest_admin", "great", null, END_MOMENT)).toEqual({ ok: false, reason: "not_found" });
+    expect(await saveFeedback(id, "itest_host", "great", null, dayAfter(-1))).toEqual({ ok: false, reason: "closed" });
+
+    expect(await saveFeedback(id, "itest_host", "great", "Lovely guest", END_MOMENT)).toMatchObject({ ok: true });
+    expect(await saveFeedback(id, "itest_host", "fine", "Left the window open", dayAfter(6))).toMatchObject({ ok: true });
+    const rows = await sql`SELECT role, mood, note FROM stay_feedback WHERE stay_id = ${id}`;
+    expect(rows).toEqual([{ role: "host", mood: "fine", note: "Left the window open" }]);
+    expect(await saveFeedback(id, "itest_host", "great", null, dayAfter(8))).toEqual({ ok: false, reason: "closed" });
+
+    // The host's answer is gone from their prompts; the guest still gets asked and sees nothing of it.
+    expect(await feedbackToGive("itest_host", dayAfter(1))).toHaveLength(0);
+    const forGuest = await feedbackStay(id, "itest_guest", dayAfter(1));
+    expect(forGuest?.mine).toBeNull();
+    expect(JSON.stringify(forGuest)).not.toMatch(/window|fine/);
+
+    // The database holds the line too.
+    await expect(sql`INSERT INTO stay_feedback (stay_id, author_id, role, mood)
+      VALUES (${id}, 'itest_host', 'host', 'great')`).rejects.toThrow();
+  });
+
+  it("flags 'something wasn't right' for the team, tells admins privately, and can be handled", async () => {
+    const { saveFeedback, openFeedbackFlagCount, markFeedbackHandled, feedbackForAdmin } = await lib();
+    const { onStayFeedbackFlagged } = await import("@/lib/bot");
+    const id = await stay();
+    const saved = await saveFeedback(id, "itest_guest", "not_right", "The heating was off the whole week", END_MOMENT);
+    expect(saved).toMatchObject({ ok: true, flagOpened: true });
+    if (!saved.ok) throw new Error("not saved");
+    await onStayFeedbackFlagged(saved.id);
+
+    expect(dmsTo(880009)).toHaveLength(1);
+    const text = String(dmsTo(880009)[0].params.text);
+    expect(text).toMatch(/said something wasn't right after a stay at <b>Sunny room<\/b>/);
+    expect(text).not.toMatch(/heating/); // the note stays on the site
+    expect(dmsTo(880001)).toHaveLength(0); // never the host
+
+    expect(await openFeedbackFlagCount()).toBe(1);
+    // Editing only the note keeps the flag as it is, and doesn't re-alert.
+    expect(await saveFeedback(id, "itest_guest", "not_right", "Heating off", dayAfter(1))).toMatchObject({ flagOpened: false });
+    expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(true);
+    expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(false);
+    expect(await openFeedbackFlagCount()).toBe(0);
+    const [row] = await feedbackForAdmin();
+    expect(row).toMatchObject({
+      stayId: id, role: "guest", mood: "not_right", note: "Heating off", flagOpen: false,
+      handledByName: "Test itest_admin", author: { id: "itest_guest" }, other: { id: "itest_host" },
+    });
+    // Still "not right" after handling: an edit doesn't reopen it.
+    await saveFeedback(id, "itest_guest", "not_right", "Heating off, sorted now", dayAfter(3));
+    expect(await openFeedbackFlagCount()).toBe(0);
+  });
+
+  it("reminds each side once, the day after, even without a charging date", async () => {
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    const { saveFeedback } = await lib();
+    const id = await stay();
+    const old = await stay("itest_guest", END - 10); // ended too long ago for a reminder
+    await saveFeedback(id, "itest_host", "great", null, END_MOMENT);
+
+    await sendMemberNotices(END_MOMENT); // move-out day: not yet
+    expect(tg.sends()).toHaveLength(0);
+    await sendMemberNotices(dayAfter(1));
+    expect(dmsTo(880001)).toHaveLength(0); // the host already answered
+    expect(dmsTo(880002)).toHaveLength(1);
+    expect(String(dmsTo(880002)[0].params.text)).toMatch(new RegExp(`/stays/${id}/feedback`));
+    expect(String(dmsTo(880002)[0].params.text)).not.toMatch(new RegExp(`/stays/${old}/`));
+    await sendMemberNotices(dayAfter(2));
+    expect(tg.sends()).toHaveLength(1);
+  });
+
+  it("removes a member's feedback with their account", async () => {
+    const { saveFeedback } = await lib();
+    const id = await stay();
+    await saveFeedback(id, "itest_host", "great", null, END_MOMENT);
+    await saveFeedback(id, "itest_guest", "fine", "ok", END_MOMENT);
+    await sql`DELETE FROM users WHERE id = 'itest_guest'`;
+    expect(await sql`SELECT author_id FROM stay_feedback WHERE stay_id = ${id}`).toEqual([{ author_id: "itest_host" }]);
+    await sql`DELETE FROM users WHERE id = 'itest_host'`;
+    expect(await sql`SELECT 1 FROM stay_feedback WHERE stay_id = ${id}`).toHaveLength(0);
+  });
+});

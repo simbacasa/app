@@ -434,6 +434,30 @@ export const reviews = pgTable("reviews", {
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
+/**
+ * Private feedback after a stay (docs/STAY_FEEDBACK.md). Host and guest each
+ * answer once; only admins ever read it. "not_right" opens a flag for the team.
+ */
+export const stayFeedback = pgTable("stay_feedback", {
+  id: serial("id").primaryKey(),
+  stayId: integer("stay_id").notNull().references(() => stays.id, { onDelete: "cascade" }),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role", { enum: ["host", "guest"] }).notNull(),
+  mood: text("mood", { enum: ["great", "fine", "not_right"] }).notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  flagOpen: boolean("flag_open").notNull().default(false),
+  handledBy: text("handled_by").references(() => users.id, { onDelete: "set null" }),
+  handledAt: timestamp("handled_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId),
+  index("idx_stay_feedback_created").on(t.createdAt),
+  check("stay_feedback_role", sql`${t.role} IN ('host', 'guest')`),
+  check("stay_feedback_mood", sql`${t.mood} IN ('great', 'fine', 'not_right')`),
+  check("stay_feedback_note_len", sql`${t.note} IS NULL OR char_length(${t.note}) <= 1000`),
+]);
+
 /* ------------------------------------------------ telegram distribution */
 
 /** See drizzle/migrations/0013_telegram_posts.sql and src/lib/telegram-posts.ts. */

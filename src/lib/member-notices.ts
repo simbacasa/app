@@ -13,6 +13,11 @@
  *  - "ending soon", once, in the last two weeks;
  *  - "ended", once, within a week after it ended.
  *
+ * After a stay with a member guest (src/lib/stay-feedback.ts), to host and
+ * guest who haven't answered yet, whether or not charging is set:
+ *  - one private "how did the stay go?" reminder, the day after it ended
+ *    (or within the week after, if a run was missed).
+ *
  * Every message goes out at most once per person: a row in bot_notices is
  * claimed before sending. People who blocked the bot are skipped and marked,
  * and a send Telegram didn't answer is retried the next day (a repeat DM is
@@ -25,7 +30,8 @@ import { getDb } from "@/db";
 import { botNotices, publishingMemberships, users } from "@/db/schema";
 import { formatDay, fromDayNumber, todayInBerlin } from "./dates";
 import { chargingHasStarted, chargingStartDay } from "./publishing-rights";
-import { siteUrl } from "./bot";
+import { escapeHtml, siteUrl } from "./bot";
+import { feedbackRemindersDue, type FeedbackReminder } from "./stay-feedback";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
 /** The reminder goes out this many days before charging starts (11 Jan → 4 Jan). */
@@ -88,6 +94,16 @@ export function membershipEndedText(endsAt: Date): string {
     "Your posts stay up through their dates. To post something new or change a post, renew.",
     "",
     `Renew: ${siteUrl("/membership")}`,
+  ].join("\n");
+}
+
+export function stayFeedbackReminderText(r: Pick<FeedbackReminder, "stayId" | "listingTitle" | "otherName">): string {
+  const who = r.otherName ? ` with ${escapeHtml(r.otherName)}` : "";
+  return [
+    `How did the stay${who} at <b>${escapeHtml(r.listingTitle)}</b> go?`,
+    "Tell us in a tap. Only the SimbaCasa team reads it, never the other person.",
+    "",
+    siteUrl(`/stays/${r.stayId}/feedback`),
   ].join("\n");
 }
 
@@ -211,16 +227,39 @@ async function membershipMessages(now: Date, startDay: number, limit: number): P
   return out.filter((o) => !done.has(`${o.userId} ${o.key}`));
 }
 
+/** "How did the stay go?", once per person and stay. */
+async function stayFeedbackMessages(now: Date, limit: number): Promise<Outgoing[]> {
+  const due = await feedbackRemindersDue(todayInBerlin(now));
+  if (due.length === 0) return [];
+  const keyOf = (r: FeedbackReminder) => `stay-feedback:${r.stayId}`;
+  const db = getDb();
+  const people = await db.select({ id: users.id, telegramId: users.telegramId }).from(users)
+    .where(and(reachable(), sql`${users.id} IN (${sql.join(due.map((r) => sql`${r.userId}`), sql`, `)})`));
+  const telegramOf = new Map(people.map((p) => [p.id, p.telegramId!]));
+  const sent = await db.select({ userId: botNotices.userId, key: botNotices.noticeKey }).from(botNotices)
+    .where(sql`(${botNotices.userId}, ${botNotices.noticeKey}) IN (${sql.join(
+      due.map((r) => sql`(${r.userId}, ${keyOf(r)})`), sql`, `)})`);
+  const done = new Set(sent.map((s) => `${s.userId} ${s.key}`));
+  return due
+    .filter((r) => telegramOf.has(r.userId) && !done.has(`${r.userId} ${keyOf(r)}`))
+    .slice(0, limit)
+    .map((r) => ({ userId: r.userId, telegramId: telegramOf.get(r.userId)!, key: keyOf(r), text: stayFeedbackReminderText(r) }));
+}
+
 export interface NoticeRun { sent: number; blocked: number; retry: number }
 
-/** Daily (cron): send whatever paid-publishing messages are due. */
+/** Daily (cron): send whatever paid-publishing and stay-feedback messages are due. */
 export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeRun> {
   const run: NoticeRun = { sent: 0, blocked: 0, retry: 0 };
-  const startDay = chargingStartDay();
-  if (!isBotConfigured() || startDay === null) return run;
+  if (!isBotConfigured()) return run;
 
-  const due = await chargingMessages(now, startDay, MAX_SENDS_PER_RUN);
-  due.push(...await membershipMessages(now, startDay, MAX_SENDS_PER_RUN));
+  // Stay feedback doesn't depend on paid publishing: it goes out either way.
+  const due = await stayFeedbackMessages(now, MAX_SENDS_PER_RUN);
+  const startDay = chargingStartDay();
+  if (startDay !== null) {
+    due.push(...await chargingMessages(now, startDay, MAX_SENDS_PER_RUN));
+    due.push(...await membershipMessages(now, startDay, MAX_SENDS_PER_RUN));
+  }
   for (const message of due.slice(0, MAX_SENDS_PER_RUN)) {
     const result = await sendOnce(message);
     if (result !== "skipped") run[result]++;
