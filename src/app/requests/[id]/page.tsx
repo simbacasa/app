@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
@@ -52,7 +53,11 @@ export default async function RequestPage({ params, searchParams }: {
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-8">
-      {!isOwner && <Link href="/requests" className="v6-link mb-4 inline-block">People looking</Link>}
+      <div className="mb-2">
+        <BackLink href={isOwner ? "/my-listings" : "/requests"}>
+          {isOwner ? "Back to My posts" : "Back to People looking"}
+        </BackLink>
+      </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
           Approved members can see it. The homes that fit are below. We&apos;ll keep matching as new ones are posted.

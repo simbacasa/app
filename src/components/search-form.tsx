@@ -15,7 +15,9 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
  * people know when they need a place. Flexibility is the host's to offer, and
  * near-miss results below the exact ones are where it surfaces.
  */
-export function SearchForm({ compact = false, canFilterSwaps = false }: { compact?: boolean; canFilterSwaps?: boolean }) {
+export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }: {
+  compact?: boolean; canFilterSwaps?: boolean; onSearch?: () => void;
+}) {
   const router = useRouter();
   const params = useSearchParams();
 
@@ -62,6 +64,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false }: { compac
     if (pets) q.set("pets", "1");
     if (canFilterSwaps && swapOnly) q.set("swap", "1");
     router.push(`/search?${q}`);
+    onSearch?.();
   }
 
   return (

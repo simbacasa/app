@@ -16,6 +16,7 @@ interface Props {
   host?: ResultHost | null;
   /** LOCAL DRAFT: the host is open to swapping this place. */
   swap?: boolean;
+  searchUrl?: string;
   /** LOCAL DRAFT: why it fits both ways, for the top section. */
   bothWays?: string | null;
 }
@@ -27,12 +28,12 @@ interface Props {
  *
  * Phone: photo on top. From `sm`: a large print beside the text.
  */
-export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null }: Props) {
+export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl }: Props) {
   const nights = checkOut - checkIn;
 
   return (
     <article className="group">
-      <Link href={`/listing/${listing.id}`}
+      <Link href={{ pathname: `/listing/${listing.id}`, query: searchUrl ? { fromSearch: searchUrl } : undefined }}
             className="block py-5 sm:flex sm:gap-6">
         <Cover listing={listing} />
 
@@ -65,13 +66,13 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
  * A listing that doesn't fit as posted, with exactly what doesn't fit. It
  * never says "available": the host would have to agree to something first.
  */
-export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null }:
+export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl }:
   Props & { listing: ResultListing & { near: NearMiss } }) {
   const nights = checkOut - checkIn;
 
   return (
     <article className="group">
-      <Link href={`/listing/${listing.id}`}
+      <Link href={{ pathname: `/listing/${listing.id}`, query: searchUrl ? { fromSearch: searchUrl } : undefined }}
             className="block py-5 sm:flex sm:gap-6">
         <Cover listing={listing} muted />
 

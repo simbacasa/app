@@ -103,14 +103,14 @@ export function MobileMapToggle({
       </button>
 
       {selected && (
-        <SelectedCard listing={selected} onClose={() => setSelected(null)} />
+        <SelectedCard listing={selected} searchUrl={`/search?${params}`} onClose={() => setSelected(null)} />
       )}
     </div>
   );
 }
 
 /** The card that slides up from the bottom when a pin is tapped. */
-function SelectedCard({ listing, onClose }: { listing: ResultListing; onClose: () => void }) {
+function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing; searchUrl: string; onClose: () => void }) {
   return (
     <div className="fixed inset-x-3 bottom-20 z-20">
       <div className="card shadow-xl overflow-hidden relative">
@@ -122,7 +122,7 @@ function SelectedCard({ listing, onClose }: { listing: ResultListing; onClose: (
         >
           ×
         </button>
-        <Link href={`/listing/${listing.id}`} className="flex gap-3 p-3">
+        <Link href={{ pathname: `/listing/${listing.id}`, query: { fromSearch: searchUrl } }} className="flex gap-3 p-3">
           <div className="size-20 shrink-0 rounded-lg bg-paper border border-line overflow-hidden">
             {listing.coverPhotoKey ? (
               // eslint-disable-next-line @next/next/no-img-element

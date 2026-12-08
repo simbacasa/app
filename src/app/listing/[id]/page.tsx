@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
@@ -23,7 +24,9 @@ export default async function ListingPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const id = Number((await params).id);
-  const justPosted = (await searchParams).posted === "1";
+  const { posted, fromSearch } = await searchParams;
+  const justPosted = posted === "1";
+  const searchUrl = typeof fromSearch === "string" && fromSearch.startsWith("/search?") ? fromSearch : null;
   if (!Number.isInteger(id)) notFound();
 
   const listing = await getListing(id);
@@ -69,6 +72,11 @@ export default async function ListingPage({ params, searchParams }: {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pt-0 pb-6 sm:pt-6 lg:px-6 lg:pt-10">
+      <div className="mb-2">
+        <BackLink href={searchUrl ?? (isOwner ? "/my-listings" : "/search")}>
+          {searchUrl ? "Back to results" : isOwner ? "Back to My posts" : "Back to Find a home"}
+        </BackLink>
+      </div>
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.

@@ -58,6 +58,7 @@ export function SearchResultsMap({
       pins={pins}
       className="size-full"
       area={parseBbox(params.get("bbox"))}
+      onPinClick={(id) => router.push(`/listing/${id}?${new URLSearchParams({ fromSearch: `/search?${params}` })}`)}
       onSearchArea={(b) => {
         const next = new URLSearchParams(params);
         next.set("bbox", `${b.south},${b.west},${b.north},${b.east}`);

@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RetroError } from "./retro-error";
@@ -9,6 +10,7 @@ type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 export function FormValidationFeedback() {
   const pathname = usePathname();
   const [message, setMessage] = useState("");
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const dismiss = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -21,6 +23,7 @@ export function FormValidationFeedback() {
       firstInvalid?.removeAttribute("data-validation-error");
       firstInvalid = undefined;
       setMessage("");
+      setDialog(null);
     }
 
     function show(event: Event) {
@@ -35,6 +38,7 @@ export function FormValidationFeedback() {
         pending = undefined;
         if (!field.isConnected) return clear();
         field.setAttribute("data-validation-error", "");
+        setDialog(field.closest<HTMLDialogElement>("dialog[open]"));
         setMessage(field.validationMessage);
         field.focus();
       }, 0);
@@ -59,10 +63,10 @@ export function FormValidationFeedback() {
   }, [pathname]);
 
   if (!message) return null;
-  return (
+  const alert = (
     <RetroError
       title="Check this field"
-      className="fixed inset-x-4 bottom-24 z-[100] mx-auto max-w-md sm:bottom-5"
+      className={dialog ? "absolute inset-x-2 bottom-2 z-10" : "fixed inset-x-4 bottom-24 z-[100] mx-auto max-w-md sm:bottom-5"}
       action={
         <button type="button" className="grid size-7 place-items-center border border-current text-xl leading-none"
           aria-label="Dismiss validation message" onClick={() => dismiss.current()}>
@@ -73,4 +77,5 @@ export function FormValidationFeedback() {
       {message}
     </RetroError>
   );
+  return dialog ? createPortal(alert, dialog) : alert;
 }

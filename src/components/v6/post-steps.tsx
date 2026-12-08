@@ -1,27 +1,19 @@
 "use client";
 
-import Link from "next/link";
+import { BackChevron, BackLink, backLinkClass } from "./back-link";
 
 /**
  * The three-stage posting flow: 1 choose offer or search, 2 details,
  * 3 preview. Back always keeps what was typed (stage 3 → 2 is the same form).
  */
 export function StepBar({ step, back }: { step: 1 | 2 | 3; back: string | (() => void) }) {
-  const cls = "inline-flex min-h-11 items-center gap-1.5 font-medium text-petrol";
   return (
     <div className="mb-6 flex items-center justify-between">
       {typeof back === "string"
-        ? <Link href={back} className={cls}><Chevron />Back</Link>
-        : <button type="button" onClick={back} className={cls}><Chevron />Back</button>}
+        ? <BackLink href={back} />
+        : <button type="button" onClick={back} className={backLinkClass}><BackChevron />Back</button>}
       <span className="text-sm text-ink-muted" aria-label={`Step ${step} of 3`}>{step} of 3</span>
     </div>
-  );
-}
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden fill="none" stroke="currentColor"
-         strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 2.5L4 6l3.5 3.5" /></svg>
   );
 }
 

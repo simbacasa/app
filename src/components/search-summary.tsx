@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RetroDialog } from "./v6/retro-dialog";
 import { SearchForm } from "./search-form";
 import { fromDayNumber } from "@/lib/dates";
 
@@ -36,7 +37,7 @@ export function SearchSummary({
 
   return (
     <>
-      {/* Mobile: a summary pill that opens the form in a sheet. */}
+      {/* Mobile: a summary pill that opens the form in a dialog. */}
       <div className="lg:hidden">
         <button
           type="button"
@@ -57,24 +58,9 @@ export function SearchSummary({
         </button>
 
         {open && (
-          <div className="fixed inset-0 z-50 bg-ink/45 flex items-end sm:items-center sm:justify-center"
-               onClick={() => setOpen(false)}>
-            <div
-              className="sheet w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl px-4 pt-3 pb-4 max-h-[90vh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="sheet-handle sm:hidden" aria-hidden />
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-medium">Change search</h2>
-                <button onClick={() => setOpen(false)}
-                        className="size-8 grid place-items-center rounded-full hover:bg-line/40"
-                        aria-label="Close">
-                  ×
-                </button>
-              </div>
-              <SearchForm compact canFilterSwaps={canFilterSwaps} />
-            </div>
-          </div>
+          <RetroDialog title="Change search" onClose={() => setOpen(false)} bodyClassName="">
+            <SearchForm canFilterSwaps={canFilterSwaps} onSearch={() => setOpen(false)} />
+          </RetroDialog>
         )}
       </div>
 

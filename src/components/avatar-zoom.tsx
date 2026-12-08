@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Avatar } from "./avatar";
-import { WindowTitleBar } from "./v6/window-title-bar";
+import { RetroDialog } from "./v6/retro-dialog";
 
 /**
  * A profile photo that opens full size when clicked. Without a photo it's
@@ -13,15 +13,7 @@ export function AvatarZoom({
 }: {
   name: string | null; image: string | null; size?: number;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const d = dialog.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
 
   if (!image) return <Avatar name={name} image={null} size={size} />;
 
@@ -32,24 +24,12 @@ export function AvatarZoom({
               aria-label={`See ${name ?? "this member"}'s photo`}>
         <Avatar name={name} image={image} size={size} />
       </button>
-      <dialog ref={dialog} aria-label={name ? `${name}’s photo` : "Member photo"} onClose={() => setOpen(false)}
-              // A click on the backdrop lands on the dialog itself.
-              onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
-              className="m-auto bg-transparent p-0 max-w-[min(90vw,512px)] backdrop:bg-black/70">
-        {open && (
-          <div className="border border-petrol-deep bg-background">
-            <WindowTitleBar label={name || "Member photo"} action={
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close"
-                      className="grid size-11 shrink-0 place-items-center text-xl leading-none hover:text-gold">
-                ×
-              </button>
-            } />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image} alt={name ?? ""}
-                 className="block w-[min(90vw,512px)] max-h-[75dvh] object-contain" />
-          </div>
-        )}
-      </dialog>
+      {open && (
+        <RetroDialog title={name || "Member photo"} onClose={() => setOpen(false)} bodyClassName="">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={image} alt={name ?? ""} className="block w-full max-h-[75dvh] object-contain" />
+        </RetroDialog>
+      )}
     </>
   );
 }

@@ -82,6 +82,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     (offers.length > 0 && viewer
       ? findBothWays(offers, await hostSearchesFor(resultIds, viewer.id).catch(() => []), { checkIn, checkOut })
       : []).map((b) => [b.listingId, b.reason]));
+  const returnParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "string") returnParams.set(key, value);
+  }
+  const searchUrl = `/search?${returnParams}`;
   const twoWayExact = exact.filter((l) => bothWays.has(l.id));
   const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
   const restExact = exact.filter((l) => !bothWays.has(l.id));
@@ -102,11 +107,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                     note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
                   <div className="mt-2">
                     {twoWayExact.map((l) => (
-                      <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                      <ListingCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
                                    host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                     {twoWayNear.map((l) => (
-                      <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                      <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
                                     host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                   </div>
@@ -125,7 +130,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   <div className="mt-2">
                     <ProgressiveList noun="homes">
                       {restExact.map((l) => (
-                        <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                        <ListingCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
                                      host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
@@ -141,7 +146,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
                       {restNear.map((l) => (
-                        <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                        <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
                                       host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>

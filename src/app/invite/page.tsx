@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/v6/back-link";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
@@ -16,6 +17,7 @@ export default async function InvitePage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8">
+      <div className="mb-2"><BackLink href="/profile">Back to Profile</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Invite a friend</h1>
       <p className="mt-1.5 text-sm text-ink-soft">
         This is your personal link. You can send it to as many people as you’d vouch for.

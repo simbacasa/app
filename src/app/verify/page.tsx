@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
 import { idPhotoCutoff, ID_PHOTO_RETENTION_DAYS } from "@/lib/id-check-policy";
@@ -30,6 +31,7 @@ export default async function VerifyPage({ searchParams }: {
   const expired = pending && (user.idSubmittedAt ?? user.updatedAt) <= idPhotoCutoff();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
+      <div className="mb-2"><BackLink href="/profile">Back to Profile</BackLink></div>
       <p className="v6-edition">Step 2 of 2 · Verify your ID</p>
       <h1 className="v6-h1 mt-3">Verify your identity.</h1>
       <p className="mt-4 text-body text-ink-muted max-w-prose">
