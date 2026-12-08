@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /**
- * Signed-in phones: Explore, Post, My posts, Profile (spec D12), always within
+ * Signed-in phones: Explore, Post, My Posts, Profile (spec D12), always within
  * thumb reach. The logo in the masthead goes home.
  * Maps to existing routes. Hidden from lg up, where the header has room.
  */

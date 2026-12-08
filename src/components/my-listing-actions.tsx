@@ -12,7 +12,7 @@ import type { Block } from "@/lib/matching";
 interface Candidate { id: string; name: string | null; image: string | null; telegramHandle: string | null }
 
 /**
- * A place's buttons on My posts. "Mark as taken" is gold: the one action we
+ * A place's buttons on My Posts. "Mark as taken" is gold: the one action we
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */

@@ -55,7 +55,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className="mx-auto max-w-3xl px-5 py-8">
       <div className="mb-2">
         <BackLink href={isOwner ? "/my-listings" : "/requests"}>
-          {isOwner ? "Back to My posts" : "Back to People looking"}
+          {isOwner ? "Back to My Posts" : "Back to People looking"}
         </BackLink>
       </div>
       {isOwner && justPosted && (

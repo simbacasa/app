@@ -146,7 +146,7 @@ export function HeaderMock({ tone, mobile = false }: { tone: "light" | "petrol";
         </span>
         <span className="flex items-center gap-1 text-sm">
           {!mobile && <span className={`px-3 py-1.5 ${nav}`}>About</span>}
-          {!mobile && <span className={`px-3 py-1.5 ${nav}`}>My posts</span>}
+          {!mobile && <span className={`px-3 py-1.5 ${nav}`}>My Posts</span>}
           {!mobile && <span className={`px-3 py-1.5 ${nav}`}>Profile</span>}
           <span className={`btn ${light ? "btn-primary" : "btn-gold"} ml-1 !min-h-9 !py-1.5`}>Post</span>
           {mobile && (

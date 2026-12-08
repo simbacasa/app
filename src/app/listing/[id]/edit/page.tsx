@@ -20,7 +20,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <div className="mb-2"><BackLink href="/my-listings">Back to My posts</BackLink></div>
+      <div className="mb-2"><BackLink href="/my-listings">Back to My Posts</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Edit listing</h1>
       <div className="mt-5">
         <DeleteButton endpoint={`/api/listings/${listing.id}`} what="place" />

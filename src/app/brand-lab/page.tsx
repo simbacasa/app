@@ -699,7 +699,7 @@ function Product({ homes }: { homes: ShowcaseHome[] }) {
             budget="€700 / month" note="Cellist, moving from Lisbon for an orchestra job. Quiet, tidy, cooks too much."
             areas={["Neukölln", "Kreuzberg"]} needs={["Needs Anmeldung"]} />
         </div>
-        <Note kind="explore">Searches are private to their author today; hosts can&apos;t browse them. Making them visible to members is a product and privacy decision, so this card is used only where searches already appear (My posts).</Note>
+        <Note kind="explore">Searches are private to their author today; hosts can&apos;t browse them. Making them visible to members is a product and privacy decision, so this card is used only where searches already appear (My Posts).</Note>
       </Block>
 
       <Block title="Members and verification" note="One member identity for everyone. Verification marks are small and factual.">

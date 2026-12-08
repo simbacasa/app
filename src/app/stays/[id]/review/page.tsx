@@ -23,7 +23,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <div className="mb-2"><BackLink href="/my-listings">Back to My posts</BackLink></div>
+      <div className="mb-2"><BackLink href="/my-listings">Back to My Posts</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Write a review</h1>
       <div className="mt-4 flex items-center gap-3">
         <Avatar name={stay.other.name} image={stay.other.image} size={44} />

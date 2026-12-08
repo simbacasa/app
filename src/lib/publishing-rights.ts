@@ -94,7 +94,7 @@ export function offerMembershipVisible(now = publishingNow()) {
   return sql.join(offerMembershipCondition("listings", "@now").split("@now").map(sql.raw), at);
 }
 
-/** Persist the pause so My posts can explain it and the bot can remove the announcement. */
+/** Persist the pause so My Posts can explain it and the bot can remove the announcement. */
 export async function pauseOffersWithExpiredMembership(now = publishingNow()): Promise<number[]> {
   const rows = await getDb().update(listings)
     .set({ status: "paused", pausedReason: "membership", updatedAt: now.getTime() })
