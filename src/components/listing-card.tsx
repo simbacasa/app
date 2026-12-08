@@ -42,7 +42,7 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
           {bothWays && <BothWaysReason reason={bothWays} />}
           <FitsStamp flexibleNights={listing.flexibleNights} />
 
-          <h3 className="mt-1.5 text-[1.1875rem] leading-snug font-medium tracking-[-0.01em] line-clamp-2 group-hover:underline underline-offset-4">
+          <h3 className="mt-1.5 public-card-title group-hover:underline underline-offset-4">
             {listing.title}
           </h3>
           <Area area={listing.area} />
@@ -86,7 +86,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
             {listing.near.shortfalls.map((s) => sentence(explainShortfall(s, listing.currency))).join(" ")}
           </p>
 
-          <h3 className="mt-3 text-[1.1875rem] leading-snug font-medium tracking-[-0.01em] line-clamp-2 group-hover:underline underline-offset-4">
+          <h3 className="mt-3 public-card-title group-hover:underline underline-offset-4">
             {listing.title}
           </h3>
           <Area area={listing.area} />
@@ -192,14 +192,11 @@ function Facts({ listing, swap = false }: { listing: ResultListing; swap?: boole
       : listing.flatmateCount ? `Shared with ${listing.flatmateCount}` : "Shared flat",
     `sleeps ${listing.maxGuests}`,
   ];
+  if (listing.flintaOnly) facts.push("FLINTA only");
+
   return (
     <p className="mt-2.5 text-xs text-ink-muted flex flex-wrap items-center gap-x-2 gap-y-1">
       <span>{facts.join(" · ")}</span>
-      {listing.flintaOnly && (
-        <span className="badge bg-flinta-soft text-flinta" title="This place is offered to FLINTA people only">
-          FLINTA only
-        </span>
-      )}
       {swap && (
         <span className="inline-flex items-center gap-1 text-petrol font-medium"
               title="The host is open to swapping this place">
@@ -233,7 +230,7 @@ function HostLine({ host }: { host: ResultHost }) {
   return (
     <p className="mt-auto pt-3 flex items-center gap-2 text-xs text-ink-muted">
       <Avatar name={host.name} image={host.image} size={22} />
-      <span className="truncate">Shared by <span className="text-ink font-medium">{host.name ?? "a member"}</span></span>
+      <span className="truncate">Shared by <span className="text-ink font-medium">{host.name?.trim() || "a member"}</span></span>
     </p>
   );
 }

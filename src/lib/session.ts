@@ -12,6 +12,7 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
+import { hasAcceptedOnboarding } from "./onboarding-progress";
 import { idCheckRequiredToPublish } from "./pilot-flags";
 
 /** The signed-in user, or null. */
@@ -50,7 +51,23 @@ export async function requireContactableUser(): Promise<User> {
  */
 export async function requirePublisher(): Promise<User> {
   const user = await requireContactableUser();
+  requirePublishingOnboarding(user);
+  return user;
+}
+
+export function requirePublishingOnboarding(user: User): void {
+  requireOnboarding(user);
   if (needsIdCheckToPublish(user)) throw new IdCheckRequiredError();
+}
+
+export function requireOnboarding(user: Parameters<typeof hasAcceptedOnboarding>[0]): void {
+  if (!hasAcceptedOnboarding(user)) throw new OnboardingRequiredError();
+}
+
+export async function requireIdentityApplicant(): Promise<User> {
+  const user = await requireUser();
+  requireOnboarding(user);
+  if (!isMember(user)) throw new MembershipRequiredError();
   return user;
 }
 
@@ -90,6 +107,9 @@ export class ContactRequiredError extends Error {
 export class MembershipRequiredError extends Error {
   constructor() { super("An admin needs to approve your membership first."); }
 }
+class OnboardingRequiredError extends Error {
+  constructor() { super("Complete your profile and accept the House Rules first."); }
+}
 export class IdCheckRequiredError extends Error {
   constructor() {
     super("We need to check your ID before you can publish.");
@@ -109,6 +129,7 @@ export function authErrorResponse(error: unknown): Response | null {
   if (error instanceof BannedError) return json(403, error.message);
   if (error instanceof ContactRequiredError) return json(403, error.message, { needsContact: true });
   if (error instanceof MembershipRequiredError) return json(403, error.message, { needsMembership: true });
+  if (error instanceof OnboardingRequiredError) return json(403, error.message, { needsOnboarding: true });
   if (error instanceof IdCheckRequiredError) return json(403, error.message, { needsIdCheck: true });
   if (error instanceof ContactVerificationRequiredError) return json(403, error.message, { needsIdCheck: true });
   if (error instanceof ForbiddenError) return json(403, error.message);

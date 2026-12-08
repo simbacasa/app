@@ -1,98 +1,103 @@
 "use client";
 
 import { RetroError } from "@/components/v6/retro-error";
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { signIn } from "@/lib/auth-client";
 
 interface TestMember { id: string; label: string; note: string }
 
-/**
- * Telegram is the only way to sign in. `testMembers` is non-empty only while
- * test sign-in is on (always under `next dev`; online only with a code), for
- * trying things as a seed member.
- */
-export function SignInForm({ telegram, testMembers, needsCode = false, next: nextOverride }:
-  { telegram: boolean; testMembers: TestMember[]; needsCode?: boolean; next?: string }) {
-  const params = useSearchParams();
-  const next = nextOverride ?? params.get("next") ?? "/";
-  const [error, setError] = useState<string | null>(null);
+const telegramError = "We couldn’t connect to Telegram. Please try again in a moment.";
+
+export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children }: {
+  telegram: boolean;
+  testMembers: readonly TestMember[];
+  testCodeRequired: boolean;
+  next: string;
+  errorReturn: string;
+  failed: boolean;
+  children: ReactNode;
+}) {
+  const [error, setError] = useState(failed ? telegramError : null);
+  const [testError, setTestError] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function continueWithTelegram() {
     setError(null);
-    const { error } = await signIn.social({ provider: "telegram", callbackURL: next });
-    if (error) setError(error.message ?? "Couldn't reach Telegram. Try again in a moment.");
+    setBusy(true);
+    try {
+      const result = await signIn.social({
+        provider: "telegram", callbackURL: next, errorCallbackURL: errorReturn,
+      });
+      if (result.error) setError(telegramError);
+    } catch {
+      setError(telegramError);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function signInAsTestMember(userId: string) {
-    setError(null);
-    const response = await fetch("/api/auth/dev/sign-in", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, ...(needsCode ? { code } : {}) }),
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as { message?: string };
-      setError(body.message ?? "Couldn't sign in as that member.");
-      return;
+    setTestError(null);
+    setBusy(true);
+    try {
+      const response = await fetch("/api/auth/dev/sign-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, ...(testCodeRequired ? { code } : {}) }),
+      });
+      if (response.ok) {
+        window.location.assign(next);
+        return;
+      }
+    } catch {
+      // The form shows the same short message for network failures.
+    } finally {
+      setBusy(false);
     }
-    // A full load, so the header and every server component see the session.
-    window.location.assign(next);
+    setTestError(testCodeRequired
+      ? "We couldn’t open that test account. Check your code and try again."
+      : "We couldn’t open that test account. Please try again.");
   }
 
   return (
-    <div className="card p-6">
-      {telegram ? (
-        <button onClick={continueWithTelegram} className="btn btn-primary w-full">
-          <TelegramMark />
-          Continue with Telegram
-        </button>
-      ) : (
-        <p className="text-sm text-ink-soft">
-          Telegram sign-in isn't set up yet: add TELEGRAM_CLIENT_ID and
-          TELEGRAM_CLIENT_SECRET to the environment.
+    <>
+      <button type="button" onClick={continueWithTelegram} disabled={!telegram || busy}
+              className="btn btn-primary w-full">
+        Continue with Telegram
+      </button>
+      {!telegram && (
+        <p role="status" className="mt-2 text-sm text-ink-muted">
+          Telegram sign-in is unavailable right now. Please try again shortly.
         </p>
       )}
-      {error && <RetroError className="mt-2">{error}</RetroError>}
+      {error && telegram && <RetroError className="mt-3 text-left">{error}</RetroError>}
 
-      <p className="mt-4 text-xs text-ink-faint leading-relaxed">
-        Use the Telegram account you're in the group with. You'll need a
-        Telegram username to post or contact people.
-      </p>
+      {children}
 
       {testMembers.length > 0 && (
-        <div className="mt-6 pt-5 border-t border-dashed border-line">
-          <p className="text-xs font-medium text-ink-soft">
-            Testing: sign in as a test member
-          </p>
-          {needsCode && (
-            <div className="mt-2">
-              <label className="label" htmlFor="test-code">Test code</label>
-              <input suppressHydrationWarning id="test-code" type="password" className="field" value={code}
-                     autoComplete="off" onChange={(e) => setCode(e.target.value)} />
-            </div>
+        <details className="mt-8 border-t border-line pt-2 text-left">
+          <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Test accounts</summary>
+          {testCodeRequired && (
+            <>
+              <p className="mt-1 text-sm leading-relaxed text-ink-muted">Enter the test access code and choose an account to continue.</p>
+              <label className="label mt-4" htmlFor="test-code">Test access code</label>
+              <input id="test-code" type="password" className="field" value={code}
+                     maxLength={200} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
+            </>
           )}
-          <div className="mt-2 space-y-2">
-            {testMembers.map((m) => (
-              <button key={m.id} type="button" onClick={() => signInAsTestMember(m.id)}
-                      disabled={needsCode && !code}
-                      className="btn btn-secondary w-full justify-between">
-                <span>{m.label}</span>
-                <span className="text-xs text-ink-faint">{m.note}</span>
+          {testError && <RetroError className="mt-3">{testError}</RetroError>}
+          <div className="mt-3 space-y-2">
+            {testMembers.map((member) => (
+              <button key={member.id} type="button" onClick={() => signInAsTestMember(member.id)}
+                      disabled={busy || (testCodeRequired && !code)} className="btn btn-secondary w-full flex-wrap !justify-between gap-y-1 !text-left">
+                <span>{member.label}</span>
+                <span className="text-xs text-ink-muted">{member.note}</span>
               </button>
             ))}
           </div>
-        </div>
+        </details>
       )}
-    </div>
-  );
-}
-
-function TelegramMark() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden fill="currentColor">
-      <path d="M21.94 4.3a1.2 1.2 0 0 0-1.62-1.08L2.7 10.03a.9.9 0 0 0 .06 1.7l4.47 1.4 1.7 5.4a.9.9 0 0 0 1.5.37l2.48-2.4 4.4 3.24a1.2 1.2 0 0 0 1.88-.72L21.94 4.3zM9.6 14.1l-.4 3.3-1.2-4.1 9.4-6.1-7.8 6.9z"/>
-    </svg>
+    </>
   );
 }

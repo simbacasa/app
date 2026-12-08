@@ -12,8 +12,9 @@ export async function SiteHeader() {
   const viewer: HeaderViewer = {
     signedIn: !!user,
     isMember: member,
-    notice: user && !member
-      ? user.memberStatus === "rejected" ? "rejected" : user.joinRequestedAt ? "waiting" : "ask"
+    notice: user && !user.isBanned
+      ? user.memberStatus === "rejected" ? "rejected"
+        : !user.onboardingCompletedAt || user.idCheckStatus !== "verified" ? "onboarding" : null
       : null,
   };
   return (

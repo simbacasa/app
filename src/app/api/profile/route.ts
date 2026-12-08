@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { profileSchema } from "@/lib/validation";
@@ -18,14 +18,17 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { name, bio, avatarKey, socialUrl } = parsed.data;
+    const { name, bio, avatarKey, socialUrl, profileAnswers } = parsed.data;
     const social = socialUrl === undefined ? undefined : normaliseSocialLink(socialUrl);
     if (social && "error" in social) return Response.json({ error: social.error }, { status: 400 });
     await getDb().update(users).set({
-      name: name || null,
-      bio: bio || null,
+      ...(name !== undefined ? { name: name || null } : {}),
+      ...(bio !== undefined ? { bio: bio || null } : {}),
       ...(avatarKey !== undefined ? { image: avatarKey ? photoUrl(avatarKey) : null } : {}),
       ...(social ? { socialUrl: social.url } : {}),
+      ...(profileAnswers ? {
+        profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify(profileAnswers)}::jsonb`,
+      } : {}),
       updatedAt: new Date(),
     }).where(eq(users.id, user.id));
 

@@ -6,8 +6,8 @@
  * src/lib/telegram.ts for how Telegram's ID token becomes a user, and
  * syncTelegramIdentity() below for how the @username stays current.
  *
- * Under `next dev` only, devSignIn() also lets you sign in as a seed member,
- * since Telegram can't redirect back to localhost. See src/lib/dev-sign-in.ts.
+ * Local development and Vercel Preview can enable code-protected demo sign-in.
+ * See src/lib/dev-sign-in.ts.
  */
 import { lanAddresses } from "./lan";
 import { betterAuth } from "better-auth";

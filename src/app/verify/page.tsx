@@ -5,7 +5,8 @@ import { idPhotoCutoff, ID_PHOTO_RETENTION_DAYS } from "@/lib/id-check-policy";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
-import { hasContact } from "@/lib/contact";
+import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { OnboardingSteps } from "@/components/onboarding-steps";
 import { IdCheckForm } from "@/components/id-check-form";
 import { Moment } from "@/components/v6/moment";
 import { VerifiedMark } from "@/components/brand/trust";
@@ -15,45 +16,28 @@ export const metadata = { title: "Verify your identity · SimbaCasa" };
 
 /** Only paths on this site, so the link can't send people elsewhere. */
 const safeNext = (next: string | undefined) =>
-  next && next.startsWith("/") && !next.startsWith("//") ? next : "/post";
+  typeof next === "string" && /^\/(?![\/\\])/.test(next) && !/[\\\r\n\t]/.test(next) ? next : "/";
 
 export default async function VerifyPage({ searchParams }: {
   searchParams: Promise<{ next?: string }>;
 }) {
   const next = safeNext((await searchParams).next);
   const user = await currentUser();
-  if (!user) redirect(`/sign-in?next=/verify?next=${encodeURIComponent(next)}`);
-  if (!isMember(user)) redirect("/join");
-  if (!hasContact(user)) redirect(`/profile?next=/verify`);
-
+  if (!user) redirect(`/sign-in?${new URLSearchParams({ next: `/verify?${new URLSearchParams({ next })}` })}`);
+  const join = `/join?${new URLSearchParams({ next })}`;
+  if (user.isBanned || !isMember(user) || !hasAcceptedOnboarding(user)) redirect(join);
   const verified = user.idCheckStatus === "verified";
+  if (verified && !user.onboardingCompletedAt) redirect(join);
   const pending = user.idCheckStatus === "submitted";
   const expired = pending && (user.idSubmittedAt ?? user.updatedAt) <= idPhotoCutoff();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
-      <div className="mb-2"><BackLink href="/profile">Back to Profile</BackLink></div>
-      <p className="v6-edition">Step 2 of 2 · Verify your ID</p>
-      <h1 className="v6-h1 mt-3">Verify your identity.</h1>
-      <p className="mt-4 text-body text-ink-muted max-w-prose">
-        ID verification is free. A SimbaCasa admin reviews your submission. You can keep
-        browsing while you wait and contact hosts once your ID is verified.
+      <div className="mb-3"><BackLink href="/search">Back to browsing</BackLink></div>
+      <OnboardingSteps current="Identity verification" />
+      <h1 className="v6-h1">Let’s build trust.</h1>
+      <p className="mt-3 text-body text-ink-muted max-w-prose">
+        Knowing who we’re sharing our homes with is an important part of SimbaCasa. That’s why we ask every member to verify their identity.
       </p>
-
-      {/* Two separate things, said separately. */}
-      <ol className="mt-8 grid border-t border-[#E8E1D6] sm:grid-cols-2 sm:gap-6">
-        <li className="border-b border-[#E8E1D6] py-4">
-          <p className="flex items-center justify-between gap-2 text-sm font-semibold">
-            1 · Community approval <VerifiedMark label="Done" />
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">An admin let you into SimbaCasa.</p>
-        </li>
-        <li className={`border-b py-4 ${verified ? "border-[#E8E1D6]" : "border-petrol"}`} aria-current={verified ? undefined : "step"}>
-          <p className="flex items-center justify-between gap-2 text-sm font-semibold">
-            2 · Verify your identity {verified && <VerifiedMark label="Done" />}
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">A photo of your ID and a selfie, compared by an admin.</p>
-        </li>
-      </ol>
 
       <div className="mt-8">
         {verified ? (

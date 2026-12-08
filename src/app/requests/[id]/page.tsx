@@ -1,6 +1,6 @@
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { currentUser, isMember } from "@/lib/session";
@@ -29,19 +29,18 @@ export default async function RequestPage({ params, searchParams }: {
   const id = Number((await params).id);
   const justPosted = (await searchParams).posted === "1";
   const viewer = await currentUser();
-  if (!viewer) redirect(`/sign-in?next=/requests/${id}`);
-
-  if (!Number.isInteger(id) || viewer.isBanned) notFound();
-  const existing = await getRequest(id);
-  const isOwner = existing?.seekerId === viewer.id;
-  const request = isOwner ? existing : isMember(viewer) ? await getActiveMemberSearch(id) : null;
+  if (!Number.isInteger(id) || viewer?.isBanned) notFound();
+  const existing = viewer ? await getRequest(id) : null;
+  const isOwner = existing !== null && existing.seekerId === viewer?.id;
+  const showMemberDetails = isOwner || Boolean(viewer && isMember(viewer));
+  const request = isOwner ? existing : await getActiveMemberSearch(id);
   if (!request) notFound();
 
   const status = effectiveStatus(request);
   const nights = request.checkOut - request.checkIn;
   const results = isOwner && status === "open" ? await runSearch(requestToSearch(request)) : null;
 
-  const swap = request.swapListingId !== null
+  const swap = showMemberDetails && request.swapListingId !== null
     && await isOwnPublishedListing(request.swapListingId, request.seekerId);
 
   const needs = [
@@ -57,12 +56,12 @@ export default async function RequestPage({ params, searchParams }: {
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
         <BackLink href={isOwner ? "/my-listings" : "/requests"}>
-          {isOwner ? "Back to My Posts" : "Back to People looking"}
+          {isOwner ? "Back to My Posts" : "Back to home searches"}
         </BackLink>
       </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Approved members can see it. The homes that fit are below. We&apos;ll keep matching as new ones are posted.
+          Your dates, city and search basics are visible to visitors. Your personal note is for members. The homes that fit are below.
         </Moment>
       )}
       <section className="card p-5">
@@ -85,13 +84,13 @@ export default async function RequestPage({ params, searchParams }: {
                 Swap possible · {formatRange(request.checkIn, request.checkOut)}
               </p>
             )}
-            {request.note && (
+            {showMemberDetails && request.note && (
               <p className="display mt-3 text-[1.125rem] leading-snug whitespace-pre-wrap"><em>“{request.note}”</em></p>
             )}
-            {request.areas.length > 0 && (
+            {showMemberDetails && request.areas.length > 0 && (
               <p className="mt-1 text-sm text-ink-soft">{request.areas.join(", ")}</p>
             )}
-            {needs.length > 0 && (
+            {showMemberDetails && needs.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {needs.map((n) => (
                   <span key={n} className="badge bg-paper text-ink-soft border border-line">{n}</span>

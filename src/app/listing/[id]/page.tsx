@@ -1,3 +1,4 @@
+import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
@@ -45,17 +46,20 @@ export default async function ListingPage({ params, searchParams }: {
   const rates = quotedRates(listing);
   const stayRule = stayLengthLabel(listing.minNights, listing.maxNights);
 
-  // Conditions as plain facts. Only what the host actually told us.
-  const basics: [string, string][] = [
-    ["Type of place", listing.roomType === "whole_flat"
+  const placeFacts = [
+    listing.roomType === "whole_flat"
       ? "Whole flat"
-      : listing.flatmateCount ? `Shared, with ${listing.flatmateCount} flatmate${listing.flatmateCount === 1 ? "" : "s"}` : "Shared flat"],
-    ["Sleeps", String(listing.maxGuests)],
-    ["Length of stay", stayRule],
-    ["Deposit", listing.depositCents === 0 ? "None" : formatMoney(listing.depositCents, listing.currency)],
-    ["Anmeldung", listing.anmeldung ? "Possible" : "Not offered"],
-    ["Pets", listing.petsAllowed ? "Welcome" : "Not mentioned"],
-    ...(listing.flintaOnly ? [["Who it's for", "FLINTA people only"] as [string, string]] : []),
+      : listing.flatmateCount
+        ? `Shared with ${listing.flatmateCount} flatmate${listing.flatmateCount === 1 ? "" : "s"}`
+        : "Shared flat",
+    `Sleeps ${listing.maxGuests}`,
+    stayRule,
+  ];
+  const stayConditions = [
+    listing.depositCents === 0 ? "No deposit" : `${formatMoney(listing.depositCents, listing.currency)} deposit`,
+    listing.anmeldung ? "Anmeldung possible" : "No Anmeldung",
+    ...(listing.petsAllowed ? ["Pets welcome"] : []),
+    ...(listing.flintaOnly ? ["FLINTA only"] : []),
   ];
 
   const price = (
@@ -126,9 +130,8 @@ export default async function ListingPage({ params, searchParams }: {
             <Link href={`/members/${listing.host.id}`}
                   className="mt-6 flex items-center gap-3 border-y border-line py-4 group">
               <Avatar name={listing.host.name} image={listing.host.image} size={48} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm text-ink-muted">Shared by a member</span>
-                <span className="block font-semibold group-hover:underline underline-offset-2">{listing.host.name ?? "A member"}</span>
+              <span className="min-w-0 flex-1 text-sm text-ink-muted">
+                Shared by <span className="font-medium text-ink group-hover:underline underline-offset-2">{listing.host.name?.trim() || "a member"}</span>
               </span>
               <span className="flex flex-col items-end gap-1">
                 {listing.fairRentPledged && <PledgeMark />}
@@ -181,14 +184,10 @@ export default async function ListingPage({ params, searchParams }: {
 
           <section className="mt-10">
             <h2 className="v6-h2">The basics</h2>
-            <dl className="mt-3 grid sm:grid-cols-2 gap-x-8 border-t border-[#E8E1D6]">
-              {basics.map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-4 border-b border-[#E8E1D6] py-3 text-[0.9375rem]">
-                  <dt className="text-ink-muted">{k}</dt>
-                  <dd className="font-medium text-right">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="mt-3 space-y-1.5 border-l border-line-strong pl-4 text-[0.9375rem] leading-relaxed">
+              <p>{placeFacts.join(" · ")}</p>
+              <p className="text-sm text-ink-muted">{stayConditions.join(" · ")}</p>
+            </div>
           </section>
 
           <section className="mt-10">
@@ -228,6 +227,7 @@ export default async function ListingPage({ params, searchParams }: {
               <>
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
+                               onboardingAccepted={viewer ? hasAcceptedOnboarding(viewer) : false}
                                hasContact={viewer ? hasContact(viewer) : false}
                                idCheckStatus={viewer?.idCheckStatus ?? "none"} />
                 <p className="mt-4 text-xs text-ink-muted">

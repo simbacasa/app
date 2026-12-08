@@ -1,6 +1,6 @@
 import { createIdPhotoUpload, ID_UPLOAD_UNAVAILABLE, IdStorageUnavailableError } from "@/lib/id-photo-storage";
 import { createUploadUrl, photoKey, isAllowedPhotoType } from "@/lib/photos";
-import { requireContactableUser, requireUser, authErrorResponse } from "@/lib/session";
+import { requireContactableUser, requireIdentityApplicant, requireUser, authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
   try {
@@ -9,7 +9,8 @@ export async function POST(request: Request) {
     };
     // Anyone signed in may set a profile photo, even before they're approved:
     // admins look at the profile when deciding. Listing photos need a member.
-    const user = purpose === "avatar" ? await requireUser() : await requireContactableUser();
+    const user = purpose === "avatar" ? await requireUser()
+      : purpose === "id-check" ? await requireIdentityApplicant() : await requireContactableUser();
 
     if (!contentType || !isAllowedPhotoType(contentType)) {
       return Response.json({ error: "Only JPEG, PNG or WebP images." }, { status: 400 });

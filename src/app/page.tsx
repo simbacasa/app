@@ -120,7 +120,7 @@ function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof get
       <div className="mt-6 border-t border-[#E8E1D6] pt-6 lg:flex lg:items-center lg:gap-6">
         <p className="text-[0.9375rem]">Looking for something else?</p>
         <p className="mt-1 text-sm text-ink-muted lg:mt-0 lg:flex-1">
-          Post a home search with your dates and budget. Approved members can see it, it&apos;s shared in the
+          Post a home search with your dates and budget. Visitors can see the basics, and the search is shared in the
           community&apos;s Telegram group. You&apos;ll see the homes that fit as they come in.
         </p>
         <Link href="/requests/new" className="btn btn-secondary mt-3 lg:mt-0">Post a home search</Link>
@@ -129,18 +129,17 @@ function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof get
   );
 }
 
-/** Where it came from: about 17,000 people in the Telegram group (confirmed by Boris, Dec 2026). Historical, not a live count. */
+/** The community’s beginnings and the link to Our Story. */
 function Origin() {
   return (
     <section aria-labelledby="origin" className="mx-auto max-w-6xl px-5 pt-14 lg:grid lg:grid-cols-[minmax(0,auto)_1fr] lg:items-end lg:gap-14 lg:px-6 lg:pt-24">
       <h2 id="origin" className="v6-h2 text-petrol">A place of our own.</h2>
       <div className="mt-4 max-w-md lg:mt-0">
-        <p className="text-[0.9375rem] leading-relaxed text-ink-muted">
-          SimbaCasa started as a Telegram group of about 17,000 people helping
-          each other find a room. Same people, same help, just easier to find
-          again than a message that scrolled away an hour ago.
+        <p className="text-pretty text-[0.9375rem] leading-relaxed text-ink-muted">
+          What started as a Telegram group in Berlin has grown into a community of thousands of people finding and sharing homes.
+          Now, we’re creating a home for the community itself - making it easier to find each other, share our spaces and build connections based on trust.
         </p>
-        <Link href="/about" className="v6-link mt-2 inline-flex min-h-11 items-center">Our story</Link>
+        <Link href="/about" className="v6-link mt-1 inline-flex min-h-11 items-center">Discover our story</Link>
       </div>
     </section>
   );
@@ -161,13 +160,16 @@ function Principles() {
           {PRINCIPLES.map(([t, d], i) => (
             <li key={t} className="grid grid-cols-[1.75rem_1fr] gap-x-3 sm:grid-cols-[2.25rem_1fr]">
               <span aria-hidden className="display text-[2rem] leading-[0.9] text-petrol sm:text-[2.5rem]">{i + 1}</span>
-              <p className="text-base leading-relaxed text-ink">
-                <span className="font-semibold">{t}</span> {d}
-              </p>
+              <div className="text-base leading-relaxed text-ink">
+                <h3 className="font-semibold">{t}</h3>
+                <p className="mt-1">{d}</p>
+                {i === 4 && (
+                  <Link href="/about#trust" className="v6-link mt-1 inline-flex min-h-11 items-center">How trust works here</Link>
+                )}
+              </div>
             </li>
           ))}
         </ol>
-        <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How trust works</Link>
       </div>
     </section>
   );

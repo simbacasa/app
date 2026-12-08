@@ -7,9 +7,12 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "You're invited · SimbaCasa" };
 
 /** A member's personal invite link. */
-export default async function JoinThroughInvitePage({ params }: { params: Promise<{ code: string }> }) {
+export default async function JoinThroughInvitePage({ params, searchParams }: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { code } = await params;
-  const [viewer, inviter] = await Promise.all([currentUser(), findInviter(code)]);
+  const [viewer, inviter, { error }] = await Promise.all([currentUser(), findInviter(code), searchParams]);
 
   if (!inviter) {
     return (
@@ -24,5 +27,5 @@ export default async function JoinThroughInvitePage({ params }: { params: Promis
     );
   }
 
-  return <JoinPage viewer={viewer} code={code} inviter={inviter} />;
+  return <JoinPage viewer={viewer} code={code} inviter={inviter} failed={Boolean(error)} />;
 }

@@ -115,11 +115,12 @@
   from { transform: translateX(-100%); }
   to   { transform: translateX(300%); }
 }
-body:has(.site-loading) {
-  overflow: hidden;
+/* Give the opening card a moment to read without delaying the page request. */
+.site-opening {
+  animation: dismiss-opening 1400ms step-end forwards;
 }
-body:has(.site-loading) > :is(header, nav, footer) {
-  visibility: hidden;
+@keyframes dismiss-opening {
+  to { visibility: hidden; }
 }
 .site-loading-bar {
   background: repeating-linear-gradient(
@@ -173,11 +174,18 @@ body:has(.site-loading) > :is(header, nav, footer) {
   .no-scrollbar::-webkit-scrollbar { display: none; }
 
   /* ── Type roles ──────────────────────────────────────────────────── */
-  .display {
+  .display, .public-card-title {
     font-family: var(--font-display);
     font-optical-sizing: auto;
     font-variation-settings: "SOFT" 50, "WONK" 0;
     font-weight: 400;
+  }
+  .public-card-title {
+    font-style: normal;
+    font-size: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
   }
   /* Fraunces' wonky italic: the one place the voice leans in. */
   .display em, .display-italic {

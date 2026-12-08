@@ -22,7 +22,7 @@ export default async function ProfilePage({
         {user.telegramHandle ?? "Signed in with Telegram"}
         {" · "}
         <Link href={`/members/${user.id}`} className="underline underline-offset-2 hover:text-ink">
-          See your public profile
+          Preview your member profile
         </Link>
         {user.memberStatus === "member" && (
           <>
@@ -51,6 +51,7 @@ export default async function ProfilePage({
           name={user.name}
           bio={user.bio}
           socialUrl={user.socialUrl}
+          profileAnswers={user.profileAnswers}
           image={user.image}
           telegramHandle={user.telegramHandle}
           next={next ?? null}

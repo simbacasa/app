@@ -104,7 +104,7 @@ function OfferCard({ home, className = "" }: { home: ShowcaseHome; className?: s
       </span>
       <span className="min-w-0">
         <span className="block text-[0.75rem] font-semibold tracking-[0.1em] text-petrol uppercase">Offer</span>
-        <span className="mt-0.5 block text-[1.0625rem] font-semibold leading-snug tracking-[-0.01em] text-ink group-hover:underline sm:text-[1.1875rem]">{home.title}</span>
+        <span className="public-card-title mt-0.5 block text-ink group-hover:underline">{home.title}</span>
         <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.875rem] text-ink-muted">
           <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="size-4" />{home.area}</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="room" className="size-4" />{home.roomType === "shared" ? "Room" : "Whole flat"}</span>
@@ -158,7 +158,7 @@ function SearchInvite() {
       </span>
       <span className="min-w-0">
         <span className="block text-[0.75rem] font-semibold tracking-[0.1em] text-petrol uppercase">Search</span>
-        <span className="mt-0.5 block text-[1.0625rem] font-semibold leading-snug tracking-[-0.01em] text-ink group-hover:underline sm:text-[1.1875rem]">
+        <span className="public-card-title mt-0.5 block text-ink group-hover:underline">
           Say what you&apos;re looking for
         </span>
         <span className="mt-1.5 block text-[0.875rem] leading-snug text-ink-muted">

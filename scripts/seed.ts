@@ -113,14 +113,17 @@ async function main() {
             availability_blocks, listings, sessions, accounts, verifications, users CASCADE`;
 
   for (const h of HOSTS) {
+    const profileAt = h.bio ? new Date() : null;
+    const completeAt = profileAt && ID_CHECKED.has(h.id) ? profileAt : null;
     await sql`INSERT INTO users (id, email, email_verified, name, image, telegram_handle,
                 bio, member_status, invite_code, invited_by_id, join_requested_at,
-                is_admin, is_banned, id_check_status, id_checked_at, created_at, updated_at)
+                is_admin, is_banned, id_check_status, id_checked_at,
+                onboarding_profile_at, house_rules_accepted_at, onboarding_completed_at, created_at, updated_at)
               VALUES (${h.id}, ${h.email}, true, ${h.name}, ${SAMPLE_PORTRAITS.get(h.id) ?? null}, ${h.telegram},
                 ${h.bio}, ${h.status}, ${h.invite}, ${h.invitedBy},
                 ${h.invitedBy ? new Date() : null}, ${h.admin}, false,
                 ${ID_CHECKED.has(h.id) ? "verified" : "none"}, ${ID_CHECKED.has(h.id) ? new Date() : null},
-                now(), now())`;
+                ${profileAt}, ${h.id === "u_dara" ? profileAt : null}, ${completeAt}, now(), now())`;
   }
 
   let blockCount = 0;

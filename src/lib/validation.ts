@@ -5,6 +5,7 @@ import { z } from "zod";
 import { toDayNumber } from "./dates";
 import { MAX_PHOTOS_PER_LISTING } from "./photos";
 import { areasFor } from "./areas";
+import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
 import { REQUEST_NOTE_MAX } from "./request-rules";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
@@ -21,6 +22,7 @@ export const profileSchema = z.object({
   avatarKey: avatarKey.nullable().optional(),
   /** Omitted: keep the current link. Empty: remove it. Checked by normaliseSocialLink(). */
   socialUrl: z.string().max(300).nullable().optional(),
+  profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX)).optional(),
 });
 
 /**

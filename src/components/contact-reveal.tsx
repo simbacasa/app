@@ -18,12 +18,14 @@ export function ContactReveal({
   listingId,
   signedIn,
   member,
+  onboardingAccepted,
   hasContact,
   idCheckStatus,
 }: {
   listingId: number;
   signedIn: boolean;
   member: boolean;
+  onboardingAccepted: boolean;
   hasContact: boolean;
   idCheckStatus: "none" | "submitted" | "verified" | "rejected";
 }) {
@@ -40,13 +42,13 @@ export function ContactReveal({
     );
   }
 
-  if (!member) {
+  if (!member || !onboardingAccepted) {
     return (
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <p className="text-sm text-ink-soft">
-          Only members can contact hosts. An admin needs to approve you first.
+          Finish setting up your account to contact hosts.
         </p>
-        <Link href="/join" className="btn btn-secondary w-full sm:w-auto">Your membership</Link>
+        <Link href={`/join?next=/listing/${listingId}`} className="btn btn-secondary w-full sm:w-auto">Continue setup</Link>
       </div>
     );
   }

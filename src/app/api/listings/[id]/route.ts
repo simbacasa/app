@@ -15,7 +15,7 @@ import {
 } from "@/lib/listings";
 import { geocodeAddress } from "@/lib/geo";
 import { deletePhoto } from "@/lib/photos";
-import { requireContactableUser, authErrorResponse } from "@/lib/session";
+import { requireContactableUser, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
   request: Request,
@@ -46,7 +46,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
+    const user = await requirePublisher();
     const id = Number((await params).id);
 
     const existing = await getListing(id);
@@ -160,6 +160,7 @@ export async function PATCH(
 
     let stayId: number | null = null;
     if (status === "published") {
+      requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
         async (tx) => {
           const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)

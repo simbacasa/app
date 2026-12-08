@@ -85,7 +85,7 @@ export async function onMemberApproved(userId: string) {
   await quietly("send the welcome", () => dm(userId, [
     "<b>Welcome to SimbaCasa!</b> An admin approved you.",
     "",
-    `You can now see every place in full and message hosts: ${siteUrl()}`,
+    `Continue setting up your SimbaCasa account: ${siteUrl("/join")}`,
     ...(invite ? ["", `Join the group here: ${invite}`, "The bot will let you in."] : []),
   ].join("\n")));
   // They may have asked to join the group before being approved here.
@@ -106,7 +106,7 @@ export async function onMemberRejected(userId: string) {
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
   await quietly("send the ID check result", () => dm(userId, decision === "verified"
-    ? `Your ID verification is complete. You can now contact hosts on SimbaCasa: ${siteUrl("/search")}`
+    ? `Your ID verification is complete. Continue to SimbaCasa: ${siteUrl("/join")}`
     : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
 }
 

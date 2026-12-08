@@ -1,12 +1,12 @@
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "@/lib/photos";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoContentType, localIdStoreEnabled, writeLocalIdPhoto } from "@/lib/id-photo-storage";
-import { authErrorResponse, requireContactableUser } from "@/lib/session";
+import { authErrorResponse, requireIdentityApplicant } from "@/lib/session";
 
 /** Development-only, write-only endpoint for the private disk store. */
 export async function PUT(request: Request) {
   if (!localIdStoreEnabled()) return new Response(null, { status: 404 });
   try {
-    const user = await requireContactableUser();
+    const user = await requireIdentityApplicant();
     const key = new URL(request.url).searchParams.get("key") ?? "";
     if (!isLocalIdPhotoKey(key) || !isOwnIdCheckKey(user.id, key)) {
       return Response.json({ error: "Unknown upload." }, { status: 404 });

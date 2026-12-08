@@ -1,3 +1,4 @@
+import { InitialLoading } from "@/components/v6/initial-loading";
 import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning
           className={`${fraunces.variable} ${inter.variable} ${vt323.variable}`}>
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
+        <InitialLoading />
         <PublicSiteChrome><Suspense fallback={null}><SiteHeader /></Suspense></PublicSiteChrome>
         <main className="flex-1">{children}</main>
         <FormValidationFeedback />
@@ -73,7 +75,7 @@ function SiteFooter() {
   const links: [string, string][] = [
     // Finding and sharing live in the header and the bottom
     // bar, so the footer keeps what people look for last: who we are and the rules.
-    ["/about", "About"], ["/#principles", "Principles"], ["/membership", "Membership"],
+    ["/about", "About"], ["/membership", "Membership"],
     ["/privacy", "Privacy"], ["/terms", "Terms"],
   ];
   return (

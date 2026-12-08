@@ -18,8 +18,8 @@ export function HomeRow({ home }: { home: ShowcaseHome }) {
         <img src={photoUrl(home.coverPhotoKey, 800)} alt="" loading="lazy"
              className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.015]" />
       </span>
-      <span className="mt-3 flex items-baseline justify-between gap-4">
-        <span className="text-[1.1875rem] font-medium leading-snug tracking-[-0.01em] group-hover:underline underline-offset-4">{home.title}</span>
+      <span className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className="public-card-title min-w-0 flex-[1_1_11rem] group-hover:underline underline-offset-4">{home.title}</span>
         <span className="shrink-0 font-semibold tabular-nums">{price[0]}<span className="text-sm font-normal text-ink-muted"> / {price[1]}</span></span>
       </span>
       <span className="mt-1 block text-sm text-ink-muted">

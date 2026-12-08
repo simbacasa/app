@@ -67,6 +67,19 @@ Signing in needs Telegram keys (see `.env.example`) and a public https
 address, since Telegram won't redirect to localhost: run a tunnel such as
 `ngrok http 4000` and register its URL with @BotFather.
 
+### Demo accounts
+
+For one-click demo sign-in on your machine, set `ENABLE_LOCAL_TEST_SIGN_IN=1`,
+use a loopback `BETTER_AUTH_URL` (such as `http://localhost:4000`) and bind
+Next.js to loopback with `npm run dev -- --hostname 127.0.0.1`. Then open
+**Test accounts** on the sign-in page. Keep this mode off when using a tunnel.
+
+For code-protected testing, set a randomly generated `TEST_SIGN_IN_CODE`
+(16–200 characters) in local development or the Vercel **Preview** environment.
+Use a separate seeded test database for preview deployments. Production rejects
+demo sign-in even if either setting is present. Remove the applicable setting
+and restart or redeploy to stop new test sign-ins.
+
 ### Deploying
 
 Push to the connected Git repository — Vercel builds and deploys on every push.

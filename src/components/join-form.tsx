@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { AvatarPicker } from "./avatar-picker";
 
 /**
- * Asking to join, once signed in with Telegram: just their profile. Who
- * invited them comes from the link, so there's nothing to ask about that.
+ * The personal profile step, once signed in with Telegram.
  */
 export function JoinForm({
   code, defaultName, defaultBio, defaultImage,
@@ -33,7 +32,7 @@ export function JoinForm({
     const response = await fetch("/api/join", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, name, bio, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
+      body: JSON.stringify({ step: "profile", code, name, bio, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
     });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -41,6 +40,7 @@ export function JoinForm({
       setSending(false);
       return;
     }
+    setSending(false);
     router.refresh();
   }
 
@@ -65,8 +65,8 @@ export function JoinForm({
       </div>
       {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end">
-        <button type="submit" disabled={sending || uploading} className="btn btn-primary">
-          {sending ? "Sending…" : "Ask to join"}
+        <button type="submit" disabled={sending || uploading} className="btn btn-primary w-full sm:w-auto">
+          {sending ? "Saving…" : "Continue"}
         </button>
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { RetroError } from "@/components/v6/retro-error";
 import { ownPublishedPlaces } from "@/lib/swap";
 import { redirect } from "next/navigation";
@@ -15,7 +16,7 @@ export const metadata = { title: "Look for a place · SimbaCasa" };
 export default async function NewRequestPage() {
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/requests/new");
-  if (!isMember(user)) redirect("/join");
+  if (!isMember(user) || !hasAcceptedOnboarding(user)) redirect("/join?next=/requests/new");
   // Hosts reply in chat, so the handle comes first — same as posting a place.
   if (!hasContact(user)) redirect("/profile?next=/requests/new");
   // Publishing an offer or a search needs an ID an admin has checked.

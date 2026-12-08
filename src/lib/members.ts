@@ -53,7 +53,7 @@ export async function getPublicProfile(id: string) {
   const [row] = await getDb()
     .select({ id: users.id, name: users.name, image: users.image, bio: users.bio, socialUrl: users.socialUrl,
       memberStatus: users.memberStatus, isBanned: users.isBanned, createdAt: users.createdAt,
-      idCheckStatus: users.idCheckStatus })
+      profileAnswers: users.profileAnswers, idCheckStatus: users.idCheckStatus })
     .from(users).where(eq(users.id, id)).limit(1);
   return row ?? null;
 }

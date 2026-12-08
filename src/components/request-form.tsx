@@ -126,8 +126,8 @@ export function RequestForm({ existing, ownPlaces = [] }: { existing?: HousingRe
           <StepBar step={3} back={() => showStep(false)} />
           <h1 className="v6-h1">Ready to post?</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            Once published, approved members can see your search and it&apos;s shared in the community&apos;s
-            Telegram group, without your name. We also use it to show you the homes that fit.
+            Visitors can see your search basics. Your personal note is for members. The basics are also shared
+            in the community&apos;s Telegram group without your name.
           </p>
           <dl className="mt-5 border-t border-[#E8E1D6]">
             <PreviewRow label="Where">
@@ -160,7 +160,7 @@ export function RequestForm({ existing, ownPlaces = [] }: { existing?: HousingRe
           <StepBar step={2} back="/post" />
           <h1 className="v6-h1">Tell us what you need.</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            We&apos;ll show you the places that fit right away. Approved members can see published searches.
+            We&apos;ll show you the places that fit right away. Visitors can see the basics of published searches.
           </p>
         </>
       ))}

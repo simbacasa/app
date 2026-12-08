@@ -12,6 +12,7 @@ import { reviewsAbout } from "@/lib/stays";
 import { reviewsEnabled } from "@/lib/pilot-flags";
 import { VerifiedMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
+import { profilePromptKeys, profilePrompts } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     notFound();
   }
 
+  const sharedAnswers = profilePromptKeys.flatMap((key) => {
+    const reply = person.profileAnswers[key];
+    return typeof reply === "string" && reply ? [{ key, answer: reply }] : [];
+  });
   const reviews = await reviewsAbout(id);
   const places = await getDb()
     .select({ id: listings.id, title: listings.title })
@@ -70,6 +75,16 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
               {socialLabel(person.socialUrl)}
             </a>
           </p>
+        )}
+        {sharedAnswers.length > 0 && (
+          <dl aria-label="Profile questions" className="mt-5 divide-y divide-line border-y border-line">
+            {sharedAnswers.map(({ key, answer }) => (
+              <div key={key} className="py-3">
+                <dt className="font-medium">{profilePrompts[key]}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-ink-soft">{answer}</dd>
+              </div>
+            ))}
+          </dl>
         )}
         {isSelf && (
           <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>

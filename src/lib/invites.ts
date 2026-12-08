@@ -7,13 +7,11 @@
  * every member we know who vouched for them, which is what an admin needs
  * when there's a problem with someone.
  *
- * People signing in without a link (those already in the Telegram group) also
- * wait for an admin. Once the bot exists it can approve group members itself.
+ * Confirmed Telegram group members join through onboarding without an invitation.
  */
 import { and, count, eq, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
-import { photoUrl } from "@/lib/photos";
 
 /** Unambiguous characters: no 0/O, 1/l/I. */
 const ALPHABET = "23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -62,45 +60,6 @@ export async function findInviter(code: string) {
   // A banned or removed member's link stops working.
   if (!row || row.isBanned || row.memberStatus !== "member") return null;
   return row;
-}
-
-export type JoinOutcome =
-  | { ok: true }
-  | { ok: false; message: string };
-
-/**
- * Record a signed-in person's request to join, through an invite link or
- * (code null) as someone already in the Telegram group.
- * Only for someone not yet a member: it never changes an existing member's
- * inviter, and a rejected person can't reapply by finding another link.
- */
-export async function requestToJoin(
-  user: User, code: string | null,
-  profile: { name: string; bio: string; avatarKey?: string | null },
-): Promise<JoinOutcome> {
-  if (user.memberStatus === "member") return { ok: false, message: "You're already a member." };
-  if (user.memberStatus === "rejected") {
-    return { ok: false, message: "Your request to join wasn't approved." };
-  }
-  if (user.joinRequestedAt) return { ok: false, message: "You've already asked to join." };
-
-  let invitedById: string | null = null;
-  if (code) {
-    const inviter = await findInviter(code);
-    if (!inviter) return { ok: false, message: "This invite link doesn't work any more." };
-    if (inviter.id === user.id) return { ok: false, message: "That's your own invite link." };
-    invitedById = inviter.id;
-  }
-
-  await getDb().update(users).set({
-    name: profile.name,
-    bio: profile.bio,
-    ...(profile.avatarKey !== undefined
-      ? { image: profile.avatarKey ? photoUrl(profile.avatarKey) : null } : {}),
-    invitedById, joinRequestedAt: new Date(), updatedAt: new Date(),
-  }).where(and(eq(users.id, user.id), eq(users.memberStatus, "pending"),
-    isNull(users.joinRequestedAt)));
-  return { ok: true };
 }
 
 /** Approve or reject someone waiting to join. */

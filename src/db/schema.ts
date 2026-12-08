@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
+import type { ProfileAnswers } from "@/lib/profile-prompts";
 import {
   pgTable, serial, integer, text, boolean, real, bigint, timestamp,
-  index, uniqueIndex, check, primaryKey, customType, type AnyPgColumn,
+  jsonb, index, uniqueIndex, check, primaryKey, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -56,6 +57,7 @@ export const users = pgTable("users", {
   bio: text("bio"),
   /** Optional link to their Instagram or other social profile; members only. See src/lib/social-link.ts. */
   socialUrl: text("social_url"),
+  profileAnswers: jsonb("profile_answers").$type<ProfileAnswers>().notNull().default({}),
 
   /* ---- Joining: every member is invited by another one (or was already in
      the Telegram group). An admin approves each new person. */
@@ -68,6 +70,9 @@ export const users = pgTable("users", {
   /** Whose invite link they joined through. Null for founding group members. */
   invitedById: text("invited_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   joinRequestedAt: timestamp("join_requested_at", { withTimezone: true }),
+  onboardingProfileAt: timestamp("onboarding_profile_at", { withTimezone: true }),
+  houseRulesAcceptedAt: timestamp("house_rules_accepted_at", { withTimezone: true }),
+  onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   reviewedById: text("reviewed_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 

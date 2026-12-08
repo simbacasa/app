@@ -1,14 +1,14 @@
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable, IdStorageUnavailableError } from "@/lib/id-photo-storage";
 import { z } from "zod";
 import { submitIdCheck } from "@/lib/id-check";
-import { requireContactableUser, authErrorResponse } from "@/lib/session";
+import { requireIdentityApplicant, authErrorResponse } from "@/lib/session";
 
 const schema = z.object({ docKey: z.string(), selfieKey: z.string() });
 
 /** Send an ID photo and a selfie for an admin to check. */
 export async function POST(request: Request) {
   try {
-    const user = await requireContactableUser();
+    const user = await requireIdentityApplicant();
     if (!idPhotoUploadsAvailable()) return Response.json({ error: ID_UPLOAD_UNAVAILABLE }, { status: 503 });
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return Response.json({ error: "Upload both photos." }, { status: 400 });

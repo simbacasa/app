@@ -1,3 +1,4 @@
+import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
@@ -37,7 +38,10 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   // Who to offer when marking a place taken: the members who asked about it.
   const candidates = new Map(await Promise.all(
     listings.filter((l) => l.status === "published")
-      .map(async (l) => [l.id, await guestCandidates(l.id, user.id)] as const),
+      .map(async (l) => {
+        const people = await guestCandidates(l.id, user.id);
+        return [l.id, onboardingReady(user) ? people : people.map((p) => ({ ...p, telegramHandle: null }))] as const;
+      }),
   ));
 
   return (
@@ -154,7 +158,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
       ) : (
         <div className="mt-6 space-y-3">
           {requests.map((r) => (
-            <HomeSearchCard key={r.id} href={`/requests/${r.id}`}
+            <HomeSearchCard key={r.id} href={`/requests/${r.id}`} editorialTitle={false}
               member={{ name: user.name, image: user.image, idChecked: user.idCheckStatus === "verified" }}
               city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
               roomLabel={ROOM_LABEL[r.roomType]}

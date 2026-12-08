@@ -16,11 +16,11 @@ export async function createUser(
     idDocKey: string | null; idSelfieKey: string | null; idCheckStatus: string }> = {},
 ) {
   await sql`INSERT INTO users (id, email, name, telegram_id, telegram_handle, member_status, is_admin,
-      image, id_doc_key, id_selfie_key, id_check_status)
+      image, id_doc_key, id_selfie_key, id_check_status, onboarding_profile_at, house_rules_accepted_at)
     VALUES (${id}, ${id + "@test.invalid"}, ${"Test " + id}, ${extra.telegramId ?? null},
       ${extra.handle === undefined ? "@" + id : extra.handle}, 'member', ${extra.isAdmin ?? false},
       ${extra.image ?? null}, ${extra.idDocKey ?? null}, ${extra.idSelfieKey ?? null},
-      ${extra.idCheckStatus ?? "verified"})`;
+      ${extra.idCheckStatus ?? "verified"}, now(), now())`;
 }
 
 export async function createListing(sql: postgres.Sql, hostId: string, status = "archived", title = "Test room") {

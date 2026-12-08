@@ -13,7 +13,7 @@ import { SunRays } from "./brand/sun-rays";
  */
 export interface HomeSearchCardProps {
   href?: string;
-  member: { name: string | null; image: string | null; idChecked?: boolean };
+  member?: { name: string | null; image: string | null; idChecked?: boolean };
   city: string;
   checkIn: number;
   checkOut: number;
@@ -24,25 +24,27 @@ export interface HomeSearchCardProps {
   areas?: string[];
   needs?: string[];
   aside?: React.ReactNode;
+  /** Management screens use the interface title style. */
+  editorialTitle?: boolean;
   /** Actions under the card (the author's own controls). */
   footer?: React.ReactNode;
 }
 
 export function HomeSearchCard({
-  href, member, city, checkIn, checkOut, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer,
+  href, member, city, checkIn, checkOut, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer, editorialTitle = true,
 }: HomeSearchCardProps) {
   const nights = checkOut - checkIn;
-  const name = member.name ?? "A member";
+  const name = member?.name ?? "A member";
   const body = (
     <>
-      <Portrait name={name} image={member.image} />
-      <div className="min-w-0 flex-1 p-4 sm:p-0 sm:pt-1 sm:pr-2">
+      {member && <Portrait name={name} image={member.image} />}
+      <div className={`min-w-0 flex-1 p-4 ${member ? "sm:p-0 sm:pt-1 sm:pr-2" : ""}`}>
         <div className="flex items-start justify-between gap-3">
           <PostKind kind="search" />
           {aside}
         </div>
-        <div className="mt-1.5 flex items-start justify-between gap-3">
-          <h3 className="text-title font-semibold tracking-[-0.01em]">
+        <div className={`mt-1.5 flex items-start justify-between gap-x-3 ${editorialTitle ? "flex-wrap gap-y-1" : ""}`}>
+          <h3 className={editorialTitle ? "public-card-title min-w-0 flex-[1_1_11rem]" : "text-title font-semibold tracking-[-0.01em]"}>
             {roomLabel} in {city}
           </h3>
           {budget && (
@@ -65,9 +67,11 @@ export function HomeSearchCard({
             {needs.map((n) => <span key={n} className="badge bg-petrol-tint text-petrol-deep">{n}</span>)}
           </div>
         )}
-        <p className="mt-3 flex items-center gap-2 text-sm text-ink">
-          <span className="font-medium">{name}</span>
-        </p>
+        {member && (
+          <p className="mt-3 text-xs text-ink-muted">
+            Posted by <span className="font-medium text-ink">{member.name?.trim() || "a member"}</span>
+          </p>
+        )}
       </div>
     </>
   );

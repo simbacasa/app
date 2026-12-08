@@ -1,25 +1,31 @@
+import { z } from "zod";
 import { joinSchema } from "@/lib/validation";
-import { requestToJoin } from "@/lib/invites";
+import { acceptHouseRules, checkCommunityAccess, finishOnboarding, saveOnboardingProfile } from "@/lib/onboarding";
 import { requireUser, authErrorResponse } from "@/lib/session";
 
-/** Ask to join SimbaCasa. An admin then approves or rejects it. */
+const actionSchema = z.discriminatedUnion("step", [
+  joinSchema.extend({ step: z.literal("profile") }),
+  z.object({ step: z.literal("rules"), accepted: z.literal(true), code: joinSchema.shape.code }),
+  z.object({ step: z.literal("check-group"), code: joinSchema.shape.code }),
+  z.object({ step: z.literal("complete") }),
+]);
+
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
-    const parsed = joinSchema.safeParse(await request.json());
+    const parsed = actionSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return Response.json(
-        { error: parsed.error.issues[0]?.message ?? "Check that and try again." },
-        { status: 400 },
-      );
+      return Response.json({ error: parsed.error.issues[0]?.message ?? "Check that and try again." }, { status: 400 });
     }
-    const { code, ...profile } = parsed.data;
-    const outcome = await requestToJoin(user, code, profile);
+
+    const input = parsed.data;
+    const outcome = await (input.step === "profile" ? saveOnboardingProfile(user, input.code, input)
+      : input.step === "rules" ? acceptHouseRules(user, input.code)
+      : input.step === "check-group" ? (input.code && user.houseRulesAcceptedAt ? acceptHouseRules(user, input.code) : checkCommunityAccess(user))
+      : finishOnboarding(user));
     if (!outcome.ok) return Response.json({ error: outcome.message }, { status: 409 });
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
-      { error: "Couldn't send that." }, { status: 500 },
-    );
+    return authErrorResponse(error) ?? Response.json({ error: "Couldn’t save that. Try again." }, { status: 500 });
   }
 }

@@ -1,3 +1,4 @@
+import { ExploreNavigation } from "@/components/explore-navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { HistoryBack } from "@/components/v6/history-back";
@@ -179,10 +180,10 @@ function Shell({
     // Bottom padding on mobile so the floating Map pill never covers the last card.
     <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-10 lg:pb-6">
       <div className="mb-2"><HistoryBack fallback="/search" /></div>
+      <ExploreNavigation active="/search" />
       <Suspense fallback={<div className="card h-16 lg:h-32 animate-pulse" />}>
         <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps} />
       </Suspense>
-      <Link href="/requests" className="v6-link mt-4 inline-block">People looking</Link>
       <div className="mt-4 sm:mt-6">{children}</div>
     </div>
   );
@@ -205,7 +206,7 @@ function Explore({ canFilterSwaps }: { canFilterSwaps: boolean }) {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 lg:pt-10">
       <div className="mb-2"><HistoryBack fallback="/" /></div>
-      <p className="v6-edition">Explore</p>
+      <ExploreNavigation active="/search" />
       <h1 className="v6-h1 mt-2">Find a home.</h1>
       <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
         Tell us the dates you actually need. We&apos;ll show what fits and then
@@ -220,7 +221,6 @@ function Explore({ canFilterSwaps }: { canFilterSwaps: boolean }) {
         Rather keep a search running?{" "}
         <Link href="/requests/new" className="v6-link">Post a home search</Link>
       </p>
-      <Link href="/requests" className="v6-link mt-3 inline-block">People looking</Link>
     </div>
   );
 }

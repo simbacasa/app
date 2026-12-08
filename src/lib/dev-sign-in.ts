@@ -1,16 +1,4 @@
-/**
- * Sign-in as one of the seed members, for testing.
- *
- * Telegram is the only real way in, and Telegram can't redirect back to
- * localhost — so without this, nothing behind sign-in could be tried before
- * the bot exists. It is deliberately narrow:
- *  - under `next dev` it just works;
- *  - on Vercel it exists only while TEST_SIGN_IN_CODE is set (during the test
- *    phase, so people like Boris can try the site from home), and every
- *    sign-in needs that code: the members include an admin;
- *  - it only signs in as the fixed seed members below, never a real person.
- * Remove TEST_SIGN_IN_CODE in Vercel to switch it off.
- */
+/** Optional demo accounts for local development and code-protected Vercel Previews. */
 import { createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import type { BetterAuthPlugin } from "better-auth";
@@ -19,25 +7,40 @@ import { timingSafeEqual } from "node:crypto";
 
 /** Seed members from scripts/seed.ts, chosen to cover the cases worth trying. */
 export const DEV_TEST_MEMBERS = [
-  { id: "u_anna", label: "Anna", note: "@anna_b · admin" },
-  { id: "u_cleo", label: "Cleo", note: "@cleo_k · member" },
-  { id: "u_ben", label: "Ben", note: "No Telegram username. Posting is unavailable." },
-  { id: "u_dara", label: "Dara", note: "member · ID not checked yet" },
-  { id: "u_finn", label: "Finn", note: "asked to join via Cleo's link · waiting" },
-  { id: "u_gil", label: "Gil", note: "new: signed in, hasn't asked to join" },
+  { id: "u_anna", label: "Anna", note: "Admin" },
+  { id: "u_cleo", label: "Cleo", note: "Approved member" },
+  { id: "u_ben", label: "Ben", note: "Approved member · no Telegram handle" },
+  { id: "u_dara", label: "Dara", note: "Identity verification" },
+  { id: "u_finn", label: "Finn", note: "Waiting for review" },
+  { id: "u_gil", label: "Gil", note: "Start onboarding" },
 ] as const;
 
 const TEST_MEMBER_IDS: ReadonlySet<string> = new Set(DEV_TEST_MEMBERS.map((m) => m.id));
 
-const isDevelopment = () => process.env.NODE_ENV === "development";
-
-export function isDevSignInEnabled(): boolean {
-  return isDevelopment() || Boolean(process.env.TEST_SIGN_IN_CODE);
+function isLoopbackUrl(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const { hostname, protocol } = new URL(value);
+    return (protocol === "http:" || protocol === "https:")
+      && ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+  } catch {
+    return false;
+  }
 }
 
-/** Outside development, a test sign-in needs the shared code. */
-export function testSignInNeedsCode(): boolean {
-  return !isDevelopment();
+export function isLocalDemoSignInEnabled(): boolean {
+  return process.env.NODE_ENV === "development"
+    && !process.env.VERCEL_ENV
+    && process.env.ENABLE_LOCAL_TEST_SIGN_IN === "1"
+    && isLoopbackUrl(process.env.BETTER_AUTH_URL);
+}
+
+export function isDevSignInEnabled(): boolean {
+  if (isLocalDemoSignInEnabled()) return true;
+  const deployment = process.env.VERCEL_ENV;
+  const localDevelopment = process.env.NODE_ENV === "development" && !deployment;
+  const codeLength = process.env.TEST_SIGN_IN_CODE?.trim().length ?? 0;
+  return (localDevelopment || deployment === "preview") && codeLength >= 16 && codeLength <= 200;
 }
 
 function codeMatches(given: string | undefined): boolean {
@@ -60,12 +63,14 @@ export function devSignIn() {
         if (!isDevSignInEnabled() || !TEST_MEMBER_IDS.has(ctx.body.userId)) {
           throw ctx.error("NOT_FOUND");
         }
-        if (testSignInNeedsCode() && !codeMatches(ctx.body.code)) {
+        if (isLocalDemoSignInEnabled()) {
+          if (!isLoopbackUrl(ctx.request?.url)) throw ctx.error("NOT_FOUND");
+        } else if (!codeMatches(ctx.body.code)) {
           throw ctx.error("FORBIDDEN", { message: "That test code isn't right." });
         }
         const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
         if (!user) {
-          throw ctx.error("BAD_REQUEST", { message: "Seed members not found. Run npm run db:seed." });
+          throw ctx.error("BAD_REQUEST", { message: "That test account is unavailable." });
         }
         const session = await ctx.context.internalAdapter.createSession(user.id);
         await setSessionCookie(ctx, { session, user });

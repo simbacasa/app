@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
+import { telegramCommunityStatus } from "../telegram-community";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("onboarding progress", () => {
+  const at = new Date();
+  const fresh = { onboardingProfileAt: null, houseRulesAcceptedAt: null, onboardingCompletedAt: null };
+  const member = { memberStatus: "member", idCheckStatus: "verified", isBanned: false } as const;
+
+  it("requires a saved profile and rules before verification can complete onboarding", () => {
+    expect(hasAcceptedOnboarding({ ...fresh, onboardingProfileAt: at })).toBe(false);
+    const accepted = { ...fresh, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(onboardingReady({ ...accepted, ...member, idCheckStatus: "submitted" })).toBe(false);
+    expect(onboardingReady({ ...accepted, ...member, memberStatus: "pending" })).toBe(false);
+    expect(onboardingReady({ ...accepted, ...member })).toBe(true);
+    expect(onboardingReady({ ...accepted, ...member, isBanned: true })).toBe(false);
+  });
+
+  it("recognises previously completed accounts without fabricating a rules acceptance", () => {
+    expect(onboardingReady({ ...fresh, ...member, onboardingCompletedAt: at })).toBe(true);
+  });
+});
+
+describe("Telegram community membership", () => {
+  const user = { id: "new-user", email: "someone@example.invalid", telegramId: 123 };
+
+  it.each([
+    [{ status: "member" }, "member"],
+    [{ status: "administrator" }, "member"],
+    [{ status: "restricted", is_member: true }, "member"],
+    [{ status: "restricted", is_member: false }, "outside"],
+    [{ status: "left" }, "outside"],
+    [{ status: "kicked" }, "outside"],
+    [{ status: "unknown" }, "unavailable"],
+  ])("interprets the Bot API response %o as %s", async (result, expected) => {
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-1001");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
+    const fetch = vi.fn(async () => Response.json({ ok: true, result }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(telegramCommunityStatus(user)).resolves.toBe(expected);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/getChatMember$/),
+      expect.objectContaining({ body: JSON.stringify({ chat_id: "-1001", user_id: 123 }) }),
+    );
+  });
+
+  it("does not grant access if Telegram cannot confirm membership", async () => {
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-1001");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    await expect(telegramCommunityStatus(user)).resolves.toBe("unavailable");
+  });
+
+  it("does not grant the demo shortcut in public production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("TELEGRAM_GROUP_ID", "");
+    await expect(telegramCommunityStatus({
+      id: "u_gil", email: "u_gil@users.telegram.invalid", telegramId: null,
+    })).resolves.toBe("unavailable");
+  });
+});

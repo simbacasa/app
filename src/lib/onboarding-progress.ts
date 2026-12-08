@@ -1,0 +1,12 @@
+import type { User } from "@/db/schema";
+
+type Progress = Pick<User, "onboardingProfileAt" | "houseRulesAcceptedAt" | "onboardingCompletedAt">;
+
+export function hasAcceptedOnboarding(user: Progress): boolean {
+  return Boolean(user.onboardingCompletedAt || (user.onboardingProfileAt && user.houseRulesAcceptedAt));
+}
+
+export function onboardingReady(user: Progress & Pick<User, "memberStatus" | "idCheckStatus" | "isBanned">): boolean {
+  return !user.isBanned && user.memberStatus === "member"
+    && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user);
+}
