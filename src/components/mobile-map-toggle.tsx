@@ -61,6 +61,13 @@ export function MobileMapToggle({
     return () => window.removeEventListener("popstate", onPop);
   }, [open]);
 
+  // Closing with the button also removes the history entry opening it added,
+  // so the browser's Back goes to the previous page, not to a closed map.
+  const closeMap = () => {
+    if (window.history.state?.map) window.history.back();
+    else setOpen(false);
+  };
+
   if (pins.length === 0) return null;
 
   if (!open) {
@@ -86,14 +93,15 @@ export function MobileMapToggle({
         onSearchArea={(b) => {
           const next = new URLSearchParams(params);
           next.set("bbox", `${b.south},${b.west},${b.north},${b.east}`);
+          // Replace the map's own history entry so Back returns to the results.
           setOpen(false);
-          router.push(`/search?${next}`);
+          router.replace(`/search?${next}`);
         }}
       />
 
       <button
         type="button"
-        onClick={() => setOpen(false)}
+        onClick={closeMap}
         className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10
                    btn bg-ink text-white shadow-lg px-5 py-2.5"
       >

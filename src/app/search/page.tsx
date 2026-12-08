@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { HistoryBack } from "@/components/v6/history-back";
 import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
 import { approximatePin, basicsOnly } from "@/lib/visibility";
@@ -177,6 +178,7 @@ function Shell({
   return (
     // Bottom padding on mobile so the floating Map pill never covers the last card.
     <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-10 lg:pb-6">
+      <div className="mb-2"><HistoryBack fallback="/search" /></div>
       <Suspense fallback={<div className="card h-16 lg:h-32 animate-pulse" />}>
         <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps} />
       </Suspense>
@@ -201,7 +203,8 @@ function SectionHead({ id, kicker, title, note }: {
 /** Explore before any dates: the search form, with room to breathe. */
 function Explore({ canFilterSwaps }: { canFilterSwaps: boolean }) {
   return (
-    <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 lg:pt-14">
+    <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 lg:pt-10">
+      <div className="mb-2"><HistoryBack fallback="/" /></div>
       <p className="v6-edition">Explore</p>
       <h1 className="v6-h1 mt-2">Find a home.</h1>
       <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
