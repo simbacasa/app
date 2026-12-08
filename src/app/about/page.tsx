@@ -14,10 +14,10 @@ const TRUST: [string, string][] = [
 ];
 
 const BELIEFS: [string, string][] = [
-  ["People before properties.", "Every home has a person behind it and every search is someone with a story."],
-  ["Trust without coldness.", "Checks that protect everyone, explained like a friend would."],
-  ["Fairness without hierarchy.", "Hosts and seekers, big and small contributions: same profile, same standing."],
-  ["Independent.", "Grown out of a community, not a property portal. It should feel that way, too."],
+  ["You're dealing with a person.", "Every post comes from a member, not an agency. You write to them directly on Telegram."],
+  ["Fair rent.", "Hosts promise not to profit from someone who needs a home. If a price looks wrong, tell us."],
+  ["Members only.", "An admin approves everyone who joins. No star ratings, no super hosts."],
+  ["It started in a group chat.", "SimbaCasa grew out of a Telegram group of about 17,000 people helping each other find a room. This is the same group, with a better noticeboard."],
 ];
 
 /** V6 About: the origin, the lion, how trust works and what we believe, in a light editorial layout. */
