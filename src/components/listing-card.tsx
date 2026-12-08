@@ -78,20 +78,18 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
 
         <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
           {bothWays && <BothWaysReason reason={bothWays} />}
-          {/* The reason leads: it is the most useful thing on the card. */}
-          <div className="border-l-2 border-gold pl-3">
-            <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-flexible">
-              What doesn&apos;t fit
-            </p>
-            <ul className="mt-1.5 space-y-0.5">
-              {listing.near.shortfalls.map((s, i) => (
-                <li key={i} className="text-sm text-ink flex items-start gap-2">
-                  <span aria-hidden className="mt-[0.55rem] h-px w-2 bg-flexible shrink-0" />
-                  {explainShortfall(s, listing.currency)}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* The reason leads: it is the most useful thing on the card. Said
+              plainly, in the same quiet form as "Fits your dates". */}
+          <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-flexible">
+            <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden className="shrink-0">
+              <path d="M1.5 7c1.2-2 2.6-2 3.9-.6S8 7.6 10.5 5" fill="none" stroke="currentColor"
+                    strokeWidth={1.5} strokeLinecap="round" />
+            </svg>
+            Almost fits
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-ink">
+            {listing.near.shortfalls.map((s) => sentence(explainShortfall(s, listing.currency))).join(" ")}
+          </p>
 
           <h3 className="mt-3 text-[1.1875rem] leading-snug font-medium tracking-[-0.01em] line-clamp-2 group-hover:underline underline-offset-4">
             {listing.title}
@@ -266,11 +264,17 @@ function SwapIcon() {
 /** LOCAL DRAFT: the one-line reason a result fits both ways. */
 function BothWaysReason({ reason }: { reason: string }) {
   return (
-    <div className="mb-3 border-l-2 border-petrol pl-3">
-      <p className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium uppercase tracking-[0.08em] text-petrol">
+    <div className="mb-3">
+      <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-petrol">
         <SwapIcon />Fits both ways
       </p>
-      <p className="mt-1 text-sm text-ink">{reason}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink">{reason}</p>
     </div>
   );
+}
+
+/** "Host wants 28+ nights, you want 19" → "Host wants 28+ nights, you want 19." */
+function sentence(text: string): string {
+  const t = text.trim();
+  return /[.!?]$/.test(t) ? t : `${t}.`;
 }

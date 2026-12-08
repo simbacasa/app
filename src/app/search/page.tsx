@@ -96,6 +96,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
         <div className="min-w-0">
+          {/* Phones: the map is a view you open from here, not a floating button. */}
+          <MobileMapToggle exact={exact} nearMisses={nearMisses} />
           {nothing ? (
             <EmptyState swapOnly={swapOnly} />
           ) : (
@@ -163,8 +165,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           </div>
         </div>
       </div>
-
-      <MobileMapToggle exact={exact} nearMisses={nearMisses} />
     </Shell>
   );
 }
@@ -176,7 +176,7 @@ function Shell({
 }) {
   return (
     // Bottom padding on mobile so the floating Map pill never covers the last card.
-    <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-24 lg:pb-6">
+    <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-10 lg:pb-6">
       <Suspense fallback={<div className="card h-16 lg:h-32 animate-pulse" />}>
         <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps} />
       </Suspense>

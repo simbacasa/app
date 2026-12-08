@@ -109,7 +109,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="pt-14 lg:pt-24">
+      <section id="principles" className="scroll-mt-6 pt-14 lg:pt-24">
         <h2 className="v6-h2">What we believe.</h2>
         <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {BELIEFS.map(([t, d]) => (

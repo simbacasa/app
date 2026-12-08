@@ -71,8 +71,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
  */
 function SiteFooter() {
   const links: [string, string][] = [
-    ["/search", "Find a home"], ["/new", "Share a home"], ["/about", "About"],
-    ["/first-pride", "The First Pride"], ["/membership", "Membership"],
+    // Finding, sharing and The First Pride live in the header and the bottom
+    // bar, so the footer keeps what people look for last: who we are and the rules.
+    ["/about", "About"], ["/about#principles", "Principles"], ["/membership", "Membership"],
     ["/privacy", "Privacy"], ["/terms", "Terms"],
   ];
   return (

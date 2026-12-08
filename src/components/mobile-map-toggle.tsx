@@ -11,8 +11,9 @@ import type { NearMiss } from "@/lib/matching";
 import { parseBbox } from "@/lib/bbox";
 
 /**
- * Mobile map view: a floating pill over the results that opens a full-screen
- * map, with a card sliding up when a pin is tapped.
+ * Mobile map view: a quiet "Show on map" link above the results that opens a
+ * full-screen map, with a card sliding up when a pin is tapped. (It used to
+ * float over the results, where it covered cards and competed with Explore.)
  *
  * A phone has no room for a side-by-side map, and a permanently visible one
  * would halve the space for results — which are the main content here. So the
@@ -64,15 +65,13 @@ export function MobileMapToggle({
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="lg:hidden fixed bottom-[calc(var(--v6-nav-h)+1rem)] left-1/2 -translate-x-1/2 z-30
-                   btn btn-primary shadow-[0_6px_18px_-8px_rgb(16_38_36/0.6)] px-5 py-2.5"
-      >
-        <MapIcon />
-        Map
-      </button>
+      <div className="lg:hidden -mt-1 mb-3 flex justify-end">
+        <button type="button" onClick={() => setOpen(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-medium text-petrol underline-offset-4 hover:underline">
+          <MapIcon />
+          Show on map
+        </button>
+      </div>
     );
   }
 
