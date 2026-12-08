@@ -1,7 +1,9 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "@/lib/id-check-policy";
 
 /** Big enough to read an ID card, small enough to upload quickly on a phone. */
 const MAX_SIDE = 1600;
@@ -64,15 +66,16 @@ export function IdCheckForm() {
 
   return (
     <div className="card p-5 space-y-5">
+      <p className="text-sm text-ink-muted">Add two photos: one of your ID and one selfie. Up to {MAX_ID_PHOTO_MB} MB each after compression.</p>
       <PhotoSlot label="Your ID or passport"
                  hint="The side with your photo and name. You can black out the ID number."
                  preview={previews.doc} uploading={busy === "doc"}
                  onPick={(f) => pick("doc", f)} />
-      <PhotoSlot label="A selfie"
+      <PhotoSlot label="A photo of you (selfie)"
                  hint="Just your face, clearly lit, so we can compare it with the ID."
-                 preview={previews.selfie} uploading={busy === "selfie"} capture
+                 preview={previews.selfie} uploading={busy === "selfie"}
                  onPick={(f) => pick("selfie", f)} />
-      {error && <p className="text-sm text-flinta">{error}</p>}
+      {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end">
         <button type="button" onClick={send} className="btn btn-primary"
                 disabled={!keys.doc || !keys.selfie || busy !== null}>
@@ -83,9 +86,9 @@ export function IdCheckForm() {
   );
 }
 
-function PhotoSlot({ label, hint, preview, uploading, capture, onPick }: {
+function PhotoSlot({ label, hint, preview, uploading, onPick }: {
   label: string; hint: string; preview: string | null; uploading: boolean;
-  capture?: boolean; onPick: (file: File | undefined) => void;
+  onPick: (file: File | undefined) => void;
 }) {
   return (
     <div>
@@ -98,7 +101,6 @@ function PhotoSlot({ label, hint, preview, uploading, capture, onPick }: {
         )}
         <label className="btn btn-secondary cursor-pointer">
           <input suppressHydrationWarning type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading}
-                 {...(capture ? { capture: "user" as const } : {})}
                  onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ""; }} />
           {uploading ? "Uploading…" : preview ? "Change" : "Add a photo"}
         </label>
@@ -116,7 +118,10 @@ async function shrink(file: File): Promise<File> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-  if (!blob) throw new Error("Couldn't read that image.");
-  return new File([blob], "photo.jpg", { type: "image/jpeg" });
+  for (const quality of [0.88, 0.78, 0.68]) {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (!blob) throw new Error("Couldn't read that image.");
+    if (blob.size <= MAX_ID_PHOTO_BYTES) return new File([blob], "photo.jpg", { type: "image/jpeg" });
+  }
+  throw new Error(`Choose a photo that can be compressed to ${MAX_ID_PHOTO_MB} MB or smaller.`);
 }

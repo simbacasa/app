@@ -16,3 +16,12 @@ export const FAIR_RENT_PLEDGE =
 export const TOO_MANY_LISTINGS =
   `You can have ${MAX_ACTIVE_LISTINGS} places up at once. Mark one as taken or archive it first.`;
 
+
+/** Human-readable stay limits shared by cards, listings and the post preview. */
+export function stayLengthLabel(min: number | null, max: number | null): string {
+  if (min !== null && max !== null && min !== max) return `${min} to ${max} nights`;
+  const length = min ?? max;
+  if (length === null) return "Any length";
+  const prefix = min !== null && max !== null ? "" : min !== null ? "At least " : "Up to ";
+  return `${prefix}${length} ${length === 1 ? "night" : "nights"}`;
+}

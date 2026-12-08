@@ -44,6 +44,10 @@ export async function createUploadUrl(
   contentType: PhotoType,
   bucket: string = requireEnv("R2_BUCKET"),
 ): Promise<{ uploadUrl: string; key: string }> {
+  if (isIdPhotoKey(key) && (isLocalIdPhotoKey(key) || bucket === process.env.R2_BUCKET
+    || bucket !== process.env.R2_ID_BUCKET)) {
+    throw new Error("ID uploads require a separate private bucket.");
+  }
   const url = new URL(objectUrl(bucket, key));
   url.searchParams.set("X-Amz-Expires", String(UPLOAD_URL_TTL_SECONDS));
 
@@ -70,6 +74,7 @@ export async function createUploadUrl(
  * three widths below rather than passing arbitrary ones.
  */
 export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
+  if (isIdPhotoKey(key)) throw new Error("ID photos have no public URL.");
   // Local sample data (scripts/seed.ts) points at the licensed images in
   // public/samples. Never in production: real keys come from uploads.
   if (key.startsWith("samples/") && process.env.NODE_ENV !== "production") return `/${key}`;
@@ -107,25 +112,13 @@ function objectUrl(bucket: string, key: string): string {
 
 /* ------------------------------------------------------------- ID checks */
 
-/**
- * ID photos and selfies go to their own bucket, which must have NO public
- * access (no r2.dev URL, no custom domain) and should be created with EU
- * jurisdiction. Admins see them only through links that expire in minutes,
- * and they're deleted as soon as the check is done.
- *
- * Locally, without R2_ID_BUCKET, they fall back to the photos bucket so the
- * flow can be tried; in production a missing R2_ID_BUCKET is an error, never
- * a silent fallback to the public bucket.
- */
-export function idBucket(): string {
-  const bucket = process.env.R2_ID_BUCKET;
-  if (bucket) return bucket;
-  if (process.env.NODE_ENV !== "production") return requireEnv("R2_BUCKET");
-  return requireEnv("R2_ID_BUCKET");
+export function isIdPhotoKey(key: string): boolean {
+  return key.startsWith("id-checks/") || isLocalIdPhotoKey(key);
 }
 
-/** ID photos can be large phone pictures; this only stops absurd uploads. */
-export const MAX_ID_PHOTO_BYTES = 25 * 1024 * 1024; // 25 MB
+export function isLocalIdPhotoKey(key: string): boolean {
+  return key.startsWith("id-checks-local/");
+}
 
 /** Account ids are letters, digits, "_" and "-"; anything else is refused rather than escaped. */
 const SAFE_USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -134,15 +127,15 @@ const SAFE_USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
  * An ID photo's key names the person it was issued to, so a submission can
  * only use photos its own sender uploaded: id-checks/<user id>/<random>.jpg
  */
-export function idCheckKey(userId: string, contentType: PhotoType): string {
+export function idCheckKey(userId: string, contentType: PhotoType, local = false): string {
   if (!SAFE_USER_ID.test(userId)) throw new Error("Unexpected account id for an ID upload.");
-  return `id-checks/${userId}/${crypto.randomUUID()}.${EXTENSION[contentType]}`;
+  return `${local ? "id-checks-local" : "id-checks"}/${userId}/${crypto.randomUUID()}.${EXTENSION[contentType]}`;
 }
 
 /** Was this key issued to this person by idCheckKey()? */
 export function isOwnIdCheckKey(userId: string, key: string): boolean {
   if (!SAFE_USER_ID.test(userId)) return false;
-  const prefix = `id-checks/${userId}/`;
+  const prefix = `${isLocalIdPhotoKey(key) ? "id-checks-local" : "id-checks"}/${userId}/`;
   return key.startsWith(prefix) && /^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(key.slice(prefix.length));
 }
 
@@ -154,15 +147,10 @@ export async function objectSize(key: string, bucket: string): Promise<number | 
   return Number(response.headers.get("content-length") ?? 0);
 }
 
-/** How long an admin's link to an ID photo works. */
-const VIEW_URL_TTL_SECONDS = 300;
-
-/** A short-lived link to look at one private object. */
-export async function createViewUrl(key: string, bucket: string): Promise<string> {
-  const url = new URL(objectUrl(bucket, key));
-  url.searchParams.set("X-Amz-Expires", String(VIEW_URL_TTL_SECONDS));
-  const signed = await r2Client().sign(new Request(url, { method: "GET" }), {
-    aws: { signQuery: true },
-  });
-  return signed.url;
+/** Server-side read for the authenticated admin photo route. */
+export async function readPrivatePhoto(key: string, bucket: string): Promise<Response | null> {
+  const response = await r2Client().fetch(objectUrl(bucket, key), { method: "GET", redirect: "error" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Could not read the private photo: ${response.status}`);
+  return response;
 }

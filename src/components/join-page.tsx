@@ -82,7 +82,7 @@ function Step({ viewer, code, here }: {
   if (viewer.joinRequestedAt) {
     return (
       <Notice title="Good to have you here.">
-        Your request is in, and an admin will look at it soon. Meanwhile you can{" "}
+        Your request is in. An admin will look at it soon. Meanwhile you can{" "}
         <Link href="/" className="underline underline-offset-2">browse places</Link>
         {" "}or{" "}
         <Link href="/profile" className="underline underline-offset-2">edit your profile</Link>.

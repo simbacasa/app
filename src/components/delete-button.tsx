@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -40,7 +41,7 @@ export function DeleteButton({ endpoint, what }: { endpoint: string; what: strin
       <p className="text-sm text-center">
         Delete this {what} for good? This can&apos;t be undone.
       </p>
-      {error && <p className="mt-2 text-xs text-center text-delete">{error}</p>}
+      {error && <RetroError className="mt-2">{error}</RetroError>}
       <div className="btn-row mt-3">
         <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="btn btn-secondary">
           Keep it

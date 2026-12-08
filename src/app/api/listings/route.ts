@@ -23,6 +23,10 @@ export async function POST(request: Request) {
       );
     }
 
+    if (parsed.data.blocks.length !== 1) {
+      return Response.json({ error: "Choose one date range per post. Create a new post for other dates." }, { status: 400 });
+    }
+
     // Geocoded once, here — never on page view. Anywhere in the world.
     const geo = await geocodeAddress(parsed.data.address);
     if (!geo.ok) {
@@ -30,7 +34,7 @@ export async function POST(request: Request) {
     }
 
     const id = await publishWithinLimit("offer", user.id, {},
-      (tx) => saveListing(parsed.data, geo.result, user.id, undefined, tx));
+      (tx) => saveListing({ ...parsed.data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {

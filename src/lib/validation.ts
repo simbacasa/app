@@ -48,6 +48,7 @@ export const listingSchema = z
     description: z.string().trim().max(4000, "Keep the description under 4000 characters").optional(),
     /** Shown to everyone, members or not. */
     summary: z.string().trim().max(160, "Keep the short description under 160 characters").optional(),
+    swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").nullable().optional(),
     address: z.string().trim().min(4, "Where is it?").max(200),
     // Captured when the host picks a suggestion, so the pin matches the text.
     lat: z.number().min(-90).max(90).nullable(),
@@ -126,6 +127,8 @@ export const requestSchema = z
     budgetPeriod: z.enum(["night", "week", "month"]),
     needsAnmeldung: z.boolean(),
     flintaOnly: z.boolean(),
+    // LOCAL DRAFT: one of their own published places, offered as a swap.
+    swapListingId: z.number().int().positive().nullable().default(null),
   })
   .refine((r) => toDayNumber(r.checkOut) > toDayNumber(r.checkIn), {
     message: "The move-out date must be after the move-in date",

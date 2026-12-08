@@ -41,7 +41,7 @@ export function PrideTicket({ number = null, name, sample = false, className = "
           </p>
           <p className="mt-[2.6cqw] flex flex-wrap items-baseline gap-x-[3cqw] gap-y-1">
             <span className="text-[4.2cqw] font-extrabold tracking-[-0.03em] text-gold">{pilot ? "The pilot." : "Three months on us."}</span>
-            <span className="text-[max(0.5625rem,2.2cqw)] text-background/80">{pilot ? "Berlin · about 30–50 members" : "Berlin · first 100 hosts"}{name ? ` · ${name}` : ""}</span>
+            <span className="text-[max(0.5625rem,2.2cqw)] text-background/80">{pilot ? "Berlin · about 30 to 50 members" : "Berlin · first 100 hosts"}{name ? ` · ${name}` : ""}</span>
           </p>
         </div>
       </div>
@@ -53,7 +53,7 @@ export function PrideTicket({ number = null, name, sample = false, className = "
             ? <span className="retro text-[6.4cqw] leading-[0.9]">PILOT</span>
             : number != null
               ? <span className="retro text-[13cqw] leading-[0.78]">{pad(number)}</span>
-              : <span className="retro text-[6.4cqw] leading-[0.9]">001<br />—100</span>}
+              : <span className="retro text-[6.4cqw] leading-[0.9]">001<br />to 100</span>}
           <span className="retro text-[3.2cqw] leading-none">{pilot ? "2026" : number != null ? "/ 100" : "EDITION"}</span>
           {sample ? <span className="retro mt-[1cqw] text-[2.8cqw] leading-none">SAMPLE</span> : <SunRays className="mt-[1.4cqw] w-[28%]" />}
         </div>

@@ -1,3 +1,4 @@
+import { expirePendingIdChecks } from "@/lib/id-check";
 import { expireStaleListings } from "@/lib/listings";
 import { syncListingPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
+  const idChecks = await expirePendingIdChecks();
   const expired = await expireStaleListings();
   for (const id of expired) await syncListingPost(id);
   const telegram = await retryTelegramPosts();
@@ -22,6 +24,6 @@ export async function GET(request: Request) {
   const reviewRequests = await sendReviewRequests();
   const notices = await sendMemberNotices();
   return Response.json({
-    expired: expired.length, reviewRequests, notices, telegram, deletionCleanup,
+    expired: expired.length, idChecks, reviewRequests, notices, telegram, deletionCleanup,
   });
 }

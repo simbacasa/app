@@ -1,5 +1,7 @@
 "use client";
 
+import { StayDateCalendar } from "./date-range-calendar";
+import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,8 +19,11 @@ import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 type RoomType = "whole_flat" | "shared" | "either";
 type Period = "night" | "week" | "month";
 
+/** One of the member's own published places, for offering a swap (local draft). */
+export interface OwnPlace { id: number; title: string; city: string }
+
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing }: { existing?: HousingRequest }) {
+export function RequestForm({ existing, ownPlaces = [] }: { existing?: HousingRequest; ownPlaces?: OwnPlace[] }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const e = existing;
@@ -40,6 +45,11 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
   const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? "month");
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
   const [flintaOnly, setFlintaOnly] = useState(e?.flintaOnly ?? false);
+  // LOCAL DRAFT: offer one of your own places as a swap.
+  const [offerSwap, setOfferSwap] = useState(e?.swapListingId != null);
+  const [swapListingId, setSwapListingId] = useState<number | null>(
+    e?.swapListingId ?? (ownPlaces.length === 1 ? ownPlaces[0].id : null));
+  const swapPlace = offerSwap ? ownPlaces.find((p) => p.id === swapListingId) ?? null : null;
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +87,11 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
       return;
     }
 
+    if (offerSwap && !swapPlace) {
+      setError("Pick which of your places you'd offer as a swap, or untick the swap.");
+      return;
+    }
+
     if (flow && !preview) { showStep(true); return; }
 
     setSaving(true);
@@ -89,6 +104,7 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
         budgetPeriod, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+        swapListingId: swapPlace?.id ?? null,
       }),
     });
 
@@ -115,10 +131,10 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
           </p>
           <dl className="mt-5 border-t border-[#E8E1D6]">
             <PreviewRow label="Where">
-              {place?.name ?? "—"}{areas.length > 0 && <span className="block text-xs font-normal text-ink-muted">{areas.join(", ")}</span>}
+              {place?.name ?? "Not set"}{areas.length > 0 && <span className="block text-xs font-normal text-ink-muted">{areas.join(", ")}</span>}
             </PreviewRow>
             <PreviewRow label="When">
-              {checkIn && checkOut && !invalidDates ? formatRange(toDayNumber(checkIn), toDayNumber(checkOut)) : "—"}
+              {checkIn && checkOut && !invalidDates ? formatRange(toDayNumber(checkIn), toDayNumber(checkOut)) : "Not set"}
               {datesFlexible && <span className="block text-xs font-normal text-ink-muted">Dates flexible</span>}
             </PreviewRow>
             <PreviewRow label="Type">{roomLabel}</PreviewRow>
@@ -126,6 +142,11 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
               {guests}{withChildren ? ", with children" : ""}{withPets ? ", with a pet" : ""}
             </PreviewRow>
             <PreviewRow label="Budget">{budget ? `${symbol}${budget} / ${budgetPeriod}` : "Any"}</PreviewRow>
+            <PreviewRow label="Swap">
+              {swapPlace ? (
+                <>Your place: {swapPlace.title}<span className="block text-xs font-normal text-ink-muted">{swapPlace.city}</span></>
+              ) : "No swap"}
+            </PreviewRow>
             <PreviewRow label="Also">
               {[needsAnmeldung && place?.country === "DE" && "Needs Anmeldung", flintaOnly && "FLINTA housing only"]
                 .filter(Boolean).join(" · ") || "Nothing else"}
@@ -145,26 +166,31 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
       ))}
 
       <div hidden={preview} className={`space-y-8 ${flow ? "mt-8" : ""}`}>
-      <Section title="When">
+      <Section title="When" hint="Use one date range per search post.">
+        {existing && <Link href="/requests/new" className="v6-link">Create a new search for other dates</Link>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="checkIn">Move in</label>
-            <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" required min={today} className="field"
-                   value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+            <input suppressHydrationWarning id="checkIn" type="date" disabled={Boolean(existing)} max="9999-12-31" required min={today} className="field"
+                   value={checkIn} onInput={(e) => setCheckIn(e.currentTarget.value)} />
           </div>
           <div>
             <label className="label" htmlFor="checkOut">Move out</label>
-            <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" required min={checkIn || today} className="field"
-                   value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+            <input suppressHydrationWarning id="checkOut" type="date" disabled={Boolean(existing)} max="9999-12-31" required min={checkIn || today} className="field"
+                   value={checkOut} onInput={(e) => setCheckOut(e.currentTarget.value)} />
           </div>
         </div>
-        <p className="min-h-4 text-xs">
-          {invalidDates ? (
-            <span className="text-flinta">Move-out needs to be after move-in.</span>
-          ) : nights > 0 ? (
-            <span className="text-ink-faint">{nights} {nights === 1 ? "night" : "nights"}</span>
-          ) : null}
-        </p>
+        {!existing && (
+          <StayDateCalendar today={today} checkIn={checkIn} checkOut={checkOut}
+                            onSelect={(start, end) => { setCheckIn(start); setCheckOut(end); }} />
+        )}
+        {invalidDates ? (
+          <RetroError title="Check your dates">Move-out needs to be after move-in.</RetroError>
+        ) : (
+          <p className="min-h-4 text-xs text-ink-faint">
+            {nights > 0 && <>{nights} {nights === 1 ? "night" : "nights"}</>}
+          </p>
+        )}
         <Check checked={datesFlexible} onChange={setDatesFlexible}
                label="My dates are flexible"
                hint="Hosts see this, so they know it's worth offering slightly different dates." />
@@ -242,6 +268,28 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
         </div>
       </Section>
 
+      <Section title="Swap" hint="Optional. Offer your home for a swap in the city or area you picked above. Approved members can see your preferred dates.">
+        <Check checked={offerSwap} onChange={setOfferSwap} label="I’m open to a home swap" />
+        {offerSwap && (ownPlaces.length > 0 ? (
+          <div>
+            <label className="label" htmlFor="swapListing">Which place</label>
+            <select suppressHydrationWarning id="swapListing" className="field" value={swapListingId ?? ""}
+                    onChange={(ev) => setSwapListingId(ev.target.value ? Number(ev.target.value) : null)}>
+              {ownPlaces.length > 1 && <option value="">Pick one of your places</option>}
+              {ownPlaces.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.city}</option>)}
+            </select>
+            <p className="mt-1.5 text-xs text-ink-faint">
+              Its card in the results then says &ldquo;Swap possible&rdquo;. Nothing is agreed until you both say yes.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted">
+            You haven&apos;t shared a place yet.{" "}
+            <Link href="/new" className="v6-link">Offer a home</Link> first, then come back to add it here.
+          </p>
+        ))}
+      </Section>
+
       <Section title="About your stay"
                hint="Optional. Why you're coming, what you'll be doing, anything a host should know. Your profile already says who you are.">
         <div>
@@ -254,7 +302,7 @@ export function RequestForm({ existing }: { existing?: HousingRequest }) {
 
       </div>
 
-      {error && <p role="alert" className="mt-6 text-sm text-delete">{error}</p>}
+      {error && <RetroError className="mt-6">{error}</RetroError>}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}

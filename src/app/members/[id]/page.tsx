@@ -145,7 +145,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             <span>
               <span className="font-medium text-ink">Approved member.</span>{" "}
               {person.memberStatus === "member"
-                ? "Invited by a member, or already in the Telegram group, and approved by an admin."
+                ? "An admin approved them after a member invited them or they joined the Telegram group."
                 : "Not approved yet."}
             </span>
           </li>
@@ -170,7 +170,7 @@ function Check({ on }: { on: boolean }) {
           <path d="M2.5 6.3l2.3 2.2L9.5 3.8" fill="none" stroke="currentColor" strokeWidth={1.8}
                 strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-      ) : <span className="text-[0.625rem] leading-none">–</span>}
+      ) : <span className="text-[0.625rem] leading-none">−</span>}
     </span>
   );
 }

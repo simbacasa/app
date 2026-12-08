@@ -8,11 +8,10 @@ import { LionSeal } from "@/components/v6/lion-seal";
 /**
  * V6 header: a light editorial masthead on every page. The circular lion and
  * the wordmark, quiet Inter links on desktop, a menu on phones. Signed-in
- * phones also get the bottom bar (BottomNav); the menu keeps every account
- * action (My posts, Invite, Admin) one tap away.
+ * phones have a bottom bar and a short menu for the main actions and invites.
  */
 export type HeaderViewer = {
-  signedIn: boolean; isAdmin: boolean; isMember: boolean;
+  signedIn: boolean; isMember: boolean;
   /** Shown under the header for signed-in people who aren't members yet. */
   notice: "rejected" | "waiting" | "ask" | null;
 };
@@ -25,17 +24,21 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const current = (href: string) =>
     (href === "/" ? path === "/" : path === href || path.startsWith(href + "/")) ? "page" : undefined;
 
-  const primary: [string, string][] = [
+  const homeLinks: [string, string][] = [
     ["/search", "Find a home"],
-    [viewer.signedIn ? "/post" : "/new", "Share a home"],
+    ["/new", "Share a home"],
+  ];
+  const primary: [string, string][] = [
+    ...homeLinks,
     ["/about", "About"],
     ["/first-pride", "The First Pride"],
   ];
+  const memberLinks: [string, string][] = [];
+  if (viewer.isMember) memberLinks.push(["/invite", "Invite"]);
   const account: [string, string][] = viewer.signedIn
-    ? [["/my-listings", "My posts"], ["/profile", "Profile"],
-       ...(viewer.isMember ? [["/invite", "Invite"] as [string, string]] : []),
-       ...(viewer.isAdmin ? [["/admin", "Admin"] as [string, string]] : [])]
+    ? [["/my-listings", "My posts"], ["/profile", "Profile"], ...memberLinks]
     : [["/sign-in", "Sign in"]];
+  const mobileLinks = viewer.signedIn ? homeLinks : [...homeLinks, ...account];
 
   const link =
     "inline-flex min-h-11 items-center px-2.5 whitespace-nowrap text-ink/80 hover:text-petrol " +
@@ -74,12 +77,18 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
             </summary>
             <div className="absolute inset-x-0 top-full z-40 border-y border-line bg-background text-ink">
               <nav aria-label="Menu" className="mx-auto grid max-w-6xl px-5 py-2 text-[1.0625rem]">
-                {[...primary, ...account].map(([href, label]) => (
+                {mobileLinks.map(([href, label]) => (
                   <Link key={label} href={href} aria-current={current(href)}
                         className="flex min-h-12 items-center border-b border-[#E8E1D6] last:border-0 aria-[current=page]:font-medium aria-[current=page]:text-petrol">
                     {label}
                   </Link>
                 ))}
+                {viewer.isMember && (
+                  <Link href="/invite" aria-current={current("/invite")}
+                        className="flex min-h-12 items-center aria-[current=page]:font-medium aria-[current=page]:text-petrol">
+                    Invite a friend
+                  </Link>
+                )}
                 {!viewer.signedIn && <Link href="/join" className="btn btn-primary my-3">Join the community</Link>}
               </nav>
             </div>

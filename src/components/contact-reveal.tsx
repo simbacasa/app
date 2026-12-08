@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import Link from "next/link";
 
@@ -109,7 +110,7 @@ export function ContactReveal({
         <p className="text-sm text-ink-soft">
           You&apos;ll arrange everything directly with the host. We&apos;re not involved after this.
         </p>
-        {error && <p className="mt-1.5 text-xs text-flinta">{error}</p>}
+        {error && <RetroError className="mt-1.5">{error}</RetroError>}
       </div>
       <button onClick={reveal} disabled={loading} className="btn btn-primary w-full sm:w-auto">
         {loading ? "…" : "Say hello"}

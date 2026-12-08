@@ -111,9 +111,25 @@
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to   { opacity: 1; transform: none; }
 }
-@keyframes v6-load {
+@keyframes site-loading-sweep {
   from { transform: translateX(-100%); }
   to   { transform: translateX(300%); }
+}
+body:has(.site-loading) {
+  overflow: hidden;
+}
+body:has(.site-loading) > :is(header, nav, footer) {
+  visibility: hidden;
+}
+.site-loading-bar {
+  background: repeating-linear-gradient(
+    to right, var(--color-petrol) 0 7px, transparent 7px 10px
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-loading-bar {
+    animation: site-loading-sweep 700ms steps(18, end) infinite;
+  }
 }
 @keyframes pixel-in {
   from { opacity: 0; }
@@ -694,9 +710,24 @@
 body { padding-bottom: var(--v6-nav-h); }
 
 @layer components {
-  /* Controls: quieter, squarer, 44px+ targets. */
-  .btn { border-radius: 3px; font-weight: 500; font-size: 0.9375rem; }
-  .btn-primary { color: var(--color-background); }
+  /* A shallow bevel gives shared buttons a raised edge and a pressed state. */
+  .btn {
+    --button-highlight: #ffffffb3;
+    --button-shadow: #002c3026;
+    border-radius: 2px;
+    font-weight: 500;
+    font-size: 0.9375rem;
+    box-shadow: inset 1px 1px var(--button-highlight), inset -2px -2px var(--button-shadow);
+  }
+  .btn:active:not(:disabled) {
+    box-shadow: inset 2px 2px var(--button-shadow), inset -1px -1px var(--button-highlight);
+  }
+  .btn-primary {
+    --button-highlight: #ffffff42;
+    --button-shadow: #002c3066;
+    color: var(--color-background);
+    border-color: var(--color-petrol-deep);
+  }
   .btn-secondary { background: transparent; color: var(--color-petrol); border-color: var(--color-petrol); }
   .btn-secondary:hover:not(:disabled) { background: var(--color-petrol-tint); border-color: var(--color-petrol); }
   .btn-tertiary { font-weight: 500; text-underline-offset: 4px; }
@@ -760,15 +791,15 @@ body { padding-bottom: var(--v6-nav-h); }
 
   /* Simba Moment: a restrained early-desktop window for real milestones. */
   .v6-moment { border: 1px solid var(--color-petrol); background: var(--color-background); }
-  .v6-moment-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    background: var(--color-petrol); color: var(--color-background);
-    font-family: var(--font-retro); font-size: 1.125rem; padding: 0.25rem 0.375rem 0.25rem 0.75rem;
-  }
 
   /* Offer / search label: plain petrol capitals, no chip. */
   .v3-kind { background: none; padding: 0; color: var(--color-petrol); font-weight: 600; }
 
   /* Hairline groups instead of cards. */
   .v6-rule { border-top: 1px solid #E8E1D6; }
+}
+
+[data-validation-error] {
+  outline: 2px solid var(--color-delete);
+  outline-offset: 2px;
 }

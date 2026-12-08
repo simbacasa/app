@@ -4,17 +4,17 @@ import { LionSeal } from "@/components/v6/lion-seal";
 
 export const metadata = {
   title: "About · SimbaCasa",
-  description: "A more human way to find home. How SimbaCasa grew out of a Berlin Telegram group, and how it works.",
+  description: "A more human way to find home. How SimbaCasa grew out of a Berlin Telegram group and how it works.",
 };
 
 const TRUST: [string, string][] = [
-  ["Community approval", "Every new member is approved by an admin, often after an invite from someone already here. Approved members see full listings, see what others are looking for, and can say hello."],
+  ["Community approval", "Every new member is approved by an admin, often after an invite from someone already here. Approved members see full listings, see what others are looking for and can say hello."],
   ["Identity", "Community approval isn't an official ID verification. How SimbaCasa verifies identity is still being decided. During the pilot we aren't collecting new ID documents."],
   ["Fairness", "Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. If a price seems unfair, anyone can report it and an admin takes a look."],
 ];
 
 const BELIEFS: [string, string][] = [
-  ["People before properties.", "Every home has a person behind it, and every search is someone with a story."],
+  ["People before properties.", "Every home has a person behind it and every search is someone with a story."],
   ["Trust without coldness.", "Checks that protect everyone, explained like a friend would."],
   ["Fairness without hierarchy.", "Hosts and seekers, big and small contributions: same profile, same standing."],
   ["Independent.", "Grown out of a community, not a property portal. It should feel that way, too."],
@@ -30,8 +30,7 @@ export default function AboutPage() {
           <h1 className="v6-display mt-4 max-w-[14ch] text-petrol">A more human way to find home.</h1>
           <p className="mt-5 max-w-[40ch] text-[1.0625rem] leading-relaxed">
             SimbaCasa is a closed community board for rooms, flatshares and
-            sublets in Berlin. People offer homes, people say what they need,
-            and every member is approved by the community first.
+            sublets in Berlin. People offer homes and share what they need. The community approves every member first.
           </p>
         </div>
         <figure className="mt-8 lg:mt-0">
@@ -45,13 +44,13 @@ export default function AboutPage() {
         <p className="v6-edition">How it started</p>
         <p className="v6-h1 mt-3 max-w-[28ch]">
           It started the way most good things in Berlin start: someone needed a
-          room, and someone else knew someone.
+          room and someone else knew someone.
         </p>
         <ol className="mt-8 grid gap-6 md:grid-cols-3 md:gap-10">
           {[
-            ["Then", "A Telegram group. People posted rooms, people posted what they needed, and other people helped. It grew to about 17,000 of us: spare rooms, summer sublets, “my friend is leaving in March”."],
-            ["The catch", "Group chats are wonderful and chaotic. Good offers scrolled away in an hour, nobody knew who was real, and prices crept up because someone, somewhere, would pay."],
-            ["Now", "We kept the part that worked, people helping people, and added a little structure: approved members, a fair-price pledge, and a search that shows what nearly fits too."],
+            ["Then", "A Telegram group. People posted rooms, people posted what they needed and other people helped. It grew to about 17,000 of us: spare rooms, summer sublets, “my friend is leaving in March”."],
+            ["The catch", "Group chats are wonderful and chaotic. Good offers scrolled away in an hour, nobody knew who was real and prices crept up because someone, somewhere, would pay."],
+            ["Now", "We kept the part that worked, people helping people and added a little structure: approved members, a fair-price pledge and a search that shows what nearly fits too."],
           ].map(([k, t]) => (
             <li key={k} className="border-t border-[#E8E1D6] pt-4">
               <p className="font-medium text-petrol">{k}</p>

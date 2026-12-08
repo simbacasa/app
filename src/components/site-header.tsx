@@ -11,7 +11,6 @@ export async function SiteHeader() {
   const member = user ? isMember(user) : false;
   const viewer: HeaderViewer = {
     signedIn: !!user,
-    isAdmin: !!user?.isAdmin,
     isMember: member,
     notice: user && !member
       ? user.memberStatus === "rejected" ? "rejected" : user.joinRequestedAt ? "waiting" : "ask"

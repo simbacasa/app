@@ -12,7 +12,7 @@ import { pendingIdChecks } from "@/lib/id-check";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Admin · SimbaCasa" };
+export const metadata = { title: "Admin · SimbaCasa", robots: { index: false, follow: false } };
 
 const host = alias(users, "host");
 const hostInviter = alias(users, "host_inviter");
@@ -24,11 +24,11 @@ const who = (u: { name: string | null; telegramHandle: string | null }) =>
 export default async function AdminPage() {
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/admin");
-  if (!user.isAdmin) redirect("/");
+  if (!user.isAdmin || user.isBanned) redirect("/");
 
   const [requests, idChecks, members, rows] = await Promise.all([
     pendingJoinRequests(),
-    pendingIdChecks(user.id),
+    pendingIdChecks(),
     allMembers(),
     getDb()
       .select({
@@ -69,7 +69,7 @@ export default async function AdminPage() {
                         <>
                           Invited by <span className="font-medium">{who(inviter)}</span>
                           <span className="text-ink-faint tabular-nums">
-                            {" "}— has invited {inviter.invitedCount}, {inviter.approvedCount} approved
+                            {" · "}{inviter.invitedCount} invited, {inviter.approvedCount} approved
                             {inviter.bannedCount > 0 && `, ${inviter.bannedCount} banned`}
                           </span>
                         </>
@@ -98,8 +98,7 @@ export default async function AdminPage() {
       <h2 className="mt-12 text-xl font-medium tracking-tight">ID checks</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Compare the ID with the selfie. Either answer deletes both photos; only
-        the result, the date and your name are kept. Links work for 5 minutes:
-        reload the page if they've stopped.
+        the result, the date and your name are kept. Each photo opened is logged.
       </p>
       {idChecks.length === 0 ? (
         <p className="card p-8 mt-6 text-center text-ink-soft">Nobody waiting.</p>

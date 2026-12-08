@@ -18,12 +18,14 @@ export function SearchSummary({
   checkOut,
   guests,
   place,
+  canFilterSwaps,
 }: {
   checkIn: number;
   checkOut: number;
   guests: number;
   /** The city searched, or null for everywhere. */
   place: string | null;
+  canFilterSwaps: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const nights = checkOut - checkIn;
@@ -44,7 +46,7 @@ export function SearchSummary({
           <SearchIcon />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium truncate">
-              {place ?? "Everywhere"} · {short(checkIn)} – {short(checkOut)}
+              {place ?? "Everywhere"} · {short(checkIn)} to {short(checkOut)}
             </span>
             <span className="block text-xs text-ink-faint">
               {nights} {nights === 1 ? "night" : "nights"} ·{" "}
@@ -70,7 +72,7 @@ export function SearchSummary({
                   ×
                 </button>
               </div>
-              <SearchForm compact />
+              <SearchForm compact canFilterSwaps={canFilterSwaps} />
             </div>
           </div>
         )}
@@ -78,7 +80,7 @@ export function SearchSummary({
 
       {/* Desktop: room for the full form. */}
       <div className="hidden lg:block">
-        <SearchForm compact />
+        <SearchForm compact canFilterSwaps={canFilterSwaps} />
       </div>
     </>
   );

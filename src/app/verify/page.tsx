@@ -1,3 +1,6 @@
+import { RetroError } from "@/components/v6/retro-error";
+import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
+import { idPhotoCutoff, ID_PHOTO_RETENTION_DAYS } from "@/lib/id-check-policy";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
@@ -23,6 +26,8 @@ export default async function VerifyPage({ searchParams }: {
   if (!hasContact(user)) redirect(`/profile?next=/verify`);
 
   const verified = user.idCheckStatus === "verified";
+  const pending = user.idCheckStatus === "submitted";
+  const expired = pending && (user.idSubmittedAt ?? user.updatedAt) <= idPhotoCutoff();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       <p className="v6-edition">Step 2 of 2 · Verify your ID</p>
@@ -55,7 +60,7 @@ export default async function VerifyPage({ searchParams }: {
             <p>Your ID is verified. You can now contact hosts and publish homes or searches.</p>
             <Link href={next} className="btn btn-primary mt-4">Make yourself at home</Link>
           </Moment>
-        ) : user.idCheckStatus === "submitted" ? (
+        ) : pending && !expired ? (
           <div role="status" className="border-l-2 border-petrol pl-4">
             <div className="text-sm text-ink-muted">
               <p className="font-semibold text-ink">Verification pending</p>
@@ -66,13 +71,19 @@ export default async function VerifyPage({ searchParams }: {
         ) : (
           <>
             {user.idCheckStatus === "rejected" && (
-              // Serious and plain: no retro here.
-              <p role="alert" className="rounded-md border border-line-strong border-l-[3px] border-l-delete bg-surface p-4 mb-4 text-sm text-ink">
+              <RetroError title="ID check unsuccessful" className="mb-4">
                 The admins couldn&apos;t confirm your ID from the last photos. You
                 can send new ones.
-              </p>
+              </RetroError>
             )}
-            <IdCheckForm />
+            {expired && (
+              <RetroError title="Submission expired" className="mb-4">
+                Your submission expired. Upload a new ID photo and selfie to try again.
+              </RetroError>
+            )}
+            {idPhotoUploadsAvailable() ? <IdCheckForm /> : (
+              <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
+            )}
           </>
         )}
       </div>
@@ -80,13 +91,13 @@ export default async function VerifyPage({ searchParams }: {
       <section className="mt-12 border-t border-line pt-6 text-sm text-ink-muted max-w-prose space-y-3">
         <h2 className="v6-h2 !text-[1.375rem] text-ink">What happens to the photos</h2>
         <p>
-          They&apos;re stored privately, only an admin can open them, and only for a
-          few minutes at a time. They&apos;re kept until an admin has looked at them,
-          then both photos are deleted. We keep only that your ID was checked,
-          when, and by which admin. If you delete your account, they&apos;re deleted too.
+          They&apos;re stored privately. Only admins can open them through the review page.
+          Both photos are deleted after review. If your submission is still waiting after {ID_PHOTO_RETENTION_DAYS} days, it expires
+          and the photos are removed by the daily cleanup. If you delete your account,
+          they&apos;re deleted too.
         </p>
         <p>
-          An admin&apos;s ID check isn&apos;t an official identity verification, and it
+          An admin&apos;s ID check isn&apos;t official identity verification and
           doesn&apos;t vouch for anyone&apos;s behaviour, so keep meeting and agreeing
           things the way you normally would.
         </p>

@@ -47,7 +47,7 @@ export function HomeHero() {
             <Link href="/new" className="v3-action v3-action-cream !px-4">Share a home <Arrow className="v3-action-arrow" /></Link>
           </div>
           <p className="display mt-7 hidden text-[clamp(1.75rem,1.2rem+1.1vw,2.375rem)] font-light italic text-ink lg:block">
-            Feeling home, wherever you go.
+            Feeling home, wherever you are.
           </p>
 
           {/* Desktop actions and trust row. */}
@@ -62,7 +62,7 @@ export function HomeHero() {
         <DesktopCollage />
 
         <p className="display -mt-1 text-center text-[clamp(1.5rem,6vw,2rem)] italic text-background lg:hidden">
-          Feeling <span className="relative inline-block">home,<Swash /></span> wherever you go.
+          Feeling <span className="relative inline-block">home,<Swash /></span> wherever you are.
         </p>
       </div>
     </section>

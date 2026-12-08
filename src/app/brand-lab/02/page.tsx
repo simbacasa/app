@@ -43,7 +43,7 @@ export default function BrandLab02() {
       <Concept letter="C" name="The Bold Community"><HeroBoldCommunity /></Concept>
 
       <Section n="02" id="type" kicker="Typography" title={<span className="campaign text-[clamp(2.5rem,6vw,4.25rem)]">Less hotel. More poster.</span>}
-               intro="Same three typefaces. What changes is how hard they're allowed to play: bigger jumps in scale, bold Inter as a campaign voice, Fraunces at its loudest weight, and one oversized word where a sentence used to be.">
+               intro="Same three typefaces. What changes is how hard they're allowed to play: bigger jumps in scale, bold Inter as a campaign voice, Fraunces at its loudest weight and one oversized word where a sentence used to be.">
         <Typography />
       </Section>
 
@@ -63,7 +63,7 @@ export default function BrandLab02() {
       </Section>
 
       <Section n="06" id="pride" kicker="The First Pride" title="Three cards worth keeping."
-               intro="A pass, a ticket and a club card. Each is collectible and personal, and none looks like a bank card. Names and numbers are samples: founding hosts aren't recorded anywhere yet.">
+               intro="A pass, a ticket and a club card. Each is collectible and personal and none looks like a bank card. Names and numbers are samples: founding hosts aren't recorded anywhere yet.">
         <Pride />
       </Section>
 
@@ -365,7 +365,7 @@ function Kit() {
           <div className="graph-paper relative grid gap-5 p-5">
             <Annotation arrow="down-right" className="text-petrol">look, a balcony</Annotation>
             <p className="flex flex-wrap gap-x-5 gap-y-2 text-petrol">
-              <RegNo>REG. 0027</RegNo><RegNo>SC—BLN</RegNo><RegNo>14A ✓</RegNo>
+              <RegNo>REG. 0027</RegNo><RegNo>SC-BLN</RegNo><RegNo>14A ✓</RegNo>
             </p>
             <div className="flex items-center gap-4">
               <span className="halftone block size-14 rounded-full text-petrol" aria-hidden />
@@ -414,7 +414,7 @@ function Photography() {
             <li>Shared kitchens mid-conversation, not staged for dinner.</li>
             <li>People in their own rooms, doing their own thing.</li>
             <li>Objects that say who lives there: plants, records, a bike in the hall.</li>
-            <li>Newcomers with boxes, and people who&apos;ve been here twenty years.</li>
+            <li>Newcomers with boxes and people who&apos;ve been here twenty years.</li>
             <li>Natural light, even when it&apos;s grey. Berlin is often grey.</li>
           </ul>
         </div>
@@ -431,7 +431,7 @@ function Photography() {
       </div>
       <p className="text-[0.875rem] text-ink-muted">
         Next step: a small commission or a member photo call (with consent and
-        a release) for 20–30 real pictures. Until then, samples stay labelled
+        a release) for 20 to 30 real pictures. Until then, samples stay labelled
         and stay in the Brand Lab.
       </p>
     </div>
@@ -496,7 +496,7 @@ function Pride() {
       <p className="text-[0.875rem] text-ink-muted">
         All copy is the existing offer: the first 100 hosts, three months free.
         No new benefit, eligibility rule or permanence is implied. Who counts as
-        a founding host, and whether the number is kept for good, is still a decision (see 09).
+        a founding host and whether the number is kept for good, is still a decision (see 09).
       </p>
     </div>
   );
@@ -525,7 +525,7 @@ function Headers() {
         </div>
         <p className="mt-4 max-w-2xl text-[0.9375rem] text-ink-muted">
           Today the phone header shows the lion alone at 30px, which reads as a
-          generic sun. Proposal: lion at 34px with the wordmark beside it, and
+          generic sun. Proposal: lion at 34px with the wordmark beside it and
           the secondary links in a menu so &quot;Post&quot; keeps its place.
           The menu is new UI and would need building; the links in it stay the same.
         </p>
@@ -543,7 +543,7 @@ function ProductCheck() {
      "Decide if searches become visible to members (privacy call). Until then, B can only go live with offers on the board."],
     ["First Pride cards show a name, a number and \"host since\".",
      "Nothing records founding hosts or numbers. No eligibility rule exists.",
-     "Define who counts, how numbers are given, and whether recognition is permanent."],
+     "Define who counts, how numbers are given and whether recognition is permanent."],
     ["\"Three months on us\" on cards, ticket and story.",
      "There are no payments, so there's nothing to make free yet. /membership is a preview.",
      "Payment provider and how the free months are applied."],

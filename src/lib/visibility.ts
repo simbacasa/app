@@ -2,8 +2,7 @@
  * What someone without an approved account may see of a listing.
  *
  * Agreed with Boris on 13 Nov 2026: anyone can browse the basics (what kind of
- * place, roughly where, how much, when). The full details (exact address,
- * description, all the photos, who's hosting) and the contact button are
+ * place, roughly where, how much, when). The full details (description, all the photos, who's hosting) and the contact button are
  * for approved members. Since 7 Dec 2026 the host's short description
  * (`summary`, a separate field they write knowing it's public) is a basic too;
  * the full description stays members-only. It keeps the board useful to look at from outside
@@ -15,6 +14,10 @@ const GRID = 0.005;
 
 export function approximate(value: number): number {
   return Math.round(value / GRID) * GRID;
+}
+
+export function approximatePin<T extends { lat: number; lng: number }>(listing: T): T {
+  return { ...listing, lat: approximate(listing.lat), lng: approximate(listing.lng) };
 }
 
 /**
@@ -35,9 +38,7 @@ export function basicsOnly<T extends { lat: number; lng: number; description: st
   listing: T,
 ): T {
   return {
-    ...listing,
-    lat: approximate(listing.lat),
-    lng: approximate(listing.lng),
+    ...approximatePin(listing),
     description: null,
   };
 }

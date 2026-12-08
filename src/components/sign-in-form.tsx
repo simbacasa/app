@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "@/lib/auth-client";
@@ -53,7 +54,7 @@ export function SignInForm({ telegram, testMembers, needsCode = false, next: nex
           TELEGRAM_CLIENT_SECRET to the environment.
         </p>
       )}
-      {error && <p className="mt-2 text-xs text-flinta">{error}</p>}
+      {error && <RetroError className="mt-2">{error}</RetroError>}
 
       <p className="mt-4 text-xs text-ink-faint leading-relaxed">
         Use the Telegram account you're in the group with. You'll need a

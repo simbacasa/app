@@ -70,7 +70,7 @@ export function formatRange(start: number, end: number): string {
     new Date(start * MS_PER_DAY).getUTCFullYear() ===
     new Date(end * MS_PER_DAY).getUTCFullYear();
 
-  return `${fmt(start, !sameYear)} – ${fmt(end, true)}`;
+  return `${fmt(start, !sameYear)} to ${fmt(end, true)}`;
 }
 
 /** One day for display, e.g. "20 Mar 2026". */

@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useId, useState } from "react";
 
 /**
@@ -52,7 +53,7 @@ export function MembershipPicker({ onContinue }: { onContinue?: (amount: number)
             <span className="flex items-baseline justify-between gap-3">
               <span className="flex items-baseline gap-1">
                 <span className="display text-[2rem] leading-none">€</span>
-                <input inputMode="decimal" aria-label="Your own amount in euros" placeholder="—"
+                <input inputMode="decimal" aria-label="Your own amount in euros" placeholder="Amount"
                        value={custom} onFocus={() => setChoice("custom")}
                        onChange={(e) => { setCustom(e.target.value); setChoice("custom"); }}
                        className="display w-20 bg-transparent text-[2rem] leading-none outline-none placeholder:text-line-strong tabular-nums" />
@@ -65,11 +66,11 @@ export function MembershipPicker({ onContinue }: { onContinue?: (amount: number)
         </div>
       </fieldset>
 
-      <p className="mt-3 min-h-5 text-sm" aria-live="polite">
-        {choice === "custom" && custom !== "" && !valid
-          ? <span className="text-delete">The minimum is €{MIN} a year.</span>
-          : <span className="text-ink-muted">Same membership whatever you choose. Nobody else sees the amount.</span>}
-      </p>
+      {choice === "custom" && custom !== "" && !valid ? (
+        <RetroError title="Check the amount" className="mt-3">The minimum is €{MIN} a year.</RetroError>
+      ) : (
+        <p className="mt-3 min-h-5 text-sm text-ink-muted">Same membership whatever you choose. Nobody else sees the amount.</p>
+      )}
 
       <button type="button" className="btn btn-primary mt-3 w-full sm:w-auto" disabled={!valid || !onContinue}
               onClick={() => valid && onContinue?.(amount)}>

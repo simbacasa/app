@@ -5,15 +5,16 @@
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, gt } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests } from "@/db/schema";
+import { housingRequests, users } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
 import { NIGHTS_IN, type PricePeriod } from "./pricing";
 import { currencyFor } from "./currency";
 import type { RequestInput } from "./validation";
 import type { SearchParams } from "./search-query";
 import type { Executor } from "./post-limits";
+import { isOwnPublishedListing, SwapListingError } from "./swap";
 
 export type HousingRequest = typeof housingRequests.$inferSelect;
 export type RequestStatus = "open" | "paused" | "found" | "closed" | "expired";
@@ -66,6 +67,32 @@ export function isActiveRequest(r: Pick<HousingRequest, "status" | "checkOut">):
   return effectiveStatus(r) === "open";
 }
 
+/** Open searches shared by active members, newest first. */
+export async function listMemberSearches() {
+  return getDb().select({
+    request: housingRequests,
+    member: { name: users.name, image: users.image },
+  }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
+    .where(and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
+      eq(users.memberStatus, "member"), eq(users.isBanned, false)))
+    .orderBy(desc(housingRequests.updatedAt), desc(housingRequests.id));
+}
+
+export async function getActiveMemberSearch(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
+  const [row] = await db.select({ request: housingRequests }).from(housingRequests)
+    .innerJoin(users, eq(users.id, housingRequests.seekerId))
+    .where(and(eq(housingRequests.id, id), eq(housingRequests.status, "open"),
+      gt(housingRequests.checkOut, todayInBerlin()), eq(users.memberStatus, "member"),
+      eq(users.isBanned, false))).limit(1);
+  return row?.request ?? null;
+}
+
+export const REQUEST_ROOM_LABEL = {
+  either: "Room or whole flat",
+  whole_flat: "Whole flat",
+  shared: "Room in a shared flat",
+} as const;
+
 /** A seeker's own requests, newest first. */
 export async function getRequestsBySeeker(seekerId: string): Promise<HousingRequest[]> {
   return getDb().select().from(housingRequests)
@@ -95,12 +122,21 @@ function requestValues(input: RequestInput) {
     budgetPeriod: input.maxBudgetCents === null ? null : input.budgetPeriod,
     needsAnmeldung: input.needsAnmeldung,
     flintaOnly: input.flintaOnly,
+    swapListingId: input.swapListingId,
   };
+}
+
+/** A swap can only offer the seeker's own published place. */
+async function checkSwap(input: RequestInput, seekerId: string, db: Executor) {
+  if (input.swapListingId !== null && !(await isOwnPublishedListing(input.swapListingId, seekerId, db))) {
+    throw new SwapListingError();
+  }
 }
 
 export async function saveRequest(
   input: RequestInput, seekerId: string, db: Executor = getDb(),
 ): Promise<number> {
+  await checkSwap(input, seekerId, db);
   const now = Date.now();
   const inserted = await db.insert(housingRequests).values({
     seekerId,
@@ -116,6 +152,7 @@ export async function saveRequest(
 export async function updateRequest(
   id: number, input: RequestInput, seekerId: string, db: Executor = getDb(),
 ): Promise<boolean> {
+  await checkSwap(input, seekerId, db);
   const updated = await db.update(housingRequests)
     .set({ ...requestValues(input), status: "open", updatedAt: Date.now() })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)))

@@ -58,7 +58,7 @@ export function FlexibleNightsBadge({ nights }: { nights: number }) {
   if (nights < 1) return null;
   return (
     <span className="badge bg-flexible-soft text-flexible"
-          title="The host marked these nights as not yet certain — worth asking about">
+          title="The host marked these nights as uncertain. Ask them about availability.">
       {nights} {nights === 1 ? "night" : "nights"} to confirm
     </span>
   );

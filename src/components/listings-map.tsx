@@ -200,7 +200,7 @@ export function ListingsMap({
       paintMarker(el, pin.isNearMiss ? "nearMiss" : "exact");
 
       el.textContent = formatMoney(pin.pricePerNightCents, pin.currency);
-      el.setAttribute("aria-label", `${pin.title} — view listing`);
+      el.setAttribute("aria-label", `View listing: ${pin.title}`);
       el.onclick = () => {
         if (onPinClickRef.current) onPinClickRef.current(pin.id);
         else window.location.href = `/listing/${pin.id}`;

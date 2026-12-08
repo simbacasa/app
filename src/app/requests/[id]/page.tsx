@@ -1,8 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
-import { currentUser } from "@/lib/session";
-import { getRequest, effectiveStatus, requestToSearch } from "@/lib/requests";
+import { currentUser, isMember } from "@/lib/session";
+import { getRequest, getActiveMemberSearch, effectiveStatus, requestToSearch } from "@/lib/requests";
+import { isOwnPublishedListing } from "@/lib/swap";
 import { runSearch } from "@/lib/search";
 import { formatRange, todayInBerlin } from "@/lib/dates";
 import { formatRate } from "@/lib/pricing";
@@ -28,14 +29,18 @@ export default async function RequestPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?next=/requests/${id}`);
 
-  const request = Number.isInteger(id) ? await getRequest(id) : null;
-  // Only the seeker sees their request for now; there's no page for hosts to
-  // browse requests yet.
-  if (!request || request.seekerId !== viewer.id) notFound();
+  if (!Number.isInteger(id) || viewer.isBanned) notFound();
+  const existing = await getRequest(id);
+  const isOwner = existing?.seekerId === viewer.id;
+  const request = isOwner ? existing : isMember(viewer) ? await getActiveMemberSearch(id) : null;
+  if (!request) notFound();
 
   const status = effectiveStatus(request);
   const nights = request.checkOut - request.checkIn;
-  const results = status === "open" ? await runSearch(requestToSearch(request)) : null;
+  const results = isOwner && status === "open" ? await runSearch(requestToSearch(request)) : null;
+
+  const swap = request.swapListingId !== null
+    && await isOwnPublishedListing(request.swapListingId, request.seekerId);
 
   const needs = [
     request.datesFlexible && "Dates are flexible",
@@ -47,10 +52,10 @@ export default async function RequestPage({ params, searchParams }: {
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-8">
-      {justPosted && (
+      {!isOwner && <Link href="/requests" className="v6-link mb-4 inline-block">People looking</Link>}
+      {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Approved members can see it. The homes that fit are below, and
-          we&apos;ll keep matching as new ones are posted.
+          Approved members can see it. The homes that fit are below. We&apos;ll keep matching as new ones are posted.
         </Moment>
       )}
       <section className="card p-5">
@@ -68,6 +73,11 @@ export default async function RequestPage({ params, searchParams }: {
                 <> · up to {formatRate(request.maxBudgetCents, request.budgetPeriod, request.currency)}</>
               )}
             </p>
+            {swap && (
+              <p className="mt-2 text-sm font-medium text-petrol">
+                Swap possible · {formatRange(request.checkIn, request.checkOut)}
+              </p>
+            )}
             {request.note && (
               <p className="display mt-3 text-[1.125rem] leading-snug whitespace-pre-wrap"><em>“{request.note}”</em></p>
             )}
@@ -84,9 +94,11 @@ export default async function RequestPage({ params, searchParams }: {
           </div>
           <RequestStatusBadge status={status} />
         </div>
-        <div className="mt-4 pt-4 border-t border-line">
-          <RequestActions id={request.id} status={status} datesPassed={request.checkOut <= todayInBerlin()} />
-        </div>
+        {isOwner && (
+          <div className="mt-4 pt-4 border-t border-line">
+            <RequestActions id={request.id} status={status} datesPassed={request.checkOut <= todayInBerlin()} />
+          </div>
+        )}
       </section>
 
       {results && <Matches results={results} />}

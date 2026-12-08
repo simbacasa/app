@@ -21,7 +21,7 @@ import { timingSafeEqual } from "node:crypto";
 export const DEV_TEST_MEMBERS = [
   { id: "u_anna", label: "Anna", note: "@anna_b · admin" },
   { id: "u_cleo", label: "Cleo", note: "@cleo_k · member" },
-  { id: "u_ben", label: "Ben", note: "no Telegram username — can't post" },
+  { id: "u_ben", label: "Ben", note: "No Telegram username. Posting is unavailable." },
   { id: "u_dara", label: "Dara", note: "member · ID not checked yet" },
   { id: "u_finn", label: "Finn", note: "asked to join via Cleo's link · waiting" },
   { id: "u_gil", label: "Gil", note: "new: signed in, hasn't asked to join" },

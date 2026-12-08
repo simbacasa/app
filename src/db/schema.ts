@@ -163,6 +163,7 @@ export const listings = pgTable("listings", {
   description: text("description"),
   /** Short description, up to 160 characters, shown to everyone including visitors. See src/lib/visibility.ts. */
   summary: text("summary"),
+  swapDestination: text("swap_destination"),
 
   // Geocoded once at save time, then never again. Anywhere in the world.
   address: text("address").notNull(),
@@ -371,6 +372,9 @@ export const housingRequests = pgTable("housing_requests", {
 
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
   flintaOnly: boolean("flinta_only").notNull().default(false),
+
+  /** An optional published home the seeker offers as a swap. */
+  swapListingId: integer("swap_listing_id").references(() => listings.id, { onDelete: "set null" }),
 
   status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
   /** Set while status is "paused": availability not confirmed in time. */

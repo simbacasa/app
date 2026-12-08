@@ -31,9 +31,10 @@
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { deletionCleanup, housingRequests, listingPhotos, listings, users } from "@/db/schema";
-import { deletePhoto, idBucket } from "./photos";
+import { deletePhoto } from "./photos";
+import { deleteIdPhoto } from "./id-photo-storage";
 import { requireEnv } from "./env";
-import { offerKey, syncTelegramPost } from "./telegram-posts";
+import { offerKey, syncTelegramPost, type PostKey } from "./telegram-posts";
 
 export interface DeletionReport {
   deleted: boolean;
@@ -107,11 +108,12 @@ export async function processDeletionCleanup(onlyIds?: number[]): Promise<{ done
   for (const task of tasks) {
     try {
       if (task.kind === "telegram_post") {
-        const outcome = await syncTelegramPost(task.ref as `offer:${number}`, null);
+        const outcome = await syncTelegramPost(task.ref as PostKey, null);
         if (outcome === "held_unknown") throw new Error("a send of this post had no answer; an admin must check the group");
+      } else if (task.bucket === "id") {
+        await deleteIdPhoto(task.ref);
       } else {
-        const bucket = task.bucket === "id" ? idBucket() : requireEnv("R2_BUCKET");
-        await deletePhoto(task.ref, bucket);
+        await deletePhoto(task.ref, requireEnv("R2_BUCKET"));
       }
       await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1 })
         .where(eq(deletionCleanup.id, task.id));

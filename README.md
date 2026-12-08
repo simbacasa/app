@@ -73,8 +73,27 @@ Push to the connected Git repository — Vercel builds and deploys on every push
 Set every key from `.env.example` in the project's Environment Variables first,
 and run `npm run db:migrate` against the production database.
 
+Set `TELEGRAM_SEARCHES_TOPIC_ID` to the topic ID for **People looking** in
+the group set by `TELEGRAM_GROUP_ID`. Home searches are shared on the site
+when this is unset, and the bot sends them once the topic is configured and
+a search is published or edited.
+
 On the Cloudflare side, set a CORS rule on the R2 bucket allowing `PUT` from
 your domain, or browser uploads will fail.
+
+ID verification requires a separate private `R2_ID_BUCKET` with public
+r2.dev access and custom domains disabled. Never point it at `R2_BUCKET`.
+If the private bucket is unavailable, the upload form is disabled. Local
+development can opt in to a private, ignored-by-production disk store with
+`ID_PHOTOS_LOCAL_DISK=true` when running `next dev`. Use sample images for local
+tests. The store lives in the operating system's temporary directory, outside
+the app's public assets. Admin photos are fetched through an authenticated,
+logged route with no public read links.
+
+The daily cron expires submitted ID checks after 28 days and removes both
+objects from the private ID bucket. Set a 28-day object lifecycle rule for the
+`id-checks/` prefix in `R2_ID_BUCKET` as well. This covers photos that reach R2
+before a member abandons the form without submitting it.
 
 ## How dates work
 

@@ -1,7 +1,10 @@
+import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Fraunces, Inter, VT323 } from "next/font/google";
 import "./globals.css";
+import { PublicSiteChrome } from "@/components/public-site-chrome";
 import { SiteHeader } from "@/components/site-header";
 
 /*
@@ -53,9 +56,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning
           className={`${fraunces.variable} ${inter.variable} ${vt323.variable}`}>
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
-        <SiteHeader />
+        <PublicSiteChrome><Suspense fallback={null}><SiteHeader /></Suspense></PublicSiteChrome>
         <main className="flex-1">{children}</main>
-        <SiteFooter />
+        <FormValidationFeedback />
+        <PublicSiteChrome><SiteFooter /></PublicSiteChrome>
       </body>
     </html>
   );
@@ -67,14 +71,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
  */
 function SiteFooter() {
   const links: [string, string][] = [
-    ["/search", "Find a home"], ["/post", "Share a home"], ["/about", "About"],
+    ["/search", "Find a home"], ["/new", "Share a home"], ["/about", "About"],
     ["/first-pride", "The First Pride"], ["/membership", "Membership"],
     ["/privacy", "Privacy"], ["/terms", "Terms"],
   ];
   return (
     <footer className="mt-20 border-t border-[#E8E1D6]">
       <div className="mx-auto max-w-6xl px-5 py-7 lg:px-6">
-        <p className="display text-[1.0625rem] italic text-petrol">Feeling home, wherever you go.</p>
+        <p className="display text-[1.0625rem] italic text-petrol">Feeling home, wherever you are.</p>
         <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-muted">
           {links.map(([href, label]) => (
             <Link key={href} href={href} className="inline-flex min-h-11 items-center hover:text-petrol hover:underline">{label}</Link>

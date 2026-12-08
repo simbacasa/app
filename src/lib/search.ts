@@ -84,10 +84,14 @@ export interface SearchResults {
   checkOut: number;
 }
 
-export async function runSearch(raw: SearchParams): Promise<SearchResults> {
+export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Promise<SearchResults> {
   // Never search the past: a block that has expired must not match.
   const today = todayInBerlin();
-  const params: SearchParams = { ...raw, checkIn: Math.max(raw.checkIn, today) };
+  const params: SearchParams = {
+    ...raw,
+    checkIn: Math.max(raw.checkIn, today),
+    swapActiveSince: raw.swapOnly ? today : undefined,
+  };
   if (params.checkOut <= params.checkIn) {
     return { exact: [], nearMisses: [], checkIn: params.checkIn, checkOut: params.checkOut };
   }

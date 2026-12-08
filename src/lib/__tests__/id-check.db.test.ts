@@ -37,6 +37,11 @@ function fakeStorage() {
       return size === undefined ? new Response(null, { status: 404 })
         : new Response(null, { status: 200, headers: { "content-length": String(size) } });
     }
+    if (request.method === "GET") {
+      return sizes.has(key)
+        ? new Response("mock image", { headers: { "content-type": "image/jpeg" } })
+        : new Response(null, { status: 404 });
+    }
     if (request.method === "DELETE") { deleted.push(key); sizes.delete(key); return new Response(null, { status: 204 }); }
     throw new Error(`unexpected ${request.method} ${href}`);
   }));
@@ -76,7 +81,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const doc = await uploadKey();
     const selfie = await uploadKey();
     expect(doc.startsWith("id-checks/itest_id/")).toBe(true);
-    r2.sizes.set(doc, 3 * MB); r2.sizes.set(selfie, 20 * MB);
+    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 2 * MB);
     expect((await submit(doc, selfie)).status).toBe(200);
     expect(await status()).toMatchObject({ id_check_status: "submitted", id_doc_key: doc });
   });
@@ -95,25 +100,89 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const doc = await uploadKey();
     const selfie = await uploadKey();
     expect((await submit(doc, selfie)).status).toBe(409);
-    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 26 * MB);
+    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 2 * MB + 1);
     const r = await submit(doc, selfie);
     expect(r.status).toBe(409);
-    expect((await r.json()).error).toMatch(/under 25 MB/);
+    expect((await r.json()).error).toMatch(/2 MB or smaller/);
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
     expect((await status()).id_check_status).toBe("none");
   });
 
-  it("logs each time an admin opens the waiting ID checks", async () => {
+  it("deletes unreviewed photos after 28 days and lets the member submit again", async () => {
+    const [doc, selfie] = [await uploadKey(), await uploadKey()];
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    const { expirePendingIdChecks, pendingIdChecks, reviewIdCheck } = await import("@/lib/id-check");
+    const day = 86_400_000;
+    const now = new Date();
+    await sql`UPDATE users SET id_submitted_at = ${new Date(now.getTime() - 28 * day + 1000)}
+      WHERE id = 'itest_id'`;
+    expect(await expirePendingIdChecks(now)).toEqual({ expired: 0, failed: 0 });
+    expect(r2.deleted).toEqual([]);
+
     await createUser(sql, "itest_admin", { isAdmin: true });
-    await sql`UPDATE users SET id_check_status = 'submitted', id_doc_key = 'id-checks/itest_id/a.jpg',
-      id_selfie_key = 'id-checks/itest_id/b.jpg', id_submitted_at = now() WHERE id = 'itest_id'`;
+    await sql`UPDATE users SET id_submitted_at = ${new Date(now.getTime() - 28 * day - 1000)}
+      WHERE id = 'itest_id'`;
+    expect(await pendingIdChecks()).toEqual([]);
+    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(false);
+    expect(await expirePendingIdChecks(now)).toEqual({ expired: 1, failed: 0 });
+    expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
+    expect(await status()).toMatchObject({ id_check_status: "none", id_doc_key: null });
+    expect(await expirePendingIdChecks(now)).toEqual({ expired: 0, failed: 0 });
+
+    const [newDoc, newSelfie] = [await uploadKey(), await uploadKey()];
+    r2.sizes.set(newDoc, MB);
+    r2.sizes.set(newSelfie, MB);
+    expect((await submit(newDoc, newSelfie)).status).toBe(200);
+  });
+
+  it("rejects uploads and submissions when the private bucket is absent or points to listing photos", async () => {
+    const { POST: createUpload } = await import("@/app/api/photos/upload-url/route");
+    for (const idBucket of ["", "photos"]) {
+      vi.stubEnv("R2_ID_BUCKET", idBucket);
+      const upload = await createUpload(post({ purpose: "id-check", contentType: "image/jpeg" }));
+      expect(upload.status).toBe(503);
+      expect(await upload.json()).toEqual({ error: "ID upload isn't available right now." });
+      expect((await submit("unused", "unused")).status).toBe(503);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reads private photos only through the logged admin route", async () => {
+    const [doc, selfie] = [await uploadKey(), await uploadKey()];
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    await createUser(sql, "itest_admin", { isAdmin: true });
     const { pendingIdChecks } = await import("@/lib/id-check");
-    const shown = await pendingIdChecks("itest_admin");
-    expect(shown.map((s) => s.id)).toContain("itest_id");
-    await pendingIdChecks("itest_admin");
+    const [shown] = await pendingIdChecks();
+    expect(shown).toMatchObject({
+      id: "itest_id", docUrl: "/api/admin/id-photos/itest_id/doc",
+      selfieUrl: "/api/admin/id-photos/itest_id/selfie",
+    });
+    const { GET } = await import("@/app/api/admin/id-photos/[userId]/[slot]/route");
+    const open = (slot: string) => GET(new Request(`http://localhost/api/admin/id-photos/itest_id/${slot}`), {
+      params: Promise.resolve({ userId: "itest_id", slot }),
+    });
+    expect((await open("doc")).status).toBe(403);
+    currentUserId = "";
+    expect((await open("doc")).status).toBe(401);
+    expect(await sql`SELECT id FROM id_check_views`).toHaveLength(0);
+
+    currentUserId = "itest_admin";
+    for (const slot of ["doc", "selfie"]) {
+      const photo = await open(slot);
+      expect(photo.status).toBe(200);
+      expect(photo.headers.get("location")).toBeNull();
+      expect(photo.headers.get("cache-control")).toBe("private, no-store");
+      expect(await photo.text()).toBe("mock image");
+    }
     const views = await sql`SELECT admin_id FROM id_check_views WHERE subject_id = 'itest_id'`;
     expect(views).toHaveLength(2);
-    expect(views[0].admin_id).toBe("itest_admin");
+    expect(views.every(({ admin_id }) => admin_id === "itest_admin")).toBe(true);
+    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_id'`;
+    expect((await open("doc")).status).toBe(404);
   });
 
   it("contacting a host needs a checked ID", async () => {

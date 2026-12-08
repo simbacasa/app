@@ -100,16 +100,23 @@ const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
 /** Can publish straight away. Dara is a member without an ID check, to try that flow. */
 const ID_CHECKED = new Set(["u_anna", "u_ben", "u_cleo", "u_eli"]);
 
+// Existing Brand Lab sample portraits, used for fictional local preview members.
+const SAMPLE_PORTRAITS = new Map([
+  ["u_anna", "/samples/portrait-street.jpg"],
+  ["u_ben", "/samples/portrait-window.jpg"],
+  ["u_cleo", "/samples/portrait-fridge.jpg"],
+]);
+
 async function main() {
   console.log("Clearing existing data…");
   await sql`TRUNCATE reviews, stays, contact_reveals, reports, listing_photos, flexible_days,
             availability_blocks, listings, sessions, accounts, verifications, users CASCADE`;
 
   for (const h of HOSTS) {
-    await sql`INSERT INTO users (id, email, email_verified, name, telegram_handle,
+    await sql`INSERT INTO users (id, email, email_verified, name, image, telegram_handle,
                 bio, member_status, invite_code, invited_by_id, join_requested_at,
                 is_admin, is_banned, id_check_status, id_checked_at, created_at, updated_at)
-              VALUES (${h.id}, ${h.email}, true, ${h.name}, ${h.telegram},
+              VALUES (${h.id}, ${h.email}, true, ${h.name}, ${SAMPLE_PORTRAITS.get(h.id) ?? null}, ${h.telegram},
                 ${h.bio}, ${h.status}, ${h.invite}, ${h.invitedBy},
                 ${h.invitedBy ? new Date() : null}, ${h.admin}, false,
                 ${ID_CHECKED.has(h.id) ? "verified" : "none"}, ${ID_CHECKED.has(h.id) ? new Date() : null},

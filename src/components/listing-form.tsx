@@ -1,9 +1,10 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AvailabilityEditor, type AvailabilityValue } from "./availability-editor";
+import { AvailabilityEditor } from "./availability-editor";
 import { daysToBlocks, blocksToDays } from "@/lib/availability";
 import { PhotoUploader } from "./photo-uploader";
 import { AddressInput } from "./address-input";
@@ -12,7 +13,7 @@ import { currencyFor, currencySymbol } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import type { ListingDraft } from "@/lib/listing-draft";
 import type { FullListing } from "@/lib/listings";
-import { FAIR_RENT_PLEDGE } from "@/lib/listing-rules";
+import { FAIR_RENT_PLEDGE, stayLengthLabel } from "@/lib/listing-rules";
 import { formatRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
@@ -23,6 +24,8 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
   const [title, setTitle] = useState(existing?.title ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [summary, setSummary] = useState(existing?.summary ?? "");
+  const [offerSwap, setOfferSwap] = useState(Boolean(existing?.swapDestination));
+  const [swapDestination, setSwapDestination] = useState(existing?.swapDestination ?? "");
   const [address, setAddress] = useState(existing?.address ?? "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     existing ? { lat: existing.lat, lng: existing.lng } : null,
@@ -50,10 +53,9 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
   const [photoKeys, setPhotoKeys] = useState<string[]>(existing?.photoKeys ?? []);
   const [pledged, setPledged] = useState(existing?.fairRentPledged ?? false);
 
-  const [availability, setAvailability] = useState<AvailabilityValue>({
-    days: existing ? blocksToDays(existing.blocks) : [],
-    flexible: existing?.flexibleDays ?? [],
-  });
+  const [availableDays, setAvailableDays] = useState<number[]>(
+    existing ? blocksToDays(existing.blocks) : [],
+  );
 
   /** Fill the form from a draft Create with AI made of an old post. */
   function applyDraft(d: ListingDraft) {
@@ -74,10 +76,9 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
     setMinNights(d.minNights ? String(d.minNights) : "");
     setMaxNights(d.maxNights ? String(d.maxNights) : "");
     if (d.periods.length > 0) {
-      setAvailability({
-        days: blocksToDays(d.periods.map((p) => ({ startDay: toDayNumber(p.start), endDay: toDayNumber(p.end) }))),
-        flexible: [],
-      });
+      setAvailableDays(blocksToDays(
+        d.periods.map((p) => ({ startDay: toDayNumber(p.start), endDay: toDayNumber(p.end) })),
+      ));
     }
   }
 
@@ -93,8 +94,12 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
     e.preventDefault();
     setError(null);
 
-    if (availability.days.length === 0) {
+    if (availableDays.length === 0) {
       setError("Mark at least one period of availability on the calendar.");
+      return;
+    }
+    if (!existing && daysToBlocks(availableDays).length !== 1) {
+      setError("Choose one date range per post. Create a new post for other dates.");
       return;
     }
     if (!priceNight && !priceWeek && !priceMonth) {
@@ -103,6 +108,11 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
     }
     if (!coords) {
       setError("Pick an address from the suggestions so the map pin is right.");
+      return;
+    }
+
+    if (offerSwap && !swapDestination.trim()) {
+      setError("Enter a city or area where you'd like to stay.");
       return;
     }
 
@@ -116,6 +126,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         title,
         description: description || undefined,
         summary: summary || undefined,
+        swapDestination: offerSwap ? swapDestination.trim() : null,
         address,
         lat: coords?.lat ?? null,
         lng: coords?.lng ?? null,
@@ -131,8 +142,10 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         depositCents: Math.round(Number(deposit) * 100),
         minNights: minNights ? Number(minNights) : null,
         maxNights: maxNights ? Number(maxNights) : null,
-        blocks: daysToBlocks(availability.days),
-        flexibleDays: availability.flexible.map(fromDayNumber),
+        blocks: existing
+          ? existing.blocks.map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) }))
+          : daysToBlocks(availableDays),
+        flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
         photoKeys,
         fairRentPledge: pledged,
       }),
@@ -174,16 +187,16 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
             <PreviewRow label="Rates">{rates || "None yet"}</PreviewRow>
             <PreviewRow label="Deposit">{Number(deposit) > 0 ? `${symbol}${deposit}` : "None"}</PreviewRow>
             <PreviewRow label="Free">
-              {daysToBlocks(availability.days).map((b) => formatRange(toDayNumber(b.start), toDayNumber(b.end))).join(", ") || "No dates marked"}
-              {availability.flexible.length > 0 && <span className="block text-xs font-normal text-flexible">{availability.flexible.length} not yet certain</span>}
+              {daysToBlocks(availableDays).map((b) => formatRange(toDayNumber(b.start), toDayNumber(b.end))).join(", ") || "No dates marked"}
             </PreviewRow>
             <PreviewRow label="Length of stay">
-              {minNights || maxNights ? `${minNights || 1}–${maxNights || "any"} nights` : "Any"}
+              {stayLengthLabel(Number(minNights) || null, Number(maxNights) || null)}
             </PreviewRow>
             <PreviewRow label="Also">
               {[flintaOnly && "FLINTA only", anmeldung && hasAnmeldung(country) && "Anmeldung possible", petsAllowed && "Pets allowed"]
                 .filter(Boolean).join(" · ") || "Nothing else"}
             </PreviewRow>
+            {offerSwap && <PreviewRow label="Swap destination">{swapDestination.trim()}</PreviewRow>}
             <PreviewRow label="Fair Rent Pledge">{pledged ? "Signed" : "Not signed"}</PreviewRow>
           </dl>
           {summary && <p className="mt-5 text-[0.9375rem] font-medium text-ink">{summary}</p>}
@@ -225,7 +238,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
                     value={description} onChange={(e) => setDescription(e.target.value)}
                     placeholder="What's it like? Who lives there? Anything worth knowing." />
           <p className="mt-1 text-xs text-ink-faint">
-            Write it however you like — there's no form to fill in. Only approved members see it.
+            Write it in your own words. Only approved members see it.
           </p>
         </div>
 
@@ -267,17 +280,6 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 cursor-pointer">
-          <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={flintaOnly}
-                 onChange={(e) => setFlintaOnly(e.target.checked)} />
-          <span className="text-sm">
-            <span className="font-medium">FLINTA only</span>
-            <span className="block text-ink-soft text-xs mt-0.5">
-              Shown as a badge on your listing.
-            </span>
-          </span>
-        </label>
-
         {hasAnmeldung(country) && (
           <label className="flex items-start gap-2.5 cursor-pointer">
             <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={anmeldung}
@@ -296,6 +298,17 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
                  onChange={(e) => setPetsAllowed(e.target.checked)} />
           <span className="text-sm font-medium">Pets allowed</span>
         </label>
+
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={flintaOnly}
+                 onChange={(e) => setFlintaOnly(e.target.checked)} />
+          <span className="text-sm">
+            <span className="font-medium">FLINTA only</span>
+            <span className="block text-ink-soft text-xs mt-0.5">
+              Shown as a badge on your listing.
+            </span>
+          </span>
+        </label>
       </Section>
 
       <Section title="Money"
@@ -313,9 +326,13 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         </div>
       </Section>
 
-      <Section title="When it's free"
-               hint="Mark every period you're offering. You can change it later.">
-        <AvailabilityEditor value={availability} onChange={setAvailability} />
+      <Section title="When it's free" hint="Use one date range per post.">
+        {existing ? (
+          <div className="text-sm text-ink-muted">
+            <p>{existing.blocks.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(", ")}</p>
+            <Link href="/new" className="v6-link mt-2 inline-block">Create a new post for other dates</Link>
+          </div>
+        ) : <AvailabilityEditor days={availableDays} onChange={setAvailableDays} />}
 
         <div className="grid gap-4 sm:grid-cols-2 pt-4 border-t border-line">
           <div>
@@ -338,6 +355,21 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
         </div>
       </Section>
 
+      <Section title="Swap" hint="Optional. Let approved members know if you’d also swap during the dates above.">
+        <label className="flex items-start gap-2.5">
+          <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={offerSwap}
+                 onChange={(e) => setOfferSwap(e.target.checked)} />
+          I’m open to a home swap
+        </label>
+        {offerSwap && (
+          <div>
+            <label className="label" htmlFor="swap-destination">Where would you like to stay?</label>
+            <input suppressHydrationWarning id="swap-destination" className="field" placeholder="City or area"
+                   required maxLength={120} value={swapDestination} onChange={(e) => setSwapDestination(e.target.value)} />
+          </div>
+        )}
+      </Section>
+
       <section className="border-t border-[#E8E1D6] pt-6">
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input suppressHydrationWarning type="checkbox" className="mt-0.5" required checked={pledged}
@@ -351,7 +383,7 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
 
       </div>
 
-      {error && <p role="alert" className="mt-6 text-sm text-delete">{error}</p>}
+      {error && <RetroError className="mt-6">{error}</RetroError>}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
@@ -377,7 +409,7 @@ function RateField({ label, symbol, value, onChange }:
       <span className="w-24 shrink-0 text-sm text-ink-soft">{label}</span>
       <div className="relative flex-1 sm:max-w-40">
         <input suppressHydrationWarning type="number" min={0} step="1" className="field pr-12" value={value}
-               placeholder="—" onChange={(e) => onChange(e.target.value)} />
+               placeholder="Optional" onChange={(e) => onChange(e.target.value)} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
       </div>
     </div>
@@ -434,7 +466,7 @@ function CreateWithAi({ onDraft }: { onDraft: (draft: ListingDraft) => void }) {
           <p className="font-medium">{done ? "Filled in from your post" : "Already posted it on Telegram?"}</p>
           <p className="text-sm text-ink-soft mt-0.5">
             {done
-              ? "Check every field below, and pick the address from the suggestions."
+              ? "Check every field below and pick the address from the suggestions."
               : "Paste the post and we'll fill in the form for you."}
           </p>
         </div>
@@ -454,7 +486,7 @@ function CreateWithAi({ onDraft }: { onDraft: (draft: ListingDraft) => void }) {
       <p className="text-xs text-ink-faint">
         It's read by Claude, an AI by Anthropic, only to fill in this form. Nothing is posted until you press Post it.
       </p>
-      {error && <p className="text-sm text-flinta">{error}</p>}
+      {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={() => setOpen(false)} className="btn btn-secondary">Cancel</button>
         <button type="button" onClick={run} disabled={busy || post.trim().length < 20} className="btn btn-primary">

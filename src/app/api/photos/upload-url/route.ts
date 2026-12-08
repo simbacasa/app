@@ -1,4 +1,5 @@
-import { createUploadUrl, photoKey, isAllowedPhotoType, idBucket, idCheckKey } from "@/lib/photos";
+import { createIdPhotoUpload, ID_UPLOAD_UNAVAILABLE, IdStorageUnavailableError } from "@/lib/id-photo-storage";
+import { createUploadUrl, photoKey, isAllowedPhotoType } from "@/lib/photos";
 import { requireContactableUser, requireUser, authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     // ID photos and selfies go to the private bucket, never the public one,
     // under a key that names who they were issued to.
     if (purpose === "id-check") {
-      return Response.json(await createUploadUrl(idCheckKey(user.id, contentType), contentType, idBucket()));
+      return Response.json(await createIdPhotoUpload(user.id, contentType));
     }
 
     // Keyed by a random id rather than a listing id: the listing may not exist
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
       .replace("listings/0/", purpose === "avatar" ? "avatars/" : "uploads/");
     return Response.json(await createUploadUrl(key, contentType));
   } catch (error) {
+    if (error instanceof IdStorageUnavailableError) {
+      return Response.json({ error: ID_UPLOAD_UNAVAILABLE }, { status: 503 });
+    }
     return authErrorResponse(error) ?? Response.json(
       { error: "Couldn't prepare the upload." }, { status: 500 },
     );

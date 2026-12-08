@@ -80,7 +80,7 @@ export default function BrandLabV3() {
         <p className="mt-3 text-sm text-ink-muted">Demo only: sample photos and made-up posts, labelled SAMPLE. Showing searches to hosts is an open decision.</p>
       </Section>
 
-      <Section n="04" id="cards" title="Offer and search cards" intro="Quieter than the brand layer: a white print edge on the photo, an OFFER or SEARCH chip in the same place, and the verified mark only when it's true.">
+      <Section n="04" id="cards" title="Offer and search cards" intro="Quieter than the brand layer: a white print edge on the photo, an OFFER or SEARCH chip in the same place and the verified mark only when it's true.">
         <div className="grid gap-6 lg:grid-cols-2">
           <SampleOfferCard />
           <HomeSearchCard
@@ -92,7 +92,7 @@ export default function BrandLabV3() {
         <p className="mt-3 text-sm text-ink-muted">Sample content. The offer card mirrors the real ListingCard layout.</p>
       </Section>
 
-      <Section n="05" id="profiles" title="Member profiles" intro="One profile for hosts and seekers. Quiet on purpose: a print-edged portrait, the date they joined, and checks only when they're true.">
+      <Section n="05" id="profiles" title="Member profiles" intro="One profile for hosts and seekers. Quiet on purpose: a print-edged portrait, the date they joined and checks only when they're true.">
         <div className="v3-board relative max-w-2xl overflow-hidden rounded-md px-5 py-7 sm:px-8 sm:py-9">
           <div className="relative flex items-center gap-5 sm:gap-7">
             <div className="relative shrink-0">
@@ -160,7 +160,7 @@ export default function BrandLabV3() {
         </div>
       </Section>
 
-      <Section n="08" id="pride" title="The First Pride" intro="A petrol ticket with a gold stub. On live pages the stub reads 001—100 EDITION: no invented serials. Since V3.2 the numbered grid and the pass live only here, as proposals, until their mechanics are approved.">
+      <Section n="08" id="pride" title="The First Pride" intro="A petrol ticket with a gold stub. On live pages the stub reads 001 to 100 EDITION: no invented serials. Since V3.2 the numbered grid and the pass live only here, as proposals, until their mechanics are approved.">
         <div className="grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
           <div className="grid gap-8">
             <PrideTicket />
@@ -283,7 +283,7 @@ function SampleOfferCard() {
             <h3 className="text-title font-semibold tracking-[-0.01em]">Room in a 3-person WG, Neukölln</h3>
             <span className="shrink-0 whitespace-nowrap text-title">€620<span className="text-sm text-ink-muted"> / month</span></span>
           </div>
-          <p className="mt-1 text-sm font-medium text-petrol">Available 1 Mar – 31 May 2027 · 91 nights</p>
+          <p className="mt-1 text-sm font-medium text-petrol">Available 1 Mar to 31 May 2027 · 91 nights</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className="badge border border-line bg-paper text-ink-muted">Private room</span>
             <span className="badge bg-petrol-tint text-petrol-deep">Anmeldung possible</span>

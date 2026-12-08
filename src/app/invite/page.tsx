@@ -18,9 +18,8 @@ export default async function InvitePage() {
     <div className="mx-auto max-w-lg px-4 py-8">
       <h1 className="text-2xl font-medium tracking-tight">Invite a friend</h1>
       <p className="mt-1.5 text-sm text-ink-soft">
-        This is your personal link. Send it to anyone you'd vouch for — it
-        works as many times as you like. Each person who uses it is approved by
-        an admin, and is shown as invited by you.
+        This is your personal link. You can send it to as many people as you’d vouch for.
+        An admin reviews each request to join and sees that you invited them.
       </p>
 
       <div className="mt-6">

@@ -37,7 +37,7 @@ export default async function ProfilePage({
       {!user.telegramHandle && (
         <div className="card bg-accent-soft border-none px-4 py-3 mt-6 text-sm text-accent-ink">
           <p className="font-medium">
-            {next ? "Set a Telegram username first — then you can post." : "You don't have a Telegram username yet."}
+            {next ? "Set a Telegram username before you post." : "You don't have a Telegram username yet."}
           </p>
           <p className="mt-1">
             Members reach each other through Telegram usernames. Add one in

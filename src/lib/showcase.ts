@@ -24,9 +24,9 @@ export interface ShowcaseHome {
   createdAt: number;
 }
 
-export async function recentHomes(limit = 6): Promise<ShowcaseHome[]> {
+export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHome[]> {
   try {
-    if (!process.env.DATABASE_URL) return [];
+    if (!process.env.DATABASE_URL || ids?.length === 0) return [];
     const db = getDb();
     const rows = await db
       .select({
@@ -35,8 +35,8 @@ export async function recentHomes(limit = 6): Promise<ShowcaseHome[]> {
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings)
-      .where(eq(listings.status, "published"))
-      .orderBy(desc(listings.createdAt))
+      .where(and(eq(listings.status, "published"), ids ? inArray(listings.id, ids) : undefined))
+      .orderBy(desc(listings.createdAt), desc(listings.id))
       .limit(limit * 3);
     if (rows.length === 0) return [];
 
@@ -57,5 +57,34 @@ export async function recentHomes(limit = 6): Promise<ShowcaseHome[]> {
       }));
   } catch {
     return [];
+  }
+}
+
+
+export async function getNoticeboard(location: string | undefined, limit: number) {
+  const options = new Map<string, { label: string; city: string }>();
+  try {
+    if (!process.env.DATABASE_URL) return { homes: [], options, selected: "" };
+    const rows = await getDb().select({
+      id: listings.id, city: listings.city, address: listings.address,
+    }).from(listings).innerJoin(listingPhotos, and(
+      eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0),
+    )).where(eq(listings.status, "published"))
+      .orderBy(desc(listings.createdAt), desc(listings.id));
+
+    const locations = rows.map(({ id, city, address }) => {
+      const area = areaOf(address, city);
+      const cityKey = `city:${city}`;
+      const areaKey = `area:${area}`;
+      options.set(cityKey, { label: city, city });
+      if (area !== city) options.set(areaKey, { label: area, city });
+      return { id, cityKey, areaKey };
+    });
+    const selected = location && options.has(location) ? location : "";
+    const ids = locations.filter((row) => !selected || row.cityKey === selected || row.areaKey === selected)
+      .slice(0, limit).map((row) => row.id);
+    return { homes: await recentHomes(limit, ids), options, selected };
+  } catch {
+    return { homes: [], options, selected: "" };
   }
 }

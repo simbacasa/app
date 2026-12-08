@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
@@ -107,7 +108,7 @@ export function ProfileForm({
           </p>
         </div>
 
-        {error && <p className="text-sm text-flinta">{error}</p>}
+        {error && <RetroError>{error}</RetroError>}
 
         <div className="flex items-center justify-end gap-3">
           {saved && <span className="text-xs text-ink-faint">Saved</span>}

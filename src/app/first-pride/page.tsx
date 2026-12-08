@@ -60,7 +60,7 @@ export default function FirstPridePage() {
             Telegram group have been finding rooms, sublets and flatmates through
             each other. What&apos;s new is this platform. The First Pride is
             the small group who use it first, tell us what works and what
-            doesn&apos;t, and help shape it while it&apos;s still early.
+            doesn&apos;t and help shape it while it&apos;s still early.
           </p>
         </div>
         <div className="relative mx-auto w-full max-w-[460px]">

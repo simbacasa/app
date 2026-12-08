@@ -10,7 +10,7 @@ export const LAUNCH_OFFER =
   "Posting your home or your search is free while we get started. We'll tell you well before that changes.";
 
 export const LAUNCH_OFFER_SMALL_PRINT =
-  "Once memberships begin, posting something new or changing a post needs one. Posts already up stay up until their dates pass, and taking a post down is always free.";
+  "Once memberships begin, posting something new or changing a post needs one. Posts already up stay up until their dates pass and taking a post down is always free.";
 
 /**
  * Advance notice of paid publishing (Boris, 7 Dec 2026: the community is told

@@ -1,10 +1,13 @@
+import { after } from "next/server";
+import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
 import { housingRequests } from "@/db/schema";
 import { requestSchema } from "@/lib/validation";
-import { todayInBerlin } from "@/lib/dates";
+import { todayInBerlin, toDayNumber } from "@/lib/dates";
+import { SwapListingError } from "@/lib/swap";
 import { requireContactableUser, requirePublisher, authErrorResponse } from "@/lib/session";
 
 /** Mark found, closed, or open again. */
@@ -21,11 +24,15 @@ export async function PATCH(
       return Response.json({ error: "Unknown status." }, { status: 400 });
     }
 
+    const existing = await getRequest(id);
+    if (!existing || existing.seekerId !== user.id) {
+      return Response.json({ error: "Not found." }, { status: 404 });
+    }
+
     // Reopening a request whose dates have passed would only make it expire
     // again on the spot.
     if (status === "open") {
-      const existing = await getRequest(id);
-      if (existing && existing.checkOut <= todayInBerlin()) {
+      if (existing.checkOut <= todayInBerlin()) {
         return Response.json({ error: "Those dates have passed. Post new dates instead." }, { status: 400 });
       }
     }
@@ -36,6 +43,7 @@ export async function PATCH(
     } else {
       await setRequestStatus(id, user.id, status);
     }
+    after(() => syncSearchPost(id));
     return Response.json({ ok: true });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
@@ -59,6 +67,16 @@ export async function PUT(
         { status: 400 },
       );
     }
+    const existing = await getRequest(id);
+    if (!existing || existing.seekerId !== user.id) {
+      return Response.json({ error: "Not found." }, { status: 404 });
+    }
+    if (existing.checkIn !== toDayNumber(parsed.data.checkIn) || existing.checkOut !== toDayNumber(parsed.data.checkOut)) {
+      return Response.json({ error: "Create a new search post for other dates." }, { status: 400 });
+    }
+    if (existing.checkOut <= todayInBerlin()) {
+      return Response.json({ error: "Those dates have passed. Create a new search post." }, { status: 400 });
+    }
     // Saving reopens the search, so a closed or found one counts against the limit again.
     const saved = await publishWithinLimit("search", user.id,
       { postId: id, isAlreadyActive: (tx) => isActive(tx, id) },
@@ -66,8 +84,10 @@ export async function PUT(
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
+    after(() => syncSearchPost(id));
     return Response.json({ id });
   } catch (error) {
+    if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
@@ -85,6 +105,7 @@ export async function DELETE(
     if (!(await deleteRequest(id, user.id))) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
+    after(() => syncSearchPost(id));
     return Response.json({ ok: true });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json(

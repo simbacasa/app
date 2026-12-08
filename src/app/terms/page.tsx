@@ -46,14 +46,14 @@ export default function TermsPage() {
       <Section title="Moderation">
         <p>
           Anyone can report a listing. We may hide listings or remove accounts
-          when something is clearly wrong — a scam, a duplicate, abuse. We're a
+          when something is clearly wrong, such as a scam, a duplicate post or abuse. We're a
           few volunteers, so this is best-effort rather than a service.
         </p>
       </Section>
 
       <Section title="Rental law">
         <p>
-          Most cities have rules on subletting, and more on short-term letting
+          Most cities have rules on subletting and more rules on short-term letting
           (in Berlin, the Zweckentfremdungsverbot, among others). Whether you're allowed
           to offer a place is between you, your landlord and the city. Please
           look into it before posting.

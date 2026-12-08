@@ -7,6 +7,7 @@ import { hasContact } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { approximate, areaOf } from "@/lib/visibility";
+import { stayLengthLabel } from "@/lib/listing-rules";
 import { formatAllRates, formatMoney, quotedRates } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
 import { ContactReveal } from "@/components/contact-reveal";
@@ -35,16 +36,10 @@ export default async function ListingPage({ params, searchParams }: {
   // Approved members (and admins) see everything; everyone else the basics.
   const full = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
   const photos = full ? listing.photoKeys : listing.photoKeys.slice(0, 1);
-  const pin = full
-    ? { lat: listing.lat, lng: listing.lng }
-    : { lat: approximate(listing.lat), lng: approximate(listing.lng) };
+  const pin = { lat: approximate(listing.lat), lng: approximate(listing.lng) };
 
   const rates = quotedRates(listing);
-  const stayRule = listing.minNights && listing.maxNights
-    ? `${listing.minNights} to ${listing.maxNights} nights`
-    : listing.minNights
-      ? `${listing.minNights} nights or more`
-      : listing.maxNights ? `Up to ${listing.maxNights} nights` : "Any length";
+  const stayRule = stayLengthLabel(listing.minNights, listing.maxNights);
 
   // Conditions as plain facts. Only what the host actually told us.
   const basics: [string, string][] = [
@@ -105,7 +100,7 @@ export default async function ListingPage({ params, searchParams }: {
             {listing.title}
           </h1>
           <p className="mt-1.5 text-sm text-ink-muted">
-            {full ? listing.address : areaOf(listing.address, listing.city)}
+            {areaOf(listing.address, listing.city)}
           </p>
           <div className="mt-4 lg:hidden">{price}</div>
 
@@ -125,6 +120,13 @@ export default async function ListingPage({ params, searchParams }: {
           ) : listing.fairRentPledged ? (
             <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
           ) : null}
+
+          {full && listing.swapDestination && (
+            <section className="mt-6 border-l-2 border-petrol bg-petrol-tint p-4">
+              <h2 className="font-semibold">Swap possible</h2>
+              <p className="mt-1 break-words text-sm">The host would like to stay in {listing.swapDestination}.</p>
+            </section>
+          )}
 
           {listing.summary && (
             <p className="mt-6 max-w-prose text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
@@ -184,7 +186,7 @@ export default async function ListingPage({ params, searchParams }: {
 
           <section className="mt-10">
             <h2 className="v6-h2">Where it is</h2>
-            {!full && <p className="mt-1 text-sm text-ink-soft">Roughly: the pin is within about 500 m.</p>}
+            <p className="mt-1 text-sm text-ink-soft">The map shows the approximate area.</p>
             <div className="mt-3 h-64">
               <ListingMapPanel
                 pins={[{
@@ -221,7 +223,7 @@ export default async function ListingPage({ params, searchParams }: {
 
           <p className="text-xs leading-relaxed text-ink-muted">
             Everyone who posts is an approved member of the community. That isn&apos;t
-            an official ID check, and it doesn&apos;t tell you how someone will behave,
+            an official ID check and it doesn&apos;t tell you how someone will behave,
             so meet and agree things the way you normally would.
             {listing.fairRentPledged && " The Fair Rent Pledge is the host's own promise, not a price check by us."}
           </p>

@@ -1,3 +1,5 @@
+import { RetroError } from "@/components/v6/retro-error";
+import { ownPublishedPlaces } from "@/lib/swap";
 import { redirect } from "next/navigation";
 import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { hasContact } from "@/lib/contact";
@@ -23,13 +25,13 @@ export default async function NewRequestPage() {
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 sm:pt-10">
       <div>
         {await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES ? (
-          <div>
-            <h1 className="v6-h1">You have {MAX_ACTIVE_SEARCHES} searches up.</h1>
-            <p className="mt-2 text-[0.9375rem] text-ink-muted">{TOO_MANY_SEARCHES}</p>
-            <Link href="/my-listings" className="btn btn-secondary mt-4">Your posts</Link>
-          </div>
+          <RetroError title="Active post limit reached">
+            <h1 className="sr-only">Active post limit reached</h1>
+            <p>{TOO_MANY_SEARCHES}</p>
+            <Link href="/my-listings" className="btn btn-secondary mt-3">Manage my posts</Link>
+          </RetroError>
         ) : (
-          <RequestForm />
+          <RequestForm ownPlaces={await ownPublishedPlaces(user.id)} />
         )}
       </div>
     </div>

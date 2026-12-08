@@ -2,7 +2,7 @@
 Approved creative direction · implementation specification
 
 ## Brand foundation
-A verified, member-to-member home-sharing community rooted in Berlin and grown from a Telegram group of approximately 17,000 people. Rooms, flatshares and sublets; hosts and seekers belong equally. Positioning: A more human way to find home. Homepage: Find your people. Find your place. Tagline: Feeling home, wherever you go. Trust pillars: verified people, fair prices, shared homes. Voice: warm, direct, everyday, inclusive, quietly witty; never imply verification guarantees safety.
+A verified, member-to-member home-sharing community rooted in Berlin and grown from a Telegram group of approximately 17,000 people. Rooms, flatshares and sublets; hosts and seekers belong equally. Positioning: A more human way to find home. Homepage: Find your people. Find your place. Tagline: Feeling home, wherever you are. Trust pillars: verified people, fair prices, shared homes. Voice: warm, direct, everyday, inclusive, quietly witty; never imply verification guarantees safety.
 
 ## Visual system
 Use the original lion geometry, not a redraw or mascot. Prefer the existing approved transparent/vector asset; supplied original raster is the fallback. V6 uses a circular crop, not a new logo. Preserve the existing wordmark. Palette: petrol #014E4C; gold #FDA52F; canvas #FAF6EF; ink #102624; muted #5B6B69; petrol tint #E6EFEE; gold tint #FFF1DC; line #DED8CC. Petrol is functional; gold is an occasional accent (roughly 10% maximum on ordinary screens, not a literal quota for campaign artwork). Never use gold text on white. Use dark ink on gold. Normalize incidental prototype CSS colours to these tokens.

@@ -37,7 +37,9 @@ const FIRST_PAID_SECOND = "2027-01-11T00:00:00+01:00";
 const LATER = "2027-03-01T09:00:00+01:00";
 
 const setClock = (iso: string) => vi.setSystemTime(new Date(iso));
-const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+// Keep the post's dates fixed as the test clock moves through the charging date.
+const checkIn = "2027-01-10";
+const checkOut = "2027-11-01";
 const jsonReq = (method: string, body: unknown) =>
   new Request("http://localhost/api", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const params = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
@@ -47,10 +49,10 @@ const offerBody = (title = "Room in Neukölln") => ({
   priceNightCents: null, priceWeekCents: null, priceMonthCents: 60000,
   roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,
   anmeldung: false, petsAllowed: false, minNights: null, maxNights: null,
-  blocks: [{ start: iso(5), end: iso(300) }], flexibleDays: [], photoKeys: [], fairRentPledge: true,
+  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [], fairRentPledge: true,
 });
 const searchBody = (note: string | null = null) => ({
-  checkIn: iso(5), checkOut: iso(300), datesFlexible: false, city: "Berlin", country: "DE",
+  checkIn, checkOut, datesFlexible: false, city: "Berlin", country: "DE",
   cityLat: 52.52, cityLng: 13.405, areas: [], note, roomType: "either", guests: 1,
   withChildren: false, withPets: false, maxBudgetCents: null, budgetPeriod: "month",
   needsAnmeldung: false, flintaOnly: false,

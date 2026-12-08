@@ -1,8 +1,10 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
+import { WindowTitleBar } from "./v6/window-title-bar";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Avatar } from "./avatar";
 
 interface Candidate { id: string; name: string | null; image: string | null; telegramHandle: string | null }
@@ -62,10 +64,11 @@ export function MyListingActions({ id, status, candidates = [], lastDay = null }
           </button>
         ) : null}
       </div>
-      {error && !asking && <p className="mt-2 text-sm text-delete">{error}</p>}
+      {error && !asking && <RetroError className="mt-2">{error}</RetroError>}
 
       {asking && (
         <WhoIsStaying
+          listingId={id}
           candidates={candidates}
           lastDay={lastDay}
           busy={busy}
@@ -78,9 +81,10 @@ export function MyListingActions({ id, status, candidates = [], lastDay = null }
   );
 }
 
-type Choice = { kind: "member"; id: string } | { kind: "outside" } | { kind: "unsaid" };
+type Choice = { kind: "member"; id: string } | { kind: "outside" };
 
-function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }: {
+function WhoIsStaying({ listingId, candidates, lastDay, busy, error, onCancel, onConfirm }: {
+  listingId: number;
   candidates: Candidate[];
   lastDay: string | null;
   busy: boolean;
@@ -90,17 +94,52 @@ function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }:
 }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [endsOn, setEndsOn] = useState(lastDay ?? "");
+  const searchId = useId();
+  const endsOnId = useId();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Candidate[] | null>(null);
+  const [selected, setSelected] = useState<Candidate | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
+  async function findMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const term = query.trim();
+    if (term.length < 2 || searching) return;
+    setSearching(true);
+    setResults(null);
+    setSearchError("");
+    try {
+      const response = await fetch(`/api/listings/${listingId}?guest=${encodeURIComponent(term)}`);
+      const body = await response.json() as { members?: Omit<Candidate, "telegramHandle">[]; error?: string };
+      if (!response.ok || !body.members) {
+        setSearchError(body.error ?? "Couldn't find members. Try again.");
+        return;
+      }
+      setResults(body.members.map((person) => ({ ...person, telegramHandle: null })));
+    } catch {
+      setSearchError("Couldn't find members. Try again.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const people = new Map(candidates.map((person) => [person.id, person]));
+  if (selected && !people.has(selected.id)) people.set(selected.id, selected);
+  for (const person of results ?? []) {
+    if (!people.has(person.id)) people.set(person.id, person);
+  }
+
   const key = (c: Choice) => (c.kind === "member" ? c.id : c.kind);
 
   const options: { choice: Choice; label: string; note?: string; person?: Candidate }[] = [
-    ...candidates.map((c) => ({
+    ...Array.from(people.values(), (c) => ({
       choice: { kind: "member", id: c.id } as Choice,
       label: c.name ?? c.telegramHandle ?? "A member",
       note: c.telegramHandle ?? undefined,  // stored with its @
       person: c,
     })),
     { choice: { kind: "outside" }, label: "Someone outside SimbaCasa" },
-    { choice: { kind: "unsaid" }, label: "I'd rather not say" },
   ];
 
   return (
@@ -108,17 +147,35 @@ function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }:
       <div className="sheet w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl px-5 pt-3 pb-5 max-h-[90vh] overflow-y-auto"
            onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Who's staying?">
         <div className="sheet-handle sm:hidden" aria-hidden />
-        <h2 className="text-lg font-medium">Who&apos;s staying?</h2>
+        <div className="-mx-5 mb-3">
+          <WindowTitleBar label={<h2 className="py-1">Who&apos;s staying?</h2>} />
+        </div>
         <p className="mt-1 text-sm text-ink-soft">
           So we can count the homes SimbaCasa helped with. Nothing is shown publicly.
-          {candidates.length > 0 ? " These are the members who asked for your contact." : ""}
         </p>
+
+        <form className="mt-4" onSubmit={findMember}>
+          <label className="label" htmlFor={searchId}>Find a SimbaCasa member</label>
+          <div className="flex items-center gap-2">
+            <input id={searchId} type="search" className="field min-w-0 flex-1" value={query} maxLength={100}
+                   placeholder="Name or @username" disabled={searching}
+                   onChange={(e) => { setQuery(e.target.value); setResults(null); setSearchError(""); }} />
+            <button type="submit" className="btn btn-secondary" disabled={searching || query.trim().length < 2}>
+              {searching ? "Searching…" : "Search"}
+            </button>
+          </div>
+          {searchError && <RetroError className="mt-2">{searchError}</RetroError>}
+          <p role="status" className="mt-1 text-xs text-ink-muted">
+            {results?.length === 0 ? "No matching members found." :
+              results ? `${results.length} ${results.length === 1 ? "match" : "matches"} found.` : ""}
+          </p>
+        </form>
 
         <div className="mt-4 space-y-2">
           {options.map((o) => {
             const on = choice !== null && key(choice) === key(o.choice);
             return (
-              <button key={key(o.choice)} type="button" onClick={() => setChoice(o.choice)}
+              <button key={key(o.choice)} type="button" onClick={() => { setChoice(o.choice); setSelected(o.person ?? null); }}
                       aria-pressed={on}
                       className={`w-full min-h-12 flex items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors
                         ${on ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-line-strong"}`}>
@@ -134,14 +191,14 @@ function WhoIsStaying({ candidates, lastDay, busy, error, onCancel, onConfirm }:
 
         {choice?.kind === "member" && (
           <div className="mt-4">
-            <label className="label" htmlFor="ends-on">Move-out day</label>
-            <input suppressHydrationWarning id="ends-on" type="date" max="9999-12-31" className="field" value={endsOn}
+            <label className="label" htmlFor={endsOnId}>Move-out day</label>
+            <input suppressHydrationWarning id={endsOnId} type="date" max="9999-12-31" className="field" value={endsOn}
                    onChange={(e) => setEndsOn(e.target.value)} />
             <p className="mt-1 text-xs text-ink-faint">The day your guest moves out.</p>
           </div>
         )}
 
-        {error && <p className="mt-3 text-sm text-delete">{error}</p>}
+        {error && <RetroError className="mt-3">{error}</RetroError>}
 
         <div className="btn-row mt-5">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>

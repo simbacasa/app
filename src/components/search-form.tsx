@@ -1,8 +1,10 @@
 "use client";
 
+import { StayDateCalendar } from "./date-range-calendar";
+import { RetroError } from "@/components/v6/retro-error";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useMemo } from "react";
-import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { toDayNumber } from "@/lib/dates";
 import { hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
@@ -13,7 +15,7 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
  * people know when they need a place. Flexibility is the host's to offer, and
  * near-miss results below the exact ones are where it surfaces.
  */
-export function SearchForm({ compact = false }: { compact?: boolean }) {
+export function SearchForm({ compact = false, canFilterSwaps = false }: { compact?: boolean; canFilterSwaps?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
 
@@ -26,10 +28,11 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
   const [roomType, setRoomType] = useState(params.get("roomType") ?? "");
   const [flintaOnly, setFlintaOnly] = useState(params.get("flintaOnly") === "1");
   const [anmeldung, setAnmeldung] = useState(params.get("anmeldung") === "1");
+  const [swapOnly, setSwapOnly] = useState(canFilterSwaps && params.get("swap") === "1");
   const [pets, setPets] = useState(params.get("pets") === "1");
   // Secondary filters start folded away everywhere; open only if one is on.
   const activeFilters =
-    [maxPrice && place, roomType, flintaOnly, anmeldung && hasAnmeldung(place?.country), pets]
+    [maxPrice && place, roomType, flintaOnly, anmeldung && hasAnmeldung(place?.country), pets, canFilterSwaps && swapOnly]
       .filter(Boolean).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
@@ -57,6 +60,7 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
     if (flintaOnly) q.set("flintaOnly", "1");
     if (anmeldung && hasAnmeldung(place?.country)) q.set("anmeldung", "1");
     if (pets) q.set("pets", "1");
+    if (canFilterSwaps && swapOnly) q.set("swap", "1");
     router.push(`/search?${q}`);
   }
 
@@ -74,12 +78,12 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
         <div>
           <label className="label" htmlFor="checkIn">Check in</label>
           <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" className="field" required min={today}
-                 value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+                 value={checkIn} onInput={(e) => setCheckIn(e.currentTarget.value)} />
         </div>
         <div>
           <label className="label" htmlFor="checkOut">Check out</label>
           <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" className="field" required min={checkIn || today}
-                 value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+                 value={checkOut} onInput={(e) => setCheckOut(e.currentTarget.value)} />
         </div>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-1"}>
           <label className="label" htmlFor="guests">People</label>
@@ -94,10 +98,13 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
         )}
       </div>
 
+      <StayDateCalendar today={today} checkIn={checkIn} checkOut={checkOut}
+                        onSelect={(start, end) => { setCheckIn(start); setCheckOut(end); }} />
+
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <div className="text-xs" aria-live="polite">
           {invalid ? (
-            <span className="text-flinta">Check-out needs to be after check-in.</span>
+            <RetroError title="Check your dates">Check-out needs to be after check-in.</RetroError>
           ) : nights > 0 ? (
             <span className="text-[0.8125rem] text-ink-muted">
               {nights} {nights === 1 ? "night" : "nights"}
@@ -108,7 +115,7 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
                 aria-controls="more-filters"
                 className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-petrol underline-offset-4 hover:underline">
           <span aria-hidden className="grid size-5 place-items-center rounded-full border-[1.5px] border-current text-[0.875rem] leading-none">
-            {showFilters ? "–" : "+"}
+            {showFilters ? "−" : "+"}
           </span>
           {showFilters ? "Fewer filters" : "More filters"}
           {activeFilters > 0 && (
@@ -139,11 +146,6 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
             </select>
           </div>
           <div className="sm:col-span-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input suppressHydrationWarning type="checkbox" checked={flintaOnly}
-                     onChange={(e) => setFlintaOnly(e.target.checked)} />
-              <span className="text-ink-soft">Only FLINTA housing</span>
-            </label>
             {hasAnmeldung(place?.country) && (
               <label className="flex items-center gap-2 cursor-pointer">
                 <input suppressHydrationWarning type="checkbox" checked={anmeldung}
@@ -155,6 +157,18 @@ export function SearchForm({ compact = false }: { compact?: boolean }) {
               <input suppressHydrationWarning type="checkbox" checked={pets}
                      onChange={(e) => setPets(e.target.checked)} />
               <span className="text-ink-soft">Pets allowed</span>
+            </label>
+            {canFilterSwaps && (
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input suppressHydrationWarning type="checkbox" checked={swapOnly}
+                       onChange={(e) => setSwapOnly(e.target.checked)} />
+                <span className="text-ink-soft">Swap possible</span>
+              </label>
+            )}
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input suppressHydrationWarning type="checkbox" checked={flintaOnly}
+                     onChange={(e) => setFlintaOnly(e.target.checked)} />
+              <span className="text-ink-soft">Only FLINTA housing</span>
             </label>
           </div>
         </div>

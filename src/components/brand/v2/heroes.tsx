@@ -69,7 +69,7 @@ export function HeroNoticeboard() {
       <div className="relative mx-auto max-w-6xl px-4 pt-10 pb-14 sm:pt-14 sm:pb-20">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
           <h1>
-            <span className="retro block text-[1.125rem] leading-none text-petrol">SIMBACASA/BOARD — BERLIN</span>
+            <span className="retro block text-[1.125rem] leading-none text-petrol">SIMBACASA/BOARD · BERLIN</span>
             <span className="display-black mt-4 block text-[clamp(3.25rem,9vw,6.75rem)] leading-[0.84] text-ink">One board.</span>
             <span className="campaign block text-[clamp(2.25rem,6vw,4.5rem)] text-petrol">Two sides.</span>
           </h1>
@@ -85,9 +85,9 @@ export function HeroNoticeboard() {
             <ColumnHead icon="house" title="Homes on offer" />
             <div className="mt-5 grid gap-6 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
               <OfferNote photo={P.door} tilt={-1.2} title="Room in a plant-filled Altbau"
-                         meta="Neukölln · 1 Feb – 30 Apr" price="€620 / month" date={d("2026-11-28")} />
+                         meta="Neukölln · 1 Feb to 30 Apr" price="€620 / month" date={d("2026-11-28")} />
               <OfferNote photo={P.shelf} tilt={1.4} title="Whole flat while I'm away"
-                         meta="Wedding · 3 – 24 Mar" price="€45 / night" date={d("2026-12-01")} sticker />
+                         meta="Wedding · 3 to 24 Mar" price="€45 / night" date={d("2026-12-01")} sticker />
             </div>
             <Link href={FIND} className="btn btn-primary mt-7 w-full sm:w-auto">Find a home</Link>
           </div>
@@ -98,7 +98,7 @@ export function HeroNoticeboard() {
             <div className="mt-5 grid gap-6 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
               <SearchNote initials="LY" name="Leyla" tilt={1} where="Neukölln or Kreuzberg" when="From February, 3 months"
                           text="Moving for a job at a bakery. Early riser, quiet evenings, good with cats." />
-              <SearchNote initials="JM" name="Jonas" tilt={-1.6} where="Anywhere on the Ringbahn" when="March, 2–4 weeks"
+              <SearchNote initials="JM" name="Jonas" tilt={-1.6} where="Anywhere on the Ringbahn" when="March, 2 to 4 weeks"
                           text="Between flats after a renovation. Happy with a sofa bed and a key." />
             </div>
             <Link href={SHARE} className="btn btn-secondary mt-7 w-full sm:w-auto">Share a home</Link>
@@ -175,7 +175,7 @@ export function HeroBoldCommunity() {
           column bleeding off the right edge. Either way, never under text. */}
       <div className="surface-petrol grain relative h-40 overflow-hidden sm:h-52 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[34%]">
         <SunRays className="absolute left-1/2 top-[18%] w-[150%] -translate-x-1/2 text-gold sm:w-[110%] lg:-left-[55%] lg:top-auto lg:-bottom-[22%] lg:w-[175%] lg:translate-x-0" />
-        <RegNo className="absolute right-4 top-4 z-[2] text-gold">SC—BLN</RegNo>
+        <RegNo className="absolute right-4 top-4 z-[2] text-gold">SC-BLN</RegNo>
       </div>
 
       <div className="relative mx-auto max-w-6xl">
@@ -191,7 +191,7 @@ export function HeroBoldCommunity() {
           </h1>
           <p className="mt-8 max-w-[38ch] text-body text-ink-muted">
             It started as a group chat. It still works like one: people with
-            a room or a flat to share, and people who need one.
+            a room or a flat to share and people who need one.
           </p>
         </div>
       </div>

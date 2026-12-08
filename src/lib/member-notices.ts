@@ -43,7 +43,7 @@ const DAY_MS = 86_400_000;
 /* ------------------------------------------------------------ the wording */
 
 const RULE =
-  "From that day, posting something new or changing a post needs a membership. Posts already up stay up until their dates pass, and taking a post down is always free.";
+  "From that day, posting something new or changing a post needs a membership. Posts already up stay up until their dates pass and taking a post down is always free.";
 
 export function chargingAnnouncementText(startDay: number): string {
   return [

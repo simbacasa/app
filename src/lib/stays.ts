@@ -2,13 +2,13 @@
  * Stays and reviews.
  *
  * When a host marks a place taken, they say who's staying: one of the
- * members who asked for their contact, someone outside SimbaCasa, or they'd
+ * approved members, someone outside SimbaCasa, or they'd
  * rather not say. That records a stay, and a stay with a member on both
  * sides lets each of them write one review of the other. Reviews are written
  * text only: with so few stays per person a star rating would say little.
  */
 import { reviewsEnabled } from "./pilot-flags";
-import { and, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { contactReveals, listings, reviews, stays, users } from "@/db/schema";
@@ -19,6 +19,31 @@ export const REVIEW_MAX = 1000;
 
 export interface Person { id: string; name: string | null; image: string | null; telegramHandle: string | null }
 
+const guestFields = { id: users.id, name: users.name, image: users.image };
+
+function eligibleGuest(hostId: string) {
+  return and(eq(users.memberStatus, "member"), eq(users.isBanned, false), ne(users.id, hostId));
+}
+
+/** Find members by name or a Telegram username the host already knows. */
+export async function searchGuests(hostId: string, query: string) {
+  const term = query.trim();
+  if (term.length < 2 || term.length > 100) return [];
+  const match = term.startsWith("@")
+    ? sql`lower(${users.telegramHandle}) = ${term.toLowerCase()}`
+    : ilike(users.name, `%${term.replace(/[\\%_]/g, "\\$&")}%`);
+  return getDb().select(guestFields).from(users)
+    .where(and(eligibleGuest(hostId), match))
+    .orderBy(users.name, users.id)
+    .limit(8);
+}
+
+export async function canSelectGuest(hostId: string, guestId: string): Promise<boolean> {
+  const [row] = await getDb().select({ id: users.id }).from(users)
+    .where(and(eligibleGuest(hostId), eq(users.id, guestId))).limit(1);
+  return Boolean(row);
+}
+
 /** The members who asked for this place's contact, newest first: who it was likely let to. */
 export async function guestCandidates(listingId: number, hostId: string): Promise<Person[]> {
   const rows = await getDb()
@@ -28,7 +53,7 @@ export async function guestCandidates(listingId: number, hostId: string): Promis
     })
     .from(contactReveals)
     .innerJoin(users, eq(users.id, contactReveals.viewerId))
-    .where(and(eq(contactReveals.listingId, listingId), ne(users.id, hostId)))
+    .where(and(eq(contactReveals.listingId, listingId), eligibleGuest(hostId)))
     .groupBy(users.id, users.name, users.image, users.telegramHandle)
     .orderBy(desc(sql`max(${contactReveals.revealedAt})`));
   return rows.map(({ last: _last, ...p }) => p);

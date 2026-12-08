@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -43,7 +44,7 @@ export function ReviewForm({ stayId, min, max, otherName }:
       <p className="text-xs text-ink-faint">
         It appears on {otherName}&apos;s profile with your name. You can&apos;t change it afterwards.
       </p>
-      {error && <p className="text-sm text-delete">{error}</p>}
+      {error && <RetroError>{error}</RetroError>}
       <button type="submit" disabled={saving || body.trim().length < min} className="btn btn-gold w-full">
         {saving ? "Saving…" : "Publish review"}
       </button>

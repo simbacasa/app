@@ -143,7 +143,7 @@ export function AddressInput({
         {loading
           ? "Looking up addresses…"
           : coords
-            ? "Address confirmed — this is where the pin will sit."
+            ? "Address confirmed. This is where the pin will sit."
             : "Pick a suggestion so the map pin lands in the right place."}
       </p>
     </div>

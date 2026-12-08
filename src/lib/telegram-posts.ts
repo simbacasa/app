@@ -18,13 +18,16 @@
 import { createHash } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, telegramPosts } from "@/db/schema";
+import { housingRequests, listings, telegramPosts, users } from "@/db/schema";
 import {
   botCall, isBotConfigured, isMessageGone, isNotModified, TelegramError, TelegramUnreachableError,
 } from "./telegram-api";
+import { todayInBerlin } from "./dates";
 import type { Executor, Tx } from "./post-limits";
 
 export type PostKey = `offer:${number}` | `search:${number}`;
+
+export const searchKey = (requestId: number): PostKey => `search:${requestId}`;
 
 export const offerKey = (listingId: number): PostKey => `offer:${listingId}`;
 
@@ -42,6 +45,14 @@ export function offerTarget(): PostTarget | null {
   return { chatId, topicId: topic ? Number(topic) : null };
 }
 
+/** Search posts require an explicit People looking topic. */
+export function searchTarget(): PostTarget | null {
+  const chatId = process.env.TELEGRAM_GROUP_ID;
+  const topicId = Number(process.env.TELEGRAM_SEARCHES_TOPIC_ID);
+  if (!isBotConfigured() || !chatId || !Number.isSafeInteger(topicId) || topicId < 1) return null;
+  return { chatId, topicId };
+}
+
 export function contentHash(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
@@ -53,21 +64,24 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).s
  * Never throws for Telegram problems: they are recorded on the row.
  */
 export async function syncTelegramPost(
-  key: PostKey, text: string | null, target: PostTarget | null = offerTarget(),
+  key: PostKey, content: string | null | ((tx: Tx) => Promise<string | null>),
+  target: PostTarget | null = offerTarget(),
 ): Promise<SyncOutcome> {
   if (!target) return "skipped";
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('telegram_post'), hashtext(${key}))`);
     const [row] = await tx.select().from(telegramPosts).where(eq(telegramPosts.postKey, key)).limit(1);
     const chatId = row?.chatId ?? target.chatId;
+    const text = typeof content === "function" ? await content(tx) : content;
 
     if (text === null) {
       if (!row?.messageId) {
+        if (row?.state === "unknown" || row?.state === "pending") return "held_unknown";
         if (row && row.state !== "removed") await save(tx, key, { state: "removed", lastError: null });
         await mirror(tx, key, null);
-        return row?.state === "unknown" ? "held_unknown" : "unchanged";
+        return "unchanged";
       }
-      await deleteOrStrike(chatId, row.messageId);
+      await deleteOrStrike(chatId, row.messageId, key);
       await save(tx, key, { state: "removed", messageId: null, contentHash: null, lastError: null });
       await mirror(tx, key, null);
       return "removed";
@@ -153,6 +167,18 @@ export async function postsNeedingAttention() {
 }
 
 /** Posts with a deferred edit (still live, but the last edit didn't go through). */
+export async function inactiveSearchPosts() {
+  const today = todayInBerlin();
+  return getDb().select({ postKey: telegramPosts.postKey }).from(telegramPosts)
+    .where(sql`${telegramPosts.postKey} LIKE 'search:%' AND ${telegramPosts.messageId} IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM ${housingRequests} AS r JOIN ${users} AS u ON u.id = r.seeker_id
+        WHERE ${telegramPosts.postKey} = 'search:' || r.id::text
+          AND r.status = 'open' AND r.check_out > ${today}
+          AND u.member_status = 'member' AND NOT u.is_banned
+      )`);
+}
+
 export async function postsWithDeferredEdits() {
   return getDb().select().from(telegramPosts)
     .where(sql`${telegramPosts.state} = 'sent' AND ${telegramPosts.lastError} IS NOT NULL`);
@@ -176,6 +202,8 @@ async function mirror(tx: Tx, key: PostKey, messageId: number | null) {
   const [kind, id] = key.split(":");
   if (kind === "offer") {
     await tx.update(listings).set({ telegramMessageId: messageId }).where(eq(listings.id, Number(id)));
+  } else {
+    await tx.update(housingRequests).set({ telegramMessageId: messageId }).where(eq(housingRequests.id, Number(id)));
   }
 }
 
@@ -183,13 +211,14 @@ async function mirror(tx: Tx, key: PostKey, messageId: number | null) {
  * Delete the post; if Telegram won't (old messages sometimes can't be),
  * strike it through instead so nobody chases a place that's gone.
  */
-async function deleteOrStrike(chatId: string, messageId: number) {
+async function deleteOrStrike(chatId: string, messageId: number, key: PostKey) {
   try {
     await botCall("deleteMessage", { chat_id: chatId, message_id: messageId });
   } catch (error) {
     if (isMessageGone(error)) return;
     await botCall("editMessageText", {
-      chat_id: chatId, message_id: messageId, text: "This place is no longer available.",
+      chat_id: chatId, message_id: messageId,
+      text: key.startsWith("search:") ? "This home search is closed." : "This place is no longer available.",
     }).catch((e) => { if (!isMessageGone(e)) throw e; });
   }
 }

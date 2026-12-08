@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 
 export function ReportButton({ listingId }: { listingId: number }) {
@@ -44,7 +45,7 @@ export function ReportButton({ listingId }: { listingId: number }) {
                 className="field resize-y" value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="A price that seems unfair, a scam, a duplicate, something offensive…" />
-      {error && <p className="mt-1.5 text-xs text-flinta">{error}</p>}
+      {error && <RetroError className="mt-1.5">{error}</RetroError>}
       <div className="mt-3 btn-row">
         <button type="button" onClick={() => setOpen(false)} className="btn btn-secondary">
           Cancel

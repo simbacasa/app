@@ -54,7 +54,7 @@ export function PassCard({ number = 27, name = "Leyla K.", since = "DEC 2026", c
               <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth="1.2" />
               <defs><path id="stamp-arc" d="M50 50 m-31 0 a31 31 0 1 1 62 0 a31 31 0 1 1 -62 0" /></defs>
               <text fontSize="10.5" fontWeight="800" letterSpacing="2.2" fill="currentColor" fontFamily="var(--font-inter)">
-                <textPath href="#stamp-arc" textLength="190">FOUNDING HOST · 001—100 ·</textPath>
+                <textPath href="#stamp-arc" textLength="190">FOUNDING HOST · 001 to 100 ·</textPath>
               </text>
               <text x="50" y="57" textAnchor="middle" fontSize="20" fill="currentColor" fontFamily="var(--font-vt323)">{pad(number)}</text>
             </svg>

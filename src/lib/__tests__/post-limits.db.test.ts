@@ -4,6 +4,7 @@
  * handlers against a disposable database; only the session is stubbed.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { fromDayNumber } from "@/lib/dates";
 import { hasTestDatabase, testSql, createUser, createListing, createRequest, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
@@ -94,7 +95,11 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
   it("editing a post that is already live never trips the limit (even with legacy extras)", async () => {
     const ids = await Promise.all([1, 2, 3].map(() => createRequest(sql, currentUserId, "open")));
     const { PUT } = await import("@/app/api/requests/[id]/route");
-    const r = await PUT(jsonReq("PUT", searchBody()), { params: Promise.resolve({ id: String(ids[0]) }) });
+    const [existing] = await sql`SELECT check_in, check_out FROM housing_requests WHERE id = ${ids[0]}`;
+    const details = {
+      ...searchBody(), checkIn: fromDayNumber(existing.check_in), checkOut: fromDayNumber(existing.check_out),
+    };
+    const r = await PUT(jsonReq("PUT", details), { params: Promise.resolve({ id: String(ids[0]) }) });
     expect(r.status).toBe(200);
   });
 

@@ -15,9 +15,9 @@ export function PostChooser() {
   return (
     <form onSubmit={(e) => { e.preventDefault(); router.push(kind === "offer" ? "/new" : "/requests/new"); }}>
       <StepBar step={1} back="/" />
-      <h1 className="v6-h1">What brings you here today?</h1>
+      <h1 className="v6-h1">Create a Post</h1>
       <fieldset className="mt-4">
-        <legend className="sr-only">What would you like to post?</legend>
+        <legend className="sr-only">Post type</legend>
         {options.map(([value, title, hint]) => (
           <label key={value} className="flex cursor-pointer items-start gap-3 border-b border-[#E8E1D6] py-5">
             <input type="radio" name="kind" value={value} checked={kind === value}
@@ -29,9 +29,6 @@ export function PostChooser() {
           </label>
         ))}
       </fieldset>
-      <p className="mt-4 text-sm text-ink-muted">
-        Hosts and seekers post the same way, with the same rules. You can do both.
-      </p>
       <button type="submit" className="btn btn-primary mt-6 w-full !min-h-12">Continue</button>
     </form>
   );

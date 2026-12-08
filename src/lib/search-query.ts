@@ -25,6 +25,8 @@ export interface SearchParams {
   /** Hard requirements, like FLINTA: never relaxed. */
   anmeldung: boolean;
   pets: boolean;
+  /** If set, only include swap offers and searches still active on this day. */
+  swapActiveSince?: number;
   /** Map viewport, when the seeker has panned to "search this area". */
   bbox: { south: number; north: number; west: number; east: number } | null;
   /** Radius search: everything within `radiusM` metres of a point. */
@@ -52,6 +54,18 @@ class QueryBuilder {
   values(): unknown[] {
     return this.binds;
   }
+}
+
+/** Swap eligibility for the listing aliased as l. */
+export function swapAvailableFilter(todayPlaceholder: string): string {
+  return `EXISTS (
+    SELECT 1 FROM users u
+    WHERE u.id = l.host_id AND u.member_status = 'member' AND NOT u.is_banned
+  ) AND (l.swap_destination IS NOT NULL OR EXISTS (
+    SELECT 1 FROM housing_requests r
+    WHERE r.swap_listing_id = l.id AND r.seeker_id = l.host_id
+      AND r.status = 'open' AND r.check_out > ${todayPlaceholder}
+  ))`;
 }
 
 /** Filters applied identically to both passes. FLINTA is never relaxed. */
@@ -82,6 +96,9 @@ function commonFilters(
   }
   if (p.pets) {
     clauses.push("l.pets_allowed = true");
+  }
+  if (p.swapActiveSince !== undefined) {
+    clauses.push(swapAvailableFilter(q.bind(p.swapActiveSince)));
   }
   if (p.near) {
     // True distance on the spheroid, index-backed by the GiST index on location.

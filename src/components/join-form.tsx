@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarPicker } from "./avatar-picker";
@@ -62,7 +63,7 @@ export function JoinForm({
                   placeholder="What you do, where you're based, what you're like to live with…" />
         <p className="mt-1.5 text-xs text-ink-faint text-right tabular-nums">{bio.length}/600</p>
       </div>
-      {error && <p className="text-sm text-flinta">{error}</p>}
+      {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end">
         <button type="submit" disabled={sending || uploading} className="btn btn-primary">
           {sending ? "Sending…" : "Ask to join"}

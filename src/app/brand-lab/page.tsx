@@ -44,12 +44,12 @@ export default async function BrandLabPage() {
       </Section>
 
       <Section n="02" id="logo" title="The lion looks after the home."
-               intro="The original mark, untouched. Twenty sun rays become a mane; the face sits in the space between them. Below: where it can live, and where it can't.">
+               intro="The original mark, untouched. Twenty sun rays become a mane; the face sits in the space between them. Below: where it can live and where it can't.">
         <LogoUsage />
       </Section>
 
       <Section n="03" id="colour" title={<>Petrol is trust. <em>Gold is appreciation.</em></>}
-               intro="Eight fixed colours. Petrol leads (actions, navigation, verification). Off-white is the canvas. Gold is sunlight: celebration and recognition, kept under about a tenth of any screen, and never as text on light backgrounds.">
+               intro="Eight fixed colours. Petrol leads (actions, navigation, verification). Off-white is the canvas. Gold is sunlight: celebration and recognition, kept under about a tenth of any screen and never as text on light backgrounds.">
         <Colour />
       </Section>
 
@@ -79,7 +79,7 @@ export default async function BrandLabPage() {
       </Section>
 
       <Section n="09" id="product" title="The product core."
-               intro="Quiet, fast, consistent. Borders and type create the hierarchy; no floating cards, no heavy shadows, no pills. Corners of 2–6px, a 4px spacing grid, 44px touch targets.">
+               intro="Quiet, fast, consistent. Borders and type create the hierarchy; no floating cards, no heavy shadows, no pills. Corners of 2 to 6px, a 4px spacing grid, 44px touch targets.">
         <Product homes={homes} />
       </Section>
 
@@ -117,7 +117,7 @@ function Cover({ today }: { today: Date }) {
           A more human way to <em>find home.</em>
         </h1>
         <p className="mt-6 max-w-lg text-body text-background/85">
-          The SimbaCasa identity, evolved: what stays, what&apos;s new, and how it
+          The SimbaCasa identity, evolved: what stays, what&apos;s new and how it
           feels inside the product. Everything on this page is a working
           component.
         </p>
@@ -217,7 +217,7 @@ function Principles() {
           <div className="bg-gold grid place-items-center text-xs font-medium" style={{ width: "6%" }} title="B · Brand layer" />
         </div>
         <p className="mt-2 text-sm text-ink-muted">
-          Search, cards, forms, profiles, settings: layer A. Homepage hero, About, success and empty states, campaign, social: layer B (60–80% modern).
+          Search, cards, forms, profiles, settings: layer A. Homepage hero, About, success and empty states, campaign, social: layer B (60 to 80% modern).
         </p>
       </li>
     </ol>
@@ -287,7 +287,7 @@ function LogoUsage() {
         <Dont label="No off-palette colours or effects."><span className="bg-[#2b2b6e] p-4 inline-block"><LionMark size={60} className="text-[#ff5fa2]" /></span></Dont>
       </div>
       <Note kind="established">The mark and its gold-on-petrol pairing. Only the source PNG exists in the repo: a vector original is needed for print.</Note>
-      <Note kind="proposal">The typeset name beside it (Fraunces, with an italic &ldquo;Casa&rdquo;). It&apos;s typography, not a new logo, and can be swapped for an existing wordmark if there is one.</Note>
+      <Note kind="proposal">The typeset name beside it (Fraunces, with an italic &ldquo;Casa&rdquo;). It&apos;s typography, not a new logo and can be swapped for an existing wordmark if there is one.</Note>
     </>
   );
 }
@@ -402,7 +402,7 @@ function Typography() {
           <div>
             <p className="kicker text-ink-muted">Inter · the functional voice</p>
             <p className="mt-3 text-[1.75rem] font-semibold tracking-[-0.02em] leading-tight">Bright room in a shared flat, Neukölln</p>
-            <p className="mt-1 text-body text-ink-muted">€640 / month · 1 Mar – 30 Apr · Sleeps 1</p>
+            <p className="mt-1 text-body text-ink-muted">€640 / month · 1 Mar to 30 Apr · Sleeps 1</p>
           </div>
           <div>
             <p className="kicker text-ink-muted">VT323 · the retro accent</p>
@@ -428,7 +428,7 @@ function Typography() {
               ["text-section", "24 → 32px", "Fraunces / Inter", <span key="c" className="text-[1.375rem] font-semibold tracking-tight">When it&apos;s free</span>],
               ["text-title", "16 → 20px", "Inter 600", <span key="d" className="text-title font-semibold">Room in Kreuzberg</span>],
               ["text-body", "15 → 17px", "Inter 400", <span key="e" className="text-body">Say hello to the host directly.</span>],
-              ["text-meta", "13px", "Inter 400–500", <span key="f" className="text-meta text-ink-muted">Shared 21 Nov · 2.1 km</span>],
+              ["text-meta", "13px", "Inter 400 to 500", <span key="f" className="text-meta text-ink-muted">Shared 21 Nov · 2.1 km</span>],
               ["text-retro", "18 → 24px", "VT323", <span key="g" className="retro text-retro text-petrol">&apos;26 11 21</span>],
             ].map(([t, size, face, sample]) => (
               <tr key={t as string} className="border-b border-line align-middle">
@@ -717,7 +717,7 @@ function Product({ homes }: { homes: ShowcaseHome[] }) {
             <p className="mt-1 text-sm text-ink-muted">
               <b className="font-medium text-ink">Approved member</b>: an admin let you into the community.{" "}
               <b className="font-medium text-ink">ID checked</b>: an admin compared your ID with a selfie, needed before you publish.
-              Neither says anything about how someone will behave, and we never imply it does.
+              Neither says anything about how someone will behave and we never imply it does.
             </p>
           </div>
         </div>
@@ -812,7 +812,7 @@ function Pride() {
         <SunRays className="absolute -left-[12%] -bottom-[85%] w-[60%] text-gold/90" />
         <div className="relative z-[2] grid gap-10 p-8 pb-16 sm:p-12 sm:pb-20 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
-            <p className="retro text-retro text-gold">001 — 100</p>
+            <p className="retro text-retro text-gold">001 to 100</p>
             <p className="display text-editorial mt-3 text-background max-w-[14ch]">100 hosts. <em>One new beginning.</em></p>
             <p className="mt-4 max-w-md text-background/85">The first hundred hosts get three months free and become The First Pride: the people who opened their doors before anyone else did.</p>
             <Link href="/first-pride" className="btn btn-gold mt-6">See the campaign page</Link>
@@ -826,7 +826,7 @@ function Pride() {
       <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         {[1, 12, 64, 100].map((n) => <FirstPrideCard key={n} number={n} />)}
       </div>
-      <Note kind="proposal">Numbered cards (001–100), the founding sticker and permanent recognition. Nothing in the data marks founding hosts yet; eligibility and benefits need approval before they&apos;re built.</Note>
+      <Note kind="proposal">Numbered cards (001 to 100), the founding sticker and permanent recognition. Nothing in the data marks founding hosts yet; eligibility and benefits need approval before they&apos;re built.</Note>
     </>
   );
 }
@@ -978,7 +978,7 @@ function Open() {
   const items: [string, string][] = [
     ["A vector logo", "Only a PNG exists. Monochrome and print need the original SVG or AI file."],
     ["Membership payments", "The picker is designed; there is no payment provider, table or renewal logic yet."],
-    ["The First Pride in data", "Who counts as one of the first 100 hosts, numbering, and what the recognition means long-term."],
+    ["The First Pride in data", "Who counts as one of the first 100 hosts, numbering and what the recognition means long-term."],
     ["Searches visible to hosts", "The brief asks for hosts to discover people looking. Today searches are private. Needs a privacy decision."],
     ["Fair-price reports", "“Does this price seem unfair?” uses the existing report flow. A dedicated report reason could help moderation."],
     ["Photography", "A small shoot with real founding hosts, so campaign and About pages stop relying on listing photos."],

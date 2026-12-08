@@ -13,14 +13,14 @@ export default function PrivacyPage() {
         <p>
           Your Telegram account ID, your Telegram name, username and profile
           photo (Telegram shares these when you sign in), the name, photo and
-          description you set on your profile, and who invited you and what you
+          description you set on your profile and who invited you and what you
           wrote when asking to join. We never ask for an email address. For listings: the
           text you write, your photos, the address you enter and the
           coordinates we look up from it.
         </p>
         <p>
           We record when someone presses "show contact" on a listing. That's
-          how we stop people harvesting handles in bulk, and it's kept only as
+          how we stop people harvesting handles in bulk. We keep it only as
           long as it's useful for that.
         </p>
       </Section>
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <p>
           We don't ask for or store anything about your gender, including
           whether you're FLINTA. FLINTA-only listings carry a badge and there's
-          a filter to see just those — nobody has to declare anything to use it.
+          a filter to see just those. You can use it without declaring anything.
         </p>
         <p>
           No analytics, no tracking pixels, no advertising, no third-party

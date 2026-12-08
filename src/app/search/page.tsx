@@ -2,16 +2,18 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
-import { basicsOnly } from "@/lib/visibility";
+import { approximatePin, basicsOnly } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
 import { SearchSummary } from "@/components/search-summary";
+import { RetroError } from "@/components/v6/retro-error";
 import { SearchForm } from "@/components/search-form";
 import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
 import { ProgressiveList } from "@/components/progressive-list";
 import { formatRange } from "@/lib/dates";
+import { swapListingIds, swapOffersOf, hostSearchesFor, findBothWays } from "@/lib/swap";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +22,12 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
 
+  const viewer = await currentUser().catch(() => null);
+  const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
+  const swapOnly = full && raw.swap === "1";
+
   // Explore with no dates yet: the form, on its own page.
-  if (!raw.checkIn && !raw.checkOut) return <Explore />;
+  if (!raw.checkIn && !raw.checkOut) return <Explore canFilterSwaps={full} />;
   const parsed = searchSchema.safeParse({
     checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
     // A budget is in the searched city's currency, so it needs a city.
@@ -34,9 +40,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   if (!parsed.success) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-6">
-        <p className="text-ink-soft">
+        <RetroError title="Check your search">
           {parsed.error.issues[0]?.message ?? "Those dates don't look right."}
-        </p>
+        </RetroError>
       </div>
     );
   }
@@ -53,14 +59,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     pets: q.pets,
     bbox: parseBbox(q.bbox),
     near: null,
+    swapOnly,
   });
 
   // Without an approved account: the area and a rough pin, not the address.
-  const viewer = await currentUser().catch(() => null);
-  const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
   const { checkIn, checkOut } = results;
-  const exact = full ? results.exact : results.exact.map(basicsOnly);
-  const nearMisses = full ? results.nearMisses : results.nearMisses.map(basicsOnly);
+  const exact = results.exact.map(full ? approximatePin : basicsOnly);
+  const nearMisses = results.nearMisses.map(full ? approximatePin : basicsOnly);
   const nothing = exact.length === 0 && nearMisses.length === 0;
   // Who's hosting is members-only, like on the listing page.
   const hosts = full
@@ -68,14 +73,46 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     : new Map();
   const nights = checkOut - checkIn;
 
+  // LOCAL DRAFT, swaps: members only, like host identity.
+  const resultIds = [...exact, ...nearMisses].map((l) => l.id);
+  const swapIds = swapOnly ? new Set(resultIds) : full
+    ? await swapListingIds(resultIds).catch(() => new Set<number>()) : new Set<number>();
+  const offers = full && viewer ? await swapOffersOf(viewer.id).catch(() => []) : [];
+  const bothWays = new Map(
+    (offers.length > 0 && viewer
+      ? findBothWays(offers, await hostSearchesFor(resultIds, viewer.id).catch(() => []), { checkIn, checkOut })
+      : []).map((b) => [b.listingId, b.reason]));
+  const twoWayExact = exact.filter((l) => bothWays.has(l.id));
+  const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
+  const restExact = exact.filter((l) => !bothWays.has(l.id));
+  const restNear = nearMisses.filter((l) => !bothWays.has(l.id));
+
   return (
-    <Shell checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
+    <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
         <div className="min-w-0">
           {nothing ? (
-            <EmptyState />
+            <EmptyState swapOnly={swapOnly} />
           ) : (
             <>
+              {bothWays.size > 0 && (
+                <section aria-labelledby="both-ways" className="mb-12">
+                  <SectionHead id="both-ways" kicker="Swap"
+                    title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
+                    note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
+                  <div className="mt-2">
+                    {twoWayExact.map((l) => (
+                      <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                   host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
+                    ))}
+                    {twoWayNear.map((l) => (
+                      <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
+                                    host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
+                    ))}
+                  </div>
+                </section>
+              )}
+
               <section aria-labelledby="fits">
                 <SectionHead id="fits" kicker="Exact matches"
                   title={exact.length === 0
@@ -84,28 +121,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   note={exact.length === 0
                     ? nearMisses.length > 0 ? "But some come close: see below." : null
                     : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
-                {exact.length > 0 && (
+                {restExact.length > 0 && (
                   <div className="mt-2">
                     <ProgressiveList noun="homes">
-                      {exact.map((l) => (
+                      {restExact.map((l) => (
                         <ListingCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
-                                     host={hosts.get(l.id) ?? null} />
+                                     host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>
                 )}
               </section>
 
-              {nearMisses.length > 0 && (
+              {restNear.length > 0 && (
                 <section aria-labelledby="close" className="mt-12">
                   <SectionHead id="close" kicker="Near matches" tone="near"
                     title="Not quite, but close."
-                    note="These don't fit your dates as posted, and each card says exactly why. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
+                    note="Each card explains why the home doesn't fit your dates as posted. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
-                      {nearMisses.map((l) => (
+                      {restNear.map((l) => (
                         <NearMissCard key={l.id} listing={l} checkIn={checkIn} checkOut={checkOut}
-                                      host={hosts.get(l.id) ?? null} />
+                                      host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>
@@ -128,16 +165,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 }
 
 function Shell({
-  children, checkIn, checkOut, guests, place,
+  children, checkIn, checkOut, guests, place, canFilterSwaps,
 }: {
-  children: React.ReactNode; checkIn: number; checkOut: number; guests: number; place: string | null;
+  children: React.ReactNode; checkIn: number; checkOut: number; guests: number; place: string | null; canFilterSwaps: boolean;
 }) {
   return (
     // Bottom padding on mobile so the floating Map pill never covers the last card.
     <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-24 lg:pb-6">
       <Suspense fallback={<div className="card h-16 lg:h-32 animate-pulse" />}>
-        <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} />
+        <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps} />
       </Suspense>
+      <Link href="/requests" className="v6-link mt-4 inline-block">People looking</Link>
       <div className="mt-4 sm:mt-6">{children}</div>
     </div>
   );
@@ -156,37 +194,37 @@ function SectionHead({ id, kicker, title, note, tone = "fits" }: {
 }
 
 /** Explore before any dates: the search form, with room to breathe. */
-function Explore() {
+function Explore({ canFilterSwaps }: { canFilterSwaps: boolean }) {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 lg:pt-14">
       <p className="v6-edition">Explore</p>
       <h1 className="v6-h1 mt-2">Find a home.</h1>
       <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
-        Tell us the dates you actually need. We&apos;ll show what fits, and then
+        Tell us the dates you actually need. We&apos;ll show what fits and then
         what nearly fits, with the reason.
       </p>
       <div className="mt-6 -mx-4">
         <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
-          <SearchForm />
+          <SearchForm canFilterSwaps={canFilterSwaps} />
         </Suspense>
       </div>
       <p className="mt-4 text-sm text-ink-muted">
         Rather keep a search running?{" "}
         <Link href="/requests/new" className="v6-link">Post a home search</Link>
       </p>
+      <Link href="/requests" className="v6-link mt-3 inline-block">People looking</Link>
     </div>
   );
 }
 
-function EmptyState() {
+function EmptyState({ swapOnly }: { swapOnly: boolean }) {
   return (
     <div className="max-w-lg py-6">
       <p className="v6-edition">No matches</p>
-      <p className="v6-h2 mt-2">Nothing here just yet.</p>
+      <p className="v6-h2 mt-2">{swapOnly ? "No swap offers fit this search." : "Nothing here just yet."}</p>
       <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
-        Nothing fits or nearly fits those dates. Try widening the dates or
-        raising the budget. Or post a home search: it keeps your dates and
-        budget, and shows you the homes that match as they come in.
+        {swapOnly ? "Adjust your dates or turn off Swap possible to see more homes." :
+          "Try widening the dates or raising the budget. You can also post a home search to keep looking with these dates in mind."}
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
         <Link href="/requests/new" className="btn btn-primary">Post a home search</Link>

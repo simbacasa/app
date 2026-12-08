@@ -1,5 +1,6 @@
 "use client";
 
+import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, photoUrl } from "@/lib/photos";
 
@@ -116,7 +117,7 @@ export function PhotoUploader({
       <p className="mt-2 text-xs text-ink-faint">
         Up to {MAX_PHOTOS_PER_LISTING}. The first one is the cover.
       </p>
-      {error && <p className="mt-1.5 text-xs text-flinta">{error}</p>}
+      {error && <RetroError className="mt-1.5">{error}</RetroError>}
     </div>
   );
 }

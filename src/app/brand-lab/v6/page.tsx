@@ -41,7 +41,7 @@ export default function BrandLabV6() {
       <Section id="principles" n="01" title="Principles">
         <div className="grid gap-8 md:grid-cols-2">
           <List title="Do" items={[
-            "Start at 390px. Support 320–480px and safe areas; adapt desktop, don't stretch the phone.",
+            "Start at 390px. Support 320 to 480px and safe areas; adapt desktop, don't stretch the phone.",
             "Group with whitespace and hairlines. One clear primary action per screen.",
             "Regular-weight Fraunces for editorial headings; Inter for everything you read to get something done.",
             "Real, candid photographs. Label every sample.",
@@ -81,10 +81,10 @@ export default function BrandLabV6() {
 
       <Section id="type" n="03" title="Type">
         <div className="divide-y divide-[#E8E1D6] border-y border-[#E8E1D6]">
-          <Spec label="Editorial · Fraunces 400 · 34–60px"><p className="v6-display text-petrol">Find your people.</p></Spec>
-          <Spec label="Page heading · Fraunces 400 · 30–40px"><p className="v6-h1">Tell us about your home.</p></Spec>
-          <Spec label="Section · Fraunces 400 · 24–28px"><p className="v6-h2">In the host&apos;s words.</p></Spec>
-          <Spec label="Body · Inter 400 · 15–16px"><p className="max-w-prose">Rooms, flatshares and sublets. From one person to another.</p></Spec>
+          <Spec label="Editorial · Fraunces 400 · 34 to 60px"><p className="v6-display text-petrol">Find your people.</p></Spec>
+          <Spec label="Page heading · Fraunces 400 · 30 to 40px"><p className="v6-h1">Tell us about your home.</p></Spec>
+          <Spec label="Section · Fraunces 400 · 24 to 28px"><p className="v6-h2">In the host&apos;s words.</p></Spec>
+          <Spec label="Body · Inter 400 · 15 to 16px"><p className="max-w-prose">Rooms, flatshares and sublets. From one person to another.</p></Spec>
           <Spec label="Label · Inter 500 · 13px"><p className="label !mb-0">Move in</p></Spec>
           <Spec label="Edition line · Inter 500 caps · 12px"><p className="v6-edition">The noticeboard · Berlin</p></Spec>
           <Spec label="VT323 · deliberate retro moments only"><p className="retro text-[1.25rem] text-petrol">SimbaCasa.exe</p></Spec>
@@ -139,7 +139,7 @@ export default function BrandLabV6() {
             <Sub className="mt-8">Near match</Sub>
             <div className="border-l-2 border-gold pl-3">
               <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-flexible">What doesn&apos;t fit</p>
-              <p className="mt-1 text-sm">Free 20 of your 21 nights (21 Dec – 10 Jan)</p>
+              <p className="mt-1 text-sm">Free 20 of your 21 nights (21 Dec to 10 Jan)</p>
             </div>
             <p className="mt-2 text-sm text-ink-muted">Never says &ldquo;available&rdquo; when it isn&apos;t. Uncertain nights read &ldquo;not yet certain&rdquo;.</p>
           </div>
@@ -239,7 +239,7 @@ export default function BrandLabV6() {
             "Membership payments and renewal: not live; the membership page is a preview.",
             "First Pride eligibility, numbering and lasting recognition.",
             "Photo retention and any future credits.",
-            "A vector original of the lion, and cleared community photography.",
+            "A vector original of the lion and cleared community photography.",
           ].map((t) => <li key={t} className="border-b border-[#E8E1D6] pb-2">{t}</li>)}
         </ul>
       </Section>

@@ -4,7 +4,7 @@ Analogue soul, digital community.
 ## Positioning
 An independent home-sharing community grown from a Berlin Telegram group of around 17,000 people (brief figure, verify before publication). People before properties. Trust without coldness. Fairness without hierarchy. Character without clutter. Nostalgia without imitation. Audience: international, primarily 22–40. Not a boutique hotel, generic property marketplace or retro-themed website.
 
-Brand signature: **Feeling home, wherever you go.**
+Brand signature: **Feeling home, wherever you are.**
 Homepage: **Find your people. Find your place.**
 Functional message: Verified people. Fair prices. Shared homes.
 Voice: warm, direct, inclusive, grounded, quietly witty. Avoid implying guaranteed safety or independently verified prices.

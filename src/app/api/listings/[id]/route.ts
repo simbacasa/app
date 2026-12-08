@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
-import { guestCandidates, recordStay, type GuestChoice } from "@/lib/stays";
+import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
 import { toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { listings } from "@/db/schema";
@@ -15,6 +15,30 @@ import {
 import { geocodeAddress } from "@/lib/geo";
 import { deletePhoto } from "@/lib/photos";
 import { requireContactableUser, authErrorResponse } from "@/lib/session";
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await requireContactableUser();
+    const id = Number((await params).id);
+    const [listing] = await getDb().select({ hostId: listings.hostId, status: listings.status })
+      .from(listings).where(eq(listings.id, id)).limit(1);
+    if (listing?.hostId !== user.id || listing.status !== "published") {
+      return Response.json({ error: "No active listing found." }, { status: 404 });
+    }
+
+    const query = new URL(request.url).searchParams.get("guest") ?? "";
+    return Response.json({ members: await searchGuests(user.id, query) }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch (error) {
+    return authErrorResponse(error) ?? Response.json(
+      { error: "Couldn't find members. Try again." }, { status: 500 },
+    );
+  }
+}
 
 export async function PUT(
   request: Request,
@@ -40,6 +64,14 @@ export async function PUT(
         { error: parsed.error.issues[0]?.message ?? "Check the form and try again." },
         { status: 400 },
       );
+    }
+
+    const blocks = parsed.data.blocks
+      .map(({ start, end }) => ({ startDay: toDayNumber(start), endDay: toDayNumber(end) }))
+      .sort((a, b) => a.startDay - b.startDay);
+    if (blocks.length !== existing.blocks.length || blocks.some(({ startDay, endDay }, index) =>
+      startDay !== existing.blocks[index].startDay || endDay !== existing.blocks[index].endDay)) {
+      return Response.json({ error: "Create a new post to offer this home for other dates." }, { status: 400 });
     }
 
     // Saving an archived or taken place puts it back up, so then it counts
@@ -103,9 +135,8 @@ export async function PATCH(
     let stayId: number | null = null;
     if (status === "taken" && guest) {
       if (guest.kind === "member") {
-        const candidates = await guestCandidates(id, user.id);
-        if (!candidates.some((c) => c.id === guest.id)) {
-          return Response.json({ error: "Pick someone who asked about this place." }, { status: 400 });
+        if (typeof guest.id !== "string" || !await canSelectGuest(user.id, guest.id)) {
+          return Response.json({ error: "Choose an approved SimbaCasa member." }, { status: 400 });
         }
       } else if (guest.kind !== "outside" && guest.kind !== "unsaid") {
         return Response.json({ error: "Say who's staying." }, { status: 400 });

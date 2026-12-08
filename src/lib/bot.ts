@@ -22,13 +22,15 @@ import { getDb } from "@/db";
 import { listings, reviews, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
-import { formatAllRates } from "./pricing";
+import { isOwnPublishedListing } from "./swap";
+import { getActiveMemberSearch, REQUEST_ROOM_LABEL } from "./requests";
+import { formatAllRates, formatRate } from "./pricing";
 import { formatRange } from "./dates";
 import { areaOf } from "./visibility";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
-  syncTelegramPost, removeTelegramPost, offerKey, postsNeedingAttention, postsWithDeferredEdits,
+  syncTelegramPost, removeTelegramPost, offerKey, searchKey, searchTarget, inactiveSearchPosts, postsNeedingAttention, postsWithDeferredEdits,
 } from "./telegram-posts";
 
 export { botCall, isBotConfigured };
@@ -273,6 +275,31 @@ export async function syncListingPost(listingId: number) {
   });
 }
 
+/** Share only structured search details. The member-only page holds the note. */
+export async function syncSearchPost(id: number) {
+  await quietly(`update the group post for home search ${id}`, async () => {
+    const target = searchTarget();
+    await syncTelegramPost(searchKey(id), async (tx) => {
+      const search = await getActiveMemberSearch(id, tx);
+      if (!search || !target) return null;
+      const people = search.guests === 1 ? "1 person" : `${search.guests} people`;
+      const budget = search.maxBudgetCents !== null && search.budgetPeriod
+        ? formatRate(search.maxBudgetCents, search.budgetPeriod, search.currency) : null;
+      const swap = search.swapListingId !== null
+        && await isOwnPublishedListing(search.swapListingId, search.seekerId, tx);
+      return [
+        `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
+        `${REQUEST_ROOM_LABEL[search.roomType]} · ${people}`,
+        `${formatRange(search.checkIn, search.checkOut)}${search.datesFlexible ? " · flexible dates" : ""}`,
+        ...(budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
+        ...(swap ? ["Swap possible"] : []),
+        "",
+        siteUrl(`/requests/${id}`),
+      ].join("\n");
+    }, target);
+  });
+}
+
 /** For a listing that's about to be (or was just) deleted outright. */
 export async function removeListingPost(listingId: number, legacyMessageId: number | null = null) {
   await quietly("take down a group post", () => removeTelegramPost(offerKey(listingId), legacyMessageId));
@@ -287,10 +314,16 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
   const attention = await postsNeedingAttention();
   const deferred = await postsWithDeferredEdits();
+  const inactive = searchTarget() ? await inactiveSearchPosts() : [];
+  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactive]
+    .map((post) => post.postKey));
   let retried = 0;
-  for (const post of [...attention.filter((p) => p.state === "failed"), ...deferred]) {
-    const [kind, id] = post.postKey.split(":");
-    if (kind === "offer") { await syncListingPost(Number(id)); retried++; }
+  for (const key of keys) {
+    const [kind, id] = key.split(":");
+    if (kind === "offer") await syncListingPost(Number(id));
+    else if (kind === "search" && searchTarget()) await syncSearchPost(Number(id));
+    else continue;
+    retried++;
   }
   const heldUnknown = attention.filter((p) => p.state === "unknown" || p.state === "pending").length;
   if (heldUnknown > 0) console.warn(`Bot: ${heldUnknown} group post(s) need an admin to check the group (state unknown).`);
