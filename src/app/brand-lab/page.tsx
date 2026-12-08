@@ -815,7 +815,6 @@ function Pride() {
             <p className="retro text-retro text-gold">001 to 100</p>
             <p className="display text-editorial mt-3 text-background max-w-[14ch]">100 hosts. <em>One new beginning.</em></p>
             <p className="mt-4 max-w-md text-background/85">The first hundred hosts get three months free and become The First Pride: the people who opened their doors before anyone else did.</p>
-            <Link href="/first-pride" className="btn btn-gold mt-6">See the campaign page</Link>
           </div>
           <div className="relative w-full max-w-[380px] lg:w-[380px]">
             <FirstPrideCard number={27} name="Jonas Weber" />

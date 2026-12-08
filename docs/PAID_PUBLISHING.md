@@ -22,7 +22,7 @@ model (a 42-day campaign, with posts free for good).
 
 Boris, 8 Dec 2026: we say publicly that **posting is free for the first 6 weeks after launch**;
 after that, publishing a home or a home search needs a membership. While `CHARGING_STARTS` is
-unset, the membership, First Pride and About pages say exactly that (`LAUNCH_OFFER` /
+unset, the membership and About pages say exactly that (`LAUNCH_OFFER` /
 `freePeriodText()` in `src/lib/launch-copy.ts`). Once a date is set they name the date instead, and
 from that day they say a membership is needed. The date itself still needs Boris's approval and is
 not set or hard-coded.
@@ -30,7 +30,7 @@ not set or hard-coded.
 Boris, 7 Dec 2026: the charging date is announced to the community before it starts, and is never
 hard-coded or set without his approval.
 
-- Once `CHARGING_STARTS` is set to a future date, the home, membership and First Pride pages say
+- Once `CHARGING_STARTS` is set to a future date, the home and membership pages say
   "Paid publishing starts on <date>. Until then, posting and editing stay free." (`chargingNotice()`
   in `src/lib/launch-copy.ts`). The notice disappears at 00:00 Berlin on that day.
 - Announce it in the Telegram group when the date is set (admins post it; the bot doesn't post in

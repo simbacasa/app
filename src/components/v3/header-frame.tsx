@@ -31,7 +31,6 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const primary: [string, string][] = [
     ...homeLinks,
     ["/about", "About"],
-    ["/first-pride", "The First Pride"],
   ];
   const memberLinks: [string, string][] = [];
   if (viewer.isMember) memberLinks.push(["/invite", "Invite"]);

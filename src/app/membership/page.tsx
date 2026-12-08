@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { MembershipPicker } from "@/components/membership-picker";
 import { LAUNCH_OFFER_SMALL_PRINT, freePeriodText } from "@/lib/launch-copy";
 
@@ -43,7 +42,7 @@ export default function MembershipPage() {
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">Free for the first 6 weeks</dt>
-              <dd className="mt-1 text-ink-muted">{freePeriodText()} {LAUNCH_OFFER_SMALL_PRINT} <Link href="/first-pride" className="link text-ink">The First Pride pilot</Link></dd>
+              <dd className="mt-1 text-ink-muted">{freePeriodText()} {LAUNCH_OFFER_SMALL_PRINT}</dd>
             </div>
           </dl>
         </div>
