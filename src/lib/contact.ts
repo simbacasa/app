@@ -7,7 +7,6 @@
  *
  * Members reach each other on Telegram, by @username.
  */
-import { offerMembershipVisible } from "./publishing-rights";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contactReveals, users, listings } from "@/db/schema";
@@ -60,7 +59,7 @@ export async function revealContact(
     })
     .from(listings)
     .innerJoin(users, eq(listings.hostId, users.id))
-    .where(and(eq(listings.id, listingId), offerMembershipVisible()))
+    .where(eq(listings.id, listingId))
     .limit(1);
 
   if (rows.length === 0 || rows[0].status === "hidden" || rows[0].status === "paused") {

@@ -39,7 +39,7 @@ export default function MembershipPage() {
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">How renewal works</dt>
-              <dd className="mt-1 text-ink-muted">Planned: once a year. We&apos;ll remind you on Telegram before it runs out and you choose the amount again each time.</dd>
+              <dd className="mt-1 text-ink-muted">Planned: once a year. We&apos;ll remind you on Telegram before it runs out and you choose the amount again each time. Posts you published during your year stay up through their dates either way.</dd>
             </div>
             <div className="border-t border-[#E8E1D6] pt-4">
               <dt className="font-semibold">Free while we get started</dt>

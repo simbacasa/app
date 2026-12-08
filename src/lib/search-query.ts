@@ -13,7 +13,6 @@
  * A test asserts they do — if you change one, change the other.
  */
 
-import { offerMembershipCondition } from "./publishing-rights";
 import { NEAR_MISS_BUDGET_FACTOR, NEAR_MISS_WINDOW_PAD } from "./matching";
 
 export interface SearchParams {
@@ -28,7 +27,6 @@ export interface SearchParams {
   pets: boolean;
   /** If set, only include swap offers and searches still active on this day. */
   swapActiveSince?: number;
-  membershipCheckedAt?: string;
   /** Map viewport, when the seeker has panned to "search this area". */
   bbox: { south: number; north: number; west: number; east: number } | null;
   /** Radius search: everything within `radiusM` metres of a point. */
@@ -98,9 +96,6 @@ function commonFilters(
   }
   if (p.pets) {
     clauses.push("l.pets_allowed = true");
-  }
-  if (p.membershipCheckedAt) {
-    clauses.push(offerMembershipCondition("l", `${q.bind(p.membershipCheckedAt)}::timestamptz`));
   }
   if (p.swapActiveSince !== undefined) {
     clauses.push(swapAvailableFilter(q.bind(p.swapActiveSince)));

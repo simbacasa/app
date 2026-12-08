@@ -1,4 +1,3 @@
-import { offerMembershipVisible } from "@/lib/publishing-rights";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
@@ -36,7 +35,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   const places = await getDb()
     .select({ id: listings.id, title: listings.title })
     .from(listings)
-    .where(and(eq(listings.hostId, id), eq(listings.status, "published"), offerMembershipVisible()))
+    .where(and(eq(listings.hostId, id), eq(listings.status, "published")))
     .orderBy(desc(listings.createdAt))
     .limit(20);
 

@@ -16,7 +16,7 @@ import { availabilityBlocks, housingRequests, listings } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
-import { checkPublishingRight, clearPause, publishingNow, chargingHasStarted, offerMembershipVisible } from "./publishing-rights";
+import { checkPublishingRight, clearPause, publishingNow } from "./publishing-rights";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -39,7 +39,7 @@ export const LIMITS: Record<PostKind, number> = {
 /** Live offers: published, visible and with future availability. */
 export async function countActiveOffers(db: Executor, userId: string, exceptId?: number): Promise<number> {
   const [row] = await db.select({ n: count() }).from(listings).where(and(
-    eq(listings.hostId, userId), eq(listings.status, "published"), offerMembershipVisible(),
+    eq(listings.hostId, userId), eq(listings.status, "published"),
     sql`EXISTS (SELECT 1 FROM ${availabilityBlocks}
       WHERE ${availabilityBlocks.listingId} = ${listings.id}
         AND ${availabilityBlocks.endDay} > ${todayInBerlin()})`,
@@ -103,9 +103,6 @@ export async function publishWithinLimit<T>(
     if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
     if (result !== false) {
       await clearPause(tx, kind, id);
-      if (kind === "offer" && chargingHasStarted(now)) {
-        await tx.update(listings).set({ requiresPublishingMembership: true }).where(eq(listings.id, id));
-      }
     }
     return result;
   });

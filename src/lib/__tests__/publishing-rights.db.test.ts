@@ -136,22 +136,21 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       expect((await api.edit(kind, id, "edited")).status).toBe(200);
     });
 
-    it("enforces renewal after a membership ends", async () => {
+    it("keeps a post live after the membership ends, but editing needs a renewal", async () => {
       setClock("2027-02-10T09:00:00+01:00");
       await giveMembership("2027-02-01T00:00:00Z", "2027-02-20T00:00:00Z");
       const id = await createdId(await api.create(kind));
       setClock(LATER);
-      const { pauseOffersWithExpiredMembership } = await import("@/lib/publishing-rights");
-      const { getListing } = await import("@/lib/listings");
-      if (kind === "offer") expect((await getListing(id))?.pausedReason).toBe("membership");
-      await pauseOffersWithExpiredMembership();
-      expect(await status(kind, id)).toBe(kind === "offer" ? "paused" : "open");
-      await refused(await api.edit(kind, id, "edited"));
+      expect(await status(kind, id)).toBe(kind === "offer" ? "published" : "open");
       if (kind === "offer") {
-        await giveMembership("2027-03-01T00:00:00Z", "2028-03-01T00:00:00Z");
-        expect((await api.set(kind, id, "live")).status).toBe(200);
-        expect((await getListing(id))?.pausedReason).toBeNull();
+        const { getListing } = await import("@/lib/listings");
+        const listing = await getListing(id);
+        expect(listing?.status).toBe("published");
+        expect(listing?.pausedReason).toBeNull();
       }
+      await refused(await api.edit(kind, id, "edited"));
+      await giveMembership("2027-03-01T00:00:00Z", "2028-03-01T00:00:00Z");
+      expect((await api.edit(kind, id, "edited")).status).toBe(200);
     });
 
     it("never charges for taking a post down, but putting it back up needs a membership", async () => {

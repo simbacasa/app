@@ -9,9 +9,10 @@
  *    an active publishing membership.
  *  - Taking a post down never does: marking it taken or found, closing it,
  *    deleting it.
- *  - An offer published while charging is active needs a current membership
- *    to stay visible. Pre-charging offers and existing searches can run out
- *    their original dates.
+ *  - A post stays live through its own dates once it's up, whether or not
+ *    the membership it went up under has ended. Nothing is paused or taken
+ *    down when a membership ends (decided 8 Dec 2026, replacing the earlier
+ *    rule that paused offers on expiry).
  *
  * Charging starts on a date set in the environment, never hard-coded:
  *   CHARGING_STARTS  a Europe/Berlin calendar date (YYYY-MM-DD). From 00:00
@@ -21,8 +22,7 @@
  * The check runs on the server, inside the publishing transaction
  * (src/lib/post-limits.ts), from the server clock.
  */
-import { and, eq, gt, lte, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { and, eq, gt, lte } from "drizzle-orm";
 import { housingRequests, listings, publishingMemberships } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
 import type { Executor, PostKind } from "./post-limits";
@@ -78,29 +78,6 @@ export async function checkPublishingRight(
   if (chargingHasStarted(now, startDay) && !(await hasActiveMembership(db, userId, now))) {
     throw new PublishingMembershipRequiredError();
   }
-}
-
-/** Shared read-time guard. The two aliases are fixed in application queries. */
-export function offerMembershipCondition(alias: "l" | "listings", now: string): string {
-  return `(NOT ${alias}.requires_publishing_membership OR EXISTS (
-    SELECT 1 FROM publishing_memberships pm WHERE pm.user_id = ${alias}.host_id
-      AND pm.starts_at <= ${now} AND pm.ends_at > ${now}
-  ))`;
-}
-
-export function offerMembershipVisible(now = publishingNow()) {
-  // Format the timestamp using the driver and keep the SQL reference fixed.
-  const at = sql`${now.toISOString()}::timestamptz`;
-  return sql.join(offerMembershipCondition("listings", "@now").split("@now").map(sql.raw), at);
-}
-
-/** Persist the pause so My Posts can explain it and the bot can remove the announcement. */
-export async function pauseOffersWithExpiredMembership(now = publishingNow()): Promise<number[]> {
-  const rows = await getDb().update(listings)
-    .set({ status: "paused", pausedReason: "membership", updatedAt: now.getTime() })
-    .where(and(eq(listings.status, "published"), sql`NOT ${offerMembershipVisible(now)}`))
-    .returning({ id: listings.id });
-  return rows.map(({ id }) => id);
 }
 
 /** After a post goes live again, it's no longer paused for anything. */

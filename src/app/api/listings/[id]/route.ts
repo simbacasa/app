@@ -5,7 +5,7 @@ import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/li
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { availabilityBlocks, flexibleDays, listings } from "@/db/schema";
-import { offerMembershipVisible, publishingRightsResponse } from "@/lib/publishing-rights";
+import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { pruneFlexibleDays, subtractStay } from "@/lib/blocks";
 import { listingSchema } from "@/lib/validation";
@@ -248,6 +248,6 @@ export async function DELETE(
 
 async function isPublished(tx: Tx, id: number): Promise<boolean> {
   const [row] = await tx.select({ status: listings.status }).from(listings)
-    .where(and(eq(listings.id, id), offerMembershipVisible())).limit(1);
+    .where(eq(listings.id, id)).limit(1);
   return row?.status === "published";
 }

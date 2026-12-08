@@ -43,7 +43,7 @@ const DAY_MS = 86_400_000;
 /* ------------------------------------------------------------ the wording */
 
 const RULE =
-  "From that day, posting something new or changing a post needs a membership. Posts shared before charging can run until their dates pass. Taking a post down is always free.";
+  "From that day, posting something new or changing a post needs a membership. Posts already up stay live through their dates. Taking a post down is always free.";
 
 export function chargingAnnouncementText(startDay: number): string {
   return [
@@ -76,7 +76,7 @@ function lastDayOf(endsAt: Date): number {
 export function membershipEndingText(endsAt: Date): string {
   return [
     `Your SimbaCasa membership runs until <b>${formatDay(lastDayOf(endsAt))}</b>.`,
-    "Home offers published with a membership pause when it expires. Renew to keep them online.",
+    "Your posts stay up through their dates. To post something new or change a post after that, renew.",
     "",
     `Renew: ${siteUrl("/membership")}`,
   ].join("\n");
@@ -85,7 +85,7 @@ export function membershipEndingText(endsAt: Date): string {
 export function membershipEndedText(endsAt: Date): string {
   return [
     `Your SimbaCasa membership ended on <b>${formatDay(lastDayOf(endsAt))}</b>.`,
-    "Home offers published with a membership are paused. Renew to put any remaining dates back online.",
+    "Your posts stay up through their dates. To post something new or change a post, renew.",
     "",
     `Renew: ${siteUrl("/membership")}`,
   ].join("\n");

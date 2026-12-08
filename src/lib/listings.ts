@@ -14,7 +14,6 @@ import { mergeBlocks, pruneFlexibleDays, lastAvailableDay } from "./blocks";
 import { cheapestPerNightCents } from "./pricing";
 import { toDayNumber, todayInBerlin } from "./dates";
 import { currencyFor } from "./currency";
-import { offerMembershipVisible } from "./publishing-rights";
 import type { ListingInput } from "./validation";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE } from "./listing-rules";
 
@@ -73,7 +72,6 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
   const rows = await db
     .select({
       listing: listings,
-      membershipVisible: offerMembershipVisible().mapWith(Boolean),
       host: { id: users.id, name: users.name, image: users.image, idCheckStatus: users.idCheckStatus },
     })
     .from(listings)
@@ -82,8 +80,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
     .limit(1);
 
   if (rows.length === 0) return null;
-  const { listing: l, host, membershipVisible } = rows[0];
-  const membershipPaused = l.status === "published" && !membershipVisible;
+  const { listing: l, host } = rows[0];
 
   const [blocks, flex, photos] = await Promise.all([
     db.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, id))
@@ -102,8 +99,8 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
     roomType: l.roomType, flatmateCount: l.flatmateCount, maxGuests: l.maxGuests,
     flintaOnly: l.flintaOnly, depositCents: l.depositCents,
     anmeldung: l.anmeldung, petsAllowed: l.petsAllowed,
-    minNights: l.minNights, maxNights: l.maxNights, status: membershipPaused ? "paused" : l.status,
-    pausedReason: membershipPaused ? "membership" : l.pausedReason,
+    minNights: l.minNights, maxNights: l.maxNights, status: l.status,
+    pausedReason: l.pausedReason,
     fairRentPledged: l.fairRentPledgedAt !== null, telegramMessageId: l.telegramMessageId,
     blocks: blocks.map((b) => ({ startDay: b.startDay, endDay: b.endDay })),
     flexibleDays: flex.map((f) => f.day).sort((a, b) => a - b),
@@ -116,18 +113,16 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
 /** A host's own listings, newest first. */
 export async function getListingsByHost(hostId: string) {
   const db = getDb();
-  const rows = await db.select({ listing: listings, membershipVisible: offerMembershipVisible().mapWith(Boolean) }).from(listings)
+  const rows = await db.select({ listing: listings }).from(listings)
     .where(eq(listings.hostId, hostId))
     .orderBy(desc(listings.updatedAt));
 
   const today = todayInBerlin();
-  return Promise.all(rows.map(async ({ listing: l, membershipVisible }) => {
+  return Promise.all(rows.map(async ({ listing: l }) => {
     const blocks = await db.select().from(availabilityBlocks)
       .where(eq(availabilityBlocks.listingId, l.id)).orderBy(availabilityBlocks.startDay);
     const last = lastAvailableDay(blocks.map((b) => ({ startDay: b.startDay, endDay: b.endDay })));
-    const membershipPaused = l.status === "published" && !membershipVisible;
-    return { ...l, blocks, status: membershipPaused ? "paused" : l.status,
-      pausedReason: membershipPaused ? "membership" : l.pausedReason, expired: last !== null && last <= today, lastDay: last };
+    return { ...l, blocks, expired: last !== null && last <= today, lastDay: last };
   }));
 }
 

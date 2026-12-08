@@ -13,7 +13,6 @@
 import { and, eq } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import { listings } from "@/db/schema";
-import { offerMembershipCondition, offerMembershipVisible } from "./publishing-rights";
 import { swapAvailableFilter } from "./search-query";
 import type { Executor } from "./post-limits";
 import { todayInBerlin, formatRange } from "./dates";
@@ -103,7 +102,7 @@ export async function swapListingIds(ids: number[]): Promise<Set<number>> {
   if (ids.length === 0) return new Set();
   const rows = (await getSql().unsafe(
     `SELECT l.id FROM listings l
-     WHERE l.id = ANY($1) AND l.status = 'published' AND ${offerMembershipCondition("l", "CURRENT_TIMESTAMP")} AND ${swapAvailableFilter("$2")}`,
+     WHERE l.id = ANY($1) AND l.status = 'published' AND ${swapAvailableFilter("$2")}`,
     [ids, todayInBerlin()] as never[],
   )) as unknown as { id: number }[];
   return new Set(rows.map((r) => r.id));
@@ -115,7 +114,7 @@ export async function swapOffersOf(userId: string): Promise<SwapOffer[]> {
     `SELECT DISTINCT l.id, l.city, l.lat, l.lng, r.check_in, r.check_out FROM housing_requests r
      JOIN listings l ON l.id = r.swap_listing_id
      WHERE r.seeker_id = $1 AND r.status = 'open' AND r.check_out > $2
-       AND l.host_id = $1 AND l.status = 'published' AND ${offerMembershipCondition("l", "CURRENT_TIMESTAMP")}`,
+       AND l.host_id = $1 AND l.status = 'published'`,
     [userId, todayInBerlin()] as never[],
   )) as unknown as { id: number; city: string; lat: number; lng: number; check_in: number; check_out: number }[];
   return rows.map((r) => ({
@@ -135,7 +134,7 @@ export async function hostSearchesFor(ids: number[], exceptUserId: string): Prom
      FROM listings l
      JOIN users u ON u.id = l.host_id
      JOIN housing_requests r ON r.seeker_id = l.host_id AND r.swap_listing_id = l.id
-     WHERE l.id = ANY($1) AND l.host_id <> $2 AND l.status = 'published' AND ${offerMembershipCondition("l", "CURRENT_TIMESTAMP")}
+     WHERE l.id = ANY($1) AND l.host_id <> $2 AND l.status = 'published'
        AND u.member_status = 'member' AND NOT u.is_banned
        AND r.status = 'open' AND r.check_out > $3`,
     [ids, exceptUserId, todayInBerlin()] as never[],
@@ -151,7 +150,7 @@ export async function hostSearchesFor(ids: number[], exceptUserId: string): Prom
 export async function isOwnPublishedListing(listingId: number, userId: string,
   db: Executor = getDb()): Promise<boolean> {
   const rows = await db.select({ id: listings.id }).from(listings)
-    .where(and(eq(listings.id, listingId), eq(listings.hostId, userId), eq(listings.status, "published"), offerMembershipVisible()))
+    .where(and(eq(listings.id, listingId), eq(listings.hostId, userId), eq(listings.status, "published")))
     .limit(1);
   return rows.length > 0;
 }
@@ -164,5 +163,5 @@ export class SwapListingError extends Error {
 /** The member's own published places, for the swap picker. */
 export async function ownPublishedPlaces(userId: string): Promise<{ id: number; title: string; city: string }[]> {
   return getDb().select({ id: listings.id, title: listings.title, city: listings.city }).from(listings)
-    .where(and(eq(listings.hostId, userId), eq(listings.status, "published"), offerMembershipVisible()));
+    .where(and(eq(listings.hostId, userId), eq(listings.status, "published")));
 }

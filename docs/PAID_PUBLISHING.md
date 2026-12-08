@@ -11,14 +11,12 @@ model (a 42-day campaign, with posts free for good).
 - **Taking a post down is always free:** marking it taken or found, closing it, deleting it.
 - **Posts from the free period run through their original dates.** Offers and searches published
   before charging starts stay up until their dates pass, even after the charging date.
-- **Home offers published under a paid membership come down when that membership ends.** Each
-  offer records whether it was published under a membership (`requires_publishing_membership`,
-  migration 0024). The daily job (`pauseOffersWithExpiredMembership` in
-  `src/lib/publishing-rights.ts`) pauses those offers with the reason `membership`, takes them off
-  public listings and removes their Telegram posts.
-- **After renewing,** the host uses "Put it back up" in My posts. It restores the remaining future
-  dates; nights already marked as taken stay taken.
-- **Home searches are not paused** when a membership ends; they run through their original dates.
+- **Posts stay live through their dates.** A home offer or search published or edited while the
+  member's membership is active stays up until its own dates pass, even after the membership ends.
+  Nothing is paused or taken down when a membership ends. (The `requires_publishing_membership`
+  column from migration 0024 is kept but no longer read or written.)
+- **After a membership ends,** posting something new, editing, new dates or "Put it back up" need a
+  renewal, as above. The one-year limit on an offer's dates stays.
 
 ## Telling the community first
 
@@ -34,7 +32,7 @@ hard-coded or set without his approval.
   - the announcement, as soon as a date more than 7 days away is set;
   - a reminder in the last 7 days (11 Jan → 4 Jan);
   - "your membership runs until …" 14 days before a membership ends, and "your membership ended"
-    within 7 days after (skipped if they already renewed, or if posting is still free then).
+    within 7 days after, both saying that posts stay up through their dates (skipped if they already renewed, or if posting is still free then).
   It goes to approved members with Telegram who haven't blocked the bot and won't already have a
   membership on the first paid day. Moving the date sends both messages again for the new date.
   Needs migration 0020 (`bot_notices`).
@@ -46,6 +44,10 @@ hard-coded or set without his approval.
   ends and their Telegram posts removed; after renewal, "Put it back up" restores the remaining
   future dates. Every new offer has one date range, and its latest checkout is one calendar year
   after it first went live. Edits and renewals keep that deadline.
+- **Decided (8 Dec 2026, Boris), replaces the earlier 8 Dec decision:** posts published during an
+  active membership stay live through their dates after it ends; nothing is paused on expiry. The
+  daily pause job (`pauseOffersWithExpiredMembership`) and the read-time membership filter are
+  removed. Ezequiel co-decided the earlier rule and should be told.
 - **OPEN: the charging date itself, and how many days' notice the community gets.**
 
 ## Setting it

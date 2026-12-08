@@ -10,7 +10,7 @@ export const LAUNCH_OFFER =
   "Posting your home or your search is free while we get started. We'll tell you well before that changes.";
 
 export const LAUNCH_OFFER_SMALL_PRINT =
-  "Once memberships begin, posting something new or changing a post needs one. Posts shared before charging can run until their dates pass. Home offers published with a membership pause if it expires. Taking a post down is always free.";
+  "Once memberships begin, posting something new or changing a post needs one. Posts you've put up stay live through their dates, even after your membership year ends. Taking a post down is always free.";
 
 /**
  * Advance notice of paid publishing (Boris, 7 Dec 2026: the community is told

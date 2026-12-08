@@ -7,7 +7,6 @@
  * Never throws: brand pages must render without a database (local design
  * work, previews without env vars). They fall back to placeholders.
  */
-import { offerMembershipVisible } from "@/lib/publishing-rights";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listings, listingPhotos } from "@/db/schema";
@@ -36,7 +35,7 @@ export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHo
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings)
-      .where(and(eq(listings.status, "published"), offerMembershipVisible(), ids ? inArray(listings.id, ids) : undefined))
+      .where(and(eq(listings.status, "published"), ids ? inArray(listings.id, ids) : undefined))
       .orderBy(desc(listings.createdAt), desc(listings.id))
       .limit(limit * 3);
     if (rows.length === 0) return [];
@@ -70,7 +69,7 @@ export async function getNoticeboard(location: string | undefined, limit: number
       id: listings.id, city: listings.city, address: listings.address,
     }).from(listings).innerJoin(listingPhotos, and(
       eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0),
-    )).where(and(eq(listings.status, "published"), offerMembershipVisible()))
+    )).where(eq(listings.status, "published"))
       .orderBy(desc(listings.createdAt), desc(listings.id));
 
     const locations = rows.map(({ id, city, address }) => {
