@@ -145,20 +145,29 @@ function Origin() {
   );
 }
 
-/** What we believe, right under the noticeboard. The footer links here. */
+/**
+ * What we believe, as a printed house-rules sheet taped to the noticeboard
+ * above it. The footer's "Principles" links here.
+ */
 function Principles() {
   return (
     <section aria-labelledby="principles-title" id="principles" className="mx-auto max-w-6xl scroll-mt-6 px-5 pt-14 lg:px-6 lg:pt-24">
-      <h2 id="principles-title" className="v6-h2">What we believe.</h2>
-      <ul className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
-        {PRINCIPLES.map(([t, d]) => (
-          <li key={t} className="border-t border-[#E8E1D6] pt-4">
-            <p className="font-medium">{t}</p>
-            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{d}</p>
-          </li>
-        ))}
-      </ul>
-      <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How trust works</Link>
+      <h2 id="principles-title" className="sr-only">What we believe</h2>
+      <div className="relative mx-auto max-w-2xl bg-surface px-5 pt-8 pb-6 shadow-[0_1px_2px_rgb(16_38_36/0.10),0_6px_18px_-8px_rgb(16_38_36/0.18)] sm:px-9 sm:pt-10 sm:pb-8 lg:-rotate-[0.6deg]">
+        <span aria-hidden className="tape absolute -top-3 left-1/2 h-6 w-24 -translate-x-1/2 rotate-[-2deg]" />
+        <p className="retro text-[1.25rem] leading-none text-petrol">HOUSE RULES · SIMBACASA</p>
+        <ol className="mt-5 space-y-4">
+          {PRINCIPLES.map(([t, d], i) => (
+            <li key={t} className="grid grid-cols-[1.75rem_1fr] gap-x-3 sm:grid-cols-[2.25rem_1fr]">
+              <span aria-hidden className="display text-[2rem] leading-[0.9] text-petrol sm:text-[2.5rem]">{i + 1}</span>
+              <p className="text-base leading-relaxed text-ink">
+                <span className="font-semibold">{t}</span> {d}
+              </p>
+            </li>
+          ))}
+        </ol>
+        <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How trust works</Link>
+      </div>
     </section>
   );
 }
