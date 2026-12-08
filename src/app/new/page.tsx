@@ -23,10 +23,10 @@ export default async function NewListingPage() {
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 sm:pt-10">
       <div>
         {await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS ? (
-          <RetroError title="Active post limit reached">
-            <h1 className="sr-only">Active post limit reached</h1>
+          <RetroError title="Home limit reached">
+            <h1 className="sr-only">Home limit reached</h1>
             <p>{TOO_MANY_LISTINGS}</p>
-            <Link href="/my-listings" className="btn btn-secondary mt-3">Manage my posts</Link>
+            <Link href="/my-listings" className="btn btn-secondary mt-3">Manage My Posts</Link>
           </RetroError>
         ) : (
           <ListingForm aiEnabled={isAiConfigured()} />

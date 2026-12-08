@@ -10,4 +10,4 @@ export const REQUEST_NOTE_MAX = 600;
 export const MAX_ACTIVE_SEARCHES = 2;
 
 export const TOO_MANY_SEARCHES =
-  `You can have ${MAX_ACTIVE_SEARCHES} searches up at once. Mark one as found or close it first.`;
+  `You can have ${MAX_ACTIVE_SEARCHES} searches up at once. Mark one as found or close it first. Homes you share don't count towards this.`;

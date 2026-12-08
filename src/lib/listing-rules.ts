@@ -16,7 +16,7 @@ export const FAIR_RENT_PLEDGE =
   "I'm asking a fair price: no more than what the place costs me, plus a fair share of bills and furniture. I won't make a profit on someone who needs a home.";
 
 export const TOO_MANY_LISTINGS =
-  `You can have ${MAX_ACTIVE_LISTINGS} places up at once. Mark one as taken or archive it first.`;
+  `You can have ${MAX_ACTIVE_LISTINGS} homes up at once. Mark one as taken or take one down first. Home searches don't count towards this.`;
 
 
 /** Human-readable stay limits shared by cards, listings and the post preview. */
