@@ -86,7 +86,7 @@ function SiteFooter() {
           ))}
         </nav>
         <p className="mt-1 text-[0.75rem] text-ink-muted">
-          A member-to-member community from Berlin. Not a booking service.
+          A member-to-member community from Berlin.
         </p>
       </div>
     </footer>
