@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ResultListing, ResultHost } from "@/lib/search";
 import type { NearMiss } from "@/lib/matching";
 import { explainShortfall } from "@/lib/matching";
+import { fitPercent, fitSegments, FIT_SEGMENTS } from "@/lib/fit-meter";
 import { stayLengthLabel } from "@/lib/listing-rules";
 import { formatRange } from "@/lib/dates";
 import { quoteForStay, formatMoney, formatAllRates } from "@/lib/pricing";
@@ -78,16 +79,10 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
 
         <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
           {bothWays && <BothWaysReason reason={bothWays} />}
-          {/* The reason leads: it is the most useful thing on the card. Said
-              plainly, in the same quiet form as "Fits your dates". */}
-          <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-flexible">
-            <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden className="shrink-0">
-              <path d="M1.5 7c1.2-2 2.6-2 3.9-.6S8 7.6 10.5 5" fill="none" stroke="currentColor"
-                    strokeWidth={1.5} strokeLinecap="round" />
-            </svg>
-            Almost fits
-          </p>
-          <p className="mt-1 text-sm leading-relaxed text-ink">
+          {/* The reason leads: how much fits, as a small retro meter, then
+              exactly what doesn't, said plainly. */}
+          <FitMeter percent={fitPercent(listing.near)} />
+          <p className="mt-1.5 text-sm leading-relaxed text-ink">
             {listing.near.shortfalls.map((s) => sentence(explainShortfall(s, listing.currency))).join(" ")}
           </p>
 
@@ -109,24 +104,39 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
   );
 }
 
-/** "Fits your dates": a small stamp, so exact matches read at a glance. */
+/**
+ * How well a near miss fits: a row of pixel blocks filling up like a loading
+ * bar, with the percent in VT323. Petrol on petrol tint, no box.
+ */
+function FitMeter({ percent }: { percent: number }) {
+  const filled = fitSegments(percent);
+  return (
+    <p className="flex items-center gap-2.5" role="meter" aria-valuemin={0} aria-valuemax={100}
+       aria-valuenow={percent} aria-label={percent === 100 ? "Fits your search" : `Fits ${percent}%`}>
+      <span className="flex gap-[3px]" aria-hidden>
+        {Array.from({ length: FIT_SEGMENTS }, (_, i) => (
+          <span key={i}
+                className={`fit-seg h-3 w-[7px] ${i < filled ? "bg-petrol" : "bg-petrol-tint"}`}
+                style={{ animationDelay: `${i * 45}ms` }} />
+        ))}
+      </span>
+      <span className="retro text-[1.125rem] leading-none text-petrol" aria-hidden>{percent}% fit</span>
+    </p>
+  );
+}
+
+/** An exact match: the same meter, full. Uncertain nights are named beside it. */
 function FitsStamp({ flexibleNights }: { flexibleNights: number }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
-      <span className="inline-flex items-center gap-1.5 font-medium text-petrol">
-        <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden>
-          <path d="M2 6.3l2.6 2.5L10 3.4" fill="none" stroke="currentColor" strokeWidth={1.6}
-                strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        Fits your dates
-      </span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <FitMeter percent={100} />
       {flexibleNights > 0 && (
-        <span className="text-flexible"
+        <span className="text-[0.8125rem] text-flexible"
               title="The host marked these nights as not yet certain: worth asking about">
           {flexibleNights} {flexibleNights === 1 ? "night" : "nights"} not yet certain
         </span>
       )}
-    </p>
+    </div>
   );
 }
 
