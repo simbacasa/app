@@ -9,13 +9,16 @@ model (a 42-day campaign, with posts free for good).
 - **From the day it starts,** anything that puts a post up or changes it needs an active membership:
   posting, editing, "Available again", "Still looking" and new dates.
 - **Taking a post down is always free:** marking it taken or found, closing it, deleting it.
-- **Posts already up stay up until their dates pass** (current implementation; see the open
-  decision below). That includes posts that went up before
-  charging started and posts made under a membership that has since ended. They just can't be
-  changed or put back up without a membership.
-
-The same rule covers the start and any membership that ends. Nothing is stored per post, and
-nothing is paused or taken down when a membership ends.
+- **Posts from the free period run through their original dates.** Offers and searches published
+  before charging starts stay up until their dates pass, even after the charging date.
+- **Home offers published under a paid membership come down when that membership ends.** Each
+  offer records whether it was published under a membership (`requires_publishing_membership`,
+  migration 0024). The daily job (`pauseOffersWithExpiredMembership` in
+  `src/lib/publishing-rights.ts`) pauses those offers with the reason `membership`, takes them off
+  public listings and removes their Telegram posts.
+- **After renewing,** the host uses "Put it back up" in My posts. It restores the remaining future
+  dates; nights already marked as taken stay taken.
+- **Home searches are not paused** when a membership ends; they run through their original dates.
 
 ## Telling the community first
 
@@ -38,9 +41,11 @@ hard-coded or set without his approval.
 
 ## Open decisions
 
-- **Decided (7 Dec 2026): posts live by their dates.** A post stays up until its dates pass, then
-  expires. There is no fixed lifetime and no renewal. On the charging date, and when a membership
-  ends, existing posts stay up; editing or putting a post back up needs a membership.
+- **Decided (8 Dec 2026), replaces the 7 Dec decision:** free-period offers and all searches run
+  through their original dates. Home offers published under a paid membership are paused when it
+  ends and their Telegram posts removed; after renewal, "Put it back up" restores the remaining
+  future dates. Every new offer has one date range, and its latest checkout is one calendar year
+  after it first went live. Edits and renewals keep that deadline.
 - **OPEN: the charging date itself, and how many days' notice the community gets.**
 
 ## Setting it
