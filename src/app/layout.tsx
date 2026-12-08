@@ -73,7 +73,7 @@ function SiteFooter() {
   const links: [string, string][] = [
     // Finding and sharing live in the header and the bottom
     // bar, so the footer keeps what people look for last: who we are and the rules.
-    ["/about", "About"], ["/about#principles", "Principles"], ["/membership", "Membership"],
+    ["/about", "About"], ["/#principles", "Principles"], ["/membership", "Membership"],
     ["/privacy", "Privacy"], ["/terms", "Terms"],
   ];
   return (

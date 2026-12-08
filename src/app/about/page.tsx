@@ -13,14 +13,8 @@ const TRUST: [string, string][] = [
   ["Fairness", "Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. If a price seems unfair, anyone can report it and an admin takes a look."],
 ];
 
-const BELIEFS: [string, string][] = [
-  ["You're dealing with a person.", "Every post comes from a member, not an agency. You write to them directly on Telegram."],
-  ["Fair rent.", "Hosts promise not to profit from someone who needs a home. If a price looks wrong, tell us."],
-  ["Members only.", "An admin approves everyone who joins. No star ratings, no super hosts."],
-  ["It started in a group chat.", "SimbaCasa grew out of a Telegram group of about 17,000 people helping each other find a room. This is the same group, with a better noticeboard."],
-];
 
-/** V6 About: the origin, the lion, how trust works and what we believe, in a light editorial layout. */
+/** V6 About: the origin, the lion, how trust works, with a link to the principles, in a light editorial layout. */
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-6xl px-5 lg:px-6">
@@ -111,16 +105,9 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section id="principles" className="scroll-mt-6 pt-14 lg:pt-24">
+      <section className="pt-14 lg:pt-24">
         <h2 className="v6-h2">What we believe.</h2>
-        <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {BELIEFS.map(([t, d]) => (
-            <li key={t} className="border-t border-[#E8E1D6] pt-4">
-              <p className="font-medium">{t}</p>
-              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{d}</p>
-            </li>
-          ))}
-        </ul>
+        <Link href="/#principles" className="v6-link mt-2 inline-flex min-h-11 items-center">Read our four principles</Link>
       </section>
 
       <section className="pt-16 lg:pt-28">

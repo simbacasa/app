@@ -4,6 +4,7 @@ import { getNoticeboard } from "@/lib/showcase";
 import { currentUser } from "@/lib/session";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
+import { PRINCIPLES } from "@/lib/principles";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,8 @@ export default async function HomePage({ searchParams }: {
     <>
       <Front signedIn={!!viewer} />
       <Noticeboard {...noticeboard} />
+      <Principles />
       <Origin />
-      <Promises />
     </>
   );
 }
@@ -135,8 +136,8 @@ function Origin() {
       <h2 id="origin" className="v6-h2 text-petrol">A place of our own.</h2>
       <div className="mt-4 max-w-md lg:mt-0">
         <p className="text-[0.9375rem] leading-relaxed text-ink-muted">
-          SimbaCasa grew out of a Berlin Telegram group of about 17,000 people
-          helping each other find somewhere to live. Now that community has a site of its own.
+          Same people, same help, just easier to find again than a message
+          that scrolled away an hour ago.
         </p>
         <Link href="/about" className="v6-link mt-2 inline-flex min-h-11 items-center">Our story</Link>
       </div>
@@ -144,22 +145,19 @@ function Origin() {
   );
 }
 
-function Promises() {
-  const items: [string, React.ReactNode][] = [
-    ["Approved members.", "A SimbaCasa admin reviews every request to join."],
-    ["Fair prices.", <>Hosts sign the Fair Rent Pledge: no profit on someone who needs a home. A price seems unfair? Report it.</>],
-    ["Shared homes.", <>Rooms and flats, member to member. You arrange everything directly with each other.</>],
-  ];
+/** What we believe, right under the noticeboard. The footer links here. */
+function Principles() {
   return (
-    <section className="mx-auto max-w-6xl px-5 pt-14 lg:px-6 lg:pt-24">
-      <dl className="grid gap-6 md:grid-cols-3 md:gap-10">
-        {items.map(([h, p]) => (
-          <div key={h}>
-            <dt className="v6-h2 !text-[1.375rem]">{h}</dt>
-            <dd className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{p}</dd>
-          </div>
+    <section aria-labelledby="principles-title" id="principles" className="mx-auto max-w-6xl scroll-mt-6 px-5 pt-14 lg:px-6 lg:pt-24">
+      <h2 id="principles-title" className="v6-h2">What we believe.</h2>
+      <ul className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
+        {PRINCIPLES.map(([t, d]) => (
+          <li key={t} className="border-t border-[#E8E1D6] pt-4">
+            <p className="font-medium">{t}</p>
+            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">{d}</p>
+          </li>
         ))}
-      </dl>
+      </ul>
       <Link href="/about#trust" className="v6-link mt-4 inline-flex min-h-11 items-center">How trust works</Link>
     </section>
   );
