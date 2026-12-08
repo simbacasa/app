@@ -36,7 +36,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const memberLinks: [string, string][] = [];
   if (viewer.isMember) memberLinks.push(["/invite", "Invite"]);
   const account: [string, string][] = viewer.signedIn
-    ? [["/my-listings", "My posts"], ["/profile", "Profile"], ...memberLinks]
+    ? [["/my-listings", "My Posts"], ["/profile", "Profile"], ...memberLinks]
     : [["/sign-in", "Sign in"]];
   const mobileLinks = viewer.signedIn ? homeLinks : [...homeLinks, ...account];
 

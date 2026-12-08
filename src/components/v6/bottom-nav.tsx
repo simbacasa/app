@@ -14,7 +14,7 @@ const ITEMS: { href: string; label: string; icon: string; match: (p: string) => 
     icon: "explore" },
   { href: "/post", label: "Post", match: (p) => p === "/post" || p === "/new" || p.startsWith("/requests/new"),
     icon: "post" },
-  { href: "/my-listings", label: "My posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p),
+  { href: "/my-listings", label: "My Posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p),
     icon: "my-posts" },
   { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p.startsWith("/members"),
     icon: "profile" },

@@ -53,10 +53,10 @@ export function MembershipPicker({ onContinue }: { onContinue?: (amount: number)
             <span className="flex items-baseline justify-between gap-3">
               <span className="flex items-baseline gap-1">
                 <span className="display text-[2rem] leading-none">€</span>
-                <input inputMode="decimal" aria-label="Your own amount in euros" placeholder="Amount"
+                <input inputMode="decimal" aria-label="Your own amount in euros" placeholder={`${MIN}+`}
                        value={custom} onFocus={() => setChoice("custom")}
                        onChange={(e) => { setCustom(e.target.value); setChoice("custom"); }}
-                       className="display w-20 bg-transparent text-[2rem] leading-none outline-none placeholder:text-line-strong tabular-nums" />
+                       className="display w-[4ch] min-w-0 bg-transparent text-[2rem] leading-none outline-none placeholder:text-ink-muted/70 tabular-nums" />
               </span>
               <Check on={choice === "custom"} />
             </span>

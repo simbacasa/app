@@ -21,7 +21,7 @@ const ROOM_LABEL = {
 } as const;
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "My posts · SimbaCasa" };
+export const metadata = { title: "My Posts · SimbaCasa" };
 
 export default async function MyListingsPage() {
   const user = await currentUser();
