@@ -1,26 +1,148 @@
-import { HomeDoors } from "@/components/home-doors";
+import Link from "next/link";
+import { Suspense } from "react";
 import { currentUser } from "@/lib/session";
 import { BackLink } from "@/components/v6/back-link";
-import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { HomeRow } from "@/components/v6/home-row";
+import { PersonRow } from "@/components/v6/person-row";
+import { FitMeter } from "@/components/listing-card";
+import { LocationFilter } from "@/components/explore/location-filter";
+import { DetailedSearch } from "@/components/explore/detailed-search";
+import { exploreHomes, type ExploreHome } from "@/lib/explore";
+import { inPicked, locationOptions, readPicked } from "@/lib/explore-locations";
+import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/requests";
+import { getListingsByHost } from "@/lib/listings";
+import { homeFit, personDetailFit, wantsFromRequest } from "@/lib/detail-fit";
+import { criteriaForListing } from "@/lib/people-search";
 
 export const metadata = { title: "Explore · SimbaCasa" };
-
-/** The Explore button: one question, two doors, each opening its pop-up. Open to everyone. */
 export const dynamic = "force-dynamic";
 
-export default async function ExplorePage() {
+const PAGE = 12;
+type Raw = Record<string, string | string[] | undefined>;
+
+/**
+ * Explore is browsing, not searching: what members have posted, newest
+ * first, homes or people looking, narrowed only by where. Searching with
+ * dates and budget stays one tap away. Open to everyone; contact is for members.
+ */
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<Raw> }) {
+  const raw = await searchParams;
+  const tab: "homes" | "people" = raw.tab === "people" ? "people" : "homes";
+  const shown = Math.min(240, Math.max(PAGE, Number(raw.n) || PAGE));
+  const byFit = raw.sort === "fit";
   const viewer = await currentUser().catch(() => null);
+
+  const [homes, searches] = await Promise.all([
+    exploreHomes().catch(() => [] as ExploreHome[]),
+    listMemberSearches().catch(() => []),
+  ]);
+  const people = searches.filter(({ request }) => request.seekerId !== viewer?.id);
+  const places = tab === "homes" ? homes : people.map(({ request: r }) => r);
+  const picked = readPicked(raw, places);
+  const options = locationOptions(places, picked);
+
+  // The fit meter: with your own search post (homes) or your own home that's up (people).
+  let cards: { key: number; fit: number | null; node: React.ReactNode }[];
+  if (tab === "homes") {
+    const own = viewer ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
+    cards = homes.filter((h) => inPicked(h, picked)).map((h) => {
+      // Only a real comparison shows a meter: no meter for another city or nowhere near.
+      const fits = own.map((r) => wantsFromRequest(r, h)).filter((w) => w !== null)
+        .map((w) => homeFit(h, w)?.percent ?? null).filter((f) => f !== null);
+      const best = fits.length > 0 ? Math.max(...fits) : null;
+      return { key: h.id, fit: best, node: <HomeRow home={h} /> };
+    });
+  } else {
+    const offers = viewer
+      ? (await getListingsByHost(viewer.id).catch(() => [])).filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0)
+      : [];
+    cards = people.filter(({ request }) => inPicked(request, picked)).map(({ request, member }) => {
+      const fits = offers.map((o) => personDetailFit(request, criteriaForListing(o))?.percent ?? null).filter((f) => f !== null);
+      return { key: request.id, fit: fits.length > 0 ? Math.max(...fits) : null, node: <PersonRow request={request} member={member} /> };
+    });
+  }
+  const anyFit = cards.some((c) => c.fit !== null);
+  if (byFit && anyFit) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
+
+  const href = (change: Record<string, string | null>) => {
+    const next = new URLSearchParams();
+    for (const [k, v] of Object.entries({ tab, continent: picked.continent, country: picked.country, city: picked.city, sort: byFit ? "fit" : null, ...change })) {
+      if (v) next.set(k, v);
+    }
+    if (next.get("tab") === "homes") next.delete("tab");
+    const q = next.toString();
+    return q ? `/explore?${q}` : "/explore";
+  };
+
   return (
-    <div className="mx-auto max-w-md px-5 pt-4 pb-10 sm:pt-10">
-      <div className="mb-4"><BackLink href="/" /></div>
-      <section aria-labelledby="explore-title"
-               className="border border-petrol-deep bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
-        <WindowTitleBar label="Explore" />
-        <div className="px-5 py-6 sm:px-7">
-          <h1 id="explore-title" className="v6-h2 text-petrol">What are you looking for?</h1>
-          <HomeDoors signedIn={!!viewer} choices className="mt-5 space-y-3" />
+    <div className="mx-auto max-w-6xl px-5 pt-4 pb-10 lg:px-6 lg:pt-10">
+      <div className="mb-2"><BackLink href="/" /></div>
+      <h1 className="v6-h1 mt-2">Explore.</h1>
+      <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
+        What members have posted lately, newest first.
+      </p>
+
+      {/* Two retro tabs; the place stays when switching. */}
+      <nav aria-label="What to explore" className="mt-6 flex border-b-2 border-petrol">
+        {(["homes", "people"] as const).map((t) => (
+          <Link key={t} href={href({ tab: t, sort: null })} aria-current={tab === t ? "page" : undefined} scroll={false}
+                className={`-mb-0.5 border-2 px-5 py-2.5 text-[0.9375rem] font-medium ${tab === t
+                  ? "border-petrol border-b-[#F8F5EE] bg-[#F8F5EE] text-petrol"
+                  : "border-transparent text-ink-muted hover:text-petrol"}`}>
+            {t === "homes" ? "Homes" : "People looking"}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <Suspense fallback={<div className="h-11" />}>
+          <LocationFilter picked={picked} {...options} />
+        </Suspense>
+        <div className="flex flex-wrap items-center gap-x-5">
+          {anyFit && (byFit
+            ? <Link href={href({ sort: null })} className="v6-link inline-flex min-h-11 items-center text-sm" scroll={false}>Newest first</Link>
+            : <Link href={href({ sort: "fit" })} className="v6-link inline-flex min-h-11 items-center text-sm" scroll={false}>
+                {tab === "homes" ? "Sort by fit with your search" : "Sort by fit with your home"}
+              </Link>)}
+          <DetailedSearch tab={tab} />
         </div>
-      </section>
+      </div>
+
+      {cards.length > 0 ? (
+        <>
+          <p className="mt-4 text-sm text-ink-muted">
+            {cards.length} {tab === "homes" ? (cards.length === 1 ? "home" : "homes") : (cards.length === 1 ? "person looking" : "people looking")}
+            {byFit && anyFit ? ", best fit first" : ", newest first"}
+          </p>
+          <div className="mt-1 grid divide-y divide-[#E8E1D6] md:grid-cols-3 md:gap-x-8 md:divide-y-0">
+            {cards.slice(0, shown).map((c) => (
+              <div key={c.key} className={c.fit !== null ? "pt-5" : undefined}>
+                {c.fit !== null && <FitMeter percent={c.fit} />}
+                <div className={c.fit !== null ? "-mt-3" : undefined}>{c.node}</div>
+              </div>
+            ))}
+          </div>
+          {cards.length > shown && (
+            <div className="mt-6 text-center">
+              <Link href={`${href({})}${href({}).includes("?") ? "&" : "?"}n=${shown + PAGE}`} scroll={false} className="btn btn-secondary">
+                Show more
+              </Link>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="mt-8 max-w-xl border-l-2 border-gold pl-4">
+          <p className="text-[1.0625rem] font-medium">
+            {tab === "homes" ? "No homes up here yet." : "Nobody's looking here right now."}
+          </p>
+          <p className="mt-1.5 text-[0.9375rem] text-ink-muted">
+            {tab === "homes" ? "Try another place, or post a search so hosts can find you." : "Try another place, or post your home so people find it."}
+          </p>
+          <Link href={tab === "homes" ? "/requests/new" : "/new"} className="v6-link mt-2 inline-flex min-h-11 items-center">
+            {tab === "homes" ? "Post a home search" : "Share your home"}
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
