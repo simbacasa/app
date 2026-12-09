@@ -16,13 +16,20 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
  * people know when they need a place. Flexibility is the host's to offer, and
  * near-miss results below the exact ones are where it surfaces.
  */
-export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }: {
+export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery }: {
   compact?: boolean; canFilterSwaps?: boolean; onSearch?: () => void;
+  /** Defaults to the page: People on /search/people, homes elsewhere. "share" is Share a home's quick start. */
+  mode?: "homes" | "people" | "share";
+  /** Instead of opening the results, hand the checked query over (the pop-ups). */
+  onQuery?: (q: URLSearchParams) => void;
 }) {
   const router = useRouter();
   const params = useSearchParams();
   // Find someone to host reads the same fields from a host's side.
-  const people = usePathname() === "/search/people";
+  const pathname = usePathname();
+  const kind = mode ?? (pathname === "/search/people" ? "people" : "homes");
+  // Share a home asks the same things from a host's side.
+  const people = kind !== "homes";
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [place, setPlace] = useState<PlaceSuggestion | null>(() => placeFromParams(new URLSearchParams(params.toString())));
@@ -78,7 +85,8 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
       // Filters below describe a home, not a person: they stay on Places.
       for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
     } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
-    router.push(`${people ? "/search/people" : "/search"}?${q}`);
+    if (onQuery) onQuery(q);
+    else router.push(`${people ? "/search/people" : "/search"}?${q}`);
     onSearch?.();
   }
 
@@ -91,7 +99,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
         : "grid gap-3 grid-cols-2 sm:grid-cols-[1fr_1fr_6rem]"}>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-3"}>
           <label className="label" htmlFor="place">Where</label>
-          <PlaceInput id="place" place={place} onChange={setPlace} placeholder="Any city, or leave empty" />
+          <PlaceInput id="place" place={place} onChange={setPlace} placeholder={kind === "share" ? "Your city or area" : "Any city, or leave empty"} />
         </div>
         <div>
           <label className="label" htmlFor="checkIn">{people ? "Free from" : "Check in"}</label>
@@ -195,7 +203,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 
       <button type="submit" disabled={invalid}
               className={`btn btn-primary mt-4 !flex w-full !min-h-12 ${compact ? "lg:!hidden" : ""}`}>
-        {people ? "Show who fits" : "Search homes"}
+        {kind === "share" ? "Continue" : people ? "Show who fits" : "Search homes"}
       </button>
     </form>
   );

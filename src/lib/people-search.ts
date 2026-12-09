@@ -69,3 +69,43 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
   }
   return { exact, near };
 }
+
+/**
+ * A freshly posted home as a host's search: its place, its first free
+ * stretch, its size and type, and its first quoted rate.
+ */
+export function criteriaForListing(l: {
+  lat: number; lng: number; currency: string; maxGuests: number; roomType: "whole_flat" | "shared";
+  blocks: { startDay: number; endDay: number }[];
+  priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
+}): PeopleCriteria {
+  const first = [...l.blocks].sort((a, b) => a.startDay - b.startDay)[0];
+  const rate: [PricePeriod, number] | undefined =
+    l.priceNightCents !== null ? ["night", l.priceNightCents]
+    : l.priceWeekCents !== null ? ["week", l.priceWeekCents]
+    : l.priceMonthCents !== null ? ["month", l.priceMonthCents] : undefined;
+  return {
+    checkIn: first ? first.startDay : null,
+    checkOut: first ? first.endDay : null,
+    guests: l.maxGuests,
+    near: { lat: l.lat, lng: l.lng },
+    priceCents: rate ? rate[1] : null,
+    pricePeriod: rate ? rate[0] : null,
+    currency: l.currency,
+    roomType: l.roomType,
+  };
+}
+
+/**
+ * The member's own search post that already covers this search: same city
+ * (or within reach of it) and overlapping dates. Pass active posts only.
+ */
+export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityLat" | "cityLng" | "checkIn" | "checkOut">>(
+  own: R[], s: { city: string | null; near: { lat: number; lng: number } | null; checkIn: number; checkOut: number },
+): R | null {
+  return own.find((r) => {
+    const sameCity = (s.city !== null && r.city.trim().toLowerCase() === s.city.trim().toLowerCase())
+      || (s.near !== null && distanceM(s.near, { lat: r.cityLat, lng: r.cityLng }) <= SEARCH_RADIUS_M);
+    return sameCity && r.checkIn < s.checkOut && s.checkIn < r.checkOut;
+  }) ?? null;
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
 import { useState } from "react";
@@ -18,7 +19,14 @@ import { formatRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
-export function ListingForm({ existing, aiEnabled = false }: { existing?: FullListing; aiEnabled?: boolean }) {
+export function ListingForm({ existing, aiEnabled = false, prefill }: {
+  existing?: FullListing; aiEnabled?: boolean;
+  /** Share a home's quick start, for a new post. */
+  prefill?: PostPrefill;
+}) {
+  const start = existing ? undefined : prefill;
+  const startPrice = (period: "night" | "week" | "month") =>
+    start?.price?.period === period ? String(start.price.amount) : "";
   const router = useRouter();
 
   const [title, setTitle] = useState(existing?.title ?? "");
@@ -26,22 +34,23 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
   const [summary, setSummary] = useState(existing?.summary ?? "");
   const [offerSwap, setOfferSwap] = useState(Boolean(existing?.swapDestination));
   const [swapDestination, setSwapDestination] = useState(existing?.swapDestination ?? "");
-  const [address, setAddress] = useState(existing?.address ?? "");
+  // The pop-up only knows the city: the street still has to be picked.
+  const [address, setAddress] = useState(existing?.address ?? start?.place ?? "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     existing ? { lat: existing.lat, lng: existing.lng } : null,
   );
   const euros = (cents: number | null) => (cents === null ? "" : String(cents / 100));
-  const [priceNight, setPriceNight] = useState(euros(existing?.priceNightCents ?? null));
-  const [priceWeek, setPriceWeek] = useState(euros(existing?.priceWeekCents ?? null));
-  const [priceMonth, setPriceMonth] = useState(euros(existing?.priceMonthCents ?? null));
-  const [roomType, setRoomType] = useState(existing?.roomType ?? "whole_flat");
+  const [priceNight, setPriceNight] = useState(existing ? euros(existing.priceNightCents) : startPrice("night"));
+  const [priceWeek, setPriceWeek] = useState(existing ? euros(existing.priceWeekCents) : startPrice("week"));
+  const [priceMonth, setPriceMonth] = useState(existing ? euros(existing.priceMonthCents) : startPrice("month"));
+  const [roomType, setRoomType] = useState(existing?.roomType ?? start?.roomType ?? "whole_flat");
   const [flatmateCount, setFlatmateCount] = useState(
     existing?.flatmateCount != null ? String(existing.flatmateCount) : "1");
-  const [maxGuests, setMaxGuests] = useState(String(existing?.maxGuests ?? 2));
+  const [maxGuests, setMaxGuests] = useState(String(existing?.maxGuests ?? start?.guests ?? 2));
   const [flintaOnly, setFlintaOnly] = useState(existing?.flintaOnly ?? false);
   const [anmeldung, setAnmeldung] = useState(existing?.anmeldung ?? false);
   // Null until an address is picked: Anmeldung is only offered in Germany.
-  const [country, setCountry] = useState<string | null>(existing?.country ?? null);
+  const [country, setCountry] = useState<string | null>(existing?.country ?? start?.country ?? null);
   // Prices are in the currency of the place's country; euros until one is picked.
   const currency = currencyFor(country);
   const symbol = currencySymbol(currency);
@@ -54,7 +63,8 @@ export function ListingForm({ existing, aiEnabled = false }: { existing?: FullLi
   const [pledged, setPledged] = useState(existing?.fairRentPledged ?? false);
 
   const [availableDays, setAvailableDays] = useState<number[]>(
-    existing ? blocksToDays(existing.blocks) : [],
+    existing ? blocksToDays(existing.blocks)
+      : start?.from != null && start.until != null ? blocksToDays([{ startDay: start.from, endDay: start.until }]) : [],
   );
 
   /** Fill the form from a draft Create with AI made of an old post. */

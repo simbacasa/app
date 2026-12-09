@@ -4,6 +4,10 @@ import Link from "next/link";
 import { BackLink } from "@/components/v6/back-link";
 import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
+import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
+import { ownCoveringSearch } from "@/lib/people-search";
+import { searchPostHref } from "@/lib/post-prefill";
+import { prefillGateHref } from "@/lib/member-gate";
 import { approximatePin } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
@@ -71,6 +75,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     swapOnly,
   });
 
+  // Post this search: the form filled in (sign-in first for visitors), unless
+  // the member already has a search post up for this city and these dates.
+  const lat = Number(raw.lat), lng = Number(raw.lng);
+  const own = viewer
+    ? ownCoveringSearch((await getRequestsBySeeker(viewer.id).catch(() => [])).filter((r) => isActiveRequest(r)), {
+        city: typeof raw.city === "string" ? raw.city : null,
+        near: raw.lat && raw.lng && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null,
+        checkIn: stay.checkIn, checkOut: stay.checkOut,
+      })
+    : null;
+  const postSearch = { href: viewer ? searchPostHref(raw) : prefillGateHref("search", raw), ownId: own?.id ?? null };
+
   // Without an approved account: the area and a rough pin, not the address.
   const { checkIn, checkOut } = results;
   const exact = results.exact.map(approximatePin);
@@ -106,7 +122,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           {/* Phones: the map is a view you open from here, not a floating button. */}
           <MobileMapToggle exact={exact} nearMisses={nearMisses} />
           {nothing ? (
-            <EmptyState swapOnly={swapOnly} />
+            <EmptyState swapOnly={swapOnly} postSearch={postSearch} />
           ) : (
             <>
               {bothWays.size > 0 && (
@@ -145,6 +161,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                     </ProgressiveList>
                   </div>
                 )}
+                <PostSearchStrip {...postSearch} />
               </section>
 
               {restNear.length > 0 && (
@@ -228,19 +245,36 @@ function Explore({ canFilterSwaps }: { canFilterSwaps: boolean }) {
   );
 }
 
-function EmptyState({ swapOnly }: { swapOnly: boolean }) {
+/** A calm line after the exact matches: turn this search into a post hosts can find. */
+function PostSearchStrip({ href, ownId }: { href: string; ownId: number | null }) {
+  return (
+    <div className="mt-8 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-y border-dashed border-line-strong py-4">
+      {ownId !== null ? (
+        <>
+          <p className="text-[0.9375rem] text-ink">You have a search post up for these dates.</p>
+          <Link href={`/requests/${ownId}`} className="v6-link inline-flex min-h-11 items-center">View</Link>
+        </>
+      ) : (
+        <>
+          <p className="text-[0.9375rem] text-ink">Not found yet? Post this search so hosts can find you.</p>
+          <Link href={href} className="btn btn-secondary">Post this search</Link>
+        </>
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ swapOnly, postSearch }: { swapOnly: boolean; postSearch: { href: string; ownId: number | null } }) {
   return (
     <div className="max-w-lg py-6">
       <p className="v6-edition">No matches</p>
       <p className="v6-h2 mt-2">{swapOnly ? "No swap offers fit this search." : "Nothing here just yet."}</p>
       <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
         {swapOnly ? "Adjust your dates or turn off Swap possible to see more homes." :
-          "Try widening the dates or raising the budget. You can also post a home search to keep looking with these dates in mind."}
+          "Try widening the dates or raising the budget."}
       </p>
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Link href="/requests/new" className="btn btn-primary">Post a home search</Link>
-        <Link href="/search" className="v6-link inline-flex min-h-11 items-center">Change the search</Link>
-      </div>
+      {!swapOnly && <PostSearchStrip {...postSearch} />}
+      <Link href="/search" className="v6-link mt-3 inline-flex min-h-11 items-center">Change the search</Link>
     </div>
   );
 }

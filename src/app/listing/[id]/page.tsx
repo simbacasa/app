@@ -19,6 +19,7 @@ import { ListingMapPanel } from "@/components/listing-map-panel";
 import { Avatar } from "@/components/avatar";
 import { PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
+import { WhosLooking } from "@/components/whos-looking";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +104,7 @@ export default async function ListingPage({ params, searchParams }: {
           and can say hello on Telegram.
         </Moment>
       )}
+      {justPosted && isOwner && listing.status === "published" && <WhosLooking listing={listing} />}
 
       {/* Photos first, one at a time: the details stay a swipe away. */}
       {photos.length > 0 ? (

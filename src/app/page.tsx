@@ -2,6 +2,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { getNoticeboard } from "@/lib/showcase";
 import { currentUser } from "@/lib/session";
+import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
 import { PRINCIPLES } from "@/lib/principles";
@@ -62,13 +63,9 @@ function Front({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-function Actions({ className = "" }: { className?: string; signedIn?: boolean }) {
-  return (
-    <div className={`max-w-sm gap-2 min-[360px]:grid-cols-2 ${className}`}>
-      <Link href="/search" className="btn btn-primary !min-h-12 w-full">Find a home</Link>
-      <Link href="/search/people" className="btn btn-primary !min-h-12 w-full">Share a home</Link>
-    </div>
-  );
+/** Each door opens a short pop-up, then goes on to results or the post form. */
+function Actions({ className = "", signedIn = false }: { className?: string; signedIn?: boolean }) {
+  return <HomeDoors signedIn={signedIn} className={`max-w-sm gap-2 min-[360px]:grid-cols-2 ${className}`} />;
 }
 
 const BOARD_COLS: Record<number, string> = {

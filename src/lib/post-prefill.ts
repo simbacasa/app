@@ -1,0 +1,101 @@
+/**
+ * Share a home's quick start: the few things a host fills in the pop-up,
+ * carried in the URL to the post form (through sign-in for visitors).
+ * Only these keys survive, each checked, so nothing else rides along.
+ */
+import { toDayNumber } from "./dates";
+import { isPricePeriod, type PricePeriod } from "./pricing";
+
+type Raw = URLSearchParams | Record<string, string | string[] | undefined>;
+
+function get(raw: Raw, key: string): string | null {
+  const v = raw instanceof URLSearchParams ? raw.get(key) : raw[key];
+  return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+}
+
+function isoDay(v: string | null): number | null {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  try { return toDayNumber(v); } catch { return null; }
+}
+
+/** Letters, digits, spaces and common place punctuation; no markup. */
+function text(v: string | null, max: number): string | null {
+  if (!v) return null;
+  const clean = v.replace(/[^\p{L}\p{N}\s,.'’()\-/]/gu, "").replace(/\s+/g, " ").trim().slice(0, max);
+  return clean || null;
+}
+
+function num(v: string | null, min: number, max: number): number | null {
+  if (v === null || !/^-?\d+(\.\d+)?$/.test(v)) return null;
+  const n = Number(v);
+  return n >= min && n <= max ? n : null;
+}
+
+export interface PostPrefill {
+  place: string | null;
+  city: string | null;
+  country: string | null;
+  near: { lat: number; lng: number } | null;
+  /** Free from (inclusive) and until (exclusive), as day numbers; both or neither. */
+  from: number | null;
+  until: number | null;
+  guests: number | null;
+  price: { amount: number; period: PricePeriod } | null;
+  roomType: "whole_flat" | "shared" | null;
+}
+
+export function readPostPrefill(raw: Raw): PostPrefill {
+  const from = isoDay(get(raw, "checkIn"));
+  const until = isoDay(get(raw, "checkOut"));
+  const dated = from !== null && until !== null && until > from && until - from <= 731;
+  const lat = num(get(raw, "lat"), -90, 90);
+  const lng = num(get(raw, "lng"), -180, 180);
+  const country = get(raw, "country")?.toUpperCase() ?? null;
+  const guests = num(get(raw, "guests"), 1, 20);
+  const amount = num(get(raw, "maxPrice"), 1, 1_000_000);
+  const unit = get(raw, "budgetUnit");
+  const roomType = get(raw, "roomType");
+  const city = text(get(raw, "city"), 80);
+  return {
+    place: text(get(raw, "place"), 120),
+    city,
+    country: country && /^[A-Z]{2}$/.test(country) ? country : null,
+    near: lat !== null && lng !== null ? { lat, lng } : null,
+    from: dated ? from : null,
+    until: dated ? until : null,
+    guests: guests !== null && Number.isInteger(guests) ? guests : null,
+    // A price is in the place's currency, so like the search it needs a city.
+    price: amount !== null && city ? { amount: Math.round(amount), period: isPricePeriod(unit) ? unit : "night" } : null,
+    roomType: roomType === "whole_flat" || roomType === "shared" ? roomType : null,
+  };
+}
+
+/** The checked values as a query string ("" when there are none). */
+export function postPrefillQuery(raw: Raw): string {
+  const p = readPostPrefill(raw);
+  const q = new URLSearchParams();
+  if (p.place) q.set("place", p.place);
+  if (p.city) q.set("city", p.city);
+  if (p.country) q.set("country", p.country);
+  if (p.near) { q.set("lat", String(p.near.lat)); q.set("lng", String(p.near.lng)); }
+  if (p.from !== null && p.until !== null) {
+    q.set("checkIn", get(raw, "checkIn")!);
+    q.set("checkOut", get(raw, "checkOut")!);
+  }
+  if (p.guests !== null) q.set("guests", String(p.guests));
+  if (p.price) { q.set("maxPrice", String(p.price.amount)); q.set("budgetUnit", p.price.period); }
+  if (p.roomType) q.set("roomType", p.roomType);
+  return q.toString();
+}
+
+/** The post form, filled in from the quick start. */
+export function postFormHref(raw: Raw): string {
+  const q = postPrefillQuery(raw);
+  return q ? `/new?${q}` : "/new";
+}
+
+/** The post-a-search form, filled in from a search a member just ran. */
+export function searchPostHref(raw: Raw): string {
+  const q = postPrefillQuery(raw);
+  return q ? `/requests/new?${q}` : "/requests/new";
+}

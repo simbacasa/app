@@ -13,14 +13,17 @@ export const metadata = { title: "Members only · SimbaCasa" };
  * is for and offer Sign in (which also starts joining), then bring them back to where they were
  * heading. Signed-in people go straight there.
  */
-export default async function MembersOnlyPage({ searchParams }: { searchParams: Promise<{ to?: string }> }) {
-  const gate = gateLinks((await searchParams).to);
+export default async function MembersOnlyPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const raw = await searchParams;
+  const gate = gateLinks(raw.to, raw);
   const user = await currentUser().catch(() => null);
   if (user) redirect(gate.path);
 
   return (
     <div className="mx-auto max-w-md px-5 pt-10 pb-10 sm:pt-16">
-      <NavTab tab={gate.key ?? "explore"} />
+      <NavTab tab={gate.key === "share" || gate.key === "search" ? "explore" : gate.key ?? "explore"} />
       <section aria-labelledby="members-only-title"
                className="border border-petrol-deep bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
         <WindowTitleBar label="Members only" />
@@ -33,8 +36,8 @@ export default async function MembersOnlyPage({ searchParams }: { searchParams: 
           <Link href={gate.signIn} className="btn btn-primary mt-5">Sign in</Link>
         </div>
       </section>
-      <Link href={gate.key ? "/explore" : gate.path} className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
-        <span aria-hidden>‹</span> {gate.key ? "Back to Explore" : "Back to the home"}
+      <Link href={gate.key === "share" ? "/" : gate.key === "search" ? "/search" : gate.key ? "/explore" : gate.path} className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
+        <span aria-hidden>‹</span> {gate.key === "share" || gate.key === "search" ? "Back" : gate.key ? "Back to Explore" : "Back to the home"}
       </Link>
     </div>
   );

@@ -12,6 +12,7 @@ import { REQUEST_NOTE_MAX } from "@/lib/request-rules";
 import { areasFor } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
+import type { PostPrefill } from "@/lib/post-prefill";
 import { PlaceInput } from "./place-input";
 import { formatRange } from "@/lib/dates";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
@@ -23,26 +24,34 @@ type Period = "night" | "week" | "month";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, ownPlaces = [] }: { existing?: HousingRequest; ownPlaces?: OwnPlace[] }) {
+export function RequestForm({ existing, ownPlaces = [], prefill }: {
+  existing?: HousingRequest; ownPlaces?: OwnPlace[];
+  /** A search carried over from the results, for a new post. */
+  prefill?: PostPrefill;
+}) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const e = existing;
+  const p = existing ? undefined : prefill;
 
-  const [checkIn, setCheckIn] = useState(e ? fromDayNumber(e.checkIn) : "");
-  const [checkOut, setCheckOut] = useState(e ? fromDayNumber(e.checkOut) : "");
+  const [checkIn, setCheckIn] = useState(e ? fromDayNumber(e.checkIn) : p?.from != null ? fromDayNumber(p.from) : "");
+  const [checkOut, setCheckOut] = useState(e ? fromDayNumber(e.checkOut) : p?.until != null ? fromDayNumber(p.until) : "");
   const [datesFlexible, setDatesFlexible] = useState(e?.datesFlexible ?? false);
   const [place, setPlace] = useState<PlaceSuggestion | null>(e ? {
     name: e.city, label: e.city, country: e.country, lat: e.cityLat, lng: e.cityLng,
     bbox: boxAround(e.cityLat, e.cityLng),
+  } : p?.city && p.country && p.near ? {
+    name: p.city, label: p.place ?? p.city, country: p.country, lat: p.near.lat, lng: p.near.lng,
+    bbox: boxAround(p.near.lat, p.near.lng),
   } : null);
   const [areas, setAreas] = useState<string[]>(e?.areas ?? []);
   const [note, setNote] = useState(e?.note ?? "");
-  const [roomType, setRoomType] = useState<RoomType>(e?.roomType ?? "either");
-  const [guests, setGuests] = useState(String(e?.guests ?? 1));
+  const [roomType, setRoomType] = useState<RoomType>(e?.roomType ?? p?.roomType ?? "either");
+  const [guests, setGuests] = useState(String(e?.guests ?? p?.guests ?? 1));
   const [withChildren, setWithChildren] = useState(e?.withChildren ?? false);
   const [withPets, setWithPets] = useState(e?.withPets ?? false);
-  const [budget, setBudget] = useState(e?.maxBudgetCents != null ? String(e.maxBudgetCents / 100) : "");
-  const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? "month");
+  const [budget, setBudget] = useState(e?.maxBudgetCents != null ? String(e.maxBudgetCents / 100) : p?.price ? String(p.price.amount) : "");
+  const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? p?.price?.period ?? "month");
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
   const [flintaOnly, setFlintaOnly] = useState(e?.flintaOnly ?? false);
   // LOCAL DRAFT: offer one of your own places as a swap.
