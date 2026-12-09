@@ -66,7 +66,7 @@ function Actions({ className = "" }: { className?: string; signedIn?: boolean })
   return (
     <div className={`max-w-sm gap-2 min-[360px]:grid-cols-2 ${className}`}>
       <Link href="/search" className="btn btn-primary !min-h-12 w-full">Find a home</Link>
-      <Link href="/search?tab=people" className="btn btn-primary !min-h-12 w-full">Share a home</Link>
+      <Link href="/search/people" className="btn btn-primary !min-h-12 w-full">Share a home</Link>
     </div>
   );
 }

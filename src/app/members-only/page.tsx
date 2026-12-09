@@ -33,7 +33,7 @@ export default async function MembersOnlyPage({ searchParams }: { searchParams: 
           <Link href={gate.signIn} className="btn btn-primary mt-5">Sign in</Link>
         </div>
       </section>
-      <Link href={gate.key ? "/search" : gate.path} className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
+      <Link href={gate.key ? "/explore" : gate.path} className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
         <span aria-hidden>‹</span> {gate.key ? "Back to Explore" : "Back to the home"}
       </Link>
     </div>

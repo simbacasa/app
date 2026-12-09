@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ExploreTabs } from "@/components/explore-navigation";
-import { HistoryBack } from "@/components/v6/history-back";
+import { BackLink } from "@/components/v6/back-link";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { SearchForm } from "@/components/search-form";
 import { ProgressiveList } from "@/components/progressive-list";
@@ -77,8 +76,7 @@ export async function PeopleView({ raw }: { raw: Raw }) {
 
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 lg:pt-10">
-      <div className="mb-2"><HistoryBack fallback="/" /></div>
-      <ExploreTabs active="people" params={raw} />
+      <div className="mb-2"><BackLink href="/" /></div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="v6-h1 mt-2">Find someone to host.</h1>

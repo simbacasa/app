@@ -13,7 +13,7 @@ import { gateHref, isGateKey } from "@/lib/member-gate";
  * Maps to existing routes. On desktop the same bar floats as a centred dock.
  */
 const NAV_ITEMS: { href: string; label: string; icon: string; match: (p: string) => boolean }[] = [
-  { href: "/search", label: "Explore", match: (p) => p.startsWith("/search") || p.startsWith("/listing") || p === "/requests",
+  { href: "/explore", label: "Explore", match: (p) => p === "/explore" || p.startsWith("/search") || p.startsWith("/listing") || p === "/requests",
     icon: "explore" },
   { href: "/post", label: "Post", match: (p) => p === "/post" || p === "/new" || p.startsWith("/requests/new"),
     icon: "post" },

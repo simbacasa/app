@@ -1,6 +1,6 @@
 import { permanentRedirect } from "next/navigation";
 
-/** Home searches now live in Explore, on the People tab. Old links land there. */
+/** Home searches now live at /search/people. Old links land there. */
 export default function MemberSearchesPage() {
-  permanentRedirect("/search?tab=people");
+  permanentRedirect("/search/people");
 }

@@ -56,7 +56,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className="mx-auto max-w-3xl px-5 py-8">
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink href={isOwner ? "/my-listings" : "/search?tab=people"}>
+        <BackLink href={isOwner ? "/my-listings" : "/search/people"}>
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>

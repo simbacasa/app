@@ -2,7 +2,7 @@
 
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useMemo } from "react";
 import { toDayNumber } from "@/lib/dates";
 import { hasAnmeldung } from "@/lib/areas";
@@ -21,8 +21,8 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  // Explore → People reads the same fields from a host's side.
-  const people = params.get("tab") === "people";
+  // Find someone to host reads the same fields from a host's side.
+  const people = usePathname() === "/search/people";
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [place, setPlace] = useState<PlaceSuggestion | null>(() => placeFromParams(new URLSearchParams(params.toString())));
@@ -64,7 +64,6 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
     if (invalid || (!people && (!checkIn || !checkOut)) || (people && !checkIn !== !checkOut)) return;
 
     const q = new URLSearchParams();
-    if (people) q.set("tab", "people");
     if (place) placeToParams(place, q);
     if (checkIn) q.set("checkIn", checkIn);
     if (checkOut) q.set("checkOut", checkOut);
@@ -79,7 +78,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
       // Filters below describe a home, not a person: they stay on Places.
       for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
     } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
-    router.push(`/search?${q}`);
+    router.push(`${people ? "/search/people" : "/search"}?${q}`);
     onSearch?.();
   }
 
