@@ -85,12 +85,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       </p>
 
       {/* Two retro tabs; the place stays when switching. */}
-      <nav aria-label="What to explore" className="mt-6 flex border-b-2 border-petrol">
+      <nav aria-label="What to explore" className="retro-tabs mt-6">
         {(["homes", "people"] as const).map((t) => (
           <Link key={t} href={href({ tab: t, sort: null })} aria-current={tab === t ? "page" : undefined} scroll={false}
-                className={`-mb-0.5 border-2 px-5 py-2.5 text-[0.9375rem] font-medium ${tab === t
-                  ? "border-petrol border-b-[#F8F5EE] bg-[#F8F5EE] text-petrol"
-                  : "border-transparent text-ink-muted hover:text-petrol"}`}>
+                className="retro-tab">
             {t === "homes" ? "Homes" : "People looking"}
           </Link>
         ))}
@@ -102,19 +100,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </Suspense>
         <div className="flex flex-wrap items-center gap-x-5">
           {(
-            <div role="group" aria-label="Order" className="flex items-center gap-2 text-sm">
-              <span className="text-ink-muted">Show</span>
-              <span className="inline-flex border border-petrol">
-                {([["newest", "Newest"], ["fit", tab === "homes" ? "Best fit with your search" : "Best fit with your home"]] as const).map(([v, label]) => {
-                  const on = (v === "fit") === byFit;
-                  return (
-                    <Link key={label} href={href({ sort: v })} scroll={false} aria-current={on ? "true" : undefined}
-                          className={`inline-flex min-h-10 items-center px-3 ${on ? "bg-petrol text-[#F8F5EE]" : "text-petrol hover:bg-[#EEE9DF]"}`}>
-                      {label}
-                    </Link>
-                  );
-                })}
-              </span>
+            <div role="group" aria-label="Order" className="retro-switch">
+              {([["newest", "Newest"], ["fit", tab === "homes" ? "Best fit with your search" : "Best fit with your home"]] as const).map(([v, label]) => (
+                <Link key={v} href={href({ sort: v })} scroll={false}
+                      aria-current={(v === "fit") === byFit ? "true" : undefined} className="retro-key">
+                  {label}
+                </Link>
+              ))}
             </div>
           )}
           {/* People: browsing is enough here; the host filters live on Who's looking. */}

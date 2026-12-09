@@ -617,6 +617,44 @@
   .v3-retro-btn:focus-visible { outline: 2px dotted var(--color-ink); outline-offset: -6px; }
   .v3-retro-btn:active { box-shadow: inset 2px 2px 0 rgb(16 38 36 / 0.25); }
 
+  /*
+   * Retro switches and tabs, one look site-wide: raised bevelled keys with a
+   * petrol line and a hard shadow; the chosen one is pressed in, petrol.
+   * Use .retro-switch > .retro-key (aria-current or aria-pressed marks the
+   * chosen one) and .retro-tabs > .retro-tab over a .retro-tab-rule.
+   */
+  .retro-switch {
+    display: inline-flex; border: 2px solid var(--color-petrol);
+    box-shadow: 3px 3px 0 var(--color-line-strong); background: #fbf7ee;
+  }
+  .retro-key {
+    display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.875rem;
+    font-size: 0.875rem; font-weight: 500; color: var(--color-petrol); background: #fbf7ee;
+    box-shadow: inset -2px -2px 0 rgb(16 38 36 / 0.22), inset 2px 2px 0 #fff;
+  }
+  .retro-key + .retro-key { border-left: 2px solid var(--color-petrol); }
+  .retro-key:hover { background: #fff; }
+  .retro-key[aria-current="true"], .retro-key[aria-current="page"], .retro-key[aria-pressed="true"] {
+    background: var(--color-petrol); color: #fbf7ee;
+    box-shadow: inset 2px 2px 0 rgb(0 0 0 / 0.35), inset -1px -1px 0 rgb(255 255 255 / 0.12);
+  }
+  .retro-key:focus-visible { outline: 2px dotted var(--color-ink); outline-offset: -6px; }
+
+  .retro-tabs { display: flex; gap: 0.375rem; border-bottom: 2px solid var(--color-petrol); }
+  .retro-tab {
+    position: relative; bottom: -2px; display: inline-flex; align-items: center; min-height: 2.75rem;
+    padding: 0 1.125rem; font-size: 0.9375rem; font-weight: 500; color: var(--color-petrol);
+    background: #e4dccb; border: 2px solid var(--color-petrol);
+    box-shadow: inset -2px 0 0 rgb(16 38 36 / 0.2), inset 2px 2px 0 rgb(255 255 255 / 0.7);
+  }
+  .retro-tab:hover { background: #fbf7ee; }
+  .retro-tab[aria-current="page"] {
+    background: var(--color-background); border-bottom-color: var(--color-background); z-index: 1;
+    font-weight: 650; padding-top: 0.25rem; min-height: 3rem;
+    box-shadow: inset 2px 2px 0 #fff, 3px 0 0 var(--color-line-strong);
+  }
+  .retro-tab:focus-visible { outline: 2px dotted var(--color-ink); outline-offset: -6px; }
+
   /* The big hero actions (64px on desktop, 56px on phones). */
   .v3-action {
     display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem;
