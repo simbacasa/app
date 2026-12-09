@@ -762,6 +762,35 @@ body { padding-bottom: var(--v6-nav-h); }
   .v3-search .field { background: transparent; border-radius: 3px; }
   .v3-search .field:focus { background: #fff; }
 
+  /* Every dropdown, the same retro way as the application's questions step:
+     square, petrol edge, and a raised button on the right with a pixel
+     arrow. It's still a native <select>, so keyboards and screen readers
+     work as usual. Layers, top first: arrow, the button's dark bottom and
+     right edges, its light top edge, its left border, its fill. */
+  select.field, .v3-search select.field {
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    border-radius: 0;
+    border-color: var(--color-petrol);
+    padding-right: 3.5rem;
+    background-color: var(--color-surface);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23014E4C' d='M3 6h10v2h-2v2H9v2H7v-2H5V8H3z'/%3E%3C/svg%3E"),
+      linear-gradient(var(--color-line-strong), var(--color-line-strong)),
+      linear-gradient(var(--color-line-strong), var(--color-line-strong)),
+      linear-gradient(var(--color-surface), var(--color-surface)),
+      linear-gradient(var(--color-petrol), var(--color-petrol)),
+      linear-gradient(var(--color-petrol-tint), var(--color-petrol-tint));
+    background-repeat: no-repeat;
+    background-size: 20px 20px, 2.75rem 2px, 2px 100%, 2.75rem 1px, 1px 100%, 2.75rem 100%;
+    background-position:
+      right 0.75rem center, right bottom, right top, right top, right 2.75rem top, right top;
+  }
+  select.field:hover:not(:disabled), .v3-search select.field:hover:not(:disabled) { border-color: var(--color-petrol-deep); }
+  select.field:focus, .v3-search select.field:focus { background-color: #fff; border-color: var(--color-petrol); }
+  select.field:disabled { cursor: not-allowed; opacity: 0.55; }
+
   /* ── V6 type ──────────────────────────────────────────────────────── */
   .v6-display {
     font-family: var(--font-display); font-optical-sizing: auto; font-weight: 400;
