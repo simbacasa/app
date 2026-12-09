@@ -72,8 +72,8 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
 
         <div className="flex items-center gap-1">
           {!viewer.signedIn && (
-            <Link href="/join" onNavigate={closeMenu} aria-current={current("/join")}
-                  className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Log in / Join</Link>
+            <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
+                  className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
           )}
 
           {/* Phones and tablets: a native <details> menu, works before JS. */}

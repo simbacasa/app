@@ -30,7 +30,7 @@ export async function SiteHeader() {
   return (
     <>
       <HeaderBar viewer={viewer} />
-      {user && <BottomNav />}
+      <BottomNav signedIn={!!user} />
     </>
   );
 }

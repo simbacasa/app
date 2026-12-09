@@ -4,9 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavTabOverride } from "./nav-tab";
+import { gateHref, isGateKey } from "@/lib/member-gate";
 
 /**
- * Signed-in phones: Explore, Post, My Posts, Profile (spec D12), always within
+ * Everyone gets Explore, Post, My Posts, Profile; visitors tapping the last
+ * three land on /members-only first. Was: signed-in phones only (spec D12), always within
  * thumb reach. The logo in the masthead goes home.
  * Maps to existing routes. On desktop the same bar floats as a centred dock.
  */
@@ -21,7 +23,7 @@ const NAV_ITEMS: { href: string; label: string; icon: string; match: (p: string)
     icon: "profile" },
 ];
 
-export function BottomNav() {
+export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
   const path = usePathname() ?? "/";
   // A page can claim its tab (own listing or search: My Posts; someone else's search: Explore).
   const override = useNavTabOverride();
@@ -33,7 +35,7 @@ export function BottomNav() {
           const on = override ? it.icon === override : it.match(path);
           return (
             <li key={it.href}>
-              <Link href={it.href} aria-current={on ? "page" : undefined}
+              <Link href={!signedIn && isGateKey(it.icon) ? gateHref(it.icon) : it.href} aria-current={on ? "page" : undefined}
                     className={`flex h-full min-h-12 flex-col items-center justify-center gap-0.5 text-[0.6875rem] ${
                       on ? "font-semibold text-petrol" : "text-ink-muted"}`}>
                 <Image src={`/icons/navigation/${it.icon}.png`} alt=""
