@@ -7,6 +7,7 @@ import { PersonRow } from "@/components/v6/person-row";
 import { FitMeter } from "@/components/listing-card";
 import { LocationFilter } from "@/components/explore/location-filter";
 import { Moment } from "@/components/v6/moment";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { DetailedSearch } from "@/components/explore/detailed-search";
 import { HomesResults } from "@/components/explore/homes-results";
 import { PeopleResults } from "@/components/explore/people-results";
@@ -17,6 +18,7 @@ import { getListingsByHost } from "@/lib/listings";
 import { bestHomeFit, bestPersonFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { prefillGateHref } from "@/lib/member-gate";
+import { postFormHref, searchPostHref } from "@/lib/post-prefill";
 
 export const metadata = { title: "Explore · SimbaCasa" };
 export const dynamic = "force-dynamic";
@@ -84,6 +86,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     ? (raw.checkIn || raw.sort !== "newest" ? await HomesResults({ raw }) : null)
     : await PeopleResults({ raw });
 
+  // The place picked, to start a post there.
+  const placePrefill: Record<string, string> = picked.city && picked.country
+    ? { place: picked.city, city: picked.city, country: picked.country } : {};
+
   const sortSwitch = (fit: boolean) => (
     <div role="group" aria-label="Order" className="retro-switch">
       {([["newest", "Newest"], ["fit", tab === "homes" ? "Best fit with your search" : "Best fit with your home"]] as const).map(([v, label]) => (
@@ -146,15 +152,27 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
+      {/* Best fit, but nothing of yours to compare with: say so, and offer the post. */}
       {byFit && !hasOwn && (
-        <p className="mt-4 border-l-2 border-gold pl-3 text-sm text-ink">
-          {tab === "homes" ? "Post a search to see which homes fit you best." : "Post your home to see who fits it best."}{" "}
-          <Link className="v6-link" href={tab === "homes"
-            ? (viewer ? "/requests/new" : prefillGateHref("search", {}))
-            : (viewer ? "/new" : prefillGateHref("share", {}))}>
-            {tab === "homes" ? "Post a search" : "Post your home"}
-          </Link>
-        </p>
+        <div role="status" className="mt-5 max-w-2xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+          <WindowTitleBar label={tab === "homes" ? "No search post yet" : "No home up yet"} />
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+            <p className="max-w-md text-[0.9375rem] text-ink">
+              {tab === "homes"
+                ? "Best fit needs a search from you. Post your search and we'll rank homes by how well they fit."
+                : "Best fit needs your home. Post it and we'll rank people by how well they fit."}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link className="btn btn-primary" href={tab === "homes"
+                ? (viewer ? searchPostHref(placePrefill) : prefillGateHref("search", placePrefill))
+                : (viewer ? postFormHref(placePrefill) : prefillGateHref("share", placePrefill))}>
+                {tab === "homes" ? "Post a search" : "Post your home"}
+              </Link>
+              <DetailedSearch tab={tab} quiet label={tab === "homes" ? "Or add dates and budget" : "Or add your dates and price"} />
+            </div>
+          </div>
+          <p className="border-t border-line px-5 py-2 text-sm text-ink-muted">Meanwhile, here&apos;s everything, newest first.</p>
+        </div>
       )}
 
       {cards.length > 0 ? (
