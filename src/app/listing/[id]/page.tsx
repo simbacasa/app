@@ -20,6 +20,10 @@ import { Avatar } from "@/components/avatar";
 import { PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
 import { WhosLooking } from "@/components/whos-looking";
+import { DetailFitNote } from "@/components/detail-fit-note";
+import { homeFit, wantsFromRequest, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
+import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
+import { formatRange } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +48,21 @@ export default async function ListingPage({ params, searchParams }: {
   const member = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
   const photos = listing.photoKeys;
   const pin = { lat: approximate(listing.lat), lng: approximate(listing.lng) };
+
+  // How well it fits the search you came from, or else your own search post here.
+  let fit: { fit: DetailFit; against: string } | null = null;
+  if (!isOwner) {
+    const fromUrl = wantsFromSearchUrl(searchUrl);
+    const own = !fromUrl && viewer
+      ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest)
+          .map((r) => wantsFromRequest(r, listing)).find((w) => w !== null) ?? null
+      : null;
+    const wants = fromUrl ?? own;
+    const f = wants ? homeFit(listing, wants) : null;
+    if (f && wants) {
+      fit = { fit: f, against: `${fromUrl ? "With your search" : "With your search post"}: ${formatRange(wants.checkIn, wants.checkOut)}, ${wants.guests} ${wants.guests === 1 ? "person" : "people"}` };
+    }
+  }
 
   const rates = quotedRates(listing);
   const stayRule = stayLengthLabel(listing.minNights, listing.maxNights);
@@ -126,6 +145,7 @@ export default async function ListingPage({ params, searchParams }: {
           <p className="mt-1.5 text-sm text-ink-muted">
             {areaOf(listing.address, listing.city)}
           </p>
+          {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
           <div className="mt-4 lg:hidden">{price}</div>
 
           {/* The person behind the home: the same member line as everywhere. */}

@@ -13,6 +13,11 @@ import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { RequestActions } from "@/components/request-actions";
 import { RequestStatusBadge } from "@/components/request-status-badge";
 import { PostKind } from "@/components/post-kind";
+import { DetailFitNote } from "@/components/detail-fit-note";
+import { personDetailFit, type DetailFit } from "@/lib/detail-fit";
+import { criteriaForListing } from "@/lib/people-search";
+import { getListingsByHost } from "@/lib/listings";
+import { peopleCriteria } from "@/app/search/people/people-view";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your request · SimbaCasa" };
@@ -27,7 +32,9 @@ export default async function RequestPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const id = Number((await params).id);
-  const justPosted = (await searchParams).posted === "1";
+  const sp = await searchParams;
+  const justPosted = sp.posted === "1";
+  const fromPeople = typeof sp.fromPeople === "string" && sp.fromPeople.startsWith("/search/people?") ? sp.fromPeople : null;
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
   const existing = viewer ? await getRequest(id) : null;
@@ -36,6 +43,22 @@ export default async function RequestPage({ params, searchParams }: {
   const showMemberDetails = true;
   const request = isOwner ? existing : await getActiveMemberSearch(id);
   if (!request) notFound();
+
+  // How well they fit the filters you came from, or else one of your homes that's up.
+  let fit: { fit: DetailFit; against: string } | null = null;
+  if (!isOwner) {
+    if (fromPeople) {
+      const f = personDetailFit(request, peopleCriteria(Object.fromEntries(new URLSearchParams(fromPeople.slice("/search/people?".length)))));
+      if (f) fit = { fit: f, against: "With your filters" };
+    } else if (viewer) {
+      const homes = (await getListingsByHost(viewer.id).catch(() => []))
+        .filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0);
+      for (const home of homes) {
+        const f = personDetailFit(request, criteriaForListing(home));
+        if (f) { fit = { fit: f, against: `With your home: ${home.title}` }; break; }
+      }
+    }
+  }
 
   const status = effectiveStatus(request);
   const nights = request.checkOut - request.checkIn;
@@ -80,6 +103,7 @@ export default async function RequestPage({ params, searchParams }: {
                 <> · up to {formatRate(request.maxBudgetCents, request.budgetPeriod, request.currency)}</>
               )}
             </p>
+            {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
             {swap && (
               <p className="mt-2 text-sm font-medium text-petrol">
                 Swap possible · {formatRange(request.checkIn, request.checkOut)}

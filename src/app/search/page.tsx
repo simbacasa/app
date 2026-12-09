@@ -14,7 +14,8 @@ import { prefillGateHref } from "@/lib/member-gate";
 import { approximatePin } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
-import { budgetPerNight, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
+import { budgetPerNight, formatRate, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
+import { currencyFor } from "@/lib/currency";
 import { SearchSummary } from "@/components/search-summary";
 import { RetroError } from "@/components/v6/retro-error";
 import { SearchForm } from "@/components/search-form";
@@ -130,7 +131,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   if (mine) restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
   return (
-    <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
+    <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}
+           budget={q.maxPrice !== null ? formatRate(q.maxPrice * 100, budgetUnit, currencyFor(typeof raw.country === "string" ? raw.country : null)) : null}
+           roomType={q.roomType}>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
         <div className="min-w-0">
           {/* Phones: the map is a view you open from here, not a floating button. */}
@@ -159,8 +162,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             <>
               {bothWays.size > 0 && (
                 <section aria-labelledby="both-ways" className="mb-12">
-                  <SectionHead id="both-ways" kicker="Swap"
-                    title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
+                  <SectionHead id="both-ways" title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
                     note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
                   <div className="mt-2">
                     {twoWayExact.map((l) => (
@@ -176,8 +178,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               )}
 
               <section aria-labelledby="fits">
-                <SectionHead id="fits" kicker="Exact matches"
-                  title={exact.length === 0
+                <SectionHead id="fits" title={exact.length === 0
                     ? "Nothing fits those dates exactly."
                     : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
                   note={exact.length === 0
@@ -198,8 +199,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
               {restNear.length > 0 && (
                 <section aria-labelledby="close" className="mt-12">
-                  <SectionHead id="close" kicker="Near matches"
-                    title="Not quite, but close."
+                  <SectionHead id="close" title="Not quite, but close."
                     note="Each card explains why the home doesn't fit your dates as posted. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
@@ -226,29 +226,30 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 }
 
 function Shell({
-  children, checkIn, checkOut, guests, place, canFilterSwaps,
+  children, checkIn, checkOut, guests, place, canFilterSwaps, budget, roomType,
 }: {
   children: React.ReactNode; checkIn: number; checkOut: number; guests: number; place: string | null; canFilterSwaps: boolean;
+  budget: string | null; roomType: "whole_flat" | "shared" | null;
 }) {
   return (
     // Bottom padding on mobile so the floating Map pill never covers the last card.
     <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-10 lg:pb-6">
       <div className="mb-2"><BackLink href="/" /></div>
       <Suspense fallback={<div className="card h-16 lg:h-32 animate-pulse" />}>
-        <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps} />
+        <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps}
+                       budget={budget} type={roomType === "whole_flat" ? "Whole flat" : roomType === "shared" ? "Room in a shared flat" : null} />
       </Suspense>
       <div className="mt-4 sm:mt-6">{children}</div>
     </div>
   );
 }
 
-function SectionHead({ id, kicker, title, note }: {
-  id: string; kicker: string; title: string; note: string | null;
+function SectionHead({ id, title, note }: {
+  id: string; title: string; note: string | null;
 }) {
   return (
     <header>
-      <p className="v6-edition">{kicker}</p>
-      <h2 id={id} className="v6-h2 mt-2">{title}</h2>
+      <h2 id={id} className="v6-h2">{title}</h2>
       {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
     </header>
   );
@@ -299,8 +300,7 @@ function PostSearchStrip({ href, ownId }: { href: string; ownId: number | null }
 function EmptyState({ swapOnly, postSearch }: { swapOnly: boolean; postSearch: { href: string; ownId: number | null } }) {
   return (
     <div className="max-w-lg py-6">
-      <p className="v6-edition">No matches</p>
-      <p className="v6-h2 mt-2">{swapOnly ? "No swap offers fit this search." : "Nothing here just yet."}</p>
+      <p className="v6-h2">{swapOnly ? "No swap offers fit this search." : "Nothing here just yet."}</p>
       <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
         {swapOnly ? "Adjust your dates or turn off Swap possible to see more homes." :
           "Try widening the dates or raising the budget."}

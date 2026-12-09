@@ -6,20 +6,13 @@ import { SearchForm } from "./search-form";
 import { fromDayNumber } from "@/lib/dates";
 
 /**
- * Collapsed search bar for mobile.
- *
- * The full form fills an entire phone screen, so results only begin below the
- * fold. Collapsing it to a one-line summary puts listings first and keeps the
- * form one tap away — the same trade Airbnb makes.
- *
- * On desktop there is room for the whole form, so this collapses only below lg.
+ * The search, as one line above the results: where, when, who, budget and
+ * type, with Edit search opening the Find a home pop-up, filled in. The
+ * whole form stretched across a wide screen read as a wall of boxes, and on
+ * a phone it pushed the homes below the fold.
  */
 export function SearchSummary({
-  checkIn,
-  checkOut,
-  guests,
-  place,
-  canFilterSwaps,
+  checkIn, checkOut, guests, place, canFilterSwaps, budget = null, type = null,
 }: {
   checkIn: number;
   checkOut: number;
@@ -27,6 +20,10 @@ export function SearchSummary({
   /** The city searched, or null for everywhere. */
   place: string | null;
   canFilterSwaps: boolean;
+  /** "€1,100/month", or null for any budget. */
+  budget?: string | null;
+  /** "Whole flat", or null for any type. */
+  type?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const nights = checkOut - checkIn;
@@ -37,37 +34,30 @@ export function SearchSummary({
 
   return (
     <>
-      {/* Mobile: a summary pill that opens the form in a dialog. */}
-      <div className="lg:hidden">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="w-full border border-[#C9C4B8] rounded-[3px] px-4 py-3 flex items-center gap-3 text-left active:bg-white"
-        >
-          <SearchIcon />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium truncate">
-              {place ?? "Everywhere"} · {short(checkIn)} to {short(checkOut)}
-            </span>
-            <span className="block text-xs text-ink-faint">
-              {nights} {nights === 1 ? "night" : "nights"} ·{" "}
-              {guests} {guests === 1 ? "person" : "people"}
-            </span>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="flex w-full max-w-3xl items-center gap-3 border border-petrol bg-surface px-4 py-3 text-left shadow-[3px_3px_0_var(--color-line-strong)] hover:border-petrol-deep"
+      >
+        <SearchIcon />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.9375rem] font-medium">
+            {place ?? "Everywhere"} · {short(checkIn)} to {short(checkOut)}
           </span>
-          <span className="text-sm font-medium text-petrol underline underline-offset-4">Edit</span>
-        </button>
+          <span className="block truncate text-sm text-ink-muted">
+            {nights} {nights === 1 ? "night" : "nights"} · {guests} {guests === 1 ? "person" : "people"}
+            {" · "}{budget ? `up to ${budget}` : "any budget"}{" · "}{type ?? "any type"}
+          </span>
+        </span>
+        <span className="btn btn-secondary !min-h-10 shrink-0 text-sm">Edit search</span>
+      </button>
 
-        {open && (
-          <RetroDialog title="Change search" onClose={() => setOpen(false)} bodyClassName="">
-            <SearchForm canFilterSwaps={canFilterSwaps} onSearch={() => setOpen(false)} />
-          </RetroDialog>
-        )}
-      </div>
-
-      {/* Desktop: room for the full form. */}
-      <div className="hidden lg:block">
-        <SearchForm compact canFilterSwaps={canFilterSwaps} />
-      </div>
+      {open && (
+        <RetroDialog title="Find a home" onClose={() => setOpen(false)} sheet bodyClassName="px-0 pt-2 pb-2 text-left">
+          <SearchForm mode="homes" canFilterSwaps={canFilterSwaps} onSearch={() => setOpen(false)} />
+        </RetroDialog>
+      )}
     </>
   );
 }
@@ -79,5 +69,32 @@ function SearchIcon() {
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** The host's filters on Who's looking, as one line; Edit filters opens them in a pop-up. */
+export function PeopleSummary({ line1, line2 }: { line1: string; line2: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 border border-petrol bg-surface px-4 py-3 text-left shadow-[3px_3px_0_var(--color-line-strong)] hover:border-petrol-deep"
+      >
+        <SearchIcon />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.9375rem] font-medium">{line1}</span>
+          <span className="block truncate text-sm text-ink-muted">{line2}</span>
+        </span>
+        <span className="btn btn-secondary !min-h-10 shrink-0 text-sm">Edit filters</span>
+      </button>
+      {open && (
+        <RetroDialog title="Who's looking" onClose={() => setOpen(false)} sheet bodyClassName="px-0 pt-2 pb-2 text-left">
+          <SearchForm mode="people" onSearch={() => setOpen(false)} />
+        </RetroDialog>
+      )}
+    </>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BackLink } from "@/components/v6/back-link";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { SearchForm } from "@/components/search-form";
+import { PeopleSummary } from "@/components/search-summary";
 import { ProgressiveList } from "@/components/progressive-list";
 import { currencyFor } from "@/lib/currency";
 import { formatRange, toDayNumber } from "@/lib/dates";
@@ -80,10 +81,11 @@ export async function PeopleView({ raw }: { raw: Raw }) {
   const place = str(raw.city);
   const ranked = offer ? byFit([...exact, ...near]) : exact;
 
+  const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
   const card = ({ request: r, reasons, fit }: PeopleMatch<Flat>, meter: boolean) => (
     <div key={r.id} className="pt-4">
       {meter && <div className="mb-2"><FitMeter percent={fit} /></div>}
-      <HomeSearchCard href={`/requests/${r.id}`} member={r.member}
+      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={r.member}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
         roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
         note={r.note}
@@ -105,12 +107,24 @@ export async function PeopleView({ raw }: { raw: Raw }) {
         Members looking for a place, and when they need it. Filter by what you have free.
       </p>
 
-      {/* The host's filters, right here. */}
-      <div className="mt-5 -mx-4">
-        <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
-          <SearchForm />
-        </Suspense>
-      </div>
+      {/* The host's filters: the form until there are some, then one line to edit them. */}
+      {filtered ? (
+        <div className="mt-5">
+          <PeopleSummary
+            line1={`${place ?? "Anywhere"} · ${urlCriteria.checkIn != null && urlCriteria.checkOut != null ? formatRange(urlCriteria.checkIn, urlCriteria.checkOut) : "any dates"}`}
+            line2={[
+              `room for ${urlCriteria.guests ?? 1}`,
+              urlCriteria.priceCents != null && urlCriteria.currency ? `your price ${formatRate(urlCriteria.priceCents, urlCriteria.pricePeriod ?? "night", urlCriteria.currency)}` : "any price",
+              urlCriteria.roomType === "whole_flat" ? "whole flat" : urlCriteria.roomType === "shared" ? "room in a shared flat" : "any type",
+            ].join(" · ")} />
+        </div>
+      ) : (
+        <div className="mt-5 -mx-4">
+          <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
+            <SearchForm />
+          </Suspense>
+        </div>
+      )}
 
       <section aria-labelledby="people-fit" className="mt-8">
         {offer ? (
