@@ -356,7 +356,7 @@
   .field:hover:not(:disabled) { border-color: var(--color-ink-muted); }
   .field:focus { border-color: var(--color-petrol); box-shadow: 0 0 0 3px var(--color-petrol-tint); outline: none; }
   .field::placeholder { color: var(--color-ink-muted); opacity: 0.8; }
-  .field:disabled { background: var(--color-background); }
+  .field:disabled { background-color: var(--color-background); }
 
   /* iPhone draws date fields its own way: centred, with a fixed width. */
   input[type="date"].field {
@@ -671,8 +671,8 @@
     font-size: 0.75rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--color-ink-muted); margin-bottom: 0.4375rem;
   }
-  .v3-search .field { min-height: 3rem; border-radius: 6px; background: var(--color-background); font-size: 1rem; }
-  .v3-search .field:focus { background: #fff; }
+  .v3-search .field { min-height: 3rem; border-radius: 6px; background-color: var(--color-background); font-size: 1rem; }
+  .v3-search .field:focus { background-color: #fff; }
   .v3-board-card {
     background: color-mix(in srgb, var(--color-gold-tint) 35%, #fffdf8);
     border: 1px solid var(--color-line);
@@ -745,7 +745,7 @@ body { padding-bottom: var(--v6-nav-h); }
     background: transparent; border-color: #C9C4B8; border-radius: 3px; min-height: 3rem;
   }
   .field:hover:not(:disabled) { border-color: var(--color-ink-muted); }
-  .field:focus { background: #fff; }
+  .field:focus { background-color: #fff; }
   .label { font-weight: 500; font-size: 0.8125rem; }
   .card { border-radius: 4px; }
   :focus-visible { outline-width: 3px; outline-offset: 3px; }
@@ -761,8 +761,8 @@ body { padding-bottom: var(--v6-nav-h); }
   .v3-search .label {
     font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--color-ink);
   }
-  .v3-search .field { background: transparent; border-radius: 3px; }
-  .v3-search .field:focus { background: #fff; }
+  .v3-search .field { background-color: transparent; border-radius: 3px; }
+  .v3-search .field:focus { background-color: #fff; }
 
   /* Every dropdown, the same retro way as the application's questions step:
      square, petrol edge, and a raised button on the right with a pixel

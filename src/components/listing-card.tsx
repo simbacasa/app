@@ -108,7 +108,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
  * How well a near miss fits: a row of pixel blocks filling up like a loading
  * bar, with the percent in VT323. Petrol on petrol tint, no box.
  */
-function FitMeter({ percent }: { percent: number }) {
+export function FitMeter({ percent }: { percent: number }) {
   const filled = fitSegments(percent);
   return (
     <p className="flex items-center gap-2.5" role="meter" aria-valuemin={0} aria-valuemax={100}

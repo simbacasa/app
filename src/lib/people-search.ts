@@ -32,7 +32,12 @@ export interface PeopleCriteria {
   roomType?: "whole_flat" | "shared" | null;
 }
 
-export interface PeopleMatch<R> { request: R; reasons: string[] }
+export interface PeopleMatch<R> {
+  request: R;
+  reasons: string[];
+  /** How well the person fits, 0–100; 100 only when nothing is off. */
+  fit: number;
+}
 
 export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCriteria): {
   exact: PeopleMatch<R>[]; near: PeopleMatch<R>[];
@@ -46,15 +51,19 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
     if (c.roomType && r.roomType !== "either" && r.roomType !== c.roomType) continue;
 
     const reasons: string[] = [];
+    let dateShare = 1;
+    let otherFails = 0;
     if (hasDates) {
       const overlap = Math.min(r.checkOut, c.checkOut!) - Math.max(r.checkIn, c.checkIn!);
       if (overlap < 1) continue;
       if (r.checkIn < c.checkIn! || r.checkOut > c.checkOut!) {
         reasons.push(`Needs ${formatRange(r.checkIn, r.checkOut)}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"} with yours`);
+        dateShare = overlap / Math.max(1, r.checkOut - r.checkIn);
       }
     }
     if (c.guests && r.guests > c.guests) {
       reasons.push(`${r.guests} people, you have room for ${c.guests}`);
+      otherFails++;
     }
     if (c.priceCents != null && c.pricePeriod && r.maxBudgetCents !== null && r.budgetPeriod
         && (!c.currency || c.currency === r.currency)) {
@@ -63,9 +72,11 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       const price = budgetPerNight(c.priceCents, c.pricePeriod, r);
       if (budget < price) {
         reasons.push(`Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency)}, under your price`);
+        otherFails++;
       }
     }
-    (reasons.length === 0 ? exact : near).push({ request: r, reasons });
+    const fit = personFit(dateShare, otherFails);
+    (reasons.length === 0 ? exact : near).push({ request: r, reasons, fit });
   }
   return { exact, near };
 }
@@ -108,4 +119,22 @@ export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityL
       || (s.near !== null && distanceM(s.near, { lat: r.cityLat, lng: r.cityLng }) <= SEARCH_RADIUS_M);
     return sameCity && r.checkIn < s.checkOut && s.checkIn < r.checkOut;
   }) ?? null;
+}
+
+/**
+ * A person's fit, as on the homes side (fit-meter.ts): with only some of
+ * their nights inside yours, the share of their nights you can host, cut by
+ * a half for each other thing off (people, budget); otherwise the share of
+ * the three that fit. Only a person with nothing off reads 100%.
+ */
+export function personFit(dateShare: number, otherFails: number): number {
+  if (dateShare >= 1 && otherFails === 0) return 100;
+  const share = dateShare < 1 ? dateShare * ((2 - otherFails) / 2) : (3 - otherFails) / 3;
+  return Math.max(0, Math.min(99, Math.round(share * 100)));
+}
+
+/** Best fit first; equal fits keep their order (newest first). */
+export function byFit<M extends { fit: number }>(matches: M[]): M[] {
+  return matches.map((m, i) => [m, i] as const)
+    .sort((a, b) => b[0].fit - a[0].fit || a[1] - b[1]).map(([m]) => m);
 }

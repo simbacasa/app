@@ -1,4 +1,5 @@
 import { redirectOldPeopleTab } from "@/components/explore-navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { BackLink } from "@/components/v6/back-link";
@@ -6,6 +7,8 @@ import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
 import { ownCoveringSearch } from "@/lib/people-search";
+import { ownSearchQuery } from "@/lib/own-search";
+import { fitPercent } from "@/lib/fit-meter";
 import { searchPostHref } from "@/lib/post-prefill";
 import { prefillGateHref } from "@/lib/member-gate";
 import { approximatePin } from "@/lib/visibility";
@@ -34,6 +37,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const swapOnly = full && raw.swap === "1";
 
   redirectOldPeopleTab(raw);
+  // A member with a search post up: homes ranked by fit with it, unless they
+  // asked for the plain form ("Search something else").
+  const ownSearches = viewer
+    ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter((r) => isActiveRequest(r))
+    : [];
+  if (!raw.checkIn && !raw.checkOut && raw.sort !== "newest" && ownSearches.length > 0) {
+    redirect(`/search?${ownSearchQuery(ownSearches[0])}`);
+  }
+  const mine = ownSearches.find((r) => String(r.id) === raw.mine) ?? null;
   // Explore with no dates yet: the form, on its own page.
   if (!raw.checkIn && !raw.checkOut) return <Explore canFilterSwaps={full} />;
   const parsed = searchSchema.safeParse({
@@ -79,7 +91,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   // the member already has a search post up for this city and these dates.
   const lat = Number(raw.lat), lng = Number(raw.lng);
   const own = viewer
-    ? ownCoveringSearch((await getRequestsBySeeker(viewer.id).catch(() => [])).filter((r) => isActiveRequest(r)), {
+    ? ownCoveringSearch(ownSearches, {
         city: typeof raw.city === "string" ? raw.city : null,
         near: raw.lat && raw.lng && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null,
         checkIn: stay.checkIn, checkOut: stay.checkOut,
@@ -114,6 +126,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
   const restExact = exact.filter((l) => !bothWays.has(l.id));
   const restNear = nearMisses.filter((l) => !bothWays.has(l.id));
+  // Ranked by fit with the member's own search: best fit first.
+  if (mine) restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
   return (
     <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
@@ -121,6 +135,24 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         <div className="min-w-0">
           {/* Phones: the map is a view you open from here, not a floating button. */}
           <MobileMapToggle exact={exact} nearMisses={nearMisses} />
+          {mine && (
+            <div className="mb-6 border-y border-dashed border-line-strong py-3 text-sm">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="text-ink">Sorted by fit with your search: <strong className="font-medium">{mine.city}, {formatRange(mine.checkIn, mine.checkOut)}</strong></span>
+                <Link href="/search?sort=newest" className="v6-link ml-auto">Search something else</Link>
+              </div>
+              {ownSearches.length > 1 && (
+                <details className="mt-1">
+                  <summary className="v6-link inline-flex min-h-9 cursor-pointer items-center">Another of your searches</summary>
+                  <ul className="mt-1 space-y-1">
+                    {ownSearches.filter((r) => r.id !== mine.id).map((r) => (
+                      <li key={r.id}><Link href={`/search?${ownSearchQuery(r)}`} className="v6-link">{r.city}, {formatRange(r.checkIn, r.checkOut)}</Link></li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
           {nothing ? (
             <EmptyState swapOnly={swapOnly} postSearch={postSearch} />
           ) : (
