@@ -130,8 +130,8 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
   const restExact = exact.filter((l) => !bothWays.has(l.id));
   const restNear = nearMisses.filter((l) => !bothWays.has(l.id));
-  // Ranked by fit with the member's own search: best fit first.
-  if (mine) restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
+  // One list by fit: the exact matches (100%), then the close ones, best first.
+  restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
   return (
     <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}
@@ -201,9 +201,11 @@ export async function HomesResults({ raw }: { raw: Raw }) {
               </section>
 
               {restNear.length > 0 && (
-                <section aria-labelledby="close" className="mt-12">
-                  <SectionHead id="close" title="Not quite, but close."
-                    note="Each card explains why the home doesn't fit your dates as posted. Hosts here are sometimes flexible, so it can be worth asking. Nothing here is promised." />
+                <section aria-labelledby="close" className="mt-8 border-t border-dashed border-line-strong pt-5">
+                  <h2 id="close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
+                  <p className="mt-1 max-w-prose text-sm text-ink-muted">
+                    Best fit first. Each one says what doesn&apos;t fit; hosts are sometimes flexible, so it can be worth asking.
+                  </p>
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
                       {restNear.map((l) => (

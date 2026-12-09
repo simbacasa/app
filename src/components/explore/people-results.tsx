@@ -155,10 +155,10 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
       </section>
 
       {!offer && near.length > 0 && (
-        <section aria-labelledby="people-close" className="mt-12">
-          <h2 id="people-close" className="v6-h2">Not quite, but close.</h2>
-          <p className="mt-1.5 max-w-prose text-sm text-ink-muted">
-            Each one says what doesn&apos;t fit. Plans are sometimes flexible, so it can be worth asking.
+        <section aria-labelledby="people-close" className="mt-8 border-t border-dashed border-line-strong pt-5">
+          <h2 id="people-close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
+          <p className="mt-1 max-w-prose text-sm text-ink-muted">
+            Best fit first. Each one says what doesn&apos;t fit; plans are sometimes flexible, so it can be worth asking.
           </p>
           <div className="mt-4 space-y-5">
             <ProgressiveList initial={5} step={5} noun="near matches">{byFit(near).map((m) => card(m, true))}</ProgressiveList>
