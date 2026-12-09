@@ -79,7 +79,7 @@ export function JoinPage({ viewer, code, inviter, next, step, failed }: {
               : "We’ll check your Telegram group membership before you continue."}
           </p>
           <OnboardingAction step="check-group" code={code} />
-          <Link href="/search" className="v6-link mt-3 inline-flex min-h-11 items-center">Browse homes</Link>
+          <Link href="/explore" className="v6-link mt-3 inline-flex min-h-11 items-center">Browse homes</Link>
         </>
       ) : (
         <>

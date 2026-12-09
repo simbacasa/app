@@ -95,7 +95,7 @@ export function MobileMapToggle({
           next.set("bbox", `${b.south},${b.west},${b.north},${b.east}`);
           // Replace the map's own history entry so Back returns to the results.
           setOpen(false);
-          router.replace(`/search?${next}`);
+          router.replace(`/explore?${next}`);
         }}
       />
 

@@ -123,7 +123,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
       setSaving(false);
       return;
     }
-    router.push(e ? `/requests/${body.id}` : `/requests/${body.id}?posted=1`);
+    router.push(e ? `/requests/${body.id}` : `/explore?mine=${body.id}&posted=${body.id}`);
   }
 
   const roomLabel = { either: "A room or a whole flat", whole_flat: "Only a whole flat", shared: "Only a room in a shared flat" }[roomType];

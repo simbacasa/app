@@ -17,7 +17,7 @@ import { DetailFitNote } from "@/components/detail-fit-note";
 import { bestPersonFit, personDetailFit, type DetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { getListingsByHost } from "@/lib/listings";
-import { peopleCriteria } from "@/app/search/people/people-view";
+import { peopleCriteria } from "@/components/explore/people-results";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your request · SimbaCasa" };
@@ -77,7 +77,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className="mx-auto max-w-3xl px-5 py-8">
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink href={isOwner ? "/my-listings" : "/search/people"}>
+        <BackLink href={isOwner ? "/my-listings" : "/explore?tab=people"}>
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>

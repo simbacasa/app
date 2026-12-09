@@ -6,7 +6,10 @@ import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { FitMeter } from "@/components/listing-card";
 import { LocationFilter } from "@/components/explore/location-filter";
+import { Moment } from "@/components/v6/moment";
 import { DetailedSearch } from "@/components/explore/detailed-search";
+import { HomesResults } from "@/components/explore/homes-results";
+import { PeopleResults } from "@/components/explore/people-results";
 import { exploreHomes, type ExploreHome } from "@/lib/explore";
 import { inPicked, locationOptions, readPicked } from "@/lib/explore-locations";
 import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/requests";
@@ -76,6 +79,22 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     return q ? `/explore?${q}` : "/explore";
   };
 
+  // With a search (or your own post to compare with): the ranked results.
+  const results = tab === "homes"
+    ? (raw.checkIn || raw.sort !== "newest" ? await HomesResults({ raw }) : null)
+    : await PeopleResults({ raw });
+
+  const sortSwitch = (fit: boolean) => (
+    <div role="group" aria-label="Order" className="retro-switch">
+      {([["newest", "Newest"], ["fit", tab === "homes" ? "Best fit with your search" : "Best fit with your home"]] as const).map(([v, label]) => (
+        <Link key={v} href={v === "newest" ? href({ sort: "newest" }) : href({ sort: "fit" })} scroll={false}
+              aria-current={(v === "fit") === fit ? "true" : undefined} className="retro-key">
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-6xl px-5 pt-4 pb-10 lg:px-6 lg:pt-10">
       <div className="mb-2"><BackLink href="/" /></div>
@@ -83,6 +102,18 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
         What members have posted lately.
       </p>
+
+      {/* Just posted: say so, then the ranked list does the rest. */}
+      {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
+        <Moment title={tab === "people" ? "Your home is up." : "Your search is up."} className="mt-5 max-w-xl">
+          {tab === "people"
+            ? "Here's who's looking, best fit with your home first. Only members can get in touch."
+            : "Here are the homes, best fit with your search first. Hosts can find your search too."}{" "}
+          <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
+            {tab === "people" ? "See your post" : "See your search"}
+          </Link>
+        </Moment>
+      )}
 
       {/* Two retro tabs; the place stays when switching. */}
       <nav aria-label="What to explore" className="retro-tabs mt-6">
@@ -94,21 +125,22 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         ))}
       </nav>
 
+      {results ? (
+        <>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            {sortSwitch(true)}
+            {tab === "people" && <Link href="/new" className="v6-link inline-flex min-h-11 items-center text-sm">Post your home ›</Link>}
+          </div>
+          {results}
+        </>
+      ) : (
+      <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <Suspense fallback={<div className="h-11" />}>
           <LocationFilter picked={picked} {...options} />
         </Suspense>
-        <div className="flex flex-wrap items-center gap-x-5">
-          {(
-            <div role="group" aria-label="Order" className="retro-switch">
-              {([["newest", "Newest"], ["fit", tab === "homes" ? "Best fit with your search" : "Best fit with your home"]] as const).map(([v, label]) => (
-                <Link key={v} href={href({ sort: v })} scroll={false}
-                      aria-current={(v === "fit") === byFit ? "true" : undefined} className="retro-key">
-                  {label}
-                </Link>
-              ))}
-            </div>
-          )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {sortSwitch(byFit)}
           {/* People: browsing is enough here; the host filters live on Who's looking. */}
           {tab === "homes" && <DetailedSearch tab="homes" />}
         </div>
@@ -160,6 +192,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             {tab === "homes" ? "Post a home search" : "Share your home"}
           </Link>
         </div>
+      )}
+      </>
       )}
     </div>
   );

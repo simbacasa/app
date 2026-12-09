@@ -114,7 +114,7 @@ function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<ty
       </div>
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 id="board" className="v6-h2">Recently shared.</h2>
-        <Link href="/search" className="v6-link inline-flex min-h-11 items-center text-sm">See all homes ›</Link>
+        <Link href="/explore" className="v6-link inline-flex min-h-11 items-center text-sm">See all homes ›</Link>
       </div>
 
       {homes.length > 0 ? (
@@ -137,7 +137,7 @@ function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<ty
         <>
           <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-[#E8E1D6] pt-8">
             <h2 id="board-people" className="v6-h2">Recently looking.</h2>
-            <Link href="/search/people" className="v6-link inline-flex min-h-11 items-center text-sm">See everyone looking ›</Link>
+            <Link href="/explore?tab=people" className="v6-link inline-flex min-h-11 items-center text-sm">See everyone looking ›</Link>
           </div>
           <div aria-labelledby="board-people" className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[people.length]}`}>
             {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} />)}

@@ -2,7 +2,8 @@
 
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { exploreHref } from "@/lib/explore-href";
 import { useState, useMemo } from "react";
 import { toDayNumber } from "@/lib/dates";
 import { hasAnmeldung } from "@/lib/areas";
@@ -18,7 +19,7 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
  */
 export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery }: {
   compact?: boolean; canFilterSwaps?: boolean; onSearch?: () => void;
-  /** Defaults to the page: People on /search/people, homes elsewhere. "share" is Share a home's quick start. */
+  /** Defaults to the page: People on Explore → People looking, homes elsewhere. "share" is Share a home's quick start. */
   mode?: "homes" | "people" | "share";
   /** Instead of opening the results, hand the checked query over (the pop-ups). */
   onQuery?: (q: URLSearchParams) => void;
@@ -26,8 +27,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const router = useRouter();
   const params = useSearchParams();
   // Find someone to host reads the same fields from a host's side.
-  const pathname = usePathname();
-  const kind = mode ?? (pathname === "/search/people" ? "people" : "homes");
+  const kind = mode ?? (params.get("tab") === "people" ? "people" : "homes");
   // Share a home asks the same things from a host's side.
   const people = kind !== "homes";
 
@@ -86,7 +86,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
     } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
     if (onQuery) onQuery(q);
-    else router.push(`${people ? "/search/people" : "/search"}?${q}`);
+    else router.push(exploreHref(people ? "people" : "homes", q));
     onSearch?.();
   }
 

@@ -167,7 +167,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
       setSaving(false);
       return;
     }
-    router.push(existing ? `/listing/${body.id}` : `/listing/${body.id}?posted=1`);
+    router.push(existing ? `/listing/${body.id}` : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
   }
 
   const rates = ([["night", priceNight], ["week", priceWeek], ["month", priceMonth]] as const)

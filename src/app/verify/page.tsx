@@ -41,7 +41,7 @@ export default async function VerifyPage({ searchParams }: {
             </p>
             <p className="mt-3 text-body text-ink-muted">In the meantime, have a look around.</p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link href="/search" className="btn btn-primary">Explore SimbaCasa</Link>
+              <Link href="/explore" className="btn btn-primary">Explore SimbaCasa</Link>
               <Link href="/privacy#id-photos" className="v6-link inline-flex min-h-11 items-center text-sm">
                 How we handle your ID photos
               </Link>
@@ -55,7 +55,7 @@ export default async function VerifyPage({ searchParams }: {
   const showUpload = !verified && idPhotoUploadsAvailable();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
-      {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/search"} /></div>}
+      {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/explore"} /></div>}
       <h1 className="v6-h1">Identification</h1>
       <p className="mt-3 max-w-prose text-body text-ink-muted">
         Your ID photo and selfie stay private. Only SimbaCasa admins can see them to check your identity.
@@ -87,7 +87,7 @@ export default async function VerifyPage({ searchParams }: {
                 Your submission expired. Upload a new ID photo and selfie to try again.
               </RetroError>
             )}
-            {showUpload ? <IdCheckForm backHref={rulesHref ?? "/search"} /> : (
+            {showUpload ? <IdCheckForm backHref={rulesHref ?? "/explore"} /> : (
               <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
             )}
           </>

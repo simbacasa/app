@@ -1,8 +1,5 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import { BackLink } from "@/components/v6/back-link";
 import { HomeSearchCard } from "@/components/home-search-card";
-import { SearchForm } from "@/components/search-form";
 import { PeopleSummary } from "@/components/search-summary";
 import { ProgressiveList } from "@/components/progressive-list";
 import { currencyFor } from "@/lib/currency";
@@ -63,7 +60,7 @@ async function ownOffers(userId: string) {
  * with it, with the meter; "Newest" or their own filters switch that off.
  * Everyone sees the whole search; getting in touch is for members.
  */
-export async function PeopleView({ raw }: { raw: Raw }) {
+export async function PeopleResults({ raw }: { raw: Raw }) {
   const viewer = await currentUser().catch(() => null);
   const urlCriteria = peopleCriteria(raw);
   const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null
@@ -80,6 +77,8 @@ export async function PeopleView({ raw }: { raw: Raw }) {
   const nights = dated ? c.checkOut! - c.checkIn! : 0;
   const place = str(raw.city);
   const ranked = offer ? byFit([...exact, ...near]) : exact;
+  // Nothing to filter or rank by: Explore shows its newest-first board.
+  if (!filtered && !offer) return null;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
   const card = ({ request: r, reasons, fit }: PeopleMatch<Flat>, meter: boolean) => (
@@ -97,15 +96,7 @@ export async function PeopleView({ raw }: { raw: Raw }) {
   );
 
   return (
-    <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 lg:pt-10">
-      <div className="mb-2"><BackLink href="/" /></div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <h1 className="v6-h1 mt-2">Who&apos;s looking.</h1>
-        <Link href="/new" className="v6-link inline-flex min-h-11 items-center text-sm">Post your home ›</Link>
-      </div>
-      <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
-        Members looking for a place, and when they need it. Filter by what you have free.
-      </p>
+    <div className="max-w-3xl pt-5 pb-10">
 
       {/* The host's filters: the form until there are some, then one line to edit them. */}
       {filtered ? (
@@ -119,10 +110,8 @@ export async function PeopleView({ raw }: { raw: Raw }) {
             ].join(" · ")} />
         </div>
       ) : (
-        <div className="mt-5 -mx-4">
-          <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
-            <SearchForm />
-          </Suspense>
+        <div className="mt-5">
+          <PeopleSummary line1="Any place · any dates" line2="Add the dates and price you have free" />
         </div>
       )}
 
@@ -131,24 +120,19 @@ export async function PeopleView({ raw }: { raw: Raw }) {
           <div className="mb-4 border-y border-dashed border-line-strong py-3 text-sm">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <span className="text-ink">Sorted by fit with your home: <strong className="font-medium">{offer.title}</strong></span>
-              <Link href="/search/people?sort=newest" className="v6-link ml-auto">Newest first</Link>
             </div>
             {offers.length > 1 && (
               <details className="mt-1">
                 <summary className="v6-link inline-flex min-h-9 cursor-pointer items-center">Another of your homes</summary>
                 <ul className="mt-1 space-y-1">
                   {offers.filter((l) => l.id !== offer.id).map((l) => (
-                    <li key={l.id}><Link href={`/search/people?offer=${l.id}`} className="v6-link">{l.title}</Link></li>
+                    <li key={l.id}><Link href={`/explore?tab=people&offer=${l.id}`} className="v6-link">{l.title}</Link></li>
                   ))}
                 </ul>
               </details>
             )}
           </div>
-        ) : viewer && !filtered && raw.sort === "newest" && (
-          <div className="mb-4 border-y border-dashed border-line-strong py-3 text-sm">
-            <Link href="/search/people" className="v6-link">Sort by fit with your home</Link>
-          </div>
-        )}
+        ) : null}
         <h2 id="people-fit" className="v6-h2">
           {offer
             ? ranked.length === 0 ? "Nobody's search fits your home yet." : `${ranked.length} ${ranked.length === 1 ? "person" : "people"} near your dates.`

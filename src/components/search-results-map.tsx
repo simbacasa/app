@@ -62,7 +62,7 @@ export function SearchResultsMap({
       onSearchArea={(b) => {
         const next = new URLSearchParams(params);
         next.set("bbox", `${b.south},${b.west},${b.north},${b.east}`);
-        router.push(`/search?${next}`);
+        router.push(`/explore?${next}`);
       }}
     />
   );

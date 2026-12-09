@@ -72,7 +72,7 @@ function DoorDialog({ door, onClose, signedIn }: {
       </Suspense>
       {door === "share" && (
         <p className="mx-4 mb-3 text-sm sm:mx-6">
-          <Link href="/search/people" className="v6-link">Just see who&apos;s looking</Link>
+          <Link href="/explore?tab=people" className="v6-link">Just see who&apos;s looking</Link>
         </p>
       )}
     </RetroDialog>

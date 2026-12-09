@@ -9,8 +9,8 @@ export function DetailedSearch({ tab }: { tab: "homes" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="v6-link inline-flex min-h-11 items-center text-sm">
-        Search with dates and budget ›
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="v3-retro-btn inline-flex min-h-10 items-center px-4 text-sm font-medium text-petrol">
+        + Add dates and budget
       </button>
       {open && (
         <RetroDialog title="Find a home" onClose={() => setOpen(false)}
