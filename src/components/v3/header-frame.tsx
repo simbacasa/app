@@ -8,10 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
 import { LionSeal } from "@/components/v6/lion-seal";
+import { DesktopNav } from "@/components/v6/bottom-nav";
 
 /**
  * V6 header: a light editorial masthead on every page. The circular lion and
- * the wordmark, quiet Inter links on desktop, a menu on phones. Signed-in
+ * the wordmark; on desktop the same pixel-icon items as the phone bar, a menu on phones. Signed-in
  * phones use the bottom bar for main destinations and the menu for secondary links.
  */
 export type HeaderViewer = {
@@ -48,25 +49,10 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     (path === href || (href !== "/" && path.startsWith(href + "/")) ||
       (href === "/search" && path === "/requests")) ? "page" : undefined;
 
-  const homeLinks: [string, string][] = [
-    ["/search", "Explore"],
-    ["/new", "Share a home"],
-  ];
-  const primary: [string, string][] = [
-    ...homeLinks,
-    ["/about", "About"],
-  ];
-  const memberLinks: [string, string][] = [];
-  if (viewer.isMember) memberLinks.push(["/invite", "Invite"]);
-  const account: [string, string][] = [["/my-listings", "My Posts"], ["/profile", "Profile"], ...memberLinks];
   const communityLinks: [string, string][] = [
     ["/about", "About SimbaCasa"],
     ["/#principles", viewer.signedIn ? "Principles" : "House Rules"],
   ];
-
-  const link =
-    "inline-flex min-h-11 items-center px-2.5 whitespace-nowrap text-ink/80 hover:text-petrol " +
-    "aria-[current=page]:text-petrol aria-[current=page]:underline aria-[current=page]:underline-offset-[6px]";
 
   const menuLink =
     "flex min-h-11 items-center border-l-2 border-transparent px-3 text-left font-medium " +
@@ -84,25 +70,11 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                    "h-auto w-[clamp(4rem,calc(100vw-16rem),11.375rem)] sm:h-[30px] sm:w-auto"} />
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center text-[0.9375rem] lg:flex">
-          {primary.map(([href, label]) => (
-            <Link key={label} href={href} className={link} aria-current={current(href)}>{label}</Link>
-          ))}
-        </nav>
-
         <div className="flex items-center gap-1">
-          {viewer.signedIn ? (
-            <>
-              <nav aria-label="Account" className="hidden items-center text-[0.9375rem] lg:flex">
-                {account.map(([href, label]) => (
-                  <Link key={label} href={href} className={link} aria-current={current(href)}>{label}</Link>
-                ))}
-              </nav>
-              <Link href="/post" className="btn btn-primary ml-2 hidden lg:inline-flex">Post</Link>
-            </>
-          ) : (
+          <DesktopNav signedIn={viewer.signedIn} />
+          {!viewer.signedIn && (
             <Link href="/join" onNavigate={closeMenu} aria-current={current("/join")}
-                  className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4">Log in / Join</Link>
+                  className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Log in / Join</Link>
           )}
 
           {/* Phones and tablets: a native <details> menu, works before JS. */}
