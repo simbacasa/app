@@ -7,7 +7,7 @@ import { currentUser, isMember } from "@/lib/session";
 import { approximatePin, basicsOnly } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
-import { budgetPerNight, isPricePeriod } from "@/lib/pricing";
+import { budgetPerNight, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
 import { SearchSummary } from "@/components/search-summary";
 import { RetroError } from "@/components/v6/retro-error";
 import { SearchForm } from "@/components/search-form";
@@ -52,12 +52,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   }
 
   const q = parsed.data;
+  const stay = { checkIn: toDayNumber(q.checkIn), checkOut: toDayNumber(q.checkOut) };
+  const budgetUnit = q.budgetUnit ?? "night";
   const results = await runSearch({
     checkIn: toDayNumber(q.checkIn),
     checkOut: toDayNumber(q.checkOut),
     guests: q.guests,
-    maxPricePerNightCents: q.maxPrice === null ? null : budgetPerNight(q.maxPrice * 100, q.budgetUnit ?? "night"),
-    budgetPeriod: q.budgetUnit ?? "night",
+    maxPricePerNightCents: q.maxPrice === null ? null : budgetPerNight(q.maxPrice * 100, budgetUnit, stay),
+    budgetPeriod: budgetUnit,
+    budgetPeriodNights: nightsPerPeriod(budgetUnit, stay),
     roomType: q.roomType,
     flintaOnly: q.flintaOnly,
     anmeldung: q.anmeldung,

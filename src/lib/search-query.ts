@@ -22,6 +22,7 @@ export interface SearchParams {
   maxPricePerNightCents: number | null;
   /** The unit the budget was given in (only for wording near misses). */
   budgetPeriod?: import("./pricing").PricePeriod;
+  budgetPeriodNights?: number;
   roomType: "whole_flat" | "shared" | null;
   flintaOnly: boolean;
   /** Hard requirements, like FLINTA: never relaxed. */
@@ -123,7 +124,11 @@ function commonFilters(
 export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[] } {
   const nights = p.checkOut - p.checkIn;
   const q = new QueryBuilder();
-  const clauses = commonFilters(q, p, p.maxPricePerNightCents, p.guests);
+  // The stored rate counts a month as 30 nights, but a real 31-night month
+  // costs less a night: look a little wider here, and let runSearch check
+  // each place's actual price for the dates.
+  const budgetCut = p.maxPricePerNightCents === null ? null : Math.ceil(p.maxPricePerNightCents * 31 / 30);
+  const clauses = commonFilters(q, p, budgetCut, p.guests);
 
   const nightsA = q.bind(nights);
   const nightsB = q.bind(nights);

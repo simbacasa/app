@@ -52,7 +52,7 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
             <span className="text-ink-muted font-normal"> · your {nights} {nights === 1 ? "night" : "nights"}</span>
           </p>
 
-          <StayPrice listing={listing} nights={nights} />
+          <StayPrice listing={listing} stay={{ checkIn, checkOut }} />
 
           <Facts listing={listing} swap={swap} />
 
@@ -93,7 +93,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
 
           <HostFree listing={listing} />
 
-          <StayPrice listing={listing} nights={nights} conditional />
+          <StayPrice listing={listing} stay={{ checkIn, checkOut }} conditional />
 
           <Facts listing={listing} swap={swap} />
 
@@ -158,9 +158,10 @@ function Area({ area }: { area: string }) {
  * the same whole-period rule as the host's rates (pricing.ts), and says
  * "about" because the host and guest agree the final sum themselves.
  */
-function StayPrice({ listing, nights, conditional = false }:
-  { listing: ResultListing; nights: number; conditional?: boolean }) {
-  const quote = quoteForStay(listing, nights);
+function StayPrice({ listing, stay, conditional = false }:
+  { listing: ResultListing; stay: { checkIn: number; checkOut: number }; conditional?: boolean }) {
+  const nights = stay.checkOut - stay.checkIn;
+  const quote = quoteForStay(listing, stay);
   return (
     <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       {quote ? (

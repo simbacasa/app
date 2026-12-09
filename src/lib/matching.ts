@@ -84,6 +84,8 @@ export interface SearchCriteria {
   maxPricePerNightCents: number | null;
   /** The unit the seeker gave their budget in, so "over budget" speaks it too. */
   budgetPeriod?: PricePeriod;
+  /** Nights one budget period stands for in this stay (a month: 28 to 31). */
+  budgetPeriodNights?: number;
 }
 
 export type Shortfall =
@@ -93,7 +95,7 @@ export type Shortfall =
   | { kind: "endsEarly"; availableUntil: number; daysShort: number }
   | { kind: "hostMinStay"; hostMinNights: number; wantedNights: number }
   | { kind: "hostMaxStay"; hostMaxNights: number; wantedNights: number }
-  | { kind: "overBudget"; overByCents: number; period?: PricePeriod }
+  | { kind: "overBudget"; overByCents: number; period?: PricePeriod; periodNights?: number }
   | { kind: "tooSmall"; sleeps: number; needed: number };
 
 /**
@@ -222,6 +224,7 @@ export function scoreNearMiss(host: HostTerms, criteria: SearchCriteria): NearMi
       kind: "overBudget",
       overByCents: host.pricePerNightCents - criteria.maxPricePerNightCents,
       ...(criteria.budgetPeriod ? { period: criteria.budgetPeriod } : {}),
+      ...(criteria.budgetPeriodNights ? { periodNights: criteria.budgetPeriodNights } : {}),
     });
   }
   if (host.maxGuests < guests) {
@@ -314,7 +317,7 @@ export function explainShortfall(s: Shortfall, currency = "EUR"): string {
     {
       // overByCents is per night; say it in the unit the budget was given in.
       const period = s.period ?? "night";
-      return `${formatMoney(s.overByCents * NIGHTS_IN[period], currency)}/${period} over your budget`;
+      return `${formatMoney(Math.round(s.overByCents * (s.periodNights ?? NIGHTS_IN[period])), currency)}/${period} over your budget`;
     }
     case "tooSmall":
       return `Sleeps ${s.sleeps}, you need ${s.needed}`;

@@ -3,7 +3,8 @@
  * near-miss wording in the budget's own unit (matching.ts).
  */
 import { describe, it, expect } from "vitest";
-import { budgetPerNight, isPricePeriod, stayPricePerNight, suggestBudgetPeriod } from "@/lib/pricing";
+import { addMonths, budgetPerNight, isPricePeriod, nightsPerPeriod, quoteForStay, splitStay, stayPricePerNight, suggestBudgetPeriod } from "@/lib/pricing";
+import { toDayNumber } from "@/lib/dates";
 import { explainShortfall, scoreNearMiss } from "@/lib/matching";
 
 const prices = (night: number | null, week: number | null, month: number | null) =>
@@ -63,5 +64,64 @@ describe("over budget, said in the budget's unit", () => {
       { stay, guests: 1, maxPricePerNightCents: 3000 })!;
     const s = near.shortfalls.find((x) => x.kind === "overBudget")!;
     expect(explainShortfall(s)).toBe("€2/night over your budget");
+  });
+});
+
+describe("a month is a calendar month (28 to 31 nights)", () => {
+  const span = (a: string, b: string) => ({ checkIn: toDayNumber(a), checkOut: toDayNumber(b) });
+  const monthly = prices(null, null, 100000);
+
+  it("counts February as one month of 28 nights", () => {
+    expect(splitStay(span("2027-02-01", "2027-03-01"))).toMatchObject({ nights: 28, months: 1, restNights: 0 });
+    expect(quoteForStay(monthly, span("2027-02-01", "2027-03-01"))!.totalCents).toBe(100000);
+  });
+
+  it("counts a 31-night month as one month", () => {
+    expect(splitStay(span("2027-03-01", "2027-04-01"))).toMatchObject({ nights: 31, months: 1, restNights: 0 });
+    expect(quoteForStay(monthly, span("2027-03-01", "2027-04-01"))!.totalCents).toBe(100000);
+  });
+
+  it("counts 28 nights from mid-month, across two months, as one month", () => {
+    expect(splitStay(span("2027-01-20", "2027-02-17"))).toMatchObject({ nights: 28, months: 1, restNights: 0 });
+    expect(quoteForStay(monthly, span("2027-01-20", "2027-02-17"))!.totalCents).toBe(100000);
+  });
+
+  it("bills a month and a bit: whole months, then the rest the cheapest way", () => {
+    // 10 Jan → 14 Feb: one month (to 10 Feb) + 4 nights.
+    expect(splitStay(span("2027-01-10", "2027-02-14"))).toMatchObject({ months: 1, restNights: 4 });
+    expect(quoteForStay(prices(4000, null, 100000), span("2027-01-10", "2027-02-14"))!.totalCents).toBe(116000);
+    // Monthly only: the 4 nights cost another month.
+    expect(quoteForStay(monthly, span("2027-01-10", "2027-02-14"))!.totalCents).toBe(200000);
+  });
+
+  it("knows the end of a short month (31 Jan + 1 month = 28 Feb)", () => {
+    expect(addMonths(toDayNumber("2027-01-31"), 1)).toBe(toDayNumber("2027-02-28"));
+  });
+
+  it("without dates, 28 to 31 nights is one month", () => {
+    expect(splitStay(28).months).toBe(1);
+    expect(splitStay(31)).toMatchObject({ months: 1, restNights: 0 });
+    expect(splitStay(60)).toMatchObject({ months: 2, restNights: 0 });
+  });
+
+  it("turns a monthly budget into a nightly one for the month in question", () => {
+    expect(budgetPerNight(100000, "month", span("2027-02-01", "2027-03-01"))).toBe(3571); // ÷ 28
+    expect(budgetPerNight(100000, "month", span("2027-03-01", "2027-04-01"))).toBe(3226); // ÷ 31
+  });
+
+  it("a place at exactly €1,000/month fits a €1,000/month budget in any month", () => {
+    for (const [a, b] of [["2027-02-01", "2027-03-01"], ["2027-03-01", "2027-04-01"], ["2027-01-20", "2027-02-17"]]) {
+      const s = span(a, b);
+      expect(stayPricePerNight(monthly, s)).toBeLessThanOrEqual(budgetPerNight(100000, "month", s));
+    }
+  });
+
+  it("says how far over the budget a place is, per month", () => {
+    const s = span("2027-03-01", "2027-04-01");
+    const host = { blocks: [{ startDay: s.checkIn - 5, endDay: s.checkOut + 5 }], minNights: null, maxNights: null, maxGuests: 2,
+      pricePerNightCents: stayPricePerNight(prices(null, null, 110000), s) };
+    const near = scoreNearMiss(host, { stay: s, guests: 1, maxPricePerNightCents: budgetPerNight(100000, "month", s),
+      budgetPeriod: "month", budgetPeriodNights: nightsPerPeriod("month", s) })!;
+    expect(explainShortfall(near.shortfalls.find((x) => x.kind === "overBudget")!)).toBe("€100/month over your budget");
   });
 });

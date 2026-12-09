@@ -152,9 +152,9 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
   // (stayPricePerNight), not the cheapest rate: the SQL's cheapest-rate check
   // is only a first cut. A place quoting just €900/month isn't within €40 a
   // night for a 5-night stay, so it moves down to the near misses.
-  const nights = params.checkOut - params.checkIn;
+  const span = { checkIn: params.checkIn, checkOut: params.checkOut };
   const budget = params.maxPricePerNightCents;
-  const withinBudget = (l: ResultListing) => budget === null || stayPricePerNight(l, nights) <= budget;
+  const withinBudget = (l: ResultListing) => budget === null || stayPricePerNight(l, span) <= budget;
   const exactAll = exactRows.map(toResult);
   const exact = exactAll.filter(withinBudget);
   const overBudget = exactAll.filter((l) => !withinBudget(l));
@@ -166,13 +166,14 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
         minNights: listing.minNights,
         maxNights: listing.maxNights,
         maxGuests: listing.maxGuests,
-        pricePerNightCents: stayPricePerNight(listing, nights),
+        pricePerNightCents: stayPricePerNight(listing, span),
       };
       const near = scoreNearMiss(host, {
         stay,
         guests: params.guests,
         maxPricePerNightCents: budget,
         budgetPeriod: params.budgetPeriod,
+        budgetPeriodNights: params.budgetPeriodNights,
       });
       return near ? { ...listing, near } : null;
     })
