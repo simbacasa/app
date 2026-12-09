@@ -4,7 +4,6 @@ import Link from "next/link";
 import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
-import { ownCoveringSearch } from "@/lib/people-search";
 import { ownSearchQuery } from "@/lib/own-search";
 import { fitPercent } from "@/lib/fit-meter";
 import { searchPostHref } from "@/lib/post-prefill";
@@ -91,17 +90,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
     swapOnly,
   });
 
-  // Post this search: the form filled in (sign-in first for visitors), unless
-  // the member already has a search post up for this city and these dates.
-  const lat = Number(raw.lat), lng = Number(raw.lng);
-  const own = viewer
-    ? ownCoveringSearch(ownSearches, {
-        city: typeof raw.city === "string" ? raw.city : null,
-        near: raw.lat && raw.lng && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null,
-        checkIn: stay.checkIn, checkOut: stay.checkOut,
-      })
-    : null;
-  const postSearch = { href: viewer ? searchPostHref(raw) : prefillGateHref("search", raw), ownId: own?.id ?? null };
+  const postHref = viewer ? searchPostHref(raw) : prefillGateHref("search", raw);
 
   // Without an approved account: the area and a rough pin, not the address.
   const { checkIn, checkOut } = results;
@@ -136,31 +125,38 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   return (
     <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}
            budget={q.maxPrice !== null ? formatRate(q.maxPrice * 100, budgetUnit, currencyFor(typeof raw.country === "string" ? raw.country : null)) : null}
-           roomType={q.roomType}>
+           roomType={q.roomType}
+           searchActions={
+             <div className="mt-3 flex max-w-3xl flex-wrap items-start gap-x-4 gap-y-2">
+               {ownSearches.length > 0 && (
+                 <details className="min-w-0">
+                   <summary className="btn btn-secondary min-h-11 cursor-pointer">Your searches</summary>
+                   <ul className="mt-2 border-l border-line-strong pl-3">
+                     {ownSearches.map((r) => (
+                       <li key={r.id}>
+                         <Link href={`/explore?${ownSearchQuery(r)}`} aria-current={mine?.id === r.id ? "true" : undefined}
+                               className="v6-link inline-flex min-h-11 items-center gap-2 text-sm">
+                           {r.city} · {formatRange(r.checkIn, r.checkOut)}
+                           {mine?.id === r.id && <span className="text-ink-muted">(selected)</span>}
+                         </Link>
+                       </li>
+                     ))}
+                   </ul>
+                 </details>
+               )}
+               {mine ? (
+                 <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>
+               ) : (
+                 <Link href={postHref} className="btn btn-secondary">Post this search</Link>
+               )}
+             </div>
+           }>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
         <div className="min-w-0">
           {/* Phones: the map is a view you open from here, not a floating button. */}
           <MobileMapToggle exact={exact} nearMisses={nearMisses} />
-          {mine && (
-            <div className="mb-6 border-y border-dashed border-line-strong py-3 text-sm">
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="text-ink">Sorted by fit with your search: <strong className="font-medium">{mine.city}, {formatRange(mine.checkIn, mine.checkOut)}</strong></span>
-                <Link href="/explore?sort=newest" className="v6-link ml-auto">Search something else</Link>
-              </div>
-              {ownSearches.length > 1 && (
-                <details className="mt-1">
-                  <summary className="v6-link inline-flex min-h-9 cursor-pointer items-center">Another of your searches</summary>
-                  <ul className="mt-1 space-y-1">
-                    {ownSearches.filter((r) => r.id !== mine.id).map((r) => (
-                      <li key={r.id}><Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link">{r.city}, {formatRange(r.checkIn, r.checkOut)}</Link></li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </div>
-          )}
           {nothing ? (
-            <EmptyState swapOnly={swapOnly} postSearch={postSearch} />
+            <EmptyState swapOnly={swapOnly} />
           ) : (
             <>
               {bothWays.size > 0 && (
@@ -197,7 +193,6 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                     </ProgressiveList>
                   </div>
                 )}
-                <PostSearchStrip {...postSearch} />
               </section>
 
               {restNear.length > 0 && (
@@ -231,10 +226,11 @@ export async function HomesResults({ raw }: { raw: Raw }) {
 }
 
 function Shell({
-  children, checkIn, checkOut, guests, place, canFilterSwaps, budget, roomType,
+  children, checkIn, checkOut, guests, place, canFilterSwaps, budget, roomType, searchActions,
 }: {
   children: React.ReactNode; checkIn: number; checkOut: number; guests: number; place: string | null; canFilterSwaps: boolean;
   budget: string | null; roomType: "whole_flat" | "shared" | null;
+  searchActions: React.ReactNode;
 }) {
   return (
     <div className="pt-5 pb-10 lg:pb-6">
@@ -242,6 +238,7 @@ function Shell({
         <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps}
                        budget={budget} type={roomType === "whole_flat" ? "Whole flat" : roomType === "shared" ? "Room in a shared flat" : null} />
       </Suspense>
+      {searchActions}
       <div className="mt-4 sm:mt-6">{children}</div>
     </div>
   );
@@ -258,26 +255,7 @@ function SectionHead({ id, title, note }: {
   );
 }
 
-/** A calm line after the exact matches: turn this search into a post hosts can find. */
-function PostSearchStrip({ href, ownId }: { href: string; ownId: number | null }) {
-  return (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-y border-dashed border-line-strong py-4">
-      {ownId !== null ? (
-        <>
-          <p className="text-[0.9375rem] text-ink">You have a search post up for these dates.</p>
-          <Link href={`/requests/${ownId}`} className="v6-link inline-flex min-h-11 items-center">View</Link>
-        </>
-      ) : (
-        <>
-          <p className="text-[0.9375rem] text-ink">Not found yet? Post this search so hosts can find you.</p>
-          <Link href={href} className="btn btn-secondary">Post this search</Link>
-        </>
-      )}
-    </div>
-  );
-}
-
-function EmptyState({ swapOnly, postSearch }: { swapOnly: boolean; postSearch: { href: string; ownId: number | null } }) {
+function EmptyState({ swapOnly }: { swapOnly: boolean }) {
   return (
     <div className="max-w-lg py-6">
       <p className="v6-h2">{swapOnly ? "No swap offers fit this search." : "Nothing here just yet."}</p>
@@ -285,7 +263,6 @@ function EmptyState({ swapOnly, postSearch }: { swapOnly: boolean; postSearch: {
         {swapOnly ? "Adjust your dates or turn off Swap possible to see more homes." :
           "Try widening the dates or raising the budget."}
       </p>
-      {!swapOnly && <PostSearchStrip {...postSearch} />}
       <Link href="/explore?sort=newest" className="v6-link mt-3 inline-flex min-h-11 items-center">Search something else</Link>
     </div>
   );

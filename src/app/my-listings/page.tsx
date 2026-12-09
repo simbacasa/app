@@ -5,7 +5,8 @@ import { currentUser } from "@/lib/session";
 import { getListingsByHost } from "@/lib/listings";
 import { formatAllRates } from "@/lib/pricing";
 import { MyListingActions } from "@/components/my-listing-actions";
-import { getRequestsBySeeker, effectiveStatus } from "@/lib/requests";
+import { ownSearchQuery } from "@/lib/own-search";
+import { getRequestsBySeeker, effectiveStatus, isActiveRequest } from "@/lib/requests";
 import { formatRange, todayInBerlin } from "@/lib/dates";
 import { guestCandidates, reviewsToWrite } from "@/lib/stays";
 import { feedbackToGive } from "@/lib/stay-feedback";
@@ -167,8 +168,14 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               note={r.note} areas={r.areas}
               aside={<RequestStatusBadge status={effectiveStatus(r, today)} />}
               footer={
-                // The same buttons as on the request's own page, like My places.
-                <RequestActions id={r.id} status={effectiveStatus(r, today)} datesPassed={r.checkOut <= today} />
+                <>
+                  {isActiveRequest(r) && (
+                    <Link href={`/explore?${ownSearchQuery(r)}`} className="btn btn-secondary mb-2">
+                      See matching homes
+                    </Link>
+                  )}
+                  <RequestActions id={r.id} status={effectiveStatus(r, today)} datesPassed={r.checkOut <= today} />
+                </>
               } />
           ))}
         </div>
