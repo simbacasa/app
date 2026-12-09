@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
+import { onboardingReady } from "@/lib/onboarding-progress";
+import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { ProfileForm } from "@/components/profile-form";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +16,8 @@ export default async function ProfilePage({
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/profile");
   const { next } = await searchParams;
+  const ready = onboardingReady(user);
+  const returnTo = onboardingReturnPath(user.onboardingReturnPath);
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8">
@@ -33,6 +37,14 @@ export default async function ProfilePage({
           </>
         )}
       </p>
+
+      {!user.isBanned && user.memberStatus !== "rejected" && (!ready || returnTo) && (
+        <div className="mt-5">
+          <Link href={ready ? returnTo! : "/join"} className="btn btn-secondary">
+            {ready ? "Pick up where you left off" : "Application status"}
+          </Link>
+        </div>
+      )}
 
       {!user.telegramHandle && (
         <div className="card bg-accent-soft border-none px-4 py-3 mt-6 text-sm text-accent-ink">

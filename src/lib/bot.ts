@@ -88,6 +88,10 @@ export async function onMemberApproved(userId: string) {
     `Continue setting up your SimbaCasa account: ${siteUrl("/join")}`,
     ...(invite ? ["", `Join the group here: ${invite}`, "The bot will let you in."] : []),
   ].join("\n")));
+  await approveWaitingGroupRequest(userId);
+}
+
+async function approveWaitingGroupRequest(userId: string) {
   // They may have asked to join the group before being approved here.
   await quietly("approve a waiting group join request", async () => {
     const chatId = await telegramIdOf(userId);
@@ -106,8 +110,9 @@ export async function onMemberRejected(userId: string) {
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
   await quietly("send the ID check result", () => dm(userId, decision === "verified"
-    ? `Your ID verification is complete. Continue to SimbaCasa: ${siteUrl("/join")}`
+    ? `You’re in! Your SimbaCasa application is approved. Pick up where you left off: ${siteUrl("/verify")}`
     : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
+  if (decision === "verified") await approveWaitingGroupRequest(userId);
 }
 
 /* ---------------------------------------------------------- stays, reviews */

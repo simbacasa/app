@@ -4,29 +4,47 @@ import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-s
 import { idPhotoCutoff } from "@/lib/id-check-policy";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { currentUser, isMember } from "@/lib/session";
-import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { currentUser } from "@/lib/session";
+import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { IdCheckForm } from "@/components/id-check-form";
-import { Moment } from "@/components/v6/moment";
+import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Identification · SimbaCasa" };
 
-/** Only paths on this site, so the link can't send people elsewhere. */
-const safeNext = (next: string | undefined) =>
-  typeof next === "string" && /^\/(?![\/\\])/.test(next) && !/[\\\r\n\t]/.test(next) ? next : "/";
-
 export default async function VerifyPage({ searchParams }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const next = safeNext((await searchParams).next);
+  const requested = onboardingReturnPath((await searchParams).next);
   const user = await currentUser();
-  if (!user) redirect(`/sign-in?${new URLSearchParams({ next: `/verify?${new URLSearchParams({ next })}` })}`);
+  if (!user) {
+    const statusPath = requested ? `/verify?${new URLSearchParams({ next: requested })}` : "/verify";
+    redirect(`/sign-in?${new URLSearchParams({ next: statusPath })}`);
+  }
+  const next = requested ?? onboardingReturnPath(user.onboardingReturnPath) ?? "/";
   const join = `/join?${new URLSearchParams({ next })}`;
-  if (user.isBanned || !isMember(user) || !hasAcceptedOnboarding(user)) redirect(join);
+  if (!canSubmitIdentity(user)) redirect(join);
   const verified = user.idCheckStatus === "verified";
   if (verified && !user.onboardingCompletedAt) redirect(join);
+  if (verified) {
+    const destination = next === "/" ? "/explore" : next;
+    const label = /^\/listing\//.test(destination) ? "Back to the home"
+      : /^\/requests\/new(?:[?#]|$)/.test(destination) ? "Continue to your search post"
+      : next === "/" ? "Explore SimbaCasa" : "Pick up where you left off";
+    return (
+      <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
+        <section className="v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-approved">
+          <WindowTitleBar label="Application approved" />
+          <div className="px-5 py-6 sm:p-8">
+            <h1 id="application-approved" className="v6-h1">You’re in!</h1>
+            <p className="mt-3 text-body text-ink-muted">Welcome to SimbaCasa. You can now message other members.</p>
+            <Link href={destination} className="btn btn-primary mt-5">{label}</Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
   const pending = user.idCheckStatus === "submitted";
   const expired = pending && (user.idSubmittedAt ?? user.updatedAt) <= idPhotoCutoff();
   if (pending && !expired) {
@@ -52,7 +70,7 @@ export default async function VerifyPage({ searchParams }: {
     );
   }
   const rulesHref = !user.onboardingCompletedAt && user.houseRulesAcceptedAt ? `${join}&step=rules` : null;
-  const showUpload = !verified && idPhotoUploadsAvailable();
+  const showUpload = idPhotoUploadsAvailable();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/explore"} /></div>}
@@ -68,29 +86,19 @@ export default async function VerifyPage({ searchParams }: {
       )}
 
       <div className="mt-4">
-        {verified ? (
-          // Good news gets the Simba Moment. Nothing else on this page does.
-          <Moment title="You're in." className="max-w-md">
-            <p>Your ID is verified. You can now contact hosts and publish homes or searches.</p>
-            <Link href={next} className="btn btn-primary mt-4">Make yourself at home</Link>
-          </Moment>
-        ) : (
-          <>
-            {user.idCheckStatus === "rejected" && (
-              <RetroError title="ID check unsuccessful" className="mb-4">
-                The admins couldn&apos;t confirm your ID from the last photos. You
-                can send new ones.
-              </RetroError>
-            )}
-            {expired && (
-              <RetroError title="Submission expired" className="mb-4">
-                Your submission expired. Upload a new ID photo and selfie to try again.
-              </RetroError>
-            )}
-            {showUpload ? <IdCheckForm backHref={rulesHref ?? "/explore"} /> : (
-              <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
-            )}
-          </>
+        {user.idCheckStatus === "rejected" && (
+          <RetroError title="ID check unsuccessful" className="mb-4">
+            The admins couldn&apos;t confirm your ID from the last photos. You
+            can send new ones.
+          </RetroError>
+        )}
+        {expired && (
+          <RetroError title="Submission expired" className="mb-4">
+            Your submission expired. Upload a new ID photo and selfie to try again.
+          </RetroError>
+        )}
+        {showUpload ? <IdCheckForm backHref={rulesHref ?? "/explore"} next={next} /> : (
+          <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
         )}
       </div>
 

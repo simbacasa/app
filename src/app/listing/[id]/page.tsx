@@ -7,10 +7,9 @@ import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
 import { currentUser, isIdVerified, isMember } from "@/lib/session";
-import { hasContact } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { approximate, areaOf } from "@/lib/visibility";
+import { approximate, areaOf, canSeeMemberPostDetails } from "@/lib/visibility";
 import { stayLengthLabel } from "@/lib/listing-rules";
 import { formatAllRates, formatMoney, quotedRates } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
@@ -44,10 +43,8 @@ export default async function ListingPage({ params, searchParams }: {
   const isOwner = viewer?.id === listing.hostId;
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
   if (listing.status === "paused" && !isOwner) notFound();
-  // Everyone sees the whole post (never the street address); contacting the
-  // host and opening their member page are for members.
-  const member = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
-  const photos = listing.photoKeys;
+  const member = isOwner || canSeeMemberPostDetails(viewer);
+  const photos = member ? listing.photoKeys : listing.photoKeys.slice(0, 1);
   const pin = { lat: approximate(listing.lat), lng: approximate(listing.lng) };
 
   // How well it fits the search you came from, or else your own search post here.
@@ -116,13 +113,13 @@ export default async function ListingPage({ params, searchParams }: {
         </p>
       )}
 
-      {justPosted && isOwner && listing.status === "published" && (
+      {isOwner && justPosted && listing.status === "published" && (
         <Moment title="Your home is up." className="mb-6 max-w-md">
           It&apos;s on the board now. People searching your dates will find it
           and can say hello on Telegram.
         </Moment>
       )}
-      {justPosted && isOwner && listing.status === "published" && <WhosLooking listing={listing} />}
+      {isOwner && justPosted && listing.status === "published" && <WhosLooking listing={listing} />}
 
       {/* Photos first, one at a time: the details stay a swipe away. */}
       {photos.length > 0 ? (
@@ -161,17 +158,14 @@ export default async function ListingPage({ params, searchParams }: {
             </Link>
           ) : (
             <div className="mt-6 flex items-center gap-3 border-y border-line py-4">
-              <Avatar name={listing.host.name} image={listing.host.image} size={48} />
-              <span className="min-w-0 flex-1 text-sm text-ink-muted">
-                Shared by <span className="font-medium text-ink">{listing.host.name?.trim() || "a member"}</span>
-              </span>
+              <span className="min-w-0 flex-1 text-sm text-ink-muted">Shared by a member</span>
               <span className="flex flex-col items-end gap-1">
                 {listing.fairRentPledged && <PledgeMark />}
               </span>
             </div>
           )}
 
-          {listing.swapDestination && (
+          {member && listing.swapDestination && (
             <section aria-label="Swap possible" className="mt-6 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
               <WindowTitleBar label="Swap possible" />
               <p className="break-words px-4 py-3 text-sm">The host would like to stay in {listing.swapDestination}.</p>
@@ -182,7 +176,7 @@ export default async function ListingPage({ params, searchParams }: {
             <p className="mt-6 max-w-prose text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
           )}
 
-          {listing.description && (
+          {member && listing.description && (
             <section className="mt-8 max-w-prose">
               <h2 className="v6-h2">In the host&apos;s words.</h2>
               <p className="mt-3 whitespace-pre-wrap leading-relaxed text-ink-soft">
@@ -237,7 +231,6 @@ export default async function ListingPage({ params, searchParams }: {
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
                                onboardingAccepted={viewer ? hasAcceptedOnboarding(viewer) : false}
-                               hasContact={viewer ? hasContact(viewer) : false}
                                idCheckStatus={viewer?.idCheckStatus ?? "none"} />
                 <p className="mt-4 text-xs text-ink-muted">
                   SimbaCasa doesn&apos;t take bookings or payments: you agree

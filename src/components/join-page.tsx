@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { canSubmitIdentity } from "@/lib/onboarding-progress";
+import { telegramCommunityStatus } from "@/lib/telegram-community";
 import type { User } from "@/db/schema";
 import { AvatarZoom } from "./avatar-zoom";
 import { JoinForm } from "./join-form";
@@ -9,7 +11,7 @@ import { BackLink } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
 import { LionSeal } from "./v6/lion-seal";
 
-export function JoinPage({ viewer, code, inviter, next, step, failed }: {
+export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
   viewer: User | null;
   code: string | null;
   inviter: { name: string | null; image: string | null } | null;
@@ -24,7 +26,11 @@ export function JoinPage({ viewer, code, inviter, next, step, failed }: {
   if (!viewer) {
     return (
       <TelegramEntry next={entry} errorReturn={entry} failed={failed}>
-        {inviter && <Invitation inviter={inviter} />}
+        {inviter ? <Invitation inviter={inviter} /> : (
+          <p className="mt-4 text-sm text-ink-muted">
+            Already in our Telegram group? Continue with Telegram. New to SimbaCasa? Ask a member for an invite link.
+          </p>
+        )}
       </TelegramEntry>
     );
   }
@@ -36,8 +42,8 @@ export function JoinPage({ viewer, code, inviter, next, step, failed }: {
   const revisitProfile = !viewer.onboardingCompletedAt && step === "profile" && Boolean(viewer.onboardingProfileAt);
   const revisitRules = !viewer.onboardingCompletedAt && step === "rules" && Boolean(viewer.onboardingProfileAt && viewer.houseRulesAcceptedAt);
 
-  if (!revisitProfile && !revisitRules && !viewer.isBanned && viewer.memberStatus === "member"
-      && viewer.onboardingProfileAt && viewer.houseRulesAcceptedAt && viewer.idCheckStatus !== "verified") {
+  if (!revisitProfile && !revisitRules && canSubmitIdentity(viewer)
+      && viewer.idCheckStatus !== "verified") {
     const verify = new URLSearchParams({ next: returnTo });
     redirect(`/verify?${verify}`);
   }
@@ -45,6 +51,26 @@ export function JoinPage({ viewer, code, inviter, next, step, failed }: {
       && viewer.onboardingCompletedAt && viewer.idCheckStatus !== "verified") redirect("/verify");
 
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
+  if (!blocked && viewer.memberStatus === "pending" && !viewer.onboardingProfileAt
+      && !viewer.invitedById && !inviter) {
+    const status = await telegramCommunityStatus(viewer);
+    if (status !== "member") {
+      return (
+        <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
+          <h1 className="v6-h1">{status === "outside" ? "You’ll need an invitation." : "We couldn’t check your Telegram membership."}</h1>
+          <p className="mt-3 text-body text-ink-muted">
+            {status === "outside"
+              ? "If you’re already in our Telegram group, try again. Otherwise, ask a SimbaCasa member for an invite link."
+              : "Please try again in a moment. You can still browse homes."}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a href={entry} className="btn btn-primary">Try again</a>
+            <Link href="/explore" className="btn btn-secondary">Browse homes</Link>
+          </div>
+        </div>
+      );
+    }
+  }
   return (
     <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
       {blocked ? (
@@ -54,13 +80,12 @@ export function JoinPage({ viewer, code, inviter, next, step, failed }: {
         </>
       ) : !viewer.onboardingProfileAt || revisitProfile ? (
         <>
-          <JoinForm code={code} defaultName={viewer.name} defaultImage={viewer.image}
-                    defaultApplication={viewer.applicationProfile} defaultProfileAnswers={viewer.profileAnswers}
-                    resumeHref={revisitProfile ? entry : undefined} />
+          <JoinForm code={code} defaultName={viewer.name}
+                    defaultApplication={viewer.applicationProfile} resumeHref={revisitProfile ? entry : undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (
         <>
-          <BackLink href={profileHref}>Back to your profile</BackLink>
+          <BackLink href={profileHref}>Back to your introduction</BackLink>
           <OnboardingStage>House Rules</OnboardingStage>
           <h1 className="v6-h1">Our House Rules.</h1>
           <p className="mt-3 text-body text-ink-muted">
@@ -71,14 +96,14 @@ export function JoinPage({ viewer, code, inviter, next, step, failed }: {
       ) : viewer.memberStatus !== "member" ? (
         <>
           <BackLink href={rulesHref}>Back to House Rules</BackLink>
-          <OnboardingStage>Identity verification</OnboardingStage>
-          <h1 className="v6-h1">Let’s build trust.</h1>
+          <OnboardingStage>Application</OnboardingStage>
+          <h1 className="v6-h1">{viewer.joinRequestedAt ? "Application under review." : "Checking your Telegram membership."}</h1>
           <p className="mt-3 text-body text-ink-muted">
             {viewer.joinRequestedAt
-              ? "We’re checking your membership. You can browse homes while you wait."
+              ? "We’ll let you know on Telegram when you can continue. In the meantime, you can browse homes."
               : "We’ll check your Telegram group membership before you continue."}
           </p>
-          <OnboardingAction step="check-group" code={code} />
+          {!viewer.joinRequestedAt && <OnboardingAction step="check-group" code={code} />}
           <Link href="/explore" className="v6-link mt-3 inline-flex min-h-11 items-center">Browse homes</Link>
         </>
       ) : (

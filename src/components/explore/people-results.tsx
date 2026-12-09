@@ -1,3 +1,4 @@
+import { canSeeMemberPostDetails } from "@/lib/visibility";
 import Link from "next/link";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { PeopleSummary } from "@/components/search-summary";
@@ -62,12 +63,13 @@ async function ownOffers(userId: string) {
  */
 export async function PeopleResults({ raw }: { raw: Raw }) {
   const viewer = await currentUser().catch(() => null);
+  const canSeePeople = canSeeMemberPostDetails(viewer);
   const urlCriteria = peopleCriteria(raw);
   const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null
     || urlCriteria.roomType || (urlCriteria.guests && urlCriteria.guests > 1));
 
   // Ranked by fit with the member's own home, unless they filter or ask for newest.
-  const offers = viewer && !filtered && raw.sort !== "newest" ? await ownOffers(viewer.id).catch(() => []) : [];
+  const offers = viewer && !filtered && (raw.sort === "fit" || typeof raw.offer === "string") ? await ownOffers(viewer.id).catch(() => []) : [];
   const offer = offers.find((l) => String(l.id) === str(raw.offer)) ?? offers[0] ?? null;
   const c = offer ? criteriaForListing(offer) : urlCriteria;
 
@@ -89,10 +91,10 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
           <FitReasons reasons={reasons} />
         </div>
       )}
-      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={r.member}
+      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={canSeePeople ? r.member : undefined}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
-        roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
-        note={r.note}
+        roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={canSeePeople ? r.areas : undefined}
+        note={canSeePeople ? r.note : undefined}
         budget={r.maxBudgetCents !== null && r.budgetPeriod ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null} />
     </div>
   );

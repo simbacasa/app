@@ -9,16 +9,16 @@ import { REQUEST_ROOM_LABEL, type HousingRequest } from "@/lib/requests";
  * where the photo goes, then what they need. Contact stays on their post.
  */
 export function PersonRow({ request: r, member }: {
-  request: HousingRequest; member: { name: string | null; image: string | null };
+  request: HousingRequest; member?: { name: string | null; image: string | null };
 }) {
   const nights = r.checkOut - r.checkIn;
-  const where = r.areas.length > 0 ? `${r.areas.slice(0, 2).join(", ")}, ${r.city}` : r.city;
+  const where = member && r.areas.length > 0 ? `${r.areas.slice(0, 2).join(", ")}, ${r.city}` : r.city;
   return (
     <Link href={`/requests/${r.id}`} className="group block py-5">
       <span className="flex items-center gap-3">
-        <Avatar name={member.name} image={member.image} size={48} />
+        {member && <Avatar name={member.name} image={member.image} size={48} />}
         <span className="min-w-0">
-          <span className="block truncate font-medium">{member.name ?? "A member"}</span>
+          <span className="block truncate font-medium">{member?.name ?? "A member"}</span>
           <span className="block truncate text-sm text-ink-muted">{where}</span>
         </span>
       </span>

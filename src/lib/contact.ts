@@ -7,9 +7,11 @@
  *
  * Members reach each other on Telegram, by @username.
  */
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gt, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { contactReveals, users, listings } from "@/db/schema";
+import { contactReveals, users, listings, housingRequests } from "@/db/schema";
+
+import { todayInBerlin } from "./dates";
 
 /** A generous ceiling: normal use is a handful a day, scraping is hundreds. */
 export const REVEALS_PER_DAY = 40;
@@ -34,6 +36,7 @@ export type RevealOutcome =
 export async function revealContact(
   listingId: number,
   viewerId: string,
+  kind: "listing" | "search" = "listing",
 ): Promise<RevealOutcome> {
   const db = getDb();
 
@@ -51,20 +54,20 @@ export async function revealContact(
     };
   }
 
-  const rows = await db
-    .select({
-      telegram: users.telegramHandle,
-      name: users.name,
-      status: listings.status,
-    })
-    .from(listings)
-    .innerJoin(users, eq(listings.hostId, users.id))
-    .where(eq(listings.id, listingId))
-    .limit(1);
+  const member = { telegram: users.telegramHandle, name: users.name };
+  const rows = kind === "search"
+    ? await db.select(member).from(housingRequests)
+      .innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(eq(housingRequests.id, listingId), eq(housingRequests.status, "open"),
+        gt(housingRequests.checkOut, todayInBerlin()), eq(users.memberStatus, "member"), eq(users.isBanned, false)))
+      .limit(1)
+    : (await db.select({ ...member, status: listings.status }).from(listings)
+      .innerJoin(users, eq(listings.hostId, users.id)).where(eq(listings.id, listingId)).limit(1))
+      .filter(({ status }) => status !== "hidden" && status !== "paused" && status !== "draft");
 
-  if (rows.length === 0 || rows[0].status === "hidden" || rows[0].status === "paused") {
-    return { ok: false, reason: "not_found", message: "That listing isn't available." };
-  }
+  if (!rows.length) return {
+    ok: false, reason: "not_found", message: kind === "search" ? "That search isn’t available." : "That listing isn’t available.",
+  };
 
   const { telegram, name } = rows[0];
   const channels = contactChannels({ telegramHandle: telegram });
@@ -72,13 +75,13 @@ export async function revealContact(
     return {
       ok: false,
       reason: "no_contact",
-      message: "This host hasn't added a contact handle yet.",
+      message: "This member hasn’t added a Telegram username yet.",
     };
   }
 
   // Log before returning, so a reveal always counts even if the client drops.
   await db.insert(contactReveals).values({
-    viewerId, listingId, revealedAt: Date.now(),
+    viewerId, ...(kind === "search" ? { requestId: listingId } : { listingId }), revealedAt: Date.now(),
   });
 
   return { ok: true, contact: { channels, hostName: name } };

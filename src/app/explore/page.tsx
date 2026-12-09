@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { canSeeMemberPostDetails } from "@/lib/visibility";
 import { currentUser } from "@/lib/session";
 import { BackLink } from "@/components/v6/back-link";
 import { HomeRow } from "@/components/v6/home-row";
@@ -42,7 +43,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     exploreHomes().catch(() => [] as ExploreHome[]),
     listMemberSearches().catch(() => []),
   ]);
-  const people = searches.filter(({ request }) => request.seekerId !== viewer?.id);
+  const canSeePeople = canSeeMemberPostDetails(viewer);
+  const people = searches.filter(({ request }) => request.seekerId !== viewer?.id)
+    .map((row) => canSeePeople ? row : { ...row, request: { ...row.request, areas: [] } })
+    .sort((a, b) => b.request.createdAt - a.request.createdAt || b.request.id - a.request.id);
   const places = tab === "homes" ? homes : people.map(({ request: r }) => r);
   const picked = readPicked(raw, places);
   const options = locationOptions(places, picked);
@@ -66,7 +70,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     hasOwn = offers.length > 0;
     cards = people.filter(({ request }) => inPicked(request, picked)).map(({ request, member }) => {
       const best = bestPersonFit(request, offers, criteriaForListing);
-      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={member} /> };
+      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={canSeePeople ? member : undefined} /> };
     });
   }
   if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
@@ -83,7 +87,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   // With a search (or your own post to compare with): the ranked results.
   const results = tab === "homes"
-    ? (raw.checkIn || raw.sort !== "newest" ? await HomesResults({ raw }) : null)
+    ? (raw.checkIn || raw.checkOut || byFit || raw.mine ? await HomesResults({ raw }) : null)
     : await PeopleResults({ raw });
 
   // The place picked, to start a post there.

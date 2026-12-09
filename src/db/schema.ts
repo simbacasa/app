@@ -75,6 +75,7 @@ export const users = pgTable("users", {
   applicationProfile: jsonb("application_profile").$type<ApplicationProfile>(),
   onboardingProfileAt: timestamp("onboarding_profile_at", { withTimezone: true }),
   houseRulesAcceptedAt: timestamp("house_rules_accepted_at", { withTimezone: true }),
+  onboardingReturnPath: text("onboarding_return_path"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   reviewedById: text("reviewed_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
@@ -314,11 +315,13 @@ export const contactReveals = pgTable("contact_reveals", {
   id: serial("id").primaryKey(),
   viewerId: text("viewer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   listingId: integer("listing_id")
-    .notNull()
     .references(() => listings.id, { onDelete: "cascade" }),
+  requestId: integer("request_id").references(() => housingRequests.id, { onDelete: "cascade" }),
   revealedAt: bigint("revealed_at", { mode: "number" }).notNull(),
 }, (t) => [
   index("idx_reveals_viewer_time").on(t.viewerId, t.revealedAt),
+  check("contact_reveal_one_post", sql`num_nonnulls(${t.listingId}, ${t.requestId}) = 1`),
+  index("idx_reveals_request").on(t.requestId),
   index("idx_reveals_listing").on(t.listingId),
 ]);
 

@@ -8,7 +8,7 @@ import { ownSearchQuery } from "@/lib/own-search";
 import { fitPercent } from "@/lib/fit-meter";
 import { searchPostHref } from "@/lib/post-prefill";
 import { prefillGateHref } from "@/lib/member-gate";
-import { approximatePin } from "@/lib/visibility";
+import { approximatePin, basicsOnly, canSeeMemberPostDetails } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
 import { budgetPerNight, formatRate, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
@@ -41,7 +41,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   const ownSearches = viewer
     ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter((r) => isActiveRequest(r))
     : [];
-  if (!raw.checkIn && !raw.checkOut && raw.sort !== "newest" && ownSearches.length > 0) {
+  if (!raw.checkIn && !raw.checkOut && (raw.sort === "fit" || typeof raw.mine === "string") && ownSearches.length > 0) {
     // The one just posted (or picked), else the first; a just-posted note comes along.
     const pick = ownSearches.find((r) => String(r.id) === raw.mine) ?? ownSearches[0];
     const q = ownSearchQuery(pick);
@@ -94,17 +94,18 @@ export async function HomesResults({ raw }: { raw: Raw }) {
 
   // Without an approved account: the area and a rough pin, not the address.
   const { checkIn, checkOut } = results;
-  const exact = results.exact.map(approximatePin);
-  const nearMisses = results.nearMisses.map(approximatePin);
+  const detail = canSeeMemberPostDetails(viewer);
+  const exact = results.exact.map(detail ? approximatePin : basicsOnly);
+  const nearMisses = results.nearMisses.map(detail ? approximatePin : basicsOnly);
   const nothing = exact.length === 0 && nearMisses.length === 0;
   // Who's hosting is members-only, like on the listing page.
-  const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
+  const hosts = detail ? await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map()) : new Map();
   const nights = checkOut - checkIn;
 
   // LOCAL DRAFT, swaps: members only, like host identity.
   const resultIds = [...exact, ...nearMisses].map((l) => l.id);
   const swapIds = swapOnly ? new Set(resultIds)
-    : await swapListingIds(resultIds).catch(() => new Set<number>());
+    : detail ? await swapListingIds(resultIds).catch(() => new Set<number>()) : new Set<number>();
   const offers = full && viewer ? await swapOffersOf(viewer.id).catch(() => []) : [];
   const bothWays = new Map(
     (offers.length > 0 && viewer

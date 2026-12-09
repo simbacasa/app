@@ -30,7 +30,7 @@ const steps = {
   },
 } as const;
 
-export function IdCheckForm({ backHref }: { backHref: string }) {
+export function IdCheckForm({ backHref, next }: { backHref: string; next: string }) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const inputId = useId();
@@ -175,7 +175,7 @@ export function IdCheckForm({ backHref }: { backHref: string }) {
       const response = await fetch("/api/id-check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docKey, selfieKey }),
+        body: JSON.stringify({ docKey, selfieKey, next }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);

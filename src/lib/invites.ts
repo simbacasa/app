@@ -68,7 +68,7 @@ export async function reviewJoinRequest(
 ): Promise<boolean> {
   const rows = await getDb().update(users).set({
     memberStatus: decision, reviewedById: adminId, reviewedAt: new Date(), updatedAt: new Date(),
-  }).where(and(eq(users.id, userId), eq(users.memberStatus, "pending")))
+  }).where(and(eq(users.id, userId), eq(users.memberStatus, "pending"), isNull(users.invitedById)))
     .returning({ id: users.id });
   return rows.length > 0;
 }

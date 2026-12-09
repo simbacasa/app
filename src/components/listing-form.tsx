@@ -94,6 +94,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New posts: details (stage 2), then a preview (stage 3) before publishing.
   // The fields stay mounted while previewing, so Back keeps everything.
   const flow = !existing;
@@ -103,6 +104,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNeedsPublishingAccess(false);
 
     if (availableDays.length === 0) {
       setError("Mark at least one period of availability on the calendar.");
@@ -161,8 +163,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
       }),
     });
 
-    const body = (await response.json()) as { error?: string; id?: number };
+    const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
     if (!response.ok) {
+      setNeedsPublishingAccess(body.needsPublishingMembership === true);
       setError(body.error ?? "Couldn't save that.");
       setSaving(false);
       return;
@@ -179,7 +182,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
         <>
           <StepBar step={3} back={() => showStep(false)} />
           <h1 className="v6-h1">Ready to share?</h1>
-          <p className="mt-2 text-[0.9375rem] text-ink-muted">Check it reads right. You can still change anything.</p>
+          <p className="mt-2 text-[0.9375rem] text-ink-muted">Visitors see the area, dates, rates, short description and first photo. Approved members can also see your name, full description and photo gallery. Your street address stays off the post.</p>
           {photoKeys.length > 0 && (
             <div className="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 no-scrollbar sm:mx-0 sm:px-0">
               {photoKeys.map((k) => (
@@ -393,7 +396,19 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
 
       </div>
 
-      {error && <RetroError className="mt-6">{error}</RetroError>}
+      {error && (
+        <RetroError className="mt-6" title={needsPublishingAccess ? "Publishing access needed" : undefined}>
+          <p>{error}</p>
+          {needsPublishingAccess && (
+            <>
+              <p className="mt-2">Keep this form open to keep your entries.</p>
+              <a href="/membership" target="_blank" rel="noopener noreferrer" className="v6-link mt-2 inline-flex min-h-11 items-center">
+                View membership (opens in a new tab)
+              </a>
+            </>
+          )}
+        </RetroError>
+      )}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}

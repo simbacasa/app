@@ -32,7 +32,7 @@ export function JoinReviewActions({ userId, name }: { userId: string; name: stri
 }
 
 /** Checked or not, for an ID check. Either way the photos are deleted. */
-export function IdReviewActions({ userId, name }: { userId: string; name: string }) {
+export function IdReviewActions({ userId, name, isApplication }: { userId: string; name: string; isApplication: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -54,7 +54,7 @@ export function IdReviewActions({ userId, name }: { userId: string; name: string
         Can&apos;t confirm
       </button>
       <button onClick={() => act("verify-id")} disabled={busy} className="btn btn-primary">
-        Same person
+        {isApplication ? "Approve application" : "Same person"}
       </button>
     </div>
   );

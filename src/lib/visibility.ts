@@ -1,19 +1,9 @@
-/**
- * What someone without an approved account may see of a listing.
- *
- * Since 9 Dec 2026 (Boris): everyone sees the whole post on Places and People
- * (photos, description, who's hosting or looking, area, note). Only getting
- * in touch is for members, and the street address never shows: pins stay on
- * the ~500 m grid and pages show the district. The history below explains
- * basicsOnly(), which is kept for reference.
- *
- * Agreed with Boris on 13 Nov 2026: anyone can browse the basics (what kind of
- * place, roughly where, how much, when). The full details (description, all the photos, who's hosting) and the contact button are
- * for approved members. Since 7 Dec 2026 the host's short description
- * (`summary`, a separate field they write knowing it's public) is a basic too;
- * the full description stays members-only. It keeps the board useful to look at from outside
- * while not handing hosts' addresses and names to anyone who opens a link.
- */
+/** Visitors see listing basics. Approved members can see personal post details. */
+export function canSeeMemberPostDetails(viewer: {
+  isBanned: boolean; memberStatus: string; isAdmin: boolean;
+} | null): boolean {
+  return Boolean(viewer && !viewer.isBanned && (viewer.memberStatus === "member" || viewer.isAdmin));
+}
 
 /** Pins move to a ~500 m grid: close enough to judge the area, not the building. */
 const GRID = 0.005;

@@ -5,7 +5,7 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 import { SearchForm } from "@/components/search-form";
 
 /** For when browsing isn't enough: the full search, with dates and budget, in a pop-up. */
-export function DetailedSearch({ tab, label = "+ Add dates and budget", quiet = false }: {
+export function DetailedSearch({ tab, label = "Detailed search", quiet = false }: {
   tab: "homes" | "people"; label?: string; quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);

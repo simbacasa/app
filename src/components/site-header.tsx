@@ -26,7 +26,7 @@ export async function SiteHeader() {
     notice: user && !user.isBanned
       ? user.memberStatus === "rejected" ? "rejected"
         : ((user.idCheckStatus === "submitted" && (user.idSubmittedAt ?? user.updatedAt) > idPhotoCutoff())
-          || (user.memberStatus === "pending" && user.joinRequestedAt)) ? "application-review"
+          || (user.memberStatus === "pending" && !user.invitedById && user.joinRequestedAt)) ? "application-review"
         : profileSuggestion ? "profile-suggestion" : null
       : null,
     profileSuggestion,

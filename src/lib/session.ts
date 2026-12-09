@@ -12,7 +12,7 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
-import { hasAcceptedOnboarding } from "./onboarding-progress";
+import { canSubmitIdentity, hasAcceptedOnboarding } from "./onboarding-progress";
 import { idCheckRequiredToPublish } from "./pilot-flags";
 
 /** The signed-in user, or null. */
@@ -67,7 +67,7 @@ export function requireOnboarding(user: Parameters<typeof hasAcceptedOnboarding>
 export async function requireIdentityApplicant(): Promise<User> {
   const user = await requireUser();
   requireOnboarding(user);
-  if (!isMember(user)) throw new MembershipRequiredError();
+  if (!canSubmitIdentity(user)) throw new MembershipRequiredError();
   return user;
 }
 

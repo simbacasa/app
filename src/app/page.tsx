@@ -2,6 +2,7 @@ import Form from "next/form";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import { getNoticeboard } from "@/lib/showcase";
+import { canSeeMemberPostDetails } from "@/lib/visibility";
 import { currentUser } from "@/lib/session";
 import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
@@ -28,14 +29,15 @@ export default async function HomePage({ searchParams }: {
     listMemberSearches().catch(() => []),
   ]);
   // Recently looking: the same location filter as the homes, 3 newest.
+  const canSeePeople = canSeeMemberPostDetails(viewer);
   const sel = noticeboard.selected;
   const people = searches.filter(({ request: r }) =>
-    !sel || sel === `city:${r.city}` || r.areas.some((a) => sel === `area:${a}`)).slice(0, 3);
+    !sel || sel === `city:${r.city}` || (canSeePeople && r.areas.some((a) => sel === `area:${a}`))).slice(0, 3);
 
   return (
     <>
       <Front signedIn={!!viewer} />
-      <Noticeboard {...noticeboard} people={people} />
+      <Noticeboard {...noticeboard} people={people} canSeePeople={canSeePeople} />
       <Principles />
       <Origin />
     </>
@@ -83,7 +85,8 @@ const BOARD_COLS: Record<number, string> = {
 };
 
 /** Real, published homes only, with the same area labels as Explore. */
-function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<typeof getNoticeboard>> & {
+function Noticeboard({ homes, options, selected, people, canSeePeople }: Awaited<ReturnType<typeof getNoticeboard>> & {
+  canSeePeople: boolean;
   people: Awaited<ReturnType<typeof listMemberSearches>>;
 }) {
   const cities = [...options].filter(([key]) => key.startsWith("city:"))
@@ -144,7 +147,7 @@ function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<ty
             <Link href="/explore?tab=people" className="v6-link inline-flex min-h-11 items-center text-sm">See everyone looking ›</Link>
           </div>
           <div aria-labelledby="board-people" className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[people.length]}`}>
-            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} />)}
+            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={canSeePeople ? member : undefined} />)}
           </div>
         </>
       )}

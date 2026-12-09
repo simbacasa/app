@@ -62,6 +62,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New searches: details (stage 2), then a preview (stage 3) before posting.
   const flow = !e;
   const [preview, setPreview] = useState(false);
@@ -87,6 +88,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
     setError(null);
+    setNeedsPublishingAccess(false);
     if (!place) {
       setError("Pick the city from the suggestions.");
       return;
@@ -117,8 +119,9 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
       }),
     });
 
-    const body = (await response.json()) as { error?: string; id?: number };
+    const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
     if (!response.ok) {
+      setNeedsPublishingAccess(body.needsPublishingMembership === true);
       setError(body.error ?? "Couldn't save that.");
       setSaving(false);
       return;
@@ -135,7 +138,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
           <StepBar step={3} back={() => showStep(false)} />
           <h1 className="v6-h1">Ready to post?</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            Visitors can see your search basics. Your personal note is for members. The basics are also shared
+            Visitors see the city, dates, guests, place type and budget. Approved members can also see your name, profile photo, preferred areas and personal note. Selected search details are shared
             in the community&apos;s Telegram group without your name.
           </p>
           <dl className="mt-5 border-t border-[#E8E1D6]">
@@ -311,7 +314,19 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
 
       </div>
 
-      {error && <RetroError className="mt-6">{error}</RetroError>}
+      {error && (
+        <RetroError className="mt-6" title={needsPublishingAccess ? "Publishing access needed" : undefined}>
+          <p>{error}</p>
+          {needsPublishingAccess && (
+            <>
+              <p className="mt-2">Keep this form open to keep your entries.</p>
+              <a href="/membership" target="_blank" rel="noopener noreferrer" className="v6-link mt-2 inline-flex min-h-11 items-center">
+                View membership (opens in a new tab)
+              </a>
+            </>
+          )}
+        </RetroError>
+      )}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
