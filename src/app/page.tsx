@@ -5,6 +5,8 @@ import { currentUser } from "@/lib/session";
 import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
+import { PersonRow } from "@/components/v6/person-row";
+import { listMemberSearches } from "@/lib/requests";
 import { PRINCIPLES } from "@/lib/principles";
 
 export const dynamic = "force-dynamic";
@@ -19,15 +21,20 @@ export default async function HomePage({ searchParams }: {
   searchParams: Promise<{ location?: string | string[] }>;
 }) {
   const { location } = await searchParams;
-  const [noticeboard, viewer] = await Promise.all([
-    getNoticeboard(typeof location === "string" ? location : undefined, 4),
+  const [noticeboard, viewer, searches] = await Promise.all([
+    getNoticeboard(typeof location === "string" ? location : undefined, 3),
     currentUser().catch(() => null),
+    listMemberSearches().catch(() => []),
   ]);
+  // Recently looking: the same location filter as the homes, 3 newest.
+  const sel = noticeboard.selected;
+  const people = searches.filter(({ request: r }) =>
+    !sel || sel === `city:${r.city}` || r.areas.some((a) => sel === `area:${a}`)).slice(0, 3);
 
   return (
     <>
       <Front signedIn={!!viewer} />
-      <Noticeboard {...noticeboard} />
+      <Noticeboard {...noticeboard} people={people} />
       <Principles />
       <Origin />
     </>
@@ -72,11 +79,12 @@ const BOARD_COLS: Record<number, string> = {
   1: "md:max-w-xl",
   2: "md:grid-cols-2",
   3: "md:grid-cols-3",
-  4: "md:grid-cols-2 min-[75rem]:grid-cols-4",
 };
 
 /** Real, published homes only, with the same area labels as Explore. */
-function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof getNoticeboard>>) {
+function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<typeof getNoticeboard>> & {
+  people: Awaited<ReturnType<typeof listMemberSearches>>;
+}) {
   const cities = [...options].filter(([key]) => key.startsWith("city:"))
     .sort(([, a], [, b]) => a.label.localeCompare(b.label));
   const areas = [...options].filter(([key]) => key.startsWith("area:"))
@@ -104,16 +112,15 @@ function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof get
           </Form>
         )}
       </div>
-      <h2 id="board" className="v6-h2 mt-3">Recently shared.</h2>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 id="board" className="v6-h2">Recently shared.</h2>
+        <Link href="/search" className="v6-link inline-flex min-h-11 items-center text-sm">See all homes ›</Link>
+      </div>
 
       {homes.length > 0 ? (
-        // Phones: the 3 latest, one under another. From tablets: up to 4,
-        // 2 by 2, then one row of 4 from 1200px; 3 or fewer sit in one row
-        // so there's never a lone card.
-        <div className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[Math.min(homes.length, 4)]}`}>
-          {homes.map((home, i) => (
-            <div key={home.id} className={i === 3 ? "max-md:hidden" : undefined}><HomeRow home={home} /></div>
-          ))}
+        // The 3 latest: one under another on phones, in a row from tablets.
+        <div className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[Math.min(homes.length, 3)]}`}>
+          {homes.map((home) => <HomeRow key={home.id} home={home} />)}
         </div>
       ) : (
         <div className="mt-5 max-w-xl border-l-2 border-gold pl-4">
@@ -124,6 +131,18 @@ function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof get
           </p>
           <Link href="/new" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</Link>
         </div>
+      )}
+
+      {people.length > 0 && (
+        <>
+          <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-[#E8E1D6] pt-8">
+            <h2 id="board-people" className="v6-h2">Recently looking.</h2>
+            <Link href="/search/people" className="v6-link inline-flex min-h-11 items-center text-sm">See everyone looking ›</Link>
+          </div>
+          <div aria-labelledby="board-people" className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[people.length]}`}>
+            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} />)}
+          </div>
+        </>
       )}
 
       <div className="mt-6 border-t border-[#E8E1D6] pt-6 lg:flex lg:items-center lg:gap-6">
