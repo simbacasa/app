@@ -19,7 +19,7 @@ export default async function HomePage({ searchParams }: {
 }) {
   const { location } = await searchParams;
   const [noticeboard, viewer] = await Promise.all([
-    getNoticeboard(typeof location === "string" ? location : undefined, 3),
+    getNoticeboard(typeof location === "string" ? location : undefined, 4),
     currentUser().catch(() => null),
   ]);
 
@@ -71,6 +71,13 @@ function Actions({ className = "" }: { className?: string; signedIn?: boolean })
   );
 }
 
+const BOARD_COLS: Record<number, string> = {
+  1: "md:max-w-xl",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-2 min-[75rem]:grid-cols-4",
+};
+
 /** Real, published homes only, with the same area labels as Explore. */
 function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof getNoticeboard>>) {
   const cities = [...options].filter(([key]) => key.startsWith("city:"))
@@ -103,8 +110,13 @@ function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof get
       <h2 id="board" className="v6-h2 mt-3">Recently shared.</h2>
 
       {homes.length > 0 ? (
-        <div className="mt-1 grid divide-y divide-[#E8E1D6] lg:grid-cols-2 lg:gap-x-12 lg:divide-y-0">
-          {homes.map((home) => <HomeRow key={home.id} home={home} />)}
+        // Phones: the 3 latest, one under another. From tablets: up to 4,
+        // 2 by 2, then one row of 4 from 1200px; 3 or fewer sit in one row
+        // so there's never a lone card.
+        <div className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[Math.min(homes.length, 4)]}`}>
+          {homes.map((home, i) => (
+            <div key={home.id} className={i === 3 ? "max-md:hidden" : undefined}><HomeRow home={home} /></div>
+          ))}
         </div>
       ) : (
         <div className="mt-5 max-w-xl border-l-2 border-gold pl-4">
@@ -132,9 +144,9 @@ function Noticeboard({ homes, options, selected }: Awaited<ReturnType<typeof get
 /** The community’s beginnings and the link to Our Story. */
 function Origin() {
   return (
-    <section aria-labelledby="origin" className="mx-auto max-w-6xl px-5 pt-14 lg:grid lg:grid-cols-[minmax(0,auto)_1fr] lg:items-end lg:gap-14 lg:px-6 lg:pt-24">
+    <section aria-labelledby="origin" className="mx-auto max-w-6xl px-5 pt-14 lg:max-w-[40rem] lg:px-6 lg:pt-24 lg:text-center">
       <h2 id="origin" className="v6-h2 text-petrol">A place of our own.</h2>
-      <div className="mt-4 max-w-md lg:mt-0">
+      <div className="mt-4 max-w-md lg:mx-auto lg:max-w-none">
         <p className="text-pretty text-[0.9375rem] leading-relaxed text-ink-muted">
           What started as a Telegram group in Berlin has grown into a community of thousands of people finding and sharing homes.
           Now, we’re creating a home for the community itself - making it easier to find each other, share our spaces and build connections based on trust.

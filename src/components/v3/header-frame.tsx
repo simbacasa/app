@@ -76,8 +76,8 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
           )}
 
-          {/* Phones and tablets: a native <details> menu, works before JS. */}
-          <details ref={menu} className="group lg:hidden">
+          {/* Every screen size: a native <details> menu, works before JS. */}
+          <details ref={menu} className="group">
             <summary aria-label="Menu"
                      className="grid size-11 cursor-pointer list-none place-items-center text-petrol hover:bg-petrol-tint group-open:bg-petrol-tint group-open:shadow-[inset_1px_1px_var(--color-line-strong)] [&::-webkit-details-marker]:hidden">
               <svg viewBox="0 0 24 24" className="size-6 group-open:hidden" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M4 8h16M4 16h16" /></svg>

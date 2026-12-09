@@ -10,7 +10,7 @@ export const metadata = { title: "Members only · SimbaCasa" };
 
 /**
  * A visitor tapped Post, My Posts or Profile in the bottom bar. Say what it
- * is for and offer Join or Sign in, then bring them back to where they were
+ * is for and offer Sign in (which also starts joining), then bring them back to where they were
  * heading. Signed-in people go straight there.
  */
 export default async function MembersOnlyPage({ searchParams }: { searchParams: Promise<{ to?: string }> }) {
@@ -27,12 +27,10 @@ export default async function MembersOnlyPage({ searchParams }: { searchParams: 
         <div className="px-5 py-6 sm:px-7">
           <h1 id="members-only-title" className="v6-h2 text-petrol">{gate.line}</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-            SimbaCasa is a members-only group. Joining takes a few simple steps.
+            SimbaCasa is a members-only group. New here? Signing in with Telegram
+            starts your application, a few simple steps.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link href={gate.join} className="btn btn-primary">Join SimbaCasa</Link>
-            <Link href={gate.logIn} className="btn btn-secondary">Sign in</Link>
-          </div>
+          <Link href={gate.signIn} className="btn btn-primary mt-5">Sign in</Link>
         </div>
       </section>
       <Link href="/search" className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">

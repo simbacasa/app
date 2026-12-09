@@ -80,9 +80,9 @@ function SiteFooter() {
   ];
   return (
     <footer className="mt-20 border-t border-[#E8E1D6]">
-      <div className="mx-auto max-w-6xl px-5 py-7 lg:px-6">
+      <div className="mx-auto max-w-6xl px-5 py-7 lg:max-w-[40rem] lg:px-6 lg:pb-10 lg:text-center">
         <p className="display text-[1.0625rem] italic text-petrol">Feeling home, wherever you are.</p>
-        <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-muted">
+        <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-muted lg:justify-center">
           {links.map(([href, label]) => (
             <Link key={href} href={href} className="inline-flex min-h-11 items-center hover:text-petrol hover:underline">{label}</Link>
           ))}
