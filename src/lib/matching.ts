@@ -19,6 +19,7 @@
 
 import { formatMoney } from "./currency";
 import { formatRange, fromDayNumber } from "./dates";
+import { NIGHTS_IN, type PricePeriod } from "./pricing";
 
 /* -------------------------------------------------------------- tuning */
 
@@ -70,6 +71,10 @@ export interface HostTerms {
   minNights: number | null;
   maxNights: number | null;
   maxGuests: number;
+  /**
+   * What the place costs per night: for a search, the price for this stay as
+   * it would be billed (pricing.ts stayPricePerNight), not the cheapest rate.
+   */
   pricePerNightCents: number;
 }
 
@@ -77,6 +82,8 @@ export interface SearchCriteria {
   stay: Stay;
   guests: number;
   maxPricePerNightCents: number | null;
+  /** The unit the seeker gave their budget in, so "over budget" speaks it too. */
+  budgetPeriod?: PricePeriod;
 }
 
 export type Shortfall =
@@ -86,7 +93,7 @@ export type Shortfall =
   | { kind: "endsEarly"; availableUntil: number; daysShort: number }
   | { kind: "hostMinStay"; hostMinNights: number; wantedNights: number }
   | { kind: "hostMaxStay"; hostMaxNights: number; wantedNights: number }
-  | { kind: "overBudget"; overByCents: number }
+  | { kind: "overBudget"; overByCents: number; period?: PricePeriod }
   | { kind: "tooSmall"; sleeps: number; needed: number };
 
 /**
@@ -214,6 +221,7 @@ export function scoreNearMiss(host: HostTerms, criteria: SearchCriteria): NearMi
     shortfalls.push({
       kind: "overBudget",
       overByCents: host.pricePerNightCents - criteria.maxPricePerNightCents,
+      ...(criteria.budgetPeriod ? { period: criteria.budgetPeriod } : {}),
     });
   }
   if (host.maxGuests < guests) {
@@ -303,7 +311,11 @@ export function explainShortfall(s: Shortfall, currency = "EUR"): string {
     case "hostMaxStay":
       return `Host hosts max ${plural(s.hostMaxNights, "night")}, you want ${s.wantedNights}`;
     case "overBudget":
-      return `${formatMoney(s.overByCents, currency)}/night over your budget`;
+    {
+      // overByCents is per night; say it in the unit the budget was given in.
+      const period = s.period ?? "night";
+      return `${formatMoney(s.overByCents * NIGHTS_IN[period], currency)}/${period} over your budget`;
+    }
     case "tooSmall":
       return `Sleeps ${s.sleeps}, you need ${s.needed}`;
   }

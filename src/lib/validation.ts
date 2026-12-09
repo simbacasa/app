@@ -106,6 +106,8 @@ export const searchSchema = z.object({
   checkOut: isoDate,
   guests: z.coerce.number().int().min(1).max(20).default(1),
   maxPrice: z.coerce.number().int().min(0).nullable().default(null),
+  /** What maxPrice is per. Old links without it meant per night. */
+  budgetUnit: z.enum(["night", "week", "month"]).nullable().default(null),
   roomType: z.enum(["whole_flat", "shared"]).nullable().default(null),
   flintaOnly: z.coerce.boolean().default(false),
   anmeldung: z.coerce.boolean().default(false),

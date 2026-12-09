@@ -7,6 +7,7 @@ import { currentUser, isMember } from "@/lib/session";
 import { approximatePin, basicsOnly } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
+import { budgetPerNight, isPricePeriod } from "@/lib/pricing";
 import { SearchSummary } from "@/components/search-summary";
 import { RetroError } from "@/components/v6/retro-error";
 import { SearchForm } from "@/components/search-form";
@@ -34,6 +35,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
     // A budget is in the searched city's currency, so it needs a city.
     maxPrice: raw.city ? raw.maxPrice ?? null : null, roomType: raw.roomType ?? null,
+    budgetUnit: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
     flintaOnly: raw.flintaOnly === "1",
     anmeldung: raw.anmeldung === "1", pets: raw.pets === "1",
     bbox: raw.bbox ?? null,
@@ -54,7 +56,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     checkIn: toDayNumber(q.checkIn),
     checkOut: toDayNumber(q.checkOut),
     guests: q.guests,
-    maxPricePerNightCents: q.maxPrice === null ? null : q.maxPrice * 100,
+    maxPricePerNightCents: q.maxPrice === null ? null : budgetPerNight(q.maxPrice * 100, q.budgetUnit ?? "night"),
+    budgetPeriod: q.budgetUnit ?? "night",
     roomType: q.roomType,
     flintaOnly: q.flintaOnly,
     anmeldung: q.anmeldung,

@@ -15,6 +15,7 @@ import {
   type Block, type NearMiss, type HostTerms,
 } from "./matching";
 import { todayInBerlin } from "./dates";
+import { stayPricePerNight } from "./pricing";
 import { areaOf } from "./visibility";
 
 interface ListingRow {
@@ -147,22 +148,31 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
     createdAt: Number(row.created_at),
   });
 
-  const exact = exactRows.map(toResult);
+  // A budget is compared with what these dates would actually cost
+  // (stayPricePerNight), not the cheapest rate: the SQL's cheapest-rate check
+  // is only a first cut. A place quoting just €900/month isn't within €40 a
+  // night for a 5-night stay, so it moves down to the near misses.
+  const nights = params.checkOut - params.checkIn;
+  const budget = params.maxPricePerNightCents;
+  const withinBudget = (l: ResultListing) => budget === null || stayPricePerNight(l, nights) <= budget;
+  const exactAll = exactRows.map(toResult);
+  const exact = exactAll.filter(withinBudget);
+  const overBudget = exactAll.filter((l) => !withinBudget(l));
 
-  const nearMisses = relaxedRows
-    .map((row) => {
-      const listing = toResult(row);
+  const nearMisses = [...overBudget, ...relaxedRows.map(toResult)]
+    .map((listing) => {
       const host: HostTerms = {
         blocks: listing.blocks,
         minNights: listing.minNights,
         maxNights: listing.maxNights,
         maxGuests: listing.maxGuests,
-        pricePerNightCents: listing.pricePerNightCents,
+        pricePerNightCents: stayPricePerNight(listing, nights),
       };
       const near = scoreNearMiss(host, {
         stay,
         guests: params.guests,
-        maxPricePerNightCents: params.maxPricePerNightCents,
+        maxPricePerNightCents: budget,
+        budgetPeriod: params.budgetPeriod,
       });
       return near ? { ...listing, near } : null;
     })

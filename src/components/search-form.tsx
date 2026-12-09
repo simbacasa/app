@@ -7,6 +7,7 @@ import { useState, useMemo } from "react";
 import { toDayNumber } from "@/lib/dates";
 import { hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
+import { isPricePeriod, suggestBudgetPeriod, type PricePeriod } from "@/lib/pricing";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
 
@@ -27,6 +28,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
   const [checkOut, setCheckOut] = useState(params.get("checkOut") ?? "");
   const [guests, setGuests] = useState(params.get("guests") ?? "1");
   const [maxPrice, setMaxPrice] = useState(params.get("maxPrice") ?? "");
+  // Old links without a unit meant a nightly budget.
+  const [budgetUnit, setBudgetUnit] = useState<PricePeriod | null>(() => {
+    const u = params.get("budgetUnit");
+    return isPricePeriod(u) ? u : params.get("maxPrice") ? "night" : null;
+  });
   const [roomType, setRoomType] = useState(params.get("roomType") ?? "");
   const [flintaOnly, setFlintaOnly] = useState(params.get("flintaOnly") === "1");
   const [anmeldung, setAnmeldung] = useState(params.get("anmeldung") === "1");
@@ -34,7 +40,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
   const [pets, setPets] = useState(params.get("pets") === "1");
   // Secondary filters start folded away everywhere; open only if one is on.
   const activeFilters =
-    [maxPrice && place, roomType, flintaOnly, anmeldung && hasAnmeldung(place?.country), pets, canFilterSwaps && swapOnly]
+    [flintaOnly, anmeldung && hasAnmeldung(place?.country), pets, canFilterSwaps && swapOnly]
       .filter(Boolean).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
@@ -46,6 +52,9 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
       : 0;
 
   const invalid = Boolean(checkIn && checkOut && nights < 1);
+  // Until someone picks a unit, the dates suggest one: a month-long stay is
+  // usually budgeted per month, a short one per night.
+  const unit: PricePeriod = budgetUnit ?? suggestBudgetPeriod(nights);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,7 +66,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
     q.set("checkOut", checkOut);
     q.set("guests", guests);
     // Prices are in local currencies, so a budget needs a city to be in one.
-    if (maxPrice && place) q.set("maxPrice", maxPrice);
+    if (maxPrice && place) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
     if (roomType) q.set("roomType", roomType);
     if (flintaOnly) q.set("flintaOnly", "1");
     if (anmeldung && hasAnmeldung(place?.country)) q.set("anmeldung", "1");
@@ -104,8 +113,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
       <StayDateCalendar today={today} checkIn={checkIn} checkOut={checkOut}
                         onSelect={(start, end) => { setCheckIn(start); setCheckOut(end); }} />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="text-xs" aria-live="polite">
+      <div className="mt-2 text-xs" aria-live="polite">
           {invalid ? (
             <RetroError title="Check your dates">Check-out needs to be after check-in.</RetroError>
           ) : nights > 0 ? (
@@ -113,7 +121,41 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
               {nights} {nights === 1 ? "night" : "nights"}
             </span>
           ) : null}
+      </div>
+
+      {/* Budget and type of place: two of the first things people decide. */}
+      <div className="mt-3 grid gap-3 grid-cols-2">
+        <div className="col-span-2 sm:col-span-1">
+          <label className="label" htmlFor="maxPrice">
+            Budget{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
+          </label>
+          <div className="flex gap-2">
+            <input suppressHydrationWarning id="maxPrice" type="number" min={0} inputMode="numeric"
+                   className="field min-w-0 flex-1" disabled={!place}
+                   placeholder="Any" aria-describedby={place ? undefined : "budget-hint"}
+                   value={place ? maxPrice : ""} onChange={(e) => setMaxPrice(e.target.value)} />
+            <select suppressHydrationWarning aria-label="Budget per" className="field !w-auto shrink-0"
+                    disabled={!place} value={unit}
+                    onChange={(e) => setBudgetUnit(e.target.value as PricePeriod)}>
+              <option value="night">per night</option>
+              <option value="week">per week</option>
+              <option value="month">per month</option>
+            </select>
+          </div>
+          {!place && <p id="budget-hint" className="mt-1 text-[0.8125rem] text-ink-muted">Choose a city to set a budget.</p>}
         </div>
+        <div className="col-span-2 sm:col-span-1">
+          <label className="label" htmlFor="roomType">Type of place</label>
+          <select suppressHydrationWarning id="roomType" className="field" value={roomType}
+                  onChange={(e) => setRoomType(e.target.value)}>
+            <option value="">Any</option>
+            <option value="whole_flat">Whole flat</option>
+            <option value="shared">Shared flat</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="mt-2 flex justify-end">
         <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
                 aria-controls="more-filters"
                 className="btn btn-secondary gap-2 !px-3 !text-sm">
@@ -134,23 +176,6 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 
       {showFilters && (
         <div id="more-filters" className="mt-2 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="maxPrice">
-              Max price per night{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
-            </label>
-            <input suppressHydrationWarning id="maxPrice" type="number" min={0} className="field" disabled={!place}
-                   placeholder={place ? "Any" : "Pick a city first"}
-                   value={place ? maxPrice : ""} onChange={(e) => setMaxPrice(e.target.value)} />
-          </div>
-          <div>
-            <label className="label" htmlFor="roomType">Type of place</label>
-            <select suppressHydrationWarning id="roomType" className="field" value={roomType}
-                    onChange={(e) => setRoomType(e.target.value)}>
-              <option value="">Any</option>
-              <option value="whole_flat">Whole flat</option>
-              <option value="shared">Shared flat</option>
-            </select>
-          </div>
           <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:grid-cols-4">
             {hasAnmeldung(place?.country) && (
               <SearchFilter checked={anmeldung} onChange={setAnmeldung} label="Anmeldung possible" />

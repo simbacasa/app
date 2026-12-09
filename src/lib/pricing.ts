@@ -93,3 +93,37 @@ export function formatRate(cents: number, period: PricePeriod, currency: string)
 export function formatAllRates(p: Prices, currency: string): string {
   return quotedRates(p).map(([period, cents]) => formatRate(cents, period, currency)).join(" · ");
 }
+
+/* ---------------------------------------------------------------- budgets */
+
+export const PRICE_PERIODS: PricePeriod[] = ["night", "week", "month"];
+
+export function isPricePeriod(value: unknown): value is PricePeriod {
+  return value === "night" || value === "week" || value === "month";
+}
+
+/**
+ * The unit a budget is most likely thought of in, for a stay this long:
+ * a month or more → per month, a week or more → per week, else per night.
+ * Only a suggestion: the search form lets people pick another.
+ */
+export function suggestBudgetPeriod(nights: number): PricePeriod {
+  if (nights >= 28) return "month";
+  if (nights >= 7) return "week";
+  return "night";
+}
+
+/** A budget for one period, as a nightly amount (a month is 30 nights). */
+export function budgetPerNight(cents: number, period: PricePeriod): number {
+  return Math.round(cents / NIGHTS_IN[period]);
+}
+
+/**
+ * What a listing costs per night for this stay, as it would be billed
+ * (quoteForStay: whole periods, best value). This, not the cheapest rate,
+ * is what a budget is compared with: a place quoting only €900/month isn't
+ * within a €40/night budget for a 5-night stay.
+ */
+export function stayPricePerNight(p: Prices, nights: number): number {
+  return quoteForStay(p, nights)?.perNightCents ?? cheapestPerNightCents(p);
+}

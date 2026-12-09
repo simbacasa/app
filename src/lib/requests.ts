@@ -40,6 +40,7 @@ export function requestToSearch(r: HousingRequest): SearchParams {
     checkOut: r.checkOut,
     guests: r.guests,
     maxPricePerNightCents: budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod),
+    budgetPeriod: r.budgetPeriod ?? undefined,
     roomType: r.roomType === "either" ? null : r.roomType,
     flintaOnly: r.flintaOnly,
     anmeldung: r.needsAnmeldung,

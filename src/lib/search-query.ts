@@ -20,6 +20,8 @@ export interface SearchParams {
   checkOut: number;
   guests: number;
   maxPricePerNightCents: number | null;
+  /** The unit the budget was given in (only for wording near misses). */
+  budgetPeriod?: import("./pricing").PricePeriod;
   roomType: "whole_flat" | "shared" | null;
   flintaOnly: boolean;
   /** Hard requirements, like FLINTA: never relaxed. */
