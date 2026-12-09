@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { matchPeople, type PeopleRequest } from "../people-search";
+import { toDayNumber } from "../dates";
+
+const d = toDayNumber;
+const berlin = { lat: 52.52, lng: 13.405 };
+const req = (over: Partial<PeopleRequest> = {}): PeopleRequest => ({
+  checkIn: d("2027-01-10"), checkOut: d("2027-02-10"), guests: 1, roomType: "either",
+  maxBudgetCents: 90_000, budgetPeriod: "month", currency: "EUR", cityLat: 52.52, cityLng: 13.405, ...over,
+});
+
+describe("matchPeople (Explore → People)", () => {
+  it("lists everyone nearby when the host gives no dates", () => {
+    const hamburg = req({ cityLat: 53.55, cityLng: 9.99 });
+    const { exact, near } = matchPeople([req(), hamburg], { near: berlin });
+    expect(exact).toHaveLength(1);
+    expect(near).toHaveLength(0);
+  });
+
+  it("fits when the person's dates sit inside the host's", () => {
+    const { exact } = matchPeople([req()], { checkIn: d("2027-01-01"), checkOut: d("2027-03-01") });
+    expect(exact).toHaveLength(1);
+  });
+
+  it("makes overlapping dates a near match with the reason, and drops no overlap", () => {
+    const { exact, near } = matchPeople([req(), req({ checkIn: d("2027-05-01"), checkOut: d("2027-06-01") })],
+      { checkIn: d("2027-01-20"), checkOut: d("2027-03-01") });
+    expect(exact).toHaveLength(0);
+    expect(near).toHaveLength(1);
+    expect(near[0].reasons[0]).toMatch(/21 nights overlap/);
+  });
+
+  it("compares budget and price over the person's own stay", () => {
+    const window = { checkIn: d("2027-01-01"), checkOut: d("2027-03-01") };
+    expect(matchPeople([req()], { ...window, priceCents: 90_000, pricePeriod: "month" }).exact).toHaveLength(1);
+    const { near } = matchPeople([req()], { ...window, priceCents: 100_000, pricePeriod: "month" });
+    expect(near[0].reasons[0]).toMatch(/^Budget .*under your price$/);
+    // No budget given: nothing to compare.
+    expect(matchPeople([req({ maxBudgetCents: null, budgetPeriod: null })],
+      { ...window, priceCents: 100_000, pricePeriod: "month" }).exact).toHaveLength(1);
+  });
+
+  it("keeps type hard and party size as a near match", () => {
+    const shared = req({ roomType: "shared" });
+    expect(matchPeople([shared], { roomType: "whole_flat" }).exact).toHaveLength(0);
+    expect(matchPeople([req()], { roomType: "whole_flat" }).exact).toHaveLength(1);
+    const { near } = matchPeople([req({ guests: 3 })], { guests: 2 });
+    expect(near[0].reasons).toEqual(["3 people, you have room for 2"]);
+  });
+});

@@ -21,6 +21,8 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  // Explore → People reads the same fields from a host's side.
+  const people = params.get("tab") === "people";
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [place, setPlace] = useState<PlaceSuggestion | null>(() => placeFromParams(new URLSearchParams(params.toString())));
@@ -58,12 +60,14 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!checkIn || !checkOut || invalid) return;
+    // People can be browsed without dates; homes need them.
+    if (invalid || (!people && (!checkIn || !checkOut)) || (people && !checkIn !== !checkOut)) return;
 
     const q = new URLSearchParams();
+    if (people) q.set("tab", "people");
     if (place) placeToParams(place, q);
-    q.set("checkIn", checkIn);
-    q.set("checkOut", checkOut);
+    if (checkIn) q.set("checkIn", checkIn);
+    if (checkOut) q.set("checkOut", checkOut);
     q.set("guests", guests);
     // Prices are in local currencies, so a budget needs a city to be in one.
     if (maxPrice && place) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
@@ -71,7 +75,10 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
     if (flintaOnly) q.set("flintaOnly", "1");
     if (anmeldung && hasAnmeldung(place?.country)) q.set("anmeldung", "1");
     if (pets) q.set("pets", "1");
-    if (canFilterSwaps && swapOnly) q.set("swap", "1");
+    if (people) {
+      // Filters below describe a home, not a person: they stay on Places.
+      for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
+    } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
     router.push(`/search?${q}`);
     onSearch?.();
   }
@@ -88,17 +95,17 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
           <PlaceInput id="place" place={place} onChange={setPlace} placeholder="Any city, or leave empty" />
         </div>
         <div>
-          <label className="label" htmlFor="checkIn">Check in</label>
-          <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" className="field" required min={today}
+          <label className="label" htmlFor="checkIn">{people ? "Free from" : "Check in"}</label>
+          <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" className="field" required={!people || Boolean(checkOut)} min={today}
                  value={checkIn} onInput={(e) => setCheckIn(e.currentTarget.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="checkOut">Check out</label>
-          <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" className="field" required min={checkIn || today}
+          <label className="label" htmlFor="checkOut">{people ? "Free until" : "Check out"}</label>
+          <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" className="field" required={!people || Boolean(checkIn)} min={checkIn || today}
                  value={checkOut} onInput={(e) => setCheckOut(e.currentTarget.value)} />
         </div>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-1"}>
-          <label className="label" htmlFor="guests">People</label>
+          <label className="label" htmlFor="guests">{people ? "Room for" : "People"}</label>
           <input suppressHydrationWarning id="guests" type="number" min={1} max={20} className="field"
                  value={guests} onChange={(e) => setGuests(e.target.value)} />
         </div>
@@ -127,14 +134,14 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
       <div className="mt-3 grid gap-3 grid-cols-2">
         <div className="col-span-2 sm:col-span-1">
           <label className="label" htmlFor="maxPrice">
-            Budget{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
+            {people ? "Your price" : "Budget"}{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
           </label>
           <div className="flex gap-2">
             <input suppressHydrationWarning id="maxPrice" type="number" min={0} inputMode="numeric"
                    className="field min-w-0 flex-1"
                    placeholder="Any" aria-describedby={place ? undefined : "budget-hint"}
                    value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
-            <select suppressHydrationWarning aria-label="Budget per" className="field !w-auto shrink-0"
+            <select suppressHydrationWarning aria-label={people ? "Price per" : "Budget per"} className="field !w-auto shrink-0"
                     value={unit}
                     onChange={(e) => setBudgetUnit(e.target.value as PricePeriod)}>
               <option value="night">per night</option>
@@ -142,10 +149,10 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
               <option value="month">per month</option>
             </select>
           </div>
-          {!place && <p id="budget-hint" className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>Choose a city to set a budget.</p>}
+          {!place && <p id="budget-hint" className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>{people ? "Choose a city to set a price." : "Choose a city to set a budget."}</p>}
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <label className="label" htmlFor="roomType">Type of place</label>
+          <label className="label" htmlFor="roomType">{people ? "You offer" : "Type of place"}</label>
           <select suppressHydrationWarning id="roomType" className="field" value={roomType}
                   onChange={(e) => setRoomType(e.target.value)}>
             <option value="">Any</option>
@@ -155,7 +162,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
         </div>
       </div>
 
-      <div className="mt-2 flex justify-end">
+      {!people && <div className="mt-2 flex justify-end">
         <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
                 aria-controls="more-filters"
                 className="btn btn-secondary gap-2 !px-3 !text-sm">
@@ -172,9 +179,9 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
             </span>
           )}
         </button>
-      </div>
+      </div>}
 
-      {showFilters && (
+      {!people && showFilters && (
         <div id="more-filters" className="mt-2 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:grid-cols-4">
             {hasAnmeldung(place?.country) && (
@@ -189,7 +196,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 
       <button type="submit" disabled={invalid}
               className={`btn btn-primary mt-4 !flex w-full !min-h-12 ${compact ? "lg:!hidden" : ""}`}>
-        Search homes
+        {people ? "Find people" : "Search homes"}
       </button>
     </form>
   );

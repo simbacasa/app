@@ -1,4 +1,5 @@
-import { ExploreNavigation } from "@/components/explore-navigation";
+import { ExploreTabs, exploreTab } from "@/components/explore-navigation";
+import { PeopleView } from "./people-view";
 import { Suspense } from "react";
 import Link from "next/link";
 import { HistoryBack } from "@/components/v6/history-back";
@@ -29,8 +30,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
   const swapOnly = full && raw.swap === "1";
 
+  // People: members' home searches, read from a host's side.
+  if (exploreTab(raw.tab) === "people") return <PeopleView raw={raw} showMemberDetails={full} />;
   // Explore with no dates yet: the form, on its own page.
-  if (!raw.checkIn && !raw.checkOut) return <Explore canFilterSwaps={full} />;
+  if (!raw.checkIn && !raw.checkOut) return <Explore canFilterSwaps={full} raw={raw} />;
   const parsed = searchSchema.safeParse({
     checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
     // A budget is in the searched city's currency, so it needs a city.
@@ -101,7 +104,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const restNear = nearMisses.filter((l) => !bothWays.has(l.id));
 
   return (
-    <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
+    <Shell raw={raw} canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
         <div className="min-w-0">
           {/* Phones: the map is a view you open from here, not a floating button. */}
@@ -178,15 +181,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 }
 
 function Shell({
-  children, checkIn, checkOut, guests, place, canFilterSwaps,
+  children, checkIn, checkOut, guests, place, canFilterSwaps, raw,
 }: {
+  raw: Record<string, string | string[] | undefined>;
   children: React.ReactNode; checkIn: number; checkOut: number; guests: number; place: string | null; canFilterSwaps: boolean;
 }) {
   return (
     // Bottom padding on mobile so the floating Map pill never covers the last card.
     <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 pb-10 lg:pb-6">
       <div className="mb-2"><HistoryBack fallback="/search" /></div>
-      <ExploreNavigation active="/search" />
+      <ExploreTabs active="places" params={raw} />
       <Suspense fallback={<div className="card h-16 lg:h-32 animate-pulse" />}>
         <SearchSummary checkIn={checkIn} checkOut={checkOut} guests={guests} place={place} canFilterSwaps={canFilterSwaps} />
       </Suspense>
@@ -208,11 +212,11 @@ function SectionHead({ id, kicker, title, note }: {
 }
 
 /** Explore before any dates: the search form, with room to breathe. */
-function Explore({ canFilterSwaps }: { canFilterSwaps: boolean }) {
+function Explore({ canFilterSwaps, raw }: { canFilterSwaps: boolean; raw: Record<string, string | string[] | undefined> }) {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 lg:pt-10">
       <div className="mb-2"><HistoryBack fallback="/" /></div>
-      <ExploreNavigation active="/search" />
+      <ExploreTabs active="places" params={raw} />
       <h1 className="v6-h1 mt-2">Find a home.</h1>
       <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
         Tell us the dates you actually need. We&apos;ll show what fits and then
