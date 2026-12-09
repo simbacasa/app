@@ -195,7 +195,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
 
       <button type="submit" disabled={invalid}
               className={`btn btn-primary mt-4 !flex w-full !min-h-12 ${compact ? "lg:!hidden" : ""}`}>
-        {people ? "Find people" : "Search homes"}
+        {people ? "Show who fits" : "Search homes"}
       </button>
     </form>
   );

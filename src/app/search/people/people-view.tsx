@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { BackLink } from "@/components/v6/back-link";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { SearchForm } from "@/components/search-form";
 import { ProgressiveList } from "@/components/progressive-list";
@@ -77,44 +78,55 @@ export async function PeopleView({ raw }: { raw: Raw }) {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-10 lg:pt-10">
       <div className="mb-2"><BackLink href="/" /></div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <h1 className="v6-h1 mt-2">Find someone to host.</h1>
-          <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
-            Members looking for a home. Tell us what you have free, and we&apos;ll show who fits.
-          </p>
+      <h1 className="v6-h1 mt-2">Share your home.</h1>
+      <section aria-label="Post your home"
+               className="mt-5 border border-petrol-deep bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+        <WindowTitleBar label="Your place" />
+        <div className="px-5 py-5 sm:px-6">
+          <p className="text-[1.0625rem] font-medium text-ink">Have a room or a flat free?</p>
+          <p className="mt-1 text-[0.9375rem] text-ink-muted">Post it in a few steps. Members find it by their dates.</p>
+          <Link href="/new" className="btn btn-primary mt-4 !flex w-full !min-h-12">Post your home</Link>
         </div>
-        <Link href="/new" className="btn btn-primary">Post your home</Link>
-      </div>
-      <div className="mt-6 -mx-4">
-        <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
-          <SearchForm />
-        </Suspense>
-      </div>
+      </section>
 
-      <section aria-labelledby="people-fit" className="mt-10">
-        <p className="v6-edition">{filtered ? "Exact matches" : "Who's looking"}</p>
-        <h2 id="people-fit" className="v6-h2 mt-2">
+      <section aria-labelledby="people-fit" className="mt-12 border-t border-line pt-8">
+        <h2 id="people-fit" className="v6-h2">Or see who&apos;s looking</h2>
+        <p className="mt-1.5 max-w-prose text-sm text-ink-muted">
           {!filtered
-            ? exact.length === 0 ? "No open home searches yet." : `${exact.length} ${exact.length === 1 ? "person is" : "people are"} looking.`
+            ? exact.length === 0 ? "No open home searches yet." : `${exact.length} ${exact.length === 1 ? "member is" : "members are"} looking for a place, newest first.`
             : exact.length === 0 ? "Nobody fits that exactly."
-            : `${exact.length} ${exact.length === 1 ? "person fits" : "people fit"}${dated ? " your dates" : ""}.`}
-        </h2>
-        {filtered && exact.length > 0 && (
-          <p className="mt-1.5 max-w-prose text-sm text-ink-muted">
-            {dated ? `Their whole stay is inside ${formatRange(c.checkIn!, c.checkOut!)}, ${nights} ${nights === 1 ? "night" : "nights"}` : "Their search fits what you entered"}
-            {place ? `, looking in or near ${place}` : ""}.
-          </p>
-        )}
+            : <>{`${exact.length} ${exact.length === 1 ? "person fits" : "people fit"}. `}
+                {dated ? `Their whole stay is inside ${formatRange(c.checkIn!, c.checkOut!)}, ${nights} ${nights === 1 ? "night" : "nights"}` : "Their search fits what you entered"}
+                {place ? `, looking in or near ${place}` : ""}.</>}
+        </p>
+
+        {/* Hosts see people straight away; matching to their dates is optional. */}
+        <details open={Boolean(filtered)} className="group mt-4 border border-petrol-deep bg-[#FFFCF6] shadow-[3px_3px_0_var(--color-line-strong)]">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-[0.9375rem] font-medium text-petrol [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="grid size-4 shrink-0 place-items-center border border-current">
+              <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" shapeRendering="crispEdges">
+                <path d="M2 5h8v2H2z" />
+                <path d="M5 2h2v8H5z" className="group-open:hidden" />
+              </svg>
+            </span>
+            Match to my dates
+            {filtered && <Link href="/search/people" className="ml-auto text-sm font-normal text-ink-muted underline underline-offset-2">Clear</Link>}
+          </summary>
+          <div className="-mt-2 border-t border-dashed border-line-strong">
+            <Suspense fallback={<div className="h-64 animate-pulse bg-[#EEE9DF]" />}>
+              <SearchForm />
+            </Suspense>
+          </div>
+        </details>
+
         {exact.length > 0 && (
-          <div className="mt-4 space-y-3"><ProgressiveList noun="people">{exact.map(card)}</ProgressiveList></div>
+          <div className="mt-6 space-y-3"><ProgressiveList noun="people">{exact.map(card)}</ProgressiveList></div>
         )}
       </section>
 
       {near.length > 0 && (
         <section aria-labelledby="people-close" className="mt-12">
-          <p className="v6-edition">Near matches</p>
-          <h2 id="people-close" className="v6-h2 mt-2">Not quite, but close.</h2>
+          <h2 id="people-close" className="v6-h2">Not quite, but close.</h2>
           <p className="mt-1.5 max-w-prose text-sm text-ink-muted">
             Each one says what doesn&apos;t fit. Plans are sometimes flexible, so it can be worth asking.
           </p>

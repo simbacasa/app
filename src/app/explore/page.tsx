@@ -6,7 +6,7 @@ export const metadata = { title: "Explore · SimbaCasa" };
 
 const CHOICES = [
   { href: "/search", title: "A home", hint: "Rooms and flats members are sharing." },
-  { href: "/search/people", title: "People to host", hint: "Members looking for a place, and when they need it." },
+  { href: "/search/people", title: "Share your home", hint: "Post your place, and see who's looking for one." },
 ] as const;
 
 /** The Explore button: one question, two doors. Open to everyone. */
