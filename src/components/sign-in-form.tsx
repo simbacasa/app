@@ -68,7 +68,9 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
       </button>
       {!telegram && (
         <p role="status" className="mt-2 text-sm text-ink-muted">
-          Telegram sign-in is unavailable right now. Please try again shortly.
+          {testMembers.length > 0
+            ? "Telegram sign-in isn’t set up here. Use a test account below."
+            : "Telegram sign-in is unavailable right now. Please try again shortly."}
         </p>
       )}
       {error && telegram && <RetroError className="mt-3 text-left">{error}</RetroError>}
@@ -76,7 +78,7 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
       {children}
 
       {testMembers.length > 0 && (
-        <details className="mt-8 border-t border-line pt-2 text-left">
+        <details open={!telegram} className="mt-8 border-t border-line pt-2 text-left">
           <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Test accounts</summary>
           {testCodeRequired && (
             <>

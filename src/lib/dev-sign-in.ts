@@ -1,4 +1,11 @@
-/** Optional demo accounts for local development and code-protected Vercel Previews. */
+/**
+ * Test accounts, kept on purpose next to Telegram sign-in (Ezequiel, 9 Dec 2026):
+ *
+ *  - Local development (`npm run dev` on localhost): one click, on by default,
+ *    no setting needed. Set ENABLE_LOCAL_TEST_SIGN_IN=0 to turn it off.
+ *  - Vercel Preview: only with TEST_SIGN_IN_CODE (16+ characters), typed in.
+ *  - Production: never. Telegram only.
+ */
 import { createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import type { BetterAuthPlugin } from "better-auth";
@@ -31,7 +38,7 @@ function isLoopbackUrl(value: string | undefined): boolean {
 export function isLocalDemoSignInEnabled(): boolean {
   return process.env.NODE_ENV === "development"
     && !process.env.VERCEL_ENV
-    && process.env.ENABLE_LOCAL_TEST_SIGN_IN === "1"
+    && process.env.ENABLE_LOCAL_TEST_SIGN_IN !== "0"
     && isLoopbackUrl(process.env.BETTER_AUTH_URL);
 }
 

@@ -7,6 +7,7 @@ describe("test sign-in", () => {
   it("requires an explicit development code of at least 16 characters", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "0"); // one-click off: only the code counts
     for (const code of ["", "short"]) {
       vi.stubEnv("TEST_SIGN_IN_CODE", code);
       expect(isDevSignInEnabled()).toBe(false);
@@ -15,11 +16,22 @@ describe("test sign-in", () => {
     expect(isDevSignInEnabled()).toBe(true);
   });
 
-  it("allows explicit one-click development only with a loopback auth URL", () => {
+  it("is on by default for local development, and can be turned off", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VERCEL_ENV", "");
     vi.stubEnv("TEST_SIGN_IN_CODE", "");
-    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "1");
+    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "");
+    vi.stubEnv("BETTER_AUTH_URL", "http://localhost:4000");
+    expect(isDevSignInEnabled()).toBe(true);
+    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "0");
+    expect(isDevSignInEnabled()).toBe(false);
+  });
+
+  it("allows one-click development only with a loopback auth URL", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("TEST_SIGN_IN_CODE", "");
+    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "");
     vi.stubEnv("BETTER_AUTH_URL", "https://example.com");
     expect(isDevSignInEnabled()).toBe(false);
     vi.stubEnv("BETTER_AUTH_URL", "http://localhost:4000");

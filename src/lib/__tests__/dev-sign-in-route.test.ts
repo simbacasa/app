@@ -33,10 +33,11 @@ describe("POST /api/auth/dev/sign-in", () => {
     }
   });
 
-  it("does not register the endpoint in development without explicit configuration", async () => {
+  it("does not register the endpoint in development when one-click is turned off and there's no code", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VERCEL_ENV", "");
     vi.stubEnv("TEST_SIGN_IN_CODE", "");
+    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "0");
     const response = await postSignIn("u_anna", code);
     expect(response.status).toBe(404);
     expect(response.headers.get("set-cookie")).toBeNull();
@@ -58,6 +59,7 @@ describe("POST /api/auth/dev/sign-in", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VERCEL_ENV", "");
     vi.stubEnv("TEST_SIGN_IN_CODE", code);
+    vi.stubEnv("ENABLE_LOCAL_TEST_SIGN_IN", "0");
     for (const supplied of ["a-wrong-test-code", undefined]) {
       const response = await postSignIn("u_anna", supplied);
       expect(response.status).toBe(403);

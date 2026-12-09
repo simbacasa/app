@@ -67,12 +67,29 @@ Signing in needs Telegram keys (see `.env.example`) and a public https
 address, since Telegram won't redirect to localhost: run a tunnel such as
 `ngrok http 4000` and register its URL with @BotFather.
 
+### Local database
+
+Develop against a database on your own computer, never the shared one:
+
+```bash
+npm run db:local     # start Postgres + PostGIS in Docker (port 5434), kept between restarts
+npm run db:migrate   # apply migrations to it
+npm run db:seed      # test members and ~30 listings (erases the local data)
+```
+
+`.env.local` points `DATABASE_URL` at `postgres://postgres@localhost:5434/simbacasa`.
+The shared Neon database (production uses it too) lives in `.env.shared` and is
+only touched on purpose, after a migration works locally:
+`npm run db:migrate:shared`.
+
 ### Demo accounts
 
-For one-click demo sign-in on your machine, set `ENABLE_LOCAL_TEST_SIGN_IN=1`,
-use a loopback `BETTER_AUTH_URL` (such as `http://localhost:4000`) and bind
-Next.js to loopback with `npm run dev -- --hostname 127.0.0.1`. Then open
-**Test accounts** on the sign-in page. Keep this mode off when using a tunnel.
+Locally, test accounts are on by default: run `npm run dev`, open the sign-in
+page and pick one under **Test accounts** (Anna is an admin, Cleo and Ben are
+approved members, Gil is signed in but not approved). It only works with a
+loopback `BETTER_AUTH_URL` such as `http://localhost:4000`, so it switches itself
+off when you use a tunnel. Set `ENABLE_LOCAL_TEST_SIGN_IN=0` to turn it off.
+Production only ever uses Telegram.
 
 For code-protected testing, set a randomly generated `TEST_SIGN_IN_CODE`
 (16–200 characters) in local development or the Vercel **Preview** environment.
