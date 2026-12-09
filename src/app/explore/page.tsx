@@ -102,7 +102,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             : <Link href={href({ sort: "fit" })} className="v6-link inline-flex min-h-11 items-center text-sm" scroll={false}>
                 {tab === "homes" ? "Sort by fit with your search" : "Sort by fit with your home"}
               </Link>)}
-          <DetailedSearch tab={tab} />
+          {/* People: browsing is enough here; the host filters live on Who's looking. */}
+          {tab === "homes" && <DetailedSearch tab="homes" />}
         </div>
       </div>
 
