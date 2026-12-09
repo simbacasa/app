@@ -3,7 +3,7 @@ import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
-import { currentUser, isMember } from "@/lib/session";
+import { currentUser } from "@/lib/session";
 import { getRequest, getActiveMemberSearch, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { isOwnPublishedListing } from "@/lib/swap";
 import { runSearch } from "@/lib/search";
@@ -32,7 +32,8 @@ export default async function RequestPage({ params, searchParams }: {
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
   const existing = viewer ? await getRequest(id) : null;
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
-  const showMemberDetails = isOwner || Boolean(viewer && isMember(viewer));
+  // Everyone sees the whole search, as on Explore → People.
+  const showMemberDetails = true;
   const request = isOwner ? existing : await getActiveMemberSearch(id);
   if (!request) notFound();
 
@@ -61,7 +62,7 @@ export default async function RequestPage({ params, searchParams }: {
       </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Your dates, city and search basics are visible to visitors. Your personal note is for members. The homes that fit are below.
+          Your search is on Explore → People for everyone to see; only members can get in touch. The homes that fit are below.
         </Moment>
       )}
       <section className="card p-5">

@@ -1,5 +1,6 @@
 "use client";
 
+import { contactGateHref } from "@/lib/member-gate";
 import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import Link from "next/link";
@@ -36,8 +37,8 @@ export function ContactReveal({
   if (!signedIn) {
     return (
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm text-ink-soft">Sign in to say hello to the host.</p>
-        <Link href={`/sign-in?next=/listing/${listingId}`} className="btn btn-primary w-full sm:w-auto">Sign in</Link>
+        <p className="text-sm text-ink-soft">Members say hello on Telegram.</p>
+        <Link href={contactGateHref(listingId)} className="btn btn-primary w-full sm:w-auto">Say hello</Link>
       </div>
     );
   }

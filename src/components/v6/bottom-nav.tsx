@@ -19,7 +19,7 @@ const NAV_ITEMS: { href: string; label: string; icon: string; match: (p: string)
     icon: "post" },
   { href: "/my-listings", label: "My Posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p),
     icon: "my-posts" },
-  { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p.startsWith("/members"),
+  { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p === "/members" || p.startsWith("/members/"),
     icon: "profile" },
 ];
 

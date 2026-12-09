@@ -20,7 +20,7 @@ export default async function MembersOnlyPage({ searchParams }: { searchParams: 
 
   return (
     <div className="mx-auto max-w-md px-5 pt-10 pb-10 sm:pt-16">
-      {gate.key && <NavTab tab={gate.key} />}
+      <NavTab tab={gate.key ?? "explore"} />
       <section aria-labelledby="members-only-title"
                className="border border-petrol-deep bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
         <WindowTitleBar label="Members only" />
@@ -33,8 +33,8 @@ export default async function MembersOnlyPage({ searchParams }: { searchParams: 
           <Link href={gate.signIn} className="btn btn-primary mt-5">Sign in</Link>
         </div>
       </section>
-      <Link href="/search" className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
-        <span aria-hidden>‹</span> Back to Explore
+      <Link href={gate.key ? "/search" : gate.path} className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
+        <span aria-hidden>‹</span> {gate.key ? "Back to Explore" : "Back to the home"}
       </Link>
     </div>
   );

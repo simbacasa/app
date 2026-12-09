@@ -50,10 +50,10 @@ export function peopleCriteria(raw: Raw): PeopleCriteria {
 }
 
 /**
- * Explore → People: who is looking for a home, for hosts. Visitors see the
- * basics (city, dates, budget, type); names, areas and notes are for members.
+ * Explore → People: who is looking for a home, for hosts. Everyone sees the
+ * whole search; getting in touch is for members.
  */
-export async function PeopleView({ raw, showMemberDetails }: { raw: Raw; showMemberDetails: boolean }) {
+export async function PeopleView({ raw }: { raw: Raw }) {
   const c = peopleCriteria(raw);
   const rows: Flat[] = (await listMemberSearches()).map(({ request, member }) => ({ ...request, member }));
   const { exact, near } = matchPeople(rows, c);
@@ -64,10 +64,10 @@ export async function PeopleView({ raw, showMemberDetails }: { raw: Raw; showMem
 
   const card = ({ request: r, reasons }: PeopleMatch<Flat>) => (
     <div key={r.id}>
-      <HomeSearchCard href={`/requests/${r.id}`} member={showMemberDetails ? r.member : undefined}
+      <HomeSearchCard href={`/requests/${r.id}`} member={r.member}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
-        roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={showMemberDetails ? r.areas : undefined}
-        note={showMemberDetails ? r.note : undefined}
+        roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
+        note={r.note}
         budget={r.maxBudgetCents !== null && r.budgetPeriod ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null} />
       {reasons.length > 0 && (
         <p className="mt-2 border-l-2 border-gold pl-3 text-sm text-ink">{reasons.join(" · ")}</p>

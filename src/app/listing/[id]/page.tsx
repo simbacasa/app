@@ -38,9 +38,10 @@ export default async function ListingPage({ params, searchParams }: {
   const isOwner = viewer?.id === listing.hostId;
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
   if (listing.status === "paused" && !isOwner) notFound();
-  // Approved members (and admins) see everything; everyone else the basics.
-  const full = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
-  const photos = full ? listing.photoKeys : listing.photoKeys.slice(0, 1);
+  // Everyone sees the whole post (never the street address); contacting the
+  // host and opening their member page are for members.
+  const member = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
+  const photos = listing.photoKeys;
   const pin = { lat: approximate(listing.lat), lng: approximate(listing.lng) };
 
   const rates = quotedRates(listing);
@@ -126,7 +127,7 @@ export default async function ListingPage({ params, searchParams }: {
           <div className="mt-4 lg:hidden">{price}</div>
 
           {/* The person behind the home: the same member line as everywhere. */}
-          {full ? (
+          {member ? (
             <Link href={`/members/${listing.host.id}`}
                   className="mt-6 flex items-center gap-3 border-y border-line py-4 group">
               <Avatar name={listing.host.name} image={listing.host.image} size={48} />
@@ -137,11 +138,19 @@ export default async function ListingPage({ params, searchParams }: {
                 {listing.fairRentPledged && <PledgeMark />}
               </span>
             </Link>
-          ) : listing.fairRentPledged ? (
-            <div className="mt-6 border-y border-line py-3"><PledgeMark /></div>
-          ) : null}
+          ) : (
+            <div className="mt-6 flex items-center gap-3 border-y border-line py-4">
+              <Avatar name={listing.host.name} image={listing.host.image} size={48} />
+              <span className="min-w-0 flex-1 text-sm text-ink-muted">
+                Shared by <span className="font-medium text-ink">{listing.host.name?.trim() || "a member"}</span>
+              </span>
+              <span className="flex flex-col items-end gap-1">
+                {listing.fairRentPledged && <PledgeMark />}
+              </span>
+            </div>
+          )}
 
-          {full && listing.swapDestination && (
+          {listing.swapDestination && (
             <section className="mt-6 border-l-2 border-petrol bg-petrol-tint p-4">
               <h2 className="font-semibold">Swap possible</h2>
               <p className="mt-1 break-words text-sm">The host would like to stay in {listing.swapDestination}.</p>
@@ -152,28 +161,7 @@ export default async function ListingPage({ params, searchParams }: {
             <p className="mt-6 max-w-prose text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
           )}
 
-          {!full && (
-            <div className="mt-6 bg-petrol-tint p-4 text-sm text-ink">
-              {viewer ? (
-                <>
-                  The address, full description, all the photos and who&apos;s hosting are
-                  for approved members.{" "}
-                  <Link href="/join" className="underline underline-offset-2">Your membership</Link>
-                </>
-              ) : (
-                <>
-                  The address, full description, all the photos and who&apos;s hosting are
-                  for members.{" "}
-                  <Link href={`/sign-in?next=/listing/${listing.id}`} className="underline underline-offset-2">
-                    Sign in
-                  </Link>{" "}
-                  to see them.
-                </>
-              )}
-            </div>
-          )}
-
-          {full && listing.description && (
+          {listing.description && (
             <section className="mt-8 max-w-prose">
               <h2 className="v6-h2">In the host&apos;s words.</h2>
               <p className="mt-3 whitespace-pre-wrap leading-relaxed text-ink-soft">

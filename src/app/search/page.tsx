@@ -5,7 +5,7 @@ import Link from "next/link";
 import { HistoryBack } from "@/components/v6/history-back";
 import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
-import { approximatePin, basicsOnly } from "@/lib/visibility";
+import { approximatePin } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
 import { budgetPerNight, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
@@ -31,7 +31,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const swapOnly = full && raw.swap === "1";
 
   // People: members' home searches, read from a host's side.
-  if (exploreTab(raw.tab) === "people") return <PeopleView raw={raw} showMemberDetails={full} />;
+  if (exploreTab(raw.tab) === "people") return <PeopleView raw={raw} />;
   // Explore with no dates yet: the form, on its own page.
   if (!raw.checkIn && !raw.checkOut) return <Explore canFilterSwaps={full} raw={raw} />;
   const parsed = searchSchema.safeParse({
@@ -75,19 +75,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
   // Without an approved account: the area and a rough pin, not the address.
   const { checkIn, checkOut } = results;
-  const exact = results.exact.map(full ? approximatePin : basicsOnly);
-  const nearMisses = results.nearMisses.map(full ? approximatePin : basicsOnly);
+  const exact = results.exact.map(approximatePin);
+  const nearMisses = results.nearMisses.map(approximatePin);
   const nothing = exact.length === 0 && nearMisses.length === 0;
   // Who's hosting is members-only, like on the listing page.
-  const hosts = full
-    ? await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map())
-    : new Map();
+  const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
   const nights = checkOut - checkIn;
 
   // LOCAL DRAFT, swaps: members only, like host identity.
   const resultIds = [...exact, ...nearMisses].map((l) => l.id);
-  const swapIds = swapOnly ? new Set(resultIds) : full
-    ? await swapListingIds(resultIds).catch(() => new Set<number>()) : new Set<number>();
+  const swapIds = swapOnly ? new Set(resultIds)
+    : await swapListingIds(resultIds).catch(() => new Set<number>());
   const offers = full && viewer ? await swapOffersOf(viewer.id).catch(() => []) : [];
   const bothWays = new Map(
     (offers.length > 0 && viewer
