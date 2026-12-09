@@ -9,7 +9,7 @@ import { eq, and, desc, gt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, users } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
-import { NIGHTS_IN, type PricePeriod } from "./pricing";
+import { budgetPerNight, nightsPerPeriod, type PricePeriod, type StaySpan } from "./pricing";
 import { currencyFor } from "./currency";
 import type { RequestInput } from "./validation";
 import type { SearchParams } from "./search-query";
@@ -39,8 +39,9 @@ export function requestToSearch(r: HousingRequest): SearchParams {
     checkIn: r.checkIn,
     checkOut: r.checkOut,
     guests: r.guests,
-    maxPricePerNightCents: budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod),
+    maxPricePerNightCents: budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, r),
     budgetPeriod: r.budgetPeriod ?? undefined,
+    budgetPeriodNights: r.budgetPeriod ? nightsPerPeriod(r.budgetPeriod, r) : undefined,
     roomType: r.roomType === "either" ? null : r.roomType,
     flintaOnly: r.flintaOnly,
     anmeldung: r.needsAnmeldung,
@@ -51,10 +52,15 @@ export function requestToSearch(r: HousingRequest): SearchParams {
   };
 }
 
-/** A budget for one period, normalised to one night like listing prices are. */
-export function budgetPerNightCents(cents: number | null, period: PricePeriod | null): number | null {
+/**
+ * A budget for one period as a nightly amount, the same way the home search
+ * does it (pricing.ts): with the request's dates a month is the calendar
+ * month(s) of the stay, 28 to 31 nights; without them, 30.
+ */
+export function budgetPerNightCents(cents: number | null, period: PricePeriod | null,
+  stay?: StaySpan): number | null {
   if (cents === null || period === null) return null;
-  return Math.round(cents / NIGHTS_IN[period]);
+  return budgetPerNight(cents, period, stay);
 }
 
 export async function getRequest(id: number): Promise<HousingRequest | null> {
