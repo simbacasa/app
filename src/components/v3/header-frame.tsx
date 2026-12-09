@@ -8,11 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
 import { LionSeal } from "@/components/v6/lion-seal";
-import { DesktopNav } from "@/components/v6/bottom-nav";
 
 /**
  * V6 header: a light editorial masthead on every page. The circular lion and
- * the wordmark; on desktop the same pixel-icon items as the phone bar, a menu on phones. Signed-in
+ * the wordmark, and a menu on phones. Signed-in people get the pixel-icon
+ * bar at the bottom on every screen size (bottom-nav.tsx). Signed-in
  * phones use the bottom bar for main destinations and the menu for secondary links.
  */
 export type HeaderViewer = {
@@ -71,7 +71,6 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </Link>
 
         <div className="flex items-center gap-1">
-          <DesktopNav signedIn={viewer.signedIn} />
           {!viewer.signedIn && (
             <Link href="/join" onNavigate={closeMenu} aria-current={current("/join")}
                   className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Log in / Join</Link>

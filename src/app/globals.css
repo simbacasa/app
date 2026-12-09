@@ -711,9 +711,11 @@
  * things; no ornamental shadows, pills or heavy headings.
  */
 :root { --v6-nav-h: 0px; }
-/* The signed-in mobile bottom bar reserves its height for fixed elements. */
-@media (max-width: 1023.98px) {
-  :root:has(.v6-bottom-nav) { --v6-nav-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+/* The signed-in bottom bar reserves its height for fixed elements; on
+   desktop it floats 1rem up as a dock, so reserve that gap too. */
+:root:has(.v6-bottom-nav) { --v6-nav-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) {
+  :root:has(.v6-bottom-nav) { --v6-nav-h: 5.5rem; }
 }
 body { padding-bottom: var(--v6-nav-h); }
 
