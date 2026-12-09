@@ -13,6 +13,7 @@ import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/
 import { getListingsByHost } from "@/lib/listings";
 import { bestHomeFit, bestPersonFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
+import { prefillGateHref } from "@/lib/member-gate";
 
 export const metadata = { title: "Explore · SimbaCasa" };
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const raw = await searchParams;
   const tab: "homes" | "people" = raw.tab === "people" ? "people" : "homes";
   const shown = Math.min(240, Math.max(PAGE, Number(raw.n) || PAGE));
-  const byFit = raw.sort === "fit";
+  const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
 
   const [homes, searches] = await Promise.all([
@@ -42,9 +43,12 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const options = locationOptions(places, picked);
 
   // The fit meter: with your own search post (homes) or your own home that's up (people).
+  // A Newest / Best fit switch for members with a post to compare with.
+  let hasOwn = false;
   let cards: { key: number; fit: number | null; label: string | null; node: React.ReactNode }[];
   if (tab === "homes") {
     const own = viewer ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
+    hasOwn = own.length > 0;
     cards = homes.filter((h) => inPicked(h, picked)).map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
       const best = bestHomeFit(h, own);
@@ -54,13 +58,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const offers = viewer
       ? (await getListingsByHost(viewer.id).catch(() => [])).filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0)
       : [];
+    hasOwn = offers.length > 0;
     cards = people.filter(({ request }) => inPicked(request, picked)).map(({ request, member }) => {
       const best = bestPersonFit(request, offers, criteriaForListing);
       return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={member} /> };
     });
   }
-  const anyFit = cards.some((c) => c.fit !== null);
-  if (byFit && anyFit) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
+  if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
 
   const href = (change: Record<string, string | null>) => {
     const next = new URLSearchParams();
@@ -77,7 +81,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <div className="mb-2"><BackLink href="/" /></div>
       <h1 className="v6-h1 mt-2">Explore.</h1>
       <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
-        What members have posted lately, newest first.
+        What members have posted lately.
       </p>
 
       {/* Two retro tabs; the place stays when switching. */}
@@ -97,21 +101,43 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <LocationFilter picked={picked} {...options} />
         </Suspense>
         <div className="flex flex-wrap items-center gap-x-5">
-          {anyFit && (byFit
-            ? <Link href={href({ sort: null })} className="v6-link inline-flex min-h-11 items-center text-sm" scroll={false}>Newest first</Link>
-            : <Link href={href({ sort: "fit" })} className="v6-link inline-flex min-h-11 items-center text-sm" scroll={false}>
-                {tab === "homes" ? "Sort by fit with your search" : "Sort by fit with your home"}
-              </Link>)}
+          {(
+            <div role="group" aria-label="Order" className="flex items-center gap-2 text-sm">
+              <span className="text-ink-muted">Show</span>
+              <span className="inline-flex border border-petrol">
+                {([["newest", "Newest"], ["fit", tab === "homes" ? "Best fit with your search" : "Best fit with your home"]] as const).map(([v, label]) => {
+                  const on = (v === "fit") === byFit;
+                  return (
+                    <Link key={label} href={href({ sort: v })} scroll={false} aria-current={on ? "true" : undefined}
+                          className={`inline-flex min-h-10 items-center px-3 ${on ? "bg-petrol text-[#F8F5EE]" : "text-petrol hover:bg-[#EEE9DF]"}`}>
+                      {label}
+                    </Link>
+                  );
+                })}
+              </span>
+            </div>
+          )}
           {/* People: browsing is enough here; the host filters live on Who's looking. */}
           {tab === "homes" && <DetailedSearch tab="homes" />}
         </div>
       </div>
 
+      {byFit && !hasOwn && (
+        <p className="mt-4 border-l-2 border-gold pl-3 text-sm text-ink">
+          {tab === "homes" ? "Post a search to see which homes fit you best." : "Post your home to see who fits it best."}{" "}
+          <Link className="v6-link" href={tab === "homes"
+            ? (viewer ? "/requests/new" : prefillGateHref("search", {}))
+            : (viewer ? "/new" : prefillGateHref("share", {}))}>
+            {tab === "homes" ? "Post a search" : "Post your home"}
+          </Link>
+        </p>
+      )}
+
       {cards.length > 0 ? (
         <>
           <p className="mt-4 text-sm text-ink-muted">
             {cards.length} {tab === "homes" ? (cards.length === 1 ? "home" : "homes") : (cards.length === 1 ? "person looking" : "people looking")}
-            {byFit && anyFit ? ", best fit first" : ", newest first"}
+            {byFit && hasOwn ? ", best fit first" : ", newest first"}
           </p>
           <div className="mt-1 grid divide-y divide-[#E8E1D6] md:grid-cols-3 md:gap-x-8 md:divide-y-0">
             {cards.slice(0, shown).map((c) => (
