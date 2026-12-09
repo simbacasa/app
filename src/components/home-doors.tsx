@@ -70,11 +70,12 @@ function DoorDialog({ door, onClose, signedIn }: {
           : <SearchForm key="share" mode="share"
               onQuery={(q) => router.push(signedIn ? postFormHref(q) : prefillGateHref("share", q))} />}
       </Suspense>
-      {door === "share" && (
-        <p className="mx-4 mb-3 text-sm sm:mx-6">
-          <Link href="/explore?tab=people" className="v6-link">Just see who&apos;s looking</Link>
-        </p>
-      )}
+      {/* Not sure yet? Browse what's posted, newest first. */}
+      <p className="mx-4 mb-3 text-sm sm:mx-6">
+        {door === "home"
+          ? <Link href="/explore?sort=newest" className="v6-link">Just browse the homes</Link>
+          : <Link href="/explore?tab=people" className="v6-link">Just see who&apos;s looking</Link>}
+      </p>
     </RetroDialog>
   );
 }
