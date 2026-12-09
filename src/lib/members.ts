@@ -1,7 +1,7 @@
 /**
  * Members as admins see them: who they are and who vouched for them.
  */
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
@@ -33,7 +33,7 @@ export async function pendingJoinRequests() {
     .select({ person: { ...personFields, applicationProfile: users.applicationProfile }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
-    .where(and(eq(users.memberStatus, "pending"), isNotNull(users.joinRequestedAt)))
+    .where(and(eq(users.memberStatus, "pending"), isNotNull(users.joinRequestedAt), isNull(users.invitedById)))
     .orderBy(users.joinRequestedAt);
   return rows.map((r) => ({ ...r, inviter: r.inviter?.id ? r.inviter : null }));
 }

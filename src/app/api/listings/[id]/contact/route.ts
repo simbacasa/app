@@ -1,17 +1,14 @@
 import { revealContact } from "@/lib/contact";
-import { requireContactableUser, requireOnboarding, requireVerifiedContact, authErrorResponse } from "@/lib/session";
+import { requireIdentityApplicant, requireVerifiedContact, authErrorResponse, isMember, MembershipRequiredError } from "@/lib/session";
 
-/**
- * Revealing a contact requires having given one yourself. The board only works
- * if it is reciprocal — a lurker collecting handles gives nothing back.
- */
+/** Verified members can reveal the host’s Telegram contact. */
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
-    requireOnboarding(user);
+    const user = await requireIdentityApplicant();
+    if (!isMember(user)) throw new MembershipRequiredError();
     requireVerifiedContact(user);
     const listingId = Number((await params).id);
     if (!Number.isInteger(listingId)) {

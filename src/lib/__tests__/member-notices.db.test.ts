@@ -106,7 +106,7 @@ describe.skipIf(!hasTestDatabase)("member notices (database, mocked Telegram)", 
     beforeEach(async () => {
       await membership("itest_anna", "2026-03-01T00:00:00+01:00", ENDS);
     });
-    const membershipDms = () => dmsTo(990001).map((c) => String(c.params.text)).filter((t) => /membership (runs|ended)/.test(t));
+    const membershipDms = () => dmsTo(990001).map((c) => String(c.params.text)).filter((t) => /publishing access (runs|ended)/.test(t));
 
     it("tells them two weeks before and after it ended, once each", async () => {
       const { sendMemberNotices } = await notices();

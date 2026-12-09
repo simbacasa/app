@@ -39,9 +39,15 @@ export function contactGateHref(listingId: number): string {
 }
 
 /** A home's page, from "listing-<id>"; digits only, so it stays on SimbaCasa. */
+export function searchContactGateHref(id: number): string {
+  return `/members-only?to=request-${id}`;
+}
+
 function listingPath(key: unknown): string | null {
   const m = typeof key === "string" ? /^listing-([1-9]\d{0,9})$/.exec(key) : null;
-  return m ? `/listing/${m[1]}` : null;
+  if (m) return `/listing/${m[1]}`;
+  const search = typeof key === "string" ? /^request-([1-9]\d{0,9})$/.exec(key) : null;
+  return search ? `/requests/${search[1]}` : null;
 }
 
 /**
@@ -54,7 +60,7 @@ export function gateLinks(
 ): { key: GateKey | null; line: string; path: string; signIn: string } {
   const listing = listingPath(key);
   const gate = isGateKey(key) ? MEMBER_GATES[key]
-    : listing ? { path: listing, line: "Sign in to say hello to the host." } : null;
+    : listing ? { path: listing, line: "Sign in to write to this member." } : null;
   // Share a home carries its checked quick-start values on to the post form.
   const path = key === "share" ? postFormHref(extra)
     : key === "search" ? searchPostHref(extra) : gate?.path ?? "/";

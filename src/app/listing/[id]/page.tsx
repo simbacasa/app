@@ -8,7 +8,6 @@ import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
 import { currentUser, isIdVerified, isMember } from "@/lib/session";
-import { hasContact } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { approximate, areaOf } from "@/lib/visibility";
@@ -112,13 +111,13 @@ export default async function ListingPage({ params, searchParams }: {
         </p>
       )}
 
-      {justPosted && isOwner && listing.status === "published" && (
+      {isOwner && justPosted && listing.status === "published" && (
         <Moment title="Your home is up." className="mb-6 max-w-md">
           It&apos;s on the board now. People searching your dates will find it
           and can say hello on Telegram.
         </Moment>
       )}
-      {justPosted && isOwner && listing.status === "published" && <WhosLooking listing={listing} />}
+      {isOwner && justPosted && listing.status === "published" && <WhosLooking listing={listing} />}
 
       {/* Photos first, one at a time: the details stay a swipe away. */}
       {photos.length > 0 ? (
@@ -157,10 +156,7 @@ export default async function ListingPage({ params, searchParams }: {
             </Link>
           ) : (
             <div className="mt-6 flex items-center gap-3 border-y border-line py-4">
-              <Avatar name={listing.host.name} image={listing.host.image} size={48} />
-              <span className="min-w-0 flex-1 text-sm text-ink-muted">
-                Shared by <span className="font-medium text-ink">{listing.host.name?.trim() || "a member"}</span>
-              </span>
+              <span className="min-w-0 flex-1 text-sm text-ink-muted">Shared by a member</span>
               <span className="flex flex-col items-end gap-1">
                 {listing.fairRentPledged && <PledgeMark />}
               </span>
@@ -233,7 +229,6 @@ export default async function ListingPage({ params, searchParams }: {
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
                                onboardingAccepted={viewer ? hasAcceptedOnboarding(viewer) : false}
-                               hasContact={viewer ? hasContact(viewer) : false}
                                idCheckStatus={viewer?.idCheckStatus ?? "none"} />
                 <p className="mt-4 text-xs text-ink-muted">
                   SimbaCasa doesn&apos;t take bookings or payments: you agree

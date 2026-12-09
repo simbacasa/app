@@ -10,3 +10,8 @@ export function onboardingReady(user: Progress & Pick<User, "memberStatus" | "id
   return !user.isBanned && user.memberStatus === "member"
     && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user);
 }
+
+export function canSubmitIdentity(user: Progress & Pick<User, "memberStatus" | "invitedById" | "isBanned">): boolean {
+  return !user.isBanned && hasAcceptedOnboarding(user) &&
+    (user.memberStatus === "member" || (user.memberStatus === "pending" && Boolean(user.invitedById)));
+}

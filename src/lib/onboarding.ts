@@ -93,11 +93,7 @@ export async function checkCommunityAccess(user: User): Promise<Outcome> {
     if (approved) return { ok: true };
     return { ok: false, message: "Your account status changed. Reload the page to continue." };
   }
-  if (status === "outside" && user.invitedById) {
-    await getDb().update(users).set({ joinRequestedAt: now, updatedAt: now })
-      .where(and(scope, isNull(users.joinRequestedAt)));
-    return { ok: true };
-  }
+  if (user.invitedById) return { ok: true };
   if (user.joinRequestedAt) return { ok: true };
   return status === "outside"
     ? { ok: false, message: "We couldn’t find you in the SimbaCasa Telegram group. If a member invited you, open their link to continue." }

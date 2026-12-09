@@ -3,7 +3,7 @@
  * handlers. R2 and Telegram are faked by stubbing fetch.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
-import { hasTestDatabase, testSql, createUser, createListing, cleanup } from "@/test/db-fixtures";
+import { hasTestDatabase, testSql, createUser, createListing, createRequest, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
@@ -72,8 +72,8 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(uploadUrl).toContain("/ids/"); // the private bucket, never the photos one
     return key as string;
   };
-  const submit = async (docKey: string, selfieKey: string) =>
-    (await import("@/app/api/id-check/route")).POST(post({ docKey, selfieKey }));
+  const submit = async (docKey: string, selfieKey: string, next?: string) =>
+    (await import("@/app/api/id-check/route")).POST(post({ docKey, selfieKey, next }));
   const status = async (id = "itest_id") =>
     (await sql`SELECT id_check_status, id_doc_key FROM users WHERE id = ${id}`)[0];
 
@@ -84,6 +84,50 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     r2.sizes.set(doc, MB); r2.sizes.set(selfie, 5 * MB);
     expect((await submit(doc, selfie)).status).toBe(200);
     expect(await status()).toMatchObject({ id_check_status: "submitted", id_doc_key: doc });
+  });
+
+  it("retains the original action and completes onboarding on approval", async () => {
+    const doc = await uploadKey();
+    const selfie = await uploadKey();
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    const next = "/requests/new?city=Lisbon&guests=2";
+    expect((await submit(doc, selfie, next)).status).toBe(200);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    await createUser(sql, "itest_admin", { isAdmin: true });
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(true);
+    const [person] = await sql`
+      SELECT id_check_status, id_doc_key, id_selfie_key, onboarding_return_path, onboarding_completed_at
+      FROM users WHERE id = 'itest_id'
+    `;
+    expect(person).toMatchObject({
+      id_check_status: "verified", id_doc_key: null, id_selfie_key: null,
+      onboarding_return_path: next, onboarding_completed_at: expect.any(Date),
+    });
+  });
+
+  it("lets an invited applicant submit before approval and admits them through the ID review", async () => {
+    await createUser(sql, "itest_inviter");
+    await createUser(sql, "itest_admin", { isAdmin: true });
+    await sql`UPDATE users SET member_status = 'pending', invited_by_id = 'itest_inviter' WHERE id = 'itest_id'`;
+    const doc = await uploadKey();
+    const selfie = await uploadKey();
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    const { pendingJoinRequests } = await import("@/lib/members");
+    expect(await pendingJoinRequests()).toEqual([]);
+    const { reviewJoinRequest } = await import("@/lib/invites");
+    expect(await reviewJoinRequest("itest_id", "member", "itest_admin")).toBe(false);
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(true);
+    const [person] = await sql`
+      SELECT member_status, id_check_status, onboarding_completed_at FROM users WHERE id = 'itest_id'
+    `;
+    expect(person).toMatchObject({
+      member_status: "member", id_check_status: "verified", onboarding_completed_at: expect.any(Date),
+    });
   });
 
   it("refuses someone else's photos", async () => {
@@ -178,8 +222,22 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const refused = await ask();
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ needsIdCheck: true });
-    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_id'`;
+    await sql`UPDATE users SET id_check_status = 'verified', telegram_handle = NULL WHERE id = 'itest_id'`;
     expect((await ask()).status).toBe(200);
+  });
+
+  it("requires verification to contact a seeker and logs the search reveal", async () => {
+    await createUser(sql, "itest_seeker", { handle: "@itest_seeker" });
+    const id = await createRequest(sql, "itest_seeker", "open");
+    const { POST } = await import("@/app/api/requests/[id]/contact/route");
+    const ask = () => POST(post({}), { params: Promise.resolve({ id: String(id) }) });
+    expect((await ask()).status).toBe(403);
+    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_id'`;
+    const response = await ask();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ channels: [{ url: "https://t.me/itest_seeker" }] });
+    const [reveal] = await sql`SELECT listing_id, request_id FROM contact_reveals WHERE viewer_id = 'itest_id'`;
+    expect(reveal).toEqual({ listing_id: null, request_id: id });
   });
 
   it("publishing still needs a checked ID unless ID_CHECK_REQUIRED_TO_PUBLISH=false", async () => {

@@ -102,7 +102,7 @@ export default async function AdminPage() {
         </div>
       )}
 
-      <h2 className="mt-12 text-xl font-medium tracking-tight">ID checks</h2>
+      <h2 className="mt-12 text-xl font-medium tracking-tight">Application and identity checks</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Compare the ID with the selfie. Either answer deletes both photos; only
         the result, the date and your name are kept. Each photo opened is logged.
@@ -116,6 +116,7 @@ export default async function AdminPage() {
               <div className="min-w-0">
                 <p className="font-medium">{who(p)}</p>
                 <p className="mt-0.5 text-xs text-ink-faint">Sent {date(p.idSubmittedAt)}</p>
+                {p.inviterName && <p className="mt-1 text-sm text-ink-muted">Invited by {p.inviterName}</p>}
               </div>
               <ApplicationDetails application={p.applicationProfile} />
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -129,7 +130,7 @@ export default async function AdminPage() {
                 ))}
               </div>
               <div className="mt-4">
-                <IdReviewActions userId={p.id} name={p.name ?? "this person"} />
+                <IdReviewActions userId={p.id} name={p.name ?? "this person"} isApplication={p.memberStatus === "pending"} />
               </div>
             </article>
           ))}

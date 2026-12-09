@@ -9,7 +9,7 @@
  * Photos are stored separately and read only through the authenticated admin
  * route, which logs every successful read. Upload keys are scoped to members.
  */
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { idCheckViews, users, type User } from "@/db/schema";
 import { isOwnIdCheckKey } from "./photos";
@@ -17,9 +17,11 @@ import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./i
 
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
+import { onboardingReturnPath } from "./onboarding-return";
+import { canSubmitIdentity } from "./onboarding-progress";
 
 export async function submitIdCheck(
-  user: User, docKey: string, selfieKey: string,
+  user: User, docKey: string, selfieKey: string, next?: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   if (user.idCheckStatus === "verified") return { ok: false, message: "Your ID is already checked." };
   if (!isOwnIdCheckKey(user.id, docKey) || !isOwnIdCheckKey(user.id, selfieKey) || docKey === selfieKey) {
@@ -27,10 +29,10 @@ export async function submitIdCheck(
   }
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
-    if (!person || person.idCheckStatus === "verified") {
+    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified") {
       return { ok: false, message: "This account cannot submit another ID check." };
     }
-    // A retry of the same submission is fine: nothing changes.
+    // A retry of the same submission keeps its original retention deadline.
     if (person.idCheckStatus === "submitted" && person.idDocKey === docKey && person.idSelfieKey === selfieKey) {
       return { ok: true };
     }
@@ -50,6 +52,8 @@ export async function submitIdCheck(
     const now = new Date();
     await tx.update(users).set({
       idCheckStatus: "submitted", idDocKey: docKey, idSelfieKey: selfieKey,
+      onboardingReturnPath: onboardingReturnPath(next) ?? person.onboardingReturnPath,
+      ...(person.memberStatus === "pending" ? { joinRequestedAt: person.joinRequestedAt ?? now } : {}),
       idSubmittedAt: now, updatedAt: now,
     }).where(eq(users.id, user.id));
     return { ok: true };
@@ -64,12 +68,18 @@ export async function reviewIdCheck(
     const [person] = await tx.select().from(users)
       .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("update");
-    if (!person) return false;
+    if (!person || !canSubmitIdentity(person)) return false;
     await deleteIdPhotos(person);
     const now = new Date();
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
       idCheckedAt: now, idCheckedById: adminId, updatedAt: now,
+      ...(decision === "verified" ? {
+        onboardingCompletedAt: person.onboardingCompletedAt ?? now,
+        ...(person.memberStatus === "pending" ? {
+          memberStatus: "member" as const, reviewedById: adminId, reviewedAt: now,
+        } : {}),
+      } : {}),
     }).where(eq(users.id, userId));
     return true;
   });
@@ -85,7 +95,8 @@ async function deleteIdPhotos(person: Pick<User, "idDocKey" | "idSelfieKey">) {
 export async function pendingIdChecks() {
   const rows = await getDb().select({
     id: users.id, name: users.name, telegramHandle: users.telegramHandle, idSubmittedAt: users.idSubmittedAt,
-    applicationProfile: users.applicationProfile,
+    applicationProfile: users.applicationProfile, memberStatus: users.memberStatus,
+    inviterName: sql<string | null>`(SELECT inviter.name FROM users inviter WHERE inviter.id = ${users.invitedById})`,
   }).from(users)
     .where(and(eq(users.idCheckStatus, "submitted"), isNotNull(users.idDocKey), isNotNull(users.idSelfieKey)))
     .orderBy(users.idSubmittedAt);

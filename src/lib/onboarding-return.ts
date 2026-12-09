@@ -1,0 +1,13 @@
+/** Keep only same-site destinations that can be resumed after onboarding. */
+export function onboardingReturnPath(value: string | null | undefined): string | null {
+  if (!value || value.length > 2000 || !/^\/(?![\/\\])/.test(value) || /[\\\u0000-\u0020\u007f]/.test(value)) return null;
+  try {
+    const base = "https://simbacasa.invalid";
+    const url = new URL(value, base);
+    if (url.origin !== base || url.pathname.startsWith("//")
+      || /^\/(?:join|verify|sign-in|members-only|api)(?:\/|$)/.test(url.pathname)) return null;
+    return url.pathname === "/" && !url.search && !url.hash ? null : url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}

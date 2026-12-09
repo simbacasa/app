@@ -88,6 +88,10 @@ export async function onMemberApproved(userId: string) {
     `Continue setting up your SimbaCasa account: ${siteUrl("/join")}`,
     ...(invite ? ["", `Join the group here: ${invite}`, "The bot will let you in."] : []),
   ].join("\n")));
+  await approveWaitingGroupRequest(userId);
+}
+
+async function approveWaitingGroupRequest(userId: string) {
   // They may have asked to join the group before being approved here.
   await quietly("approve a waiting group join request", async () => {
     const chatId = await telegramIdOf(userId);
@@ -105,9 +109,13 @@ export async function onMemberRejected(userId: string) {
 }
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
-  await quietly("send the ID check result", () => dm(userId, decision === "verified"
-    ? `Your ID verification is complete. Continue to SimbaCasa: ${siteUrl("/join")}`
-    : `The admins couldn't confirm your ID from the photos you sent. You can send new ones here: ${siteUrl("/verify")}`));
+  const message = decision === "verified"
+    ? ["<b>You’re in! Welcome to SimbaCasa.</b>", "You can now message other members.",
+      "", `Pick up where you left off: ${siteUrl("/verify")}`]
+    : ["<b>Could you try those photos again?</b>", "We couldn’t confirm your identity from the photos you sent.",
+      "", `Send new photos: ${siteUrl("/verify")}`];
+  await quietly("send the ID check result", () => dm(userId, message.join("\n")));
+  if (decision === "verified") await approveWaitingGroupRequest(userId);
 }
 
 /* ---------------------------------------------------------- stays, reviews */
@@ -232,8 +240,8 @@ export async function handleUpdate(update: TelegramUpdate) {
         chat_id: request.user_chat_id, parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
         text: person
-          ? "Thanks for asking to join! Your SimbaCasa membership is still waiting for an admin. Once you're approved, you'll be let into the group automatically."
-          : `Hi! The group is for SimbaCasa members. Ask a member for their invite link, sign up with Telegram and fill in your profile. Once an admin approves you, you'll be let in automatically.\n\n${siteUrl()}`,
+          ? `Thanks for asking to join the group. You can check your SimbaCasa application in Profile. Once we approve it, we’ll let you into the group.\n\n${siteUrl("/profile")}`
+          : `Hi from SimbaCasa. Already part of our Telegram community? Sign in to apply. Otherwise, ask a member for their invite link to start.\n\n${siteUrl("/join")}`,
       });
     }
     return;
@@ -249,7 +257,7 @@ export async function handleUpdate(update: TelegramUpdate) {
     await botCall("sendMessage", {
       chat_id: message.chat.id,
       link_preview_options: { is_disabled: true },
-      text: `This bot only sends SimbaCasa notifications. Everything else happens on the site: ${siteUrl()}`,
+      text: `Hi from SimbaCasa! We’ll use this chat for updates about your application and account.\n\nOpen SimbaCasa: ${siteUrl()}`,
     });
   }
 }

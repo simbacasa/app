@@ -40,15 +40,15 @@ export default function PrivacyPage() {
         </p>
         <p>
           For home searches, visitors see basics such as the city, dates, number of guests and budget.
-          Personal notes, preferred areas and other search preferences are visible to approved members on the site.
+          Your name, profile photo, personal note, preferred areas and other search preferences are visible to approved members on the site.
         </p>
         <p>
           When the SimbaCasa bot shares a post in Telegram, it includes a link back to the site and selected post details,
           such as the area or city, dates and price or budget.
         </p>
         <p>
-          Eligible members who choose to contact a host can reveal the host’s Telegram handle. We record who reveals a
-          contact and when, to limit bulk access and help hosts identify who contacted them about a stay.
+          Verified members can reveal the Telegram handle of a host or someone looking for a home. We record who reveals a
+          contact and when. This limits bulk access and helps hosts identify who contacted them about a stay.
         </p>
         <p>
           We use stay details to record when a place was taken and who stayed there, when a member is selected.

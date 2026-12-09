@@ -1,5 +1,5 @@
 import Form from "next/form";
-import { canSeeNames, withoutIdentity } from "@/lib/access";
+import { canSeeNames } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import { getNoticeboard } from "@/lib/showcase";
@@ -30,16 +30,15 @@ export default async function HomePage({ searchParams }: {
   ]);
   // Recently looking: the same location filter as the homes, 3 newest.
   const sel = noticeboard.selected;
-  const names = canSeeNames(viewer);
+  const canSeePeople = canSeeNames(viewer); // names; the rest is for anyone signed in
   const people = searches.filter(({ request: r }) =>
-    !sel || sel === `city:${r.city}` || r.areas.some((a) => sel === `area:${a}`)).slice(0, 3)
-    .map((p) => (names ? p : { ...p, member: withoutIdentity(p.member) }));
+    !sel || sel === `city:${r.city}` || r.areas.some((a) => sel === `area:${a}`)).slice(0, 3);
 
   return (
     <>
       <Front signedIn={!!viewer} />
       {/* No posts without a Telegram sign-in (src/lib/access.ts). */}
-      {viewer ? <Noticeboard {...noticeboard} people={people} /> : <SignInForBoard />}
+      {viewer ? <Noticeboard {...noticeboard} people={people} canSeePeople={canSeePeople} /> : <SignInForBoard />}
       <Principles />
       <Origin />
     </>
@@ -87,7 +86,8 @@ const BOARD_COLS: Record<number, string> = {
 };
 
 /** Real, published homes only, with the same area labels as Explore. */
-function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<typeof getNoticeboard>> & {
+function Noticeboard({ homes, options, selected, people, canSeePeople }: Awaited<ReturnType<typeof getNoticeboard>> & {
+  canSeePeople: boolean;
   people: Awaited<ReturnType<typeof listMemberSearches>>;
 }) {
   const cities = [...options].filter(([key]) => key.startsWith("city:"))
@@ -148,7 +148,7 @@ function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<ty
             <Link href="/explore?tab=people" className="v6-link inline-flex min-h-11 items-center text-sm">See everyone looking ›</Link>
           </div>
           <div aria-labelledby="board-people" className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[people.length]}`}>
-            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} />)}
+            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={canSeePeople ? member : undefined} />)}
           </div>
         </>
       )}

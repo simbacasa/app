@@ -1,10 +1,15 @@
 import { NavTab } from "@/components/v6/nav-tab";
-import { requireSignedIn } from "@/lib/access";
+import { canSeeNames, requireSignedIn } from "@/lib/access";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
-import { currentUser } from "@/lib/session";
+import { ContactReveal } from "@/components/contact-reveal";
+import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { getDb } from "@/db";
+import { users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { currentUser, isMember } from "@/lib/session";
 import { getRequest, getActiveMemberSearch, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { isOwnPublishedListing } from "@/lib/swap";
 import { runSearch } from "@/lib/search";
@@ -60,6 +65,8 @@ export default async function RequestPage({ params, searchParams }: {
     }
   }
 
+  const [seeker] = isOwner || !canSeeNames(viewer) ? [] : await getDb().select({ name: users.name }).from(users)
+    .where(eq(users.id, request.seekerId)).limit(1);
   const status = effectiveStatus(request);
   const nights = request.checkOut - request.checkIn;
   const results = isOwner && status === "open" ? await runSearch(requestToSearch(request)) : null;
@@ -85,7 +92,7 @@ export default async function RequestPage({ params, searchParams }: {
       </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Your search is on Explore → People. Signed-in people see it; only members see your name and can get in touch. The homes that fit are below.
+          Your search is on Explore → People. Signed-in people see it; only approved members see your name, and verified members can get in touch. The homes that fit are below.
         </Moment>
       )}
       <section className="card p-5">
@@ -131,6 +138,15 @@ export default async function RequestPage({ params, searchParams }: {
           </div>
         )}
       </section>
+
+      {!isOwner && (
+        <div className="mt-5">
+          <ContactReveal listingId={request.id} searchName={seeker?.name?.trim() || "this member"}
+            signedIn={Boolean(viewer)} member={viewer ? isMember(viewer) : false}
+            onboardingAccepted={viewer ? hasAcceptedOnboarding(viewer) : false}
+            idCheckStatus={viewer?.idCheckStatus ?? "none"} />
+        </div>
+      )}
 
       {results && <Matches results={results} />}
     </div>

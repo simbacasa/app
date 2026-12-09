@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { canSeeNames, withoutIdentity } from "@/lib/access";
+import { canSeeNames } from "@/lib/access";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { PeopleSummary } from "@/components/search-summary";
 import { ProgressiveList } from "@/components/progressive-list";
@@ -63,12 +63,13 @@ async function ownOffers(userId: string) {
  */
 export async function PeopleResults({ raw }: { raw: Raw }) {
   const viewer = await currentUser().catch(() => null);
+  const canSeePeople = canSeeNames(viewer); // names only; the search itself is for anyone signed in
   const urlCriteria = peopleCriteria(raw);
   const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null
     || urlCriteria.roomType || (urlCriteria.guests && urlCriteria.guests > 1));
 
   // Ranked by fit with the member's own home, unless they filter or ask for newest.
-  const offers = viewer && !filtered && raw.sort !== "newest" ? await ownOffers(viewer.id).catch(() => []) : [];
+  const offers = viewer && !filtered && (raw.sort === "fit" || typeof raw.offer === "string") ? await ownOffers(viewer.id).catch(() => []) : [];
   const offer = offers.find((l) => String(l.id) === str(raw.offer)) ?? offers[0] ?? null;
   const c = offer ? criteriaForListing(offer) : urlCriteria;
 
@@ -90,7 +91,7 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
           <FitReasons reasons={reasons} />
         </div>
       )}
-      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={canSeeNames(viewer) ? r.member : withoutIdentity(r.member)}
+      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={canSeePeople ? r.member : undefined}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
         roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
         note={r.note}

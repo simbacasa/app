@@ -6,10 +6,10 @@ export const metadata = { title: "Membership · SimbaCasa", robots: { index: fal
 export const dynamic = "force-dynamic";
 
 const membershipDetails = [
-  ["What’s free", "Browsing homes and contacting other members once your identity is verified are free. Taking down a post is also free."],
-  ["What your membership includes", "You can publish homes and home searches for one year. Everyone gets the same membership and your contribution stays private."],
-  ["When membership is needed", "After the launch period, you’ll need a membership to publish a new home or home search."],
-  ["Renewing your membership", "You can choose to renew after a year and decide how much to contribute again. There’s no automatic renewal."],
+  ["What’s free", "Joining, browsing and messaging other members after verification are free. You can always mark a home as taken, mark a search as found or take a post down."],
+  ["What your contribution covers", "Your contribution gives you one year of publishing access. Everyone gets the same access and your contribution stays private."],
+  ["When you need publishing access", "Once charging starts, you’ll need active publishing access to publish, edit or relist a home offer or search."],
+  ["What happens when your year ends", "Your profile stays active and you can still message other members. Posts already live stay up through their posted dates, unless you mark them as taken or found or take them down. You can choose to renew whenever you’re ready. There’s no automatic renewal."],
 ];
 
 export default function MembershipPage() {
@@ -30,8 +30,8 @@ export default function MembershipPage() {
       <section aria-labelledby="membership-launch" className="mt-9 bg-gold-tint px-5 py-7 sm:mt-12 sm:px-8 sm:py-9">
         <h2 id="membership-launch" className="v6-h1 text-balance">Let’s get started together.</h2>
         <div className="mt-3 max-w-prose space-y-3 text-pretty leading-relaxed text-ink-soft">
-          <p>For the first six weeks after launch, publishing homes and home searches is completely free.</p>
-          <p>Anything you publish during this period remains free until you find a home, find someone for your home or take your post down.</p>
+          <p>Publishing home offers and searches is free until charging starts.</p>
+          <p>Posts you publish in that time can stay live through their posted dates. Editing or relisting after charging starts requires active publishing access.</p>
           {starts && <p className="text-sm">{starts}</p>}
         </div>
       </section>
@@ -41,7 +41,9 @@ export default function MembershipPage() {
         <p className="mt-3 text-pretty leading-relaxed text-ink-soft">
           Choose what feels right for you. Everyone enjoys the same membership, regardless of how much they contribute.
         </p>
-        <p className="mt-3 text-[0.9375rem] text-ink-soft">Contributing during the free launch period is entirely optional.</p>
+        <p className="mt-3 text-[0.9375rem] text-ink-soft">Contributing before charging starts is entirely optional.</p>
+        {/* Checkout is disabled for this preview. Keep charging off until checkout
+            grants publishing access and the original form can be submitted after payment. */}
         <div className="mt-5"><MembershipPicker /></div>
         <p className="mt-2 text-sm text-ink-muted">Membership payments aren’t open yet.</p>
       </section>

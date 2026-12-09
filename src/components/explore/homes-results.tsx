@@ -41,7 +41,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   const ownSearches = viewer
     ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter((r) => isActiveRequest(r))
     : [];
-  if (!raw.checkIn && !raw.checkOut && raw.sort !== "newest" && ownSearches.length > 0) {
+  if (!raw.checkIn && !raw.checkOut && (raw.sort === "fit" || typeof raw.mine === "string") && ownSearches.length > 0) {
     // The one just posted (or picked), else the first; a just-posted note comes along.
     const pick = ownSearches.find((r) => String(r.id) === raw.mine) ?? ownSearches[0];
     const q = ownSearchQuery(pick);
