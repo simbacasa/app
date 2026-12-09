@@ -1,3 +1,4 @@
+import { FitReasons } from "@/components/listing-card";
 import Link from "next/link";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { criteriaForListing, matchPeople } from "@/lib/people-search";
@@ -28,9 +29,7 @@ export async function WhosLooking({ listing }: { listing: Parameters<typeof crit
                 city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
                 roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas} note={r.note}
                 budget={r.maxBudgetCents !== null && r.budgetPeriod ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null} />
-              {reasons.length > 0 && (
-                <p className="mt-2 border-l-2 border-gold pl-3 text-sm text-ink">{reasons.join(" · ")}</p>
-              )}
+              <FitReasons reasons={reasons} />
             </div>
           ))}
         </div>

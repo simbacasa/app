@@ -82,9 +82,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
           {/* The reason leads: how much fits, as a small retro meter, then
               exactly what doesn't, said plainly. */}
           <FitMeter percent={fitPercent(listing.near)} />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink">
-            {listing.near.shortfalls.map((s) => sentence(explainShortfall(s, listing.currency))).join(" ")}
-          </p>
+          <FitReasons reasons={listing.near.shortfalls.map((s) => explainShortfall(s, listing.currency))} />
 
           <h3 className="mt-3 public-card-title group-hover:underline underline-offset-4">
             {listing.title}
@@ -122,6 +120,25 @@ export function FitMeter({ percent }: { percent: number }) {
       </span>
       <span className="retro text-[1.125rem] leading-none text-petrol" aria-hidden>{percent}% fit</span>
     </p>
+  );
+}
+
+/**
+ * What doesn't fit, right under the meter: one short line per reason, each
+ * led by a small pixel "≠" in the meter's VT323. No box, no accent border.
+ */
+export function FitReasons({ reasons }: { reasons: string[] }) {
+  const lines = reasons.flatMap((r) => r.split(/;\s*|\s·\s/)).map((r) => r.trim().replace(/\.$/, "")).filter(Boolean);
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-1.5 space-y-0.5" aria-label="What doesn't fit">
+      {lines.map((line) => (
+        <li key={line} className="flex items-baseline gap-2 text-sm leading-snug text-ink-muted">
+          <span aria-hidden className="retro w-3 shrink-0 text-center text-[1.0625rem] leading-none text-petrol">≠</span>
+          <span>{line}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -282,7 +299,3 @@ function BothWaysReason({ reason }: { reason: string }) {
 }
 
 /** "Host wants 28+ nights, you want 19" → "Host wants 28+ nights, you want 19." */
-function sentence(text: string): string {
-  const t = text.trim();
-  return /[.!?]$/.test(t) ? t : `${t}.`;
-}

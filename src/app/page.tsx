@@ -1,4 +1,5 @@
 import Form from "next/form";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import { getNoticeboard } from "@/lib/showcase";
 import { currentUser } from "@/lib/session";
@@ -123,13 +124,16 @@ function Noticeboard({ homes, options, selected, people }: Awaited<ReturnType<ty
           {homes.map((home) => <HomeRow key={home.id} home={home} />)}
         </div>
       ) : (
-        <div className="mt-5 max-w-xl border-l-2 border-gold pl-4">
+        <div className="mt-5 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+          <WindowTitleBar label="Noticeboard" />
+          <div className="px-5 py-4">
           <p className="text-[1.0625rem] font-medium">New board, same neighbours.</p>
           <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
             We&apos;ve just moved over from the Telegram group, so the first homes
             are still to be pinned up. Have a room or a flat coming free?
           </p>
           <Link href="/new" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</Link>
+          </div>
         </div>
       )}
 

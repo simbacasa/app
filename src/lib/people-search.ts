@@ -57,7 +57,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       const overlap = Math.min(r.checkOut, c.checkOut!) - Math.max(r.checkIn, c.checkIn!);
       if (overlap < 1) continue;
       if (r.checkIn < c.checkIn! || r.checkOut > c.checkOut!) {
-        reasons.push(`Needs ${formatRange(r.checkIn, r.checkOut)}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"} with yours`);
+        reasons.push(`Needs ${formatRange(r.checkIn, r.checkOut).replace(" to ", "–")}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"}`);
         dateShare = overlap / Math.max(1, r.checkOut - r.checkIn);
       }
     }

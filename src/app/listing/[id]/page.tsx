@@ -1,4 +1,5 @@
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
@@ -171,9 +172,9 @@ export default async function ListingPage({ params, searchParams }: {
           )}
 
           {listing.swapDestination && (
-            <section className="mt-6 border-l-2 border-petrol bg-petrol-tint p-4">
-              <h2 className="font-semibold">Swap possible</h2>
-              <p className="mt-1 break-words text-sm">The host would like to stay in {listing.swapDestination}.</p>
+            <section aria-label="Swap possible" className="mt-6 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+              <WindowTitleBar label="Swap possible" />
+              <p className="break-words px-4 py-3 text-sm">The host would like to stay in {listing.swapDestination}.</p>
             </section>
           )}
 

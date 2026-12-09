@@ -199,7 +199,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           )}
         </>
       ) : (
-        <div className="mt-8 max-w-xl border-l-2 border-gold pl-4">
+        <div className="mt-8 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+          <WindowTitleBar label="Empty here" />
+          <div className="px-5 py-4">
           <p className="text-[1.0625rem] font-medium">
             {tab === "homes" ? "No homes up here yet." : "Nobody's looking here right now."}
           </p>
@@ -209,6 +211,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <Link href={tab === "homes" ? "/requests/new" : "/new"} className="v6-link mt-2 inline-flex min-h-11 items-center">
             {tab === "homes" ? "Post a home search" : "Share your home"}
           </Link>
+          </div>
         </div>
       )}
       </>
