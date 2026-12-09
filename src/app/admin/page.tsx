@@ -11,6 +11,8 @@ import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
 import { formatDay, formatRange } from "@/lib/dates";
 import { JoinReviewActions, IdReviewActions } from "@/components/join-review-actions";
 import { pendingIdChecks } from "@/lib/id-check";
+import { referralOptions, type ApplicationProfile } from "@/lib/application-profile";
+import { socialLabel } from "@/lib/social-link";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
 export const dynamic = "force-dynamic";
@@ -91,6 +93,7 @@ export default async function AdminPage() {
                   </div>
                 </div>
               </div>
+              <ApplicationDetails application={person.applicationProfile} />
               <div className="mt-4">
                 <JoinReviewActions userId={person.id} name={person.name ?? "this person"} />
               </div>
@@ -114,6 +117,7 @@ export default async function AdminPage() {
                 <p className="font-medium">{who(p)}</p>
                 <p className="mt-0.5 text-xs text-ink-faint">Sent {date(p.idSubmittedAt)}</p>
               </div>
+              <ApplicationDetails application={p.applicationProfile} />
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {[p.docUrl, p.selfieUrl].map((url, i) => (
                   <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block">
@@ -254,5 +258,27 @@ export default async function AdminPage() {
         ))}
       </div>
     </div>
+  );
+}
+
+function ApplicationDetails({ application }: { application: ApplicationProfile | null }) {
+  if (!application) return null;
+  const network = socialLabel(application.socialUrl);
+  return (
+    <details className="mt-3 text-sm text-ink-soft">
+      <summary className="cursor-pointer font-medium text-petrol">Onboarding answers</summary>
+      <dl className="mt-2 space-y-3">
+        {application.referralSource && (
+          <div><dt className="font-medium">How did you hear about us?</dt><dd>{referralOptions[application.referralSource]}</dd></div>
+        )}
+        <div><dt className="font-medium">What brought you here?</dt><dd className="whitespace-pre-wrap break-words">{application.motivation}</dd></div>
+        <div>
+          <dt className="font-medium">Social profile</dt>
+          <dd>{network && application.socialUrl ? (
+            <a href={application.socialUrl} target="_blank" rel="noopener noreferrer" className="v6-link">{network}</a>
+          ) : "No link shared"}</dd>
+        </div>
+      </dl>
+    </details>
   );
 }

@@ -2,6 +2,9 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { findInviter } from "./invites";
+import type { ProfilePromptKey } from "./profile-prompts";
+import type { ApplicationProfile } from "./application-profile";
+import { normaliseApplicationSocialLink } from "./social-link";
 import { photoUrl } from "./photos";
 import { hasAcceptedOnboarding, onboardingReady } from "./onboarding-progress";
 import { telegramCommunityStatus } from "./telegram-community";
@@ -9,9 +12,19 @@ import { telegramCommunityStatus } from "./telegram-community";
 type Outcome = { ok: true } | { ok: false; message: string };
 
 export async function saveOnboardingProfile(
-  user: User, code: string | null, profile: { name: string; bio: string; avatarKey?: string | null },
+  user: User,
+  code: string | null,
+  profile: {
+    name: string;
+    application: Omit<ApplicationProfile, "referralSource">;
+    avatarKey?: string | null;
+    profileAnswer?: { prompt: ProfilePromptKey; answer: string };
+  },
 ): Promise<Outcome> {
   if (user.memberStatus === "rejected") return { ok: false, message: "Your request to join wasn’t approved." };
+
+  const social = normaliseApplicationSocialLink(profile.application.socialUrl);
+  if ("error" in social) return { ok: false, message: social.error };
 
   let invitedById: string | undefined;
   if (code && user.memberStatus === "pending" && !user.invitedById) {
@@ -24,15 +37,22 @@ export async function saveOnboardingProfile(
   const now = new Date();
   const [saved] = await getDb().update(users).set({
     name: profile.name,
-    bio: profile.bio,
+    applicationProfile: {
+      ...profile.application,
+      ...(user.applicationProfile?.referralSource ? { referralSource: user.applicationProfile.referralSource } : {}),
+      socialUrl: social.url,
+    },
+    ...(profile.profileAnswer ? {
+      profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify({ [profile.profileAnswer.prompt]: profile.profileAnswer.answer })}::jsonb`,
+    } : {}),
     ...(profile.avatarKey !== undefined ? { image: profile.avatarKey ? photoUrl(profile.avatarKey) : null } : {}),
     ...(invitedById ? { invitedById: sql`coalesce(${users.invitedById}, ${invitedById})` } : {}),
-    onboardingProfileAt: now,
+    onboardingProfileAt: sql`coalesce(${users.onboardingProfileAt}, ${now.toISOString()}::timestamptz)`,
     updatedAt: now,
   }).where(and(eq(users.id, user.id), eq(users.isBanned, false),
-    ne(users.memberStatus, "rejected"), isNull(users.onboardingProfileAt), isNull(users.onboardingCompletedAt)))
+    ne(users.memberStatus, "rejected"), isNull(users.onboardingCompletedAt)))
     .returning({ id: users.id });
-  return saved || user.onboardingProfileAt || user.onboardingCompletedAt
+  return saved || user.onboardingCompletedAt
     ? { ok: true } : { ok: false, message: "Couldn’t save your profile. Reload and try again." };
 }
 

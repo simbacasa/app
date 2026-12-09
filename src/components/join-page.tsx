@@ -4,15 +4,17 @@ import type { User } from "@/db/schema";
 import { AvatarZoom } from "./avatar-zoom";
 import { JoinForm } from "./join-form";
 import { TelegramEntry } from "./telegram-entry";
-import { OnboardingSteps } from "./onboarding-steps";
+import { OnboardingStage } from "./onboarding-steps";
+import { BackLink } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
 import { LionSeal } from "./v6/lion-seal";
 
-export function JoinPage({ viewer, code, inviter, next, failed }: {
+export function JoinPage({ viewer, code, inviter, next, step, failed }: {
   viewer: User | null;
   code: string | null;
   inviter: { name: string | null; image: string | null } | null;
   next?: string;
+  step?: string;
   failed: boolean;
 }) {
   const returnTo = safeReturnPath(next);
@@ -29,7 +31,12 @@ export function JoinPage({ viewer, code, inviter, next, failed }: {
   if (!viewer.isBanned && viewer.memberStatus === "member"
       && viewer.idCheckStatus === "verified" && viewer.onboardingCompletedAt) redirect(returnTo);
 
-  if (!viewer.isBanned && viewer.memberStatus === "member"
+  const profileHref = `${here}?${new URLSearchParams({ next: returnTo, step: "profile" })}`;
+  const rulesHref = `${here}?${new URLSearchParams({ next: returnTo, step: "rules" })}`;
+  const revisitProfile = !viewer.onboardingCompletedAt && step === "profile" && Boolean(viewer.onboardingProfileAt);
+  const revisitRules = !viewer.onboardingCompletedAt && step === "rules" && Boolean(viewer.onboardingProfileAt && viewer.houseRulesAcceptedAt);
+
+  if (!revisitProfile && !revisitRules && !viewer.isBanned && viewer.memberStatus === "member"
       && viewer.onboardingProfileAt && viewer.houseRulesAcceptedAt && viewer.idCheckStatus !== "verified") {
     const verify = new URLSearchParams({ next: returnTo });
     redirect(`/verify?${verify}`);
@@ -45,29 +52,26 @@ export function JoinPage({ viewer, code, inviter, next, failed }: {
           <h1 className="v6-h1">You can’t continue right now.</h1>
           <p className="mt-3 text-body text-ink-muted">If you think this is a mistake, please get in touch with the SimbaCasa team.</p>
         </>
-      ) : !viewer.onboardingProfileAt ? (
+      ) : !viewer.onboardingProfileAt || revisitProfile ? (
         <>
-          <OnboardingSteps current="Your profile" />
-          <h1 className="v6-h1">Let’s get to know you.</h1>
-          <p className="mt-3 text-body text-ink-muted">
-            A little about you helps other members get a sense of who they’re sharing their home with.
-          </p>
-          <div className="mt-6">
-            <JoinForm code={code} defaultName={viewer.name} defaultBio={viewer.bio} defaultImage={viewer.image} />
-          </div>
+          <JoinForm code={code} defaultName={viewer.name} defaultImage={viewer.image}
+                    defaultApplication={viewer.applicationProfile} defaultProfileAnswers={viewer.profileAnswers}
+                    resumeHref={revisitProfile ? entry : undefined} />
         </>
-      ) : !viewer.houseRulesAcceptedAt ? (
+      ) : !viewer.houseRulesAcceptedAt || revisitRules ? (
         <>
-          <OnboardingSteps current="House Rules" />
+          <BackLink href={profileHref}>Back to your profile</BackLink>
+          <OnboardingStage>House Rules</OnboardingStage>
           <h1 className="v6-h1">Our House Rules.</h1>
           <p className="mt-3 text-body text-ink-muted">
             Every home has its own house rules. These are the five we share as a community.
           </p>
-          <OnboardingAction step="rules" code={code} />
+          <OnboardingAction step="rules" code={code} resumeHref={revisitRules ? entry : undefined} />
         </>
       ) : viewer.memberStatus !== "member" ? (
         <>
-          <OnboardingSteps current="Identity verification" />
+          <BackLink href={rulesHref}>Back to House Rules</BackLink>
+          <OnboardingStage>Identity verification</OnboardingStage>
           <h1 className="v6-h1">Let’s build trust.</h1>
           <p className="mt-3 text-body text-ink-muted">
             {viewer.joinRequestedAt

@@ -116,9 +116,12 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
         </div>
         <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
                 aria-controls="more-filters"
-                className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-petrol underline-offset-4 hover:underline">
-          <span aria-hidden className="grid size-5 place-items-center rounded-full border-[1.5px] border-current text-[0.875rem] leading-none">
-            {showFilters ? "−" : "+"}
+                className="btn btn-secondary gap-2 !px-3 !text-sm">
+          <span aria-hidden className="grid size-4 shrink-0 place-items-center border border-current text-petrol">
+            <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" shapeRendering="crispEdges">
+              <path d="M2 5h8v2H2z" />
+              {!showFilters && <path d="M5 2h2v8H5z" />}
+            </svg>
           </span>
           {showFilters ? "Fewer filters" : "More filters"}
           {activeFilters > 0 && (
@@ -148,31 +151,13 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
               <option value="shared">Shared flat</option>
             </select>
           </div>
-          <div className="sm:col-span-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:grid-cols-4">
             {hasAnmeldung(place?.country) && (
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input suppressHydrationWarning type="checkbox" checked={anmeldung}
-                       onChange={(e) => setAnmeldung(e.target.checked)} />
-                <span className="text-ink-soft">Anmeldung possible</span>
-              </label>
+              <SearchFilter checked={anmeldung} onChange={setAnmeldung} label="Anmeldung possible" />
             )}
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input suppressHydrationWarning type="checkbox" checked={pets}
-                     onChange={(e) => setPets(e.target.checked)} />
-              <span className="text-ink-soft">Pets allowed</span>
-            </label>
-            {canFilterSwaps && (
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input suppressHydrationWarning type="checkbox" checked={swapOnly}
-                       onChange={(e) => setSwapOnly(e.target.checked)} />
-                <span className="text-ink-soft">Swap possible</span>
-              </label>
-            )}
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input suppressHydrationWarning type="checkbox" checked={flintaOnly}
-                     onChange={(e) => setFlintaOnly(e.target.checked)} />
-              <span className="text-ink-soft">Only FLINTA housing</span>
-            </label>
+            <SearchFilter checked={pets} onChange={setPets} label="Pets allowed" />
+            {canFilterSwaps && <SearchFilter checked={swapOnly} onChange={setSwapOnly} label="Swap possible" />}
+            <SearchFilter checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
           </div>
         </div>
       )}
@@ -182,5 +167,25 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
         Search homes
       </button>
     </form>
+  );
+}
+
+
+function SearchFilter({ checked, onChange, label }: {
+  checked: boolean; onChange: (checked: boolean) => void; label: string;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 border border-petrol px-2.5 py-2 text-sm leading-tight text-petrol shadow-[inset_1px_1px_0_var(--color-surface),inset_-2px_-2px_0_var(--color-line-strong)] hover:bg-petrol-tint has-[:checked]:border-petrol-deep has-[:checked]:bg-petrol has-[:checked]:text-background has-[:checked]:shadow-[inset_1px_1px_0_var(--color-petrol-deep)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-petrol">
+      <input suppressHydrationWarning type="checkbox" className="peer sr-only" checked={checked}
+             onChange={(event) => onChange(event.target.checked)} />
+      <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center border border-current peer-checked:border-gold peer-checked:bg-gold peer-checked:text-petrol-deep">
+        {checked && (
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" shapeRendering="crispEdges">
+            <path d="M2 5h2v2h2V5h2V3h2v3H8v2H6v2H4V8H2z" />
+          </svg>
+        )}
+      </span>
+      {label}
+    </label>
   );
 }

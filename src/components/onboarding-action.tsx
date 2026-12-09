@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RetroError } from "@/components/v6/retro-error";
 import { PRINCIPLES } from "@/lib/principles";
 
 type ActionProps =
-  | { step: "rules"; code: string | null }
+  | { step: "rules"; code: string | null; resumeHref?: string }
   | { step: "check-group"; code: string | null }
   | { step: "complete"; next: string };
 
@@ -56,17 +57,28 @@ export function OnboardingAction(props: ActionProps) {
               </li>
             ))}
           </ol>
-          <label className="mt-6 flex min-h-11 items-center gap-3 text-sm font-medium">
-            <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-            I agree to the SimbaCasa House Rules.
-          </label>
+          {props.resumeHref ? (
+            <p className="mt-6 text-sm text-ink-muted">You’ve already accepted the House Rules.</p>
+          ) : (
+            <label className="mt-6 flex min-h-11 cursor-pointer items-center gap-3 border border-petrol bg-background px-3 py-2 text-sm font-medium">
+              <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)}
+                     className="peer sr-only" />
+              <span aria-hidden="true"
+                    className="grid size-5 shrink-0 place-items-center border border-petrol bg-white text-transparent shadow-[inset_1px_1px_0_var(--color-line-strong)] peer-checked:bg-petrol peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol">
+                ✓
+              </span>
+              I agree to the SimbaCasa House Rules.
+            </label>
+          )}
         </>
       )}
       {error && <RetroError className="mt-3">{error}</RetroError>}
-      <button type="submit" className="btn btn-primary mt-3 w-full sm:w-auto"
+      {props.step === "rules" && props.resumeHref ? (
+        <Link href={props.resumeHref} className="btn btn-primary mt-3 w-full sm:w-auto">Continue</Link>
+      ) : <button type="submit" className="btn btn-primary mt-3 w-full sm:w-auto"
               disabled={busy || (props.step === "rules" && !accepted)}>
         {busy ? "One moment…" : label}
-      </button>
+      </button>}
     </form>
   );
 }

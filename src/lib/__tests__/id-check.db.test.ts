@@ -81,7 +81,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const doc = await uploadKey();
     const selfie = await uploadKey();
     expect(doc.startsWith("id-checks/itest_id/")).toBe(true);
-    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 2 * MB);
+    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 5 * MB);
     expect((await submit(doc, selfie)).status).toBe(200);
     expect(await status()).toMatchObject({ id_check_status: "submitted", id_doc_key: doc });
   });
@@ -100,10 +100,10 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const doc = await uploadKey();
     const selfie = await uploadKey();
     expect((await submit(doc, selfie)).status).toBe(409);
-    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 2 * MB + 1);
+    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 5 * MB + 1);
     const r = await submit(doc, selfie);
     expect(r.status).toBe(409);
-    expect((await r.json()).error).toMatch(/2 MB or smaller/);
+    expect((await r.json()).error).toMatch(/5 MB or smaller/);
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
     expect((await status()).id_check_status).toBe("none");
   });

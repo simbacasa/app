@@ -81,6 +81,9 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
+        <p className="mt-5 text-[0.9375rem] leading-relaxed text-ink-soft">
+          Our team checks identity. When arranging a stay, ask questions and take the same care you would anywhere else.
+        </p>
       </section>
 
       <section className="pt-14 lg:pt-24">

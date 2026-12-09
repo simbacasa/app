@@ -9,10 +9,10 @@ export const metadata = { title: "You're invited · SimbaCasa" };
 /** A member's personal invite link. */
 export default async function JoinThroughInvitePage({ params, searchParams }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; step?: string }>;
 }) {
   const { code } = await params;
-  const [viewer, inviter, { error }] = await Promise.all([currentUser(), findInviter(code), searchParams]);
+  const [viewer, inviter, { error, step }] = await Promise.all([currentUser(), findInviter(code), searchParams]);
 
   if (!inviter) {
     return (
@@ -27,5 +27,5 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
     );
   }
 
-  return <JoinPage viewer={viewer} code={code} inviter={inviter} failed={Boolean(error)} />;
+  return <JoinPage viewer={viewer} code={code} inviter={inviter} step={step} failed={Boolean(error)} />;
 }

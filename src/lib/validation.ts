@@ -6,6 +6,8 @@ import { toDayNumber } from "./dates";
 import { MAX_PHOTOS_PER_LISTING } from "./photos";
 import { areasFor } from "./areas";
 import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
+import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
+import { normaliseApplicationSocialLink, SOCIAL_LINK_ERROR } from "./social-link";
 import { REQUEST_NOTE_MAX } from "./request-rules";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
@@ -25,15 +27,19 @@ export const profileSchema = z.object({
   profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX)).optional(),
 });
 
-/**
- * Asking to join: through someone's invite link (code), or without one by
- * someone already in the Telegram group. It's just their profile: who
- * invited them comes from the link.
- */
+/** Private introduction collected before House Rules. */
 export const joinSchema = z.object({
   code: z.string().trim().min(1).max(64).nullable(),
-  name: z.string().trim().min(1, "What should people call you?").max(80),
-  bio: z.string().trim().min(3, "Write a few lines about yourself").max(600, "Keep it under 600 characters"),
+  name: z.string().trim().min(1, "Enter the name you’d like us to use.").max(80),
+  application: z.object({
+    motivation: z.string().trim().min(1, "Tell us a little about what brought you here.").max(APPLICATION_MOTIVATION_MAX),
+    socialUrl: z.string().trim().min(1, "Add a link or choose to continue without one.").max(200)
+      .refine((value) => !("error" in normaliseApplicationSocialLink(value)), SOCIAL_LINK_ERROR).nullable(),
+  }),
+  profileAnswer: z.object({
+    prompt: z.enum(profilePromptKeys),
+    answer: z.string().trim().min(1).max(PROFILE_ANSWER_MAX),
+  }).optional(),
   avatarKey: avatarKey.nullable().optional(),
 });
 

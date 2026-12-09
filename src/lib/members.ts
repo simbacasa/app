@@ -30,7 +30,7 @@ const personFields = {
 /** People who asked to join and are waiting, oldest first. */
 export async function pendingJoinRequests() {
   const rows = await getDb()
-    .select({ person: personFields, inviter: inviterFields })
+    .select({ person: { ...personFields, applicationProfile: users.applicationProfile }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
     .where(and(eq(users.memberStatus, "pending"), isNotNull(users.joinRequestedAt)))

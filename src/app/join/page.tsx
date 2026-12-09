@@ -6,8 +6,8 @@ export const metadata = { title: "Join · SimbaCasa" };
 
 /** Joining without an invite link, or checking where your request stands. */
 export default async function JoinWithoutInvitePage({ searchParams }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; step?: string }>;
 }) {
-  const [viewer, { next, error }] = await Promise.all([currentUser(), searchParams]);
-  return <JoinPage viewer={viewer} code={null} inviter={null} next={next} failed={Boolean(error)} />;
+  const [viewer, { next, error, step }] = await Promise.all([currentUser(), searchParams]);
+  return <JoinPage viewer={viewer} code={null} inviter={null} next={next} step={step} failed={Boolean(error)} />;
 }
