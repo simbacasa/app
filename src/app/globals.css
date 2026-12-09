@@ -789,6 +789,12 @@ body { padding-bottom: var(--v6-nav-h); }
   }
   select.field:hover:not(:disabled), .v3-search select.field:hover:not(:disabled) { border-color: var(--color-petrol-deep); }
   select.field:focus, .v3-search select.field:focus { background-color: #fff; border-color: var(--color-petrol); }
+
+  /* The search form's own fields match its dropdowns: white, square, petrol. */
+  .v3-search .field {
+    background-color: var(--color-surface); border-color: var(--color-petrol); border-radius: 0; color: var(--color-ink);
+  }
+  .v3-search .field:hover:not(:disabled) { border-color: var(--color-petrol-deep); }
   select.field:disabled { cursor: not-allowed; opacity: 0.55; }
 
   /* ── V6 type ──────────────────────────────────────────────────────── */

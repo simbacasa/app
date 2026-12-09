@@ -131,18 +131,18 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch }
           </label>
           <div className="flex gap-2">
             <input suppressHydrationWarning id="maxPrice" type="number" min={0} inputMode="numeric"
-                   className="field min-w-0 flex-1" disabled={!place}
+                   className="field min-w-0 flex-1"
                    placeholder="Any" aria-describedby={place ? undefined : "budget-hint"}
-                   value={place ? maxPrice : ""} onChange={(e) => setMaxPrice(e.target.value)} />
+                   value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
             <select suppressHydrationWarning aria-label="Budget per" className="field !w-auto shrink-0"
-                    disabled={!place} value={unit}
+                    value={unit}
                     onChange={(e) => setBudgetUnit(e.target.value as PricePeriod)}>
               <option value="night">per night</option>
               <option value="week">per week</option>
               <option value="month">per month</option>
             </select>
           </div>
-          {!place && <p id="budget-hint" className="mt-1 text-[0.8125rem] text-ink-muted">Choose a city to set a budget.</p>}
+          {!place && <p id="budget-hint" className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>Choose a city to set a budget.</p>}
         </div>
         <div className="col-span-2 sm:col-span-1">
           <label className="label" htmlFor="roomType">Type of place</label>
