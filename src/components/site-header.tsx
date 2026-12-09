@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { currentUser, isMember } from "@/lib/session";
+import { NUDGE_DISMISSED_COOKIE } from "@/components/v3/header-frame";
 import { HeaderBar, type HeaderViewer } from "@/components/v3/header-frame";
 import { idPhotoCutoff } from "@/lib/id-check-policy";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -13,7 +15,9 @@ export async function SiteHeader() {
   const member = user ? isMember(user) : false;
   const missingPhoto = !user?.image;
   const missingAnswer = !Object.values(user?.profileAnswers ?? {}).some((answer) => answer?.trim());
-  const profileSuggestion = user && onboardingReady(user) && (missingPhoto || missingAnswer)
+  // The profile nudge is optional: once dismissed it stays away for 30 days.
+  const nudgeDismissed = (await cookies()).get(NUDGE_DISMISSED_COOKIE)?.value === "1";
+  const profileSuggestion = user && !nudgeDismissed && onboardingReady(user) && (missingPhoto || missingAnswer)
     ? missingPhoto && missingAnswer ? "both" : missingPhoto ? "photo" : "answer"
     : null;
   const viewer: HeaderViewer = {

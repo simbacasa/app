@@ -21,8 +21,16 @@ export type HeaderViewer = {
   profileSuggestion: "both" | "photo" | "answer" | null;
 };
 
+/** Cookie that hides the optional profile nudge (30 days). */
+export const NUDGE_DISMISSED_COOKIE = "sc_profile_nudge_dismissed";
+
 export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const path = usePathname() ?? "/";
+  const [nudgeHidden, setNudgeHidden] = useState(false);
+  function dismissNudge() {
+    document.cookie = `${NUDGE_DISMISSED_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+    setNudgeHidden(true);
+  }
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -127,10 +135,12 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </div>
       </div>
 
-      {viewer.notice && (viewer.notice !== "profile-suggestion" || path !== "/profile")
+      {viewer.notice && !(viewer.notice === "profile-suggestion" && nudgeHidden)
+        && (viewer.notice !== "profile-suggestion" || path !== "/profile")
         && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
         <div className="bg-petrol-tint text-sm text-petrol-deep">
-          <div className="mx-auto max-w-6xl px-5 py-2.5 lg:px-6">
+          <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-2.5 lg:px-6">
+            <p className="min-w-0 flex-1">
             {viewer.notice === "rejected" ? "Your request to join wasn't approved."
               : viewer.notice === "application-review" ? <>We’re reviewing your application. <Link href="/join" className="link font-medium">View status</Link></>
               : <>
@@ -140,6 +150,14 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     : "Answer a profile question."}{" "}
                   <Link href="/profile" className="link font-medium">Edit profile</Link>
                 </>}
+            </p>
+            {/* Only the optional nudge can be dismissed; status notices stay. */}
+            {viewer.notice === "profile-suggestion" && (
+              <button type="button" aria-label="Dismiss" onClick={dismissNudge}
+                      className="btn btn-secondary !min-h-8 !min-w-8 shrink-0 !p-0 !bg-background text-xl leading-none">
+                ×
+              </button>
+            )}
           </div>
         </div>
       )}
