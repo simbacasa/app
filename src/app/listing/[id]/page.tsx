@@ -21,7 +21,7 @@ import { PledgeMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
 import { WhosLooking } from "@/components/whos-looking";
 import { DetailFitNote } from "@/components/detail-fit-note";
-import { homeFit, wantsFromRequest, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
+import { bestHomeFit, homeFit, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
 import { formatRange } from "@/lib/dates";
 
@@ -53,14 +53,12 @@ export default async function ListingPage({ params, searchParams }: {
   let fit: { fit: DetailFit; against: string } | null = null;
   if (!isOwner) {
     const fromUrl = wantsFromSearchUrl(searchUrl);
-    const own = !fromUrl && viewer
-      ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest)
-          .map((r) => wantsFromRequest(r, listing)).find((w) => w !== null) ?? null
-      : null;
-    const wants = fromUrl ?? own;
-    const f = wants ? homeFit(listing, wants) : null;
-    if (f && wants) {
-      fit = { fit: f, against: `${fromUrl ? "With your search" : "With your search post"}: ${formatRange(wants.checkIn, wants.checkOut)}, ${wants.guests} ${wants.guests === 1 ? "person" : "people"}` };
+    if (fromUrl) {
+      const f = homeFit(listing, fromUrl);
+      if (f) fit = { fit: f, against: `with the search you came from, ${formatRange(fromUrl.checkIn, fromUrl.checkOut)}` };
+    } else if (viewer) {
+      const best = bestHomeFit(listing, (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest));
+      if (best) fit = { fit: best.fit, against: best.label };
     }
   }
 

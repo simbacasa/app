@@ -32,3 +32,18 @@ describe("detail fit", () => {
     expect(wantsFromRequest(r, { city: "Berlin", currency: "GBP" })!.budgetCents).toBeNull();
   });
 });
+
+describe("best of your posts", () => {
+  it("compares a home with your best-fitting search in its city and names it", async () => {
+    const { bestHomeFit } = await import("../detail-fit");
+    const berlin = { ...home, city: "Berlin" };
+    const r = (checkIn: string, checkOut: string, city = "Berlin") => ({
+      city, checkIn: d(checkIn), checkOut: d(checkOut), guests: 1, maxBudgetCents: null, budgetPeriod: null, currency: "EUR",
+    });
+    // One only partly inside the free dates, one fully inside, one elsewhere.
+    const best = bestHomeFit(berlin, [r("2027-02-20", "2027-03-10"), r("2027-01-05", "2027-01-15"), r("2027-01-05", "2027-01-15", "Lisbon")]);
+    expect(best!.fit.percent).toBe(100);
+    expect(best!.label).toBe("with your Berlin search, 5 Jan to 15 Jan 2027");
+    expect(bestHomeFit(berlin, [r("2027-01-05", "2027-01-15", "Lisbon")])).toBeNull();
+  });
+});

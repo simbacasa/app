@@ -11,7 +11,7 @@ import { exploreHomes, type ExploreHome } from "@/lib/explore";
 import { inPicked, locationOptions, readPicked } from "@/lib/explore-locations";
 import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/requests";
 import { getListingsByHost } from "@/lib/listings";
-import { homeFit, personDetailFit, wantsFromRequest } from "@/lib/detail-fit";
+import { bestHomeFit, bestPersonFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 
 export const metadata = { title: "Explore · SimbaCasa" };
@@ -42,23 +42,21 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const options = locationOptions(places, picked);
 
   // The fit meter: with your own search post (homes) or your own home that's up (people).
-  let cards: { key: number; fit: number | null; node: React.ReactNode }[];
+  let cards: { key: number; fit: number | null; label: string | null; node: React.ReactNode }[];
   if (tab === "homes") {
     const own = viewer ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
     cards = homes.filter((h) => inPicked(h, picked)).map((h) => {
-      // Only a real comparison shows a meter: no meter for another city or nowhere near.
-      const fits = own.map((r) => wantsFromRequest(r, h)).filter((w) => w !== null)
-        .map((w) => homeFit(h, w)?.percent ?? null).filter((f) => f !== null);
-      const best = fits.length > 0 ? Math.max(...fits) : null;
-      return { key: h.id, fit: best, node: <HomeRow home={h} /> };
+      // Your best-fitting search post here; no meter for another city or nowhere near.
+      const best = bestHomeFit(h, own);
+      return { key: h.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <HomeRow home={h} /> };
     });
   } else {
     const offers = viewer
       ? (await getListingsByHost(viewer.id).catch(() => [])).filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0)
       : [];
     cards = people.filter(({ request }) => inPicked(request, picked)).map(({ request, member }) => {
-      const fits = offers.map((o) => personDetailFit(request, criteriaForListing(o))?.percent ?? null).filter((f) => f !== null);
-      return { key: request.id, fit: fits.length > 0 ? Math.max(...fits) : null, node: <PersonRow request={request} member={member} /> };
+      const best = bestPersonFit(request, offers, criteriaForListing);
+      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={member} /> };
     });
   }
   const anyFit = cards.some((c) => c.fit !== null);
@@ -118,6 +116,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             {cards.slice(0, shown).map((c) => (
               <div key={c.key} className={c.fit !== null ? "pt-5" : undefined}>
                 {c.fit !== null && <FitMeter percent={c.fit} />}
+                {c.label && <p className="mt-1 truncate text-xs text-ink-muted">{c.label}</p>}
                 <div className={c.fit !== null ? "-mt-3" : undefined}>{c.node}</div>
               </div>
             ))}

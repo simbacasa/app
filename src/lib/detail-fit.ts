@@ -2,7 +2,7 @@ import { explainShortfall, isExactMatch, scoreNearMiss, type Block } from "./mat
 import { fitPercent } from "./fit-meter";
 import { budgetPerNight, isPricePeriod, nightsPerPeriod, stayPricePerNight, type Prices, type PricePeriod } from "./pricing";
 import { matchPeople, type PeopleCriteria } from "./people-search";
-import { toDayNumber } from "./dates";
+import { formatRange, toDayNumber } from "./dates";
 
 /** How well one post fits the viewer's search or home: a percent and what doesn't fit. */
 export interface DetailFit { percent: number; reasons: string[] }
@@ -79,4 +79,37 @@ export function wantsFromRequest(r: {
     checkIn: r.checkIn, checkOut: r.checkOut, guests: r.guests,
     budgetCents: budget ? r.maxBudgetCents : null, budgetPeriod: budget ? r.budgetPeriod! : "night",
   };
+}
+
+/** "with your Berlin search, 1 Jan to 20 Jan 2027": which of your posts a meter compares with. */
+export function searchLabel(r: { city: string; checkIn: number; checkOut: number }): string {
+  return `with your ${r.city} search, ${formatRange(r.checkIn, r.checkOut)}`;
+}
+export function homeLabel(h: { title: string }): string {
+  return `with your home: ${h.title}`;
+}
+
+/** The best fit of a home with any of the member's search posts (same city only), and which. */
+export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
+  home: Parameters<typeof homeFit>[0] & { city: string }, own: R[],
+): { fit: DetailFit; label: string } | null {
+  let best: { fit: DetailFit; label: string } | null = null;
+  for (const r of own) {
+    const w = wantsFromRequest(r, home);
+    const f = w ? homeFit(home, w) : null;
+    if (f && (!best || f.percent > best.fit.percent)) best = { fit: f, label: searchLabel(r) };
+  }
+  return best;
+}
+
+/** The best fit of a person looking with any of the member's homes that are up, and which. */
+export function bestPersonFit<R extends Parameters<typeof matchPeople>[0][number], H extends { title: string }>(
+  request: R, homes: H[], criteria: (h: H) => PeopleCriteria,
+): { fit: DetailFit; label: string } | null {
+  let best: { fit: DetailFit; label: string } | null = null;
+  for (const h of homes) {
+    const f = personDetailFit(request, criteria(h));
+    if (f && (!best || f.percent > best.fit.percent)) best = { fit: f, label: homeLabel(h) };
+  }
+  return best;
 }

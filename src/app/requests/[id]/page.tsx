@@ -14,7 +14,7 @@ import { RequestActions } from "@/components/request-actions";
 import { RequestStatusBadge } from "@/components/request-status-badge";
 import { PostKind } from "@/components/post-kind";
 import { DetailFitNote } from "@/components/detail-fit-note";
-import { personDetailFit, type DetailFit } from "@/lib/detail-fit";
+import { bestPersonFit, personDetailFit, type DetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { getListingsByHost } from "@/lib/listings";
 import { peopleCriteria } from "@/app/search/people/people-view";
@@ -49,14 +49,12 @@ export default async function RequestPage({ params, searchParams }: {
   if (!isOwner) {
     if (fromPeople) {
       const f = personDetailFit(request, peopleCriteria(Object.fromEntries(new URLSearchParams(fromPeople.slice("/search/people?".length)))));
-      if (f) fit = { fit: f, against: "With your filters" };
+      if (f) fit = { fit: f, against: "with your filters" };
     } else if (viewer) {
       const homes = (await getListingsByHost(viewer.id).catch(() => []))
         .filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0);
-      for (const home of homes) {
-        const f = personDetailFit(request, criteriaForListing(home));
-        if (f) { fit = { fit: f, against: `With your home: ${home.title}` }; break; }
-      }
+      const best = bestPersonFit(request, homes, criteriaForListing);
+      if (best) fit = { fit: best.fit, against: best.label };
     }
   }
 
