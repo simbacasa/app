@@ -15,7 +15,7 @@ const TITLES: Record<Door, string> = { home: "Find a home", share: "Share your h
 /**
  * The two doors, "Find a home" and "Share a home". Each opens a pop-up with
  * the few things that matter, then goes on: to the results, or to the post
- * form filled in (through sign-in for visitors). The pop-up can switch doors.
+ * form filled in (through sign-in for visitors). Each pop-up does one thing.
  */
 const CHOICES: Record<Door, { title: string; hint: string }> = {
   home: { title: "A home", hint: "Rooms and flats members are sharing." },
@@ -48,26 +48,18 @@ export function HomeDoors({ signedIn, choices = false, className = "" }: {
           </button>
         ))}
       </div>
-      {open && <DoorDialog door={open} onDoor={setOpen} onClose={() => setOpen(null)} signedIn={signedIn} />}
+      {open && <DoorDialog door={open} onClose={() => setOpen(null)} signedIn={signedIn} />}
     </>
   );
 }
 
-function DoorDialog({ door, onDoor, onClose, signedIn }: {
-  door: Door; onDoor: (d: Door) => void; onClose: () => void; signedIn: boolean;
+function DoorDialog({ door, onClose, signedIn }: {
+  door: Door; onClose: () => void; signedIn: boolean;
 }) {
   const router = useRouter();
   return (
     <RetroDialog title={TITLES[door]} onClose={onClose} sheet bodyClassName="px-0 pt-4 pb-2 text-left">
-      <div role="radiogroup" aria-label="What are you looking for?" className="mx-4 grid grid-cols-2 gap-2 sm:mx-6">
-        {(["home", "share"] as const).map((d) => (
-          <button key={d} type="button" role="radio" aria-checked={door === d} onClick={() => onDoor(d)}
-                  className={`btn !min-h-10 text-sm ${door === d ? "btn-primary" : "btn-secondary"}`}>
-            {d === "home" ? "A home" : "Share your home"}
-          </button>
-        ))}
-      </div>
-      <p className="mx-4 mt-4 text-[0.9375rem] text-ink-muted sm:mx-6">
+      <p className="mx-4 text-[0.9375rem] text-ink-muted sm:mx-6">
         {door === "home"
           ? "Where and when? You'll see homes that fit, and the ones that nearly do."
           : "Have a room or a flat free? Start with the basics. Photos and the address come next."}
