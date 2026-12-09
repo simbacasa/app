@@ -1,4 +1,5 @@
 import Form from "next/form";
+import { canSeeNames, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import { getNoticeboard } from "@/lib/showcase";
@@ -29,13 +30,16 @@ export default async function HomePage({ searchParams }: {
   ]);
   // Recently looking: the same location filter as the homes, 3 newest.
   const sel = noticeboard.selected;
+  const names = canSeeNames(viewer);
   const people = searches.filter(({ request: r }) =>
-    !sel || sel === `city:${r.city}` || r.areas.some((a) => sel === `area:${a}`)).slice(0, 3);
+    !sel || sel === `city:${r.city}` || r.areas.some((a) => sel === `area:${a}`)).slice(0, 3)
+    .map((p) => (names ? p : { ...p, member: withoutIdentity(p.member) }));
 
   return (
     <>
       <Front signedIn={!!viewer} />
-      <Noticeboard {...noticeboard} people={people} />
+      {/* No posts without a Telegram sign-in (src/lib/access.ts). */}
+      {viewer ? <Noticeboard {...noticeboard} people={people} /> : <SignInForBoard />}
       <Principles />
       <Origin />
     </>
@@ -202,6 +206,25 @@ function Principles() {
             </li>
           ))}
         </ol>
+      </div>
+    </section>
+  );
+}
+
+/** Visitors: the board is for people signed in with Telegram. */
+function SignInForBoard() {
+  return (
+    <section aria-labelledby="board" className="mx-auto max-w-6xl px-5 pt-10 lg:px-6 lg:pt-20">
+      <p className="v6-edition">The noticeboard</p>
+      <div className="mt-3 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+        <WindowTitleBar label="Noticeboard" />
+        <div className="px-5 py-4">
+          <h2 id="board" className="text-[1.0625rem] font-medium">Homes and people looking, for our community.</h2>
+          <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
+            Sign in with Telegram to see what&apos;s on the board.
+          </p>
+          <Link href="/sign-in?next=%2Fexplore" className="btn btn-primary mt-3">Sign in with Telegram</Link>
+        </div>
       </div>
     </section>
   );

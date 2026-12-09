@@ -122,7 +122,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   {l.status === "taken" && <span className="badge bg-paper text-ink-soft border border-line">Taken</span>}
                   {l.status === "hidden" && <span className="badge bg-flinta-soft text-flinta">Hidden by an admin</span>}
                   {l.status === "paused" && (
-                    <span className="badge bg-flexible-soft text-flexible">{l.pausedReason === "membership" ? "Paused: membership expired" : "Paused: confirm it’s still available"}</span>
+                    <span className="badge bg-flexible-soft text-flexible">Paused: confirm it’s still available</span>
                   )}
                   {l.expired && l.status === "published" && (
                     <span className="badge bg-flexible-soft text-flexible">Dates have passed</span>
@@ -138,8 +138,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               <div className="mt-4">
                 <MyListingActions id={l.id} status={l.status}
                                   candidates={candidates.get(l.id) ?? []}
-                                  blocks={l.blocks} expired={l.expired}
-                                  membershipPaused={l.status === "paused" && l.pausedReason === "membership"} />
+                                  blocks={l.blocks} expired={l.expired} />
               </div>
             </article>
           ))}

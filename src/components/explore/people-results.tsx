@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { canSeeNames, withoutIdentity } from "@/lib/access";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { PeopleSummary } from "@/components/search-summary";
 import { ProgressiveList } from "@/components/progressive-list";
@@ -58,7 +59,7 @@ async function ownOffers(userId: string) {
  * Who's looking: members' open home searches, for hosts. Filters are the
  * host's own fields. A member with a home up sees everyone ranked by fit
  * with it, with the meter; "Newest" or their own filters switch that off.
- * Everyone sees the whole search; getting in touch is for members.
+ * Signed-in people see the whole search; names and getting in touch are for members.
  */
 export async function PeopleResults({ raw }: { raw: Raw }) {
   const viewer = await currentUser().catch(() => null);
@@ -89,7 +90,7 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
           <FitReasons reasons={reasons} />
         </div>
       )}
-      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={r.member}
+      <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={canSeeNames(viewer) ? r.member : withoutIdentity(r.member)}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
         roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
         note={r.note}

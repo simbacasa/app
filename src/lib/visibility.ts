@@ -1,11 +1,12 @@
 /**
  * What someone without an approved account may see of a listing.
  *
- * Since 9 Dec 2026 (Boris): everyone sees the whole post on Places and People
- * (photos, description, who's hosting or looking, area, note). Only getting
- * in touch is for members, and the street address never shows: pins stay on
- * the ~500 m grid and pages show the district. The history below explains
- * basicsOnly(), which is kept for reference.
+ * Since 9 Dec 2026 (Ezequiel, src/lib/access.ts): posts need a Telegram
+ * sign-in. Signed-in people see the whole post (photos, description, area,
+ * note); who's hosting or looking, and getting in touch, are for approved
+ * members. The street address never shows: pins stay on the ~500 m grid and
+ * pages show the district. The history below explains basicsOnly(), which
+ * is kept for reference.
  *
  * Agreed with Boris on 13 Nov 2026: anyone can browse the basics (what kind of
  * place, roughly where, how much, when). The full details (description, all the photos, who's hosting) and the contact button are

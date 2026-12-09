@@ -56,7 +56,7 @@ export interface FullListing {
   minNights: number | null;
   maxNights: number | null;
   status: string;
-  pausedReason: "confirmation" | "membership" | null;
+  pausedReason: "confirmation" | null;
   fairRentPledged: boolean;
   telegramMessageId: number | null;
   blocks: Block[];

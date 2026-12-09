@@ -1,4 +1,5 @@
 import { NavTab } from "@/components/v6/nav-tab";
+import { requireSignedIn } from "@/lib/access";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -37,9 +38,10 @@ export default async function RequestPage({ params, searchParams }: {
   const fromPeople = typeof sp.fromPeople === "string" && sp.fromPeople.startsWith("/search/people?") ? sp.fromPeople : null;
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
+  requireSignedIn(viewer, `/requests/${id}`);
   const existing = viewer ? await getRequest(id) : null;
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
-  // Everyone sees the whole search, as on Explore → People.
+  // Signed-in people see the whole search, as on Explore → People. It never shows who's looking.
   const showMemberDetails = true;
   const request = isOwner ? existing : await getActiveMemberSearch(id);
   if (!request) notFound();
@@ -83,7 +85,7 @@ export default async function RequestPage({ params, searchParams }: {
       </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Your search is on Explore → People for everyone to see; only members can get in touch. The homes that fit are below.
+          Your search is on Explore → People. Signed-in people see it; only members see your name and can get in touch. The homes that fit are below.
         </Moment>
       )}
       <section className="card p-5">

@@ -16,14 +16,13 @@ interface Candidate { id: string; name: string | null; image: string | null; tel
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, status, candidates = [], blocks, expired, membershipPaused }: {
+export function MyListingActions({ id, status, candidates = [], blocks, expired }: {
   id: number;
   status: string;
   /** Members who asked for this place's contact. */
   candidates?: Candidate[];
   blocks: Block[];
   expired: boolean;
-  membershipPaused: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -60,7 +59,6 @@ export function MyListingActions({ id, status, candidates = [], blocks, expired,
         {(expired || blocks.length === 0) && (
           <Link href="/new" className="btn btn-secondary">Post new dates</Link>
         )}
-        {membershipPaused && <Link href="/membership" className="btn btn-secondary">Membership</Link>}
         {status === "published" && !expired ? (
           <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-gold">
             Mark dates as taken

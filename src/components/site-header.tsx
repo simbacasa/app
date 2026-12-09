@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { currentUser, isMember } from "@/lib/session";
 import { NUDGE_DISMISSED_COOKIE } from "@/components/v3/header-frame";
 import { HeaderBar, type HeaderViewer } from "@/components/v3/header-frame";
-import { idPhotoCutoff } from "@/lib/id-check-policy";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { BottomNav } from "@/components/v6/bottom-nav";
 
@@ -25,7 +24,7 @@ export async function SiteHeader() {
     isMember: member,
     notice: user && !user.isBanned
       ? user.memberStatus === "rejected" ? "rejected"
-        : ((user.idCheckStatus === "submitted" && (user.idSubmittedAt ?? user.updatedAt) > idPhotoCutoff())
+        : (user.idCheckStatus === "submitted"
           || (user.memberStatus === "pending" && user.joinRequestedAt)) ? "application-review"
         : profileSuggestion ? "profile-suggestion" : null
       : null,

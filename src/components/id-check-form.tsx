@@ -7,7 +7,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OnboardingStage } from "@/components/onboarding-steps";
 import { BackChevron, BackLink } from "@/components/v6/back-link";
-import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "@/lib/id-check-policy";
 
 /** Big enough to read an ID card, small enough to upload quickly on a phone. */
 const MAX_SIDE = 1600;
@@ -240,9 +239,7 @@ export function IdCheckForm({ backHref }: { backHref: string }) {
       )}
       {busy === "prepare" ? (
         <p className="text-xs text-ink-muted" role="status">Preparing your photo…</p>
-      ) : slot === "doc" && (
-        <p className="text-xs text-ink-muted">Up to {MAX_ID_PHOTO_MB} MB after compression.</p>
-      )}
+      ) : null}
       <button type="button" className="v6-link inline-flex min-h-11 items-center text-sm" aria-haspopup="dialog"
               onClick={() => {
                 if (cameraState !== null) closeCamera();
@@ -299,10 +296,7 @@ async function shrink(file: File): Promise<File> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  for (const quality of [0.88, 0.78, 0.68]) {
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (!blob) throw new Error("Couldn't read that image.");
-    if (blob.size <= MAX_ID_PHOTO_BYTES) return new File([blob], "photo.jpg", { type: "image/jpeg" });
-  }
-  throw new Error(`Choose a photo that can be compressed to ${MAX_ID_PHOTO_MB} MB or smaller.`);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+  if (!blob) throw new Error("Couldn't read that image.");
+  return new File([blob], "photo.jpg", { type: "image/jpeg" });
 }

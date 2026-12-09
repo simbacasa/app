@@ -217,8 +217,7 @@ export const listings = pgTable("listings", {
     enum: ["draft", "published", "paused", "taken", "hidden", "archived"],
   }).notNull().default("draft"),
   /** Set while status is "paused": availability not confirmed in time. */
-  pausedReason: text("paused_reason", { enum: ["confirmation", "membership"] }),
-  requiresPublishingMembership: boolean("requires_publishing_membership").notNull().default(false),
+  pausedReason: text("paused_reason", { enum: ["confirmation"] }),
 
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */

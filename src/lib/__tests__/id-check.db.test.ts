@@ -100,41 +100,26 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const doc = await uploadKey();
     const selfie = await uploadKey();
     expect((await submit(doc, selfie)).status).toBe(409);
-    r2.sizes.set(doc, MB); r2.sizes.set(selfie, 5 * MB + 1);
+    r2.sizes.set(doc, 8 * MB); r2.sizes.set(selfie, 10 * MB + 1);
     const r = await submit(doc, selfie);
     expect(r.status).toBe(409);
-    expect((await r.json()).error).toMatch(/5 MB or smaller/);
+    expect((await r.json()).error).toMatch(/10 MB or smaller/);
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
     expect((await status()).id_check_status).toBe("none");
   });
 
-  it("deletes unreviewed photos after 28 days and lets the member submit again", async () => {
+  it("keeps unreviewed photos until an admin looks at them, however long that takes", async () => {
     const [doc, selfie] = [await uploadKey(), await uploadKey()];
     r2.sizes.set(doc, MB);
     r2.sizes.set(selfie, MB);
     expect((await submit(doc, selfie)).status).toBe(200);
-    const { expirePendingIdChecks, pendingIdChecks, reviewIdCheck } = await import("@/lib/id-check");
-    const day = 86_400_000;
-    const now = new Date();
-    await sql`UPDATE users SET id_submitted_at = ${new Date(now.getTime() - 28 * day + 1000)}
-      WHERE id = 'itest_id'`;
-    expect(await expirePendingIdChecks(now)).toEqual({ expired: 0, failed: 0 });
-    expect(r2.deleted).toEqual([]);
-
+    await sql`UPDATE users SET id_submitted_at = now() - interval '90 days' WHERE id = 'itest_id'`;
     await createUser(sql, "itest_admin", { isAdmin: true });
-    await sql`UPDATE users SET id_submitted_at = ${new Date(now.getTime() - 28 * day - 1000)}
-      WHERE id = 'itest_id'`;
-    expect(await pendingIdChecks()).toEqual([]);
-    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(false);
-    expect(await expirePendingIdChecks(now)).toEqual({ expired: 1, failed: 0 });
+    const { pendingIdChecks, reviewIdCheck } = await import("@/lib/id-check");
+    expect((await pendingIdChecks()).map((p) => p.id)).toContain("itest_id");
+    expect(r2.deleted).toEqual([]);
+    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(true);
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
-    expect(await status()).toMatchObject({ id_check_status: "none", id_doc_key: null });
-    expect(await expirePendingIdChecks(now)).toEqual({ expired: 0, failed: 0 });
-
-    const [newDoc, newSelfie] = [await uploadKey(), await uploadKey()];
-    r2.sizes.set(newDoc, MB);
-    r2.sizes.set(newSelfie, MB);
-    expect((await submit(newDoc, newSelfie)).status).toBe(200);
   });
 
   it("rejects uploads and submissions when the private bucket is absent or points to listing photos", async () => {

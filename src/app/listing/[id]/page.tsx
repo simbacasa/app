@@ -1,4 +1,5 @@
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { canSeeNames, requireSignedIn, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
@@ -37,6 +38,7 @@ export default async function ListingPage({ params, searchParams }: {
   const searchUrl = typeof fromSearch === "string" && fromSearch.startsWith("/search?") ? fromSearch : null;
   if (!Number.isInteger(id)) notFound();
 
+  requireSignedIn(await currentUser().catch(() => null), `/listing/${id}`);
   const listing = await getListing(id);
   if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
 
@@ -44,9 +46,10 @@ export default async function ListingPage({ params, searchParams }: {
   const isOwner = viewer?.id === listing.hostId;
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
   if (listing.status === "paused" && !isOwner) notFound();
-  // Everyone sees the whole post (never the street address); contacting the
-  // host and opening their member page are for members.
-  const member = isOwner || Boolean(viewer && !viewer.isBanned && (isMember(viewer) || viewer.isAdmin));
+  // Signed-in people see the whole post (never the street address); who's
+  // hosting, contacting them and their member page are for members.
+  const member = isOwner || canSeeNames(viewer);
+  if (!member) listing.host = withoutIdentity(listing.host);
   const photos = listing.photoKeys;
   const pin = { lat: approximate(listing.lat), lng: approximate(listing.lng) };
 
@@ -106,13 +109,6 @@ export default async function ListingPage({ params, searchParams }: {
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.
-        </p>
-      )}
-
-      {listing.status === "paused" && listing.pausedReason === "membership" && (
-        <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
-          This offer is paused because your publishing membership expired.{" "}
-          <Link href="/membership" className="v6-link">Membership</Link>
         </p>
       )}
 

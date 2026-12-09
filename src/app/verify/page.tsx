@@ -1,7 +1,6 @@
 import { BackLink } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
-import { idPhotoCutoff } from "@/lib/id-check-policy";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, isMember } from "@/lib/session";
@@ -28,8 +27,7 @@ export default async function VerifyPage({ searchParams }: {
   const verified = user.idCheckStatus === "verified";
   if (verified && !user.onboardingCompletedAt) redirect(join);
   const pending = user.idCheckStatus === "submitted";
-  const expired = pending && (user.idSubmittedAt ?? user.updatedAt) <= idPhotoCutoff();
-  if (pending && !expired) {
+  if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
         <section className="v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-received">
@@ -80,11 +78,6 @@ export default async function VerifyPage({ searchParams }: {
               <RetroError title="ID check unsuccessful" className="mb-4">
                 The admins couldn&apos;t confirm your ID from the last photos. You
                 can send new ones.
-              </RetroError>
-            )}
-            {expired && (
-              <RetroError title="Submission expired" className="mb-4">
-                Your submission expired. Upload a new ID photo and selfie to try again.
               </RetroError>
             )}
             {showUpload ? <IdCheckForm backHref={rulesHref ?? "/explore"} /> : (

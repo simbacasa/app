@@ -98,7 +98,9 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   const nearMisses = results.nearMisses.map(approximatePin);
   const nothing = exact.length === 0 && nearMisses.length === 0;
   // Who's hosting is members-only, like on the listing page.
-  const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
+  const hosts = full
+    ? await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map())
+    : new Map();
   const nights = checkOut - checkIn;
 
   // LOCAL DRAFT, swaps: members only, like host identity.

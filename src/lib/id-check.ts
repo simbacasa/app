@@ -9,15 +9,14 @@
  * Photos are stored separately and read only through the authenticated admin
  * route, which logs every successful read. Upload keys are scoped to members.
  */
-import { and, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { idCheckViews, users, type User } from "@/db/schema";
 import { isOwnIdCheckKey } from "./photos";
 import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
-import { idPhotoCutoff, MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
+import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
-const submittedAt = sql<string>`coalesce(${users.idSubmittedAt}, ${users.updatedAt})`;
 
 export async function submitIdCheck(
   user: User, docKey: string, selfieKey: string,
@@ -31,7 +30,7 @@ export async function submitIdCheck(
     if (!person || person.idCheckStatus === "verified") {
       return { ok: false, message: "This account cannot submit another ID check." };
     }
-    // A retry of the same submission keeps its original retention deadline.
+    // A retry of the same submission is fine: nothing changes.
     if (person.idCheckStatus === "submitted" && person.idDocKey === docKey && person.idSelfieKey === selfieKey) {
       return { ok: true };
     }
@@ -63,8 +62,8 @@ export async function reviewIdCheck(
 ): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users)
-      .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted"),
-        gt(submittedAt, idPhotoCutoff().toISOString()))).for("update");
+      .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
+      .for("update");
     if (!person) return false;
     await deleteIdPhotos(person);
     const now = new Date();
@@ -74,36 +73,6 @@ export async function reviewIdCheck(
     }).where(eq(users.id, userId));
     return true;
   });
-}
-
-/** Expired checks leave the queue immediately. Failed deletes are retried by the next run. */
-export async function expirePendingIdChecks(now = new Date()) {
-  const cutoff = idPhotoCutoff(now).toISOString();
-  const stale = and(eq(users.idCheckStatus, "submitted"), lte(submittedAt, cutoff));
-  const db = getDb();
-  const candidates = await db.select({ id: users.id }).from(users).where(stale);
-  let expired = 0;
-  let failed = 0;
-  for (const { id } of candidates) {
-    try {
-      const removed = await db.transaction(async (tx) => {
-        const [person] = await tx.select().from(users)
-          .where(and(eq(users.id, id), stale)).for("update");
-        if (!person) return false;
-        await deleteIdPhotos(person);
-        await tx.update(users).set({
-          idCheckStatus: "none", idDocKey: null, idSelfieKey: null,
-          idSubmittedAt: null, updatedAt: now,
-        }).where(eq(users.id, id));
-        return true;
-      });
-      if (removed) expired++;
-    } catch {
-      failed++;
-      console.warn("An expired ID submission could not be deleted and will be retried.");
-    }
-  }
-  return { expired, failed };
 }
 
 async function deleteIdPhotos(person: Pick<User, "idDocKey" | "idSelfieKey">) {
@@ -118,8 +87,7 @@ export async function pendingIdChecks() {
     id: users.id, name: users.name, telegramHandle: users.telegramHandle, idSubmittedAt: users.idSubmittedAt,
     applicationProfile: users.applicationProfile,
   }).from(users)
-    .where(and(eq(users.idCheckStatus, "submitted"), isNotNull(users.idDocKey), isNotNull(users.idSelfieKey),
-      gt(submittedAt, idPhotoCutoff().toISOString())))
+    .where(and(eq(users.idCheckStatus, "submitted"), isNotNull(users.idDocKey), isNotNull(users.idSelfieKey)))
     .orderBy(users.idSubmittedAt);
   return rows.map((row) => {
     const url = `/api/admin/id-photos/${encodeURIComponent(row.id)}`;
@@ -131,8 +99,8 @@ export async function pendingIdChecks() {
 export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie") {
   return getDb().transaction(async (tx) => {
     const [submission] = await tx.select({ key: slot === "doc" ? users.idDocKey : users.idSelfieKey })
-      .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted"),
-        gt(submittedAt, idPhotoCutoff().toISOString()))).for("share");
+      .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
+      .for("share");
     if (!submission?.key) return null;
     const contentType = idPhotoContentType(submission.key);
     if (!contentType) return null;

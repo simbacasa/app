@@ -14,7 +14,7 @@ model (a 42-day campaign, with posts free for good).
 - **Posts stay live through their dates.** A home offer or search published or edited while the
   member's membership is active stays up until its own dates pass, even after the membership ends.
   Nothing is paused or taken down when a membership ends. (The `requires_publishing_membership`
-  column from migration 0024 is kept but no longer read or written.)
+  column once planned in migration 0024 was dropped before it reached the shared database.)
 - **After a membership ends,** posting something new, editing, new dates or "Put it back up" need a
   renewal, as above. The one-year limit on an offer's dates stays.
 

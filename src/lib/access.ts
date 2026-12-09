@@ -1,0 +1,32 @@
+/**
+ * Who sees what (Ezequiel, 9 Dec 2026). Three levels, nothing more:
+ *
+ *  - Not signed in: no posts at all. Sign in with Telegram first, so we
+ *    know who's looking and nothing is open to search engines or copying.
+ *  - Signed in with Telegram: whole posts (photos, description, note,
+ *    approximate location), but not who posted them, and no contact.
+ *  - Approved member (or admin): names and photos of the people too, and
+ *    getting in touch.
+ *
+ * The street address and Telegram handles never show on a post, at any level.
+ * Why so few levels: docs/DECISIONS.md.
+ */
+import { redirect } from "next/navigation";
+import type { User } from "@/db/schema";
+
+type Viewer = Pick<User, "memberStatus" | "isAdmin" | "isBanned"> | null;
+
+/** Approved members and admins see who posted what. */
+export function canSeeNames(viewer: Viewer): boolean {
+  return Boolean(viewer && !viewer.isBanned && (viewer.memberStatus === "member" || viewer.isAdmin));
+}
+
+/** A person shown on a post, minus who they are, for viewers who can't see names. */
+export function withoutIdentity<T extends { name: string | null; image: string | null }>(person: T): T {
+  return { ...person, name: null, image: null };
+}
+
+/** Pages with posts: send anyone not signed in to Telegram sign-in, then back here. */
+export function requireSignedIn(viewer: unknown, path: string): void {
+  if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: path })}`);
+}

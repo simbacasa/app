@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { canSeeNames, requireSignedIn, withoutIdentity } from "@/lib/access";
 import { Suspense } from "react";
 import { currentUser } from "@/lib/session";
 import { BackLink } from "@/components/v6/back-link";
@@ -29,7 +30,8 @@ type Raw = Record<string, string | string[] | undefined>;
 /**
  * Explore is browsing, not searching: what members have posted, newest
  * first, homes or people looking, narrowed only by where. Searching with
- * dates and budget stays one tap away. Open to everyone; contact is for members.
+ * dates and budget stays one tap away. Needs a Telegram sign-in; names and
+ * contact are for members (src/lib/access.ts).
  */
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Raw> }) {
   const raw = await searchParams;
@@ -37,6 +39,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const shown = Math.min(240, Math.max(PAGE, Number(raw.n) || PAGE));
   const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
+  requireSignedIn(viewer, tab === "people" ? "/explore?tab=people" : "/explore");
+  const names = canSeeNames(viewer);
 
   const [homes, searches] = await Promise.all([
     exploreHomes().catch(() => [] as ExploreHome[]),
@@ -66,7 +70,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     hasOwn = offers.length > 0;
     cards = people.filter(({ request }) => inPicked(request, picked)).map(({ request, member }) => {
       const best = bestPersonFit(request, offers, criteriaForListing);
-      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={member} /> };
+      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={names ? member : withoutIdentity(member)} /> };
     });
   }
   if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
