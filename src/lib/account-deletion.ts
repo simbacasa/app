@@ -78,8 +78,10 @@ export async function deleteAccount(userId: string): Promise<DeletionReport> {
       .where(eq(housingRequests.seekerId, userId));
 
     const tasks: (typeof deletionCleanup.$inferInsert)[] = [
-      ...offers.map((o) => ({ kind: "telegram_post" as const, ref: offerKey(o.id) })),
-      ...searches.map((r) => ({ kind: "telegram_post" as const, ref: `search:${r.id}` })),
+      ...offers.flatMap((o) => [offerKey(o.id), `${offerKey(o.id)}:swap`]
+        .map((ref) => ({ kind: "telegram_post" as const, ref }))),
+      ...searches.flatMap((r) => [`search:${r.id}`, `search:${r.id}:swap`]
+        .map((ref) => ({ kind: "telegram_post" as const, ref }))),
       ...photos.map((p) => ({ kind: "r2_object" as const, ref: p.key, bucket: "photos" as const })),
       ...[ownAvatarKey(user.image)].filter((k): k is string => Boolean(k))
         .map((key) => ({ kind: "r2_object" as const, ref: key, bucket: "photos" as const })),

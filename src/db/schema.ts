@@ -481,6 +481,8 @@ export const telegramPosts = pgTable("telegram_posts", {
   postKey: text("post_key").primaryKey(),
   chatId: text("chat_id"),
   messageId: bigint("message_id", { mode: "number" }),
+  /** The group topic the message is in (src/lib/telegram-topics.ts). Null: no topic, or sent before topics were stored. */
+  topicId: bigint("topic_id", { mode: "number" }),
   contentHash: text("content_hash"),
   state: text("state", { enum: ["pending", "sent", "unknown", "failed", "removed"] }).notNull().default("pending"),
   attempts: integer("attempts").notNull().default(0),
