@@ -87,6 +87,24 @@ The street address and Telegram handles never show on a post, at any level.
 - Local testing copies the real setup exactly: one test group per real
   SimbaCasa group, same topics and routing; only the ids differ.
 
+The group has one topic per place (Ezequiel, 10 Dec 2026), in
+`src/lib/telegram-topics.ts`. The topic ids go in `TELEGRAM_TOPICS`:
+
+- **Berlin** is split by length of stay: up to 3 months, 3–6 months, 6 months+.
+  A search counts its dates; a home counts its longest stay still ahead.
+- **Germany outside Berlin**, and one topic per country: Mexico, Brazil,
+  Portugal, France, South Africa, Great Britain, Italy, Netherlands,
+  Switzerland, Greece, Austria, the Nordics.
+- **Spain**: the Balearic Islands and the Canary Islands have their own
+  topics; the rest of Spain is one topic.
+- **United States**: east of 100° W goes to the East Coast topic; the rest to
+  the West Coast topic.
+- **Indonesia**: Bali has its own topic; the rest goes to Others.
+- **Everything else**: Others.
+- **Swaps** are also posted in Home Swapping: a home with a swap destination,
+  and a search that offers the searcher's own home.
+- When an edit changes the place or the length of stay, the post moves to its new topic.
+
 
 ## The bot must be able to message you (Ezequiel, 9 Dec 2026)
 

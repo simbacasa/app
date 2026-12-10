@@ -25,11 +25,14 @@ import {
 import { todayInBerlin } from "./dates";
 import type { Executor, Tx } from "./post-limits";
 
-export type PostKey = `offer:${number}` | `search:${number}`;
+/** "offer:12" is the post in the place's topic; "offer:12:swap" its copy in Home Swapping. */
+export type PostKey = `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap`;
 
-export const searchKey = (requestId: number): PostKey => `search:${requestId}`;
+export const searchKey = (requestId: number) => `search:${requestId}` as const;
 
-export const offerKey = (listingId: number): PostKey => `offer:${listingId}`;
+export const offerKey = (listingId: number) => `offer:${listingId}` as const;
+
+export const swapKey = (key: `offer:${number}` | `search:${number}`): PostKey => `${key}:swap`;
 
 export type SyncOutcome =
   | "skipped" | "unchanged" | "sent" | "edited" | "removed"
@@ -87,13 +90,19 @@ export async function syncTelegramPost(
       return "removed";
     }
 
-    const hash = contentHash(text);
-    if (row?.messageId && row.state === "sent" && row.contentHash === hash) return "unchanged";
+    // The place changed, so the topic did: take the old message down and post in the new topic.
+    // (Rows from before topics were stored have no topic and stay where they are.)
+    const moved = Boolean(row?.messageId && row.topicId !== null && row.topicId !== target.topicId);
+    if (moved) await deleteOrStrike(chatId, row!.messageId!, key);
+    const messageId = moved ? null : row?.messageId;
 
-    if (row?.messageId) {
+    const hash = contentHash(text);
+    if (messageId && row!.state === "sent" && row!.contentHash === hash) return "unchanged";
+
+    if (row && messageId) {
       try {
         await botCall("editMessageText", {
-          chat_id: chatId, message_id: row.messageId, text, parse_mode: "HTML",
+          chat_id: chatId, message_id: messageId, text, parse_mode: "HTML",
           link_preview_options: { is_disabled: true },
         });
         await save(tx, key, { state: "sent", contentHash: hash, lastError: null });
@@ -110,7 +119,7 @@ export async function syncTelegramPost(
         }
         // Someone deleted the post by hand: post it again below.
       }
-    } else if (row?.state === "unknown" || row?.state === "pending") {
+    } else if (!moved && (row?.state === "unknown" || row?.state === "pending")) {
       // A previous send may have gone out. Don't risk a duplicate.
       return "held_unknown";
     }
@@ -119,7 +128,7 @@ export async function syncTelegramPost(
     // the process dies after Telegram accepted the message, the row still says
     // "pending" and no later sync will post it a second time.
     await withIndependentDb((db) => save(db, key, {
-      state: "pending", chatId: target.chatId, messageId: null,
+      state: "pending", chatId: target.chatId, topicId: target.topicId, messageId: null,
     }));
     try {
       const sent = await botCall<{ message_id: number }>("sendMessage", {
@@ -188,7 +197,7 @@ export async function inactiveSearchPosts() {
     .where(sql`${telegramPosts.postKey} LIKE 'search:%' AND ${telegramPosts.messageId} IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM ${housingRequests} AS r JOIN ${users} AS u ON u.id = r.seeker_id
-        WHERE ${telegramPosts.postKey} = 'search:' || r.id::text
+        WHERE split_part(${telegramPosts.postKey}, ':', 2) = r.id::text
           AND r.status = 'open' AND r.check_out > ${today}
           AND u.member_status = 'member' AND NOT u.is_banned
       )`);
@@ -214,7 +223,8 @@ async function save(tx: Executor, key: PostKey, values: Partial<typeof telegramP
 
 /** Keep listings.telegram_message_id in step, for the previous app version. */
 async function mirror(tx: Tx, key: PostKey, messageId: number | null) {
-  const [kind, id] = key.split(":");
+  const [kind, id, copy] = key.split(":");
+  if (copy) return; // the Home Swapping copy isn't mirrored on the post
   if (kind === "offer") {
     await tx.update(listings).set({ telegramMessageId: messageId }).where(eq(listings.id, Number(id)));
   } else {

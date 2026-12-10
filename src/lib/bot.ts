@@ -33,8 +33,10 @@ import { areaOf } from "./visibility";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
-  syncTelegramPost, removeTelegramPost, offerKey, searchKey, searchTarget, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits,
+  syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget,
+  inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
 } from "./telegram-posts";
+import { longestStay, swapTopicId, topicFor, topicId, type Place } from "./telegram-topics";
 
 export { botCall, isBotConfigured };
 
@@ -281,6 +283,7 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
     escapeHtml(formatAllRates(listing, listing.currency)),
     ...(when ? [`Free: ${escapeHtml(when)}`] : []),
     ...(tags ? [tags] : []),
+    ...(listing.swapDestination ? [`🔁 Swap possible: ${escapeHtml(listing.swapDestination)}`] : []),
     "",
     siteUrl(`/listing/${listing.id}`),
   ].join("\n");
@@ -293,18 +296,43 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
  */
 export async function syncListingPost(listingId: number) {
   await quietly(`update the group post for listing ${listingId}`, async () => {
-    const outcome = await syncTelegramPost(offerKey(listingId), (tx) => listingPostText(listingId, tx));
+    const listing = await getListing(listingId);
+    const text = (tx: Executor) => listingPostText(listingId, tx);
+    const today = todayInBerlin();
+    const nights = listing ? longestStay(listing.blocks.filter((block) => block.endDay > today)) : 0;
+    const outcome = await syncTelegramPost(offerKey(listingId), text, placeTarget(listing, nights));
     if (outcome === "send_unknown" || outcome === "held_unknown" || outcome === "send_failed" || outcome === "edit_deferred") {
       console.warn(`Bot: group post for listing ${listingId}: ${outcome}`);
     }
+    await syncSwapCopy(offerKey(listingId), Boolean(listing?.swapDestination), text);
   });
+}
+
+/** The group, in the topic for this place (or the single listings topic when topics aren't set up). */
+function placeTarget(place: Place | null, nights: number): PostTarget | null {
+  const group = offerTarget();
+  if (!group || !place) return group;
+  return { chatId: group.chatId, topicId: topicId(topicFor(place, nights)) };
+}
+
+/** A home swap's second post, in Home Swapping (decided 9 Dec 2026). Taken down when it's no longer a swap. */
+async function syncSwapCopy(
+  key: `offer:${number}` | `search:${number}`, isSwap: boolean, text: (tx: Executor) => Promise<string | null>,
+) {
+  const group = offerTarget();
+  const topic = swapTopicId();
+  if (!group) return;
+  const swapping = isSwap && topic !== null;
+  await syncTelegramPost(swapKey(key), swapping ? text : null, swapping ? { chatId: group.chatId, topicId: topic } : group);
 }
 
 /** Share only structured search details. The member-only page holds the note. */
 export async function syncSearchPost(id: number) {
   await quietly(`update the group post for home search ${id}`, async () => {
-    const target = searchTarget();
-    await syncTelegramPost(searchKey(id), async (tx) => {
+    const found = await getActiveMemberSearch(id);
+    const place = found && { country: found.country, city: found.city, lat: found.cityLat, lng: found.cityLng };
+    const target = searchTarget() && placeTarget(place, found ? found.checkOut - found.checkIn : 0);
+    const text = async (tx: Executor) => {
       const search = await getActiveMemberSearch(id, tx);
       if (!search || !target) return null;
       const people = search.guests === 1 ? "1 person" : `${search.guests} people`;
@@ -321,13 +349,19 @@ export async function syncSearchPost(id: number) {
         "",
         siteUrl(`/requests/${id}`),
       ].join("\n");
-    }, target);
+    };
+    await syncTelegramPost(searchKey(id), text, target);
+    const swap = found?.swapListingId != null && await isOwnPublishedListing(found.swapListingId, found.seekerId, getDb());
+    await syncSwapCopy(searchKey(id), swap, text);
   });
 }
 
 /** For a listing that's about to be (or was just) deleted outright. */
 export async function removeListingPost(listingId: number, legacyMessageId: number | null = null) {
-  await quietly("take down a group post", () => removeTelegramPost(offerKey(listingId), legacyMessageId));
+  await quietly("take down a group post", async () => {
+    await removeTelegramPost(offerKey(listingId), legacyMessageId);
+    await removeTelegramPost(swapKey(offerKey(listingId)));
+  });
 }
 
 /**
