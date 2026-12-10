@@ -1,3 +1,4 @@
+import { hasActiveMembership } from "./publishing-rights";
 /**
  * The SimbaCasa bot, over the Telegram Bot API.
  *
@@ -120,13 +121,8 @@ export async function onIdChecked(userId: string, decision: "verified" | "reject
 
 /* ---------------------------------------------------------- stays, reviews */
 
-/**
- * Whether to invite someone to pay for a membership. Membership (Stripe) isn't
- * built yet, so for now nobody is: the hook is here so the stay and review
- * messages below pick it up once it exists.
- */
-async function needsMembershipInvite(_userId: string): Promise<boolean> {
-  return false;
+async function needsMembershipInvite(userId: string): Promise<boolean> {
+  return !(await hasActiveMembership(getDb(), userId, new Date()));
 }
 
 async function nameOf(userId: string): Promise<string> {
@@ -147,7 +143,7 @@ export async function onStayRecorded(stayId: number) {
       ...(reviewsEnabled() ? ["After your stay, you'll be asked to write a short review of each other."] : []),
     ];
     if (await needsMembershipInvite(stay.guestId)) {
-      lines.push("", `Deal closed? Become a member: ${siteUrl("/membership")}`);
+      lines.push("", "You found a home! Help us make more connections like yours possible.", `Choose your contribution: ${siteUrl("/membership")}`);
     }
     await dm(stay.guestId, lines.join("\n"));
   });
@@ -189,9 +185,6 @@ export async function onReviewWritten(reviewId: number) {
       for (const a of admins) {
         await dm(a.id, `A non-member received a review: ${siteUrl(`/members/${review.subjectId}`)}`);
       }
-    }
-    if (await needsMembershipInvite(review.subjectId)) {
-      await dm(review.subjectId, `Become a member to keep using SimbaCasa: ${siteUrl("/membership")}`);
     }
   });
 }

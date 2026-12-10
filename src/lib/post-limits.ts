@@ -16,7 +16,7 @@ import { availabilityBlocks, housingRequests, listings } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
-import { checkPublishingRight, clearPause, publishingNow } from "./publishing-rights";
+import { chargingHasStarted, chargingStartDay, checkPublishingRight, clearPause, publishingNow } from "./publishing-rights";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -97,12 +97,17 @@ export async function publishWithinLimit<T>(
       throw new PostLimitError(kind);
     }
     const now = publishingNow();
-    await checkPublishingRight(tx, userId, now);
+    const starts = chargingStartDay();
+    await checkPublishingRight(tx, userId, now, starts, kind);
     const result = await write(tx);
     const id = opts.postId ?? (typeof result === "number" ? result : null);
     if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
     if (result !== false) {
       await clearPause(tx, kind, id);
+      if (!already && !chargingHasStarted(now, starts)) {
+        const table = kind === "offer" ? listings : housingRequests;
+        await tx.update(table).set({ launchEntitled: true }).where(eq(table.id, id));
+      }
     }
     return result;
   });

@@ -58,6 +58,11 @@ export default async function ProfilePage({
         </div>
       )}
 
+      <section className="mt-6 border-y border-line py-4">
+        <h2 className="v6-h2">Membership</h2>
+        <Link href="/profile/membership" className="v6-link mt-2 inline-block">Manage membership</Link>
+      </section>
+
       <div className="mt-6">
         <ProfileForm
           name={user.name}

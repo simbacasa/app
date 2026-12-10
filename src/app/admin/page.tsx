@@ -1,10 +1,11 @@
+import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { currentUser } from "@/lib/session";
 import { getDb } from "@/db";
-import { reports, listings, users } from "@/db/schema";
+import { reports, listings, users, membershipDeclarations } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
@@ -51,6 +52,8 @@ export default async function AdminPage() {
       .limit(100),
     feedbackForAdmin(),
   ]);
+  const declarations = renewalTestEnabled() ? await getDb().select().from(membershipDeclarations)
+    .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;
 
   const open = rows.filter((r) => r.report.status === "open");
@@ -226,6 +229,20 @@ export default async function AdminPage() {
           ))}
         </div>
       )}
+
+      {declarations.length > 0 && <section className="mt-12">
+        <h2 className="text-xl font-medium">Test membership declarations</h2>
+        <ul className="mt-3 space-y-3">
+          {declarations.map((entry) => <li key={entry.id} className="card break-words p-4">
+            <p className="font-medium">{entry.kind} · {entry.name}</p>
+            <p>{entry.email} · {entry.contractRef}</p>
+            <p>Received {entry.submittedAt.toISOString()} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
+            <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
+            {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
+            {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
+          </li>)}
+        </ul>
+      </section>}
 
       <h2 className="mt-12 text-xl font-medium tracking-tight">Members</h2>
       <p className="mt-1 text-sm text-ink-soft tabular-nums">

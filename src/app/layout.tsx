@@ -1,3 +1,4 @@
+import { renewalTestEnabled } from "@/lib/membership-contract";
 import { InitialLoading } from "@/components/v6/initial-loading";
 import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
 import type { Metadata, Viewport } from "next";
@@ -78,6 +79,9 @@ function SiteFooter() {
     ["/about", "About"], ["/membership", "Membership"],
     ["/privacy", "Privacy"], ["/terms", "Terms"],
   ];
+  if (renewalTestEnabled()) {
+    links.push(["/membership/cancel?lang=de", "Verträge hier kündigen"], ["/membership/withdraw?lang=de", "Vertrag widerrufen"]);
+  }
   return (
     <footer className="mt-20 border-t border-[#E8E1D6]">
       <div className="mx-auto max-w-6xl px-5 py-7 lg:max-w-[40rem] lg:px-6 lg:pb-10 lg:text-center">

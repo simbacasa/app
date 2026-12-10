@@ -29,6 +29,7 @@
  * Banned members can't reach this (requireUser refuses them), so a ban can't
  * be undone by deleting and signing up again; admins handle those cases.
  */
+import { billingLock, closeBillingBeforeAccountDeletion } from "./membership-renewal";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { deletionCleanup, housingRequests, listingPhotos, listings, users } from "@/db/schema";
@@ -58,9 +59,11 @@ export function ownAvatarKey(image: string | null): string | null {
 export async function deleteAccount(userId: string): Promise<DeletionReport> {
   const db = getDb();
   const plan = await db.transaction(async (tx) => {
+    await billingLock(tx, userId);
     const [user] = await tx.execute<{ id: string; image: string | null; id_doc_key: string | null; id_selfie_key: string | null }>(
       sql`SELECT id, image, id_doc_key, id_selfie_key FROM users WHERE id = ${userId} FOR UPDATE`);
     if (!user) return null;
+    await closeBillingBeforeAccountDeletion(userId, tx);
 
     const offers = await tx.select({ id: listings.id }).from(listings).where(eq(listings.hostId, userId));
     const photos = await tx.select({ key: listingPhotos.r2Key }).from(listingPhotos)

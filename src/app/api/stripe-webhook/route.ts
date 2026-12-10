@@ -1,14 +1,18 @@
+import { after } from "next/server";
+import { sendMembershipMail } from "@/lib/membership-mail";
 import { recordPayment, verifyWebhook } from "@/lib/stripe-membership";
 
-/**
- * Stripe tells us about payments here (endpoint set up by Boris in the Stripe
- * dashboard). Events: checkout.session.completed, and
- * checkout.session.async_payment_succeeded for payment methods that confirm
- * later. Everything else is acknowledged and ignored.
- */
+import { processRenewalEvent } from "@/lib/membership-renewal";
+
 export async function POST(request: Request) {
   const event = await verifyWebhook(await request.text(), request.headers.get("stripe-signature"));
   if (!event) return new Response("Bad signature", { status: 400 });
+  if (event.livemode) return new Response("Test mode only", { status: 400 });
+  if (["checkout.session.completed", "invoice.paid", "invoice.payment_failed",
+    "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
+    const userId = await processRenewalEvent(event);
+    if (userId) after(() => sendMembershipMail(new Date(), userId));
+  }
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     await recordPayment(event.data.object);
   }

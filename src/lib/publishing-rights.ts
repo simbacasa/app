@@ -23,7 +23,7 @@
  * (src/lib/post-limits.ts), from the server clock.
  */
 import { and, eq, gt, lte } from "drizzle-orm";
-import { housingRequests, listings, publishingMemberships } from "@/db/schema";
+import { housingRequests, listings, membershipBilling, publishingMemberships } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
 import type { Executor, PostKind } from "./post-limits";
 
@@ -65,17 +65,25 @@ export async function hasActiveMembership(db: Executor, userId: string, now: Dat
     .where(and(eq(publishingMemberships.userId, userId),
       lte(publishingMemberships.startsAt, now), gt(publishingMemberships.endsAt, now)))
     .limit(1);
-  return Boolean(row);
+  if (row) return true;
+  const [grace] = await db.select({ id: membershipBilling.userId }).from(membershipBilling)
+    .where(and(eq(membershipBilling.userId, userId), gt(membershipBilling.graceUntil, now)))
+    .limit(1);
+  return Boolean(grace);
 }
 
 /**
  * Inside the publishing transaction, before the write: refuse if charging has
  * started and this member has no active membership.
  */
+export function publishingRequiresPayment(kind: PostKind, env: Record<string, string | undefined> = process.env): boolean {
+  return (kind === "offer" ? env.PAID_OFFERS_REQUIRED : env.PAID_SEARCHES_REQUIRED) !== "false";
+}
+
 export async function checkPublishingRight(
-  db: Executor, userId: string, now: Date, startDay: number | null = chargingStartDay(),
+  db: Executor, userId: string, now: Date, startDay: number | null = chargingStartDay(), kind: PostKind = "offer",
 ): Promise<void> {
-  if (chargingHasStarted(now, startDay) && !(await hasActiveMembership(db, userId, now))) {
+  if (publishingRequiresPayment(kind) && chargingHasStarted(now, startDay) && !(await hasActiveMembership(db, userId, now))) {
     throw new PublishingMembershipRequiredError();
   }
 }

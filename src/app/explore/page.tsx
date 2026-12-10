@@ -1,3 +1,6 @@
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { housingRequests, listings } from "@/db/schema";
 import Link from "next/link";
 import { canSeeNames, requireSignedIn } from "@/lib/access";
 import { Suspense } from "react";
@@ -41,6 +44,18 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const viewer = await currentUser().catch(() => null);
   requireSignedIn(viewer, tab === "people" ? "/explore?tab=people" : "/explore");
   const names = canSeeNames(viewer);
+  let launchPost = false;
+  if (viewer && typeof raw.posted === "string" && /^\d+$/.test(raw.posted)) {
+    const id = Number(raw.posted);
+    if (Number.isSafeInteger(id) && id <= 2_147_483_647) {
+      const [post] = tab === "people"
+        ? await getDb().select({ free: listings.launchEntitled }).from(listings)
+          .where(and(eq(listings.id, id), eq(listings.hostId, viewer.id)))
+        : await getDb().select({ free: housingRequests.launchEntitled }).from(housingRequests)
+          .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, viewer.id)));
+      launchPost = post?.free ?? false;
+    }
+  }
 
   const [homes, searches] = await Promise.all([
     exploreHomes().catch(() => [] as ExploreHome[]),
@@ -125,6 +140,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
             {tab === "people" ? "See your post" : "See your search"}
           </Link>
+          {launchPost && <p className="mt-3">
+            This post can stay live through its dates. If you’d like to support SimbaCasa,{" "}
+            <Link href="/membership" className="v6-link">explore membership</Link>.
+          </p>}
         </Moment>
       )}
 

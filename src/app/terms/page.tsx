@@ -1,7 +1,10 @@
+import Link from "next/link";
+import { MEMBERSHIP_TERMS_VERSION, renewalTestEnabled } from "@/lib/membership-contract";
 import { HistoryBack } from "@/components/v6/history-back";
 export const metadata = { title: "Terms · SimbaCasa" };
 
-export default function TermsPage() {
+export default async function TermsPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  const de = (await searchParams).lang === "de";
   return (
     <div className="mx-auto max-w-prose px-4 pt-4 pb-12">
       <div className="mb-2"><HistoryBack fallback="/" /></div>
@@ -18,11 +21,24 @@ export default function TermsPage() {
           between you and the other person, off this site.
         </p>
         <p>
-          We don't take payments, hold deposits, verify anyone's identity,
+          We don't handle rent or hold deposits,
           check that a place exists, or guarantee that anyone will do what they
           said. We have no way to get your money back if something goes wrong.
         </p>
       </Section>
+
+      {renewalTestEnabled() && <section className="mt-8 space-y-3" id="annual-membership">
+        <h2 className="v6-h2">{de ? "Jahresmitgliedschaft" : "Annual membership"}</h2>
+        <p className="text-sm text-ink-muted">{de ? "Entwurf für den Testbetrieb" : "Draft for testing"} · {MEMBERSHIP_TERMS_VERSION}</p>
+        <p>{de ? "Der Zugang zur Community bleibt kostenlos. Die Jahresmitgliedschaft ermöglicht kostenpflichtige Veröffentlichungen. Dein Beitrag beträgt mindestens 10 € im Jahr. Alle Beiträge bieten dieselben Leistungen." : "Community access stays free. Annual membership unlocks paid publishing. Your contribution starts at €10 per year. All amounts provide the same benefits."}</p>
+        <p>{de ? "Die ersten zwölf Monate werden im Voraus bezahlt. Wenn du der automatischen Verlängerung zustimmst, läuft der Vertrag danach auf unbestimmte Zeit weiter und dein Beitrag wird jährlich eingezogen. Änderungen gelten ab der nächsten Zahlung. Bestehende Einmalzahlungen werden nicht automatisch umgestellt." : "The first twelve months are paid in advance. If you agree to automatic renewal, your agreement then continues indefinitely and your contribution is billed annually. Changes apply from the next payment. Existing one-time payments are never converted automatically."}</p>
+        <p>{de ? "In den ersten sechs Wochen nach dem Start sind Veröffentlichungen kostenlos. Bereits laufende Beiträge bleiben nach einer fehlgeschlagenen Verlängerung sichtbar. Du hast 14 Tage Zeit, die Zahlung zu klären. Dein Community-Konto bleibt bestehen." : "Publishing is free for the first six weeks after launch. Live posts remain visible if a renewal payment fails. You have a 14-day grace period to resolve the payment. Your community account stays active."}</p>
+        <p>{de ? "Im Test endet eine Kündigung im ersten Jahr zum Ende der ersten zwölf Monate. Danach gilt eine Frist von höchstens einem Monat. Fristen, anteilige Erstattung und Widerrufsbelehrung sind vor dem Start rechtlich zu prüfen." : "In testing, cancellation during the first year takes effect at the end of the first twelve months. After that, notice is at most one month. Notice, proportional refunds and withdrawal information require review before launch."}</p>
+        <p className="flex flex-wrap gap-4">
+          <Link className="v6-link" href={`/membership/cancel?lang=${de ? "de" : "en"}`}>{de ? "Verträge hier kündigen" : "Cancel your contract"}</Link>
+          <Link className="v6-link" href={`/membership/withdraw?lang=${de ? "de" : "en"}`}>{de ? "Vertrag widerrufen" : "Withdraw from your contract"}</Link>
+        </p>
+      </section>}
 
       <Section title="What we ask of you">
         <p>

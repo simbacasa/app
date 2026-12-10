@@ -1,3 +1,6 @@
+import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
+import { renewalTestEnabled } from "@/lib/membership-contract";
+import { sendMembershipMail } from "@/lib/membership-mail";
 import { expireStaleListings } from "@/lib/listings";
 import { syncListingPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
@@ -21,7 +24,9 @@ export async function GET(request: Request) {
   const deletionCleanup = await processDeletionCleanup();
   const reviewRequests = await sendReviewRequests();
   const notices = await sendMemberNotices();
+  const membershipEmails = await sendMembershipMail();
+  const declarations = renewalTestEnabled() ? await retryDeclarationConfirmations() : 0;
   return Response.json({
-    expired: expired.length, reviewRequests, notices, telegram, deletionCleanup,
+    expired: expired.length, reviewRequests, notices, membershipEmails, declarations, telegram, deletionCleanup,
   });
 }

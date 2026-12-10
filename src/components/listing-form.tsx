@@ -3,7 +3,8 @@
 import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter } from "next/navigation";
 import { AvailabilityEditor } from "./availability-editor";
 import { daysToBlocks, blocksToDays } from "@/lib/availability";
@@ -101,6 +102,35 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
   const [preview, setPreview] = useState(false);
   const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
 
+  useEffect(() => {
+    const draft = readPublishingDraft();
+    if (!draft || draft.path !== location.pathname + location.search) return;
+    const { values } = draft;
+    if ("title" in values) setTitle(values.title as typeof title);
+    if ("description" in values) setDescription(values.description as typeof description);
+    if ("summary" in values) setSummary(values.summary as typeof summary);
+    if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
+    if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
+    if ("address" in values) setAddress(values.address as typeof address);
+    if ("coords" in values) setCoords(values.coords as typeof coords);
+    if ("priceNight" in values) setPriceNight(values.priceNight as typeof priceNight);
+    if ("priceWeek" in values) setPriceWeek(values.priceWeek as typeof priceWeek);
+    if ("priceMonth" in values) setPriceMonth(values.priceMonth as typeof priceMonth);
+    if ("roomType" in values) setRoomType(values.roomType as typeof roomType);
+    if ("flatmateCount" in values) setFlatmateCount(values.flatmateCount as typeof flatmateCount);
+    if ("maxGuests" in values) setMaxGuests(values.maxGuests as typeof maxGuests);
+    if ("flintaOnly" in values) setFlintaOnly(values.flintaOnly as typeof flintaOnly);
+    if ("anmeldung" in values) setAnmeldung(values.anmeldung as typeof anmeldung);
+    if ("country" in values) setCountry(values.country as typeof country);
+    if ("petsAllowed" in values) setPetsAllowed(values.petsAllowed as typeof petsAllowed);
+    if ("deposit" in values) setDeposit(values.deposit as typeof deposit);
+    if ("minNights" in values) setMinNights(values.minNights as typeof minNights);
+    if ("maxNights" in values) setMaxNights(values.maxNights as typeof maxNights);
+    if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
+    if ("pledged" in values) setPledged(values.pledged as typeof pledged);
+    if ("availableDays" in values) setAvailableDays(values.availableDays as typeof availableDays);
+  }, []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -166,10 +196,12 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
     const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
     if (!response.ok) {
       setNeedsPublishingAccess(body.needsPublishingMembership === true);
+      if (body.needsPublishingMembership) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, deposit, minNights, maxNights, photoKeys, pledged, availableDays });
       setError(body.error ?? "Couldn't save that.");
       setSaving(false);
       return;
     }
+    if (readPublishingDraft()?.path === location.pathname + location.search) clearPublishingDraft();
     router.push(existing ? `/listing/${body.id}` : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
   }
 
@@ -402,7 +434,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
           {needsPublishingAccess && (
             <>
               <p className="mt-2">Keep this form open to keep your entries.</p>
-              <a href="/membership" target="_blank" rel="noopener noreferrer" className="v6-link mt-2 inline-flex min-h-11 items-center">
+              <a href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">
                 View membership (opens in a new tab)
               </a>
             </>

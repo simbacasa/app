@@ -39,6 +39,7 @@ export default async function VerifyPage({ searchParams }: {
             <h1 id="application-approved" className="v6-h1">You’re in!</h1>
             <p className="mt-3 text-body text-ink-muted">Welcome to SimbaCasa. You can now message other members.</p>
             <Link href={destination} className="btn btn-primary mt-5">{label}</Link>
+            <Link href="/membership" className="v6-link mt-3 block">Explore annual membership</Link>
           </div>
         </section>
       </div>

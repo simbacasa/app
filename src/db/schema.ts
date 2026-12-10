@@ -217,6 +217,7 @@ export const listings = pgTable("listings", {
   status: text("status", {
     enum: ["draft", "published", "paused", "taken", "hidden", "archived"],
   }).notNull().default("draft"),
+  launchEntitled: boolean("launch_entitled").notNull().default(false),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation"] }),
 
@@ -388,6 +389,7 @@ export const housingRequests = pgTable("housing_requests", {
   swapListingId: integer("swap_listing_id").references(() => listings.id, { onDelete: "set null" }),
 
   status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
+  launchEntitled: boolean("launch_entitled").notNull().default(false),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation"] }),
 
@@ -531,3 +533,56 @@ export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type AvailabilityBlock = typeof availabilityBlocks.$inferSelect;
 export type User = typeof users.$inferSelect;
+
+export const membershipBilling = pgTable("membership_billing", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  customerId: text("customer_id").unique(),
+  subscriptionId: text("subscription_id").unique(),
+  checkoutId: text("checkout_id").unique(),
+  status: text("status").notNull().default("pending"),
+  email: text("email").notNull(),
+  locale: text("locale", { enum: ["en", "de"] }).notNull(),
+  consentVersion: text("consent_version").notNull(),
+  consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+  contributionCents: integer("contribution_cents").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  renewalAt: timestamp("renewal_at", { withTimezone: true }),
+  cancelAt: timestamp("cancel_at", { withTimezone: true }),
+  graceUntil: timestamp("grace_until", { withTimezone: true }),
+}, (t) => [
+  check("membership_billing_locale_check", sql`${t.locale} IN ('en','de')`),
+  check("membership_billing_contribution_cents_check", sql`${t.contributionCents} >= 1000`),
+]);
+
+export const membershipBillingEvents = pgTable("membership_billing_events", {
+  key: text("key").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  details: jsonb("details").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const membershipBillingMail = pgTable("membership_billing_mail", {
+  key: text("key").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["30", "7", "paid", "failed", "cancelled"] }).notNull(),
+  periodAt: timestamp("period_at", { withTimezone: true }).notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+});
+
+export const membershipDeclarations = pgTable("membership_declarations", {
+  id: text("id").primaryKey(),
+  kind: text("kind", { enum: ["cancel", "extraordinary", "withdraw"] }).notNull(),
+  name: text("name").notNull(),
+  contractRef: text("contract_ref").notNull(),
+  email: text("email").notNull(),
+  locale: text("locale", { enum: ["en", "de"] }).notNull(),
+  desiredDate: text("desired_date"),
+  reason: text("reason"),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+  effectiveAt: timestamp("effective_at", { withTimezone: true }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+}, (t) => [
+  check("membership_declarations_kind_check", sql`${t.kind} IN ('cancel','extraordinary','withdraw')`),
+  check("membership_declarations_locale_check", sql`${t.locale} IN ('en','de')`),
+]);

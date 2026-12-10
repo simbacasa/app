@@ -3,7 +3,8 @@
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter } from "next/navigation";
 import { toDayNumber, fromDayNumber } from "@/lib/dates";
 import { boxAround } from "@/lib/geo";
@@ -85,6 +86,28 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
     setAreas((a) => (a.includes(area) ? a.filter((x) => x !== area) : [...a, area]));
   }
 
+  useEffect(() => {
+    const draft = readPublishingDraft();
+    if (!draft || draft.path !== location.pathname + location.search) return;
+    const { values } = draft;
+    if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
+    if ("checkOut" in values) setCheckOut(values.checkOut as typeof checkOut);
+    if ("datesFlexible" in values) setDatesFlexible(values.datesFlexible as typeof datesFlexible);
+    if ("place" in values) setPlace(values.place as typeof place);
+    if ("areas" in values) setAreas(values.areas as typeof areas);
+    if ("note" in values) setNote(values.note as typeof note);
+    if ("roomType" in values) setRoomType(values.roomType as typeof roomType);
+    if ("guests" in values) setGuests(values.guests as typeof guests);
+    if ("withChildren" in values) setWithChildren(values.withChildren as typeof withChildren);
+    if ("withPets" in values) setWithPets(values.withPets as typeof withPets);
+    if ("budget" in values) setBudget(values.budget as typeof budget);
+    if ("budgetPeriod" in values) setBudgetPeriod(values.budgetPeriod as typeof budgetPeriod);
+    if ("needsAnmeldung" in values) setNeedsAnmeldung(values.needsAnmeldung as typeof needsAnmeldung);
+    if ("flintaOnly" in values) setFlintaOnly(values.flintaOnly as typeof flintaOnly);
+    if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
+    if ("swapListingId" in values) setSwapListingId(values.swapListingId as typeof swapListingId);
+  }, []);
+
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
     setError(null);
@@ -122,10 +145,12 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
     const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
     if (!response.ok) {
       setNeedsPublishingAccess(body.needsPublishingMembership === true);
+      if (body.needsPublishingMembership) savePublishingDraft({ checkIn, checkOut, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, needsAnmeldung, flintaOnly, offerSwap, swapListingId });
       setError(body.error ?? "Couldn't save that.");
       setSaving(false);
       return;
     }
+    if (readPublishingDraft()?.path === location.pathname + location.search) clearPublishingDraft();
     router.push(e ? `/requests/${body.id}` : `/explore?mine=${body.id}&posted=${body.id}`);
   }
 
@@ -320,7 +345,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
           {needsPublishingAccess && (
             <>
               <p className="mt-2">Keep this form open to keep your entries.</p>
-              <a href="/membership" target="_blank" rel="noopener noreferrer" className="v6-link mt-2 inline-flex min-h-11 items-center">
+              <a href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">
                 View membership (opens in a new tab)
               </a>
             </>

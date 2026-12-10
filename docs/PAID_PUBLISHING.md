@@ -97,3 +97,64 @@ VALUES ('<user id>', now(), now() + interval '1 year', 'admin');
 - When refused, the API answers `402` with `needsPublishingMembership: true`.
 - Tests: `src/lib/__tests__/publishing-rights.test.ts` (dates) and
   `publishing-rights.db.test.ts` (every case through the real routes, for offers and searches).
+
+## Annual membership renewal (test mode)
+
+Community approval and ID verification are separate from paid publishing.
+Launch publishing remains free for the first six weeks after launch. Set
+`CHARGING_STARTS` to the approved Berlin calendar date. Migration 0031 adds
+an individual launch-entitlement marker for newly published offers and searches.
+Discovery and matching continue to use normal post status and dates. Failed
+renewal, voluntary end and expiry do not change a live post's status.
+
+The test checkout uses one annual product and reuses euro prices by amount.
+The first payment and renewals make entitlement rows after a signed Stripe event
+and a verified paid invoice. Existing one-time records remain valid and can opt
+in once their paid period ends. The Profile page lists payment history and links
+to the Stripe portal to update a method and view receipts. Contribution changes
+reuse the same annual billing cycle and apply without proration. The test form
+blocks changes in the last five minutes of a billing period.
+
+Failed renewal keeps paid publishing access for fourteen days from the failed
+renewal period start. Subsequent attempts do not extend the grace period.
+Cancellation during the first year ends at its original end. Afterward the
+test flow schedules cancellation within a calendar month and before any
+additional annual invoice. Proportional refund rules remain unapproved.
+Signed-out cancellation and withdrawal declarations produce a downloadable
+receipt and are retained for team review. Ordinary declarations with a matching
+subscription reference and billing email can be scheduled in Stripe. Desired
+dates, extraordinary declarations and withdrawal require manual review.
+
+### Testing configuration
+
+- `MEMBERSHIP_RENEWAL_TEST=1`, test-only `STRIPE_SECRET_KEY`,
+  `STRIPE_MEMBERSHIP_PRODUCT` (one test-mode product), and the signing secret
+  for the specific test deployment in `STRIPE_WEBHOOK_SECRET`.
+- Subscribe the test webhook to `checkout.session.completed`,
+  `checkout.session.async_payment_succeeded`, `invoice.paid`,
+  `invoice.payment_failed`, `customer.subscription.updated` and
+  `customer.subscription.deleted`. Use a Stripe key with the required access
+  to Checkout, Prices, Subscriptions, Invoices and Customer Portal.
+- Configure Stripe's test legal terms URL and customer portal (payment method
+  and invoices), then set `BETTER_AUTH_URL` to the test site.
+- For emails set `RESEND_API_KEY` and `MEMBERSHIP_EMAIL_FROM` to an approved
+  test sender. Set `MEMBERSHIP_TEST_EMAILS` to a comma-separated list of
+  approved test inboxes. Checkout and outgoing email are restricted to that list. The daily cron sends 30- and
+  7-day reminders, with webhook-triggered confirmations and failed-payment notices.
+- `PAID_OFFERS_REQUIRED=false` or `PAID_SEARCHES_REQUIRED=false` independently
+  exempts the respective post type after charging starts. Defaults preserve the
+  current publishing gate. The successful-connection contribution is optional.
+- Use Stripe test cards and a test clock to validate annual billing, amount
+  changes, cancellation, restoration and retries. Do not copy test signing
+  secrets or portal settings into production.
+
+### Decisions before activation
+
+Confirm host pricing policy, successful-connection policy, protection after
+voluntary end or expiry and how edited or relisted launch posts should be
+treated. Existing discovery behaviour is preserved. Confirm the contract
+operator and German notice, withdrawal, immediate-performance,
+refund and unpaid-balance policy. The draft terms and statutory forms are
+test-mode only. Decide how to retain or redact contract declarations and
+billing events when closing an account. No real refunds or live subscription
+changes are enabled by this implementation.
