@@ -53,3 +53,26 @@ a Telegram account, so it doesn't stop someone determined to copy posts, but
 the listing basics already go to the Telegram group anyway. Requiring
 approval just to look would make newcomers wait for nothing.
 The street address and Telegram handles never show on a post, at any level.
+
+## Where posts go on Telegram (Ezequiel, 9 Dec 2026)
+
+- **Homes and searches go to the same place**: the SimbaCasa group for their
+  location, in the same topic. No separate "People looking" topic or group,
+  so nothing gets lost.
+- **A home swap is posted twice**: in its location's group, and also in the
+  swap group if there is one.
+- Local testing copies the real setup exactly: one test group per real
+  SimbaCasa group, same topics and routing; only the ids differ.
+
+
+## The bot must be able to message you (Ezequiel, 9 Dec 2026)
+
+Telegram's sign-in screen has an "Allow messages" switch that starts off, and
+sites can't turn it on. So:
+
+- Before the first Telegram sign-in on a device, we explain the switch and
+  ask people to turn it on.
+- Right after signing in, we check (without sending anything) whether the bot
+  can write to them. If it can't, they must open the bot and press Start
+  before continuing.
+- Asking for an email as a second channel is still to be decided.

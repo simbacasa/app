@@ -82,6 +82,30 @@ The shared Neon database (production uses it too) lives in `.env.shared` and is
 only touched on purpose, after a migration works locally:
 `npm run db:migrate:shared`.
 
+### Testing Telegram
+
+Telegram (sign-in and the bot) has one switch, `TELEGRAM=on|off`. Unset, it is
+on in production and off locally, where the test accounts are used instead.
+
+To test it locally, always with a **test bot and a test group**, never the
+production ones (a bot has a single webhook, so a local test would take it over):
+
+1. `ngrok http 4000` and copy the https address.
+2. In `.env.local`: `BETTER_AUTH_URL=<that address>` and `TELEGRAM=on`.
+3. @BotFather → `/newbot` (e.g. "SimbaCasa Test") → put the token in
+   `TELEGRAM_BOT_TOKEN`. Then Bot Settings → Web Login: allow the ngrok
+   address, redirect URL `<address>/api/auth/callback/telegram`; put the
+   client id and secret in `TELEGRAM_CLIENT_ID` / `TELEGRAM_CLIENT_SECRET`.
+4. Make a test group with topics, add the bot as admin (Invite users, Delete
+   messages, Manage topics); put its id in `TELEGRAM_GROUP_ID` and the
+   Listings topic id in `TELEGRAM_LISTINGS_TOPIC_ID`.
+5. `node --env-file=.env.local scripts/telegram-setup.mjs <address>` sets the
+   webhook and prints `TELEGRAM_GROUP_INVITE_LINK`.
+6. Restart `npm run dev` and open the site at the ngrok address.
+
+While the address isn't localhost the test accounts are off. When done, set
+`BETTER_AUTH_URL=http://localhost:4000` and `TELEGRAM=off` again.
+
 ### Demo accounts
 
 Locally, test accounts are on by default: run `npm run dev`, open the sign-in
@@ -103,10 +127,7 @@ Push to the connected Git repository — Vercel builds and deploys on every push
 Set every key from `.env.example` in the project's Environment Variables first,
 and run `npm run db:migrate` against the production database.
 
-Set `TELEGRAM_SEARCHES_TOPIC_ID` to the topic ID for **People looking** in
-the group set by `TELEGRAM_GROUP_ID`. Home searches are shared on the site
-when this is unset, and the bot sends them once the topic is configured and
-a search is published or edited.
+Home searches are posted in the same group and topic as homes (`TELEGRAM_LISTINGS_TOPIC_ID`).
 
 On the Cloudflare side, set a CORS rule on the R2 bucket allowing `PUT` from
 your domain, or browser uploads will fail.

@@ -40,6 +40,20 @@ export function requireEnv<K extends keyof AppEnv>(key: K): string {
   return value;
 }
 
+/**
+ * The Telegram switch, for sign-in and the bot together. TELEGRAM=on or off;
+ * unset means on in production and off in local development, where the test
+ * accounts are used instead (src/lib/dev-sign-in.ts). Turn it on locally
+ * only to test Telegram itself, with a test bot (README, "Testing Telegram").
+ */
+export function isTelegramOn(): boolean {
+  const value = process.env.TELEGRAM?.trim().toLowerCase();
+  if (value === "on") return true;
+  if (value === "off") return false;
+  return process.env.NODE_ENV !== "development";
+}
+
+/** Telegram sign-in: switched on, with the keys from @BotFather. */
 export function isTelegramConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_CLIENT_ID && process.env.TELEGRAM_CLIENT_SECRET);
+  return isTelegramOn() && Boolean(process.env.TELEGRAM_CLIENT_ID && process.env.TELEGRAM_CLIENT_SECRET);
 }

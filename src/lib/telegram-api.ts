@@ -9,6 +9,7 @@
  *    request may or may not have taken effect, so a send must not simply be
  *    repeated (that is how duplicate group posts happen).
  */
+import { isTelegramOn } from "./env";
 const API = "https://api.telegram.org";
 
 export class TelegramError extends Error {
@@ -24,7 +25,7 @@ export class TelegramUnreachableError extends Error {
 }
 
 export function isBotConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_BOT_TOKEN);
+  return isTelegramOn() && Boolean(process.env.TELEGRAM_BOT_TOKEN);
 }
 
 /** One Bot API call. Throws TelegramError or TelegramUnreachableError. */
@@ -71,6 +72,6 @@ export function isNotModified(error: unknown): boolean {
 /** The person blocked the bot or never allowed it to write. */
 export function isBlockedByUser(error: unknown): boolean {
   return error instanceof TelegramError
-    && (error.code === 403 || /bot was blocked|user is deactivated|can't initiate conversation|chat not found/i
+    && (error.code === 403 || /bot was blocked|user is deactivated|can't initiate conversation|chat not found|PEER_ID_INVALID/i
       .test(error.description));
 }

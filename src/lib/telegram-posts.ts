@@ -45,12 +45,12 @@ export function offerTarget(): PostTarget | null {
   return { chatId, topicId: topic ? Number(topic) : null };
 }
 
-/** Search posts require an explicit People looking topic. */
+/**
+ * Searches go where offers go: the group for their place, same topic
+ * (Ezequiel, 9 Dec 2026). No separate "People looking" topic; docs/DECISIONS.md.
+ */
 export function searchTarget(): PostTarget | null {
-  const chatId = process.env.TELEGRAM_GROUP_ID;
-  const topicId = Number(process.env.TELEGRAM_SEARCHES_TOPIC_ID);
-  if (!isBotConfigured() || !chatId || !Number.isSafeInteger(topicId) || topicId < 1) return null;
-  return { chatId, topicId };
+  return offerTarget();
 }
 
 export function contentHash(text: string): string {

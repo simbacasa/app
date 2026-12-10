@@ -35,12 +35,13 @@ export default function PrivacyPage() {
       <Section title="Home offers, searches and contact">
         <p>
           To publish and match home offers, we use the listing details, photos, address and coordinates.
-          Visitors see the listing basics, such as the area, an approximate map location, rates, dates and the first photo.
-          Approved members can also see the host, full description and photo gallery.
+          Home offers and searches are only shown to people signed in with Telegram.
+          Anyone who isn’t signed in sees none of them.
         </p>
         <p>
-          For home searches, visitors see basics such as the city, dates, number of guests and budget.
-          Your name, profile photo, personal note, preferred areas and other search preferences are visible to approved members on the site.
+          Signed-in people see the whole post: all photos, the description, notes, areas, dates and price or budget,
+          and an approximate map location. They don’t see who posted it.
+          Only approved members see the name and profile photo of the person behind a post.
         </p>
         <p>
           When the SimbaCasa bot shares a post in Telegram, it includes a link back to the site and selected post details,
@@ -56,14 +57,49 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Messages from the SimbaCasa bot">
+        <p>
+          We tell you about your application, your ID check, your posts and your account through the SimbaCasa bot on Telegram.
+          That’s why we ask you to allow the bot to message you when you sign in, and why you can’t continue on SimbaCasa without it.
+        </p>
+        <p>
+          The bot only sends messages about your SimbaCasa account and posts. It doesn’t send advertising, and it doesn’t read
+          your other chats or the messages in our groups. To check that it can reach you, it may briefly show
+          “typing…” in its chat with you, without sending anything.
+        </p>
+        <p>
+          If you block the bot, we can’t reach you, and you’ll be asked to allow messages again the next time you sign in.
+        </p>
+      </Section>
+
       <Section title="Services we use">
         <p>
           Vercel hosts the site and Postgres on Neon stores app data. Cloudflare stores photos.
           Telegram provides sign-in and delivers group posts and bot messages. We use cookies to keep you signed in.
         </p>
         <p>
+          Our database is in Frankfurt, Germany (Neon, on Amazon Web Services). Photos and ID photos are stored in Europe (Cloudflare R2).
+          The site itself runs on Vercel, also in Frankfurt.
+          Telegram processes sign-in and bot messages under its own privacy policy.
+        </p>
+        <p>
           Address and city searches go to Photon by Komoot, which uses OpenStreetMap data to suggest matches.
           We use OpenFreeMap for map tiles.
+        </p>
+      </Section>
+
+      <Section title="How long we keep your data">
+        <p>
+          We keep your account, profile and posts while you have a SimbaCasa account. Offers whose dates have passed are archived,
+          and we take their Telegram posts down.
+        </p>
+        <p>
+          We delete ID photos as soon as an admin has reviewed them. The record of which contacts you revealed, your stays,
+          reviews and private stay feedback are kept until you delete your account.
+        </p>
+        <p>
+          When you delete your account, all of this is deleted with it. Reports about other members are kept as moderation records,
+          without your name.
         </p>
       </Section>
 
@@ -73,6 +109,9 @@ export default function PrivacyPage() {
           we remove it from SimbaCasa and take its offers and searches out of discovery.
           We then remove associated photos and bot posts. If an external service is temporarily unavailable,
           we queue the cleanup and retry it.
+        </p>
+        <p>
+          SimbaCasa is for people aged 18 and over.
         </p>
         <p>
           Under the GDPR, you can ask for access to your data or ask us to correct it.

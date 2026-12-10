@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { handleUpdate, type TelegramUpdate } from "@/lib/bot";
+import { isTelegramOn } from "@/lib/env";
 
 /**
  * Telegram calls this with every update for the bot (set up by
@@ -7,6 +8,7 @@ import { handleUpdate, type TelegramUpdate } from "@/lib/bot";
  * URL is public, so anyone could post to it otherwise.
  */
 export async function POST(request: Request) {
+  if (!isTelegramOn()) return new Response("Not found", { status: 404 });
   const expected = process.env.TELEGRAM_WEBHOOK_SECRET ?? "";
   const given = request.headers.get("x-telegram-bot-api-secret-token") ?? "";
   if (!expected || given.length !== expected.length

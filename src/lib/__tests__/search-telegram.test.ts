@@ -37,10 +37,10 @@ describe("Telegram home searches", () => {
     maxBudgetCents: null,
   } satisfies Partial<HousingRequest>;
 
-  it("uses the People looking topic and shares the swap dates without the member's note", async () => {
+  it("posts in the same topic as homes and shares the swap dates without the member's note", async () => {
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
     vi.stubEnv("TELEGRAM_GROUP_ID", "-10099");
-    vi.stubEnv("TELEGRAM_SEARCHES_TOPIC_ID", "42");
+    vi.stubEnv("TELEGRAM_LISTINGS_TOPIC_ID", "42");
     vi.stubEnv("BETTER_AUTH_URL", "https://example.test");
     vi.mocked(getActiveMemberSearch).mockResolvedValue(request as HousingRequest);
     vi.mocked(isOwnPublishedListing).mockResolvedValue(true);
@@ -64,11 +64,9 @@ describe("Telegram home searches", () => {
     await expect(content(tx)).resolves.toBeNull();
   });
 
-  it("does not fall back to the Homes topic when the searches topic is missing", async () => {
+  it("is not posted when the bot or group isn't set up", async () => {
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
-    vi.stubEnv("TELEGRAM_GROUP_ID", "-10099");
-    vi.stubEnv("TELEGRAM_LISTINGS_TOPIC_ID", "41");
-    vi.stubEnv("TELEGRAM_SEARCHES_TOPIC_ID", "");
+    vi.stubEnv("TELEGRAM_GROUP_ID", "");
     await syncSearchPost(12);
     expect(syncTelegramPost).toHaveBeenCalledWith("search:12", expect.any(Function), null);
   });

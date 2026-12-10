@@ -1,5 +1,5 @@
 import type { User } from "@/db/schema";
-import { botCall, isBotConfigured } from "./telegram-api";
+import { botCall, isBotConfigured, TelegramError } from "./telegram-api";
 import { isDevSignInEnabled } from "./dev-sign-in";
 
 type CommunityStatus = "member" | "outside" | "unavailable";
@@ -27,7 +27,12 @@ export async function telegramCommunityStatus(user: Pick<User, "id" | "email" | 
       default:
         return "unavailable";
     }
-  } catch {
+  } catch (error) {
+    // Telegram answers this for someone who was never in the group (the bot
+    // has never seen them): that's "not in the group", not a failed check.
+    if (error instanceof TelegramError && /PARTICIPANT_ID_INVALID|user not found/i.test(error.description)) {
+      return "outside";
+    }
     return "unavailable";
   }
 }

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { telegramCommunityStatus } from "@/lib/telegram-community";
+import { botCanMessage, botUsername } from "@/lib/bot-messages";
+import { BotMessagesStep } from "./bot-messages-step";
 import type { User } from "@/db/schema";
 import { AvatarZoom } from "./avatar-zoom";
 import { JoinForm } from "./join-form";
@@ -33,6 +35,11 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
         )}
       </TelegramEntry>
     );
+  }
+  // Everyone signing in with Telegram must let the bot write to them first.
+  if (!viewer.isBanned && viewer.memberStatus !== "rejected" && await botCanMessage(viewer) === "off") {
+    const retry = new URLSearchParams({ ...(returnTo === "/" ? {} : { next: returnTo }), step: "messages" });
+    return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} />;
   }
   if (!viewer.isBanned && viewer.memberStatus === "member"
       && viewer.idCheckStatus === "verified" && viewer.onboardingCompletedAt) redirect(returnTo);

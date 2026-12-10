@@ -6,6 +6,8 @@ import { signIn } from "@/lib/auth-client";
 
 interface TestMember { id: string; label: string; note: string }
 
+const MESSAGES_EXPLAINED = "simbacasa:telegram-messages-explained";
+
 const telegramError = "We couldn’t connect to Telegram. Please try again in a moment.";
 
 export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children }: {
@@ -21,6 +23,20 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   const [testError, setTestError] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [explaining, setExplaining] = useState(false);
+
+  /** First time on this device: explain the "Allow messages" switch before Telegram's screen. */
+  function startTelegram() {
+    let seen = false;
+    try { seen = localStorage.getItem(MESSAGES_EXPLAINED) === "1"; } catch { /* private mode */ }
+    if (seen) void continueWithTelegram();
+    else setExplaining(true);
+  }
+
+  function explainedContinue() {
+    try { localStorage.setItem(MESSAGES_EXPLAINED, "1"); } catch { /* private mode */ }
+    void continueWithTelegram();
+  }
 
   async function continueWithTelegram() {
     setError(null);
@@ -62,10 +78,33 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
 
   return (
     <>
-      <button type="button" onClick={continueWithTelegram} disabled={!telegram || busy}
-              className="btn btn-primary w-full">
-        Continue with Telegram
-      </button>
+      {explaining ? (
+        <div role="region" aria-labelledby="allow-messages-title" className="rounded-xl border border-line bg-paper p-4 text-left">
+          <h2 id="allow-messages-title" className="font-retro text-xl text-petrol">One thing on the next screen</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            Telegram will ask you to log in to SimbaCasa. Below your name you’ll see <b className="text-ink">Allow messages</b>,
+            and it starts off. Please turn it on: that’s how we tell you when you’re approved and how your ID check went.
+          </p>
+          <div aria-hidden="true" className="mt-3 flex items-center justify-between rounded-lg bg-ink/5 px-3 py-2 text-sm">
+            <span>Allow messages</span>
+            <span className="relative inline-block h-5 w-9 rounded-full bg-petrol">
+              <span className="absolute top-0.5 right-0.5 h-4 w-4 rounded-full bg-white" />
+            </span>
+          </div>
+          <button type="button" onClick={explainedContinue} disabled={busy} className="btn btn-primary mt-4 w-full">
+            Got it, continue to Telegram
+          </button>
+          <button type="button" onClick={() => setExplaining(false)} disabled={busy}
+                  className="v6-link mt-2 inline-flex min-h-11 w-full items-center justify-center">
+            Back
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={startTelegram} disabled={!telegram || busy}
+                className="btn btn-primary w-full">
+          Continue with Telegram
+        </button>
+      )}
       {!telegram && (
         <p role="status" className="mt-2 text-sm text-ink-muted">
           {testMembers.length > 0
