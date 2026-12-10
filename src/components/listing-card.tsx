@@ -16,6 +16,7 @@ interface Props {
   checkOut: number;
   /** Who shares it. Only passed for approved members; null hides the line. */
   host?: ResultHost | null;
+  footer?: React.ReactNode;
   /** LOCAL DRAFT: the host is open to swapping this place. */
   swap?: boolean;
   searchUrl?: string;
@@ -31,7 +32,7 @@ interface Props {
  *
  * Phone: photo on top. From `sm`: a large print beside the text.
  */
-export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en" }: Props) {
+export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer }: Props) {
   const nights = checkOut - checkIn;
   const query = new URLSearchParams();
   if (searchUrl) query.set("fromSearch", searchUrl);
@@ -41,7 +42,8 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
   return (
     <article className="group block py-5 sm:flex sm:gap-6">
       <Cover listing={listing} href={href} locale={locale} />
-      <Link href={href} className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+      <div className="min-w-0 flex-1 pt-3 sm:pt-0">
+        <Link href={href} className="block">
           {bothWays && <BothWaysReason reason={bothWays} />}
           <FitsStamp flexibleNights={listing.flexibleNights} />
 
@@ -59,8 +61,10 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
 
           <Facts listing={listing} swap={swap} />
 
-          {host && <HostLine host={host} />}
-      </Link>
+          {host && !footer && <HostLine host={host} />}
+        </Link>
+        {footer && <div className="mt-3">{footer}</div>}
+      </div>
     </article>
   );
 }
@@ -69,7 +73,7 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
  * A listing that doesn't fit as posted, with exactly what doesn't fit. It
  * never says "available": the host would have to agree to something first.
  */
-export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en" }:
+export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer }:
   Props & { listing: ResultListing & { near: NearMiss } }) {
   const nights = checkOut - checkIn;
   const query = new URLSearchParams();
@@ -80,7 +84,8 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
   return (
     <article className="group block py-5 sm:flex sm:gap-6">
       <Cover listing={listing} href={href} locale={locale} muted />
-      <Link href={href} className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+      <div className="min-w-0 flex-1 pt-3 sm:pt-0">
+        <Link href={href} className="block">
           {bothWays && <BothWaysReason reason={bothWays} />}
           {/* The reason leads: how much fits, as a small retro meter, then
               exactly what doesn't, said plainly. */}
@@ -98,8 +103,10 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
 
           <Facts listing={listing} swap={swap} />
 
-          {host && <HostLine host={host} />}
-      </Link>
+          {host && !footer && <HostLine host={host} />}
+        </Link>
+        {footer && <div className="mt-3">{footer}</div>}
+      </div>
     </article>
   );
 }

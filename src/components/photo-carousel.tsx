@@ -43,7 +43,7 @@ export function PhotoCarousel({
   const fullscreenIndex = useRef(startIndex);
   const track = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const pointer = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const pointer = useRef<{ x: number; y: number; scrollLeft: number; moved: boolean } | null>(null);
   const copy = galleryCopy[locale];
   const compact = variant === "card";
   const expanded = variant === "fullscreen";
@@ -103,7 +103,7 @@ export function PhotoCarousel({
       )}
       <div className="relative min-w-0">
         <div ref={track} aria-label={copy.title}
-             className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-[#EEE9DF]"
+             className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-y-auto bg-[#EEE9DF]"
              onScroll={(event) => {
                const rail = event.currentTarget;
                if (!rail.clientWidth) return;
@@ -111,12 +111,29 @@ export function PhotoCarousel({
                setIndex(next);
                onPhotoChange?.(next);
              }}
-             onPointerDown={(event) => { pointer.current = { x: event.clientX, y: event.clientY, moved: false }; }}
+             onPointerDown={(event) => {
+               if (event.button !== 0) return;
+               pointer.current = { x: event.clientX, y: event.clientY, scrollLeft: event.currentTarget.scrollLeft, moved: false };
+             }}
              onPointerMove={(event) => {
                const origin = pointer.current;
-               if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) origin.moved = true;
+               if (!origin || event.pointerType !== "mouse" || !(event.buttons & 1)) return;
+               const delta = event.clientX - origin.x;
+               if (!origin.moved && (Math.abs(delta) < 8 || Math.abs(delta) <= Math.abs(event.clientY - origin.y))) return;
+               if (count < 2) return;
+               origin.moved = true;
+               const rail = event.currentTarget;
+               if (!rail.hasPointerCapture(event.pointerId)) rail.setPointerCapture(event.pointerId);
+               rail.style.scrollSnapType = "none";
+               rail.scrollLeft = origin.scrollLeft - delta;
              }}
-             onPointerCancel={() => { if (pointer.current) pointer.current.moved = true; }}
+             onLostPointerCapture={(event) => {
+               const rail = event.currentTarget;
+               if (!rail.style.scrollSnapType) return;
+               const next = Math.round(rail.scrollLeft / rail.clientWidth);
+               rail.style.removeProperty("scroll-snap-type");
+               show(next);
+             }}
              onClickCapture={(event) => {
                if (event.detail > 0 && pointer.current?.moved) {
                  event.preventDefault();
@@ -134,7 +151,7 @@ export function PhotoCarousel({
             );
 
             if (compact && href) {
-              return <Link key={`${i}-${url}`} href={href} tabIndex={i === index ? 0 : -1}
+              return <Link key={`${i}-${url}`} href={href} draggable={false} tabIndex={i === index ? 0 : -1}
                 aria-label={listingTitle ? `${listingTitle} · ${label}` : label} className={slide}>{photo}</Link>;
             }
             if (!compact && !expanded) {
@@ -150,9 +167,9 @@ export function PhotoCarousel({
 
       {count > 1 && (
         <div className={`flex min-w-0 items-center gap-1 border-t border-line bg-paper ${compact ? "pl-1 pr-2" : "px-1"}`}>
-          {!compact && <Arrow label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />}
+          <Arrow compact={compact} label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
           <div className="min-w-0 flex-1">
-            <div ref={strip} className="no-scrollbar mx-auto flex w-fit max-w-full overflow-x-auto overscroll-x-contain">
+            <div ref={strip} className="no-scrollbar mx-auto flex w-fit max-w-full overflow-x-auto overflow-y-hidden overscroll-y-auto">
               {urls.map((url, i) => (
                 <button key={`${i}-${url}`} type="button" aria-label={copy.view(i + 1)}
                   aria-current={i === index ? "true" : undefined} onClick={() => show(i)}
@@ -163,7 +180,7 @@ export function PhotoCarousel({
             </div>
           </div>
           {compact || expanded ? <span aria-live="polite" className="retro shrink-0 whitespace-nowrap text-sm text-ink-muted">{counter}</span> : null}
-          {!compact && <Arrow label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />}
+          <Arrow compact={compact} label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
         </div>
       )}
 
@@ -178,12 +195,12 @@ export function PhotoCarousel({
   );
 }
 
-function Arrow({ label, previous = false, disabled, onClick }: {
-  label: string; previous?: boolean; disabled: boolean; onClick: () => void;
+function Arrow({ label, previous = false, compact = false, disabled, onClick }: {
+  label: string; previous?: boolean; compact?: boolean; disabled: boolean; onClick: () => void;
 }) {
   return (
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick}
-      className="btn btn-secondary min-h-11 min-w-11 shrink-0 px-2 text-xl leading-none disabled:opacity-40">
+      className={`min-h-11 min-w-11 shrink-0 px-2 text-xl leading-none disabled:opacity-40 ${compact ? "text-petrol hover:bg-petrol-tint" : "btn btn-secondary"}`}>
       <span aria-hidden="true">{previous ? "‹" : "›"}</span>
     </button>
   );

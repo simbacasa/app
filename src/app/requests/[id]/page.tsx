@@ -1,3 +1,5 @@
+import { PreviewContactRow } from "@/components/member-contact-row";
+import type { User } from "@/db/schema";
 import { ListingOverview, ListingStory, type OverviewFact } from "@/components/listing-overview";
 import { listingDateRange, listingDetailCopy, listingDetailRate } from "@/lib/listing-detail-copy";
 import { MemberContactRow } from "@/components/member-contact-row";
@@ -15,7 +17,7 @@ import { eq } from "drizzle-orm";
 import { currentUser, isMember } from "@/lib/session";
 import { getRequest, getActiveMemberSearch, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { isOwnPublishedListing } from "@/lib/swap";
-import { runSearch } from "@/lib/search";
+import { hostsForListings, runSearch } from "@/lib/search";
 import { todayInBerlin } from "@/lib/dates";
 import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { RequestActions } from "@/components/request-actions";
@@ -155,12 +157,18 @@ export default async function RequestPage({ params, searchParams }: {
         </div>
       )}
 
-      {results && <Matches results={results} locale={locale} />}
+      {results && <Matches results={results} locale={locale} viewer={viewer} />}
     </div>
   );
 }
 
-function Matches({ results, locale }: { results: Awaited<ReturnType<typeof runSearch>>; locale: "en" | "de" }) {
+async function Matches({ results, locale, viewer }: {
+  results: Awaited<ReturnType<typeof runSearch>>; locale: "en" | "de"; viewer: User | null;
+}) {
+  const hosts = await hostsForListings([...results.exact, ...results.nearMisses].map(({ id }) => id)).catch(() => new Map());
+  const contactRow = (id: number) => (
+    <PreviewContactRow kind="offer" listingId={id} member={hosts.get(id)} locale={locale} viewer={viewer} />
+  );
   const { exact, nearMisses, checkIn, checkOut } = results;
   return (
     <>
@@ -172,7 +180,7 @@ function Matches({ results, locale }: { results: Awaited<ReturnType<typeof runSe
         </h2>
         <div className="mt-3 space-y-3">
           {exact.map((l) => (
-            <ListingCard key={l.id} listing={l} locale={locale} checkIn={checkIn} checkOut={checkOut} />
+            <ListingCard key={l.id} listing={l} locale={locale} footer={contactRow(l.id)} checkIn={checkIn} checkOut={checkOut} />
           ))}
         </div>
       </section>
@@ -186,7 +194,7 @@ function Matches({ results, locale }: { results: Awaited<ReturnType<typeof runSe
           </p>
           <div className="mt-3 space-y-3">
             {nearMisses.map((l) => (
-              <NearMissCard key={l.id} listing={l} locale={locale} checkIn={checkIn} checkOut={checkOut} />
+              <NearMissCard key={l.id} listing={l} locale={locale} footer={contactRow(l.id)} checkIn={checkIn} checkOut={checkOut} />
             ))}
           </div>
         </section>

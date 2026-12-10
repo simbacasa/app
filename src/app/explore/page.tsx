@@ -1,3 +1,5 @@
+import { PreviewContactRow } from "@/components/member-contact-row";
+import { hostsForListings } from "@/lib/search";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -89,10 +91,12 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (tab === "homes") {
     const own = viewer ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
     hasOwn = own.length > 0;
-    cards = homes.filter((h) => inPicked(h, picked) && inHomeScope(h)).map((h) => {
+    const scopedHomes = homes.filter((h) => inPicked(h, picked) && inHomeScope(h));
+    const hosts = await hostsForListings(scopedHomes.map((home) => home.id)).catch(() => new Map());
+    cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
       const best = bestHomeFit(h, own);
-      return { key: h.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <HomeRow home={h} polaroid locale={locale} /> };
+      return { key: h.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <HomeRow home={h} polaroid locale={locale} footer={<PreviewContactRow kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} /> };
     });
   } else {
     const offers = viewer
@@ -101,7 +105,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     hasOwn = offers.length > 0;
     cards = people.filter((item) => inPicked(item.request, picked) && inPeopleScope(item)).map(({ request, member }) => {
       const best = bestPersonFit(request, offers, criteriaForListing);
-      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={canSeePeople ? member : undefined} polaroid /> };
+      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={canSeePeople ? member : undefined} polaroid footer={<PreviewContactRow kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />} /> };
     });
   }
   if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);

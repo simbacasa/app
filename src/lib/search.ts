@@ -226,20 +226,21 @@ export interface ResultHost {
   image: string | null;
   idChecked: boolean;
   pledged: boolean;
+  contactable: boolean;
 }
 
 /**
- * Hosts of a page of results, by listing id. Only call this for approved
- * members: host identity is members-only (see visibility.ts).
+ * Hosts of a page of results, by listing id. Keep identity on the server
+ * until the caller applies the member visibility rule.
  */
 export async function hostsForListings(ids: number[]): Promise<Map<number, ResultHost>> {
   if (ids.length === 0) return new Map();
   const q = hostsForListingsQuery(ids);
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; host_id: string; name: string | null; image: string | null;
-      id_checked: boolean; pledged: boolean }[];
+      id_checked: boolean; pledged: boolean; contactable: boolean }[];
   return new Map(rows.map((r) => [r.listing_id, {
-    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, pledged: r.pledged,
+    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, pledged: r.pledged, contactable: r.contactable,
   }]));
 }
 

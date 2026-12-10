@@ -67,7 +67,7 @@ export function HomeSearchCard({
             {needs.map((n) => <span key={n} className="badge bg-petrol-tint text-petrol-deep">{n}</span>)}
           </div>
         )}
-        {member && (
+        {member && (!editorialTitle || !footer) && (
           <p className="mt-3 [overflow-wrap:anywhere]">
             <span className="block text-xs leading-tight text-ink-muted">Posted by</span>
             <span className="display block text-lg font-medium leading-tight text-ink">{member.name?.trim() || "a member"}</span>

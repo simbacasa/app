@@ -1,5 +1,7 @@
 "use client";
 
+import { explorePublishingCopy } from "@/lib/explore-copy";
+
 import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
 
 import { StayDateCalendar } from "./date-range-calendar";
@@ -394,7 +396,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
           <Link href={e ? "/my-listings" : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
-          {saving ? "Posting…" : e ? "Save changes" : preview ? "Post search" : "Preview"}
+          {saving ? "Posting…" : e ? "Save changes" : preview ? explorePublishingCopy.en.search : "Preview"}
         </button>
       </div>
     </form>

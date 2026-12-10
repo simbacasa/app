@@ -1,3 +1,5 @@
+import { PreviewContactRow } from "@/components/member-contact-row";
+import { liveOfferFilter } from "@/lib/post-discovery";
 import { HistoryBack } from "@/components/v6/history-back";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -5,7 +7,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { currentUser } from "@/lib/session";
 import { getPublicProfile } from "@/lib/members";
 import { getDb } from "@/db";
-import { listings } from "@/db/schema";
+import { listings, users } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { Avatar } from "@/components/avatar";
 import { reviewsAbout } from "@/lib/stays";
@@ -39,9 +41,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   });
   const reviews = await reviewsAbout(id);
   const places = await getDb()
-    .select({ id: listings.id, title: listings.title })
-    .from(listings)
-    .where(and(eq(listings.hostId, id), eq(listings.status, "published")))
+    .select({ id: listings.id, title: listings.title, contactable: users.telegramHandle })
+    .from(listings).innerJoin(users, eq(listings.hostId, users.id))
+    .where(and(eq(listings.hostId, id), liveOfferFilter()))
     .orderBy(desc(listings.createdAt))
     .limit(20);
 
@@ -143,6 +145,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                   </span>
                   <span aria-hidden className="text-petrol">→</span>
                 </Link>
+                {!isSelf && <PreviewContactRow kind="offer" listingId={p.id} viewer={viewer}
+                  member={{ id, name: person.name, image: person.image, contactable: Boolean(p.contactable) }} />}
               </li>
             ))}
           </ul>

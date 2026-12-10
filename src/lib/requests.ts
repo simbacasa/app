@@ -92,7 +92,8 @@ export async function listMemberSearches(recent?: { location: string; limit: num
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
   const query = getDb().select({
     request: housingRequests,
-    member: { name: users.name, image: users.image },
+    member: { id: users.id, name: users.name, image: users.image,
+      contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
     .where(and(liveMemberSearch(), filter))
     .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));

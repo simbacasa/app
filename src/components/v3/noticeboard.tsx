@@ -1,3 +1,4 @@
+import { explorePublishingCopy } from "@/lib/explore-copy";
 /**
  * The community noticeboard, V3. Two sides with equal weight: homes on
  * offer and people looking.
@@ -62,7 +63,7 @@ export function Noticeboard({ homes, demo, issue = new Date() }: {
             : homes.length > 0 ? homes.slice(0, 2).map((h, i) => <OfferCard key={h.id} home={h} className={i > 0 ? "hidden md:grid" : ""} />)
             : <EmptyOffers />}
         </Side>
-        <Side label="People looking" link={demo ? null : { href: "/requests/new", text: "Post a home search" }}>
+        <Side label="People looking" link={demo ? null : { href: "/requests/new", text: explorePublishingCopy.en.search }}>
           {demo ? demo.searches.map((p, i) => <DemoCard key={i} post={p} />) : <SearchInvite />}
         </Side>
       </div>

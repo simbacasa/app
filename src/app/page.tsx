@@ -1,3 +1,6 @@
+import type { User } from "@/db/schema";
+import { PreviewContactRow } from "@/components/member-contact-row";
+import { hostsForListings } from "@/lib/search";
 import { exploreHref } from "@/lib/explore-href";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { explorePublishingCopy } from "@/lib/explore-copy";
@@ -32,6 +35,7 @@ export default async function HomePage({ searchParams }: {
     getNoticeboard(typeof location === "string" ? location : undefined, 3, Boolean(viewer)),
     listMemberSearchLocations().catch(() => []),
   ]);
+  const hosts = await hostsForListings(noticeboard.homes.map((home) => home.id)).catch(() => new Map());
   const searchOptions: Awaited<ReturnType<typeof getNoticeboard>>["options"] = new Map();
   for (const { city, areas } of searchLocations) {
     searchOptions.set(`city:${city}`, { label: city, city });
@@ -45,7 +49,7 @@ export default async function HomePage({ searchParams }: {
   return (
     <>
       <Front />
-      <Noticeboard {...noticeboard} people={people} searchOptions={searchOptions} selectedSearch={selectedSearch} canSeePeople={canSeeNames(viewer)} locale={locale} />
+      <Noticeboard {...noticeboard} people={people} searchOptions={searchOptions} selectedSearch={selectedSearch} viewer={viewer} hosts={hosts} locale={locale} />
       <Principles />
       <Origin />
     </>
@@ -93,10 +97,11 @@ const BOARD_COLS: Record<number, string> = {
 };
 
 /** Real, published homes only, with the same area labels as Explore. */
-function Noticeboard({ homes, options, selected, people, searchOptions, selectedSearch, canSeePeople, locale }: Awaited<ReturnType<typeof getNoticeboard>> & {
+function Noticeboard({ homes, options, selected, people, searchOptions, selectedSearch, viewer, hosts, locale }: Awaited<ReturnType<typeof getNoticeboard>> & {
   searchOptions: Awaited<ReturnType<typeof getNoticeboard>>["options"];
   selectedSearch: string;
-  canSeePeople: boolean;
+  viewer: User | null;
+  hosts: Awaited<ReturnType<typeof hostsForListings>>;
   locale: keyof typeof explorePublishingCopy;
   people: Awaited<ReturnType<typeof listMemberSearches>> | null;
 }) {
@@ -111,7 +116,7 @@ function Noticeboard({ homes, options, selected, people, searchOptions, selected
       {homes.length > 0 ? (
         // The 3 latest: one under another on phones, in a row from tablets.
         <div className={`mt-3 grid gap-4 md:gap-x-8 ${BOARD_COLS[Math.min(homes.length, 3)]}`}>
-          {homes.map((home) => <HomeRow key={home.id} home={home} polaroid locale={locale} />)}
+          {homes.map((home) => <HomeRow key={home.id} home={home} polaroid locale={locale} footer={<PreviewContactRow kind="offer" listingId={home.id} member={hosts.get(home.id)} viewer={viewer} locale={locale} />} />)}
         </div>
       ) : (
         <div className="mt-5 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
@@ -135,7 +140,7 @@ function Noticeboard({ homes, options, selected, people, searchOptions, selected
         </NoticeboardHeading>
         {people && people.length > 0 ? (
           <div className={`mt-3 grid gap-4 md:gap-x-8 ${BOARD_COLS[people.length]}`}>
-            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={canSeePeople ? member : undefined} polaroid />)}
+            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={canSeeNames(viewer) ? member : undefined} polaroid footer={<PreviewContactRow kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />} />)}
           </div>
         ) : (
           <p className="mt-2 text-sm text-ink-muted">

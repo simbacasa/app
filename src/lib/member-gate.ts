@@ -10,7 +10,7 @@ export const MEMBER_GATES = {
   "my-posts": { path: "/my-listings", line: "Sign in to see your posts." },
   profile: { path: "/profile", line: "Sign in to see your profile." },
   share: { path: "/new", line: "Sign in to share your home." },
-  search: { path: "/requests/new", line: "Sign in to post your search." },
+  search: { path: "/requests/new", line: "Sign in to post a public home search." },
 } as const;
 
 export type GateKey = keyof typeof MEMBER_GATES;

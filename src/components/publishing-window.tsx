@@ -1,5 +1,7 @@
 "use client";
 
+import { explorePublishingCopy } from "@/lib/explore-copy";
+
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,7 +12,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { readPostPrefill } from "@/lib/post-prefill";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
-const titles = { offer: "Share your home", search: "Post your home search" } as const;
+const titles = { offer: "Share your home", search: explorePublishingCopy.en.search } as const;
 
 export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onClose }: {
   kind: PublishingKind;

@@ -1,3 +1,4 @@
+import { PreviewContactRow } from "@/components/member-contact-row";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { noticeboardScope } from "@/lib/noticeboard-search";
@@ -105,9 +106,10 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   const nearMisses = results.nearMisses.map(approximatePin);
   const nothing = exact.length === 0 && nearMisses.length === 0;
   // Who's hosting is members-only, like on the listing page.
-  const hosts = full
-    ? await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map())
-    : new Map();
+  const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
+  const contactRow = (id: number) => (
+    <PreviewContactRow kind="offer" listingId={id} member={hosts.get(id)} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"} />
+  );
   const nights = checkOut - checkIn;
 
   // LOCAL DRAFT, swaps: members only, like host identity.
@@ -184,11 +186,11 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                   <div className="mt-2">
                     {twoWayExact.map((l) => (
                       <ListingCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                   host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
+                                   footer={contactRow(l.id)} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                     {twoWayNear.map((l) => (
                       <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                    host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
+                                    footer={contactRow(l.id)} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                   </div>
                 </section>
@@ -206,7 +208,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                     <ProgressiveList noun="homes">
                       {restExact.map((l) => (
                         <ListingCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                     host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
+                                     footer={contactRow(l.id)} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>
@@ -223,7 +225,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                     <ProgressiveList initial={5} step={5} noun="near matches">
                       {restNear.map((l) => (
                         <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                      host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
+                                      footer={contactRow(l.id)} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>

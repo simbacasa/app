@@ -237,6 +237,7 @@ export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unkn
   return {
     sql: `SELECT l.id AS listing_id, u.id AS host_id, u.name, u.image,
                  u.id_check_status = 'verified' AS id_checked,
+                 coalesce(u.telegram_handle, '') <> '' AS contactable,
                  l.fair_rent_pledged_at IS NOT NULL AS pledged
           FROM listings l JOIN users u ON u.id = l.host_id
           WHERE l.id = ANY($1)`,

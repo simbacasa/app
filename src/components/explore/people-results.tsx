@@ -1,3 +1,4 @@
+import { PreviewContactRow } from "@/components/member-contact-row";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
@@ -102,6 +103,7 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
         </div>
       )}
       <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={canSeePeople ? r.member : undefined}
+        footer={<PreviewContactRow kind="search" listingId={r.id} member={r.member} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"} />}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
         roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
         note={viewer ? r.note : null}

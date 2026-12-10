@@ -1,3 +1,4 @@
+import { explorePublishingCopy } from "@/lib/explore-copy";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SAMPLES } from "@/components/v3/kit";
@@ -113,7 +114,7 @@ export default function BrandLabV6() {
             <div className="grid max-w-sm gap-2">
               <button className="btn btn-primary !min-h-12">Find a home</button>
               <a href="#components" className="v6-link inline-flex min-h-11 items-center justify-center">Share a home</a>
-              <button className="btn btn-secondary">Post a home search</button>
+              <button className="btn btn-secondary">{explorePublishingCopy.en.search}</button>
             </div>
             <p className="mt-2 text-sm text-ink-muted">One petrol action, then a text link. No paired giant buttons.</p>
             <Sub className="mt-8">Fields</Sub>

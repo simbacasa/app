@@ -1,3 +1,4 @@
+import { explorePublishingCopy } from "@/lib/explore-copy";
 import { confirmationStage } from "@/lib/listing-reconfirmation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { ReconfirmAvailability } from "@/components/reconfirm-availability";
@@ -154,13 +155,13 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
       <div className="mt-12 flex items-center justify-between gap-4">
         <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Homes you&apos;re looking for</h2>
-        <PublishingQuickStart kind="search" className="btn btn-primary">Post your home search</PublishingQuickStart>
+        <PublishingQuickStart kind="search" className="btn btn-primary">{explorePublishingCopy.en.search}</PublishingQuickStart>
       </div>
 
       {requests.length === 0 ? (
         <div className="card p-8 mt-6 text-center">
           <p className="display text-[1.375rem]">Nothing here just yet.</p>
-          <p className="mt-1 text-sm text-ink-muted">Looking for somewhere? Post a home search and see the homes that match.</p>
+          <p className="mt-1 text-sm text-ink-muted">Looking for somewhere? Post a public home search and see the homes that match.</p>
         </div>
       ) : (
         <div className="mt-6 space-y-3">

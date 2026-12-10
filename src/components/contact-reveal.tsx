@@ -12,7 +12,7 @@ import type { RevealedContact } from "@/lib/contact";
  * Verified members can reveal a host's Telegram contact on demand.
  */
 export function ContactReveal({
-  listingId, kind = "offer", contactName, compact = false, locale = "en",
+  listingId, kind = "offer", contactName, compact = false, overview = false, locale = "en",
   signedIn,
   member,
   onboardingAccepted,
@@ -22,6 +22,7 @@ export function ContactReveal({
   kind?: "offer" | "search";
   contactName?: string | null;
   compact?: boolean;
+  overview?: boolean;
   locale?: keyof typeof contactCopy;
   signedIn: boolean;
   member: boolean;
@@ -37,15 +38,16 @@ export function ContactReveal({
   const next = new URLSearchParams({ next: destination });
   const name = (contactName ?? "").trim().split(/\s+/)[0];
   const buttonLabel = contactCopy[locale].contact(name);
-  const buttonClass = compact
-    ? "btn btn-primary min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-2 py-1 text-center text-sm leading-tight"
+  const small = compact || overview;
+  const buttonClass = small
+    ? `btn ${overview ? "btn-secondary" : "btn-primary"} min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-2 py-1 text-center text-sm leading-tight`
     : "btn btn-primary min-h-11 w-full sm:w-auto";
   const gate = !signedIn
     ? isSearch ? searchContactGateHref(listingId) : contactGateHref(listingId)
     : !member || !onboardingAccepted ? `/join?${next}`
     : idCheckStatus !== "verified" ? `/verify?${next}` : null;
 
-  if (compact && gate) return <Link href={gate} className={buttonClass}>{buttonLabel}</Link>;
+  if (small && gate) return <Link href={gate} className={buttonClass}>{buttonLabel}</Link>;
 
   if (!signedIn) {
     return (
@@ -108,14 +110,14 @@ export function ContactReveal({
 
   return (
     <div className="flex items-center justify-between gap-4 flex-wrap">
-      {!compact && <div>
+      {!small && <div>
         <p className="font-semibold">Interested? Say hello.</p>
         <p className="text-sm text-ink-soft">
           You&apos;ll arrange everything directly with the other member on Telegram.
         </p>
         {error && <RetroError className="mt-1.5">{error}</RetroError>}
       </div>}
-      {compact && error && <RetroError className="mt-1.5">{error}</RetroError>}
+      {small && error && <RetroError className="mt-1.5">{error}</RetroError>}
       <button type="button" onClick={reveal} disabled={loading} className={buttonClass}>
         {loading ? "Opening contact…" : buttonLabel}
       </button>

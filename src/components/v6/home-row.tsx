@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/pricing";
  * A real, published home as a noticeboard entry: photo first, then the
  * public basics. No date stamp on members' photos, no host for visitors.
  */
-export function HomeRow({ home, polaroid = false, locale = "en" }: { home: ShowcaseHome; polaroid?: boolean; locale?: "en" | "de" }) {
+export function HomeRow({ home, polaroid = false, locale = "en", footer }: { home: ShowcaseHome; polaroid?: boolean; locale?: "en" | "de"; footer?: React.ReactNode }) {
   const price = home.priceMonthCents
     ? [formatMoney(home.priceMonthCents, home.currency), "month"]
     : [formatMoney(home.pricePerNightCents, home.currency), "night"];
@@ -30,6 +30,7 @@ export function HomeRow({ home, polaroid = false, locale = "en" }: { home: Showc
           <span className="mt-2 block break-words text-sm leading-relaxed text-ink-muted">{home.summary}</span>
         )}
       </Link>
+      {footer && <div className="mt-3">{footer}</div>}
     </article>
   );
 }
