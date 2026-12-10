@@ -13,6 +13,8 @@
  * A test asserts they do — if you change one, change the other.
  */
 
+import { liveOfferSql } from "./post-discovery";
+import { todayInBerlin } from "./dates";
 import { NEAR_MISS_BUDGET_FACTOR, NEAR_MISS_WINDOW_PAD } from "./matching";
 
 export interface SearchParams {
@@ -78,7 +80,7 @@ function commonFilters(
   budgetCents: number | null,
   guests: number,
 ): string[] {
-  const clauses: string[] = ["l.status = 'published'"];
+  const clauses: string[] = [liveOfferSql(q.bind(todayInBerlin()))];
 
   clauses.push(`l.max_guests >= ${q.bind(guests)}`);
 

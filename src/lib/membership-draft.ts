@@ -1,10 +1,10 @@
 const KEY = "simbacasa:membership-draft";
 const DAY = 86_400_000;
 
-export function savePublishingDraft(values: object) {
+export function savePublishingDraft(values: object, path = location.pathname + location.search) {
   try {
     sessionStorage.setItem(KEY, JSON.stringify({
-      path: location.pathname + location.search, savedAt: Date.now(), values,
+      path, savedAt: Date.now(), values,
     }));
   } catch {
     // The form remains mounted if browser storage is unavailable.

@@ -1,12 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { RetroDialog } from "@/components/v6/retro-dialog";
-import { SearchForm } from "@/components/search-form";
-import { prefillGateHref } from "@/lib/member-gate";
-import { postFormHref } from "@/lib/post-prefill";
+import { PublishingQuickStart } from "./publishing-quick-start";
 
 type Door = "home" | "share";
 
@@ -16,28 +11,22 @@ const CHOICES: Record<Door, { title: string; hint: string }> = {
   share: { title: "Share your home", hint: "Post your place, and see who's looking for one." },
 };
 
-export function HomeDoors({ signedIn, choices = false, className = "" }: {
-  signedIn: boolean;
+export function HomeDoors({ choices = false, className = "" }: {
   /** Explore's window: larger choices with a line each. */
   choices?: boolean;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
   const choiceClass = "btn btn-secondary !flex !w-full !p-4 !text-left items-start justify-between gap-3";
   const primaryClass = "btn btn-primary !min-h-12 w-full";
   return (
-    <>
-      <div className={className}>
-        <Link href="/explore" className={choices ? choiceClass : primaryClass}>
-          {choices ? <DoorChoice door="home" /> : "Find a home"}
-        </Link>
-        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
-                className={choices ? choiceClass : primaryClass}>
-          {choices ? <DoorChoice door="share" /> : "Share a home"}
-        </button>
-      </div>
-      {open && <ShareDialog onClose={() => setOpen(false)} signedIn={signedIn} />}
-    </>
+    <div className={className}>
+      <Link href="/explore" className={choices ? choiceClass : primaryClass}>
+        {choices ? <DoorChoice door="home" /> : "Find a home"}
+      </Link>
+      <PublishingQuickStart kind="offer" className={choices ? choiceClass : primaryClass}>
+        {choices ? <DoorChoice door="share" /> : "Share a home"}
+      </PublishingQuickStart>
+    </div>
   );
 }
 
@@ -50,24 +39,5 @@ function DoorChoice({ door }: { door: Door }) {
       </span>
       <span aria-hidden className="mt-1 text-petrol">›</span>
     </>
-  );
-}
-
-function ShareDialog({ onClose, signedIn }: {
-  onClose: () => void; signedIn: boolean;
-}) {
-  const router = useRouter();
-  return (
-    <RetroDialog title="Share your home" onClose={onClose} sheet bodyClassName="px-0 pt-4 pb-2 text-left">
-      <p className="mx-4 text-[0.9375rem] text-ink-muted sm:mx-6">
-        Have a room or a flat free? Start with the basics. Photos and the address come next.
-      </p>
-      <Suspense fallback={<div className="h-64" />}>
-        <SearchForm mode="share" onQuery={(q) => router.push(signedIn ? postFormHref(q) : prefillGateHref("share", q))} />
-      </Suspense>
-      <p className="mx-4 mb-3 text-center text-sm sm:mx-6">
-        <Link href="/explore?tab=people" className="v6-link">Just see who&apos;s looking</Link>
-      </p>
-    </RetroDialog>
   );
 }

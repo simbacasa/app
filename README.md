@@ -3,6 +3,12 @@
 A community platform in Berlin, for now. Housing discovery is the
 first surface;
 
+## Launch language
+
+V1.0 uses an English-only interface. Members can publish in their preferred
+language. Legal and regulatory content remains bilingual, and full German
+interface localisation is planned after launch. See the [product decision](docs/DECISIONS.md#platform-language-for-v10).
+
 ## Housing
 
 A discovery board for short-term housing, run for a closed community.

@@ -1,3 +1,5 @@
+import { PublishingQuickStart } from "@/components/publishing-quick-start";
+import { ReconfirmAvailability } from "@/components/reconfirm-availability";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -98,7 +100,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
       <div className="flex items-center justify-between gap-4">
         <h1 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Homes you&apos;re sharing</h1>
-        <Link href="/new" className="btn btn-primary">Share a home</Link>
+        <PublishingQuickStart kind="offer" className="btn btn-primary">Share a home</PublishingQuickStart>
       </div>
 
       {listings.length === 0 ? (
@@ -136,6 +138,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                 </p>
               )}
               <div className="mt-4">
+                {(l.status === "published" || l.pausedReason === "confirmation") && !l.expired && <ReconfirmAvailability kind="offer" id={l.id} />}
                 <MyListingActions id={l.id} status={l.status}
                                   candidates={candidates.get(l.id) ?? []}
                                   blocks={l.blocks} expired={l.expired} />
@@ -147,7 +150,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
       <div className="mt-12 flex items-center justify-between gap-4">
         <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Homes you&apos;re looking for</h2>
-        <Link href="/requests/new" className="btn btn-primary">Introduce yourself</Link>
+        <PublishingQuickStart kind="search" className="btn btn-primary">Post your home search</PublishingQuickStart>
       </div>
 
       {requests.length === 0 ? (
@@ -173,6 +176,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                       See matching homes
                     </Link>
                   )}
+                  {(isActiveRequest(r) || (r.pausedReason === "confirmation" && r.checkOut > today)) && <ReconfirmAvailability kind="search" id={r.id} />}
                   <RequestActions id={r.id} status={effectiveStatus(r, today)} datesPassed={r.checkOut <= today} />
                 </>
               } />

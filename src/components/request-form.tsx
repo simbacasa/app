@@ -1,5 +1,7 @@
 "use client";
 
+import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
+
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
@@ -25,10 +27,12 @@ type Period = "night" | "week" | "month";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, ownPlaces = [], prefill }: {
+export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvance }: {
   existing?: HousingRequest; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
+  wizard?: PublishingSteps;
+  onAdvance?: () => void;
 }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -66,7 +70,8 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New searches: details (stage 2), then a preview (stage 3) before posting.
   const flow = !e;
-  const [preview, setPreview] = useState(false);
+  const [pagePreview, setPreview] = useState(false);
+  const preview = wizard ? wizard.step === 2 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
 
   const nights =
@@ -88,7 +93,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
 
   useEffect(() => {
     const draft = readPublishingDraft();
-    if (!draft || draft.path !== location.pathname + location.search) return;
+    if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     const { values } = draft;
     if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
     if ("checkOut" in values) setCheckOut(values.checkOut as typeof checkOut);
@@ -108,10 +113,11 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
     if ("swapListingId" in values) setSwapListingId(values.swapListingId as typeof swapListingId);
   }, []);
 
-  async function submit(ev: React.FormEvent) {
+  async function submit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     setError(null);
     setNeedsPublishingAccess(false);
+    if (wizard && !preview && !publishingStep(ev)) return;
     if (!place) {
       setError("Pick the city from the suggestions.");
       return;
@@ -121,46 +127,61 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
       return;
     }
 
+    if (wizard?.step === 0) { onAdvance?.(); return; }
+
     if (offerSwap && !swapPlace) {
       setError("Pick which of your places you'd offer as a swap, or untick the swap.");
       return;
     }
 
-    if (flow && !preview) { showStep(true); return; }
+    if (flow && !preview) { if (wizard) onAdvance?.(); else showStep(true); return; }
 
     setSaving(true);
-    const response = await fetch(e ? `/api/requests/${e.id}` : "/api/requests", {
-      method: e ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
-        checkIn, checkOut, datesFlexible, areas, note: note.trim() || null, roomType,
-        guests: Number(guests), withChildren, withPets,
-        maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
-        budgetPeriod, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
-        swapListingId: swapPlace?.id ?? null,
-      }),
-    });
+    wizard?.setBusy(true);
+    try {
+      const response = await fetch(e ? `/api/requests/${e.id}` : "/api/requests", {
+        method: e ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
+          checkIn, checkOut, datesFlexible, areas, note: note.trim() || null, roomType,
+          guests: Number(guests), withChildren, withPets,
+          maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
+          budgetPeriod, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+          swapListingId: swapPlace?.id ?? null,
+        }),
+      });
 
-    const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
-    if (!response.ok) {
-      setNeedsPublishingAccess(body.needsPublishingMembership === true);
-      if (body.needsPublishingMembership) savePublishingDraft({ checkIn, checkOut, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, needsAnmeldung, flintaOnly, offerSwap, swapListingId });
-      setError(body.error ?? "Couldn't save that.");
+      const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
+      if (!response.ok) {
+        setNeedsPublishingAccess(body.needsPublishingMembership === true);
+        if (body.needsPublishingMembership) savePublishingDraft({ checkIn, checkOut, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, wizard?.draftPath);
+        setError(body.error ?? "Couldn't save that.");
+        setSaving(false);
+        return;
+      }
+      if (readPublishingDraft()?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
+      if (wizard) {
+        if (typeof body.id !== "number") throw new Error("Missing published post ID");
+        wizard.onPublished(body.id);
+        return;
+      }
+      router.push(e ? `/requests/${body.id}` : `/explore?mine=${body.id}&posted=${body.id}`);
+    } catch {
+      setError("Couldn’t save your post. Please try again.");
+    } finally {
       setSaving(false);
-      return;
+      wizard?.setBusy(false);
     }
-    if (readPublishingDraft()?.path === location.pathname + location.search) clearPublishingDraft();
-    router.push(e ? `/requests/${body.id}` : `/explore?mine=${body.id}&posted=${body.id}`);
   }
 
   const roomLabel = { either: "A room or a whole flat", whole_flat: "Only a whole flat", shared: "Only a room in a shared flat" }[roomType];
 
   return (
-    <form onSubmit={submit} suppressHydrationWarning>
+    <form id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
-          <StepBar step={3} back={() => showStep(false)} />
+          {!wizard && <StepBar step={3} back={() => showStep(false)} />}
           <h1 className="v6-h1">Ready to post?</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
             Visitors see the city, dates, guests, place type and budget. Approved members can also see your name, profile photo, preferred areas and personal note. Selected search details are shared
@@ -192,7 +213,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
           {note.trim() && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{note}</p>}
           <PreviewNote />
         </>
-      ) : (
+      ) : !wizard && (
         <>
           <StepBar step={2} back="/post" />
           <h1 className="v6-h1">Tell us what you need.</h1>
@@ -202,22 +223,23 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
         </>
       ))}
 
-      <div hidden={preview} className={`space-y-8 ${flow ? "mt-8" : ""}`}>
+      <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
+      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
       <Section title="When" hint="Use one date range per search post.">
-        {existing && <Link href="/requests/new" className="v6-link">Create a new search for other dates</Link>}
+        {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="checkIn">Move in</label>
-            <input suppressHydrationWarning id="checkIn" type="date" disabled={Boolean(existing)} max="9999-12-31" required min={today} className="field"
+            <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" required min={e ? undefined : today} className="field"
                    value={checkIn} onInput={(e) => setCheckIn(e.currentTarget.value)} />
           </div>
           <div>
             <label className="label" htmlFor="checkOut">Move out</label>
-            <input suppressHydrationWarning id="checkOut" type="date" disabled={Boolean(existing)} max="9999-12-31" required min={checkIn || today} className="field"
+            <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" required min={checkIn || today} className="field"
                    value={checkOut} onInput={(e) => setCheckOut(e.currentTarget.value)} />
           </div>
         </div>
-        {!existing && (
+        {(
           <StayDateCalendar today={today} checkIn={checkIn} checkOut={checkOut}
                             onSelect={(start, end) => { setCheckIn(start); setCheckOut(end); }} />
         )}
@@ -259,6 +281,8 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
         )}
       </Section>
 
+      </div>
+      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 1)} className="space-y-8">
       <Section title="What you need">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -339,15 +363,23 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
 
       </div>
 
+      </div>
+
       {error && (
         <RetroError className="mt-6" title={needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
           {needsPublishingAccess && (
             <>
-              <p className="mt-2">Keep this form open to keep your entries.</p>
-              <a href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">
-                View membership (opens in a new tab)
-              </a>
+              {wizard ? (
+                <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">View membership and return to your draft</Link>
+              ) : (
+                <>
+                  <p className="mt-2">Keep this form open to keep your entries.</p>
+                  <a href="/membership" target="_blank" rel="noopener" className="v6-link mt-2 inline-flex min-h-11 items-center">
+                    View membership (opens in a new tab)
+                  </a>
+                </>
+              )}
             </>
           )}
         </RetroError>
@@ -355,7 +387,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill }: {
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
-      <div className="btn-row mt-8">
+      <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
         ) : (

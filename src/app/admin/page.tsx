@@ -1,3 +1,4 @@
+import { WithdrawalReview } from "@/components/withdrawal-review";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -61,6 +62,7 @@ export default async function AdminPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      <Link href="/admin/membership" className="v6-link mb-4 inline-block">Membership and publishing</Link>
       <h1 className="text-2xl font-medium tracking-tight">Join requests</h1>
       {requests.length === 0 ? (
         <p className="card p-8 mt-6 text-center text-ink-soft">Nobody waiting.</p>
@@ -240,6 +242,7 @@ export default async function AdminPage() {
             <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
             {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
+            {entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
           </li>)}
         </ul>
       </section>}

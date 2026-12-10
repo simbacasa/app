@@ -94,6 +94,16 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
             <div className="absolute inset-x-5 top-full z-40 ml-auto max-w-xs border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)]">
               <WindowTitleBar label="Menu" />
               <nav aria-label="Menu" className="grid border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong p-2 text-[0.9375rem]">
+                {viewer.signedIn && (
+                  <div className="mb-1 border-b border-line pb-1">
+                    <Link href="/profile" aria-current={current("/profile")} onNavigate={closeMenu}
+                          className={`${menuLink} gap-2`}>
+                      <Image src="/icons/navigation/profile.png" alt="" width={16} height={16} unoptimized
+                             className="shrink-0 [image-rendering:pixelated]" />
+                      My profile
+                    </Link>
+                  </div>
+                )}
                 {communityLinks.map(([href, label]) => (
                   href === "/#principles" ? (
                     // Use the browser's fragment scroll, including repeat visits to the same hash.
@@ -110,22 +120,20 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     </Link>
                   )
                 ))}
-                {(viewer.signedIn || viewer.isMember) && (
+                {viewer.isMember && (
+                  <Link href="/invite" aria-current={current("/invite")} onNavigate={closeMenu}
+                        className={`${menuLink} gap-2 text-sm`}>
+                    <CommunityMenuIcon kind="invite" />
+                    Invite a friend
+                  </Link>
+                )}
+                {viewer.signedIn && (
                   <div className="mt-1 grid border-t border-line pt-1">
-                    {viewer.isMember && (
-                      <Link href="/invite" aria-current={current("/invite")} onNavigate={closeMenu}
-                            className={`${menuLink} gap-2 text-sm`}>
-                        <CommunityMenuIcon kind="invite" />
-                        Invite a friend
-                      </Link>
-                    )}
-                    {viewer.signedIn && (
-                      <button type="button" onClick={logOut} disabled={loggingOut}
-                              className={`${menuLink} gap-2 text-sm disabled:opacity-60`}>
-                        <CommunityMenuIcon kind="exit" />
-                        {loggingOut ? "Logging out…" : "Log out"}
-                      </button>
-                    )}
+                    <button type="button" onClick={logOut} disabled={loggingOut}
+                            className={`${menuLink} gap-2 text-sm disabled:opacity-60`}>
+                      <CommunityMenuIcon kind="exit" />
+                      {loggingOut ? "Logging out…" : "Log out"}
+                    </button>
                     {logoutError && <RetroError className="mb-2">{logoutError}</RetroError>}
                   </div>
                 )}

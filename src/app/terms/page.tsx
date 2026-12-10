@@ -1,20 +1,32 @@
+import { membershipTaxNote } from "@/lib/membership-tax";
+import { membershipLegalSummary } from "@/lib/legal-membership-copy";
+import { contribution } from "@/lib/membership-contract";
+import { amountToCents } from "@/lib/stripe-membership";
+import { membershipTermsV04 } from "@/lib/membership-terms-v04";
 import Link from "next/link";
 import { MEMBERSHIP_TERMS_VERSION, renewalTestEnabled } from "@/lib/membership-contract";
 import { HistoryBack } from "@/components/v6/history-back";
 export const metadata = { title: "Terms · SimbaCasa" };
 
-export default async function TermsPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
-  const de = (await searchParams).lang === "de";
+export default async function TermsPage({ searchParams }: { searchParams: Promise<{ lang?: string; amount?: string }> }) {
+  const { lang, amount } = await searchParams;
+  const de = lang === "de";
+  const taxNote = membershipTaxNote(de ? "de" : "en");
+  const legal = membershipLegalSummary[de ? "de" : "en"];
+  const selected = amountToCents(amount);
   return (
-    <div className="mx-auto max-w-prose px-4 pt-4 pb-12">
+    <div className="mx-auto max-w-prose px-4 pt-4 pb-12" lang={de ? "de" : "en"}>
       <div className="mb-2"><HistoryBack fallback="/" /></div>
-      <h1 className="text-2xl font-medium tracking-tight">Terms</h1>
-      <p className="mt-4 text-ink-soft leading-relaxed">
-        Short version: this is a noticeboard. We introduce people and then
-        get out of the way. We don&apos;t rent out, manage or broker homes.
+      <h1 className="text-2xl font-medium tracking-tight">{de ? "AGB" : "Terms and Conditions"}</h1>
+      <Link className="v6-link mt-2 inline-block text-sm" href={`/terms?lang=${de ? "en" : "de"}${selected ? `&amount=${selected / 100}` : ""}`}>{legal.languages}</Link>
+      <p className="mt-4 text-ink-soft leading-relaxed">{de
+        ? "SimbaCasa ist ein Schwarzes Brett für Wohnraum. Wir bringen Menschen zusammen. Wir vermieten, verwalten und vermitteln keine Wohnungen."
+        : "Short version: this is a noticeboard. We introduce people and then get out of the way. We don’t rent out, manage or broker homes."}
       </p>
 
-      <Section title="What this site does">
+      {de ? <Section title="Was SimbaCasa macht">
+        <p>SimbaCasa zeigt Angebote und Gesuche. Gespräche, Vereinbarungen, Mietzahlungen und Schlüsselübergaben erfolgen direkt zwischen den Beteiligten. Wir nehmen keine Mietzahlungen oder Kautionen entgegen und garantieren nicht, dass eine Unterkunft verfügbar ist oder Vereinbarungen eingehalten werden.</p>
+      </Section> : <Section title="What this site does">
         <p>
           It lists places and helps you find them. That's all. Every
           conversation, agreement, payment and key handover happens directly
@@ -25,21 +37,46 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
           check that a place exists, or guarantee that anyone will do what they
           said. We have no way to get your money back if something goes wrong.
         </p>
-      </Section>
+      </Section>}
 
-      {renewalTestEnabled() && <section className="mt-8 space-y-3" id="annual-membership">
+      <section className="mt-8 space-y-3" id="annual-membership">
         <h2 className="v6-h2">{de ? "Jahresmitgliedschaft" : "Annual membership"}</h2>
-        <p className="text-sm text-ink-muted">{de ? "Entwurf für den Testbetrieb" : "Draft for testing"} · {MEMBERSHIP_TERMS_VERSION}</p>
-        <p>{de ? "Der Zugang zur Community bleibt kostenlos. Die Jahresmitgliedschaft ermöglicht kostenpflichtige Veröffentlichungen. Dein Beitrag beträgt mindestens 10 € im Jahr. Alle Beiträge bieten dieselben Leistungen." : "Community access stays free. Annual membership unlocks paid publishing. Your contribution starts at €10 per year. All amounts provide the same benefits."}</p>
-        <p>{de ? "Die ersten zwölf Monate werden im Voraus bezahlt. Wenn du der automatischen Verlängerung zustimmst, läuft der Vertrag danach auf unbestimmte Zeit weiter und dein Beitrag wird jährlich eingezogen. Änderungen gelten ab der nächsten Zahlung. Bestehende Einmalzahlungen werden nicht automatisch umgestellt." : "The first twelve months are paid in advance. If you agree to automatic renewal, your agreement then continues indefinitely and your contribution is billed annually. Changes apply from the next payment. Existing one-time payments are never converted automatically."}</p>
-        <p>{de ? "In den ersten sechs Wochen nach dem Start sind Veröffentlichungen kostenlos. Bereits laufende Beiträge bleiben nach einer fehlgeschlagenen Verlängerung sichtbar. Du hast 14 Tage Zeit, die Zahlung zu klären. Dein Community-Konto bleibt bestehen." : "Publishing is free for the first six weeks after launch. Live posts remain visible if a renewal payment fails. You have a 14-day grace period to resolve the payment. Your community account stays active."}</p>
-        <p>{de ? "Im Test endet eine Kündigung im ersten Jahr zum Ende der ersten zwölf Monate. Danach gilt eine Frist von höchstens einem Monat. Fristen, anteilige Erstattung und Widerrufsbelehrung sind vor dem Start rechtlich zu prüfen." : "In testing, cancellation during the first year takes effect at the end of the first twelve months. After that, notice is at most one month. Notice, proportional refunds and withdrawal information require review before launch."}</p>
-        <p className="flex flex-wrap gap-4">
+        <p className="text-sm text-ink-muted">{de ? "Version 0.4 · Entwurf zur rechtlichen Prüfung" : "Version 0.4 · Draft pending legal review"} · {MEMBERSHIP_TERMS_VERSION}</p>
+        <section>
+          <h3 className="font-medium">{legal.pricing}</h3>
+          <p className="mt-1 text-ink-soft">{legal.payment}</p>
+          {taxNote && <p className="mt-1 text-sm text-ink-muted">{taxNote}</p>}
+          {selected !== null && <p className="mt-1 font-medium">{legal.selected} · {contribution(selected, de ? "de" : "en")}</p>}
+          {de && process.env.MEMBERSHIP_BILLING_CONTACT && <p className="mt-2 text-sm text-ink-muted">
+            Benötigst du eine Rechnung mit deinen persönlichen Daten oder Firmendaten?{" "}
+            <a className="v6-link" href={`mailto:${process.env.MEMBERSHIP_BILLING_CONTACT}`}>Kontaktiere uns.</a>
+          </p>}
+        </section>
+        <div className="space-y-4">
+          {membershipTermsV04[de ? "de" : "en"].map(([heading, paragraph]) => (
+            <section key={heading}>
+              <h3 className="font-medium">{heading}</h3>
+              <p className="mt-1 text-ink-soft">{paragraph}</p>
+            </section>
+          ))}
+        </div>
+        <section id="withdrawal-information" className="scroll-mt-6">
+          <h3 className="font-medium">{legal.withdrawal}</h3>
+          <p className="mt-1 text-ink-soft">{legal.instruction}</p>
+          <p className="mt-1 text-sm text-ink-muted">{legal.review}</p>
+        </section>
+        {renewalTestEnabled() && <p className="flex flex-wrap gap-4">
           <Link className="v6-link" href={`/membership/cancel?lang=${de ? "de" : "en"}`}>{de ? "Verträge hier kündigen" : "Cancel your contract"}</Link>
           <Link className="v6-link" href={`/membership/withdraw?lang=${de ? "de" : "en"}`}>{de ? "Vertrag widerrufen" : "Withdraw from your contract"}</Link>
-        </p>
-      </section>}
+        </p>}
+      </section>
 
+      {de ? <>
+        <Section title="Was wir von dir erwarten"><p>Stelle nur echte Unterkünfte ein, über die du tatsächlich verfügen kannst, und gib die verfügbaren Zeiträume korrekt an. Nimm deinen Beitrag herunter, sobald das Angebot erledigt ist. Gehe respektvoll mit anderen Mitgliedern um.</p><p>Nutze Kontaktdaten nur, um wegen des jeweiligen Beitrags nachzufragen. Veröffentliche ein Angebot nicht mehrfach und sammle keine Daten automatisiert.</p></Section>
+        <Section title="Angebote nur für FLINTA"><p>Manche Gastgeberinnen und Gastgeber richten ihr Angebot nur an FLINTA-Personen. Diese Auswahl ist gekennzeichnet und muss respektiert werden. Verstöße können zum Ausschluss führen.</p></Section>
+        <Section title="Moderation"><p>Beiträge können gemeldet werden. Bei Betrug, doppelten Beiträgen oder Missbrauch können wir Beiträge ausblenden oder Konten entfernen. Unser Team bemüht sich, Meldungen zu prüfen.</p></Section>
+        <Section title="Mietrecht"><p>Für Untervermietung und Kurzzeitvermietung gelten örtliche Regeln. In Berlin gehört dazu unter anderem das Zweckentfremdungsverbot. Prüfe vor dem Veröffentlichen, was für dich, deinen Mietvertrag und den Ort gilt.</p></Section>
+      </> : <>
       <Section title="What we ask of you">
         <p>
           Post real places you actually control, on dates you can actually
@@ -77,6 +114,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
           look into it before posting.
         </p>
       </Section>
+      </>}
     </div>
   );
 }

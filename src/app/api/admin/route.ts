@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
-import { reports, listings, users } from "@/db/schema";
+import { reports, housingRequests, listings, users } from "@/db/schema";
 import { requireAdmin, authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { reviewIdCheck } from "@/lib/id-check";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
-import { onMemberApproved, onMemberRejected, onIdChecked, syncListingPost } from "@/lib/bot";
+import { onMemberApproved, onMemberRejected, onIdChecked, syncListingPost, syncSearchPost } from "@/lib/bot";
 
 export async function POST(request: Request) {
   try {
@@ -46,7 +46,11 @@ export async function POST(request: Request) {
         // Hide everything they posted, not just the reported listing.
         const theirs = await db.update(listings).set({ status: "hidden", updatedAt: now })
           .where(eq(listings.hostId, hostId!)).returning({ id: listings.id });
-        after(async () => { for (const l of theirs) await syncListingPost(l.id); });
+        const searches = await db.select({ id: housingRequests.id }).from(housingRequests).where(eq(housingRequests.seekerId, hostId!));
+        after(async () => {
+          for (const listing of theirs) await syncListingPost(listing.id);
+          for (const search of searches) await syncSearchPost(search.id);
+        });
         await db.update(reports).set({ status: "actioned", resolvedAt: now })
           .where(eq(reports.id, reportId!));
         break;

@@ -1,3 +1,4 @@
+import { liveOfferFilter } from "./post-discovery";
 import { hasActiveMembership } from "./publishing-rights";
 /**
  * The SimbaCasa bot, over the Telegram Bot API.
@@ -18,9 +19,9 @@ import { hasActiveMembership } from "./publishing-rights";
  * Without TELEGRAM_BOT_TOKEN every call is skipped, so the site works the
  * same locally and before the bot exists.
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { reviews, stayFeedback, stays, users } from "@/db/schema";
+import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
@@ -259,7 +260,10 @@ export async function handleUpdate(update: TelegramUpdate) {
 
 const ROOM = { whole_flat: "Whole flat", shared: "Room in a shared flat" } as const;
 
-async function listingPostText(listingId: number, db: Executor): Promise<string | null> {
+export async function listingPostText(listingId: number, db: Executor): Promise<string | null> {
+  const [live] = await db.select({ id: listings.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+    .where(and(eq(listings.id, listingId), liveOfferFilter())).limit(1);
+  if (!live) return null;
   const listing = await getListing(listingId, db);
   if (listing?.status !== "published") return null;
   const blocks = listing.blocks;

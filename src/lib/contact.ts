@@ -7,11 +7,11 @@
  *
  * Members reach each other on Telegram, by @username.
  */
-import { and, eq, gt, gte, sql } from "drizzle-orm";
+import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contactReveals, users, listings, housingRequests } from "@/db/schema";
 
-import { todayInBerlin } from "./dates";
 
 /** A generous ceiling: normal use is a handful a day, scraping is hundreds. */
 export const REVEALS_PER_DAY = 40;
@@ -58,12 +58,9 @@ export async function revealContact(
   const rows = kind === "search"
     ? await db.select(member).from(housingRequests)
       .innerJoin(users, eq(housingRequests.seekerId, users.id))
-      .where(and(eq(housingRequests.id, listingId), eq(housingRequests.status, "open"),
-        gt(housingRequests.checkOut, todayInBerlin()), eq(users.memberStatus, "member"), eq(users.isBanned, false)))
-      .limit(1)
-    : (await db.select({ ...member, status: listings.status }).from(listings)
-      .innerJoin(users, eq(listings.hostId, users.id)).where(eq(listings.id, listingId)).limit(1))
-      .filter(({ status }) => status !== "hidden" && status !== "paused" && status !== "draft");
+      .where(and(eq(housingRequests.id, listingId), liveSearchFilter())).limit(1)
+    : await db.select(member).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(eq(listings.id, listingId), liveOfferFilter())).limit(1);
 
   if (!rows.length) return {
     ok: false, reason: "not_found", message: kind === "search" ? "That search isn’t available." : "That listing isn’t available.",

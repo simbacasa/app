@@ -1,5 +1,7 @@
 "use client";
 
+import { PublishingQuickStart } from "@/components/publishing-quick-start";
+
 import { RetroError } from "@/components/v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
 import Link from "next/link";
@@ -57,7 +59,7 @@ export function MyListingActions({ id, status, candidates = [], blocks, expired 
       <div className="btn-row">
         {blocks.length > 0 && <Link href={`/listing/${id}/edit`} className="btn btn-secondary">Edit</Link>}
         {(expired || blocks.length === 0) && (
-          <Link href="/new" className="btn btn-secondary">Post new dates</Link>
+          <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}
         {status === "published" && !expired ? (
           <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-gold">

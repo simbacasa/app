@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       }
       if (!membershipTestInbox(email)) return Response.json({ code: "testEmail" }, { status: 400 });
       return Response.json({
-        url: await startRenewalCheckout(user.id, cents, email, body.locale === "de" ? "de" : "en", body.consent),
+        url: await startRenewalCheckout(user.id, cents, email, "en", body.consent),
       });
     }
     return Response.json({ url: await startCheckout(user.id, cents) });

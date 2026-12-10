@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
-import { cleanup, createUser, hasTestDatabase } from "@/test/db-fixtures";
+import { cleanup, createListing, createRequest, createUser, hasTestDatabase } from "@/test/db-fixtures";
 import { getDb, getSql } from "@/db";
 import { hasActiveMembership } from "@/lib/publishing-rights";
 import { MEMBERSHIP_TERMS_VERSION } from "@/lib/membership-contract";
-import { billingFor, manageRecurringMembership, processRenewalEvent, startRenewalCheckout } from "@/lib/membership-renewal";
+import { billingFor, closeUnpaidRenewals, manageRecurringMembership, processRenewalEvent, startRenewalCheckout } from "@/lib/membership-renewal";
 
 const api = vi.hoisted(() => ({
   checkout: { sessions: { retrieve: vi.fn(), create: vi.fn(), expire: vi.fn() } },
   prices: { list: vi.fn(), create: vi.fn() },
-  subscriptions: { retrieve: vi.fn(), update: vi.fn() },
-  invoices: { retrieve: vi.fn() },
+  subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
+  invoices: { retrieve: vi.fn(), voidInvoice: vi.fn() },
+  invoicePayments: { list: vi.fn() },
+  refunds: { list: vi.fn(), create: vi.fn() },
+  creditNotes: { list: vi.fn().mockReturnValue([]), create: vi.fn(), preview: vi.fn() },
 }));
 vi.mock("@/lib/stripe-membership", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/stripe-membership")>(), stripe: () => api,
@@ -33,6 +36,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
   const checkout = {
     id: "cs_test_renewal", url: "https://checkout.stripe.test/demo", status: "open",
     consent: { terms_of_service: "accepted" },
+    metadata: {} as Record<string, string>,
   };
   const subscriptionEvent = (id: string, type: string, object: unknown) =>
     ({ id, type, livemode: false, data: { object } }) as Stripe.Event;
@@ -58,6 +62,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
         price: { unit_amount: 2500, recurring: { interval: "year" } } }] },
     };
     api.checkout.sessions.create.mockImplementation(async (params) => {
+      checkout.metadata = params.metadata;
       subscription.metadata = params.subscription_data.metadata;
       return checkout;
     });
@@ -82,7 +87,12 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(api.checkout.sessions.create).toHaveBeenCalledTimes(1);
     expect(api.checkout.sessions.create.mock.calls[0][0]).toMatchObject({
       mode: "subscription", consent_collection: { terms_of_service: "required" },
+      automatic_tax: { enabled: true },
     });
+    expect(api.prices.create).toHaveBeenCalledWith(
+      expect.objectContaining({ unit_amount: 2500, tax_behavior: "inclusive", recurring: { interval: "year" } }),
+      expect.any(Object),
+    );
     expect(await hasActiveMembership(getDb(), userId, new Date(start * 1000))).toBe(false);
 
     const paid = invoice("in_initial", "paid", start, renewal);
@@ -149,6 +159,175 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       expect(await sql`select id from membership_declarations where contract_ref = ${payload.contractRef}`).toHaveLength(1);
     } finally {
       await sql`delete from membership_declarations where contract_ref = ${payload.contractRef}`;
+    }
+  });
+
+  it("applies the same launch and withdrawal protection to offers and searches", async () => {
+    const { publicationEntitlement, recordPublication } = await import("@/lib/publication-entitlement");
+    const { reconfirmAvailability } = await import("@/lib/listing-reconfirmation");
+    const { withdrawPublishedPosts } = await import("@/lib/membership-withdrawal");
+    const owner = "itest_v04_publication";
+    await createUser(sql, owner);
+    const launchOffer = await createListing(sql, owner, "published");
+    const paidSearch = await createRequest(sql, owner, "open");
+    const priorSearch = await createRequest(sql, owner, "open");
+    const now = new Date();
+    const [payment] = await sql<{ id: number }[]>`insert into publishing_memberships
+      (user_id, starts_at, ends_at, source, external_ref, amount_cents, currency) values
+      (${owner}, now() - interval '1 day', now() + interval '30 days', 'payment', 'renewal:sub_withdraw:in_test', 2500, 'eur')
+      returning id`;
+    const [prior] = await sql<{ id: number }[]>`insert into publishing_memberships
+      (user_id, starts_at, ends_at, source, external_ref, amount_cents, currency) values
+      (${owner}, now() - interval '60 days', now() - interval '30 days', 'payment', 'renewal:sub_old:in_old', 5000, 'eur')
+      returning id`;
+    const input = { userId: owner, publishedAt: now };
+    await recordPublication(getDb(), { ...input, kind: "offer", postId: launchOffer, source: "launch", paymentId: null, subscriptionId: null });
+    await recordPublication(getDb(), { ...input, kind: "search", postId: paidSearch, ...await publicationEntitlement(getDb(), owner, now, 0) });
+    await recordPublication(getDb(), { ...input, kind: "search", postId: priorSearch, source: "paid", paymentId: prior.id, subscriptionId: "sub_old" });
+    expect(await reconfirmAvailability("offer", launchOffer, owner, now)).toBe(true);
+    expect(await reconfirmAvailability("search", paidSearch, owner, now)).toBe(true);
+    expect(await withdrawPublishedPosts(getDb(), owner, payment.id, "sub_withdraw", now)).toEqual({
+      offerIds: [], searchIds: [paidSearch],
+    });
+    expect(await sql`select status from listings where id = ${launchOffer}`).toEqual([{ status: "published" }]);
+    expect(await sql`select status from housing_requests where id = ${priorSearch}`).toEqual([{ status: "open" }]);
+  });
+
+  it("refunds from the actual test invoice and makes retry safe", async () => {
+    const { refundAnnualInvoice } = await import("@/lib/membership-refunds");
+    api.invoices.retrieve.mockResolvedValue({ id: "in_test_refund", livemode: false, status: "paid", currency: "eur", amount_paid: 5000 });
+    api.invoicePayments.list.mockResolvedValue({ data: [{ payment: { payment_intent: "pi_test" } }] });
+    api.refunds.list.mockReturnValue([{ amount: 1250, metadata: { simbacasa_refund: "previous" }, status: "succeeded" }]);
+    api.refunds.create.mockResolvedValue({ id: "re_rest", amount: 3750, status: "succeeded" });
+    await refundAnnualInvoice("in_test_refund", 5000, "withdrawal-refund:in_test_refund", true);
+    expect(api.refunds.create).toHaveBeenLastCalledWith({
+      payment_intent: "pi_test", amount: 3750, metadata: { simbacasa_refund: "withdrawal-refund:in_test_refund" },
+    }, { idempotencyKey: "withdrawal-refund:in_test_refund" });
+    expect(api.creditNotes.create).toHaveBeenLastCalledWith({
+      invoice: "in_test_refund", amount: 3750, reason: "order_change",
+      refunds: [{ refund: "re_rest", amount_refunded: 3750 }],
+      metadata: { simbacasa_refund: "re_rest" },
+    }, { idempotencyKey: "membership-credit-note:re_rest" });
+  });
+
+  it("credits full and partial refunds against their historical invoice line and taxes", async () => {
+    const { documentInvoiceRefund } = await import("@/lib/membership-refunds");
+    api.invoices.retrieve.mockResolvedValue({
+      livemode: false, status: "paid", total: 2500, total_excluding_tax: 2101,
+      total_taxes: [{ amount: 399 }], automatic_tax: { enabled: true },
+      lines: { data: [{ id: "il_taxed", quantity: 1 }], has_more: false },
+    });
+    api.creditNotes.preview.mockResolvedValueOnce({ total: 2500, total_taxes: [{ amount: 399 }] })
+      .mockResolvedValueOnce({ total: 1250, total_taxes: [{ amount: 200 }] });
+    await documentInvoiceRefund("in_original", { id: "re_full", amount: 2500 });
+    expect(api.creditNotes.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", quantity: 1 }],
+    }), { idempotencyKey: "membership-credit-note:re_full" });
+    await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250 });
+    expect(api.creditNotes.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", amount: 1051 }],
+    }), { idempotencyKey: "membership-credit-note:re_part" });
+    api.creditNotes.list.mockReturnValueOnce([{ status: "issued", metadata: { simbacasa_refund: "re_part" } }]);
+    const calls = api.creditNotes.create.mock.calls.length;
+    await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250 });
+    expect(api.creditNotes.create).toHaveBeenCalledTimes(calls);
+  });
+
+  it("waits thirty days, then voids the outstanding renewal before ending billing", async () => {
+    await sql`update membership_billing set failed_invoice_id = 'in_unpaid_final',
+      failed_period_at = '2029-01-01T10:00:00Z', status = 'past_due' where user_id = ${userId}`;
+    api.invoices.retrieve.mockResolvedValue({ id: "in_unpaid_final", livemode: false, status: "open" });
+    api.invoices.voidInvoice.mockResolvedValue({ id: "in_unpaid_final", status: "void" });
+    api.subscriptions.cancel.mockResolvedValue({ id: "sub_demo", status: "canceled" });
+    expect(await closeUnpaidRenewals(date("2029-01-30T10:00:00Z"))).toBe(0);
+    expect(await closeUnpaidRenewals(date("2029-01-31T10:00:00Z"))).toBe(1);
+    expect(api.invoices.voidInvoice).toHaveBeenCalledWith("in_unpaid_final", {}, { idempotencyKey: "waive-renewal:in_unpaid_final" });
+    expect(api.subscriptions.cancel).toHaveBeenCalledWith("sub_demo", { invoice_now: false, prorate: false });
+    expect((await billingFor(userId))?.failedInvoiceId).toBeNull();
+    expect(await closeUnpaidRenewals(date("2029-02-01T10:00:00Z"))).toBe(0);
+  });
+
+  it("allows reconfirmations and free corrections for both kinds without paid access", async () => {
+    const { publishWithinLimit } = await import("@/lib/post-limits");
+    const { reconfirmAvailability } = await import("@/lib/listing-reconfirmation");
+    const owner = "itest_v04_no_membership";
+    await createUser(sql, owner);
+    const offer = await createListing(sql, owner, "published");
+    const search = await createRequest(sql, owner, "open");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "");
+    vi.stubEnv("CHARGING_STARTS", "2026-01-01");
+    for (const [kind, postId] of [["offer", offer], ["search", search]] as const) {
+      expect(await reconfirmAvailability(kind, postId, owner)).toBe(true);
+      expect(await publishWithinLimit(kind, owner, {
+        postId, isAlreadyActive: async () => true, isFreeCorrection: async () => true,
+      }, async () => postId)).toBe(postId);
+      await expect(publishWithinLimit(kind, owner, {
+        postId, isAlreadyActive: async () => true, isFreeCorrection: async () => false,
+      }, async () => postId)).rejects.toThrow("paid membership");
+      await expect(publishWithinLimit(kind, owner, {
+        postId, isAlreadyActive: async () => false, isFreeCorrection: async () => true,
+      }, async () => postId)).rejects.toThrow("paid membership");
+    }
+  });
+
+  it("keeps live German posts discoverable without payment while enforcing approval and verification gates", async () => {
+    const { requireVerifiedContact } = await import("@/lib/session");
+    const { revealContact } = await import("@/lib/contact");
+    const { runSearch } = await import("@/lib/search");
+    const { listingPostText } = await import("@/lib/bot");
+    const { todayInBerlin } = await import("@/lib/dates");
+    const owner = "itest_v04_discovery_owner";
+    const viewer = "itest_v04_discovery_viewer";
+    await createUser(sql, owner);
+    await createUser(sql, viewer);
+    const offer = await createListing(sql, owner, "published", "Zimmer am Hinterhof");
+    const search = await createRequest(sql, owner, "open");
+    await sql`insert into publishing_memberships (user_id, starts_at, ends_at, source)
+      values (${owner}, now() - interval '60 days', now() - interval '1 day', 'payment')`;
+    const today = todayInBerlin();
+    const searchHomes = () => runSearch({
+      checkIn: today + 12, checkOut: today + 17, guests: 1, maxPricePerNightCents: null,
+      roomType: null, flintaOnly: false, anmeldung: false, pets: false, bbox: null, near: null,
+    });
+    expect(await hasActiveMembership(getDb(), owner, new Date())).toBe(false);
+    expect(await hasActiveMembership(getDb(), viewer, new Date())).toBe(false);
+    expect(() => requireVerifiedContact({ idCheckStatus: "submitted" })).toThrow();
+    expect(() => requireVerifiedContact({ idCheckStatus: "verified" })).not.toThrow();
+    expect((await searchHomes()).exact).toEqual(expect.arrayContaining([expect.objectContaining({ id: offer })]));
+    expect(await listingPostText(offer, getDb())).toContain("Zimmer am Hinterhof");
+    expect(await revealContact(offer, viewer)).toMatchObject({ ok: true });
+    expect(await revealContact(search, viewer, "search")).toMatchObject({ ok: true });
+
+    await sql`update users set is_banned = true where id = ${owner}`;
+    const hidden = await searchHomes();
+    expect([...hidden.exact, ...hidden.nearMisses].some(({ id }) => id === offer)).toBe(false);
+    expect(await listingPostText(offer, getDb())).toBeNull();
+    expect(await revealContact(offer, viewer)).toMatchObject({ ok: false, reason: "not_found" });
+    expect(await revealContact(search, viewer, "search")).toMatchObject({ ok: false, reason: "not_found" });
+  });
+
+  it("only sends the optional contribution invitation to a successful guest without active access", async () => {
+    const { fakeTelegram } = await import("@/test/telegram-mock");
+    const { onStayRecorded } = await import("@/lib/bot");
+    const host = "itest_v04_stay_host";
+    const guest = "itest_v04_stay_guest";
+    await createUser(sql, host);
+    await createUser(sql, guest, { telegramId: 910010 });
+    const [stay] = await sql<{ id: number }[]>`insert into stays (listing_title, host_id, guest_id)
+      values ('Test stay', ${host}, ${guest}) returning id`;
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-bot");
+    const bot = fakeTelegram();
+    try {
+      await onStayRecorded(stay.id);
+      expect(bot.sends().at(-1)?.params.text).toContain("Choose your contribution");
+      await sql`insert into publishing_memberships (user_id, starts_at, ends_at, source)
+        values (${guest}, now() - interval '1 day', now() + interval '30 days', 'payment')`;
+      await onStayRecorded(stay.id);
+      expect(bot.sends()).toHaveLength(2);
+      expect(bot.sends().at(-1)?.params.text).not.toContain("Choose your contribution");
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

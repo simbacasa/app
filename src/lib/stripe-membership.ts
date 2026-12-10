@@ -1,3 +1,5 @@
+import { crossBorderTurnoverHold } from "./membership-turnover";
+import { membershipCheckoutTax, membershipTaxMode, membershipTaxPhase } from "./membership-tax";
 /**
  * Paying for a year of membership with Stripe Checkout (decided 13 Nov 2026:
  * €25 suggested, €50, or your own amount from €10; one payment, 12 months,
@@ -46,19 +48,70 @@ export function amountToCents(amount: unknown): number | null {
   return cents >= MIN_EUROS * 100 && cents <= MAX_CENTS ? cents : null;
 }
 
+const SIMPLIFIED_INVOICE_MAX_CENTS = 25_000;
+
+export function hasSimplifiedInvoiceAmount(cents: number): boolean {
+  return cents <= SIMPLIFIED_INVOICE_MAX_CENTS;
+}
+
+export function membershipBillingAddressCollection(cents: number): "auto" | "required" {
+  return process.env.STRIPE_SIMPLIFIED_INVOICES === "1" && hasSimplifiedInvoiceAmount(cents) ? "auto" : "required";
+}
+
+export function membershipCheckoutBilling(cents: number): Pick<Stripe.Checkout.SessionCreateParams, "billing_address_collection" | "name_collection"> {
+  const address = membershipTaxMode() === "stripe-tax" ? "required" : membershipBillingAddressCollection(cents);
+  return {
+    billing_address_collection: address,
+    ...(address === "required" ? { name_collection: { individual: { enabled: true }, business: { enabled: true, optional: true } } } : {}),
+  };
+}
+
+export function hasInvoiceReference(reference: string | null): boolean {
+  return Boolean(reference && (/^renewal:sub_[A-Za-z0-9_]+:in_[A-Za-z0-9_]+$/.test(reference) || /^cs_test_[A-Za-z0-9_]+$/.test(reference)));
+}
+
+export async function membershipInvoiceUrl(userId: string, reference: string): Promise<string | null> {
+  if (!/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") || !hasInvoiceReference(reference)) return null;
+  let invoiceId: string | undefined;
+  if (reference.startsWith("renewal:")) {
+    invoiceId = reference.split(":")[2];
+  } else {
+    const session = await stripe().checkout.sessions.retrieve(reference);
+    if (session.livemode || session.client_reference_id !== userId || session.payment_status !== "paid") return null;
+    invoiceId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
+  }
+  if (!invoiceId) return null;
+  const invoice = await stripe().invoices.retrieve(invoiceId);
+  if (invoice.livemode || invoice.status !== "paid" || !invoice.invoice_pdf) return null;
+  const url = new URL(invoice.invoice_pdf);
+  return url.protocol === "https:" && url.hostname.endsWith(".stripe.com") ? url.href : null;
+}
+
 /** A Stripe Checkout page for one year of membership. Returns its URL. */
 export async function startCheckout(userId: string, cents: number): Promise<string> {
+  if (!/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "")) throw new Error("Membership checkout requires Stripe test mode");
+  const taxMode = membershipTaxMode();
+  const taxPhase = membershipTaxPhase();
+  if (taxPhase === "destination-test" && (taxMode !== "stripe-tax" || crossBorderTurnoverHold(new Date(), undefined, cents))) {
+    throw new Error("Cross-border tax review required");
+  }
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     submit_type: "pay",
+    invoice_creation: { enabled: true },
+    ...membershipCheckoutTax(taxMode),
+    ...membershipCheckoutBilling(cents),
     client_reference_id: userId,
-    metadata: { userId },
+    metadata: { userId, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase },
     line_items: [{
       quantity: 1,
       price_data: {
         currency: "eur",
         unit_amount: cents,
-        product_data: { name: "SimbaCasa membership, one year" },
+        tax_behavior: "inclusive",
+        product_data: { name: "SimbaCasa annual membership",
+          ...(taxMode === "stripe-tax" && process.env.STRIPE_MEMBERSHIP_TAX_CODE
+            ? { tax_code: process.env.STRIPE_MEMBERSHIP_TAX_CODE } : {}) },
       },
     }],
     success_url: siteUrl("/membership?paid={CHECKOUT_SESSION_ID}"),

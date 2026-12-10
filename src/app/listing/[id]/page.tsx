@@ -1,3 +1,7 @@
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { listings, users } from "@/db/schema";
+import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { canSeeNames, requireSignedIn, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
@@ -43,6 +47,11 @@ export default async function ListingPage({ params, searchParams }: {
 
   const viewer = await currentUser().catch(() => null);
   const isOwner = viewer?.id === listing.hostId;
+  const [eligibleOwner] = await getDb().select({ id: users.id }).from(users)
+    .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
+  if (!eligibleOwner && !isOwner) notFound();
+  const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
+    .innerJoin(users, eq(listings.hostId, users.id)).where(and(eq(listings.id, id), liveOfferFilter())).limit(1) : [];
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
   if (listing.status === "paused" && !isOwner) notFound();
   // Signed-in people see the whole post (never the street address); who's
@@ -224,7 +233,7 @@ export default async function ListingPage({ params, searchParams }: {
                 <p className="text-sm text-ink-soft">This is your listing.</p>
                 {listing.blocks.length > 0 && <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>}
               </div>
-            ) : (
+            ) : live ? (
               <>
                 <ContactReveal listingId={listing.id} signedIn={Boolean(viewer)}
                                member={viewer ? isMember(viewer) : false}
@@ -235,7 +244,7 @@ export default async function ListingPage({ params, searchParams }: {
                   dates, money and keys member to member.
                 </p>
               </>
-            )}
+            ) : <p className="text-sm text-ink-muted">This home is no longer available.</p>}
           </div>
 
           <p className="text-xs leading-relaxed text-ink-muted">

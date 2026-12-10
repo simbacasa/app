@@ -1,3 +1,4 @@
+import { confirmationNoticeKey, dueConfirmationNotices } from "./listing-reconfirmation";
 /**
  * Bot messages about paid publishing, sent by the daily cron
  * (src/app/api/cron/daily/route.ts). Rules: src/lib/publishing-rights.ts.
@@ -82,7 +83,7 @@ function lastDayOf(endsAt: Date): number {
 export function membershipEndingText(endsAt: Date): string {
   return [
     `Your SimbaCasa publishing access runs until <b>${formatDay(lastDayOf(endsAt))}</b>.`,
-    "Your profile and messaging stay active, and live posts stay up through their dates. Renew whenever you want to publish, edit or relist again.",
+    "Your profile and messaging stay active, and live posts stay up through their dates. Renew whenever you want to publish, make substantial edits or relist again.",
     "",
     `Renew publishing access: ${siteUrl("/membership")}`,
   ].join("\n");
@@ -91,7 +92,7 @@ export function membershipEndingText(endsAt: Date): string {
 export function membershipEndedText(endsAt: Date): string {
   return [
     `Your SimbaCasa publishing access ended on <b>${formatDay(lastDayOf(endsAt))}</b>.`,
-    "Your profile and messaging stay active, and live posts stay up through their dates. Renew whenever you want to publish, edit or relist again.",
+    "Your profile and messaging stay active, and live posts stay up through their dates. Renew whenever you want to publish, make substantial edits or relist again.",
     "",
     `Renew publishing access: ${siteUrl("/membership")}`,
   ].join("\n");
@@ -259,6 +260,12 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
   if (startDay !== null) {
     due.push(...await chargingMessages(now, startDay, MAX_SENDS_PER_RUN));
     due.push(...await membershipMessages(now, startDay, MAX_SENDS_PER_RUN));
+  }
+  const confirmations = await dueConfirmationNotices(now, MAX_SENDS_PER_RUN);
+  for (const row of confirmations) {
+    if (!row.telegramId || !row.confirmedAt) continue;
+    due.push({ userId: row.userId, telegramId: row.telegramId, key: confirmationNoticeKey(row.kind, row.id, row.confirmedAt),
+      text: `Is your ${row.kind === "offer" ? "home still available" : "search still current"}? Confirm it in My Posts within three days to keep it visible. It’s free to confirm: ${siteUrl("/my-listings")}` });
   }
   for (const message of due.slice(0, MAX_SENDS_PER_RUN)) {
     const result = await sendOnce(message);

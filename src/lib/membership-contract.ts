@@ -1,4 +1,6 @@
-export const MEMBERSHIP_TERMS_VERSION = "2026-12-renewal-test-v1";
+import { todayInBerlin } from "./dates";
+
+export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.4-draft";
 export type MembershipLocale = "en" | "de";
 
 export function renewalTestEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -28,13 +30,29 @@ export function renewalGraceEnd(periodStart: Date): Date {
 }
 
 export function plannedTermination(now: Date, firstTermEnd: Date): Date {
-  if (now < firstTermEnd) return firstTermEnd;
-  const end = new Date(now);
-  const day = end.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + 1);
-  const last = new Date(end);
-  last.setUTCMonth(last.getUTCMonth() + 1, 0);
-  end.setUTCDate(Math.min(day, last.getUTCDate()));
-  return end;
+  if (todayInBerlin(now) < todayInBerlin(firstTermEnd)) return firstTermEnd;
+  const local = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(local.formatToParts(now).map(({ type, value }) => [type, Number(value)]));
+  const monthEnd = new Date(Date.UTC(parts.year, parts.month + 1, 0)).getUTCDate();
+  const wallTime = Date.UTC(parts.year, parts.month, Math.min(parts.day, monthEnd), parts.hour, parts.minute, parts.second);
+  const offset = new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", timeZoneName: "longOffset" })
+    .formatToParts(new Date(wallTime)).find(({ type }) => type === "timeZoneName")?.value;
+  const hours = Number(offset?.match(/GMT[+](\d{2}):00/)?.[1] ?? 1);
+  return new Date(wallTime - hours * 3_600_000);
+}
+
+export function unusedContribution(cents: number, start: Date, end: Date, termination: Date): number {
+  const startsOn = todayInBerlin(start);
+  const endsOn = todayInBerlin(end);
+  const days = endsOn - startsOn;
+  if (days <= 0 || !Number.isSafeInteger(cents) || cents < 0 || termination >= end) return 0;
+  const remaining = Math.min(days, Math.max(0, endsOn - todayInBerlin(termination)));
+  return Math.round(cents * remaining / days);
+}
+
+export function unpaidEndsAt(periodStart: Date): Date {
+  return new Date(periodStart.getTime() + 30 * 86_400_000);
 }

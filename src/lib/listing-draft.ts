@@ -38,13 +38,13 @@ const SYSTEM = `You fill in a listing form for SimbaCasa, a community board for 
 
 Rules:
 - Only use what the post says. If something isn't in the post, use null (or false for the yes/no fields, or an empty list for periods). Never guess a price, a date or an address.
-- title: a short, plain title in English, under 80 characters, like "Bright room in Neukölln, near Hermannplatz".
+- title: a short, plain title under 80 characters in the same language as the post. For German input use German (for example, "Helles Zimmer in Neukölln"); for English input use English. For mixed input use the main language of the description. Do not translate the post or its title.
 - description: the host's own text about the place and the people, in the language it was written in, lightly cleaned up. Leave out prices, dates, contact details (usernames, phone numbers, emails, links) and hashtags: the form has its own fields for those and people contact the host through the site.
 - address: the street, cross street, square or station the post names, plus the district and the city, e.g. "Weserstraße, Neukölln, Berlin" or "Carrer de Verdi, Gràcia, Barcelona". Add the city if the post makes it clear. Null if it only names a district or a city, or nothing.
 - Prices are whole numbers as the post gives them, in the local currency (£ in the UK, $ in the US, € in the euro area); the form uses the currency of the address. Don't convert between currencies. "Warm" rent is the price; ignore "kalt" rent if a warm one is given. Put a monthly price in priceMonthEuros, a weekly one in priceWeekEuros, a nightly one in priceNightEuros.
 - roomType: "shared" for a room in a shared flat (WG), "whole_flat" for the whole flat or studio. flatmateCount: how many other people live there, only for a shared flat.
 - flintaOnly: true only if the post says FLINTA, women only, or similar. anmeldung: true only if it says registration (Anmeldung) is possible; this only exists in Germany. petsAllowed: true only if it says pets are welcome.
-- periods: when the place is free, as dates in YYYY-MM-DD; end is the move-out day. Resolve dates without a year to the next time that date comes after today. "From 1 December" with no end: leave periods empty unless a length is given.
+- periods: when the place is free, as dates in YYYY-MM-DD; end is the move-out day. Understand English and German wording for availability, prices and dates. Resolve dates without a year to the next time that date comes after today. "From 1 December" with no end: leave periods empty unless a length is given.
 - minNights/maxNights: only if the post states a minimum or maximum stay; convert weeks and months to nights (a month is 30 nights).`;
 
 /** Read a pasted post. Returns null if Claude couldn't make sense of it. */

@@ -80,7 +80,7 @@ function SiteFooter() {
     ["/privacy", "Privacy"], ["/terms", "Terms"],
   ];
   if (renewalTestEnabled()) {
-    links.push(["/membership/cancel?lang=de", "Verträge hier kündigen"], ["/membership/withdraw?lang=de", "Vertrag widerrufen"]);
+    links.push(["/membership/cancel", "Cancel your contract"], ["/membership/withdraw", "Withdraw from your contract"]);
   }
   return (
     <footer className="mt-20 border-t border-[#E8E1D6]">

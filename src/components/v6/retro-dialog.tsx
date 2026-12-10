@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { WindowTitleBar } from "./window-title-bar";
 
 export function RetroDialog({
-  title, onClose, children, footer, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false,
+  title, onClose, children, footer, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
+  wide?: boolean;
+  lockScroll?: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -21,8 +23,25 @@ export function RetroDialog({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    const viewport = window.visualViewport;
+    function fitVisibleHeight() {
+      if (viewport) dialog?.style.setProperty("--dialog-viewport-height", `${viewport.height}px`);
+    }
+    if (lockScroll) {
+      root.style.overflow = "hidden";
+      fitVisibleHeight();
+      viewport?.addEventListener("resize", fitVisibleHeight);
+    }
+    return () => {
+      dialog?.close();
+      if (lockScroll) {
+        viewport?.removeEventListener("resize", fitVisibleHeight);
+        root.style.overflow = previousOverflow;
+      }
+    };
+  }, [lockScroll]);
 
   return (
     <dialog
@@ -35,9 +54,9 @@ export function RetroDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
-      className={`fixed inset-0 m-auto w-[calc(100%-1.5rem)] max-w-lg ${sheet ? "max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
+      className={`fixed inset-0 m-auto w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
     >
-      <div className={`flex max-h-[85dvh] ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
+      <div className={`flex max-h-[min(85dvh,var(--dialog-viewport-height,100dvh))] ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
         <WindowTitleBar
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={
@@ -47,7 +66,7 @@ export function RetroDialog({
             </button>
           }
         />
-        <div className={`min-h-0 overflow-y-auto overscroll-contain ${bodyClassName}`}>{children}</div>
+        <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${bodyClassName}`}>{children}</div>
         {footer && <div className="shrink-0 border-t border-line-strong bg-paper px-4 py-3 sm:px-5">{footer}</div>}
       </div>
     </dialog>

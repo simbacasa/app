@@ -4,7 +4,7 @@ import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
 import { useRouter, useSearchParams } from "next/navigation";
 import { exploreHref } from "@/lib/explore-href";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useId } from "react";
 import { toDayNumber } from "@/lib/dates";
 import { hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
@@ -20,7 +20,7 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
 export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery }: {
   compact?: boolean; canFilterSwaps?: boolean; onSearch?: () => void;
   /** Defaults to the page: People on Explore → People looking, homes elsewhere. "share" is Share a home's quick start. */
-  mode?: "homes" | "people" | "share";
+  mode?: "homes" | "people" | "share" | "publish-search";
   /** Instead of opening the results, hand the checked query over (the pop-ups). */
   onQuery?: (q: URLSearchParams) => void;
 }) {
@@ -29,7 +29,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   // Find someone to host reads the same fields from a host's side.
   const kind = mode ?? (params.get("tab") === "people" ? "people" : "homes");
   // Share a home asks the same things from a host's side.
-  const people = kind !== "homes";
+  const people = kind === "share" || kind === "people";
+  const publishing = kind === "share" || kind === "publish-search";
+  const needsDates = kind === "homes";
+  const filters = !people && !publishing;
+  const id = useId();
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [place, setPlace] = useState<PlaceSuggestion | null>(() => placeFromParams(new URLSearchParams(params.toString())));
@@ -68,7 +72,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     // People can be browsed without dates; homes need them.
-    if (invalid || (!people && (!checkIn || !checkOut)) || (people && !checkIn !== !checkOut)) return;
+    if (invalid || (needsDates && !checkIn) || !checkIn !== !checkOut) return;
 
     const q = new URLSearchParams();
     if (place) placeToParams(place, q);
@@ -81,7 +85,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
     if (flintaOnly) q.set("flintaOnly", "1");
     if (anmeldung && hasAnmeldung(place?.country)) q.set("anmeldung", "1");
     if (pets) q.set("pets", "1");
-    if (people) {
+    if (!filters) {
       // Filters below describe a home, not a person: they stay on Places.
       for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
     } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
@@ -98,22 +102,22 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         ? "grid gap-3 grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem_auto] lg:items-end"
         : "grid gap-3 grid-cols-2 sm:grid-cols-[1fr_1fr_6rem]"}>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-3"}>
-          <label className="label" htmlFor="place">Where</label>
-          <PlaceInput id="place" place={place} onChange={setPlace} placeholder={kind === "share" ? "Your city or area" : "Any city, or leave empty"} />
+          <label className="label" htmlFor={`place-${id}`}>Where</label>
+          <PlaceInput id={`place-${id}`} place={place} onChange={setPlace} placeholder={publishing ? "Your city or area" : "Any city, or leave empty"} />
         </div>
         <div>
-          <label className="label" htmlFor="checkIn">{people ? "Free from" : "Check in"}</label>
-          <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" className="field" required={!people || Boolean(checkOut)} min={today}
+          <label className="label" htmlFor={`checkIn-${id}`}>{people ? "Free from" : publishing ? "Move in" : "Check in"}</label>
+          <input suppressHydrationWarning id={`checkIn-${id}`} type="date" max="9999-12-31" className="field" required={needsDates || Boolean(checkOut)} min={today}
                  value={checkIn} onInput={(e) => setCheckIn(e.currentTarget.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="checkOut">{people ? "Free until" : "Check out"}</label>
-          <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" className="field" required={!people || Boolean(checkIn)} min={checkIn || today}
+          <label className="label" htmlFor={`checkOut-${id}`}>{people ? "Free until" : publishing ? "Move out" : "Check out"}</label>
+          <input suppressHydrationWarning id={`checkOut-${id}`} type="date" max="9999-12-31" className="field" required={needsDates || Boolean(checkIn)} min={checkIn || today}
                  value={checkOut} onInput={(e) => setCheckOut(e.currentTarget.value)} />
         </div>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-1"}>
-          <label className="label" htmlFor="guests">{people ? "Room for" : "People"}</label>
-          <input suppressHydrationWarning id="guests" type="number" min={1} max={20} className="field"
+          <label className="label" htmlFor={`guests-${id}`}>{people ? "Room for" : "People"}</label>
+          <input suppressHydrationWarning id={`guests-${id}`} type="number" min={1} max={20} className="field"
                  value={guests} onChange={(e) => setGuests(e.target.value)} />
         </div>
         {compact && (
@@ -140,13 +144,13 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       {/* Budget and type of place: two of the first things people decide. */}
       <div className="mt-3 grid gap-3 grid-cols-2">
         <div className="col-span-2 sm:col-span-1">
-          <label className="label" htmlFor="maxPrice">
+          <label className="label" htmlFor={`maxPrice-${id}`}>
             {people ? "Your price" : "Budget"}{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
           </label>
           <div className="flex gap-2">
-            <input suppressHydrationWarning id="maxPrice" type="number" min={0} inputMode="numeric"
+            <input suppressHydrationWarning id={`maxPrice-${id}`} type="number" min={0} inputMode="numeric"
                    className="field min-w-0 flex-1"
-                   placeholder="Any" aria-describedby={place ? undefined : "budget-hint"}
+                   placeholder="Any" aria-describedby={place ? undefined : `budget-hint-${id}`}
                    value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
             <select suppressHydrationWarning aria-label={people ? "Price per" : "Budget per"} className="field !w-auto shrink-0"
                     value={unit}
@@ -156,11 +160,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
               <option value="month">per month</option>
             </select>
           </div>
-          {!place && <p id="budget-hint" className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>{people ? "Choose a city to set a price." : "Choose a city to set a budget."}</p>}
+          {!place && <p id={`budget-hint-${id}`} className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>{people ? "Choose a city to set a price." : "Choose a city to set a budget."}</p>}
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <label className="label" htmlFor="roomType">{people ? "You offer" : "Type of place"}</label>
-          <select suppressHydrationWarning id="roomType" className="field" value={roomType}
+          <label className="label" htmlFor={`roomType-${id}`}>{people ? "You offer" : "Type of place"}</label>
+          <select suppressHydrationWarning id={`roomType-${id}`} className="field" value={roomType}
                   onChange={(e) => setRoomType(e.target.value)}>
             <option value="">Any</option>
             <option value="whole_flat">Whole flat</option>
@@ -169,9 +173,9 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         </div>
       </div>
 
-      {!people && <div className="mt-2 flex justify-end">
+      {filters && <div className="mt-2 flex justify-end">
         <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
-                aria-controls="more-filters"
+                aria-controls={`more-filters-${id}`}
                 className="btn btn-secondary gap-2 !px-3 !text-sm">
           <span aria-hidden className="grid size-4 shrink-0 place-items-center border border-current text-petrol">
             <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" shapeRendering="crispEdges">
@@ -188,8 +192,8 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         </button>
       </div>}
 
-      {!people && showFilters && (
-        <div id="more-filters" className="mt-2 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
+      {filters && showFilters && (
+        <div id={`more-filters-${id}`} className="mt-2 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:grid-cols-4">
             {hasAnmeldung(place?.country) && (
               <SearchFilter checked={anmeldung} onChange={setAnmeldung} label="Anmeldung possible" />
@@ -203,7 +207,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
       <button type="submit" disabled={invalid}
               className={`btn btn-primary mt-4 !flex w-full !min-h-12 ${compact ? "lg:!hidden" : ""}`}>
-        {kind === "share" ? "Continue" : people ? "Show who fits" : "Search homes"}
+        {publishing ? "Continue" : people ? "Show who fits" : "Search homes"}
       </button>
     </form>
   );

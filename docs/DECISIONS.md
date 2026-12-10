@@ -5,6 +5,29 @@ rule, a limit, an expiry, a safeguard or a new level of access. If a change
 would contradict an entry here, ask Ezequiel or Boris first instead of
 building it.
 
+## Platform language for V1.0
+
+Launch with an English-only interface. This covers the homepage, Explore,
+navigation, buttons, filters, onboarding, verification, profiles, publishing,
+matching, membership and account management. General notifications and
+transactional communications are in English, with exceptions for legally
+required communications.
+
+Members can publish offers and searches in their preferred language. Keep
+member-written content in its original language.
+
+Preserve the existing English and German legal and regulatory content and
+approved wording. This includes terms (AGB), privacy, imprint (Impressum),
+withdrawal, legally relevant membership, payment, renewal and cancellation
+disclosures, and other mandatory consumer information.
+
+A bilingual English/German interface remains on the post-launch roadmap.
+Implement it as a dedicated project with a consistent language switch.
+Until then, use English for new general UI unless the task explicitly says
+otherwise. Preserve existing localisation infrastructure and bilingual legal
+content. Do not add partial German UI translations or build a localisation
+system as part of unrelated work.
+
 ## Fewer rules (Ezequiel, 8 Dec 2026)
 
 **We are not maximising security. We want the fewest rules that let us

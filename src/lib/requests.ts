@@ -5,7 +5,7 @@
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, and, desc, gt } from "drizzle-orm";
+import { eq, and, desc, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, users } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
@@ -63,8 +63,8 @@ export function budgetPerNightCents(cents: number | null, period: PricePeriod | 
   return budgetPerNight(cents, period, stay);
 }
 
-export async function getRequest(id: number): Promise<HousingRequest | null> {
-  const rows = await getDb().select().from(housingRequests)
+export async function getRequest(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
+  const rows = await db.select().from(housingRequests)
     .where(eq(housingRequests.id, id)).limit(1);
   return rows[0] ?? null;
 }
@@ -75,14 +75,18 @@ export function isActiveRequest(r: Pick<HousingRequest, "status" | "checkOut">):
 }
 
 /** Open searches shared by active members, newest first. */
-export async function listMemberSearches() {
-  return getDb().select({
+export async function listMemberSearches(recent?: { location: string; limit: number }) {
+  const location = recent?.location ?? "";
+  const filter = location.startsWith("city:") ? eq(housingRequests.city, location.slice(5))
+    : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
+  const query = getDb().select({
     request: housingRequests,
     member: { name: users.name, image: users.image },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
     .where(and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
-      eq(users.memberStatus, "member"), eq(users.isBanned, false)))
-    .orderBy(desc(housingRequests.updatedAt), desc(housingRequests.id));
+      eq(users.memberStatus, "member"), eq(users.isBanned, false), filter))
+    .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));
+  return recent ? query.limit(recent.limit) : query;
 }
 
 export async function getActiveMemberSearch(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {

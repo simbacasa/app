@@ -9,3 +9,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 <!-- END:nextjs-agent-rules -->
 
 Before adding a rule, limit, expiry, safeguard or access level, read docs/DECISIONS.md: we keep as few rules as we can.
+
+## Launch language
+
+Write general SimbaCasa UI and standard notifications in English unless a
+task explicitly says otherwise. Do not require German translations for new
+components or add partial translations, interface language controls or
+localisation infrastructure during unrelated work. Preserve existing
+localisation infrastructure and all existing English/German legal content
+and approved wording. Keep member-written posts in their original language.
+See [V1.0 platform language](docs/DECISIONS.md#platform-language-for-v10).

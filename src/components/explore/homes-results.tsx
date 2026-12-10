@@ -1,3 +1,4 @@
+import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -6,8 +7,7 @@ import { currentUser, isMember } from "@/lib/session";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
 import { ownSearchQuery } from "@/lib/own-search";
 import { fitPercent } from "@/lib/fit-meter";
-import { searchPostHref } from "@/lib/post-prefill";
-import { prefillGateHref } from "@/lib/member-gate";
+import { postPrefillQuery } from "@/lib/post-prefill";
 import { approximatePin } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { toDayNumber } from "@/lib/dates";
@@ -45,6 +45,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
     // The one just posted (or picked), else the first; a just-posted note comes along.
     const pick = ownSearches.find((r) => String(r.id) === raw.mine) ?? ownSearches[0];
     const q = ownSearchQuery(pick);
+    if (raw.lang === "de") q.set("lang", "de");
     if (typeof raw.posted === "string") q.set("posted", raw.posted);
     redirect(`/explore?${q}`);
   }
@@ -90,7 +91,6 @@ export async function HomesResults({ raw }: { raw: Raw }) {
     swapOnly,
   });
 
-  const postHref = viewer ? searchPostHref(raw) : prefillGateHref("search", raw);
 
   // Without an approved account: the area and a rough pin, not the address.
   const { checkIn, checkOut } = results;
@@ -149,7 +149,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                {mine ? (
                  <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>
                ) : (
-                 <Link href={postHref} className="btn btn-secondary">Post this search</Link>
+                 <PublishingQuickStart kind="search" prefill={postPrefillQuery(raw)} className="btn btn-secondary">Post this search</PublishingQuickStart>
                )}
              </div>
            }>

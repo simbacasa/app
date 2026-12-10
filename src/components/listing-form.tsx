@@ -1,5 +1,7 @@
 "use client";
 
+import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
+
 import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
@@ -20,10 +22,12 @@ import { formatRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
-export function ListingForm({ existing, aiEnabled = false, prefill }: {
+export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAdvance }: {
   existing?: FullListing; aiEnabled?: boolean;
   /** Share a home's quick start, for a new post. */
   prefill?: PostPrefill;
+  wizard?: PublishingSteps;
+  onAdvance?: () => void;
 }) {
   const start = existing ? undefined : prefill;
   const startPrice = (period: "night" | "week" | "month") =>
@@ -99,12 +103,13 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
   // New posts: details (stage 2), then a preview (stage 3) before publishing.
   // The fields stay mounted while previewing, so Back keeps everything.
   const flow = !existing;
-  const [preview, setPreview] = useState(false);
+  const [pagePreview, setPreview] = useState(false);
+  const preview = wizard ? wizard.step === 2 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
 
   useEffect(() => {
     const draft = readPublishingDraft();
-    if (!draft || draft.path !== location.pathname + location.search) return;
+    if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     const { values } = draft;
     if ("title" in values) setTitle(values.title as typeof title);
     if ("description" in values) setDescription(values.description as typeof description);
@@ -131,11 +136,17 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
     if ("availableDays" in values) setAvailableDays(values.availableDays as typeof availableDays);
   }, []);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setNeedsPublishingAccess(false);
+    if (wizard && !preview && !publishingStep(e)) return;
 
+    if (wizard?.step === 0) {
+      if (!coords) { setError("Pick an address from the suggestions so the map pin is right."); return; }
+      onAdvance?.();
+      return;
+    }
     if (availableDays.length === 0) {
       setError("Mark at least one period of availability on the calendar.");
       return;
@@ -158,61 +169,72 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
       return;
     }
 
-    if (flow && !preview) { showStep(true); return; }
+    if (flow && !preview) { if (wizard) onAdvance?.(); else showStep(true); return; }
 
     setSaving(true);
-    const response = await fetch(existing ? `/api/listings/${existing.id}` : "/api/listings", {
-      method: existing ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        description: description || undefined,
-        summary: summary || undefined,
-        swapDestination: offerSwap ? swapDestination.trim() : null,
-        address,
-        lat: coords?.lat ?? null,
-        lng: coords?.lng ?? null,
-        priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
-        priceWeekCents: priceWeek ? Math.round(Number(priceWeek) * 100) : null,
-        priceMonthCents: priceMonth ? Math.round(Number(priceMonth) * 100) : null,
-        roomType,
-        flatmateCount: roomType === "shared" ? Number(flatmateCount) : null,
-        maxGuests: Number(maxGuests),
-        flintaOnly,
-        anmeldung: anmeldung && hasAnmeldung(country),
-        petsAllowed,
-        depositCents: Math.round(Number(deposit) * 100),
-        minNights: minNights ? Number(minNights) : null,
-        maxNights: maxNights ? Number(maxNights) : null,
-        blocks: existing
-          ? existing.blocks.map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) }))
-          : daysToBlocks(availableDays),
-        flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
-        photoKeys,
-        fairRentPledge: pledged,
-      }),
-    });
+    wizard?.setBusy(true);
+    try {
+      const response = await fetch(existing ? `/api/listings/${existing.id}` : "/api/listings", {
+        method: existing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description: description || undefined,
+          summary: summary || undefined,
+          swapDestination: offerSwap ? swapDestination.trim() : null,
+          address,
+          lat: coords?.lat ?? null,
+          lng: coords?.lng ?? null,
+          priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
+          priceWeekCents: priceWeek ? Math.round(Number(priceWeek) * 100) : null,
+          priceMonthCents: priceMonth ? Math.round(Number(priceMonth) * 100) : null,
+          roomType,
+          flatmateCount: roomType === "shared" ? Number(flatmateCount) : null,
+          maxGuests: Number(maxGuests),
+          flintaOnly,
+          anmeldung: anmeldung && hasAnmeldung(country),
+          petsAllowed,
+          depositCents: Math.round(Number(deposit) * 100),
+          minNights: minNights ? Number(minNights) : null,
+          maxNights: maxNights ? Number(maxNights) : null,
+          blocks: daysToBlocks(availableDays),
+          flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
+          photoKeys,
+          fairRentPledge: pledged,
+        }),
+      });
 
-    const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
-    if (!response.ok) {
-      setNeedsPublishingAccess(body.needsPublishingMembership === true);
-      if (body.needsPublishingMembership) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, deposit, minNights, maxNights, photoKeys, pledged, availableDays });
-      setError(body.error ?? "Couldn't save that.");
+      const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
+      if (!response.ok) {
+        setNeedsPublishingAccess(body.needsPublishingMembership === true);
+        if (body.needsPublishingMembership) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, wizard?.draftPath);
+        setError(body.error ?? "Couldn't save that.");
+        setSaving(false);
+        return;
+      }
+      if (readPublishingDraft()?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
+      if (wizard) {
+        if (typeof body.id !== "number") throw new Error("Missing published post ID");
+        wizard.onPublished(body.id);
+        return;
+      }
+      router.push(existing ? `/listing/${body.id}` : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
+    } catch {
+      setError("Couldn’t save your post. Please try again.");
+    } finally {
       setSaving(false);
-      return;
+      wizard?.setBusy(false);
     }
-    if (readPublishingDraft()?.path === location.pathname + location.search) clearPublishingDraft();
-    router.push(existing ? `/listing/${body.id}` : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
   }
 
   const rates = ([["night", priceNight], ["week", priceWeek], ["month", priceMonth]] as const)
     .filter(([, v]) => v).map(([p, v]) => `${symbol}${v} / ${p}`).join(" · ");
 
   return (
-    <form onSubmit={submit} suppressHydrationWarning>
+    <form id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
-          <StepBar step={3} back={() => showStep(false)} />
+          {!wizard && <StepBar step={3} back={() => showStep(false)} />}
           <h1 className="v6-h1">Ready to share?</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">Visitors see the area, dates, rates, short description and first photo. Approved members can also see your name, full description and photo gallery. Your street address stays off the post.</p>
           {photoKeys.length > 0 && (
@@ -248,7 +270,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
           {description && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{description}</p>}
           <PreviewNote />
         </>
-      ) : (
+      ) : !wizard && (
         <>
           <StepBar step={2} back="/post" />
           <h1 className="v6-h1">Tell us about your home.</h1>
@@ -256,7 +278,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
         </>
       ))}
 
-      <div hidden={preview} className={`space-y-8 ${flow ? "mt-8" : ""}`}>
+      <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
+      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
       {aiEnabled && !existing && <CreateWithAi onDraft={applyDraft} />}
       <Section title="The place">
         <div>
@@ -299,6 +322,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
         </div>
       </Section>
 
+      </div>
+      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 1)} className="space-y-8">
       <Section title="What kind of place">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -371,13 +396,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
         </div>
       </Section>
 
-      <Section title="When it's free" hint={existing ? "These are the dates still available." : "Choose one date range within a year of posting."}>
-        {existing ? (
-          <div className="text-sm text-ink-muted">
-            <p>{existing.blocks.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(", ")}</p>
-            <Link href="/new" className="v6-link mt-2 inline-block">Create a new post for other dates</Link>
-          </div>
-        ) : <AvailabilityEditor days={availableDays} onChange={setAvailableDays} />}
+      <Section title="When it's free" hint={existing ? "Changing dates needs publishing access after launch." : "Choose one date range within a year of posting."}>
+        <AvailabilityEditor days={availableDays} onChange={setAvailableDays} />
 
         <div className="grid gap-4 sm:grid-cols-2 pt-4 border-t border-line">
           <div>
@@ -428,15 +448,23 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
 
       </div>
 
+      </div>
+
       {error && (
         <RetroError className="mt-6" title={needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
           {needsPublishingAccess && (
             <>
-              <p className="mt-2">Keep this form open to keep your entries.</p>
-              <a href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">
-                View membership (opens in a new tab)
-              </a>
+              {wizard ? (
+                <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">View membership and return to your draft</Link>
+              ) : (
+                <>
+                  <p className="mt-2">Keep this form open to keep your entries.</p>
+                  <a href="/membership" target="_blank" rel="noopener" className="v6-link mt-2 inline-flex min-h-11 items-center">
+                    View membership (opens in a new tab)
+                  </a>
+                </>
+              )}
             </>
           )}
         </RetroError>
@@ -444,7 +472,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill }: {
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
-      <div className="btn-row mt-8">
+      <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
         ) : (
@@ -465,7 +493,7 @@ function RateField({ label, symbol, value, onChange }:
     <div className="flex items-center gap-3">
       <span className="w-24 shrink-0 text-sm text-ink-soft">{label}</span>
       <div className="relative flex-1 sm:max-w-40">
-        <input suppressHydrationWarning type="number" min={0} step="1" className="field pr-12" value={value}
+        <input suppressHydrationWarning aria-label={label} type="number" min={0} step="1" className="field pr-12" value={value}
                placeholder="Optional" onChange={(e) => onChange(e.target.value)} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
       </div>

@@ -1,6 +1,7 @@
+import { liveOfferFilter } from "./post-discovery";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { availabilityBlocks, listingPhotos, listings } from "@/db/schema";
+import { availabilityBlocks, listingPhotos, listings, users } from "@/db/schema";
 import { areaOf } from "./visibility";
 import type { ShowcaseHome } from "./showcase";
 import type { Block } from "./matching";
@@ -15,8 +16,9 @@ export interface ExploreHome extends ShowcaseHome {
 /** Every published home with a cover photo, newest first. */
 export async function exploreHomes(): Promise<ExploreHome[]> {
   const db = getDb();
-  const rows = await db.select().from(listings).where(eq(listings.status, "published"))
+  const eligible = await db.select({ listing: listings }).from(listings).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
     .orderBy(desc(listings.createdAt), desc(listings.id));
+  const rows = eligible.map(({ listing }) => listing);
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const [photos, blocks] = await Promise.all([

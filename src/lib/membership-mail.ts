@@ -1,7 +1,7 @@
-import { and, eq, gt, isNull, like, lte } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, like, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingMail, publishingMemberships } from "@/db/schema";
-import { billingDate, contribution, MEMBERSHIP_TERMS_VERSION, membershipTestInbox, renewalGraceEnd, renewalTestEnabled } from "./membership-contract";
+import { billingDate, contribution, MEMBERSHIP_TERMS_VERSION, membershipTestInbox, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt } from "./membership-contract";
 import { todayInBerlin } from "./dates";
 import { siteUrl } from "./bot";
 
@@ -31,6 +31,16 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
   if (!renewalTestEnabled() || !process.env.RESEND_API_KEY || !process.env.MEMBERSHIP_EMAIL_FROM) return 0;
   const db = getDb();
   if (!onlyUserId) {
+    const failed = await db.select().from(membershipBilling).where(and(
+      isNotNull(membershipBilling.failedInvoiceId),
+      lte(membershipBilling.failedPeriodAt, new Date(now.getTime() - 7 * 86_400_000)),
+      gt(membershipBilling.graceUntil, now)));
+    for (const row of failed) {
+      if (!row.failedPeriodAt || !row.failedInvoiceId) continue;
+      await db.insert(membershipBillingMail).values({
+        key: `failed-7:${row.failedInvoiceId}`, userId: row.userId, kind: "failed-7", periodAt: row.failedPeriodAt,
+      }).onConflictDoNothing();
+    }
     const renewals = await db.select().from(membershipBilling)
       .where(and(eq(membershipBilling.status, "active"), isNull(membershipBilling.cancelAt),
         gt(membershipBilling.renewalAt, now), lte(membershipBilling.renewalAt, new Date(now.getTime() + 31 * 86_400_000))));
@@ -54,41 +64,40 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     const isReminder = kind === "30" || kind === "7";
     if ((isReminder && (member.cancelAt || member.status !== "active" || member.renewalAt?.getTime() !== periodAt.getTime()
       || periodAt <= now || (kind === "30" && todayInBerlin(periodAt) - todayInBerlin(now) <= 7)))
-      || (kind === "failed" && member.status !== "past_due")) {
+      || ((kind === "failed" || kind === "failed-7") && (!member.failedInvoiceId || member.failedPeriodAt?.getTime() !== periodAt.getTime()))
+      || (kind === "failed-7" && (!member.graceUntil || member.graceUntil <= now))) {
       await db.delete(membershipBillingMail).where(eq(membershipBillingMail.key, key));
       continue;
     }
-    const locale = member.locale;
-    const de = locale === "de";
-    const date = billingDate(periodAt, locale);
-    const amount = contribution(member.contributionCents, locale);
-    const manage = siteUrl(`/profile/membership?lang=${locale}`);
-    const cancel = siteUrl(`/membership/cancel?lang=${locale}`);
+    const date = billingDate(periodAt, "en");
+    const amount = contribution(member.contributionCents, "en");
+    const manage = siteUrl("/profile/membership");
+    const cancel = siteUrl("/membership/cancel");
+    const germanTerms = siteUrl("/terms?lang=de#annual-membership");
     let subject: string;
     let body: string;
     if (isReminder) {
-      subject = kind === "30" ? (de ? "Ein weiteres Jahr, in dem wir Wohnraum teilen" : "Another year of sharing homes together")
-        : (de ? "Deine SimbaCasa-Mitgliedschaft verlängert sich bald" : "Your SimbaCasa membership renews soon");
-      body = de ? `Deine Mitgliedschaft verlängert sich am ${date} für ${amount}. Du kannst deinen Beitrag ändern oder die Mitgliedschaft kündigen. Wenn alles passt, brauchst du nichts zu tun.`
-        : `Your membership renews on ${date} at ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
+      subject = kind === "30" ? "Another year of sharing homes together" : "Your SimbaCasa membership renews soon";
+      body = `Your membership renews on ${date} at a total of ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
     } else if (kind === "paid") {
-      subject = de ? "Danke für deinen Beitrag zu SimbaCasa" : "Thank you for supporting SimbaCasa";
+      subject = "Thank you for supporting SimbaCasa";
       const invoiceId = key.slice("paid:".length);
       const [payment] = await db.select({ cents: publishingMemberships.amountCents }).from(publishingMemberships)
         .where(and(eq(publishingMemberships.userId, member.userId), like(publishingMemberships.externalRef, `renewal:%:${invoiceId}`)));
-      const paid = contribution(payment?.cents ?? member.contributionCents, locale);
-      const terms = siteUrl(`/terms?lang=${locale}#annual-membership`);
-      body = de ? `Dein Jahresbeitrag von ${paid} ab dem ${date} wurde bezahlt. Dein Beitrag wird jährlich eingezogen. Die ersten zwölf Monate sind fest vereinbart. Danach läuft der Vertrag bis zur Kündigung weiter. Bedingungen (${MEMBERSHIP_TERMS_VERSION}): ${terms}`
-        : `Your annual contribution of ${paid} from ${date} has been paid. Your contribution is billed annually. The initial term lasts twelve months and then continues until cancelled. Terms (${MEMBERSHIP_TERMS_VERSION}): ${terms}`;
-    } else if (kind === "failed") {
-      subject = de ? "Bitte prüfe deine Zahlungsmethode" : "Please check your payment method";
-      const grace = billingDate(renewalGraceEnd(periodAt), locale);
-      body = de ? `Deine Verlängerung konnte nicht bezahlt werden. Aktualisiere deine Zahlungsmethode in deinem Profil. Bis zum ${grace} kannst du weiter veröffentlichen.`
-        : `Your renewal payment didn’t go through. Update your payment method from your profile. Publishing access continues until ${grace}.`;
+      const paid = contribution(payment?.cents ?? member.contributionCents, "en");
+      const terms = siteUrl("/terms#annual-membership");
+      body = `Your annual contribution of ${paid} from ${date} has been paid. Your contribution is billed annually. The initial term lasts twelve months and then continues until cancelled. Terms (${MEMBERSHIP_TERMS_VERSION}): ${terms}\n\nDein Jahresbeitrag von ${contribution(payment?.cents ?? member.contributionCents, "de")} ab dem ${billingDate(periodAt, "de")} wurde bezahlt. Dein Beitrag wird jährlich eingezogen. Die ersten zwölf Monate sind fest vereinbart. Danach läuft der Vertrag bis zur Kündigung weiter. AGB (${MEMBERSHIP_TERMS_VERSION}): ${germanTerms}`;
+    } else if (kind === "failed" || kind === "failed-7") {
+      subject = "Please check your payment method";
+      const grace = billingDate(renewalGraceEnd(periodAt), "en");
+      const end = billingDate(unpaidEndsAt(periodAt), "en");
+      body = `Your renewal payment didn’t go through. Update your payment method from your profile. Publishing access continues until ${grace}. Without payment, the membership ends on ${end}. Your eligible live posts stay visible.`;
+    } else if (kind === "ended-unpaid") {
+      subject = "Your annual membership has ended";
+      body = "The unpaid annual contribution has been waived. Your community account and eligible live posts remain active.";
     } else {
-      subject = de ? "Bestätigung deiner Kündigung" : "Membership cancellation confirmation";
-      body = de ? `Deine Mitgliedschaft endet am ${date}. Dein Konto bleibt bestehen.`
-        : `Your membership ends on ${date}. Your community account stays active.`;
+      subject = "Membership cancellation confirmation";
+      body = `Your membership ends on ${date}. Your community account stays active.\n\nDeine Mitgliedschaft endet am ${billingDate(periodAt, "de")}. Dein Konto bleibt bestehen.`;
     }
     if (await sendBillingEmail(key, member.email, subject, `${body}\n\n${manage}\n${cancel}`)) {
       await db.update(membershipBillingMail).set({ sentAt: now }).where(eq(membershipBillingMail.key, key));

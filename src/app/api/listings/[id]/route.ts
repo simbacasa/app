@@ -1,3 +1,5 @@
+import { listingDateLimit, LISTING_DATE_LIMIT_MESSAGE } from "@/lib/listing-rules";
+import { offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
@@ -67,9 +69,12 @@ export async function PUT(
       );
     }
 
-    const blocks = parsed.data.blocks
-      .map(({ start, end }) => ({ startDay: toDayNumber(start), endDay: toDayNumber(end) }))
-      .sort((a, b) => a.startDay - b.startDay);
+    if (parsed.data.blocks.some((block) => block.end > listingDateLimit(new Date(existing.createdAt)))) {
+      return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
+    }
+    if (!parsed.data.blocks.some((block) => toDayNumber(block.end) > todayInBerlin())) {
+      return Response.json({ error: "Add availability that has not passed." }, { status: 400 });
+    }
     // Saving an archived or taken place puts it back up, so then it counts
     // against the limit like a new one. Editing one that's up doesn't.
     // (Early answer; the binding check is in the transaction below.)
@@ -86,16 +91,24 @@ export async function PUT(
       geo = result.result;
     }
 
-    const saved = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
-      async (tx) => {
-        const current = await tx.select().from(availabilityBlocks)
-          .where(eq(availabilityBlocks.listingId, id)).orderBy(availabilityBlocks.startDay);
-        if (blocks.length !== current.length || blocks.some(({ startDay, endDay }, index) =>
-          startDay !== current[index].startDay || endDay !== current[index].endDay)) return false;
-        return saveListing(parsed.data, geo, user.id, id, tx);
-      });
+    const saved = await publishWithinLimit("offer", user.id, {
+      postId: id,
+      isAlreadyActive: (tx) => isPublished(tx, id),
+      isFreeCorrection: async (tx) => {
+        const current = await getListing(id, tx);
+        return Boolean(current && offerCorrection(current, parsed.data));
+      },
+    }, async (tx, freeCorrection) => {
+      const current = await getListing(id, tx);
+      if (!current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
+      const baseline = freeCorrection ? current.correctionBaseline ?? {
+        title: current.title, description: current.description, summary: current.summary,
+      } : null;
+      await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
+      return saveListing(parsed.data, geo, user.id, id, tx);
+    });
     if (saved === false) {
-      return Response.json({ error: "The available dates have changed. Reload the page or create a new post for other dates." }, { status: 409 });
+      return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
     after(() => syncListingPost(id));
     return Response.json({ id });
@@ -248,7 +261,9 @@ export async function DELETE(
 }
 
 async function isPublished(tx: Tx, id: number): Promise<boolean> {
-  const [row] = await tx.select({ status: listings.status }).from(listings)
-    .where(eq(listings.id, id)).limit(1);
-  return row?.status === "published";
+  const [row] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
+    .innerJoin(listings, eq(availabilityBlocks.listingId, listings.id))
+    .where(and(eq(listings.id, id), eq(listings.status, "published"), gt(availabilityBlocks.endDay, todayInBerlin())))
+    .limit(1);
+  return Boolean(row);
 }

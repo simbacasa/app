@@ -1,6 +1,9 @@
+import { turnoverReview } from "@/lib/membership-turnover";
+import { pauseUnconfirmedPosts } from "@/lib/listing-reconfirmation";
+import { closeUnpaidRenewals } from "@/lib/membership-renewal";
 import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
 import { renewalTestEnabled } from "@/lib/membership-contract";
-import { sendMembershipMail } from "@/lib/membership-mail";
+import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
 import { expireStaleListings } from "@/lib/listings";
 import { syncListingPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
@@ -24,9 +27,20 @@ export async function GET(request: Request) {
   const deletionCleanup = await processDeletionCleanup();
   const reviewRequests = await sendReviewRequests();
   const notices = await sendMemberNotices();
+  const unconfirmedPostsPaused = await pauseUnconfirmedPosts();
+  const unpaidRenewalsEnded = await closeUnpaidRenewals();
   const membershipEmails = await sendMembershipMail();
   const declarations = renewalTestEnabled() ? await retryDeclarationConfirmations() : 0;
+  const taxInbox = process.env.MEMBERSHIP_TAX_REPORT_INBOX;
+  const report = turnoverReview();
+  const taxAlert = Boolean(taxInbox && (report.missing || report.stale || report.level !== "none") && await sendBillingEmail(
+    `membership-tax-review:${new Date().toISOString().slice(0, 10)}:${report.level}:${report.missing}:${report.stale}`,
+    taxInbox,
+    "SimbaCasa test billing: VAT turnover review",
+    `Review: ${report.level}. Missing company turnover data: ${report.missing ? "yes" : "no"}. Current report needs refreshing: ${report.stale ? "yes" : "no"}.\n` +
+      report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
+  ));
   return Response.json({
-    expired: expired.length, reviewRequests, notices, membershipEmails, declarations, telegram, deletionCleanup,
+    expired: expired.length, reviewRequests, notices, unconfirmedPostsPaused, unpaidRenewalsEnded, membershipEmails, taxAlert, declarations, telegram, deletionCleanup,
   });
 }

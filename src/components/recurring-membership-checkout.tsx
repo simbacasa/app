@@ -46,7 +46,7 @@ export function RecurringMembershipCheckout({ state, amount, locale }: {
   return (
     <div aria-busy={busy}>
       <MembershipPicker locale={locale} initial={amount} onContinue={busy ? undefined : checkout}
-        beforeAction={state === "ready" ? () => (
+        beforeAction={state === "ready" ? (value) => (
           <div className="mt-5 space-y-3">
             <label className="block">
               <span className="label">{copy.email}</span>
@@ -56,7 +56,10 @@ export function RecurringMembershipCheckout({ state, amount, locale }: {
               <input type="checkbox" className="mt-1 accent-petrol" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>{copy.consent}</span>
             </label>
-            <Link href={`/terms?lang=${locale}#annual-membership`} className="v6-link text-sm" target="_blank">{copy.terms}</Link>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              <Link href={`/terms?amount=${value}#annual-membership`} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
+              <Link href={`/terms?lang=de&amount=${value}#annual-membership`} className="v6-link" target="_blank" rel="noopener" lang="de">Auf Deutsch lesen</Link>
+            </div>
           </div>
         ) : undefined} />
       {error && <RetroError className="mt-4">{error}</RetroError>}

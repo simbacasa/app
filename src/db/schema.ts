@@ -218,6 +218,8 @@ export const listings = pgTable("listings", {
     enum: ["draft", "published", "paused", "taken", "hidden", "archived"],
   }).notNull().default("draft"),
   launchEntitled: boolean("launch_entitled").notNull().default(false),
+  availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
+  correctionBaseline: jsonb("correction_baseline").$type<{ title: string; description: string | null; summary: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation"] }),
 
@@ -390,6 +392,8 @@ export const housingRequests = pgTable("housing_requests", {
 
   status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
   launchEntitled: boolean("launch_entitled").notNull().default(false),
+  availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
+  correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation"] }),
 
@@ -549,6 +553,9 @@ export const membershipBilling = pgTable("membership_billing", {
   renewalAt: timestamp("renewal_at", { withTimezone: true }),
   cancelAt: timestamp("cancel_at", { withTimezone: true }),
   graceUntil: timestamp("grace_until", { withTimezone: true }),
+  failedInvoiceId: text("failed_invoice_id"),
+  failedPeriodAt: timestamp("failed_period_at", { withTimezone: true }),
+  firstTermEndsAt: timestamp("first_term_ends_at", { withTimezone: true }),
 }, (t) => [
   check("membership_billing_locale_check", sql`${t.locale} IN ('en','de')`),
   check("membership_billing_contribution_cents_check", sql`${t.contributionCents} >= 1000`),
@@ -565,7 +572,7 @@ export const membershipBillingEvents = pgTable("membership_billing_events", {
 export const membershipBillingMail = pgTable("membership_billing_mail", {
   key: text("key").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["30", "7", "paid", "failed", "cancelled"] }).notNull(),
+  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled"] }).notNull(),
   periodAt: timestamp("period_at", { withTimezone: true }).notNull(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
@@ -582,7 +589,24 @@ export const membershipDeclarations = pgTable("membership_declarations", {
   submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
   effectiveAt: timestamp("effective_at", { withTimezone: true }),
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 }, (t) => [
   check("membership_declarations_kind_check", sql`${t.kind} IN ('cancel','extraordinary','withdraw')`),
   check("membership_declarations_locale_check", sql`${t.locale} IN ('en','de')`),
+]);
+
+export const listingPublicationEntitlements = pgTable("listing_publication_entitlements", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["offer", "search"] }).notNull(),
+  postId: integer("post_id").notNull(),
+  source: text("source", { enum: ["launch", "paid", "grace", "legacy"] }).notNull(),
+  paymentId: integer("payment_id").references(() => publishingMemberships.id, { onDelete: "set null" }),
+  subscriptionId: text("subscription_id"),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("listing_publication_entitlements_post_idx").on(t.kind, t.postId, t.id.desc()),
+  index("listing_publication_entitlements_subscription_idx").on(t.subscriptionId),
+  check("listing_publication_entitlements_kind_check", sql`${t.kind} IN ('offer','search')`),
+  check("listing_publication_entitlements_source_check", sql`${t.source} IN ('launch','paid','grace','legacy')`),
 ]);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { PublishingQuickStart } from "../publishing-quick-start";
 import { BackLink } from "./back-link";
 import { MAX_ACTIVE_LISTINGS } from "@/lib/listing-rules";
 import { MAX_ACTIVE_SEARCHES } from "@/lib/request-rules";
@@ -12,7 +12,6 @@ export function PostChooser({ full = { offer: false, search: false } }: {
   /** Which kinds are already at the member's limit, so the choice says so up front. */
   full?: { offer: boolean; search: boolean };
 }) {
-  const router = useRouter();
   // Nothing preselected: Continue must never quietly pick "offer" for someone looking.
   const [kind, setKind] = useState<"offer" | "search" | null>(null);
   const options: ["offer" | "search", string, string][] = [
@@ -20,7 +19,7 @@ export function PostChooser({ full = { offer: false, search: false } }: {
     ["search", "I'm looking for a home.", "Somewhere to stay, for a little while or longer. Visitors can browse your search basics."],
   ];
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (kind) router.push(kind === "offer" ? "/new" : "/requests/new"); }}>
+    <div>
       <div className="mb-6"><BackLink href="/" /></div>
       <h1 className="v6-h1">Create a Post</h1>
       <fieldset className="mt-6 space-y-3">
@@ -59,7 +58,8 @@ export function PostChooser({ full = { offer: false, search: false } }: {
           </div>
         ))}
       </fieldset>
-      <button type="submit" disabled={!kind} className="btn btn-primary mt-6 w-full !min-h-12">Continue</button>
-    </form>
+      {kind ? <PublishingQuickStart key={kind} kind={kind} className="btn btn-primary mt-6 w-full !min-h-12">Continue</PublishingQuickStart>
+        : <button type="button" disabled className="btn btn-primary mt-6 w-full !min-h-12">Continue</button>}
+    </div>
   );
 }

@@ -7,9 +7,10 @@
  * Never throws: brand pages must render without a database (local design
  * work, previews without env vars). They fall back to placeholders.
  */
+import { liveOfferFilter } from "./post-discovery";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, listingPhotos } from "@/db/schema";
+import { listings, listingPhotos, users } from "@/db/schema";
 import { areaOf } from "./visibility";
 
 export interface ShowcaseHome {
@@ -34,8 +35,8 @@ export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHo
         pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
-      .from(listings)
-      .where(and(eq(listings.status, "published"), ids ? inArray(listings.id, ids) : undefined))
+      .from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(liveOfferFilter(), ids ? inArray(listings.id, ids) : undefined))
       .orderBy(desc(listings.createdAt), desc(listings.id))
       .limit(limit * 3);
     if (rows.length === 0) return [];
@@ -69,7 +70,7 @@ export async function getNoticeboard(location: string | undefined, limit: number
       id: listings.id, city: listings.city, address: listings.address,
     }).from(listings).innerJoin(listingPhotos, and(
       eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0),
-    )).where(eq(listings.status, "published"))
+    )).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
       .orderBy(desc(listings.createdAt), desc(listings.id));
 
     const locations = rows.map(({ id, city, address }) => {

@@ -1,0 +1,22 @@
+import { authErrorResponse, requireAdmin } from "@/lib/session";
+import { administerMembershipException } from "@/lib/membership-admin";
+
+export async function POST(request: Request) {
+  try {
+    const admin = await requireAdmin();
+    const data = await request.json().catch(() => null);
+    if (typeof data?.userId !== "string" || typeof data?.reason !== "string") {
+      return Response.json({ error: "Select a member and give a reason." }, { status: 400 });
+    }
+    const exception = data.kind === "grant" && typeof data.endsAt === "string"
+      ? { kind: "grant" as const, endsAt: new Date(data.endsAt) }
+      : data.kind === "revoke" && Number.isInteger(data.paymentId)
+        ? { kind: "revoke" as const, paymentId: data.paymentId } : null;
+    if (!exception || !await administerMembershipException(admin.id, data.userId, data.reason, exception)) {
+      return Response.json({ error: "Check the exception details." }, { status: 409 });
+    }
+    return Response.json({ ok: true });
+  } catch (error) {
+    return authErrorResponse(error) ?? Response.json({ error: "Couldn’t save the exception." }, { status: 500 });
+  }
+}

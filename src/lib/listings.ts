@@ -8,7 +8,7 @@
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import {
-  listings, availabilityBlocks, flexibleDays, listingPhotos, users,
+  listings, availabilityBlocks, flexibleDays, listingPhotos, users, type Listing,
 } from "@/db/schema";
 import { mergeBlocks, pruneFlexibleDays, lastAvailableDay } from "./blocks";
 import { cheapestPerNightCents } from "./pricing";
@@ -35,6 +35,7 @@ export interface FullListing {
   title: string;
   description: string | null;
   summary: string | null;
+  correctionBaseline: Listing["correctionBaseline"];
   swapDestination: string | null;
   address: string;
   city: string;
@@ -91,7 +92,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
   ]);
 
   return {
-    id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary,
+    id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
     swapDestination: l.swapDestination,
     address: l.address, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,

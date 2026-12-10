@@ -38,6 +38,8 @@ export default async function ProfilePage({
         )}
       </p>
 
+      {ready && !user.isBanned && <Link href="/post" className="btn btn-secondary mt-5">Create a post</Link>}
+
       {!user.isBanned && user.memberStatus !== "rejected" && (!ready || returnTo) && (
         <div className="mt-5">
           <Link href={ready ? returnTo! : "/join"} className="btn btn-secondary">

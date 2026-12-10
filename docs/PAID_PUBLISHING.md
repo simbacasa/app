@@ -1,160 +1,145 @@
-# Paid publishing
+# SimbaCasa paid publishing V0.4
 
-Decided by Ezequiel and Boris on 7 Dec 2026. It replaces the launch-free
-model (a 42-day campaign, with posts free for good).
+Space Time UG operates SimbaCasa. Exact registered details and the English and
+German draft terms are pending legal review.
 
-## The rule
+## Community and publishing
 
-- **Until charging starts,** posting and editing are free for every approved member.
-- **From the day it starts,** anything that puts a post up or changes it needs an active membership:
-  posting, editing, "Available again", "Still looking" and new dates.
-- **Taking a post down is always free:** marking it taken or found, closing it, deleting it.
-- **Posts from the free period run through their original dates.** Offers and searches published
-  before charging starts stay up until their dates pass, even after the charging date.
-- **Posts stay live through their dates.** A home offer or search published or edited while the
-  member's membership is active stays up until its own dates pass, even after the membership ends.
-  Nothing is paused or taken down when a membership ends. (The `requires_publishing_membership`
-  column once planned in migration 0024 was dropped before it reached the shared database.)
-- **After a membership ends,** posting something new, editing, new dates or "Put it back up" need a
-  renewal, as above. The one-year limit on an offer's dates stays.
+Community approval and ID verification are free and separate from billing.
+Publishing a home offer and publishing a search use the same server gate.
+`MEMBERSHIP_LAUNCH_START` is a Berlin date; the end is 42 days later.
+`MEMBERSHIP_LAUNCH_END` can specify that same end date explicitly. Existing
+`CHARGING_STARTS` remains a compatibility fallback. Announce the approved start of paid
+publishing to the community. The existing public date notice and Telegram
+launch announcements still use the configured date.
 
-## Telling the community first
+Offers and searches remain visible and matchable while normally eligible,
+regardless of cancellation, expiry, non-payment or the launch period ending.
+New publication, intentional relisting, new availability, photographs and
+substantial changes to an existing post require publishing entitlement after
+launch. Confirmation, taking down a post, completion and deletion stay free.
 
-Boris, 8 Dec 2026: we say publicly that **posting is free for the first 6 weeks after launch**;
-after that, publishing a home or a home search needs a membership. While `CHARGING_STARTS` is
-unset, the membership and About pages say exactly that (`LAUNCH_OFFER` /
-`freePeriodText()` in `src/lib/launch-copy.ts`). Once a date is set they name the date instead, and
-from that day they say a membership is needed. The date itself still needs Boris's approval and is
-not set or hard-coded.
+The free correction path allows an existing published offer to lower existing
+rates without adding or removing a rate. Searches can lower an existing budget
+without changing its billing unit. Text corrections apply to an offer's
+title, summary and description and a search's note. A small contiguous edit
+is measured against the stored baseline (at most 24 characters and roughly
+one fifth of the original text, with room for two characters on short text).
+Repeated corrections cannot cumulatively rewrite the baseline. Location,
+dates, photos, swap, occupancy, deposit and listing policy fields are substantial.
+Address spelling corrections, inserting a missing description and removing a
+rate are ambiguous and follow the paid edit path for now.
 
-Boris, 7 Dec 2026: the charging date is announced to the community before it starts, and is never
-hard-coded or set without his approval.
+A separate confirmation action updates only the confirmation date. The daily
+job asks after 14 days. The three-day grace runs from the confirmed Telegram
+notice; undelivered notices do not automatically pause listings. A system
+confirmation pause keeps the publication record and any free launch entitlement.
+After a system pause, an approved owner can restore the same still-relevant
+post by explicitly confirming its current dates. Normal listing limits apply.
+Intentional deactivation, moderation and expired dates are never restored
+by confirmation.
 
-- Once `CHARGING_STARTS` is set to a future date, the home and membership pages say
-  "Paid publishing starts on <date>. Until then, posting and editing stay free." (`chargingNotice()`
-  in `src/lib/launch-copy.ts`). The notice disappears at 00:00 Berlin on that day.
-- Announce it in the Telegram group when the date is set (admins post it; the bot doesn't post in
-  the group). The notice period is an open decision.
-- The bot also tells members privately (`src/lib/member-notices.ts`, daily cron), once each:
-  - the announcement, as soon as a date more than 7 days away is set;
-  - a reminder in the last 7 days (11 Jan → 4 Jan);
-  - "your membership runs until …" 14 days before a membership ends, and "your membership ended"
-    within 7 days after, both saying that posts stay up through their dates (skipped if they already renewed, or if posting is still free then).
-  It goes to approved members with Telegram who haven't blocked the bot and won't already have a
-  membership on the first paid day. Moving the date sends both messages again for the new date.
-  Needs migration 0020 (`bot_notices`).
+A successful connection contribution is optional, with a way to dismiss it.
+Members with current publishing entitlement are not invited to pay again.
 
-## Open decisions
+## Subscription lifecycle
 
-- **Decided (8 Dec 2026), replaces the 7 Dec decision:** free-period offers and all searches run
-  through their original dates. Home offers published under a paid membership are paused when it
-  ends and their Telegram posts removed; after renewal, "Put it back up" restores the remaining
-  future dates. Every new offer has one date range, and its latest checkout is one calendar year
-  after it first went live. Edits and renewals keep that deadline.
-- **Decided (8 Dec 2026, Boris), replaces the earlier 8 Dec decision:** posts published during an
-  active membership stay live through their dates after it ends; nothing is paused on expiry. The
-  daily pause job (`pauseOffersWithExpiredMembership`) and the read-time membership filter are
-  removed. Ezequiel co-decided the earlier rule and should be told.
-- **OPEN: the charging date itself, and how many days' notice the community gets.**
+Annual recurring Stripe Checkout uses one product, reusable prices and
+explicit agreement. A signed paid invoice activates publishing rights.
+Existing one-time payment periods remain intact and need new consent for
+renewal. Standard billing emails use English. Contract confirmations also include German copy.
+The daily job sends 30- and 7-day reminders from the latest contribution.
+Existing publishing drafts return in the same browser session after checkout.
 
-## Setting it
+Failed-payment notices are sent when payment fails and after seven days.
+The original renewal period anchors the 14-day publishing grace and the
+30-day waiver. An unpaid invoice is voided before its test subscription is
+terminated. If Stripe settles the invoice first, normal recovery applies.
+Keep Stripe retries and cancellation settings consistent with this schedule.
 
-| Variable | Meaning |
-|---|---|
-| `CHARGING_STARTS` | A Berlin calendar date, `YYYY-MM-DD`. From 00:00 Berlin that day, posting and editing need a membership. **Unset means free.** |
+Ordinary cancellation during the first year can be made through the day
+before renewal and takes effect at the end of that term. After that, the
+contract continues indefinitely, billed annually, with one calendar month's
+notice. The unused portion of the actual invoice is calculated using Berlin
+calendar days and rounded to the nearest cent. The Stripe cancellation
+webhook reconciles the refund. A cancellation whose effective date crosses
+the next billing date can still generate an invoice before a proportional
+refund. Avoiding that advance charge is a remaining Stripe integration item.
 
-Don't set it in production until members can get a membership.
+Valid statutory withdrawals are approved by an administrator against a paid
+test contract, including exceptions to the normal 14-day period. Approval
+stops recurring billing and requests a full refund of the applicable payment.
+Only posts whose current publication record relies on that payment or its
+associated grace period are deactivated. Historic posts with no reliable
+provenance stay protected. Earlier completed payments and launch-protected
+posts stay protected. Source history starts with this migration; no speculative
+historical source backfill is performed.
 
-## Paying (Stripe)
+Public cancellation and withdrawal declarations are independent and have a
+downloadable receipt and email acknowledgement. Ordinary cancellations can be
+scheduled automatically for a matching reference and email. Extraordinary
+cancellation, requested alternate termination dates and unmatched references
+require staff review. A matching test Checkout Session and billing email also
+support one-time withdrawals.
 
-Members pay on `/membership`: €25 (preselected), €50 or their own amount from €10, once, for 12
-months. Nothing renews by itself. Paying again before the year ends adds a year after it.
+## Test setup
 
-- The amount is set in our code (Stripe Checkout with `price_data`), so no Stripe prices are needed
-  and test and live mode work the same way.
-- A payment becomes a `publishing_memberships` row (`source 'payment'`, `external_ref` = the Checkout
-  Session id). The webhook (`/api/stripe-webhook`) and the membership page, when Stripe sends the
-  member back, both record it; whichever comes second does nothing.
-- Stripe emails the receipt. We send no email.
-- Settings: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (see `.env.example`). Test keys locally,
-  live keys only in production.
+Apply migrations `0031` and `0032` with `scripts/migrate.mjs` to an isolated
+database. Set `MEMBERSHIP_RENEWAL_TEST=1`, a test-only Stripe key,
+`STRIPE_MEMBERSHIP_PRODUCT`, the test `STRIPE_WEBHOOK_SECRET` and
+`BETTER_AUTH_URL`. Configure payment methods and receipts in Stripe's test
+customer portal and point the test Checkout terms URL at the draft terms.
+Subscribe the webhook to `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `invoice.paid`,
+`invoice.payment_failed`, `customer.subscription.updated` and
+`customer.subscription.deleted`. The test key needs access to Checkout,
+Prices, Subscriptions, Invoices, Invoice Payments, Refunds and Customer Portal.
 
-An admin can still add a membership by hand:
+Set `RESEND_API_KEY`, `MEMBERSHIP_EMAIL_FROM` and
+`MEMBERSHIP_TEST_EMAILS` for approved test inboxes. Use a test clock or
+equivalent test fixtures for renewal including edge dates. Check the first
+contractual term, final button wording, immediate-performance and withdrawal
+information, refunds, receipt wording, unpaid waiver, outstanding-charge
+handling and retention rules with counsel before production activation.
 
-```sql
-INSERT INTO publishing_memberships (user_id, starts_at, ends_at, source)
-VALUES ('<user id>', now(), now() + interval '1 year', 'admin');
-```
+## Launch language
 
-## Where it lives
+V1.0 membership, checkout and account management use the English-only
+interface. Standard billing messages are English. Preserve the existing
+English and German legal wording and disclosures for terms, privacy, imprint,
+withdrawal, payment, renewal and cancellation, and any legally required
+contract confirmations. Link to the German legal information where relevant.
+Keep locale-aware formatting and existing localisation infrastructure.
+Full German interface localisation is a dedicated post-launch task.
+See the [V1.0 language decision](DECISIONS.md#platform-language-for-v10).
 
-- `src/lib/publishing-rights.ts`: the rule.
-- `src/lib/post-limits.ts` (`publishWithinLimit`): every path that puts a post up or edits it runs
-  the check in one transaction, together with the two-post limit.
-- `src/lib/stripe-membership.ts`: Stripe Checkout and recording payments.
-- `drizzle/migrations/0016_publishing_memberships.sql`: the `publishing_memberships` table,
-  plus `paused_reason` for the coming availability confirmation.
-- When refused, the API answers `402` with `needsPublishingMembership: true`.
-- Tests: `src/lib/__tests__/publishing-rights.test.ts` (dates) and
-  `publishing-rights.db.test.ts` (every case through the real routes, for offers and searches).
+Member text remains in the language supplied. AI-assisted listing drafts keep the source language, using the description as the signal for mixed input. Structured matching compares locations, dates, party size and budget across languages. It does not translate listings or infer equivalent free-text keywords across languages.
 
-## Annual membership renewal (test mode)
+Before production, review both versions of the legal text, operator details, payment data and retention disclosures, the statutory withdrawal/cancellation flows and contractual confirmation delivery.
 
-Community approval and ID verification are separate from paid publishing.
-Launch publishing remains free for the first six weeks after launch. Set
-`CHARGING_STARTS` to the approved Berlin calendar date. Migration 0031 adds
-an individual launch-entitlement marker for newly published offers and searches.
-Discovery and matching continue to use normal post status and dates. Failed
-renewal, voluntary end and expiry do not change a live post's status.
+## Stripe billing and invoices V1.0
 
-The test checkout uses one annual product and reuses euro prices by amount.
-The first payment and renewals make entitlement rows after a signed Stripe event
-and a verified paid invoice. Existing one-time records remain valid and can opt
-in once their paid period ends. The Profile page lists payment history and links
-to the Stripe portal to update a method and view receipts. Contribution changes
-reuse the same annual billing cycle and apply without proration. The test form
-blocks changes in the last five minutes of a billing period.
+- Stripe subscription invoices cover initial payments and renewals. New one-time test payments enable Checkout invoice creation. In the Stripe test dashboard, enable customer payment/invoice emails and verify which message is sent for each flow. The application also sends its distinct recurring contract confirmation once per invoice when test email is configured.
+- The private download endpoint serves only the signed-in owner's payment references and resolves the original PDF through Stripe. Cancellation, withdrawal and expiry do not remove this history. Historic one-time payments without a Stripe invoice require manual handling.
+- Configure `MEMBERSHIP_BILLING_CONTACT` with the confirmed billing inbox. Handle personalised invoices and historic corrections manually. Full and proportional Stripe refunds with invoices attach a credit note to the existing refund, retaining the original invoice.
+- Configure the exact registered name and address, tax number, VAT ID if applicable, registration status and approved rates/exemption wording in Stripe before production. Payment email settings, the billing portal customer details editor and Stripe role permissions also require configuration. `STRIPE_SIMPLIFIED_INVOICES=1` is opt-in only after tax confirmation that the applicable test checkout can omit a full address at €250 or below. Stripe may still collect what it requires. The threshold is based on the total annual price. Higher contributions remain available.
+- Account deletion purges the app account and its linked payment history. It does not erase the merchant's separate Stripe invoice, refund and credit note records. Verify access-controlled exports and retention in the merchant's accounting system before launch, including the generally applicable eight-year invoice period, exceptions, and the legal basis and policy for retaining billing records.
+- Ask the tax adviser to confirm domestic B2B structured e-invoicing and transitional provisions, cross-border VAT and invoice fields, and when a simplified invoice is allowed. A Stripe PDF is not itself a structured e-invoice. Keep live payments off pending approval.
 
-Failed renewal keeps paid publishing access for fourteen days from the failed
-renewal period start. Subsequent attempts do not extend the grace period.
-Cancellation during the first year ends at its original end. Afterward the
-test flow schedules cancellation within a calendar month and before any
-additional annual invoice. Proportional refund rules remain unapproved.
-Signed-out cancellation and withdrawal declarations produce a downloadable
-receipt and are retained for team review. Ordinary declarations with a matching
-subscription reference and billing email can be scheduled in Stripe. Desired
-dates, extraordinary declarations and withdrawal require manual review.
+## VAT and sandbox configuration
 
-### Testing configuration
+The confirmed domestic treatment is standard German VAT (19% for taxable domestic membership). All contributions are gross. New recurring prices use a separate inclusive lookup key so older Stripe price objects and finalized invoices remain intact. Stripe Tax runs at checkout and on subsequent invoices of Stripe Tax-enabled subscriptions. Contribution updates use the same gross inclusive price family, without proration or a billing-date reset. Historical tax corrections use the original invoice line and a Stripe preview. If Stripe cannot reconcile the refunded gross amount, review the correction manually in Stripe and retain the original invoice and refund.
 
-- `MEMBERSHIP_RENEWAL_TEST=1`, test-only `STRIPE_SECRET_KEY`,
-  `STRIPE_MEMBERSHIP_PRODUCT` (one test-mode product), and the signing secret
-  for the specific test deployment in `STRIPE_WEBHOOK_SECRET`.
-- Subscribe the test webhook to `checkout.session.completed`,
-  `checkout.session.async_payment_succeeded`, `invoice.paid`,
-  `invoice.payment_failed`, `customer.subscription.updated` and
-  `customer.subscription.deleted`. Use a Stripe key with the required access
-  to Checkout, Prices, Subscriptions, Invoices and Customer Portal.
-- Configure Stripe's test legal terms URL and customer portal (payment method
-  and invoices), then set `BETTER_AUTH_URL` to the test site.
-- For emails set `RESEND_API_KEY` and `MEMBERSHIP_EMAIL_FROM` to an approved
-  test sender. Set `MEMBERSHIP_TEST_EMAILS` to a comma-separated list of
-  approved test inboxes. Checkout and outgoing email are restricted to that list. The daily cron sends 30- and
-  7-day reminders, with webhook-triggered confirmations and failed-payment notices.
-- `PAID_OFFERS_REQUIRED=false` or `PAID_SEARCHES_REQUIRED=false` independently
-  exempts the respective post type after charging starts. Defaults preserve the
-  current publishing gate. The successful-connection contribution is optional.
-- Use Stripe test cards and a test clock to validate annual billing, amount
-  changes, cancellation, restoration and retries. Do not copy test signing
-  secrets or portal settings into production.
+In the Space Time Studios UG Stripe **test** account, configure the German registration and business origin, the confirmed service tax code on the membership product, and the legal invoice identity and VAT ID from the register and BZSt notices. Use the same approved product classification in the legacy one-time path via `STRIPE_MEMBERSHIP_TAX_CODE`. Set the account's default pricing tax behavior to inclusive as well. Validate the existing sandbox webhook events, restrict the test key to necessary billing resources, enable invoice/payment emails where supported and configure payment details and invoice history in the customer portal. Verify the €25 invoice shows €21.01 net and €3.99 VAT.
 
-### Decisions before activation
+`STRIPE_MEMBERSHIP_TAX_MODE` defaults to `stripe-tax`. `off` is available for explicitly tax-free technical previews and hides the VAT note. Keep paid checkout in test mode. Configuring the app does not change existing subscriptions. Before their next renewal, review test subscriptions created with older prices or disabled automatic tax in Stripe's migration workflow. Use equivalent gross inclusive prices, preserve billing anchors, disable proration, remove any manual rates that would conflict with Stripe Tax, and preview the next invoice before applying changes. Preserve historical invoices. An adviser must confirm cross-border service classification, customer-location and business treatment, and applicable invoice and structured e-invoice requirements before live collection.
 
-Confirm host pricing policy, successful-connection policy, protection after
-voluntary end or expiry and how edited or relisted launch posts should be
-treated. Existing discovery behaviour is preserved. Confirm the contract
-operator and German notice, withdrawal, immediate-performance,
-refund and unpaid-balance policy. The draft terms and statutory forms are
-test-mode only. Decide how to retain or redact contract declarations and
-billing events when closing an account. No real refunds or live subscription
-changes are enabled by this implementation.
+## Germany launch and destination VAT preparation
+
+Start with the German Stripe Tax registration and confirmed service classification. There is no OSS registration or automatic switch based on turnover. Stripe's saved billing address and tax calculation provide the tax location, not the posting city, Telegram profile or nationality. Tax mode retains required billing information until the adviser and Stripe sandbox tests establish that auto-collection supplies sufficient location evidence for smaller taxable payments. Export Stripe's historical tax transaction and invoice data, including jurisdiction, gross/net/tax, payment dates, customer evidence available to the merchant, refunds and credit notes. For future OSS, arrange controlled exports and compliant ten-year retention. Do not retain duplicate evidence in public member data.
+
+For a separate destination-country **test** scenario, configure the sandbox's applicable test registrations first, then set `STRIPE_MEMBERSHIP_DESTINATION_APPROVAL` to an internal approval reference and `STRIPE_MEMBERSHIP_DESTINATION_FROM` to the approved ISO timestamp. The phase is recorded on new Checkout Sessions. Stripe registrations determine the applied tax treatment. No production activation is implemented.
+
+For monitoring, reconcile quarterly and annual Stripe Tax and credit note exports against accounting and load the current and previous Berlin calendar years in `MEMBERSHIP_TURNOVER_REPORT`. This is a manually supplied JSON array, with each record containing `year`, reconciliation timestamp `asOf` (ISO UTC), and integer net euro cents in `domesticNetCents`, `euB2cRelevantNetCents`, `otherInternationalNetCents`, `b2bNetCents` and `externalRelevantNetCents`. Use null for unknown external turnover. The relevant total is the qualifying Stripe net turnover plus reported relevant turnover from the rest of the company. Have accounting confirm which supplies and corrections qualify. Set `MEMBERSHIP_TAX_REPORT_INBOX` and include it in the existing test email allowlist for daily warnings from the existing billing job. A warning starts at €8,000 and test destination checkout is held from €9,000 or when the snapshot is incomplete or over a day old.
+
+The reporting snapshot is not a transaction ledger or a real-time threshold control. It does not stop provider-managed renewals or make Phase 1 a verified country-restricted checkout. Keep cross-border collection off until the sandbox verifies a safeguard before payment for initial checkouts and renewals, including changed addresses, simultaneous payments, and the threshold-crossing sale. Existing subscriptions need provider-side review before changing registrations. Domestic production payments are also still disabled in the application.

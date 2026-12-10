@@ -1,0 +1,15 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { PublishingWindow } from "@/components/publishing-window";
+import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
+
+export function PublishingRoute({ kind, entry }: { kind: PublishingKind; entry: PublishingEntry }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(true);
+  return open && <PublishingWindow kind={kind} entry={entry} onNavigate={() => setOpen(false)} onClose={() => {
+    setOpen(false);
+    router.replace("/my-listings");
+  }} />;
+}

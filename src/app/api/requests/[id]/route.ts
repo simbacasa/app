@@ -1,9 +1,11 @@
+import { searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest } from "@/lib/requests";
-import { publishingRightsResponse } from "@/lib/publishing-rights";
-import { publishWithinLimit, postLimitResponse, type Tx } from "@/lib/post-limits";
+import { hasActiveMembership, publishingRightsResponse } from "@/lib/publishing-rights";
+import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
+import { getDb } from "@/db";
 import { housingRequests } from "@/db/schema";
 import { requestSchema } from "@/lib/validation";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
@@ -42,10 +44,11 @@ export async function PATCH(
       await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) },
         (tx) => setRequestStatus(id, user.id, status, tx));
     } else {
-      await setRequestStatus(id, user.id, status);
+      await withPostOwnerLock(user.id, (tx) => setRequestStatus(id, user.id, status, tx));
     }
     after(() => syncSearchPost(id));
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, offerVoluntaryContribution: status === "found" && existing.status !== "found"
+      && !await hasActiveMembership(getDb(), user.id, new Date()) });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
@@ -72,16 +75,25 @@ export async function PUT(
     if (!existing || existing.seekerId !== user.id) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
-    if (existing.checkIn !== toDayNumber(parsed.data.checkIn) || existing.checkOut !== toDayNumber(parsed.data.checkOut)) {
-      return Response.json({ error: "Create a new search post for other dates." }, { status: 400 });
-    }
-    if (existing.checkOut <= todayInBerlin()) {
-      return Response.json({ error: "Those dates have passed. Create a new search post." }, { status: 400 });
+    if (toDayNumber(parsed.data.checkOut) <= todayInBerlin()) {
+      return Response.json({ error: "Add dates that have not passed." }, { status: 400 });
     }
     // Saving reopens the search, so a closed or found one counts against the limit again.
     const saved = await publishWithinLimit("search", user.id,
-      { postId: id, isAlreadyActive: (tx) => isActive(tx, id) },
-      (tx) => updateRequest(id, parsed.data, user.id, tx));
+      {
+        postId: id, isAlreadyActive: (tx) => isActive(tx, id),
+        isFreeCorrection: async (tx) => {
+          const current = await getRequest(id, tx);
+          return Boolean(current && searchCorrection(current, parsed.data));
+        },
+      },
+      async (tx, freeCorrection) => {
+        const current = await getRequest(id, tx);
+        if (!current || current.seekerId !== user.id) return false;
+        const baseline = freeCorrection ? current.correctionBaseline ?? { note: current.note } : null;
+        await tx.update(housingRequests).set({ correctionBaseline: baseline }).where(eq(housingRequests.id, id));
+        return updateRequest(id, parsed.data, user.id, tx);
+      });
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }

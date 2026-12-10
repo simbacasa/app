@@ -1,3 +1,4 @@
+import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listings } from "@/db/schema";
@@ -21,8 +22,7 @@ import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/
 import { getListingsByHost } from "@/lib/listings";
 import { bestHomeFit, bestPersonFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
-import { prefillGateHref } from "@/lib/member-gate";
-import { postFormHref, searchPostHref } from "@/lib/post-prefill";
+import { explorePublishingCopy } from "@/lib/explore-copy";
 
 export const metadata = { title: "Explore · SimbaCasa" };
 export const dynamic = "force-dynamic";
@@ -39,10 +39,16 @@ type Raw = Record<string, string | string[] | undefined>;
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Raw> }) {
   const raw = await searchParams;
   const tab: "homes" | "people" = raw.tab === "people" ? "people" : "homes";
+  const locale = raw.lang === "de" ? "de" : "en";
+  const copy = explorePublishingCopy[locale];
   const shown = Math.min(240, Math.max(PAGE, Number(raw.n) || PAGE));
   const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
-  requireSignedIn(viewer, tab === "people" ? "/explore?tab=people" : "/explore");
+  const returnQuery = new URLSearchParams();
+  if (tab === "people") returnQuery.set("tab", tab);
+  if (locale === "de") returnQuery.set("lang", locale);
+  if (byFit) returnQuery.set("sort", "fit");
+  requireSignedIn(viewer, returnQuery.size ? `/explore?${returnQuery}` : "/explore");
   const names = canSeeNames(viewer);
   let launchPost = false;
   if (viewer && typeof raw.posted === "string" && /^\d+$/.test(raw.posted)) {
@@ -94,7 +100,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
 
   const href = (change: Record<string, string | null>) => {
-    const next = new URLSearchParams();
+    const next = new URLSearchParams(locale === "de" ? { lang: locale } : {});
     for (const [k, v] of Object.entries({ tab, continent: picked.continent, country: picked.country, city: picked.city, sort: byFit ? "fit" : null, ...change })) {
       if (v) next.set(k, v);
     }
@@ -108,9 +114,26 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     ? (raw.checkIn || raw.checkOut || byFit || raw.mine ? await HomesResults({ raw }) : null)
     : await PeopleResults({ raw });
 
-  // The place picked, to start a post there.
-  const placePrefill: Record<string, string> = picked.city && picked.country
-    ? { place: picked.city, city: picked.city, country: picked.country } : {};
+  const publishKind = tab === "homes" ? "search" : "offer";
+  const publishLabel = explorePublishingCopy.en[publishKind];
+  const noFitPost = byFit && !hasOwn && (tab === "homes" || !results);
+  const fitPrompt = noFitPost && (
+    <section lang={locale} aria-labelledby="fit-publishing-title" className="mt-5 max-w-2xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+      <WindowTitleBar label={<h2 id="fit-publishing-title">{tab === "homes" ? copy.searchTitle : copy.offerTitle}</h2>} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+        <p className="max-w-md text-[0.9375rem] text-ink">
+          {tab === "homes" ? copy.searchBody : copy.offerBody}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <PublishingQuickStart kind={publishKind} className="btn btn-primary">
+            {publishLabel}
+          </PublishingQuickStart>
+          {!results && <DetailedSearch tab={tab} quiet label={tab === "homes" ? copy.manualSearch : copy.manualOffer} />}
+        </div>
+      </div>
+      {!results && <p className="border-t border-line px-5 py-2 text-sm text-ink-muted">{copy.newest}</p>}
+    </section>
+  );
 
   const sortSwitch = (fit: boolean) => (
     <div role="group" aria-label="Order" className="retro-switch">
@@ -127,9 +150,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     <div className="mx-auto max-w-6xl px-5 pt-4 pb-10 lg:px-6 lg:pt-10">
       <div className="mb-2"><BackLink href="/" /></div>
       <h1 className="v6-h1 mt-2">Explore.</h1>
-      <p className="mt-2 max-w-md text-[0.9375rem] text-ink-muted">
-        What members have posted lately.
-      </p>
 
       {/* Just posted: say so, then the ranked list does the rest. */}
       {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
@@ -147,59 +167,44 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </Moment>
       )}
 
-      {/* Two retro tabs; the place stays when switching. */}
-      <nav aria-label="What to explore" className="retro-tabs mt-6">
-        {(["homes", "people"] as const).map((t) => (
-          <Link key={t} href={href({ tab: t, sort: null })} aria-current={tab === t ? "page" : undefined} scroll={false}
-                className="retro-tab">
-            {t === "homes" ? "Homes" : "People looking"}
-          </Link>
-        ))}
-      </nav>
+      <div className="retro-tabs mt-5 flex-wrap items-end gap-y-1">
+        <nav aria-label="What to explore" className="flex items-end gap-1.5">
+          {(["homes", "people"] as const).map((t) => (
+            <Link key={t} href={href({ tab: t, sort: null })} aria-current={tab === t ? "page" : undefined} scroll={false}
+                  className="retro-tab whitespace-nowrap max-sm:px-2 max-sm:text-sm">
+              {t === "homes" ? "Homes" : "People looking"}
+            </Link>
+          ))}
+        </nav>
+        <PublishingQuickStart key={publishKind} kind={publishKind}
+          className="btn btn-primary mb-1 ml-auto min-h-11 max-w-full gap-1.5 whitespace-normal px-2.5 text-center sm:px-3">
+          <span aria-hidden="true" className="shrink-0">+</span>
+          <span className="sm:hidden">{tab === "homes" ? explorePublishingCopy.en.shortSearch : explorePublishingCopy.en.shortOffer}</span>
+          <span className="hidden sm:inline">{publishLabel}</span>
+        </PublishingQuickStart>
+      </div>
 
       {results ? (
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             {sortSwitch(true)}
-            {tab === "people" && <Link href="/new" className="v6-link inline-flex min-h-11 items-center text-sm">Post your home ›</Link>}
           </div>
+          {fitPrompt}
           {results}
         </>
       ) : (
       <>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <Suspense fallback={<div className="h-11" />}>
-          <LocationFilter picked={picked} {...options} />
-        </Suspense>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {sortSwitch(byFit)}
-          {/* People: browsing is enough here; the host filters live on Who's looking. */}
-          {tab === "homes" && <DetailedSearch tab="homes" />}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <div className="flex min-w-0 max-w-full items-center gap-2">
+          <Suspense fallback={<div className="h-11" />}>
+            <LocationFilter picked={picked} {...options} allLocations={copy.allLocations} />
+          </Suspense>
+          <DetailedSearch tab={tab} label={copy.filters} />
         </div>
+        {sortSwitch(byFit)}
       </div>
 
-      {/* Best fit, but nothing of yours to compare with: say so, and offer the post. */}
-      {byFit && !hasOwn && (
-        <div role="status" className="mt-5 max-w-2xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
-          <WindowTitleBar label={tab === "homes" ? "No search post yet" : "No home up yet"} />
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
-            <p className="max-w-md text-[0.9375rem] text-ink">
-              {tab === "homes"
-                ? "Best fit needs a search from you. Post your search and we'll rank homes by how well they fit."
-                : "Best fit needs your home. Post it and we'll rank people by how well they fit."}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link className="btn btn-primary" href={tab === "homes"
-                ? (viewer ? searchPostHref(placePrefill) : prefillGateHref("search", placePrefill))
-                : (viewer ? postFormHref(placePrefill) : prefillGateHref("share", placePrefill))}>
-                {tab === "homes" ? "Post a search" : "Post your home"}
-              </Link>
-              <DetailedSearch tab={tab} quiet label={tab === "homes" ? "Or add dates and budget" : "Or add your dates and price"} />
-            </div>
-          </div>
-          <p className="border-t border-line px-5 py-2 text-sm text-ink-muted">Meanwhile, here&apos;s everything, newest first.</p>
-        </div>
-      )}
+      {fitPrompt}
 
       {cards.length > 0 ? (
         <>
@@ -234,9 +239,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <p className="mt-1.5 text-[0.9375rem] text-ink-muted">
             {tab === "homes" ? "Try another place, or post a search so hosts can find you." : "Try another place, or post your home so people find it."}
           </p>
-          <Link href={tab === "homes" ? "/requests/new" : "/new"} className="v6-link mt-2 inline-flex min-h-11 items-center">
-            {tab === "homes" ? "Post a home search" : "Share your home"}
-          </Link>
           </div>
         </div>
       )}

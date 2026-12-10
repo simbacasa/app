@@ -7,8 +7,8 @@ import type { Option, Picked } from "@/lib/explore-locations";
  * Continent → country → city, each list only what has posts up, with counts.
  * Picking one clears the finer levels below it and keeps the tab.
  */
-export function LocationFilter({ picked, continents, countries, cities }: {
-  picked: Picked; continents: Option[]; countries: Option[]; cities: Option[];
+export function LocationFilter({ picked, continents, countries, cities, allLocations }: {
+  picked: Picked; continents: Option[]; countries: Option[]; cities: Option[]; allLocations: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -37,7 +37,7 @@ export function LocationFilter({ picked, continents, countries, cities }: {
 
   return (
     <div className="flex flex-wrap gap-2">
-      {select("continent", "Continent", "Anywhere", continents, picked.continent)}
+      {select("continent", "Continent", allLocations, continents, picked.continent)}
       {countries.length > 0 && select("country", "Country", "All countries", countries, picked.country)}
       {cities.length > 0 && select("city", "City", "All cities", cities, picked.city)}
     </div>
