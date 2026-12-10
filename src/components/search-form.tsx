@@ -3,10 +3,11 @@
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
 import { useRouter, useSearchParams } from "next/navigation";
+import { noticeboardNeighbourhood, selectedDistricts } from "@/lib/noticeboard-search";
 import { exploreHref } from "@/lib/explore-href";
 import { useState, useMemo, useId } from "react";
 import { toDayNumber } from "@/lib/dates";
-import { hasAnmeldung } from "@/lib/areas";
+import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { isPricePeriod, suggestBudgetPeriod, type PricePeriod } from "@/lib/pricing";
 import type { PlaceSuggestion } from "@/lib/geo";
@@ -17,12 +18,13 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
  * people know when they need a place. Flexibility is the host's to offer, and
  * near-miss results below the exact ones are where it surfaces.
  */
-export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery }: {
+export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery, scopedCountry }: {
   compact?: boolean; canFilterSwaps?: boolean; onSearch?: () => void;
   /** Defaults to the page: People on Explore → People looking, homes elsewhere. "share" is Share a home's quick start. */
   mode?: "homes" | "people" | "share" | "publish-search";
   /** Instead of opening the results, hand the checked query over (the pop-ups). */
   onQuery?: (q: URLSearchParams) => void;
+  scopedCountry?: string;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -37,6 +39,15 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [place, setPlace] = useState<PlaceSuggestion | null>(() => placeFromParams(new URLSearchParams(params.toString())));
+  const [scope, setScope] = useState(() => ({ city: params.get("boardCity") ?? params.get("city") }));
+  const [districts, setDistricts] = useState(() => selectedDistricts(params.get("districts") ?? params.get("boardArea")));
+  const [showDistricts, setShowDistricts] = useState(districts.length > 0);
+  const city = place?.name ?? scope.city;
+  const country = place?.country ?? (scope.city ? scopedCountry ?? params.get("country") : null);
+  const districtOptions = city && country && !publishing
+    ? [...new Map([...areasFor(city, country), ...districts].map((district) => [noticeboardNeighbourhood(district), district])).values()]
+    : [];
+  const german = params.get("lang") === "de";
   const [checkIn, setCheckIn] = useState(params.get("checkIn") ?? "");
   const [checkOut, setCheckOut] = useState(params.get("checkOut") ?? "");
   const [guests, setGuests] = useState(params.get("guests") ?? "1");
@@ -53,7 +64,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const [pets, setPets] = useState(params.get("pets") === "1");
   // Secondary filters start folded away everywhere; open only if one is on.
   const activeFilters =
-    [flintaOnly, anmeldung && hasAnmeldung(place?.country), pets, canFilterSwaps && swapOnly]
+    [flintaOnly, anmeldung && hasAnmeldung(country), pets, canFilterSwaps && swapOnly]
       .filter(Boolean).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
@@ -76,14 +87,24 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
     const q = new URLSearchParams();
     if (place) placeToParams(place, q);
+    else if (scope.city) {
+      q.set("boardCity", scope.city);
+      if (country) {
+        q.set("country", country);
+        q.set("boardCountry", country);
+      }
+    }
+    if (!publishing && city && districts.length) q.set("districts", districts.join("|"));
+    const lang = params.get("lang");
+    if (lang) q.set("lang", lang);
     if (checkIn) q.set("checkIn", checkIn);
     if (checkOut) q.set("checkOut", checkOut);
     q.set("guests", guests);
     // Prices are in local currencies, so a budget needs a city to be in one.
-    if (maxPrice && place) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
+    if (maxPrice && (place || (scope.city && country))) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
     if (roomType) q.set("roomType", roomType);
     if (flintaOnly) q.set("flintaOnly", "1");
-    if (anmeldung && hasAnmeldung(place?.country)) q.set("anmeldung", "1");
+    if (anmeldung && hasAnmeldung(country)) q.set("anmeldung", "1");
     if (pets) q.set("pets", "1");
     if (!filters) {
       // Filters below describe a home, not a person: they stay on Places.
@@ -103,7 +124,38 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         : "grid gap-3 grid-cols-2 sm:grid-cols-[1fr_1fr_6rem]"}>
         <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2 sm:col-span-3"}>
           <label className="label" htmlFor={`place-${id}`}>Where</label>
-          <PlaceInput id={`place-${id}`} place={place} onChange={setPlace} placeholder={publishing ? "Your city or area" : "Any city, or leave empty"} />
+          <PlaceInput id={`place-${id}`} place={place} initialText={scope.city ?? undefined}
+            onEdit={() => { setScope({ city: null }); setDistricts([]); setShowDistricts(false); }}
+            onChange={setPlace} placeholder={publishing ? "Your city or area" : "Any city, or leave empty"} />
+          {districtOptions.length > 0 && (
+            <div className="mt-1">
+              <button type="button" className="v6-link inline-flex min-h-11 items-center gap-1.5 text-sm"
+                aria-expanded={showDistricts} aria-controls={`districts-${id}`} onClick={() => setShowDistricts(!showDistricts)}>
+                <span aria-hidden="true">{showDistricts ? "▾" : "▸"}</span>
+                {german ? "Stadtteile" : "Neighbourhoods"}{districts.length > 0 && ` (${districts.length})`}
+              </button>
+              <div id={`districts-${id}`} hidden={!showDistricts}>
+                <p className="mb-2 text-xs text-ink-muted">
+                  {german ? "Wähle einen oder mehrere Stadtteile aus. Ohne Auswahl suchst du in der ganzen Stadt."
+                    : "Choose any neighbourhoods you like, or leave them all open."}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {districtOptions.map((district) => {
+                    const active = districts.some((value) => noticeboardNeighbourhood(value) === noticeboardNeighbourhood(district));
+                    return (
+                      <button key={district} type="button" aria-pressed={active}
+                        className={`min-h-11 border px-2.5 text-sm ${active ? "border-petrol bg-petrol text-background" : "border-line-strong text-petrol hover:bg-petrol-tint"}`}
+                        onClick={() => setDistricts(active
+                          ? districts.filter((value) => noticeboardNeighbourhood(value) !== noticeboardNeighbourhood(district))
+                          : [...districts, district])}>
+                        {district}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
         <div>
           <label className="label" htmlFor={`checkIn-${id}`}>{people ? "Free from" : publishing ? "Move in" : "Check in"}</label>
@@ -128,8 +180,10 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         )}
       </div>
 
+
       <StayDateCalendar today={today} checkIn={checkIn} checkOut={checkOut}
-                        onSelect={(start, end) => { setCheckIn(start); setCheckOut(end); }} />
+        locale={german ? "de" : "en"}
+        onSelect={(start, end) => { setCheckIn(start); setCheckOut(end); }} />
 
       <div className="mt-2 text-xs" aria-live="polite">
           {invalid ? (
@@ -145,12 +199,12 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       <div className="mt-3 grid gap-3 grid-cols-2">
         <div className="col-span-2 sm:col-span-1">
           <label className="label" htmlFor={`maxPrice-${id}`}>
-            {people ? "Your price" : "Budget"}{place ? ` (${currencySymbol(currencyFor(place.country))})` : ""}
+            {people ? "Your price" : "Budget"}{country ? ` (${currencySymbol(currencyFor(country))})` : ""}
           </label>
           <div className="flex gap-2">
             <input suppressHydrationWarning id={`maxPrice-${id}`} type="number" min={0} inputMode="numeric"
                    className="field min-w-0 flex-1"
-                   placeholder="Any" aria-describedby={place ? undefined : `budget-hint-${id}`}
+                   placeholder="Any" aria-describedby={country ? undefined : `budget-hint-${id}`}
                    value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
             <select suppressHydrationWarning aria-label={people ? "Price per" : "Budget per"} className="field !w-auto shrink-0"
                     value={unit}
@@ -160,7 +214,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
               <option value="month">per month</option>
             </select>
           </div>
-          {!place && <p id={`budget-hint-${id}`} className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>{people ? "Choose a city to set a price." : "Choose a city to set a budget."}</p>}
+          {!country && <p id={`budget-hint-${id}`} className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>{people ? "Choose a city to set a price." : "Choose a city to set a budget."}</p>}
         </div>
         <div className="col-span-2 sm:col-span-1">
           <label className="label" htmlFor={`roomType-${id}`}>{people ? "You offer" : "Type of place"}</label>
@@ -195,7 +249,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       {filters && showFilters && (
         <div id={`more-filters-${id}`} className="mt-2 pt-4 border-t border-dashed border-line-strong grid gap-4 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:grid-cols-4">
-            {hasAnmeldung(place?.country) && (
+            {hasAnmeldung(country) && (
               <SearchFilter checked={anmeldung} onChange={setAnmeldung} label="Anmeldung possible" />
             )}
             <SearchFilter checked={pets} onChange={setPets} label="Pets allowed" />

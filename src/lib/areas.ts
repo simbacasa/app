@@ -1,7 +1,7 @@
 /**
  * Neighbourhoods offered on the request form, for the few cities with the
  * most posts in the group (12 months to Oct 2026). Everywhere else a search
- * is just the city. Informational: not matched on.
+ * is just the city. Used for search preferences and optional Explore filters.
  *
  * Keyed by the city's English name and country code, as Photon returns them.
  */
@@ -46,7 +46,9 @@ export const CITY_AREAS: Record<string, readonly string[]> = {
 
 /** The neighbourhoods we offer for a city, or none. */
 export function areasFor(city: string, country: string): readonly string[] {
-  return CITY_AREAS[`${city}|${country.toUpperCase()}`] ?? [];
+  const key = `${city.trim().toLowerCase()}|${country.toLowerCase()}`;
+  const match = Object.keys(CITY_AREAS).find((candidate) => candidate.toLowerCase() === key);
+  return match ? CITY_AREAS[match] : [];
 }
 
 /** Anmeldung (registering your address) is a German thing. */

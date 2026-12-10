@@ -180,7 +180,19 @@ export async function saveListing(
 
   let id: number;
   if (existingId) {
-    await db.update(listings).set(values).where(eq(listings.id, existingId));
+    const [storedBlocks, storedFlex] = await Promise.all([
+      db.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, existingId)),
+      db.select({ day: flexibleDays.day }).from(flexibleDays).where(eq(flexibleDays.listingId, existingId)),
+    ]);
+    const previousBlocks = mergeBlocks(storedBlocks);
+    const previousFlex = pruneFlexibleDays(storedFlex.map(({ day }) => day), previousBlocks);
+    const datesChanged = blocks.length !== previousBlocks.length || blocks.some((block, index) =>
+      block.startDay !== previousBlocks[index].startDay || block.endDay !== previousBlocks[index].endDay)
+      || flex.length !== previousFlex.length || flex.some((day, index) => day !== previousFlex[index]);
+    await db.update(listings).set({
+      ...values,
+      ...(datesChanged ? { availabilityConfirmedAt: new Date(now) } : {}),
+    }).where(eq(listings.id, existingId));
     id = existingId;
   } else {
     const inserted = await db.insert(listings)

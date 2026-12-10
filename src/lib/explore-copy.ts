@@ -1,10 +1,27 @@
 export const explorePublishingCopy = {
   en: {
-    search: "Post your home search",
+    search: "Post your search",
     offer: "Share your home",
     shortSearch: "Post search",
     shortOffer: "Share home",
     filters: "Filters",
+    newestSort: "Newest",
+    bestMatch: "Best match",
+    resultsCount: (tab: "homes" | "people", count: number) => tab === "homes"
+      ? count === 0 ? "0 homes found" : `${count} ${count === 1 ? "home" : "homes"}`
+      : count === 0 ? "0 home searches found" : `${count} ${count === 1 ? "home search" : "home searches"}`,
+    emptyTitle: (tab: "homes" | "people", place: string) => tab === "homes"
+      ? place ? `No homes in ${place} yet.` : "No homes up here yet."
+      : place ? `No home searches in ${place} yet.` : "Nobody’s looking here right now.",
+    emptyTitleBar: "Empty here",
+    noMatches: (tab: "homes" | "people", place: string) => tab === "homes"
+      ? `No homes match your filters in ${place}.` : `No home searches match your filters in ${place}.`,
+    findHome: "Find a home",
+    findGuest: "Find a guest",
+    noHomeTitle: "Can’t find what you’re looking for?",
+    noHomeBody: "Post your search so hosts with a suitable home can find you.",
+    noGuestTitle: "Haven’t found the right guest?",
+    noGuestBody: "Share your home so people looking for a place like yours can find it.",
     allLocations: "All locations",
     searchIntro: "Start with the basics. You can review your details before you post.",
     offerIntro: "Have a room or a flat free? Start with the basics. Photos and the address come next.",
@@ -22,6 +39,23 @@ export const explorePublishingCopy = {
     shortSearch: "Gesuch posten",
     shortOffer: "Wohnraum teilen",
     filters: "Filter",
+    newestSort: "Neueste",
+    bestMatch: "Beste Treffer",
+    resultsCount: (tab: "homes" | "people", count: number) => tab === "homes"
+      ? count === 0 ? "Keine Angebote gefunden" : `${count} ${count === 1 ? "Angebot" : "Angebote"}`
+      : count === 0 ? "Keine Gesuche gefunden" : `${count} ${count === 1 ? "Gesuch" : "Gesuche"}`,
+    emptyTitle: (tab: "homes" | "people", place: string) => tab === "homes"
+      ? place ? `Noch keine Angebote in ${place}.` : "Hier gibt es noch keine Angebote."
+      : place ? `Noch keine Gesuche in ${place}.` : "Hier sucht gerade niemand.",
+    emptyTitleBar: "Noch leer",
+    noMatches: (tab: "homes" | "people", place: string) => tab === "homes"
+      ? `Keine passenden Angebote in ${place}.` : `Keine passenden Gesuche in ${place}.`,
+    findHome: "Wohnraum finden",
+    findGuest: "Einen Gast finden",
+    noHomeTitle: "Noch nichts Passendes gefunden?",
+    noHomeBody: "Erstelle ein Wohnungsgesuch, damit dich Menschen mit einem passenden Angebot finden können.",
+    noGuestTitle: "Noch keinen passenden Gast gefunden?",
+    noGuestBody: "Biete dein Zuhause an, damit Menschen, die so einen Ort suchen, es finden können.",
     allLocations: "Alle Orte",
     searchIntro: "Fang mit den wichtigsten Angaben an. Vor dem Veröffentlichen kannst du alles noch einmal prüfen.",
     offerIntro: "Hast du ein Zimmer oder eine Wohnung frei? Fang mit den wichtigsten Angaben an. Fotos und Adresse kommen danach.",

@@ -1,16 +1,17 @@
+import { exploreHref } from "@/lib/explore-href";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { explorePublishingCopy } from "@/lib/explore-copy";
-import Form from "next/form";
+import { NoticeboardLocationForm } from "@/components/noticeboard-location-form";
 import { canSeeNames } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
-import { getNoticeboard } from "@/lib/showcase";
+import { getNoticeboard, noticeboardSelection } from "@/lib/showcase";
 import { currentUser } from "@/lib/session";
 import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
-import { listMemberSearches } from "@/lib/requests";
+import { listMemberSearches, listMemberSearchLocations } from "@/lib/requests";
 import { PRINCIPLES } from "@/lib/principles";
 
 export const dynamic = "force-dynamic";
@@ -22,19 +23,29 @@ export const dynamic = "force-dynamic";
  * three promises. Search itself lives on Explore (/search).
  */
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ location?: string | string[]; lang?: string | string[] }>;
+  searchParams: Promise<{ location?: string | string[]; searchLocation?: string | string[]; lang?: string | string[] }>;
 }) {
-  const { location, lang } = await searchParams;
+  const { location, searchLocation, lang } = await searchParams;
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
-  const noticeboard = viewer ? await getNoticeboard(typeof location === "string" ? location : undefined, 3) : null;
-  const people = noticeboard ? await listMemberSearches({ location: noticeboard.selected, limit: 3 }).catch(() => null) : null;
+  const [noticeboard, searchLocations] = await Promise.all([
+    getNoticeboard(typeof location === "string" ? location : undefined, 3, Boolean(viewer)),
+    listMemberSearchLocations().catch(() => []),
+  ]);
+  const searchOptions: Awaited<ReturnType<typeof getNoticeboard>>["options"] = new Map();
+  for (const { city, areas } of searchLocations) {
+    searchOptions.set(`city:${city}`, { label: city, city });
+    for (const area of areas ?? []) {
+      if (area !== city) searchOptions.set(`area:${area}`, { label: area, city });
+    }
+  }
+  const selectedSearch = noticeboardSelection(typeof searchLocation === "string" ? searchLocation : undefined, searchOptions);
+  const people = await listMemberSearches({ location: selectedSearch, limit: 3 }).catch(() => null);
 
   return (
     <>
       <Front />
-      {/* No posts without a Telegram sign-in (src/lib/access.ts). */}
-      {noticeboard ? <Noticeboard {...noticeboard} people={people} canSeePeople={canSeeNames(viewer)} locale={locale} /> : <SignInForBoard />}
+      <Noticeboard {...noticeboard} people={people} searchOptions={searchOptions} selectedSearch={selectedSearch} canSeePeople={canSeeNames(viewer)} locale={locale} />
       <Principles />
       <Origin />
     </>
@@ -82,101 +93,131 @@ const BOARD_COLS: Record<number, string> = {
 };
 
 /** Real, published homes only, with the same area labels as Explore. */
-function Noticeboard({ homes, options, selected, people, canSeePeople, locale }: Awaited<ReturnType<typeof getNoticeboard>> & {
+function Noticeboard({ homes, options, selected, people, searchOptions, selectedSearch, canSeePeople, locale }: Awaited<ReturnType<typeof getNoticeboard>> & {
+  searchOptions: Awaited<ReturnType<typeof getNoticeboard>>["options"];
+  selectedSearch: string;
   canSeePeople: boolean;
   locale: keyof typeof explorePublishingCopy;
   people: Awaited<ReturnType<typeof listMemberSearches>> | null;
 }) {
-  const cities = [...options].filter(([key]) => key.startsWith("city:"))
-    .sort(([, a], [, b]) => a.label.localeCompare(b.label));
-  const areas = [...options].filter(([key]) => key.startsWith("area:"))
-    .sort(([, a], [, b]) => a.label.localeCompare(b.label));
   return (
     <section aria-labelledby="board" className="mx-auto max-w-6xl px-5 pt-10 lg:px-6 lg:pt-20">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="v6-edition">The noticeboard</p>
-        {cities.length > 0 && (
-          <Form action="/#board" className="flex max-w-full items-center gap-2">
-            {locale === "de" && <input type="hidden" name="lang" value={locale} />}
-            <label htmlFor="noticeboard-location" className="sr-only">City or area</label>
-            <select key={selected} id="noticeboard-location" name="location" defaultValue={selected}
-                    className="field min-w-0 max-w-[min(55vw,16rem)] text-sm">
-              <option value="">All locations</option>
-              {cities.map(([key, city]) => (
-                <optgroup key={key} label={city.label}>
-                  <option value={key}>All of {city.label}</option>
-                  {areas.filter(([, area]) => area.city === city.city).map(([areaKey, area]) => (
-                    <option key={areaKey} value={areaKey}>{area.label}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <button type="submit" className="btn btn-secondary">Show</button>
-          </Form>
-        )}
-      </div>
-      <div className="mt-3">
-        <NoticeboardHeading id="board" title="Recent home offers." browse="See all homes ›" kind="search" locale={locale} />
-      </div>
+      <p className="v6-edition">The noticeboard</p>
+      <NoticeboardHeading id="board" title="Recent home offers." kind="search" locale={locale} location={options.get(selected)} area={selected.startsWith("area:")}>
+        <NoticeboardLocation id="board" name="location" options={options} selected={selected}
+          otherName="searchLocation" otherSelected={selectedSearch} locale={locale} />
+      </NoticeboardHeading>
 
       {homes.length > 0 ? (
         // The 3 latest: one under another on phones, in a row from tablets.
-        <div className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[Math.min(homes.length, 3)]}`}>
-          {homes.map((home) => <HomeRow key={home.id} home={home} />)}
+        <div className={`mt-3 grid gap-4 md:gap-x-8 ${BOARD_COLS[Math.min(homes.length, 3)]}`}>
+          {homes.map((home) => <HomeRow key={home.id} home={home} polaroid locale={locale} />)}
         </div>
       ) : (
         <div className="mt-5 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
           <WindowTitleBar label="Noticeboard" />
           <div className="px-5 py-4">
-          <p className="text-[1.0625rem] font-medium">New board, same neighbours.</p>
-          <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
+          <p className="text-[1.0625rem] font-medium">{selected ? "No active home offers in this area yet." : "New board, same neighbours."}</p>
+          {!selected && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
             We&apos;ve just moved over from the Telegram group, so the first homes
             are still to be pinned up. Have a room or a flat coming free?
-          </p>
+          </p>}
           <PublishingQuickStart kind="offer" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</PublishingQuickStart>
           </div>
         </div>
       )}
 
+      <NoticeboardBrowse kind="search" locale={locale} mobile />
       <section aria-labelledby="board-people" className="mt-10 border-t border-[#E8E1D6] pt-8">
-        <NoticeboardHeading id="board-people" title="Recent home searches." browse="See everyone looking ›" kind="offer" locale={locale} />
+        <NoticeboardHeading id="board-people" title="Recent home searches." kind="offer" locale={locale} location={searchOptions.get(selectedSearch)} area={selectedSearch.startsWith("area:")}>
+          <NoticeboardLocation id="board-people" name="searchLocation" options={searchOptions} selected={selectedSearch}
+            otherName="location" otherSelected={selected} locale={locale} />
+        </NoticeboardHeading>
         {people && people.length > 0 ? (
-          <div className={`mt-1 grid divide-y divide-[#E8E1D6] md:gap-x-8 md:divide-y-0 ${BOARD_COLS[people.length]}`}>
-            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={canSeePeople ? member : undefined} />)}
+          <div className={`mt-3 grid gap-4 md:gap-x-8 ${BOARD_COLS[people.length]}`}>
+            {people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={canSeePeople ? member : undefined} polaroid />)}
           </div>
         ) : (
           <p className="mt-2 text-sm text-ink-muted">
-            {people === null ? "Home searches couldn’t be loaded." : selected ? "No active home searches in this area yet." : "No active home searches yet."}
+            {people === null ? "Home searches couldn’t be loaded." : selectedSearch ? "No active home searches in this area yet." : "No active home searches yet."}
           </p>
         )}
+        <NoticeboardBrowse kind="offer" locale={locale} mobile />
       </section>
 
     </section>
   );
 }
 
-function NoticeboardHeading({ id, title, browse, kind, locale }: {
+function NoticeboardLocation({ id, name, options, selected, otherName, otherSelected, locale }: {
   id: string;
-  title: string;
-  browse: string;
-  kind: "search" | "offer";
+  name: "location" | "searchLocation";
+  options: Awaited<ReturnType<typeof getNoticeboard>>["options"];
+  selected: string;
+  otherName: "location" | "searchLocation";
+  otherSelected: string;
   locale: keyof typeof explorePublishingCopy;
 }) {
+  const byLabel = ([, a]: [string, { label: string }], [, b]: [string, { label: string }]) => a.label.localeCompare(b.label);
+  const cities = [...options].filter(([key]) => key.startsWith("city:")).sort(byLabel);
+  const areas = [...options].filter(([key]) => key.startsWith("area:")).sort(byLabel);
+  return (
+    <NoticeboardLocationForm section={id} name={name} selected={selected}
+      otherName={otherName} otherSelected={otherSelected} locale={locale}
+      label={name === "location" ? "Filter recent home offers by location" : "Filter recent home searches by location"}>
+      {cities.map(([key, city]) => (
+        <optgroup key={key} label={city.label}>
+          <option value={key}>All of {city.label}</option>
+          {areas.filter(([, area]) => area.city === city.city).map(([areaKey, area]) => (
+            <option key={areaKey} value={areaKey}>{area.label}</option>
+          ))}
+        </optgroup>
+      ))}
+    </NoticeboardLocationForm>
+  );
+}
+
+type NoticeboardAction = { kind: "search" | "offer"; locale: keyof typeof explorePublishingCopy };
+
+function NoticeboardBrowse({ kind, locale, mobile = false }: NoticeboardAction & { mobile?: boolean }) {
   const params = new URLSearchParams();
   if (kind === "offer") params.set("tab", "people");
   if (locale === "de") params.set("lang", locale);
   return (
-    <div className="grid gap-y-1 md:flex md:flex-wrap md:items-center md:justify-between md:gap-x-5">
-      <h2 id={id} className="v6-h2">{title}</h2>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:gap-x-5">
-        <Link href={params.size ? `/explore?${params}` : "/explore"} className="v6-link inline-flex min-h-11 items-center text-sm">
-          {browse}
+    <Link href={params.size ? `/explore?${params}` : "/explore"}
+          className={`v6-link min-h-11 items-center text-sm ${mobile ? "mt-2 flex w-fit mx-auto md:hidden" : "hidden md:inline-flex"}`}>
+      {kind === "search" ? "See all homes ›" : "See everyone looking ›"}
+    </Link>
+  );
+}
+
+function NoticeboardHeading({ id, title, kind, locale, location, area, children }: NoticeboardAction & {
+  id: string;
+  title: string;
+  location?: { city: string; label: string };
+  area: boolean;
+  children: React.ReactNode;
+}) {
+  const copy = explorePublishingCopy[locale];
+  const query = { filters: "open", boardCity: location?.city, boardArea: area ? location?.label : undefined, lang: locale === "de" ? locale : undefined };
+  return (
+    <div className="mt-2 grid gap-2 md:mt-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id={id} className="v6-h2">{title}</h2>
+        <NoticeboardBrowse kind={kind} locale={locale} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3">
+        <div className="min-w-[7rem] flex-1 md:max-w-sm">{children}</div>
+        <Link href={exploreHref(kind === "search" ? "homes" : "people", query)}
+              className="btn btn-primary min-h-11 gap-2 px-2.5 text-center sm:px-3">
+          <span aria-hidden="true" className="relative mr-0.5 size-3 border border-current after:absolute after:-bottom-1 after:-right-1 after:h-px after:w-1.5 after:rotate-45 after:bg-current" />
+          {kind === "search" ? copy.findHome : copy.findGuest}
         </Link>
-        <PublishingQuickStart kind={kind}
-          className="btn btn-primary min-h-11 max-w-full gap-2 whitespace-normal px-3 text-center">
-          <span aria-hidden="true" className="shrink-0">+</span>
-          {explorePublishingCopy.en[kind]}
-        </PublishingQuickStart>
+        <div className="flex w-full justify-end md:ml-auto md:w-auto">
+          <PublishingQuickStart kind={kind} className="v6-link inline-flex min-h-11 items-center gap-1.5 text-sm">
+            <span aria-hidden="true">+</span>{copy[kind]}
+          </PublishingQuickStart>
+        </div>
       </div>
     </div>
   );
@@ -223,25 +264,6 @@ function Principles() {
             </li>
           ))}
         </ol>
-      </div>
-    </section>
-  );
-}
-
-/** Visitors: the board is for people signed in with Telegram. */
-function SignInForBoard() {
-  return (
-    <section aria-labelledby="board" className="mx-auto max-w-6xl px-5 pt-10 lg:px-6 lg:pt-20">
-      <p className="v6-edition">The noticeboard</p>
-      <div className="mt-3 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
-        <WindowTitleBar label="Noticeboard" />
-        <div className="px-5 py-4">
-          <h2 id="board" className="text-[1.0625rem] font-medium">Homes and people looking, for our community.</h2>
-          <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
-            Sign in with Telegram to see what&apos;s on the board.
-          </p>
-          <Link href="/sign-in?next=%2Fexplore" className="btn btn-primary mt-3">Sign in with Telegram</Link>
-        </div>
       </div>
     </section>
   );

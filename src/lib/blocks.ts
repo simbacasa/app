@@ -68,3 +68,15 @@ export function subtractStay(blocks: Block[], stay: Block): Block[] | null {
     { startDay: stay.endDay, endDay: containing.endDay },
   ]);
 }
+
+
+/** Remove booked nights from each available range they overlap. */
+export function removeBookedNights(blocks: Block[], stay: Block): Block[] {
+  return mergeBlocks(blocks.flatMap((block) => {
+    if (stay.endDay <= block.startDay || stay.startDay >= block.endDay) return [block];
+    return [
+      { startDay: block.startDay, endDay: Math.min(block.endDay, stay.startDay) },
+      { startDay: Math.max(block.startDay, stay.endDay), endDay: block.endDay },
+    ];
+  }));
+}

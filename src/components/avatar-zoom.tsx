@@ -20,7 +20,7 @@ export function AvatarZoom({
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-              className="rounded-full shrink-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="shrink-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2"
               aria-label={`See ${name ?? "this member"}'s photo`}>
         <Avatar name={name} image={image} size={size} />
       </button>

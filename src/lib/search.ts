@@ -1,3 +1,4 @@
+import { listingPhotoGroups } from "./listing-photo-groups";
 /**
  * The search service: runs both passes and assembles the results page.
  *
@@ -71,6 +72,7 @@ export interface ResultListing {
   maxNights: number | null;
   blocks: Block[];
   coverPhotoKey: string | null;
+  photoKeys?: string[];
   /** Nights of the requested stay the host marked "maybe". Exact matches only. */
   flexibleNights: number;
   /** When it was posted (ms since epoch): the date stamp on its photo. */
@@ -85,7 +87,7 @@ export interface SearchResults {
   checkOut: number;
 }
 
-export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Promise<SearchResults> {
+export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includeGallery?: boolean }): Promise<SearchResults> {
   // Never search the past: a block that has expired must not match.
   const today = todayInBerlin();
   const params: SearchParams = {
@@ -117,7 +119,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
   const [blocksByListing, flexByListing, photoByListing] = await Promise.all([
     fetchBlocks(allIds),
     fetchFlexibleDays(allIds),
-    fetchCoverPhotos(allIds),
+    fetchListingPhotos(allIds, raw.includeGallery),
   ]);
 
   const toResult = (row: ListingRow): ResultListing => ({
@@ -142,7 +144,8 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
     minNights: row.min_nights,
     maxNights: row.max_nights,
     blocks: blocksByListing.get(row.id) ?? [],
-    coverPhotoKey: photoByListing.get(row.id) ?? null,
+    coverPhotoKey: photoByListing.get(row.id)?.[0] ?? null,
+    photoKeys: photoByListing.get(row.id),
     flexibleNights: countFlexibleNights(flexByListing.get(row.id) ?? [], stay),
     // int8 arrives from the driver as a string.
     createdAt: Number(row.created_at),
@@ -210,11 +213,11 @@ async function fetchFlexibleDays(ids: number[]): Promise<Map<number, number[]>> 
   return map;
 }
 
-async function fetchCoverPhotos(ids: number[]): Promise<Map<number, string>> {
-  const q = coverPhotosQuery(ids);
+async function fetchListingPhotos(ids: number[], includeGallery = false) {
+  const q = coverPhotosQuery(ids, includeGallery);
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; r2_key: string }[];
-  return new Map(rows.map((r) => [r.listing_id, r.r2_key]));
+  return listingPhotoGroups(rows.map(({ listing_id, r2_key }) => ({ listingId: listing_id, key: r2_key })));
 }
 
 export interface ResultHost {

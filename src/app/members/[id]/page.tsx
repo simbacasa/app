@@ -50,7 +50,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       <div className="mb-2"><HistoryBack fallback="/" /></div>
       {/* One profile for everyone: host today, seeker tomorrow, same page. */}
       <header>
-        <AvatarZoom name={person.name} image={person.image} size={76} />
+        <AvatarZoom name={person.name} image={person.image} size={88} />
         <h1 className="v6-h1 mt-4">{person.name ?? "A member"}.</h1>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}

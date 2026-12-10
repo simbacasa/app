@@ -22,6 +22,7 @@ describe("effective status", () => {
   it("expires on its own on the check-out day", () => {
     // Half-open: the 15th is check-out, so nothing of the stay is left.
     expect(effectiveStatus(request(), d("2026-03-15"))).toBe("expired");
+    expect(effectiveStatus(request({ status: "paused" }), d("2026-03-15"))).toBe("expired");
   });
 
   it("keeps a status the seeker chose, even after the dates pass", () => {

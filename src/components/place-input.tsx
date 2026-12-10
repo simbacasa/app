@@ -8,62 +8,87 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, required = false, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, onEdit, onSubmitText, inputClassName = "field", required = false, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
+  initialText?: string;
+  onEdit?: () => void;
+  onSubmitText?: (text: string) => void;
+  inputClassName?: string;
   place: PlaceSuggestion | null;
   onChange: (place: PlaceSuggestion | null) => void;
   required?: boolean;
   placeholder?: string;
 }) {
-  const [text, setText] = useState(place?.label ?? "");
+  const [text, setText] = useState(place?.label ?? initialText ?? "");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
-  const skipNextLookup = useRef(true);
+  const [query, setQuery] = useState("");
+  const request = useRef<AbortController | null>(null);
 
-  // Wait for a pause in typing: fair use of the free geocoding service.
+  // Only edits initiate requests. A prefilled or confirmed city should stay closed.
   useEffect(() => {
-    if (skipNextLookup.current) {
-      skipNextLookup.current = false;
-      return;
-    }
-    if (text.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
+    if (query.length < 2) return;
+    const controller = new AbortController();
+    request.current = controller;
     const timer = setTimeout(async () => {
+      if (controller.signal.aborted) return;
       try {
-        const response = await fetch(`/api/places?q=${encodeURIComponent(text)}`);
+        const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
-        setSuggestions(body.places ?? []);
-        setOpen(true);
+        if (controller.signal.aborted) return;
+        const places = body.places ?? [];
+        setSuggestions(places);
+        setOpen(places.length > 0);
         setHighlighted(-1);
       } catch {
-        setSuggestions([]);
+        if (!controller.signal.aborted) setSuggestions([]);
       }
     }, 400);
-    return () => clearTimeout(timer);
-  }, [text]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        request.current?.abort();
+        setQuery("");
+        setOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
-  function choose(p: PlaceSuggestion) {
-    skipNextLookup.current = true;
-    setText(p.label);
-    onChange(p);
+  function closeSuggestions() {
+    request.current?.abort();
+    setQuery("");
     setOpen(false);
     setSuggestions([]);
   }
 
+  function choose(p: PlaceSuggestion) {
+    closeSuggestions();
+    setText(p.label);
+    onChange(p);
+  }
+
   function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && onSubmitText && (!open || (highlighted < 0 && suggestions.length !== 1))) {
+      e.preventDefault();
+      closeSuggestions();
+      onSubmitText(text.trim());
+      return;
+    }
+    if (e.key === "Escape") {
+      closeSuggestions();
+      return;
+    }
     if (!open || suggestions.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -74,8 +99,6 @@ export function PlaceInput({
     } else if (e.key === "Enter" && (highlighted >= 0 || suggestions.length === 1)) {
       e.preventDefault();
       choose(suggestions[Math.max(0, highlighted)]);
-    } else if (e.key === "Escape") {
-      setOpen(false);
     }
   }
 
@@ -85,12 +108,21 @@ export function PlaceInput({
         id={id}
         required={required}
         maxLength={80}
-        className="field"
+        className={inputClassName}
         value={text}
         autoComplete="off"
         placeholder={placeholder}
         onChange={(e) => {
-          setText(e.target.value);
+          const value = e.target.value;
+          const nextQuery = value.trim();
+          if (nextQuery !== query) {
+            request.current?.abort();
+            setQuery(nextQuery);
+            setSuggestions([]);
+            setOpen(false);
+          }
+          setText(value);
+          onEdit?.();
           if (place) onChange(null);
         }}
         onFocus={() => suggestions.length > 0 && setOpen(true)}

@@ -1,3 +1,6 @@
+import { explorePublishingCopy } from "@/lib/explore-copy";
+import { PublishInvitation } from "@/components/explore/publish-invitation";
+import { noticeboardScope } from "@/lib/noticeboard-search";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -52,10 +55,12 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   const mine = ownSearches.find((r) => String(r.id) === raw.mine) ?? null;
   // No dates yet: Explore shows the board.
   if (!raw.checkIn && !raw.checkOut) return null;
+  const scope = noticeboardScope(raw);
+  const prefill = postPrefillQuery({ ...raw, city: raw.city ?? (scope.city || undefined) });
   const parsed = searchSchema.safeParse({
     checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
     // A budget is in the searched city's currency, so it needs a city.
-    maxPrice: raw.city ? raw.maxPrice ?? null : null, roomType: raw.roomType ?? null,
+    maxPrice: raw.city || scope.city ? raw.maxPrice ?? null : null, roomType: raw.roomType ?? null,
     budgetUnit: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
     flintaOnly: raw.flintaOnly === "1",
     anmeldung: raw.anmeldung === "1", pets: raw.pets === "1",
@@ -87,8 +92,10 @@ export async function HomesResults({ raw }: { raw: Raw }) {
     anmeldung: q.anmeldung,
     pets: q.pets,
     bbox: parseBbox(q.bbox),
+    scope,
     near: null,
     swapOnly,
+    includeGallery: Boolean(viewer && !viewer.isBanned),
   });
 
 
@@ -124,8 +131,12 @@ export async function HomesResults({ raw }: { raw: Raw }) {
   // One list by fit: the exact matches (100%), then the close ones, best first.
   restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
+  const place = typeof raw.city === "string" ? raw.city : scope.area || scope.city;
+  const copy = explorePublishingCopy[raw.lang === "de" ? "de" : "en"];
   return (
-    <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={typeof raw.city === "string" ? raw.city : null}
+    <>
+    <p className="mt-2 text-sm text-ink-muted md:hidden">{copy.resultsCount("homes", exact.length + nearMisses.length)}</p>
+    <Shell canFilterSwaps={full} checkIn={checkIn} checkOut={checkOut} guests={q.guests} place={place || null}
            budget={q.maxPrice !== null ? formatRate(q.maxPrice * 100, budgetUnit, currencyFor(typeof raw.country === "string" ? raw.country : null)) : null}
            roomType={q.roomType}
            searchActions={
@@ -148,8 +159,10 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                )}
                {mine ? (
                  <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>
-               ) : (
-                 <PublishingQuickStart kind="search" prefill={postPrefillQuery(raw)} className="btn btn-secondary">Post this search</PublishingQuickStart>
+               ) : exact.length > 0 && (
+                 <PublishingQuickStart kind="search" prefill={prefill} className="btn btn-secondary">
+                   {explorePublishingCopy[raw.lang === "de" ? "de" : "en"].search}
+                 </PublishingQuickStart>
                )}
              </div>
            }>
@@ -158,7 +171,10 @@ export async function HomesResults({ raw }: { raw: Raw }) {
           {/* Phones: the map is a view you open from here, not a floating button. */}
           <MobileMapToggle exact={exact} nearMisses={nearMisses} />
           {nothing ? (
-            <EmptyState swapOnly={swapOnly} />
+            <>
+              <EmptyState swapOnly={swapOnly} title={place ? copy.noMatches("homes", place) : undefined} />
+              {!mine && <PublishInvitation kind="search" prefill={prefill} locale={raw.lang === "de" ? "de" : "en"} />}
+            </>
           ) : (
             <>
               {bothWays.size > 0 && (
@@ -167,11 +183,11 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                     note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
                   <div className="mt-2">
                     {twoWayExact.map((l) => (
-                      <ListingCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
+                      <ListingCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                    host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                     {twoWayNear.map((l) => (
-                      <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
+                      <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                     host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                   </div>
@@ -189,7 +205,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                   <div className="mt-2">
                     <ProgressiveList noun="homes">
                       {restExact.map((l) => (
-                        <ListingCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
+                        <ListingCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                      host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
@@ -206,13 +222,14 @@ export async function HomesResults({ raw }: { raw: Raw }) {
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
                       {restNear.map((l) => (
-                        <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} checkIn={checkIn} checkOut={checkOut}
+                        <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                       host={hosts.get(l.id) ?? null} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
                   </div>
                 </section>
               )}
+              {exact.length === 0 && !mine && <PublishInvitation kind="search" prefill={prefill} locale={raw.lang === "de" ? "de" : "en"} />}
             </>
           )}
         </div>
@@ -224,6 +241,7 @@ export async function HomesResults({ raw }: { raw: Raw }) {
         </div>
       </div>
     </Shell>
+    </>
   );
 }
 
@@ -257,10 +275,10 @@ function SectionHead({ id, title, note }: {
   );
 }
 
-function EmptyState({ swapOnly }: { swapOnly: boolean }) {
+function EmptyState({ swapOnly, title }: { swapOnly: boolean; title?: string }) {
   return (
     <div className="max-w-lg py-6">
-      <p className="v6-h2">{swapOnly ? "No swap offers fit this search." : "Nothing here just yet."}</p>
+      <p className="v6-h2">{swapOnly ? "No swap offers fit this search." : title ?? "Nothing here just yet."}</p>
       <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
         {swapOnly ? "Adjust your dates or turn off Swap possible to see more homes." :
           "Try widening the dates or raising the budget."}

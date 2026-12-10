@@ -8,6 +8,7 @@ import { formatRange } from "@/lib/dates";
 import { quoteForStay, formatMoney, formatAllRates } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
 import { Avatar } from "./avatar";
+import { PhotoCarousel } from "./photo-carousel";
 
 interface Props {
   listing: ResultListing;
@@ -18,6 +19,7 @@ interface Props {
   /** LOCAL DRAFT: the host is open to swapping this place. */
   swap?: boolean;
   searchUrl?: string;
+  locale?: "en" | "de";
   /** LOCAL DRAFT: why it fits both ways, for the top section. */
   bothWays?: string | null;
 }
@@ -29,16 +31,17 @@ interface Props {
  *
  * Phone: photo on top. From `sm`: a large print beside the text.
  */
-export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl }: Props) {
+export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en" }: Props) {
   const nights = checkOut - checkIn;
+  const query = new URLSearchParams();
+  if (searchUrl) query.set("fromSearch", searchUrl);
+  if (locale === "de") query.set("lang", locale);
+  const href = `/listing/${listing.id}${query.size ? `?${query}` : ""}`;
 
   return (
-    <article className="group">
-      <Link href={{ pathname: `/listing/${listing.id}`, query: searchUrl ? { fromSearch: searchUrl } : undefined }}
-            className="block py-5 sm:flex sm:gap-6">
-        <Cover listing={listing} />
-
-        <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+    <article className="group block py-5 sm:flex sm:gap-6">
+      <Cover listing={listing} href={href} locale={locale} />
+      <Link href={href} className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
           {bothWays && <BothWaysReason reason={bothWays} />}
           <FitsStamp flexibleNights={listing.flexibleNights} />
 
@@ -57,7 +60,6 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
           <Facts listing={listing} swap={swap} />
 
           {host && <HostLine host={host} />}
-        </div>
       </Link>
     </article>
   );
@@ -67,17 +69,18 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
  * A listing that doesn't fit as posted, with exactly what doesn't fit. It
  * never says "available": the host would have to agree to something first.
  */
-export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl }:
+export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en" }:
   Props & { listing: ResultListing & { near: NearMiss } }) {
   const nights = checkOut - checkIn;
+  const query = new URLSearchParams();
+  if (searchUrl) query.set("fromSearch", searchUrl);
+  if (locale === "de") query.set("lang", locale);
+  const href = `/listing/${listing.id}${query.size ? `?${query}` : ""}`;
 
   return (
-    <article className="group">
-      <Link href={{ pathname: `/listing/${listing.id}`, query: searchUrl ? { fromSearch: searchUrl } : undefined }}
-            className="block py-5 sm:flex sm:gap-6">
-        <Cover listing={listing} muted />
-
-        <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+    <article className="group block py-5 sm:flex sm:gap-6">
+      <Cover listing={listing} href={href} locale={locale} muted />
+      <Link href={href} className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
           {bothWays && <BothWaysReason reason={bothWays} />}
           {/* The reason leads: how much fits, as a small retro meter, then
               exactly what doesn't, said plainly. */}
@@ -96,7 +99,6 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
           <Facts listing={listing} swap={swap} />
 
           {host && <HostLine host={host} />}
-        </div>
       </Link>
     </article>
   );
@@ -106,19 +108,19 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
  * How well a near miss fits: a row of pixel blocks filling up like a loading
  * bar, with the percent in VT323. Petrol on petrol tint, no box.
  */
-export function FitMeter({ percent }: { percent: number }) {
+export function FitMeter({ percent, compact = false }: { percent: number; compact?: boolean }) {
   const filled = fitSegments(percent);
   return (
-    <p className="flex items-center gap-2.5" role="meter" aria-valuemin={0} aria-valuemax={100}
+    <p className={compact ? "flex items-center gap-2 md:gap-2.5" : "flex items-center gap-2.5"} role="meter" aria-valuemin={0} aria-valuemax={100}
        aria-valuenow={percent} aria-label={percent === 100 ? "Fits your search" : `Fits ${percent}%`}>
       <span className="flex gap-[3px]" aria-hidden>
         {Array.from({ length: FIT_SEGMENTS }, (_, i) => (
           <span key={i}
-                className={`fit-seg h-3 w-[7px] ${i < filled ? "bg-petrol" : "bg-petrol-tint"}`}
+                className={`fit-seg h-3 w-[7px] ${compact ? "max-md:h-2.5 max-md:w-1.5" : ""} ${i < filled ? "bg-petrol" : "bg-petrol-tint"}`}
                 style={{ animationDelay: `${i * 45}ms` }} />
         ))}
       </span>
-      <span className="retro text-[1.125rem] leading-none text-petrol" aria-hidden>{percent}% fit</span>
+      <span className={`retro text-[1.125rem] leading-none text-petrol ${compact ? "max-md:text-base" : ""}`} aria-hidden>{percent}% fit</span>
     </p>
   );
 }
@@ -253,26 +255,23 @@ function HostLine({ host }: { host: ResultHost }) {
   );
 }
 
-function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boolean }) {
-  const frame =
-    "relative overflow-hidden shrink-0 bg-[#EEE9DF] aspect-[16/10] w-full sm:aspect-[4/3] sm:w-56 md:w-64 sm:self-start " +
-    (muted ? "sm:opacity-90 " : "");
+function Cover({ listing, href, locale, muted = false }: {
+  listing: ResultListing; href: string; locale: "en" | "de"; muted?: boolean;
+}) {
+  const ratio = "aspect-[16/10] sm:aspect-[4/3]";
+  const frame = `w-full shrink-0 self-start sm:w-56 md:w-64 ${muted ? "sm:opacity-90" : ""}`;
 
-  // No photo yet: a quiet placeholder, not a grey hole or a fake picture.
   if (!listing.coverPhotoKey) {
     return (
-      <div className={frame + "grid place-items-center"}>
-        <span className="text-xs text-ink-muted">No photo yet</span>
-      </div>
+      <Link href={href} className={`${frame} ${ratio} grid place-items-center bg-[#EEE9DF]`}>
+        <span className="text-xs text-ink-muted">{locale === "de" ? "Noch kein Foto" : "No photo yet"}</span>
+      </Link>
     );
   }
 
   return (
-    <div className={frame}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photoUrl(listing.coverPhotoKey, 800)} alt=""
-           className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]" loading="lazy" />
-    </div>
+    <PhotoCarousel variant="card" className={frame} aspectClass={ratio} href={href} listingTitle={listing.title}
+      locale={locale} urls={(listing.photoKeys ?? [listing.coverPhotoKey]).map((key) => photoUrl(key, 800))} />
   );
 }
 

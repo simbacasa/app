@@ -1,3 +1,7 @@
+import { explorePublishingCopy } from "@/lib/explore-copy";
+import { PublishInvitation } from "@/components/explore/publish-invitation";
+import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
+import { postPrefillQuery } from "@/lib/post-prefill";
 import Link from "next/link";
 import { canSeeNames } from "@/lib/access";
 import { HomeSearchCard } from "@/components/home-search-card";
@@ -64,7 +68,8 @@ async function ownOffers(userId: string) {
 export async function PeopleResults({ raw }: { raw: Raw }) {
   const viewer = await currentUser().catch(() => null);
   const canSeePeople = canSeeNames(viewer); // names only; the search itself is for anyone signed in
-  const urlCriteria = peopleCriteria(raw);
+  const scope = noticeboardScope(raw);
+  const urlCriteria = peopleCriteria({ ...raw, city: raw.city ?? (scope.city || undefined) });
   const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null
     || urlCriteria.roomType || (urlCriteria.guests && urlCriteria.guests > 1));
 
@@ -74,10 +79,15 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
   const c = offer ? criteriaForListing(offer) : urlCriteria;
 
   const rows: Flat[] = (await listMemberSearches()).map(({ request, member }) => ({ ...request, member }));
-  const { exact, near } = matchPeople(viewer ? rows.filter((r) => r.seekerId !== viewer.id) : rows, c);
+  const selectedAreas = new Set(scope.districts.map(noticeboardNeighbourhood));
+  const candidates = rows.filter((r) => r.seekerId !== viewer?.id
+    && (!scope.city || r.city.toLowerCase() === scope.city.toLowerCase())
+    && (!scope.country || r.country === scope.country)
+    && (!selectedAreas.size || !r.areas.length || r.areas.some((area) => selectedAreas.has(noticeboardNeighbourhood(area)))));
+  const { exact, near } = matchPeople(candidates, c);
   const dated = c.checkIn != null && c.checkOut != null;
   const nights = dated ? c.checkOut! - c.checkIn! : 0;
-  const place = str(raw.city);
+  const place = str(raw.city) ?? (scope.area || scope.city || null);
   const ranked = offer ? byFit([...exact, ...near]) : exact;
   // Nothing to filter or rank by: Explore shows its newest-first board.
   if (!filtered && !offer) return null;
@@ -87,24 +97,26 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
     <div key={r.id} className="pt-4">
       {(meter || reasons.length > 0) && (
         <div className="mb-2">
-          {meter && <FitMeter percent={fit} />}
+          {meter && <FitMeter percent={fit} compact />}
           <FitReasons reasons={reasons} />
         </div>
       )}
       <HomeSearchCard href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : `/requests/${r.id}`} member={canSeePeople ? r.member : undefined}
         city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
         roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas}
-        note={r.note}
+        note={viewer ? r.note : null}
         budget={r.maxBudgetCents !== null && r.budgetPeriod ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null} />
     </div>
   );
 
+  const copy = explorePublishingCopy[raw.lang === "de" ? "de" : "en"];
   return (
-    <div className="max-w-3xl pt-5 pb-10">
+    <div className="max-w-3xl pt-2 pb-10 md:pt-5">
+      <p className="text-sm text-ink-muted md:hidden">{copy.resultsCount("people", offer ? ranked.length : exact.length + near.length)}</p>
 
       {/* The host's filters: the form until there are some, then one line to edit them. */}
       {filtered ? (
-        <div className="mt-5">
+        <div className="mt-2 md:mt-5">
           <PeopleSummary
             line1={`${place ?? "Anywhere"} · ${urlCriteria.checkIn != null && urlCriteria.checkOut != null ? formatRange(urlCriteria.checkIn, urlCriteria.checkOut) : "any dates"}`}
             line2={[
@@ -114,7 +126,7 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
             ].join(" · ")} />
         </div>
       ) : (
-        <div className="mt-5">
+        <div className="mt-2 md:mt-5">
           <PeopleSummary line1="Any place · any dates" line2="Add the dates and price you have free" />
         </div>
       )}
@@ -142,7 +154,7 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
             ? ranked.length === 0 ? "Nobody's search fits your home yet." : `${ranked.length} ${ranked.length === 1 ? "person" : "people"} near your dates.`
             : !filtered
             ? exact.length === 0 ? "No open home searches yet." : `${exact.length} ${exact.length === 1 ? "member is" : "members are"} looking.`
-            : exact.length === 0 ? "Nobody fits that exactly."
+            : exact.length === 0 ? place ? copy.noMatches("people", place) : "Nobody fits that exactly."
             : `${exact.length} ${exact.length === 1 ? "person fits" : "people fit"}.`}
         </h2>
         <p className="mt-1.5 max-w-prose text-sm text-ink-muted">
@@ -153,6 +165,10 @@ export async function PeopleResults({ raw }: { raw: Raw }) {
             : <>{dated ? `Their whole stay is inside ${formatRange(c.checkIn!, c.checkOut!)}, ${nights} ${nights === 1 ? "night" : "nights"}` : "Their search fits what you entered"}
                 {place ? `, looking in or near ${place}` : ""}.</>}
         </p>
+        {ranked.length === 0 && !offer && (
+          <PublishInvitation kind="offer" prefill={postPrefillQuery({ ...raw, city: raw.city ?? (scope.city || undefined) })}
+            locale={raw.lang === "de" ? "de" : "en"} />
+        )}
         {ranked.length > 0 && (
           <div className="mt-4 space-y-5"><ProgressiveList noun="people">{ranked.map((m) => card(m, Boolean(offer)))}</ProgressiveList></div>
         )}

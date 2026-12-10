@@ -28,12 +28,12 @@ import type { Executor } from "./post-limits";
 import { isOwnPublishedListing } from "./swap";
 import { getActiveMemberSearch, REQUEST_ROOM_LABEL } from "./requests";
 import { formatAllRates, formatRate } from "./pricing";
-import { formatRange } from "./dates";
+import { formatRange, todayInBerlin } from "./dates";
 import { areaOf } from "./visibility";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
-  syncTelegramPost, removeTelegramPost, offerKey, searchKey, searchTarget, inactiveSearchPosts, postsNeedingAttention, postsWithDeferredEdits,
+  syncTelegramPost, removeTelegramPost, offerKey, searchKey, searchTarget, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits,
 } from "./telegram-posts";
 
 export { botCall, isBotConfigured };
@@ -133,13 +133,15 @@ async function nameOf(userId: string): Promise<string> {
 }
 
 /** A host marked a place taken with a member staying: tell the guest. */
-export async function onStayRecorded(stayId: number) {
+export async function onStayRecorded(stayId: number, periods?: readonly { startDay: number; endDay: number }[]) {
   await quietly("tell the guest about their stay", async () => {
     const [stay] = await getDb().select().from(stays).where(eq(stays.id, stayId)).limit(1);
     if (!stay?.guestId) return;
+    const dates = periods?.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(" · ")
+      ?? (stay.startsOn !== null && stay.endsOn !== null ? formatRange(stay.startsOn, stay.endsOn) : null);
     const lines = [
-      stay.startsOn !== null && stay.endsOn !== null
-        ? `${escapeHtml(await nameOf(stay.hostId))} marked ${escapeHtml(formatRange(stay.startsOn, stay.endsOn))} as taken at <b>${escapeHtml(stay.listingTitle)}</b>, with you staying.`
+      dates
+        ? `${escapeHtml(await nameOf(stay.hostId))} marked ${escapeHtml(dates)} as taken at <b>${escapeHtml(stay.listingTitle)}</b>, with you staying.`
         : `${escapeHtml(await nameOf(stay.hostId))} marked <b>${escapeHtml(stay.listingTitle)}</b> as taken, with you staying.`,
       ...(reviewsEnabled() ? ["After your stay, you'll be asked to write a short review of each other."] : []),
     ];
@@ -266,7 +268,8 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   if (!live) return null;
   const listing = await getListing(listingId, db);
   if (listing?.status !== "published") return null;
-  const blocks = listing.blocks;
+  const today = todayInBerlin();
+  const blocks = listing.blocks.filter((block) => block.endDay > today);
   const when = blocks.length > 0
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
     : null;
@@ -337,7 +340,8 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   const attention = await postsNeedingAttention();
   const deferred = await postsWithDeferredEdits();
   const inactive = searchTarget() ? await inactiveSearchPosts() : [];
-  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactive]
+  const expiredPeriods = searchTarget() ? await offersWithExpiredPeriods() : [];
+  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactive, ...expiredPeriods]
     .map((post) => post.postKey));
   let retried = 0;
   for (const key of keys) {

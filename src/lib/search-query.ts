@@ -13,6 +13,7 @@
  * A test asserts they do — if you change one, change the other.
  */
 
+import { noticeboardNeighbourhood } from "./noticeboard-search";
 import { liveOfferSql } from "./post-discovery";
 import { todayInBerlin } from "./dates";
 import { NEAR_MISS_BUDGET_FACTOR, NEAR_MISS_WINDOW_PAD } from "./matching";
@@ -32,6 +33,7 @@ export interface SearchParams {
   pets: boolean;
   /** If set, only include swap offers and searches still active on this day. */
   swapActiveSince?: number;
+  scope?: { city: string; districts: string[]; country?: string };
   /** Map viewport, when the seeker has panned to "search this area". */
   bbox: { south: number; north: number; west: number; east: number } | null;
   /** Radius search: everything within `radiusM` metres of a point. */
@@ -81,6 +83,16 @@ function commonFilters(
   guests: number,
 ): string[] {
   const clauses: string[] = [liveOfferSql(q.bind(todayInBerlin()))];
+
+  if (p.scope?.city) {
+    clauses.push(`lower(trim(l.city)) = lower(${q.bind(p.scope.city)})`);
+    if (p.scope.country) clauses.push(`l.country = ${q.bind(p.scope.country)}`);
+    if (p.scope.districts.length) {
+      const districts = p.scope.districts.map(noticeboardNeighbourhood);
+      clauses.push(`EXISTS (SELECT 1 FROM unnest(string_to_array(l.address, ',')) WITH ORDINALITY AS part(label, position)
+          WHERE position > 1 AND lower(trim(label)) = ANY(${q.bind(districts)}::text[]))`);
+    }
+  }
 
   clauses.push(`l.max_guests >= ${q.bind(guests)}`);
 
@@ -136,6 +148,7 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
   const nightsB = q.bind(nights);
   const checkIn = q.bind(p.checkIn);
   const checkOut = q.bind(p.checkOut);
+  const today = q.bind(todayInBerlin());
 
   const sql = `
     SELECT ${LISTING_COLUMNS}
@@ -148,6 +161,7 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
         WHERE b.listing_id = l.id
           AND b.start_day <= ${checkIn}
           AND b.end_day   >= ${checkOut}
+          AND b.end_day   >  ${today}
       )
     ORDER BY l.price_per_night_cents ASC, l.id ASC
     LIMIT 100
@@ -176,7 +190,7 @@ export function relaxedQuery(
 
   const exclusion =
     excludeIds.length > 0 ? `AND l.id <> ALL(${q.bind(excludeIds)})` : "";
-  const from = q.bind(p.checkIn - NEAR_MISS_WINDOW_PAD);
+  const from = q.bind(Math.max(todayInBerlin(), p.checkIn - NEAR_MISS_WINDOW_PAD));
   const to = q.bind(p.checkOut + NEAR_MISS_WINDOW_PAD);
 
   const sql = `
@@ -200,9 +214,9 @@ export function blocksForListingsQuery(ids: number[]): { sql: string; binds: unk
   return {
     sql: `SELECT listing_id, start_day, end_day
           FROM availability_blocks
-          WHERE listing_id = ANY($1)
+          WHERE listing_id = ANY($1) AND end_day > $2
           ORDER BY listing_id, start_day`,
-    binds: [ids],
+    binds: [ids, todayInBerlin()],
   };
 }
 
@@ -230,11 +244,12 @@ export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unkn
   };
 }
 
-/** First photo of each listing, for result cards. One query for the whole page. */
-export function coverPhotosQuery(ids: number[]): { sql: string; binds: unknown[] } {
+/** Cover or gallery for each result, in a single ordered query. */
+export function coverPhotosQuery(ids: number[], includeGallery = false): { sql: string; binds: unknown[] } {
   return {
     sql: `SELECT listing_id, r2_key FROM listing_photos
-          WHERE listing_id = ANY($1) AND sort_order = 0`,
+          WHERE listing_id = ANY($1)${includeGallery ? "" : " AND sort_order = 0"}
+          ORDER BY listing_id, sort_order, id`,
     binds: [ids],
   };
 }

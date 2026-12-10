@@ -1,3 +1,4 @@
+import { listingPhotoGroups } from "./listing-photo-groups";
 /**
  * Real homes for brand moments (homepage, Brand Lab): the newest published
  * listings that have a photo. Read-only, public basics only (cover photo,
@@ -16,8 +17,10 @@ import { areaOf } from "./visibility";
 export interface ShowcaseHome {
   id: number;
   title: string;
+  summary?: string | null;
   area: string;
   coverPhotoKey: string;
+  photoKeys?: string[];
   pricePerNightCents: number;
   priceMonthCents: number | null;
   currency: string;
@@ -25,13 +28,13 @@ export interface ShowcaseHome {
   createdAt: number;
 }
 
-export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHome[]> {
+export async function recentHomes(limit = 6, ids?: number[], includeGallery = false): Promise<ShowcaseHome[]> {
   try {
     if (!process.env.DATABASE_URL || ids?.length === 0) return [];
     const db = getDb();
     const rows = await db
       .select({
-        id: listings.id, title: listings.title, address: listings.address, city: listings.city,
+        id: listings.id, title: listings.title, summary: listings.summary, address: listings.address, city: listings.city,
         pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
@@ -44,15 +47,16 @@ export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHo
     const photos = await db
       .select({ listingId: listingPhotos.listingId, key: listingPhotos.r2Key, sort: listingPhotos.sortOrder })
       .from(listingPhotos)
-      .where(and(inArray(listingPhotos.listingId, rows.map((r) => r.id)), eq(listingPhotos.sortOrder, 0)));
-    const cover = new Map(photos.map((p) => [p.listingId, p.key]));
+      .where(and(inArray(listingPhotos.listingId, rows.map((r) => r.id)), includeGallery ? undefined : eq(listingPhotos.sortOrder, 0)))
+      .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id);
+    const galleries = listingPhotoGroups(photos);
 
     return rows
-      .filter((r) => cover.has(r.id))
+      .filter((r) => galleries.has(r.id))
       .slice(0, limit)
       .map((r) => ({
-        id: r.id, title: r.title, area: areaOf(r.address, r.city),
-        coverPhotoKey: cover.get(r.id)!, pricePerNightCents: r.pricePerNightCents,
+        id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city),
+        coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
         priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),
       }));
@@ -62,7 +66,20 @@ export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHo
 }
 
 
-export async function getNoticeboard(location: string | undefined, limit: number) {
+export function noticeboardSelection(
+  value: string | undefined,
+  options: Map<string, { label: string; city: string }>,
+): string {
+  if (!value) return "";
+  if (options.has(value)) return value;
+  const city = value.startsWith("city:") ? value.slice(5).trim() : "";
+  if (!city || city.length > 80) return "";
+  const key = `city:${city}`;
+  options.set(key, { label: city, city });
+  return key;
+}
+
+export async function getNoticeboard(location: string | undefined, limit: number, includeGallery = false) {
   const options = new Map<string, { label: string; city: string }>();
   try {
     if (!process.env.DATABASE_URL) return { homes: [], options, selected: "" };
@@ -81,10 +98,10 @@ export async function getNoticeboard(location: string | undefined, limit: number
       if (area !== city) options.set(areaKey, { label: area, city });
       return { id, cityKey, areaKey };
     });
-    const selected = location && options.has(location) ? location : "";
+    const selected = noticeboardSelection(location, options);
     const ids = locations.filter((row) => !selected || row.cityKey === selected || row.areaKey === selected)
       .slice(0, limit).map((row) => row.id);
-    return { homes: await recentHomes(limit, ids), options, selected };
+    return { homes: await recentHomes(limit, ids, includeGallery), options, selected };
   } catch {
     return { homes: [], options, selected: "" };
   }

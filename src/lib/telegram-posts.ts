@@ -169,6 +169,19 @@ export async function postsNeedingAttention() {
 }
 
 /** Posts with a deferred edit (still live, but the last edit didn't go through). */
+/** Refresh an offer when one of its periods passed since the group post was synced. */
+export async function offersWithExpiredPeriods() {
+  const today = todayInBerlin();
+  return getDb().select({ postKey: telegramPosts.postKey }).from(telegramPosts)
+    .where(sql`${telegramPosts.postKey} LIKE 'offer:%' AND ${telegramPosts.messageId} IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM listings l JOIN availability_blocks b ON b.listing_id = l.id
+        WHERE ${telegramPosts.postKey} = 'offer:' || l.id::text AND l.status = 'published'
+          AND b.end_day <= ${today}
+          AND DATE '1970-01-01' + b.end_day > (${telegramPosts.updatedAt} AT TIME ZONE 'Europe/Berlin')::date
+      )`);
+}
+
 export async function inactiveSearchPosts() {
   const today = todayInBerlin();
   return getDb().select({ postKey: telegramPosts.postKey }).from(telegramPosts)

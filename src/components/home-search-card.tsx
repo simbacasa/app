@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatRange } from "@/lib/dates";
 import { PostKind } from "./post-kind";
-import { SunRays } from "./brand/sun-rays";
+import { Avatar } from "./avatar";
 
 /**
  * A home search: someone introducing themselves and what they need.
@@ -37,7 +37,7 @@ export function HomeSearchCard({
   const name = member?.name ?? "A member";
   const body = (
     <>
-      {member && <Portrait name={name} image={member.image} />}
+      {member && <Avatar name={name} image={member.image} size="portrait" />}
       <div className={`min-w-0 flex-1 p-4 ${member ? "sm:p-0 sm:pt-1 sm:pr-2" : ""}`}>
         <div className="flex items-start justify-between gap-3">
           <PostKind kind="search" />
@@ -68,8 +68,9 @@ export function HomeSearchCard({
           </div>
         )}
         {member && (
-          <p className="mt-3 text-xs text-ink-muted">
-            Posted by <span className="font-medium text-ink">{member.name?.trim() || "a member"}</span>
+          <p className="mt-3 [overflow-wrap:anywhere]">
+            <span className="block text-xs leading-tight text-ink-muted">Posted by</span>
+            <span className="display block text-lg font-medium leading-tight text-ink">{member.name?.trim() || "a member"}</span>
           </p>
         )}
       </div>
@@ -85,27 +86,5 @@ export function HomeSearchCard({
       )}
       {footer && <div className="border-t border-line px-4 py-3 sm:px-3">{footer}</div>}
     </article>
-  );
-}
-
-/** The person's photo, or their initial under a quiet slice of sun. */
-function Portrait({ name, image }: { name: string; image: string | null }) {
-  const cls = "relative overflow-hidden shrink-0 aspect-[3/2] w-full border-b border-line " +
-    "sm:aspect-[4/3] sm:w-44 sm:rounded-md sm:border v3-thumb";
-  if (image) {
-    return (
-      <div className={cls}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt="" className="size-full object-cover" loading="lazy" />
-      </div>
-    );
-  }
-  return (
-    <div className={`${cls} bg-petrol-tint grid place-items-center`}>
-      <SunRays className="absolute -right-1/4 -bottom-1/3 w-[85%] text-petrol/10" />
-      <span className="display relative text-[3.25rem] leading-none text-petrol">
-        {name.trim().charAt(0).toUpperCase() || "?"}
-      </span>
-    </div>
   );
 }

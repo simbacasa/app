@@ -26,7 +26,7 @@ export type RequestStatus = "open" | "paused" | "found" | "closed" | "expired";
  */
 export function effectiveStatus(r: Pick<HousingRequest, "status" | "checkOut">,
   today: number = todayInBerlin()): RequestStatus {
-  if (r.status === "open" && r.checkOut <= today) return "expired";
+  if ((r.status === "open" || r.status === "paused") && r.checkOut <= today) return "expired";
   return r.status;
 }
 
@@ -74,6 +74,17 @@ export function isActiveRequest(r: Pick<HousingRequest, "status" | "checkOut">):
   return effectiveStatus(r) === "open";
 }
 
+function liveMemberSearch() {
+  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
+    eq(users.memberStatus, "member"), eq(users.isBanned, false));
+}
+
+export async function listMemberSearchLocations() {
+  return getDb().selectDistinct({ city: housingRequests.city, areas: housingRequests.areas })
+    .from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
+    .where(liveMemberSearch());
+}
+
 /** Open searches shared by active members, newest first. */
 export async function listMemberSearches(recent?: { location: string; limit: number }) {
   const location = recent?.location ?? "";
@@ -83,8 +94,7 @@ export async function listMemberSearches(recent?: { location: string; limit: num
     request: housingRequests,
     member: { name: users.name, image: users.image },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
-    .where(and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
-      eq(users.memberStatus, "member"), eq(users.isBanned, false), filter))
+    .where(and(liveMemberSearch(), filter))
     .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));
   return recent ? query.limit(recent.limit) : query;
 }
@@ -164,8 +174,14 @@ export async function updateRequest(
   id: number, input: RequestInput, seekerId: string, db: Executor = getDb(),
 ): Promise<boolean> {
   await checkSwap(input, seekerId, db);
+  const values = requestValues(input);
   const updated = await db.update(housingRequests)
-    .set({ ...requestValues(input), status: "open", updatedAt: Date.now() })
+    .set({ ...values, status: "open", updatedAt: Date.now(),
+      availabilityConfirmedAt: sql`case
+        when ${housingRequests.checkIn} <> ${values.checkIn} or ${housingRequests.checkOut} <> ${values.checkOut}
+          or ${housingRequests.datesFlexible} <> ${values.datesFlexible}
+        then now() else ${housingRequests.availabilityConfirmedAt} end`,
+    })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)))
     .returning({ id: housingRequests.id });
   return updated.length > 0;

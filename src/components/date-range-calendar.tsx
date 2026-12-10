@@ -1,15 +1,22 @@
 "use client";
 
+import type { Block } from "@/lib/matching";
 import { useEffect, useRef, useState } from "react";
-import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { calendarMonth, formatDay, fromDayNumber, nightsBetween, toDayNumber } from "@/lib/dates";
+
+const arrowOffsets: Partial<Record<string, number>> = {
+  ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7,
+};
 
 export function DateRangeCalendar({
-  firstDay, lastDay, startDay, endDay, onSelect,
+  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods,
 }: {
   firstDay: number;
   lastDay: number;
   startDay: number | null;
   endDay: number | null;
+  locale?: "en" | "de";
+  openPeriods?: readonly Block[];
   onSelect: (start: number, end: number) => void;
 }) {
   // The first day of a range in progress (from a click, or a drag's start).
@@ -28,9 +35,12 @@ export function DateRangeCalendar({
   // A drag released on a day also fires that day's click: swallow it.
   const justDragged = useRef(false);
 
-  const month = monthGrid(firstMonth.getUTCFullYear(), firstMonth.getUTCMonth() + monthOffset);
+  const month = calendarMonth(firstMonth.getUTCFullYear(), firstMonth.getUTCMonth() + monthOffset, locale);
+  const de = locale === "de";
+  const duration = startDay !== null && endDay !== null ? nightsBetween(startDay, endDay) : 0;
 
   function commitRange(from: number, to: number) {
+    if (from === to) return;
     onSelect(Math.min(from, to), Math.max(from, to));
     setAnchor(null);
   }
@@ -56,8 +66,18 @@ export function DateRangeCalendar({
       const { commitRange, hover } = latest.current;
       commitRange(d.start, hover ?? d.start);
     }
+    function cancel() {
+      if (!drag.current) return;
+      drag.current = null;
+      setAnchor(null);
+      setHover(null);
+    }
     window.addEventListener("pointerup", end);
-    return () => window.removeEventListener("pointerup", end);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", cancel);
+    };
   }, []);
 
   function pointerDown(e: React.PointerEvent, day: number) {
@@ -93,48 +113,67 @@ export function DateRangeCalendar({
 
   return (
     <details className="mt-3">
-      <summary className="v6-link cursor-pointer py-2 text-sm">Choose dates on the calendar</summary>
-      <p className="mb-3 text-xs text-ink-faint">
+      <summary className="v6-link cursor-pointer py-2 text-sm">{de ? "Termine im Kalender auswählen" : "Choose dates on the calendar"}</summary>
+      <p className="mb-3 text-xs text-ink-faint" aria-live="polite">
         {anchor === null
-          ? "Select the first and last day or drag across the dates."
-          : `From ${fromDayNumber(anchor)}. Now ${drag.current ? "let go on" : "select"} the last day.`}
+          ? de ? "Wähle zwei Tage oder ziehe über den Zeitraum." : "Select two dates or drag across the dates."
+          : de ? "Wähle das andere Ende des Zeitraums." : "Select the other end of the range."}
+        {duration > 0 && (
+          <span className="mt-1 block font-medium">
+            {duration} {de ? duration === 1 ? "Nacht" : "Nächte" : duration === 1 ? "night" : "nights"}
+          </span>
+        )}
       </p>
       <div className="mb-3 grid grid-cols-[auto_1fr_auto] items-center gap-3">
-        <button type="button" className="btn btn-secondary !px-3" aria-label="Previous month"
+        <button type="button" className="btn btn-secondary !px-3" aria-label={de ? "Vorheriger Monat" : "Previous month"}
                 disabled={monthOffset === 0} onClick={() => changeMonth(monthOffset - 1)}>
           <span aria-hidden>←</span>
         </button>
         <p aria-live="polite" className="text-center text-sm font-medium">{month.label}</p>
-        <button type="button" className="btn btn-secondary !px-3" aria-label="Next month"
+        <button type="button" className="btn btn-secondary !px-3" aria-label={de ? "Nächster Monat" : "Next month"}
                 disabled={monthOffset === lastMonthOffset} onClick={() => changeMonth(monthOffset + 1)}>
           <span aria-hidden>→</span>
         </button>
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center select-none"
            onPointerLeave={() => { if (!drag.current && anchor === null) setHover(null); }}>
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+        {month.weekdays.map((d, i) => (
           <span key={i} className="text-[10px] text-ink-faint pb-1">{d}</span>
         ))}
         {month.days.map((day, i) => {
           if (day === null) return <span key={i} />;
           const past = day < firstDay || day > lastDay;
           const isAvailable = startDay !== null && endDay !== null && day >= startDay && day <= endDay;
+          const endpoint = day === startDay || day === endDay;
+          const open = openPeriods?.some((block) => day >= block.startDay && day < block.endDay);
           const inPreview = preview !== null && day >= preview[0] && day <= preview[1];
           return (
             <button
               key={i}
               type="button"
               disabled={past}
+              data-calendar-day={day}
+              onKeyDown={(event) => {
+                const offset = arrowOffsets[event.key];
+                if (offset === undefined) return;
+                event.preventDefault();
+                const targetDay = day + offset;
+                if (targetDay < firstDay || targetDay > lastDay) return;
+                const grid = event.currentTarget.parentElement;
+                grid?.querySelector<HTMLButtonElement>(`[data-calendar-day="${targetDay}"]`)?.focus();
+                if (anchor !== null && month.days.includes(targetDay)) setHover(targetDay);
+              }}
               onPointerDown={(e) => pointerDown(e, day)}
               onPointerEnter={() => pointerEnter(day)}
               onClick={() => { if (!drag.current && !justDragged.current) click(day); }}
               aria-pressed={isAvailable}
-              aria-label={`${fromDayNumber(day)}${isAvailable ? ", available" : ""}`}
+              aria-label={`${formatDay(day, locale)}${open ? de ? ", verfügbar" : ", available" : ""}`}
               className={[
-                "text-xs py-1 rounded transition-colors",
+                "min-h-11 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                 past ? "text-ink-faint/40 cursor-not-allowed"
-                : inPreview ? "bg-accent text-white font-medium"
+                : inPreview || endpoint ? "bg-accent text-white font-medium"
                 : isAvailable ? "bg-accent-soft text-accent-ink font-medium hover:brightness-95"
+                : open ? "border-b border-accent text-accent-ink hover:bg-accent-soft"
                 : "hover:bg-paper text-ink-soft",
               ].join(" ")}
             >
@@ -148,10 +187,11 @@ export function DateRangeCalendar({
   );
 }
 
-export function StayDateCalendar({ today, checkIn, checkOut, onSelect }: {
+export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale }: {
   today: string;
   checkIn: string;
   checkOut: string;
+  locale?: "en" | "de";
   onSelect: (checkIn: string, checkOut: string) => void;
 }) {
   function dayOrNull(date: string) {
@@ -160,22 +200,7 @@ export function StayDateCalendar({ today, checkIn, checkOut, onSelect }: {
 
   return (
     <DateRangeCalendar firstDay={toDayNumber(today)} lastDay={toDayNumber("9999-12-31")}
-                       startDay={dayOrNull(checkIn)} endDay={dayOrNull(checkOut)}
+                       startDay={dayOrNull(checkIn)} endDay={dayOrNull(checkOut)} locale={locale}
                        onSelect={(start, end) => onSelect(fromDayNumber(start), fromDayNumber(end))} />
   );
-}
-
-function monthGrid(year: number, monthIndex: number) {
-  const first = new Date(Date.UTC(year, monthIndex, 1));
-  const label = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC", month: "long", year: "numeric",
-  }).format(first);
-  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-  const leading = (first.getUTCDay() + 6) % 7;
-
-  const days: (number | null)[] = Array(leading).fill(null);
-  for (let d = 1; d <= daysInMonth; d++) {
-    days.push(Date.UTC(year, monthIndex, d) / 86_400_000);
-  }
-  return { label, days };
 }

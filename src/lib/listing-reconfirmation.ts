@@ -7,6 +7,10 @@ import { todayInBerlin } from "./dates";
 import { countActive, LIMITS, PostLimitError, withPostOwnerLock, type Executor, type PostKind } from "./post-limits";
 import { syncListingPost, syncSearchPost } from "./bot";
 
+export const CONFIRMATION_DAYS = 28;
+export const CONFIRMATION_GRACE_DAYS = 3;
+export const CONFIRMATION_REMINDER_DAY = CONFIRMATION_DAYS + CONFIRMATION_GRACE_DAYS - 1;
+
 const DAY = 86_400_000;
 const futureOffer = (today: number) => sql`exists (
   select 1 from ${availabilityBlocks}
@@ -15,7 +19,9 @@ const futureOffer = (today: number) => sql`exists (
 
 export function confirmationStage(confirmed: Date, now: Date) {
   const age = todayInBerlin(now) - todayInBerlin(confirmed);
-  return age >= 17 ? "pause" : age >= 14 ? "remind" : "current";
+  if (age >= CONFIRMATION_DAYS + CONFIRMATION_GRACE_DAYS) return "pause";
+  if (age >= CONFIRMATION_REMINDER_DAY) return "remind";
+  return age >= CONFIRMATION_DAYS ? "request" : "current";
 }
 
 async function liveForConfirmation(db: Executor, kind: PostKind, id: number, userId: string, today: number) {
@@ -71,21 +77,38 @@ export async function dueConfirmationNotices(now: Date, limit: number) {
   const db = getDb();
   const today = todayInBerlin(now);
   // Include the hour-offset edge, then apply the Berlin calendar day rules.
-  const cutoff = new Date(now.getTime() - 13 * DAY);
+  const cutoff = new Date(now.getTime() - (CONFIRMATION_DAYS - 1) * DAY);
   const [offers, searches] = await Promise.all([
-    db.select({ id: listings.id, userId: listings.hostId, confirmedAt: listings.availabilityConfirmedAt, telegramId: users.telegramId })
+    db.select({ id: listings.id, userId: listings.hostId, confirmedAt: listings.availabilityConfirmedAt, telegramId: users.telegramId, title: listings.title })
       .from(listings).innerJoin(users, eq(users.id, listings.hostId))
-      .where(and(eq(listings.status, "published"), lte(listings.availabilityConfirmedAt, cutoff), futureOffer(today)))
+      .where(and(eq(listings.status, "published"), lte(listings.availabilityConfirmedAt, cutoff), futureOffer(today), approvedPostOwner()))
       .orderBy(listings.availabilityConfirmedAt).limit(limit),
-    db.select({ id: housingRequests.id, userId: housingRequests.seekerId, confirmedAt: housingRequests.availabilityConfirmedAt, telegramId: users.telegramId })
+    db.select({ id: housingRequests.id, userId: housingRequests.seekerId, confirmedAt: housingRequests.availabilityConfirmedAt, telegramId: users.telegramId, city: housingRequests.city, startDay: housingRequests.checkIn, endDay: housingRequests.checkOut })
       .from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
-      .where(and(eq(housingRequests.status, "open"), lte(housingRequests.availabilityConfirmedAt, cutoff), gt(housingRequests.checkOut, today)))
+      .where(and(eq(housingRequests.status, "open"), lte(housingRequests.availabilityConfirmedAt, cutoff), gt(housingRequests.checkOut, today), approvedPostOwner()))
       .orderBy(housingRequests.availabilityConfirmedAt).limit(limit),
   ]);
-  return [
+  const due = [
     ...offers.map((row) => ({ ...row, kind: "offer" as const })),
     ...searches.map((row) => ({ ...row, kind: "search" as const })),
   ].filter((row) => row.confirmedAt && confirmationStage(row.confirmedAt, now) !== "current");
+  return due;
+}
+
+export async function firstConfirmationSentAt(db: Executor, row: { kind: PostKind; id: number; userId: string }, confirmedAt: Date) {
+  const [notice] = await db.select({ sentAt: botNotices.createdAt }).from(botNotices)
+    .where(and(eq(botNotices.userId, row.userId), eq(botNotices.outcome, "sent"),
+      eq(botNotices.noticeKey, confirmationNoticeKey(row.kind, row.id, confirmedAt))));
+  return notice?.sentAt;
+}
+
+export async function remainingConfirmationDates(row: Awaited<ReturnType<typeof dueConfirmationNotices>>[number], today: number) {
+  const blocks = row.kind === "offer"
+    ? await getDb().select({ startDay: availabilityBlocks.startDay, endDay: availabilityBlocks.endDay })
+      .from(availabilityBlocks).where(and(eq(availabilityBlocks.listingId, row.id), gt(availabilityBlocks.endDay, today)))
+      .orderBy(availabilityBlocks.startDay)
+    : [row];
+  return blocks.map((block) => ({ startDay: Math.max(block.startDay, today), endDay: block.endDay }));
 }
 
 export async function pauseUnconfirmedPosts(now = new Date()) {
@@ -96,10 +119,8 @@ export async function pauseUnconfirmedPosts(now = new Date()) {
     const result = await withPostOwnerLock(row.userId, async (tx) => {
       const current = await liveForConfirmation(tx, row.kind, row.id, row.userId, todayInBerlin(now));
       if (!current?.confirmedAt || confirmationStage(current.confirmedAt, now) !== "pause") return false;
-      const [notice] = await tx.select({ sentAt: botNotices.createdAt }).from(botNotices)
-        .where(and(eq(botNotices.userId, row.userId), eq(botNotices.outcome, "sent"),
-          eq(botNotices.noticeKey, confirmationNoticeKey(row.kind, row.id, current.confirmedAt))));
-      if (!notice || todayInBerlin(now) - todayInBerlin(notice.sentAt) < 3) return false;
+      const sentAt = await firstConfirmationSentAt(tx, row, current.confirmedAt);
+      if (!sentAt || todayInBerlin(now) - todayInBerlin(sentAt) < CONFIRMATION_GRACE_DAYS) return false;
       await pauseForConfirmation(tx, row.kind, row.id, now);
       return true;
     });

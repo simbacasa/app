@@ -2,6 +2,10 @@
 
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
+import { RetroDialog } from "./v6/retro-dialog";
+import { RetroError } from "./v6/retro-error";
+import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,13 +15,20 @@ import { useState } from "react";
  * Once its dates have passed there is nothing to reopen: the way forward is a
  * new request with new dates.
  */
-export function RequestActions({ id, status, datesPassed }:
-  { id: number; status: string; datesPassed: boolean }) {
+export function RequestActions({ id, status, datesPassed, language = "en" }:
+  { id: number; status: string; datesPassed: boolean; language?: ConnectionLanguage }) {
+  const copy = connectionCopy[language];
+  const [confirming, setConfirming] = useState(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   const [offerContribution, setOfferContribution] = useState(false);
   const [error, setError] = useState("");
+
+  function closeConfirmation() {
+    setConfirming(false);
+    setError("");
+  }
 
   async function setStatus(next: "open" | "found") {
     setBusy(true);
@@ -33,6 +44,7 @@ export function RequestActions({ id, status, datesPassed }:
         setError(result?.error ?? "Couldn’t update your post.");
         return;
       }
+      setConfirming(false);
       setOfferContribution(Boolean(result?.offerVoluntaryContribution));
       router.refresh();
     } catch { setError("Couldn’t update your post."); }
@@ -64,13 +76,28 @@ export function RequestActions({ id, status, datesPassed }:
   }
   if (status === "open") {
     return (
-      <div className="btn-row">
-        {editLink}
-        {error && <p role="alert">{error}</p>}
-        <button onClick={() => setStatus("found")} disabled={busy} className="btn btn-gold">
-          I found a place
-        </button>
-      </div>
+      <>
+        <div className="btn-row">
+          {editLink}
+          <button type="button" onClick={() => setConfirming(true)} className="btn btn-gold">
+            {language === "de" ? "Termine als gefunden markieren" : "Mark dates as found"}
+          </button>
+        </div>
+        {confirming && (
+          <RetroDialog title={copy.seekerTitle} busy={busy} onClose={closeConfirmation} footer={
+            <div className="btn-row">
+              <button type="button" onClick={closeConfirmation} disabled={busy} className="btn btn-secondary">{copy.cancel}</button>
+              <button type="button" onClick={() => setStatus("found")} disabled={busy} className="btn btn-gold">
+                {busy ? copy.saving : copy.confirmFound}
+              </button>
+            </div>
+          }>
+            <p className="text-sm text-ink-soft">{copy.seekerBody}</p>
+            <p className="mt-3 text-sm text-ink-muted">{copy.paymentNote}</p>
+            {error && <RetroError className="mt-3">{error}</RetroError>}
+          </RetroDialog>
+        )}
+      </>
     );
   }
   return (

@@ -1,22 +1,35 @@
-/** A member's profile photo, or their initial when they have none. */
+/** A member photograph with a print edge, or an initial in the same frame. */
 export function Avatar({
   name, image, size = 40,
 }: {
-  name: string | null; image: string | null; size?: number;
+  name: string | null;
+  image: string | null;
+  /** Use fill inside an existing Polaroid, or portrait for a standalone card photo. */
+  size?: number | "fill" | "portrait";
 }) {
-  const initial = (name ?? "?").trim().charAt(0).toUpperCase() || "?";
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.42) };
+  const initial = name?.trim().charAt(0).toUpperCase() || "?";
+  const fill = size === "fill";
+  const portrait = size === "portrait";
+  const tiny = typeof size === "number" && size < 32;
+  const large = portrait || (typeof size === "number" && size >= 72);
+  const frame = fill ? "size-full" : tiny
+    ? "border border-line bg-paper p-px"
+    : large
+      ? "border border-line bg-[#FFFCF6] px-1 pt-1 pb-2.5 shadow-sm"
+      : "border border-line bg-[#FFFCF6] px-[2px] pt-[2px] pb-[6px] shadow-sm";
 
-  if (image) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={image} alt="" style={style}
-                className="rounded-full object-cover bg-paper border border-line shrink-0" />;
-  }
   return (
-    <span style={style} aria-hidden
-          className="rounded-full bg-accent-soft text-accent-ink font-medium shrink-0
-                     inline-flex items-center justify-center">
-      {initial}
+    <span aria-hidden="true"
+          className={`block shrink-0 align-middle ${frame} ${portrait ? "w-full sm:w-44" : ""}`}
+          style={typeof size === "number" ? { width: size, fontSize: Math.round(size * 0.39) } : undefined}>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" className="block aspect-square w-full bg-paper object-cover" loading={typeof size === "string" ? "lazy" : undefined} />
+      ) : (
+        <span className={`grid aspect-square w-full place-items-center bg-accent-soft font-medium text-accent-ink ${typeof size === "string" ? "text-4xl" : ""}`}>
+          {initial}
+        </span>
+      )}
     </span>
   );
 }
