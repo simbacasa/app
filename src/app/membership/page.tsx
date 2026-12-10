@@ -1,6 +1,10 @@
+import { MembershipCheckout } from "@/components/membership-checkout";
 import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
+import { formatDay, todayInBerlin } from "@/lib/dates";
 import { chargingNotice } from "@/lib/launch-copy";
+import { currentUser } from "@/lib/session";
+import { isStripeConfigured, membershipEnd, recordReturn } from "@/lib/stripe-membership";
 
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -12,8 +16,14 @@ const membershipDetails = [
   ["What happens when your year ends", "Your profile stays active and you can still message other members. Posts already live stay up through their posted dates, unless you mark them as taken or found or take them down. You can choose to renew whenever you’re ready. There’s no automatic renewal."],
 ];
 
-export default function MembershipPage() {
+export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
   const starts = chargingNotice();
+  const [viewer, { paid }] = await Promise.all([currentUser(), searchParams]);
+  const payments = isStripeConfigured();
+  // Back from Stripe: record it now rather than wait for the webhook.
+  const justPaid = viewer && paid && payments ? await recordReturn(viewer.id, paid).catch(() => null) : null;
+  const endsAt = viewer ? justPaid ?? await membershipEnd(viewer.id) : null;
+  const until = endsAt && formatDay(todayInBerlin(endsAt));
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-4 pb-10 sm:px-8 sm:pt-8">
@@ -42,10 +52,20 @@ export default function MembershipPage() {
           Choose what feels right for you. Everyone enjoys the same membership, regardless of how much they contribute.
         </p>
         <p className="mt-3 text-[0.9375rem] text-ink-soft">Contributing before charging starts is entirely optional.</p>
-        {/* Checkout is disabled for this preview. Keep charging off until checkout
-            grants publishing access and the original form can be submitted after payment. */}
-        <div className="mt-5"><MembershipPicker /></div>
-        <p className="mt-2 text-sm text-ink-muted">Membership payments aren’t open yet.</p>
+        {until && (
+          <p role="status" className="mt-5 border-l-4 border-gold bg-gold-tint px-4 py-3 text-pretty text-ink">
+            {justPaid ? <>Thank you! Your membership runs until <strong>{until}</strong>. Stripe emails you the receipt.</>
+              : <>Your membership runs until <strong>{until}</strong>. Contributing again adds a year after that.</>}
+          </p>
+        )}
+        {payments ? (
+          <div className="mt-5"><MembershipCheckout signedIn={Boolean(viewer)} /></div>
+        ) : (
+          <>
+            <div className="mt-5"><MembershipPicker /></div>
+            <p className="mt-2 text-sm text-ink-muted">Membership payments aren’t open yet.</p>
+          </>
+        )}
       </section>
 
       <section aria-labelledby="membership-details" className="mt-10 max-w-prose sm:mt-14">

@@ -38,10 +38,11 @@ export function getAuth() {
 
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: process.env.BETTER_AUTH_URL,
-    // In development, also trust this computer's Wi-Fi address, so signing
-    // in works from a phone on the same network.
+    // In development, also trust localhost (when BETTER_AUTH_URL is the ngrok
+    // address) and this computer's Wi-Fi address, so signing in works from a
+    // phone on the same network.
     trustedOrigins: process.env.NODE_ENV === "development"
-      ? lanAddresses().map((ip) => `http://${ip}:4000`)
+      ? ["http://localhost:4000", ...lanAddresses().map((ip) => `http://${ip}:4000`)]
       : [],
 
     // Telegram is the only way in: no passwords, no email links.

@@ -498,7 +498,7 @@ export const deletionCleanup = pgTable("deletion_cleanup", {
 /* ------------------------------------------- annual publishing membership */
 
 /** Who may publish once charging has started (src/lib/publishing-rights.ts,
- * drizzle/migrations/0016_publishing_memberships.sql). Payments not built yet. */
+ * drizzle/migrations/0016_publishing_memberships.sql). Paid with Stripe: src/lib/stripe-membership.ts. */
 export const publishingMemberships = pgTable("publishing_memberships", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

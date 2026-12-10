@@ -63,8 +63,23 @@ hard-coded or set without his approval.
 |---|---|
 | `CHARGING_STARTS` | A Berlin calendar date, `YYYY-MM-DD`. From 00:00 Berlin that day, posting and editing need a membership. **Unset means free.** |
 
-Don't set it in production until members can get a membership. Until Stripe is built, an admin
-can add one by hand:
+Don't set it in production until members can get a membership.
+
+## Paying (Stripe)
+
+Members pay on `/membership`: €25 (preselected), €50 or their own amount from €10, once, for 12
+months. Nothing renews by itself. Paying again before the year ends adds a year after it.
+
+- The amount is set in our code (Stripe Checkout with `price_data`), so no Stripe prices are needed
+  and test and live mode work the same way.
+- A payment becomes a `publishing_memberships` row (`source 'payment'`, `external_ref` = the Checkout
+  Session id). The webhook (`/api/stripe-webhook`) and the membership page, when Stripe sends the
+  member back, both record it; whichever comes second does nothing.
+- Stripe emails the receipt. We send no email.
+- Settings: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (see `.env.example`). Test keys locally,
+  live keys only in production.
+
+An admin can still add a membership by hand:
 
 ```sql
 INSERT INTO publishing_memberships (user_id, starts_at, ends_at, source)
@@ -76,6 +91,7 @@ VALUES ('<user id>', now(), now() + interval '1 year', 'admin');
 - `src/lib/publishing-rights.ts`: the rule.
 - `src/lib/post-limits.ts` (`publishWithinLimit`): every path that puts a post up or edits it runs
   the check in one transaction, together with the two-post limit.
+- `src/lib/stripe-membership.ts`: Stripe Checkout and recording payments.
 - `drizzle/migrations/0016_publishing_memberships.sql`: the `publishing_memberships` table,
   plus `paused_reason` for the coming availability confirmation.
 - When refused, the API answers `402` with `needsPublishingMembership: true`.
