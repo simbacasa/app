@@ -32,25 +32,22 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-/**
- * A user who may post or reveal contacts: an approved member, not banned, with
- * a Telegram username. The handle is mandatory because the whole platform
- * hands off to chat — a listing nobody can respond to is worthless.
- */
-export async function requireContactableUser(): Promise<User> {
+/** Approved community membership, independent of how the member can be reached. */
+export async function requireApprovedMember(): Promise<User> {
   const user = await requireUser();
   if (!isMember(user)) throw new MembershipRequiredError();
+  return user;
+}
+
+export async function requireContactableUser(): Promise<User> {
+  const user = await requireApprovedMember();
   if (!hasContact(user)) throw new ContactRequiredError();
   return user;
 }
 
-/**
- * A member who may publish an offer or a search: everything above, plus an
- * ID an admin has checked — while ID_CHECK_REQUIRED_TO_PUBLISH is on (the
- * default).
- */
+/** Publishing requires approved membership, completed onboarding and the existing ID check. */
 export async function requirePublisher(): Promise<User> {
-  const user = await requireContactableUser();
+  const user = await requireApprovedMember();
   requirePublishingOnboarding(user);
   return user;
 }

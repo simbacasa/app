@@ -2,7 +2,6 @@ import { renewalTestEnabled } from "@/lib/membership-contract";
 import { InitialLoading } from "@/components/v6/initial-loading";
 import { AppScrollRestoration } from "@/components/v6/app-scroll-restoration";
 import { AppViewport } from "@/components/v6/app-viewport";
-import { BottomNav } from "@/components/v6/bottom-nav";
 import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -74,9 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         </div>
         <PublicSiteChrome>
-          <div className="app-taskbar">
-            <Suspense fallback={<div inert><BottomNav signedIn={false} /></div>}><SiteTaskbar /></Suspense>
-          </div>
+          <Suspense fallback={null}><SiteTaskbar /></Suspense>
         </PublicSiteChrome>
       </body>
     </html>

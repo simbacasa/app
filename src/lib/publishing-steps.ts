@@ -2,7 +2,9 @@ import type { FormEvent } from "react";
 
 export type PublishingSteps = {
   draftPath: string;
-  step: 0 | 1 | 2;
+  ownerId: string;
+  onRequirement: () => void;
+  step: 0 | 1;
   formId: string;
   onEditStep?: (step: 0 | 1, target?: string) => void;
   onPublished: (id: number) => void;
@@ -10,8 +12,32 @@ export type PublishingSteps = {
 };
 
 export function publishingStep({ currentTarget }: FormEvent<HTMLFormElement>) {
-  const section = currentTarget.querySelector<HTMLElement>("[data-publishing-step]:not([hidden])");
-  if (!section) return true;
-  return Array.from(section.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input, select, textarea"))
-    .every((field) => field.reportValidity());
+  const fields = currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    "[data-publishing-step] :is(input, select, textarea)",
+  );
+  return Array.from(fields).every((field) => field.closest("[hidden]") || field.reportValidity());
+}
+
+/** Report a form rule that needs more than the native input constraints. */
+export function reportPublishingIssue(form: HTMLFormElement, id: string, message: string) {
+  const section = form.querySelector<HTMLElement>(`[id="${id}"]`);
+  if (!section || section.closest("[hidden]")) return false;
+  const control = section.matches("input, select, textarea, button") ? section
+    : section.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)") ?? section;
+  control.dispatchEvent(new CustomEvent("publishing-validation", { bubbles: true, detail: message }));
+  return true;
+}
+
+
+export type PublishingGateResponse = {
+  error?: string;
+  id?: number;
+  needsPublishingMembership?: boolean;
+  needsMembership?: boolean;
+  needsOnboarding?: boolean;
+  needsIdCheck?: boolean;
+};
+
+export function publishingGateFailed(status: number, body: PublishingGateResponse) {
+  return status === 401 || body.needsMembership || body.needsOnboarding || body.needsIdCheck;
 }

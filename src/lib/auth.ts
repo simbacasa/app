@@ -9,12 +9,12 @@
  * Local development and Vercel Preview can enable code-protected demo sign-in.
  * See src/lib/dev-sign-in.ts.
  */
-import { lanAddresses } from "./lan";
+import { developmentTrustedOrigins } from "./lan";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import { isTelegramConfigured } from "./env";
@@ -38,12 +38,7 @@ export function getAuth() {
 
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: process.env.BETTER_AUTH_URL,
-    // In development, also trust localhost (when BETTER_AUTH_URL is the ngrok
-    // address) and this computer's Wi-Fi address, so signing in works from a
-    // phone on the same network.
-    trustedOrigins: process.env.NODE_ENV === "development"
-      ? ["http://localhost:4000", ...lanAddresses().map((ip) => `http://${ip}:4000`)]
-      : [],
+    trustedOrigins: developmentTrustedOrigins(process.env.BETTER_AUTH_URL),
 
     // Telegram is the only way in: no passwords, no email links.
     emailAndPassword: { enabled: false },
@@ -119,6 +114,14 @@ async function syncTelegramIdentity(userId: string): Promise<void> {
 
   const { telegramId, telegramHandle } = telegramIdentity(claims);
   await db.update(schema.users)
-    .set({ telegramHandle, ...(telegramId !== null ? { telegramId } : {}), updatedAt: new Date() })
+    .set({
+      telegramHandle,
+      ...(telegramId !== null ? {
+        telegramId,
+        botDmStatus: sql`case when ${schema.users.telegramId} is distinct from ${telegramId}
+          then 'unknown' else ${schema.users.botDmStatus} end`,
+      } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(schema.users.id, userId));
 }

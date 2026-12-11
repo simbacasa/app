@@ -100,6 +100,7 @@ export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
   // Local sample data (scripts/seed.ts) points at the licensed images in
   // public/samples. Never in production: real keys come from uploads.
   if (key.startsWith("samples/") && process.env.NODE_ENV !== "production") return `/${key}`;
+  if (isListingPhotoKey(key)) return `/api/photos/listing/${key.split("/").map(encodeURIComponent).join("/")}`;
   const base = (process.env.NEXT_PUBLIC_PHOTOS_BASE_URL ?? "").replace(/\/$/, "");
   const canTransform = !base.includes(".r2.dev");
   if (!width || !canTransform) return `${base}/${key}`;
@@ -117,6 +118,15 @@ export async function deletePhoto(key: string, bucket: string = requireEnv("R2_B
   if (!response.ok && response.status !== 404) {
     throw new Error(`Could not delete photo ${key}: ${response.status}`);
   }
+}
+
+export function isListingPhotoKey(key: string) {
+  return /^(?:uploads\/[A-Za-z0-9_-]+|listings\/\d+)\/[a-f0-9-]{36}\.(?:jpg|jpeg|png|webp)$/i.test(key);
+}
+
+export async function readListingPhoto(key: string) {
+  if (!isListingPhotoKey(key)) throw new Error("Invalid listing photo key");
+  return r2Client().fetch(objectUrl(requireEnv("R2_BUCKET"), key));
 }
 
 function r2Client(): AwsClient {

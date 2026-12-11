@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onboardingReturnPath } from "../onboarding-return";
+import { onboardingReturnPath, publishingReturnPath } from "../onboarding-return";
 
 describe("onboarding return path", () => {
   it("preserves listing and prefilled post destinations", () => {
@@ -12,4 +12,11 @@ describe("onboarding return path", () => {
       expect(onboardingReturnPath(path)).toBeNull();
     }
   });
+});
+
+it("only resumes the original offers and searches, including their prefill", () => {
+  expect(publishingReturnPath("/new?city=Berlin")).toBe("/new?city=Berlin");
+  expect(publishingReturnPath("/requests/new?city=Lisbon&guests=2")).toBe("/requests/new?city=Lisbon&guests=2");
+  expect(publishingReturnPath("/new/other")).toBeNull();
+  expect(publishingReturnPath("//example.com/new")).toBeNull();
 });

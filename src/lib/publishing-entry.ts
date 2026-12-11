@@ -1,3 +1,4 @@
+import { notificationConnection } from "@/lib/bot-messages";
 import { getDb } from "@/db";
 import { hasContact } from "@/lib/contact";
 import { isAiConfigured } from "@/lib/listing-draft";
@@ -15,19 +16,42 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
   const path = offer ? postFormHref(raw) : searchPostHref(raw);
   const next = new URLSearchParams({ next: path });
   const user = await currentUser();
-  if (!user) return { redirect: `/sign-in?${next}` };
-  if (!isMember(user) || !hasAcceptedOnboarding(user)) return { redirect: `/join?${next}` };
-  if (!hasContact(user)) return { redirect: `/profile?${next}` };
-  if (needsIdCheckToPublish(user)) return { redirect: `/verify?${next}` };
+  const signIn = { href: `/sign-in?${next}`, label: "Sign in with Telegram" };
+  if (!user) return { requirement: {
+    title: "Sign in to publish",
+    message: "Sign in to keep going with this post.",
+    action: signIn,
+  } };
+  if (user.isBanned || user.memberStatus === "rejected") return { requirement: {
+    title: "Publishing is unavailable",
+    message: "This account cannot publish. Contact the SimbaCasa team if you think this is a mistake.",
+  } };
+  if (!hasAcceptedOnboarding(user)) return { requirement: {
+    title: "Finish setting up your account",
+    message: "Complete your introduction and accept the House Rules before you publish.",
+    action: { href: `/join?${next}`, label: "Continue account setup" },
+  } };
+  if (!isMember(user)) return { requirement: {
+    title: "Membership approval needed",
+    message: "An admin needs to approve your membership before you can publish.",
+    action: { href: `/join?${next}`, label: "Check application status" },
+  } };
+  if (needsIdCheckToPublish(user)) return { requirement: {
+    title: user.idCheckStatus === "submitted" ? "ID verification in review" : "Verify your identity",
+    message: user.idCheckStatus === "submitted"
+      ? "We’re reviewing your ID. Check your verification status before continuing with this post."
+      : "Your ID needs to be verified before you can publish.",
+    action: { href: `/verify?${next}`, label: "Open verification" },
+  } };
 
   if (offer) {
     if (await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
       return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
-    return { ready: { path, aiEnabled: isAiConfigured(), ownPlaces: [] } };
+    return { ready: { ownerId: user.id, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
   if (await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { path, aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id) } };
+  return { ready: { ownerId: user.id, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: await notificationConnection(user, path) } };
 }

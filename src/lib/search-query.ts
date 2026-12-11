@@ -31,6 +31,10 @@ export interface SearchParams {
   roomTypes?: HomeType[];
   preferences?: HomePreferences;
   totalBudgetCents?: number;
+  candidateListingId?: number;
+  excludeHostId?: string;
+  matchChangedSince?: number;
+  budgetCurrency?: string;
   flintaOnly: boolean;
   /** Hard requirements, like FLINTA: never relaxed. */
   anmeldung: boolean;
@@ -46,12 +50,12 @@ export interface SearchParams {
 
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
-  l.id, l.host_id, l.title, l.description, l.address, l.city, l.lat, l.lng,
-  l.fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
+  l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.lat, l.lng,
+  CASE WHEN l.fixed_stay_cents IS NOT NULL THEN jsonb_build_object('cents', l.fixed_stay_cents, 'startDay', l.fixed_stay_start_day, 'endDay', l.fixed_stay_end_day) END AS fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
   l.price_per_night_cents, l.currency,
   l.room_type, l.flatmate_count, l.max_guests,
   l.flinta_only, l.deposit_cents, l.anmeldung, l.pets_allowed, l.min_nights, l.max_nights,
-  l.status, l.created_at, l.updated_at
+  l.status, l.created_at, l.updated_at, l.match_changed_at
 `;
 
 /** Builds a numbered-placeholder query ($1, $2, ...) the way Postgres wants. */
@@ -87,17 +91,25 @@ function commonFilters(
   guests: number,
 ): string[] {
   const clauses: string[] = [liveOfferSql(q.bind(todayInBerlin()))];
+  if (p.excludeHostId) clauses.push(`l.host_id <> ${q.bind(p.excludeHostId)}`);
+  if (p.candidateListingId !== undefined) clauses.push(`l.id = ${q.bind(p.candidateListingId)}`);
+  if (p.matchChangedSince !== undefined) clauses.push(`l.match_changed_at >= ${q.bind(p.matchChangedSince)}`);
 
   if (p.scope?.city) {
     clauses.push(`lower(trim(l.city)) = lower(${q.bind(p.scope.city)})`);
     if (p.scope.country) clauses.push(`l.country = ${q.bind(p.scope.country)}`);
     if (p.scope.districts.length) {
       const districts = p.scope.districts.map(noticeboardNeighbourhood);
-      clauses.push(`EXISTS (SELECT 1 FROM unnest(string_to_array(l.address, ',')) WITH ORDINALITY AS part(label, position)
-          WHERE position > 1 AND lower(trim(label)) = ANY(${q.bind(districts)}::text[]))`);
+      const selected = q.bind(districts);
+      clauses.push(`(lower(trim(l.neighbourhood)) = ANY(${selected}::text[]) OR
+        (l.neighbourhood IS NULL AND EXISTS (
+          SELECT 1 FROM unnest(string_to_array(l.address, ',')) WITH ORDINALITY AS part(label, position)
+          WHERE position > 1 AND lower(trim(label)) = ANY(${selected}::text[])
+        )))`);
     }
   }
 
+  if (p.budgetCurrency) clauses.push(`l.currency = ${q.bind(p.budgetCurrency)}`);
   clauses.push(`l.max_guests >= ${q.bind(guests)}`);
 
   if (budgetCents !== null) {
@@ -108,10 +120,14 @@ function commonFilters(
   } else if (p.roomType !== null) {
     clauses.push(`l.room_type = ${q.bind(p.roomType)}`);
   }
-  if (p.preferences?.furnished) clauses.push("l.property_details->>'furnishing' = 'Furnished'");
-  if (p.preferences?.utilities) clauses.push("l.utilities_included IS TRUE");
+  if (p.preferences?.furnished) clauses.push("l.furnishing = 'Furnished'");
+  if (p.preferences?.utilities) clauses.push("coalesce(l.utility_status = 'included', l.utilities_included) IS TRUE");
   if (p.preferences?.amenities.length) {
-    clauses.push(`(l.property_details->'amenities') ?& ${q.bind(p.preferences.amenities)}::text[]`);
+    const columns = { wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step_free_entrance" };
+    for (const amenity of p.preferences.amenities) {
+      const column = columns[amenity];
+      if (column) clauses.push(`l.${column} IS TRUE`);
+    }
   }
   if (p.flintaOnly) {
     // An eligibility boundary, not a preference: never relaxed, never widened.
@@ -165,8 +181,8 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
     SELECT ${LISTING_COLUMNS}
     FROM listings l
     WHERE ${clauses.join("\n      AND ")}
-      AND (l.fixed_stay_price IS NULL OR ((l.fixed_stay_price->>'startDay')::integer = ${checkIn}
-        AND (l.fixed_stay_price->>'endDay')::integer = ${checkOut}))
+      AND (l.fixed_stay_cents IS NULL OR (l.fixed_stay_start_day = ${checkIn}
+        AND l.fixed_stay_end_day = ${checkOut}))
       AND ${nightsA} >= COALESCE(l.min_nights, 1)
       AND ${nightsB} <= COALESCE(l.max_nights, 100000000)
       AND EXISTS (
@@ -184,8 +200,8 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
 
 /**
  * Relaxed net for near-misses: any listing with availability anywhere near the
- * requested dates, dropping the containment and stay-length requirements and
- * easing capacity and budget. Excludes ids already returned as exact matches.
+ * requested dates and some flexibility in the budget. Capacity and the
+ * requested length remain eligibility requirements. Excludes ids already returned as exact matches.
  */
 export function relaxedQuery(
   p: SearchParams,
@@ -195,11 +211,12 @@ export function relaxedQuery(
     p.maxPricePerNightCents === null
       ? null
       : Math.round(p.maxPricePerNightCents * NEAR_MISS_BUDGET_FACTOR);
-  // Allow one bed short — beyond that it is physically implausible, not a near miss.
-  const guests = Math.max(1, p.guests - 1);
 
   const q = new QueryBuilder();
-  const clauses = commonFilters(q, p, budget, guests);
+  const clauses = commonFilters(q, p, budget, p.guests);
+  const nights = q.bind(p.checkOut - p.checkIn);
+  clauses.push(`(l.min_nights IS NULL OR l.min_nights <= ${nights})`);
+  clauses.push(`(l.max_nights IS NULL OR l.max_nights >= ${nights})`);
 
   const exclusion =
     excludeIds.length > 0 ? `AND l.id <> ALL(${q.bind(excludeIds)})` : "";
@@ -210,8 +227,8 @@ export function relaxedQuery(
     SELECT ${LISTING_COLUMNS}
     FROM listings l
     WHERE ${clauses.join("\n      AND ")}
-      AND (l.fixed_stay_price IS NULL OR ((l.fixed_stay_price->>'startDay')::integer = ${q.bind(p.checkIn)}
-        AND (l.fixed_stay_price->>'endDay')::integer = ${q.bind(p.checkOut)}))
+      AND (l.fixed_stay_cents IS NULL OR (l.fixed_stay_start_day = ${q.bind(p.checkIn)}
+        AND l.fixed_stay_end_day = ${q.bind(p.checkOut)}))
       ${exclusion}
       AND EXISTS (
         SELECT 1 FROM availability_blocks b

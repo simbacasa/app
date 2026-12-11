@@ -1,3 +1,5 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
+import { telegramMandatoryCosts } from "./utilities";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 import { liveOfferFilter } from "./post-discovery";
 import { hasActiveMembership } from "./publishing-rights";
@@ -263,7 +265,7 @@ export async function handleUpdate(update: TelegramUpdate) {
 
 /* -------------------------------------------------------- listing posts */
 
-const ROOM = { whole_flat: "Whole flat", shared: "Room in a shared flat" } as const;
+const ROOM = { whole_flat: homeTypeCopy.en.options.whole_flat, shared: homeTypeCopy.en.options.shared } as const;
 
 export async function listingPostText(listingId: number, db: Executor): Promise<string | null> {
   const [live] = await db.select({ id: listings.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
@@ -276,12 +278,17 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   const when = blocks.length > 0
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
     : null;
+  const costs = telegramMandatoryCosts(listing.mandatoryCosts);
   const tags = [listing.flintaOnly && "FLINTA only", listing.anmeldung && "Anmeldung", listing.petsAllowed && "Pets OK"]
     .filter(Boolean).join(" · ");
   return [
     `🏠 <b>${escapeHtml(listing.title)}</b>`,
-    `${escapeHtml(areaOf(listing.address, listing.city))} · ${ROOM[listing.roomType]}`,
+    `${escapeHtml(areaOf(listing.address, listing.city, listing.neighbourhood))} · ${ROOM[listing.roomType]}`,
     escapeHtml(formatAllRates(listing, listing.currency)),
+    ...(listing.utilityStatus === "included" ? ["Utilities included in rent"] : []),
+    ...(listing.utilityStatus === "partly_included" ? ["Utilities partly included in rent"] : []),
+    ...(listing.utilityStatus === "not_included" ? ["Utilities separate from rent"] : []),
+    ...(costs ? [escapeHtml(costs)] : []),
     ...(when ? [`Free: ${escapeHtml(when)}`] : []),
     ...(tags ? [tags] : []),
     ...(listing.swapDestination ? [`🔁 Swap possible: ${escapeHtml(listing.swapDestination)}`] : []),
@@ -339,13 +346,15 @@ export async function syncSearchPost(id: number) {
       const people = search.guests === 1 ? "1 person" : `${search.guests} people`;
       const budget = search.maxBudgetCents !== null && search.budgetPeriod
         ? formatRate(search.maxBudgetCents, search.budgetPeriod, search.currency) : null;
+      const budgetNeedsReview = search.budgetPeriod === "total" &&
+        (requestPeriods(search).length !== 1 || search.checkIn !== search.budgetStartDay || search.checkOut !== search.budgetEndDay);
       const swap = search.swapListingId !== null
         && await isOwnPublishedListing(search.swapListingId, search.seekerId, tx);
       return [
         `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
         `${REQUEST_ROOM_LABEL[search.roomType]} · ${people}`,
         `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
-        ...(budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
+        ...(budgetNeedsReview ? ["Total budget to be confirmed for these dates"] : budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
         ...(swap ? ["Swap possible"] : []),
         "",
         siteUrl(`/requests/${id}`),

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { canSubmitIdentity } from "@/lib/onboarding-progress";
+import { canSubmitIdentity, hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { publishingReturnPath } from "@/lib/onboarding-return";
+import { needsIdCheckToPublish } from "@/lib/session";
 import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { botCanMessage, botUsername } from "@/lib/bot-messages";
 import { BotMessagesStep } from "./bot-messages-step";
@@ -36,6 +38,10 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
       </TelegramEntry>
     );
   }
+  const publishing = publishingReturnPath(returnTo);
+  if (publishing && !viewer.isBanned && viewer.memberStatus === "member"
+    && hasAcceptedOnboarding(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
+
   // Everyone signing in with Telegram must let the bot write to them first.
   if (!viewer.isBanned && viewer.memberStatus !== "rejected" && await botCanMessage(viewer) === "off") {
     const retry = new URLSearchParams({ ...(returnTo === "/" ? {} : { next: returnTo }), step: "messages" });
@@ -55,7 +61,9 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
     redirect(`/verify?${verify}`);
   }
   if (!viewer.isBanned && viewer.memberStatus === "member"
-      && viewer.onboardingCompletedAt && viewer.idCheckStatus !== "verified") redirect("/verify");
+      && viewer.onboardingCompletedAt && viewer.idCheckStatus !== "verified") {
+    redirect(`/verify?${new URLSearchParams({ next: returnTo })}`);
+  }
 
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
   if (!blocked && viewer.memberStatus === "pending" && !viewer.onboardingProfileAt

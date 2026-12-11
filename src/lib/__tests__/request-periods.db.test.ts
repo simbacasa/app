@@ -41,3 +41,25 @@ it.skipIf(!hasTestDatabase)("persists disjoint periods, covers part of one, and 
   await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", original[0], tx));
   expect(requestPeriods((await getRequest(id))!)).toEqual([original[0]]);
 });
+
+it.skipIf(!hasTestDatabase)("keeps a total budget attached to its original dates through coverage and restoration", async () => {
+  const checkIn = todayInBerlin() + 40;
+  const checkOut = checkIn + 10;
+  const id = await saveRequest({
+    checkIn: fromDayNumber(checkIn), checkOut: fromDayNumber(checkOut),
+    city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405,
+    datesFlexible: false, guests: 1, areas: [], roomType: "either", note: null,
+    withPets: false, withChildren: false, maxBudgetCents: 50001, budgetPeriod: "total",
+    needsAnmeldung: false, flintaOnly: false, swapListingId: null,
+  }, owner, getDb());
+  const first = (await getRequest(id))!;
+  expect(first).toMatchObject({ budgetStartDay: checkIn, budgetEndDay: checkOut, maxBudgetCents: 50001 });
+  expect(requestPeriods(first)).toEqual([{ startDay: checkIn, endDay: checkOut }]);
+  const covered = { startDay: checkIn + 2, endDay: checkIn + 4 };
+  await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "cover", covered, tx));
+  const partial = (await getRequest(id))!;
+  expect(partial).toMatchObject({ budgetStartDay: checkIn, budgetEndDay: checkOut, maxBudgetCents: 50001 });
+  expect(partial.coveredPeriods).toEqual([covered]);
+  await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", covered, tx));
+  expect(requestPeriods((await getRequest(id))!)).toEqual(requestPeriods(first));
+});

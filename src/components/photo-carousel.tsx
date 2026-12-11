@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroDialog } from "./v6/retro-dialog";
+import { ListingPhotograph } from "./listing-photograph";
 import { DateStamp } from "./brand/snapshot";
 
 const galleryCopy = {
@@ -104,7 +105,7 @@ export function PhotoCarousel({
       )}
       <div className="relative min-w-0">
         <div ref={track} aria-label={copy.title}
-             className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-y-auto bg-[#EEE9DF]"
+             className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-y-auto ${expanded ? "bg-ink" : "bg-[#EEE9DF]"}`}
              onScroll={(event) => {
                const rail = event.currentTarget;
                if (!rail.clientWidth) return;
@@ -145,10 +146,8 @@ export function PhotoCarousel({
             const slide = `block w-full shrink-0 snap-center ${expanded ? "h-full" : ratio}`;
             const label = copy.photo(i + 1, count);
             const photo = (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={url} alt={label} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
-                draggable={false}
-                className={expanded ? "block h-[calc(100dvh-7rem)] w-full bg-ink object-contain" : "block size-full object-cover"} />
+              <ListingPhotograph src={url} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
+                className={expanded ? "block h-[calc(100dvh-7rem)] w-full object-contain" : "block size-full object-cover"} />
             );
 
             if (compact && href) {

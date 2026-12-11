@@ -132,7 +132,7 @@ export default function BrandLabV6() {
               <img src={SAMPLES.windowLight.src} alt={SAMPLES.windowLight.alt} className="aspect-[16/10] w-full object-cover" />
               <p className="mt-3 text-[0.8125rem] font-medium text-petrol">✓ Fits your dates</p>
               <p className="mt-1 text-[1.1875rem] font-medium">Whole flat, top floor, Charlottenburg</p>
-              <p className="mt-1 text-sm text-ink-muted">Charlottenburg, Berlin · Whole flat · sleeps 3</p>
+              <p className="mt-1 text-sm text-ink-muted">Charlottenburg, Berlin · Entire home · sleeps 3</p>
               <p className="mt-2"><span className="text-[1.125rem] font-semibold">about €625</span> <span className="text-sm text-ink-muted">for 21 nights</span></p>
               <p className="mt-2 flex items-center gap-2 text-xs text-ink-muted">Shared by <b className="font-medium text-ink">Sample Host</b> <VerifiedMark size={13} /></p>
               <p className="mt-2 text-xs text-ink-muted">Sample photo and data.</p>

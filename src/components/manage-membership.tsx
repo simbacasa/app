@@ -41,7 +41,7 @@ export function ManageMembership({ locale, cents, paidCents, renewal, terminatio
 <h1>SimbaCasa sample receipt</h1>
 <p>Demo only. No payment was made.</p>
 <dl>
-  <dt>Membership</dt><dd>SimbaCasa annual membership</dd>
+  <dt>Membership</dt><dd>SimbaCasa Monthly Membership</dd>
   <dt>Sample payment</dt><dd>${amount}</dd>
 </dl>
 </html>`;
@@ -90,15 +90,17 @@ export function ManageMembership({ locale, cents, paidCents, renewal, terminatio
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, amount }),
       });
       const result = await response.json() as { url?: string; code?: string };
-      if (!response.ok) return setError(result.code === "billingDetailsRequired"
-        ? "Add your name and billing address under Manage payment method and receipts, then try changing your contribution again."
-        : copy.unavailable);
+      if (!response.ok) return setError(result.code === "amountError" ? copy.amountError
+        : result.code === "billingDetailsRequired" ? (de
+          ? "Ergänze unter Zahlungsmethode und Belege deinen Namen und deine Rechnungsadresse. Versuch es dann erneut."
+          : "Add your name and billing address under Manage payment method and receipts, then try changing your contribution again.")
+          : copy.unavailable);
       if (result.url) return window.location.assign(result.url);
       setConfirm(false);
       if (amount !== undefined) {
         const value = contribution(Math.round(amount * 100), locale);
-        setStatus(de ? `Dein neuer Jahresbeitrag von ${value} gilt ab dem ${renewal}.`
-          : `Your new annual contribution of ${value} applies from ${renewal}.`);
+        setStatus(de ? `Dein neuer Monatsbeitrag von ${value} gilt ab dem ${renewal}.`
+          : `Your new monthly contribution of ${value} applies from ${renewal}.`);
       }
       router.refresh();
     } catch {
@@ -113,7 +115,7 @@ export function ManageMembership({ locale, cents, paidCents, renewal, terminatio
       {canAdjust && (
         <details className="group">
           <summary className="btn btn-secondary flex w-full cursor-pointer list-none justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            {de ? "Jahresbeitrag ändern" : "Change annual contribution"}
+            {de ? "Monatsbeitrag ändern" : "Change monthly contribution"}
             <span className="shrink-0 -rotate-90 group-open:rotate-90"><BackChevron /></span>
           </summary>
           <div className="mt-4">
@@ -152,7 +154,7 @@ export function ManageMembership({ locale, cents, paidCents, renewal, terminatio
             <details className="border-t border-line pt-3">
               <summary className="v6-link cursor-pointer">View sample receipt</summary>
               <div className="mt-3 space-y-1 bg-gold-tint p-3">
-                <p className="font-medium">SimbaCasa annual membership</p>
+                <p className="font-medium">SimbaCasa Monthly Membership</p>
                 <p>Sample payment · {contribution(paidCents, locale)}</p>
                 <button type="button" className="v6-link inline-flex min-h-11 items-center" onClick={downloadSampleReceipt}>
                   Download sample receipt

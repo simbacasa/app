@@ -1,3 +1,4 @@
+import type { MatchNotificationConnection } from "./match-notification-preference";
 /**
  * Whether the SimbaCasa bot may write to someone on Telegram.
  *
@@ -41,4 +42,13 @@ export function botUsername(): Promise<string | null> {
     .then((me) => me.username ?? null)
     .catch(() => { username = null; return null; });
   return username;
+}
+
+export async function notificationConnection(user: Pick<User, "telegramId" | "botDmStatus">, next: string): Promise<MatchNotificationConnection> {
+  if (!isBotConfigured()) return { connected: false };
+  if (user.telegramId && user.botDmStatus === "ok") return { connected: true };
+  if (!user.telegramId) return { connected: false, href: `/sign-in?${new URLSearchParams({ next })}`, label: "Connect Telegram" };
+  const bot = await botUsername();
+  return bot ? { connected: false, href: `https://t.me/${encodeURIComponent(bot)}?start=matches`, label: "Open the bot and press Start" }
+    : { connected: false };
 }

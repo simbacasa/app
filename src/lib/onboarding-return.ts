@@ -11,3 +11,9 @@ export function onboardingReturnPath(value: string | null | undefined): string |
     return null;
   }
 }
+
+/** Only the two publishing windows can be resumed directly after sign-in. */
+export function publishingReturnPath(value: string | null | undefined): string | null {
+  const path = onboardingReturnPath(value);
+  return path && /^\/(?:new|requests\/new)(?:[?#]|$)/.test(path) ? path : null;
+}

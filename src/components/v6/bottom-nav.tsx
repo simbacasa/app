@@ -3,15 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LionSeal } from "./lion-seal";
 import { useNavTabOverride } from "./nav-tab";
 import { gateHref, isGateKey } from "@/lib/member-gate";
 
-/**
- * Everyone gets Explore, Post, My Posts, Profile; visitors tapping the last
- * three land on /members-only first. Was: signed-in phones only (spec D12), always within
- * thumb reach. The logo in the masthead goes home.
- * Maps to existing routes. On desktop the same bar sits centred in the taskbar.
- */
+/** Member navigation in the dedicated application taskbar. */
 const NAV_ITEMS: { href: string; label: string; icon: string; match: (p: string) => boolean }[] = [
   { href: "/explore", label: "Explore", match: (p) => p === "/explore" || p.startsWith("/search") || p.startsWith("/listing") || p === "/requests",
     icon: "explore" },
@@ -28,8 +24,14 @@ export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
   // A page can claim its tab (own listing or search: My Posts; someone else's search: Explore).
   const override = useNavTabOverride();
   return (
-    <nav aria-label="Quick" className="v6-bottom-nav mx-auto bg-background lg:w-[520px] lg:border lg:border-petrol-deep lg:shadow-[3px_3px_0_var(--color-line-strong)]">
-      <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[480px] grid-cols-4 px-2">
+    <nav aria-label="Quick" className="v6-bottom-nav relative bg-background">
+      <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[520px] grid-cols-[minmax(44px,0.8fr)_repeat(4,minmax(0,1fr))] px-2 lg:h-[calc(var(--v6-nav-row)+2px)] lg:grid-cols-4 lg:border lg:border-petrol-deep lg:shadow-[3px_3px_0_var(--color-line-strong)]">
+        <li className="border-r border-line lg:absolute lg:inset-y-0 lg:left-0 lg:w-16">
+          <Link href="/" aria-label="Home" title="Home" aria-current={path === "/" ? "page" : undefined}
+                className="flex h-full min-h-11 items-center justify-center hover:bg-petrol-tint focus-visible:bg-petrol-tint active:shadow-[inset_2px_2px_var(--color-line-strong)] aria-[current=page]:bg-petrol-tint">
+            <LionSeal size={38} />
+          </Link>
+        </li>
         {NAV_ITEMS.map((it) => {
           const on = override ? it.icon === override : it.match(path);
           return (

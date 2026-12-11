@@ -1,3 +1,4 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { ShowcaseHome } from "@/lib/showcase";
 import { photoUrl } from "@/lib/photos";
@@ -28,10 +29,10 @@ export function HomeRow({ home, polaroid = false, locale = "en", footer }: { hom
           </span>
         </span>
         <span className={polaroid ? `mt-1 ${previewLocation}` : "mt-1 block text-sm text-ink-muted"}>
-          {home.area} · {home.roomType === "shared" ? "Room in a shared flat" : "Whole flat"}
+          {home.area} · {homeTypeCopy[locale].options[home.roomType]}
         </span>
         {polaroid && <span className="mt-2 line-clamp-2 h-[2lh] break-words text-sm leading-relaxed text-ink-muted">
-          {home.summary}
+          {home.summary || (home.maxGuests ? `Sleeps ${home.maxGuests}` : null)}
         </span>}
       </Link>
       {polaroid ? <div className="listing-preview-footer mt-auto">{footer}</div> : footer && <div className="mt-3">{footer}</div>}

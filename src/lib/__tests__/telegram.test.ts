@@ -36,7 +36,7 @@ describe("identity synced on sign-in", () => {
     expect(telegramIdentity(claims)).toEqual({ telegramId: 987654321, telegramHandle: "@anna_b" });
   });
 
-  it("clears the handle when the user has no username, so they can't post", () => {
+  it("clears the handle when the user has no username, so an outdated username cannot be revealed", () => {
     expect(telegramIdentity({ ...claims, preferred_username: undefined }).telegramHandle).toBeNull();
     expect(telegramIdentity({ ...claims, preferred_username: "  " }).telegramHandle).toBeNull();
   });

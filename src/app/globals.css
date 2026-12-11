@@ -1226,3 +1226,10 @@
   .home-banner-track, .home-banner-lion { animation: none; }
   .home-banner-toggle { display: none; }
 }
+
+/* Centre long forms within the visible viewport, including above a mobile keyboard. */
+.retro-dialog-framed {
+  inset-block: var(--dialog-top, 0px) var(--dialog-bottom, 0px);
+  block-size: min(85dvh, calc(var(--dialog-viewport-height, 100dvh) - 1.5rem));
+  max-block-size: none;
+}

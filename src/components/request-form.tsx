@@ -1,12 +1,17 @@
 "use client";
 
+import { homeTypeCopy } from "@/lib/home-type-copy";
+
+import { MatchNotificationPreference } from "./match-notification-preference";
+import type { MatchNotificationConnection, MatchNotificationMode } from "@/lib/match-notification-preference";
+import { normaliseRequestPeriods } from "@/lib/request-periods";
 import { scrollPageToTop } from "@/lib/app-scroll";
 import { requestPeriods } from "@/lib/request-periods";
 import { TOO_MANY_SEARCHES } from "@/lib/request-rules";
 import { orderDateInputs } from "@/lib/dates";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 
-import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
+import { publishingGateFailed, publishingStep, reportPublishingIssue, type PublishingGateResponse, type PublishingSteps } from "@/lib/publishing-steps";
 
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
@@ -29,13 +34,14 @@ import { formatRange } from "@/lib/dates";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
 type RoomType = "whole_flat" | "shared" | "either";
-type Period = "night" | "week" | "month";
+type Period = "night" | "week" | "month" | "total";
 
 /** One of the member's own published places, for offering a swap (local draft). */
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance }: {
+export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, notificationConnection }: {
+  notificationConnection?: MatchNotificationConnection;
   existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
@@ -72,6 +78,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   const [withChildren, setWithChildren] = useState(e?.withChildren ?? false);
   const [withPets, setWithPets] = useState(e?.withPets ?? false);
   const [budget, setBudget] = useState(e?.maxBudgetCents != null ? String(e.maxBudgetCents / 100) : p?.price ? String(p.price.amount) : "");
+  const [matchNotificationMode, setMatchNotificationMode] = useState<MatchNotificationMode | null>(null);
   const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? p?.price?.period ?? "month");
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
   const [flintaOnly, setFlintaOnly] = useState(e?.flintaOnly ?? false);
@@ -122,7 +129,9 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   // New searches: details (stage 2), then a preview (stage 3) before posting.
   const flow = !e;
   const [pagePreview, setPreview] = useState(false);
-  const preview = wizard ? wizard.step === 2 : pagePreview;
+  const [methodChosen, setMethodChosen] = useState(false);
+  const choosingMethod = Boolean(wizard && aiEnabled && !existing && !methodChosen);
+  const preview = wizard ? wizard.step === 1 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   const nights =
@@ -143,8 +152,9 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   }
 
   useEffect(() => {
-    const draft = readPublishingDraft();
+    const draft = readPublishingDraft(wizard?.ownerId);
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
+    setMethodChosen(true);
     const { values } = draft;
     if ("extraPeriods" in values) setExtraPeriods(values.extraPeriods as typeof extraPeriods);
     if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
@@ -158,6 +168,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
     if ("withChildren" in values) setWithChildren(values.withChildren as typeof withChildren);
     if ("withPets" in values) setWithPets(values.withPets as typeof withPets);
     if ("budget" in values) setBudget(values.budget as typeof budget);
+    if ("matchNotificationMode" in values) setMatchNotificationMode(values.matchNotificationMode as typeof matchNotificationMode);
     if ("budgetPeriod" in values) setBudgetPeriod(values.budgetPeriod as typeof budgetPeriod);
     if ("needsAnmeldung" in values) setNeedsAnmeldung(values.needsAnmeldung as typeof needsAnmeldung);
     if ("flintaOnly" in values) setFlintaOnly(values.flintaOnly as typeof flintaOnly);
@@ -167,26 +178,37 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
 
   async function submit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
+    const issue = (id: string, message: string) => {
+      if (!reportPublishingIssue(ev.currentTarget, id, message)) setError(message);
+    };
     setError(null);
     setNeedsPublishingAccess(false);
+    if (choosingMethod) { setError("Choose how you’d like to enter your details."); return; }
     if (wizard && !preview && !publishingStep(ev)) return;
     if (!place) {
-      setError("Pick the city from the suggestions.");
+      issue("place", "Pick the city from the suggestions.");
       return;
     }
     if (!checkIn || !checkOut || invalidDates) {
-      setError("Pick a move-in date and a move-out date after it.");
+      issue(!checkIn ? "checkIn" : "checkOut", "Pick a move-in date and a move-out date after it.");
       return;
     }
 
-    if (extraPeriods.some(({ start, end }) => !start || !end || start >= end)) {
-      setError("Enter a move-in and later move-out date for every period.");
+    const invalidPeriod = extraPeriods.findIndex(({ start, end }) => !start || !end || start >= end);
+    if (invalidPeriod !== -1) {
+      issue(`publishing-period-${invalidPeriod}-${extraPeriods[invalidPeriod].start ? "end" : "start"}`, "Enter a move-in and later move-out date for this period.");
       return;
     }
-    if (wizard?.step === 0) { onAdvance?.(); return; }
+
+    if (budgetPeriod === "total" && budget && normaliseRequestPeriods({
+      checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods],
+    }).length !== 1) {
+      issue("publishing-budget", "A total budget applies to one continuous period. Choose a recurring budget for separate periods.");
+      return;
+    }
 
     if (offerSwap && !swapPlace) {
-      setError("Pick which of your places you'd offer as a swap, or untick the swap.");
+      issue("swapListing", "Pick which of your places you'd offer as a swap, or untick the swap.");
       return;
     }
 
@@ -195,28 +217,35 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
     setSaving(true);
     wizard?.setBusy(true);
     try {
-      const response = await fetch(e ? `/api/requests/${e.id}` : "/api/requests", {
+      const endpoint = "/api/requests";
+      const path = wizard?.draftPath ?? location.pathname + location.search;
+      const previous = readPublishingDraft(wizard?.ownerId);
+      const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
+      const payload = JSON.stringify({
+        city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
+        checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: note.trim() || null, roomType,
+        guests: Number(guests), withChildren, withPets,
+        maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
+        budgetPeriod, matchNotificationMode: !existing ? matchNotificationMode ?? undefined : undefined, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+        swapListingId: swapPlace?.id ?? null,
+      });
+      const response = await fetch(e ? `${endpoint}/${e.id}` : endpoint, {
         method: e ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
-          checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: note.trim() || null, roomType,
-          guests: Number(guests), withChildren, withPets,
-          maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
-          budgetPeriod, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
-          swapListingId: swapPlace?.id ?? null,
-        }),
+        headers: { "Content-Type": "application/json", ...(!e ? { "Idempotency-Key": key } : {}) },
+        body: payload,
       });
 
-      const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
+      const body = (await response.json()) as PublishingGateResponse;
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
-        if (body.needsPublishingMembership) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, wizard?.draftPath);
+        const gate = wizard && publishingGateFailed(response.status, body);
+        if (body.needsPublishingMembership || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
-      if (readPublishingDraft()?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
+      if (readPublishingDraft(wizard?.ownerId)?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
       if (wizard) {
         if (typeof body.id !== "number") throw new Error("Missing published post ID");
         wizard.onPublished(body.id);
@@ -231,7 +260,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
     }
   }
 
-  const roomLabel = { either: "A room or a whole flat", whole_flat: "Only a whole flat", shared: "Only a room in a shared flat" }[roomType];
+  const roomLabel = homeTypeCopy.en.options[roomType];
 
   return (
     <form id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
@@ -252,11 +281,11 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
               {extraPeriods.map(({ start, end }, index) => <span className="block" key={index}>{formatRange(toDayNumber(start), toDayNumber(end))}</span>)}
               {datesFlexible && <span className="block text-xs font-normal text-ink-muted">Dates flexible</span>}
             </PreviewRow>
-            <PreviewRow label="Type">{roomLabel}</PreviewRow>
+            <PreviewRow label={homeTypeCopy.en.label}>{roomLabel}</PreviewRow>
             <PreviewRow label="People">
               {guests}{withChildren ? ", with children" : ""}{withPets ? ", with a pet" : ""}
             </PreviewRow>
-            <PreviewRow label="Budget">{budget ? `${symbol}${budget} / ${budgetPeriod}` : "Any"}</PreviewRow>
+            <PreviewRow label="Budget">{budget ? `${symbol}${budget} ${budgetPeriod === "total" ? "total" : `/ ${budgetPeriod}`}` : "Any"}</PreviewRow>
             <PreviewRow label="Swap">
               {swapPlace ? (
                 <>Your place: {swapPlace.title}<span className="block text-xs font-normal text-ink-muted">{swapPlace.city}</span></>
@@ -269,9 +298,9 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
           </dl>
           {note.trim() && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{note}</p>}
           {wizard?.onEditStep && <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit basics</button>
-            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(1)}>Edit details</button>
+            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit details</button>
           </div>}
+          {!existing && <MatchNotificationPreference mode={matchNotificationMode} onChange={setMatchNotificationMode} connection={notificationConnection} />}
           <PreviewNote />
         </>
       ) : !wizard && (
@@ -286,12 +315,14 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
-      {aiEnabled && !existing && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX} onDraft={applyDraft}
+      {aiEnabled && !existing && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX} onDraft={(draft) => { applyDraft(draft); setMethodChosen(true); setError(null); }}
+        onManual={choosingMethod ? () => { setMethodChosen(true); setError(null); } : undefined}
         onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
         missing={([
           (!checkIn || !checkOut || invalidDates) && { label: "Confirm your move-in and move-out dates.", target: "checkIn", step: 0 },
           !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false)} />}
+      <div hidden={choosingMethod} className="space-y-8">
       <Section title="When" hint="Add each period you need separately.">
         {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -323,7 +354,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="min-w-0">
                 <span className="label">Move in</span>
-                <input type="date" className="field" max="9999-12-31" min={e ? undefined : today} required value={start}
+                <input id={`publishing-period-${index}-start`} type="date" className="field" max="9999-12-31" min={e ? undefined : today} required value={start}
                   onInput={event => {
                     const value = event.currentTarget.value;
                     setExtraPeriods(periods => periods.map((period, i) => i === index ? { ...period, start: value } : period));
@@ -332,7 +363,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
               </label>
               <label className="min-w-0">
                 <span className="label">Move out</span>
-                <input type="date" className="field" max="9999-12-31" min={e ? undefined : today} required value={end}
+                <input id={`publishing-period-${index}-end`} type="date" className="field" max="9999-12-31" min={e ? undefined : today} required value={end}
                   onInput={event => {
                     const value = event.currentTarget.value;
                     setExtraPeriods(periods => periods.map((period, i) => i === index ? { ...period, end: value } : period));
@@ -347,12 +378,10 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
         ))}
         <button type="button" className="btn btn-secondary" disabled={!checkIn || !checkOut || invalidDates || extraPeriods.length >= 23}
           onClick={() => setExtraPeriods(periods => [...periods, { start: "", end: "" }])}>+ Add another period</button>
-        <Check checked={datesFlexible} onChange={setDatesFlexible}
-               label="My dates are flexible"
-               hint="Hosts see this, so they know it's worth offering slightly different dates." />
       </Section>
 
       <Section title="Where">
+        <div data-validation-anchor>
         {suggestedCity && !place && <p className="text-sm text-ink-muted">Confirm the city using the location suggestions.</p>}
         <label className="sr-only" htmlFor="place">City</label>
         <PlaceInput key={suggestedCity} placeholder="Enter a city..." id="place" place={place} initialText={suggestedCity} required
@@ -363,6 +392,53 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
               suggestedAreas.some(value => value.localeCompare(area, undefined, { sensitivity: "base" }) === 0)) : []);
             if (selected) setSuggestedAreas([]);
           }} />
+        </div>
+      </Section>
+
+      </div>
+      </div>
+      <div data-publishing-step hidden={Boolean(choosingMethod || (wizard && wizard.step !== 0))} className="space-y-8">
+      <Section title="What you need">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="roomType">{homeTypeCopy.en.label}</label>
+            <select suppressHydrationWarning id="roomType" className="field" value={roomType}
+                    onChange={(e) => setRoomType(e.target.value as RoomType)}>
+              <option value="either">{homeTypeCopy.en.options.either}</option>
+              <option value="whole_flat">{homeTypeCopy.en.options.whole_flat}</option>
+              <option value="shared">{homeTypeCopy.en.options.shared}</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="guests">People</label>
+            <input suppressHydrationWarning id="guests" type="number" min={1} max={20} required className="field"
+                   value={guests} onChange={(e) => setGuests(e.target.value)} />
+          </div>
+        </div>
+
+      </Section>
+
+      <Section title="Budget" hint={place ? `Optional. The most you'd pay, in ${currency}.` : "Optional. The most you'd pay, in the local currency."}>
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:max-w-40">
+            <input id="publishing-budget" suppressHydrationWarning type="number" min={0} step="0.01" className="field pr-12" value={budget}
+                   placeholder="Any" onChange={(e) => setBudget(e.target.value)}
+                   aria-label={`Maximum budget in ${currency}`} />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
+          </div>
+          <select suppressHydrationWarning className="field w-auto" value={budgetPeriod} aria-label="Budget period"
+                  onChange={(e) => setBudgetPeriod(e.target.value as Period)}>
+            <option value="night">per night</option>
+            <option value="week">per week</option>
+            <option value="month">per month</option>
+            <option value="total">total stay</option>
+          </select>
+        </div>
+      </Section>
+
+      <details className="border-t border-line pt-3">
+        <summary className="v6-link cursor-pointer py-3">Preferences</summary>
+        <div className="space-y-4 pt-2">
         {place && cityAreas.length > 0 && (
           <>
           <p className="text-xs text-ink-faint">
@@ -384,30 +460,11 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
           </div>
           </>
         )}
-      </Section>
-
-      </div>
-      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 1)} className="space-y-8">
-      <Section title="What you need">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="roomType">Type of place</label>
-            <select suppressHydrationWarning id="roomType" className="field" value={roomType}
-                    onChange={(e) => setRoomType(e.target.value as RoomType)}>
-              <option value="either">A room or a whole flat</option>
-              <option value="whole_flat">Only a whole flat</option>
-              <option value="shared">Only a room in a shared flat</option>
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="guests">People</label>
-            <input suppressHydrationWarning id="guests" type="number" min={1} max={20} required className="field"
-                   value={guests} onChange={(e) => setGuests(e.target.value)} />
-          </div>
-        </div>
-
+        <Check checked={datesFlexible} onChange={setDatesFlexible}
+               label="My dates are flexible"
+               hint="Hosts see this, so they know it's worth offering slightly different dates." />
         <div className="space-y-3">
-          <Check checked={withChildren} onChange={setWithChildren} label="Coming with children" />
+          {existing && <Check checked={withChildren} onChange={setWithChildren} label="Coming with children" />}
           <Check checked={withPets} onChange={setWithPets} label="Coming with a pet" />
           {/* Only once a city in Germany is picked: Anmeldung is German. */}
           {place?.country === "DE" && (
@@ -415,25 +472,6 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
           )}
           <Check checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
         </div>
-      </Section>
-
-      <Section title="Budget" hint={place ? `Optional. The most you'd pay, in ${currency}.` : "Optional. The most you'd pay, in the local currency."}>
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:max-w-40">
-            <input suppressHydrationWarning type="number" min={0} step="1" className="field pr-12" value={budget}
-                   placeholder="Any" onChange={(e) => setBudget(e.target.value)}
-                   aria-label={`Maximum budget in ${currency}`} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
-          </div>
-          <select suppressHydrationWarning className="field w-auto" value={budgetPeriod} aria-label="Budget period"
-                  onChange={(e) => setBudgetPeriod(e.target.value as Period)}>
-            <option value="night">per night</option>
-            <option value="week">per week</option>
-            <option value="month">per month</option>
-          </select>
-        </div>
-      </Section>
-
       <Section title="Swap" hint="Optional. Offer your home for a swap in the city or area you picked above. Approved members can see your preferred dates.">
         <Check checked={offerSwap} onChange={setOfferSwap} label="I’m open to a home swap" />
         {offerSwap && (ownPlaces.length > 0 ? (
@@ -455,6 +493,8 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
           </p>
         ))}
       </Section>
+        </div>
+      </details>
 
       <Section title="About your stay"
                hint="Optional. Why you're coming, what you'll be doing, anything a host should know. Your profile already says who you are.">

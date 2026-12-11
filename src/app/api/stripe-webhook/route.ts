@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const event = await verifyWebhook(await request.text(), request.headers.get("stripe-signature"));
   if (!event) return new Response("Bad signature", { status: 400 });
   if (event.livemode) return new Response("Test mode only", { status: 400 });
-  if (["checkout.session.completed", "invoice.paid", "invoice.payment_failed",
+  if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "invoice.payment_failed",
     "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
     const userId = await processRenewalEvent(event);
     if (userId) after(() => sendMembershipMail(new Date(), userId));

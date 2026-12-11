@@ -30,13 +30,15 @@ export function currencyFor(country: string | null | undefined): string {
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** "€40", "£40", "$40", "CHF 40": whole units, the local symbol. */
-export function formatMoney(cents: number, currency: string): string {
-  let f = formatters.get(currency);
+export function formatMoney(cents: number, currency: string, exact = false): string {
+  const digits = exact && cents % 100 !== 0 ? 2 : 0;
+  const key = `${currency}:${digits}`;
+  let f = formatters.get(key);
   if (!f) {
     f = new Intl.NumberFormat("en-GB", {
-      style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: 0,
+      style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits,
     });
-    formatters.set(currency, f);
+    formatters.set(key, f);
   }
   return f.format(cents / 100);
 }

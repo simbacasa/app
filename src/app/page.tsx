@@ -12,6 +12,7 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import { getNoticeboard } from "@/lib/showcase";
 import { currentUser } from "@/lib/session";
+import { TelegramEntry } from "@/components/telegram-entry";
 import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
@@ -28,11 +29,17 @@ export const dynamic = "force-dynamic";
  * three promises. Search itself lives on Explore (/search).
  */
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ location?: string | string[]; searchLocation?: string | string[]; locationCountry?: string | string[]; lang?: string | string[] }>;
+  searchParams: Promise<{ location?: string | string[]; searchLocation?: string | string[]; locationCountry?: string | string[]; lang?: string | string[]; action?: string }>;
 }) {
-  const { location, searchLocation, locationCountry, lang } = await searchParams;
+  const { location, searchLocation, locationCountry, lang, action } = await searchParams;
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
+  if (!viewer || viewer.isBanned) return (
+    <div className="landing-page">
+      <Front signedIn={false} />
+      <Community />
+    </div>
+  );
   const requested = typeof location === "string" ? location : typeof searchLocation === "string" ? searchLocation : undefined;
   const country = requested === undefined ? "DE" : requested !== "all" && typeof locationCountry === "string" && /^[A-Z]{2}$/.test(locationCountry) ? locationCountry : undefined;
   const noticeboard = await getNoticeboard(requested, Boolean(viewer), country);
@@ -44,7 +51,7 @@ export default async function HomePage({ searchParams }: {
 
   return (
     <div className="landing-page">
-      <Front />
+      <Front signedIn action={action} />
       <Noticeboard {...noticeboard} people={people} city={city} country={country} viewer={viewer} hosts={hosts} locale={locale} />
       <Principles />
       <Origin />
@@ -52,7 +59,7 @@ export default async function HomePage({ searchParams }: {
   );
 }
 
-function Front() {
+function Front({ signedIn, action }: { signedIn: boolean; action?: string }) {
   return (
     <section className="landing-hero" aria-labelledby="landing-title">
       <picture className="landing-landscape" aria-hidden="true">
@@ -73,8 +80,12 @@ function Front() {
               <span>Feeling Home,</span>{" "}
               <span>Wherever You Are!</span>
             </h1>
-            <p className="landing-tagline">Shared by a curated community.</p>
-            <HomeDoors className="landing-actions" />
+            <p className="landing-tagline">Home sharing within a trusted community.</p>
+            <HomeDoors className="landing-actions" resume={action}
+              auth={signedIn ? undefined : {
+                find: <TelegramEntry next="/join?next=%2F%3Faction%3Dfind" errorReturn="/sign-in?next=%2F%3Faction%3Dfind" failed={false} />,
+                share: <TelegramEntry next="/join?next=%2Fnew" errorReturn="/sign-in?next=%2Fnew" failed={false} />,
+              }} />
           </div>
 
           <figure className="landing-polaroid">
@@ -83,6 +94,36 @@ function Front() {
           </figure>
         </div>
       </div>
+    </section>
+  );
+}
+
+function Community() {
+  return (
+    <section id="principles" aria-labelledby="community-title" className="mx-auto max-w-6xl scroll-mt-6 px-5 pt-4 sm:pt-5 lg:px-6 lg:pt-6">
+      <h2 id="community-title" className="font-retro text-[2rem] leading-none text-petrol lg:text-4xl">The community</h2>
+      <p className="v6-display mt-6 text-balance text-petrol lg:mt-9">Good homes. Good company.</p>
+      <div className="mt-4 max-w-xl space-y-3 text-pretty leading-relaxed text-ink-muted">
+        <p>A community of people sharing their homes, finding temporary places to stay and making connections along the way.</p>
+        <p>Join for free to discover available homes and meet the people behind them.</p>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Link href="/join" className="btn btn-primary min-h-11">Join the community</Link>
+        <Link href="/sign-in" className="v6-link inline-flex min-h-11 items-center">Already a member? Sign in.</Link>
+      </div>
+      <ul className="mt-9 grid gap-5 sm:grid-cols-3 lg:mt-12">
+        {[
+          ["Real homes", "Shared by real people.", "/landing/welcome-house.png"],
+          ["Human connections", "A community built on trust.", "/icons/navigation/profile.png"],
+          ["Fair prices", "Sharing, not speculation.", "/icons/navigation/my-posts.png"],
+        ].map(([title, detail, icon]) => (
+          <li key={title} className="flex items-start gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={icon} width={28} height={28} alt="" className="shrink-0 [image-rendering:pixelated]" />
+            <div><h3 className="v6-h2 text-petrol">{title}</h3><p className="mt-1 text-ink-muted">{detail}</p></div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -99,7 +140,7 @@ function Noticeboard({ homes, selected, people, city, country, viewer, hosts, lo
   const locationLabel = city && country ? `${city}, ${countryName(country)}` : city ?? "";
   return (
     <section aria-labelledby="noticeboard-title" className="mx-auto max-w-6xl px-5 pt-4 sm:pt-5 lg:px-6 lg:pt-6">
-      <h2 id="noticeboard-title" className="text-left font-retro text-xl leading-none text-petrol sm:text-[1.4375rem]">
+      <h2 id="noticeboard-title" className="mb-6 text-left font-retro text-[2rem] leading-none text-petrol lg:mb-9 lg:text-4xl">
         The Noticeboard
       </h2>
       <NoticeboardHeading id="board" title="Recent home offers." kind="search" locale={locale} city={city} country={country}>
@@ -118,7 +159,7 @@ function Noticeboard({ homes, selected, people, city, country, viewer, hosts, lo
           <p className="text-[1.0625rem] font-medium">{selected ? "No active home offers in this area yet." : "New board, same neighbours."}</p>
           {!selected && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
             We&apos;ve just moved over from the Telegram group, so the first homes
-            are still to be pinned up. Have a room or a flat coming free?
+            are still to be pinned up. Have a home or room coming free?
           </p>}
           <PublishingQuickStart kind="offer" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</PublishingQuickStart>
           </div>
@@ -172,7 +213,7 @@ function NoticeboardHeading({ id, title, kind, locale, city, country, children }
       <h3 id={id} className="v6-h2">{title}</h3>
       <div className="flex flex-wrap items-stretch gap-x-2 sm:gap-x-3">
         <div className="min-w-[6.5rem] flex-1 md:max-w-sm">{children}</div>
-        <DetailedSearch tab={kind === "search" ? "homes" : "people"} noticeboard={{ city, country }} />
+        <DetailedSearch tab={kind === "search" ? "homes" : "people"} homepage={{ city, country }} />
         <div className="flex w-full justify-end md:ml-auto md:w-auto">
           <PublishingQuickStart kind={kind} className="v6-link inline-flex min-h-11 items-center gap-1.5 text-sm">
             <span aria-hidden="true">+</span>{copy[kind]}

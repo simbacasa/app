@@ -1,3 +1,4 @@
+import { utilityStatuses } from "./utilities";
 /**
  * "Create with AI": turn an old Telegram post into a filled-in listing form.
  *
@@ -22,12 +23,14 @@ const Draft = z.object({
   reviewExcerpts,
   city: z.string().nullable(),
   address: z.string().nullable(),
+  neighbourhood: z.string().nullable().optional(),
   fixedStayEuros: z.number().nullable(),
   priceNightEuros: z.number().nullable(),
   priceWeekEuros: z.number().nullable(),
   priceMonthEuros: z.number().nullable(),
   propertyDetails: propertyDetailsSchema,
   utilitiesIncluded: z.boolean().nullable(),
+  utilityStatus: z.enum(utilityStatuses).nullable().optional(),
   mandatoryCosts: z.string().nullable(),
   depositEuros: z.number().nullable(),
   roomType: z.enum(["whole_flat", "shared"]).nullable(),
@@ -44,15 +47,12 @@ const Draft = z.object({
 export type ListingDraft = z.infer<typeof Draft>;
 
 // Anthropic limits the number of union fields in a structured output schema.
-const ProviderOfferDraft = Draft.extend({
-  address: Draft.shape.address.unwrap().optional(),
-  propertyDetails: propertyDetailsSchema.extend({
-    sizeSqm: propertyDetailsSchema.shape.sizeSqm.unwrap().optional(),
-    bedrooms: propertyDetailsSchema.shape.bedrooms.unwrap().optional(),
+const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, address: true, flatmateCount: true }).extend({
+  utilityStatus: z.enum(utilityStatuses).nullable(),
+  neighbourhood: z.string().optional(),
+  propertyDetails: z.object({
     furnishing: propertyDetailsSchema.shape.furnishing.unwrap().optional(),
-    smoking: propertyDetailsSchema.shape.smoking.unwrap().optional(),
-    floor: propertyDetailsSchema.shape.floor.unwrap().optional(),
-    sharedLiving: propertyDetailsSchema.shape.sharedLiving.unwrap().optional(),
+    amenities: z.array(z.enum(["wifi", "workspace", "elevator", "stepFreeEntrance"])).max(4),
   }),
 });
 
@@ -66,7 +66,7 @@ const SearchDraft = z.object({
   roomType: z.enum(["whole_flat", "shared", "either"]).nullable(),
   guests: z.number().int().positive().nullable(),
   budget: z.number().nonnegative().nullable(),
-  budgetPeriod: z.enum(["night", "week", "month"]).nullable(),
+  budgetPeriod: z.enum(["night", "week", "month", "total"]).nullable(),
   needsAnmeldung: z.boolean().nullable(),
   withPets: z.boolean().nullable(),
   withChildren: z.boolean().nullable(),
@@ -74,6 +74,7 @@ const SearchDraft = z.object({
 });
 
 export type SearchListingDraft = z.infer<typeof SearchDraft>;
+const ProviderSearchDraft = SearchDraft.omit({ withChildren: true });
 
 const REVIEW_INSTRUCTIONS = `In reviewExcerpts, give exact, contiguous excerpts from the supplied post for every
 relevant detail that the current form cannot represent or that is too ambiguous to populate.
@@ -89,9 +90,10 @@ with an explicit unit. Never convert currencies. Preserve the member's original 
 in the description, with private contact details and addresses omitted. Preserve stated furnishing and
 amenity preferences in the description, distinguishing requirements from preferences.
 The structured fields are city, preferred neighbourhoods, requested periods, date flexibility,
-room type, number of guests, children, pets, Anmeldung, FLINTA housing and a budget explicitly
-per night, week or month. A total-stay budget cannot populate the budget field. Preserve it in
-the description and include its exact source wording in reviewExcerpts.
+room type, number of guests, pets, Anmeldung, FLINTA housing and a budget explicitly
+per night, week or month. Keep references to accompanying children in the description. Use total only for an explicitly stated total-stay budget tied to one continuous requested period.
+For roomType, use "whole_flat" when the seeker wants an entire private home (apartment, house, studio, or another self-contained living space), "shared" when they want a room in a shared home, and "either" only when both are explicitly acceptable. Use null if the type is unclear. Recognise English and German wording.
+For separate or ambiguous dates, preserve any total budget in the description and reviewExcerpts.
 ${REVIEW_INSTRUCTIONS}`;
 
 const SYSTEM = `You fill in a listing form for SimbaCasa, a community board for sublets and rooms, anywhere in the world, from a post the host wrote earlier for a Telegram group.
@@ -101,13 +103,13 @@ Rules:
 - title: a short, plain title under 80 characters in the same language as the post. For German input use German (for example, "Helles Zimmer in Neukölln"); for English input use English. For mixed input use the main language of the description. Do not translate the post or its title.
 - description: the host's own text about the place and the people, in the language it was written in, lightly cleaned up. Leave out dates and prices only when captured by the structured fields. Omit contact details (usernames, phone numbers, emails, links) and hashtags.
 - city: the city explicitly stated, or null if unclear. Never guess which same-named city is meant.
-- address: the street name without a building number, cross street, square or station the post names, plus the district and the city, e.g. "Weserstraße, Neukölln, Berlin" or "Carrer de Verdi, Gràcia, Barcelona". Add the city if the post makes it clear. Null if it only names a district or a city, or nothing.
+- neighbourhood: the explicitly stated neighbourhood. Omit street addresses, building numbers and precise landmarks.
 - fixedStayEuros: only extract an explicit total for one continuous stated period. Never convert it to other rates.
 - Prices are whole numbers as the post gives them, in the local currency (£ in the UK, $ in the US, € in the euro area); the form uses the currency of the address. Don't convert between currencies. "Warm" rent is the price; ignore "kalt" rent if a warm one is given. Put a monthly price in priceMonthEuros, a weekly one in priceWeekEuros, a nightly one in priceNightEuros.
-- Omit address and individual optional propertyDetails keys if missing or ambiguous. Do not write null for those optional fields.
-- propertyDetails: extract optional floor area in square metres, bedrooms, furnishing, smoking, floor, shared living arrangements and the explicitly stated amenities. Omit other occupants’ personal information.
-- utilitiesIncluded: only when explicitly stated. mandatoryCosts: describe mandatory costs outside rent in the original language, including any stated amount and billing frequency. Set it to null if unknown.
-- roomType: "shared" for a room in a shared flat (WG), "whole_flat" for the whole flat or studio. flatmateCount: how many other people live there, only for a shared flat.
+- Omit neighbourhood and individual optional propertyDetails keys if missing or ambiguous. Do not write null for those optional fields.
+- propertyDetails: extract explicitly stated furnishing, Wi-Fi, workspace, elevator and entrance accessibility. Set stepFreeEntrance only if the post explicitly describes step-free access at the entrance. Leave other amenities and home details in the personal description. Omit other occupants’ personal information.
+- utilityStatus: included, partly_included or not_included, only when explicitly stated. mandatoryCosts: describe mandatory costs outside rent in the original language, including any stated amount and billing frequency. Set it to null if unknown.
+- roomType: "whole_flat" for an entire private home (apartment, house, studio, or another self-contained living space), "shared" for a room in a shared home (including a shared house or WG). Use null if the post does not establish whether the home is shared or private.
 - flintaOnly: true only if the post says FLINTA, women only, or similar. anmeldung: true only if it says registration (Anmeldung) is possible; this only exists in Germany. petsAllowed: true only if it says pets are welcome.
 - periods: when the place is free, as dates in YYYY-MM-DD; end is the move-out day. Understand English and German wording for availability, prices and dates. If the year is ambiguous, leave the period out. Never guess a price unit or convert a total-stay price into a recurring rate. "From 1 December" with no end: leave periods empty unless a length is given.
 - minNights/maxNights: only if the post states a minimum or maximum stay; convert weeks and months to nights (a month is 30 nights).
@@ -132,13 +134,16 @@ export async function draftFromPost(post: string, reportUsage?: ReportUsage): Pr
   const draft = await extractDraft(post, ProviderOfferDraft, SYSTEM, reportUsage);
   return draft ? {
     ...draft,
-    address: draft.address ?? null,
+    utilitiesIncluded: draft.utilityStatus === null ? null : draft.utilityStatus === "included",
+    address: null,
+    flatmateCount: null,
     propertyDetails: { ...emptyPropertyDetails, ...draft.propertyDetails },
   } : null;
 }
 
 export async function searchDraftFromPost(post: string, reportUsage?: ReportUsage): Promise<SearchListingDraft | null> {
-  return extractDraft(post, SearchDraft, SEARCH_SYSTEM, reportUsage);
+  const draft = await extractDraft(post, ProviderSearchDraft, SEARCH_SYSTEM, reportUsage);
+  return draft ? { ...draft, withChildren: null } : null;
 }
 
 async function extractDraft<T extends { description: string; reviewExcerpts: string[]; periods: { start: string; end: string }[] }>(

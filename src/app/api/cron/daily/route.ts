@@ -1,3 +1,4 @@
+import { sendDailyMatchNotifications } from "@/lib/match-notifications";
 import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
 import { pauseUnconfirmedPosts } from "@/lib/listing-reconfirmation";
@@ -31,6 +32,7 @@ export async function GET(request: Request) {
   const notices = await sendMemberNotices();
   const unconfirmedPostsPaused = await pauseUnconfirmedPosts();
   const unpaidRenewalsEnded = await closeUnpaidRenewals();
+  const matchNotifications = await sendDailyMatchNotifications();
   const membershipEmails = await sendMembershipMail();
   const declarations = renewalTestEnabled() ? await retryDeclarationConfirmations() : 0;
   const taxInbox = process.env.MEMBERSHIP_TAX_REPORT_INBOX;
@@ -43,6 +45,6 @@ export async function GET(request: Request) {
       report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
   ));
   return Response.json({
-    expired: expired.length, reviewRequests, notices, unconfirmedPostsPaused, unpaidRenewalsEnded, membershipEmails, taxAlert, declarations, telegram, deletionCleanup,
+    expired: expired.length, reviewRequests, notices, unconfirmedPostsPaused, unpaidRenewalsEnded, membershipEmails, taxAlert, declarations, telegram, deletionCleanup, matchNotifications,
   });
 }

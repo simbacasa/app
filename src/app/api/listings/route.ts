@@ -1,3 +1,6 @@
+import { getDb } from "@/db";
+import { notifyListingMatches } from "@/lib/match-notifications";
+import { readUtilityStatus } from "@/lib/utilities";
 import { listingPhotoError } from "@/lib/photos";
 import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
@@ -5,15 +8,20 @@ import { syncListingPost } from "@/lib/bot";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
 import { LISTING_DATE_LIMIT_MESSAGE, validNewListingDates } from "@/lib/listing-rules";
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
-import { publishWithinLimit, postLimitResponse } from "@/lib/post-limits";
-import { geocodeAddress } from "@/lib/geo";
+import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
+import { geocodeAddress, geocodePublicLocation, type GeocodeResult } from "@/lib/geo";
 import { requirePublisher, authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
   try {
     const user = await requirePublisher();
+    const attempt = publicationAttempt(request);
+    if (attempt) {
+      const existing = await findPublicationAttempt(getDb(), "offer", user.id, attempt);
+      if (existing !== undefined) return Response.json({ id: existing });
+    }
     // Early answer before geocoding; the binding check is in the transaction below.
-    if (await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS) {
+    if (!attempt && await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS) {
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
@@ -25,7 +33,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (parsed.data.utilitiesIncluded == null || !parsed.data.mandatoryCosts) {
+    if (readUtilityStatus(parsed.data.utilityStatus, parsed.data.utilitiesIncluded) === null || !parsed.data.mandatoryCosts) {
       return Response.json({ error: "Confirm whether utilities are included and describe any mandatory costs." }, { status: 400 });
     }
 
@@ -38,14 +46,16 @@ export async function POST(request: Request) {
     }
 
     // Geocoded once, here — never on page view. Anywhere in the world.
-    const geo = await geocodeAddress(parsed.data.address);
+    const geo = await (parsed.data.publicLocation ? geocodePublicLocation(parsed.data.publicLocation) : geocodeAddress(parsed.data.address));
     if (!geo.ok) {
       return Response.json({ error: geo.message }, { status: 400 });
     }
 
-    const id = await publishWithinLimit("offer", user.id, {},
+    const { id, created } = await publishOnce("offer", user.id, attempt,
       (tx) => saveListing({ ...parsed.data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
-    after(() => syncListingPost(id));
+    if (created) after(async () => {
+      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+    });
     return Response.json({ id });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(

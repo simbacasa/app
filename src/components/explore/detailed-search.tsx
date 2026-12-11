@@ -5,23 +5,29 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 import { SearchForm } from "@/components/search-form";
 
 /** For when browsing isn't enough: the full search, with dates and budget, in a pop-up. */
-export function DetailedSearch({ tab, label = "Detailed search", quiet = false, initialOpen = false, scopedCountry, activeCount = 0, noticeboard, canFilterSwaps = false }: {
+export function DetailedSearch({ tab, label = "Detailed search", quiet = false, initialOpen = false, scopedCountry, activeCount = 0, homepage, canFilterSwaps = false, triggerClassName, showIcon = true }: {
   tab: "homes" | "people"; label?: string; quiet?: boolean; initialOpen?: boolean; scopedCountry?: string; activeCount?: number;
   canFilterSwaps?: boolean;
-  noticeboard?: { city?: string; country?: string };
+  homepage?: { city?: string; country?: string };
+  triggerClassName?: string;
+  showIcon?: boolean;
 }) {
   const [open, setOpen] = useState(initialOpen);
   const formId = useId();
-  const submitLabel = noticeboard
+  const submitLabel = homepage
     ? (tab === "homes" ? "Search homes" : "Search for guests")
     : (tab === "homes" ? "Show homes" : "Show searches");
+  const defaultTriggerClass = homepage
+    ? "btn btn-primary min-h-11 shrink-0 gap-2 whitespace-nowrap px-2.5 text-center text-sm sm:px-3"
+    : quiet ? "action-text v6-link inline-flex min-h-11 items-center text-sm"
+      : "v3-retro-btn inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium text-petrol max-md:shadow-none md:px-4";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={noticeboard ? "btn btn-primary min-h-11 shrink-0 gap-2 whitespace-nowrap px-2.5 text-center text-sm sm:px-3" : quiet ? "action-text v6-link inline-flex min-h-11 items-center text-sm" : "v3-retro-btn inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium text-petrol max-md:shadow-none md:px-4"}>
-        {noticeboard && (
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={triggerClassName ?? defaultTriggerClass}>
+        {showIcon && homepage && (
           <span aria-hidden="true" className="relative mr-0.5 size-3 border border-current after:absolute after:-bottom-1 after:-right-1 after:h-px after:w-1.5 after:rotate-45 after:bg-current" />
         )}
-        {!noticeboard && !quiet && (
+        {showIcon && !homepage && !quiet && (
           <span aria-hidden="true" className="flex w-3 flex-col items-center gap-0.5 md:hidden">
             <span className="h-px w-3 bg-current" />
             <span className="h-px w-2 bg-current" />
@@ -34,13 +40,13 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
         )}
       </button>
       {open && (
-        <RetroDialog title={noticeboard ? (tab === "homes" ? "Find a home" : "Find a guest") : "Filters"} onClose={() => setOpen(false)}
-                     sheet={!noticeboard} lockScroll bodyClassName="px-0 text-left"
+        <RetroDialog title={homepage ? (tab === "homes" ? "Find a home" : "Find a guest") : "Filters"} onClose={() => setOpen(false)}
+                     framed={Boolean(homepage)} sheet={!homepage} lockScroll bodyClassName="px-0 text-left"
                      footer={<div className="flex flex-wrap justify-end gap-2">
-                       {!noticeboard && <button type="reset" form={formId} className="btn btn-secondary min-h-11">Reset filters</button>}
+                       {!homepage && <button type="reset" form={formId} className="btn btn-secondary min-h-11">Reset filters</button>}
                        <button type="submit" form={formId} className="btn btn-primary min-h-11">{submitLabel}</button>
                      </div>}>
-          <SearchForm formId={formId} canFilterSwaps={canFilterSwaps} locationInToolbar={!noticeboard} initialCity={noticeboard?.city} scopedCountry={noticeboard?.country ?? scopedCountry} mode={tab === "homes" ? "homes" : "people"} onSearch={() => setOpen(false)} />
+          <SearchForm formId={formId} canFilterSwaps={canFilterSwaps} locationInToolbar={!homepage} initialCity={homepage?.city} scopedCountry={homepage?.country ?? scopedCountry} mode={tab === "homes" ? "homes" : "people"} onSearch={() => setOpen(false)} />
         </RetroDialog>
       )}
     </>

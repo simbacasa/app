@@ -5,7 +5,7 @@ import type { DetailFit } from "@/lib/detail-fit";
 export function DetailFitNote({ fit, against }: { fit: DetailFit; against: string }) {
   return (
     <div className="mt-4">
-      <FitMeter percent={fit.percent} />
+      <FitMeter percent={fit.percent} unknown={fit.unknown} />
       <FitReasons reasons={fit.reasons} />
       <p className="mt-1.5 text-sm text-ink-muted">{against}</p>
     </div>

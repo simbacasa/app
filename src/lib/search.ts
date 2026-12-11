@@ -25,6 +25,7 @@ interface ListingRow {
   title: string;
   description: string | null;
   address: string;
+  neighbourhood: string | null;
   city: string;
   lat: number;
   lng: number;
@@ -46,6 +47,7 @@ interface ListingRow {
   status: string;
   created_at: number;
   updated_at: number;
+  match_changed_at: number;
 }
 
 export interface ResultListing {
@@ -79,6 +81,7 @@ export interface ResultListing {
   flexibleNights: number;
   /** When it was posted (ms since epoch): the date stamp on its photo. */
   createdAt: number;
+  matchChangedAt?: number;
 }
 
 export interface SearchResults {
@@ -127,7 +130,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   const toResult = (row: ListingRow): ResultListing => ({
     id: row.id,
     title: row.title,
-    area: areaOf(row.address, row.city),
+    area: areaOf(row.address, row.city, row.neighbourhood),
     description: row.description,
     lat: row.lat,
     lng: row.lng,
@@ -152,6 +155,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     flexibleNights: countFlexibleNights(flexByListing.get(row.id) ?? [], stay),
     // int8 arrives from the driver as a string.
     createdAt: Number(row.created_at),
+    matchChangedAt: Number(row.match_changed_at),
   });
 
   // A budget is compared with what these dates would actually cost
@@ -160,9 +164,10 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   // night for a 5-night stay, so it moves down to the near misses.
   const span = { checkIn: params.checkIn, checkOut: params.checkOut };
   const budget = params.maxPricePerNightCents;
+  const quotedTotal = (l: ResultListing) => l.fixedStayPrice?.cents ?? quoteForStay(l, span)?.totalCents;
   const withinBudget = (l: ResultListing) => {
     if (params.totalBudgetCents !== undefined) {
-      const total = l.fixedStayPrice?.cents ?? quoteForStay(l, span)?.totalCents;
+      const total = quotedTotal(l);
       return total !== undefined && total <= params.totalBudgetCents;
     }
     return budget === null || stayPricePerNight(l, span) <= budget;
@@ -173,19 +178,21 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
 
   const nearMisses = [...overBudget, ...relaxedRows.map(toResult)]
     .map((listing) => {
+      const nights = span.checkOut - span.checkIn;
+      const total = params.totalBudgetCents !== undefined ? quotedTotal(listing) : undefined;
       const host: HostTerms = {
         blocks: listing.blocks,
         minNights: listing.minNights,
         maxNights: listing.maxNights,
         maxGuests: listing.maxGuests,
-        pricePerNightCents: stayPricePerNight(listing, span),
+        pricePerNightCents: total === undefined ? stayPricePerNight(listing, span) : total / nights,
       };
       const near = scoreNearMiss(host, {
         stay,
         guests: params.guests,
-        maxPricePerNightCents: budget,
-        budgetPeriod: params.budgetPeriod,
-        budgetPeriodNights: params.budgetPeriodNights,
+        maxPricePerNightCents: params.totalBudgetCents === undefined ? budget : params.totalBudgetCents / nights,
+        budgetPeriod: params.totalBudgetCents === undefined ? params.budgetPeriod : "total",
+        budgetPeriodNights: params.totalBudgetCents === undefined ? params.budgetPeriodNights : nights,
       });
       return near ? { ...listing, near } : null;
     })

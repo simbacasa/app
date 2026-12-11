@@ -12,7 +12,7 @@ export const metadata = { title: "Post · SimbaCasa" };
 /**
  * Offers and searches are about half and half in the group, so "Post" asks
  * which one rather than favouring either. Stage 1 of 3; the gates (sign-in,
- * membership, Telegram handle, ID check) stay on /new and /requests/new.
+ * membership, onboarding, ID check) stay on /new and /requests/new.
  */
 export default async function PostPage() {
   const user = await currentUser();

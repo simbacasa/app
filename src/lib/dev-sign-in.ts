@@ -22,7 +22,17 @@ export const DEV_TEST_MEMBERS = [
   { id: "u_gil", label: "Gil", note: "Start onboarding" },
 ] as const;
 
-const TEST_MEMBER_IDS: ReadonlySet<string> = new Set(DEV_TEST_MEMBERS.map((m) => m.id));
+export const LOCAL_OFFER_TEST_MEMBERS = [
+  { id: "demo_host_mira", label: "Mira", note: "Approved demo host" },
+  { id: "demo_host_jules", label: "Jules", note: "Approved demo host" },
+  { id: "demo_host_lina", label: "Lina", note: "Approved demo host" },
+  { id: "demo_host_noah", label: "Noah", note: "Approved demo host" },
+] as const;
+
+export function getDevTestMembers() {
+  if (!isDevSignInEnabled()) return [];
+  return isLocalDemoSignInEnabled() ? [...DEV_TEST_MEMBERS, ...LOCAL_OFFER_TEST_MEMBERS] : DEV_TEST_MEMBERS;
+}
 
 function isLoopbackUrl(value: string | undefined): boolean {
   if (!value) return false;
@@ -67,7 +77,7 @@ export function devSignIn() {
         body: z.object({ userId: z.string(), code: z.string().max(200).optional() }),
       }, async (ctx) => {
         // Belt and braces: the plugin is only registered when enabled.
-        if (!isDevSignInEnabled() || !TEST_MEMBER_IDS.has(ctx.body.userId)) {
+        if (!getDevTestMembers().some((member) => member.id === ctx.body.userId)) {
           throw ctx.error("NOT_FOUND");
         }
         if (isLocalDemoSignInEnabled()) {

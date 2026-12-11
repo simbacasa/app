@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { PublishingRoute } from "@/components/publishing-route";
 import { publishingEntry } from "@/lib/publishing-entry";
 
@@ -9,6 +8,5 @@ export default async function NewPostPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const entry = await publishingEntry("offer", await searchParams);
-  if ("redirect" in entry) redirect(entry.redirect);
   return <PublishingRoute kind="offer" entry={entry} />;
 }

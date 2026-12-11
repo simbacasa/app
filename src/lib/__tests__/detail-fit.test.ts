@@ -19,17 +19,33 @@ describe("detail fit", () => {
   it("is 100% for an exact fit and explains a near one", () => {
     const base = { checkIn: d("2027-01-10"), checkOut: d("2027-01-20"), guests: 1, budgetCents: null, budgetPeriod: "night" as const };
     expect(homeFit(home, base)).toEqual({ percent: 100, reasons: [] });
+    expect(homeFit({ ...home, petsAllowed: false }, { ...base, requirements: { withPets: true } })).toBeNull();
     const over = homeFit(home, { ...base, budgetCents: 3000 });
     expect(over!.percent).toBeLessThan(100);
     expect(over!.reasons[0]).toMatch(/over your budget/);
     expect(homeFit(home, { ...base, checkIn: d("2027-06-01"), checkOut: d("2027-06-10") })).toBeNull();
   });
 
-  it("uses a search post only for the same city, and its budget only in the same currency", () => {
+  it("honours explicit property and amenity filters on listing details", () => {
+    const wants = wantsFromSearchUrl("/search?checkIn=2027-01-10&checkOut=2027-01-20&roomType=shared&amenities=wifi")!;
+    expect(homeFit({ ...home, roomType: "whole_flat" }, wants)).toBeNull();
+    expect(homeFit({ ...home, roomType: "shared" }, wants)).toBeNull();
+  });
+
+  it("compares a fixed quote to the cent, even when nightly rounding would differ", () => {
+    const startDay = d("2027-01-10");
+    const endDay = d("2027-01-13");
+    const offer = { ...home, priceNightCents: null, fixedStayPrice: { startDay, endDay, cents: 10001 } };
+    const wants = { checkIn: startDay, checkOut: endDay, guests: 1, budgetCents: 10001, budgetPeriod: "total" as const };
+    expect(homeFit(offer, wants)).toEqual({ percent: 100, reasons: [] });
+    expect(homeFit(offer, { ...wants, budgetCents: 10000 })?.reasons).toEqual(["€0.01 over your total budget"]);
+  });
+
+  it("uses a search post only for the same city, and excludes a budget in a different currency", () => {
     const r = { city: "Berlin", checkIn: 1, checkOut: 5, guests: 1, maxBudgetCents: 5000, budgetPeriod: "night" as const, currency: "EUR" };
     expect(wantsFromRequest(r, { city: "Lisbon", currency: "EUR" })).toBeNull();
     expect(wantsFromRequest(r, { city: "berlin", currency: "EUR" })!.budgetCents).toBe(5000);
-    expect(wantsFromRequest(r, { city: "Berlin", currency: "GBP" })!.budgetCents).toBeNull();
+    expect(wantsFromRequest(r, { city: "Berlin", currency: "GBP" })).toBeNull();
   });
 });
 

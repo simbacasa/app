@@ -22,7 +22,7 @@ export function SearchSummary({
   canFilterSwaps: boolean;
   /** "€1,100/month", or null for any budget. */
   budget?: string | null;
-  /** "Whole flat", or null for any type. */
+  /** "Entire home", or null for any type. */
   type?: string | null;
 }) {
   const [open, setOpen] = useState(false);

@@ -9,6 +9,7 @@ import { billingFor, closeUnpaidRenewals, manageRecurringMembership, processRene
 const api = vi.hoisted(() => ({
   checkout: { sessions: { retrieve: vi.fn(), create: vi.fn(), expire: vi.fn() } },
   prices: { list: vi.fn(), create: vi.fn() },
+  products: { retrieve: vi.fn() },
   subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
   invoices: { retrieve: vi.fn(), voidInvoice: vi.fn() },
   invoicePayments: { list: vi.fn() },
@@ -23,8 +24,8 @@ const userId = "itest_recurring_member";
 const date = (value: string) => new Date(value);
 const seconds = (value: string) => date(value).getTime() / 1000;
 const start = seconds("2027-01-01T10:00:00Z");
-const renewal = seconds("2028-01-01T10:00:00Z");
-const next = seconds("2029-01-01T10:00:00Z");
+const renewal = seconds("2027-02-01T10:00:00Z");
+const next = seconds("2027-03-01T10:00:00Z");
 
 describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtures)", () => {
   const sql = getSql();
@@ -59,7 +60,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     subscription = {
       id: "sub_demo", customer: "cus_demo", metadata: {}, status: "active", start_date: start, cancel_at: null,
       items: { data: [{ id: "si_demo", current_period_start: start, current_period_end: renewal,
-        price: { unit_amount: 2500, recurring: { interval: "year" } } }] },
+        price: { unit_amount: 2500, recurring: { interval: "month" } } }] },
     };
     api.checkout.sessions.create.mockImplementation(async (params) => {
       checkout.metadata = params.metadata;
@@ -68,6 +69,8 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     });
     api.checkout.sessions.retrieve.mockResolvedValue(checkout);
     api.prices.list.mockResolvedValue({ data: [] });
+    api.products.retrieve.mockResolvedValue({ active: true, name: "SimbaCasa Monthly Membership" });
+    vi.stubEnv("STRIPE_MEMBERSHIP_TAX_CODE", "");
     api.prices.create.mockImplementation(async (params) => ({ id: `price_${params.unit_amount}` }));
     api.subscriptions.retrieve.mockImplementation(async () => subscription);
     api.subscriptions.update.mockImplementation(async (_id, params) => {
@@ -79,40 +82,57 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
   });
   afterAll(async () => { vi.unstubAllEnvs(); await cleanup(sql); await sql.end(); });
 
-  it("requires consent, creates one annual Checkout and activates only from a paid invoice", async () => {
-    await expect(startRenewalCheckout(userId, 2500, "test@example.com", "de", false)).rejects.toThrow("consent");
+  it("requires consent, creates one monthly Checkout and activates only from a paid invoice", async () => {
+    await expect(startRenewalCheckout(userId, 500, "test@example.com", "de", false)).rejects.toThrow("consent");
+    await expect(startRenewalCheckout(userId, 499, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION)).rejects.toThrow("amountError");
+    await expect(startRenewalCheckout(userId, 501, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION)).rejects.toThrow("amountError");
     expect(api.checkout.sessions.create).not.toHaveBeenCalled();
-    await startRenewalCheckout(userId, 2500, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION);
-    await startRenewalCheckout(userId, 2500, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION);
+    await Promise.all([
+      startRenewalCheckout(userId, 500, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION),
+      startRenewalCheckout(userId, 500, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION),
+    ]);
     expect(api.checkout.sessions.create).toHaveBeenCalledTimes(1);
     expect(api.checkout.sessions.create.mock.calls[0][0]).toMatchObject({
-      mode: "subscription", consent_collection: { terms_of_service: "required" },
+      mode: "subscription", locale: "de", consent_collection: { terms_of_service: "required" },
       automatic_tax: { enabled: true },
     });
     expect(api.prices.create).toHaveBeenCalledWith(
-      expect.objectContaining({ unit_amount: 2500, tax_behavior: "inclusive", recurring: { interval: "year" } }),
+      expect.objectContaining({ unit_amount: 500, tax_behavior: "inclusive", recurring: { interval: "month" } }),
       expect.any(Object),
     );
     expect(await hasActiveMembership(getDb(), userId, new Date(start * 1000))).toBe(false);
 
-    const paid = invoice("in_initial", "paid", start, renewal);
+    const paid = { ...invoice("in_initial", "paid", start, renewal), amount_paid: 500, total: 500, total_excluding_tax: 420, total_taxes: [{ amount: 80 }] };
     api.invoices.retrieve.mockResolvedValue(paid);
     const event = subscriptionEvent("evt_paid", "invoice.paid", paid);
+    await processRenewalEvent(subscriptionEvent("evt_checkout_async", "checkout.session.async_payment_succeeded", {
+      ...checkout, object: "checkout.session", subscription: "sub_demo", payment_status: "paid", invoice: paid.id,
+    }));
     await processRenewalEvent(event);
     await processRenewalEvent(event);
     expect(await hasActiveMembership(getDb(), userId, new Date(start * 1000))).toBe(true);
     expect(await sql`select id from publishing_memberships where user_id = ${userId}`).toHaveLength(1);
-    await expect(startRenewalCheckout(userId, 2500, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION)).rejects.toThrow("alreadySubscribed");
+    expect(await sql`select details from membership_billing_events where key = 'membership-invoice:in_initial'`).toEqual([{
+      details: { category: "membership_revenue", invoiceId: "in_initial", currency: "eur", grossCents: 500, netCents: 420, vatCents: 80 },
+    }]);
+    await expect(startRenewalCheckout(userId, 500, "test@example.com", "de", MEMBERSHIP_TERMS_VERSION)).rejects.toThrow("alreadySubscribed");
   });
 
   it("changes the next amount without proration or resetting the date and supports cancellation reversal", async () => {
-    vi.setSystemTime(date("2027-02-01T10:00:00Z"));
+    vi.setSystemTime(date("2027-01-15T10:00:00Z"));
     try {
-      await manageRecurringMembership(userId, { kind: "amount", cents: 5000 });
+      await manageRecurringMembership(userId, { kind: "amount", cents: 1200 });
+      const samePrice = { id: "price_1000", active: true, product: "prod_mock", unit_amount: 1000, currency: "eur",
+        billing_scheme: "per_unit", tax_behavior: "inclusive", recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } };
+      api.prices.list.mockResolvedValueOnce({ data: [samePrice] });
+      const pricesCreated = api.prices.create.mock.calls.length;
       await manageRecurringMembership(userId, { kind: "amount", cents: 1000 });
+      expect(api.prices.create).toHaveBeenCalledTimes(pricesCreated);
+      expect(api.prices.list).toHaveBeenCalledWith({ lookup_keys: ["simbacasa_monthly_10"], active: true, limit: 1 });
       expect(api.subscriptions.update.mock.calls.at(-1)?.[1]).toMatchObject({ proration_behavior: "none", items: [{ price: "price_1000" }] });
       expect((await billingFor(userId))?.renewalAt).toEqual(new Date(renewal * 1000));
       expect((await billingFor(userId))?.contributionCents).toBe(1000);
+      expect(await sql`select amount_cents from publishing_memberships where user_id = ${userId}`).toEqual([{ amount_cents: 500 }]);
       await manageRecurringMembership(userId, { kind: "cancel" });
       expect((await billingFor(userId))?.cancelAt).toEqual(new Date(renewal * 1000));
       await manageRecurringMembership(userId, { kind: "reactivate" });
@@ -128,17 +148,40 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     api.invoices.retrieve.mockResolvedValue(failure);
     await processRenewalEvent(subscriptionEvent("evt_failed", "invoice.payment_failed", failure));
     await processRenewalEvent(subscriptionEvent("evt_retried", "invoice.payment_failed", failure));
-    expect((await billingFor(userId))?.graceUntil).toEqual(date("2028-01-15T10:00:00Z"));
-    expect(await hasActiveMembership(getDb(), userId, date("2028-01-14T12:00:00Z"))).toBe(true);
-    expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(false);
+    expect((await billingFor(userId))?.graceUntil).toEqual(date("2027-02-15T10:00:00Z"));
+    expect(await hasActiveMembership(getDb(), userId, date("2027-02-14T12:00:00Z"))).toBe(true);
+    expect(await hasActiveMembership(getDb(), userId, date("2027-02-15T12:00:00Z"))).toBe(false);
 
     subscription.status = "active";
     const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 1000 };
     api.invoices.retrieve.mockResolvedValue(paid);
     await processRenewalEvent(subscriptionEvent("evt_recovered", "invoice.paid", paid));
-    expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(true);
+    expect(await hasActiveMembership(getDb(), userId, date("2027-02-15T12:00:00Z"))).toBe(true);
     expect((await billingFor(userId))?.graceUntil).toBeNull();
   });
+  it("publishes a checkout draft only once when two requests resume it", async () => {
+    const { publishOnce } = await import("@/lib/post-limits");
+    const { saveRequest } = await import("@/lib/requests");
+    const { fromDayNumber, todayInBerlin } = await import("@/lib/dates");
+    const owner = "itest_paid_publication_attempt";
+    await createUser(sql, owner);
+    await sql`insert into publishing_memberships (user_id, starts_at, ends_at, source, amount_cents, currency)
+      values (${owner}, now() - interval '1 day', now() + interval '1 month', 'payment', 500, 'eur')`;
+    const today = todayInBerlin();
+    const key = "55555555-0000-4000-8000-000000000001";
+    const submit = () => publishOnce("search", owner, key, tx => saveRequest({
+      checkIn: fromDayNumber(today + 4), checkOut: fromDayNumber(today + 10),
+      city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405, guests: 1,
+      datesFlexible: false, note: null, areas: [], roomType: "either",
+      withChildren: false, withPets: false, needsAnmeldung: false, flintaOnly: false,
+      maxBudgetCents: null, budgetPeriod: "night", swapListingId: null,
+    }, owner, tx));
+    const results = await Promise.all([submit(), submit()]);
+    expect(results[0].id).toBe(results[1].id);
+    expect(results.filter(result => result.created)).toHaveLength(1);
+    expect(await sql`select id from housing_requests where seeker_id = ${owner}`).toHaveLength(1);
+  });
+
   it("accepts a signed-out withdrawal and returns the original declaration on retry", async () => {
     const { POST } = await import("@/app/api/membership/declarations/route");
     const payload = {

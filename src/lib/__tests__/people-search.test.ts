@@ -40,11 +40,16 @@ describe("matchPeople (Explore → People)", () => {
       { ...window, priceCents: 100_000, pricePeriod: "month" }).exact).toHaveLength(1);
   });
 
-  it("keeps type hard and party size as a near match", () => {
+  it("does not claim a price match across currencies in a People looking filter", () => {
+    const criteria = { currency: "GBP", priceCents: 50000, pricePeriod: "month" as const };
+    expect(matchPeople([req()], criteria)).toEqual({ exact: [], near: [] });
+    expect(matchPeople([req()], { ...criteria, priceCents: null }).exact).toHaveLength(1);
+  });
+
+  it("excludes incompatible type and party size", () => {
     const shared = req({ roomType: "shared" });
     expect(matchPeople([shared], { roomType: "whole_flat" }).exact).toHaveLength(0);
     expect(matchPeople([req()], { roomType: "whole_flat" }).exact).toHaveLength(1);
-    const { near } = matchPeople([req({ guests: 3 })], { guests: 2 });
-    expect(near[0].reasons).toEqual(["3 people, you have room for 2"]);
+    expect(matchPeople([req({ guests: 3 })], { guests: 2 })).toEqual({ exact: [], near: [] });
   });
 });

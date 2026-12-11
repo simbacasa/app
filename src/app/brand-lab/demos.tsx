@@ -60,7 +60,7 @@ export function PixelReplay() {
 /** Tabs and filter chips, so their states can be tried. */
 export function ControlsDemo() {
   const [tab, setTab] = useState<"homes" | "people">("homes");
-  const [chips, setChips] = useState<Record<string, boolean>>({ "Whole flat": true, "Pets allowed": false, "Anmeldung possible": true, "FLINTA only": false });
+  const [chips, setChips] = useState<Record<string, boolean>>({ "Entire home": true, "Pets allowed": false, "Anmeldung possible": true, "FLINTA only": false });
   return (
     <div className="space-y-6">
       <div role="tablist" aria-label="What to browse" className="flex gap-6 border-b border-line">

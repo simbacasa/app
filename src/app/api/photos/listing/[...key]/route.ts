@@ -1,0 +1,26 @@
+import { isListingPhotoKey, readListingPhoto } from "@/lib/photos";
+import { authErrorResponse, requireUser } from "@/lib/session";
+
+const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+
+export async function GET(_request: Request, { params }: { params: Promise<{ key: string[] }> }) {
+  try {
+    await requireUser();
+    const key = (await params).key.join("/");
+    if (!isListingPhotoKey(key)) return new Response(null, { status: 404, headers: privateHeaders });
+    const photo = await readListingPhoto(key);
+    if (!photo.ok) return new Response(null, { status: photo.status === 404 ? 404 : 502, headers: privateHeaders });
+    const type = photo.headers.get("content-type");
+    if (!type || !["image/jpeg", "image/png", "image/webp"].includes(type)) {
+      return new Response(null, { status: 415, headers: privateHeaders });
+    }
+    return new Response(photo.body, { headers: { ...privateHeaders, "Content-Type": type } });
+  } catch (error) {
+    const auth = authErrorResponse(error);
+    if (auth) {
+      auth.headers.set("Cache-Control", privateHeaders["Cache-Control"]);
+      return auth;
+    }
+    return new Response(null, { status: 502, headers: privateHeaders });
+  }
+}

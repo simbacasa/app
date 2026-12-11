@@ -1,9 +1,10 @@
+import { getDb } from "@/db";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
 import { requestSchema } from "@/lib/validation";
 import { saveRequest } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
-import { publishWithinLimit, postLimitResponse } from "@/lib/post-limits";
+import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
 import { SwapListingError } from "@/lib/swap";
 import { requirePublisher, authErrorResponse } from "@/lib/session";
 
@@ -12,6 +13,11 @@ export async function POST(request: Request) {
     // Requests are posted by the person looking, never on someone's behalf:
     // whoever needs the place joins and posts it themselves.
     const user = await requirePublisher();
+    const attempt = publicationAttempt(request);
+    if (attempt) {
+      const existing = await findPublicationAttempt(getDb(), "search", user.id, attempt);
+      if (existing !== undefined) return Response.json({ id: existing });
+    }
 
     const parsed = requestSchema.safeParse(await request.json());
     if (!parsed.success) {
@@ -21,9 +27,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const id = await publishWithinLimit("search", user.id, {},
+    const { id, created } = await publishOnce("search", user.id, attempt,
       (tx) => saveRequest(parsed.data, user.id, tx));
-    after(() => syncSearchPost(id));
+    if (created) after(() => syncSearchPost(id));
     return Response.json({ id });
   } catch (error) {
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });

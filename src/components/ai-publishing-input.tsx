@@ -5,10 +5,11 @@ import { RetroError } from "@/components/v6/retro-error";
 
 export type ClarificationItem = { label: string; target: string; step: 0 | 1 };
 
-export function AIPublishingInput<Draft extends { description: string; reviewExcerpts: string[] }>({ kind, descriptionLimit, onDraft, missing = [], onClarify }: {
+export function AIPublishingInput<Draft extends { description: string; reviewExcerpts: string[] }>({ kind, descriptionLimit, onDraft, missing = [], onClarify, onManual }: {
   kind: "offer" | "search";
   descriptionLimit: number;
   onDraft: (draft: Draft) => void;
+  onManual?: () => void;
   missing?: ClarificationItem[];
   onClarify?: (item: ClarificationItem) => void;
 }) {
@@ -66,6 +67,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
         <button type="button" onClick={() => setOpen(true)} className="btn btn-primary">
           {done ? "Try another post" : "Write or paste a text"}
         </button>
+        {onManual && <button type="button" className="btn btn-secondary" onClick={onManual}>Enter details manually</button>}
         {review && (review.excerpts.length > 0 || review.overflow) && (
           <div className="w-full space-y-2 border-t border-line pt-3">
             <h3 className="font-retro text-xl text-petrol">Review these details.</h3>
@@ -110,7 +112,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
       {busy && <p role="status" className="font-retro text-petrol">Organising your details…</p>}
       {error && <RetroError>{error}</RetroError>}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} disabled={busy} className="btn btn-secondary">Fill in the details</button>
+        <button type="button" onClick={() => { setOpen(false); onManual?.(); }} disabled={busy} className="btn btn-secondary">Enter details manually</button>
         <button type="button" onClick={run} disabled={busy || post.trim().length < 20} className="btn btn-primary">
           Prepare my post
         </button>

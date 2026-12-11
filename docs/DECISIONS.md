@@ -44,6 +44,22 @@ Claude calls belong only to the initial text extraction. Matching,
 recommendations, price evaluation, browsing, searching, editing and all
 post-publication activity use the existing application logic.
 
+## Matching in V1.0 and after launch
+
+V1.0 uses rule-based eligibility, pricing and ranking. Claude only prefills
+the structured publishing form at the member’s request. Matching does not
+extract preferences from descriptions or use semantic retrieval, embeddings,
+AI compatibility scores or additional AI calls. Preserve member-approved
+descriptions in their original language under the existing visibility rules.
+
+**Post-launch roadmap.** Revisit AI-assisted matching when there are enough
+active listings and real search journeys to measure it against the rule-based
+baseline. Evaluate whether approved descriptions can improve the ranking of
+otherwise eligible results, with hard requirements still enforced by rules.
+Before using member content, review data permissions and assess ranking
+quality and whether explanations are clear to members. No schema or matching
+infrastructure is needed for this proposal at launch.
+
 ## Fewer rules (Ezequiel, 8 Dec 2026)
 
 **We are not maximising security. We want the fewest rules that let us
@@ -133,3 +149,19 @@ sites can't turn it on. So:
   can write to them. If it can't, they must open the bot and press Start
   before continuing.
 - Asking for an email as a second channel is still to be decided.
+
+### V1.0 home search match notifications
+
+- Active home searches can explicitly opt in during publishing or from My Posts. Existing searches start with notifications off. Bot connection is independent of permission to publish.
+- The Explore rules determine eligibility and affordability. A confirmed match covers the requested stay without tentative dates. A strong near match has only an availability shortfall, with at least 80% of nights covered, or has no more than 20% tentative nights. Strong near matches go into the daily digest.
+- The Telegram delivery worker uses the existing daily job and sends at most one digest per member per Berlin calendar day. It skips uncertain previous sends to avoid duplicates and retries explicit Telegram failures.
+- AI-assisted matching and a dedicated personal matching dashboard remain post-launch work.
+
+### Monthly membership contributions
+
+New memberships renew monthly from €5. Happy Roar (€5), Mighty Roar (€10)
+and Roar Your Way (whole euros from €5) are prices for the same membership
+and carry identical access. Changes apply at renewal and ordinary
+cancellation ends at the end of the current paid period. Historical annual
+agreements keep their original terms. See [paid publishing](PAID_PUBLISHING.md)
+for Stripe configuration and accounting.

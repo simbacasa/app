@@ -24,7 +24,7 @@ export const explorePublishingCopy = {
     noGuestBody: "Share your home so people looking for a place like yours can find it.",
     allLocations: "All locations",
     searchIntro: "Start with the basics. You can review your details before you post.",
-    offerIntro: "Have a room or a flat free? Start with the basics. Photos and the address come next.",
+    offerIntro: "Have a home or room to share? Start with the basics. Photos and the address come next.",
     searchTitle: "Let the right home find you.",
     searchBody: "Post your search so hosts can find you. You can also see which homes best fit your dates and budget.",
     offerTitle: "No home up yet",

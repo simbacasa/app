@@ -1,3 +1,4 @@
+import { totalBudgetForStay } from "./pricing";
 /**
  * A member's own search post as a home search: the results page link that
  * ranks homes by fit with it ("Sorted by fit with your search").
@@ -9,7 +10,7 @@ import { boxAround } from "./geo";
 import type { HousingRequest } from "./requests";
 
 type Own = Pick<HousingRequest, "id" | "city" | "country" | "cityLat" | "cityLng" | "checkIn" | "checkOut"
-  | "guests" | "maxBudgetCents" | "budgetPeriod" | "roomType" | "flintaOnly" | "needsAnmeldung" | "withPets"> & Partial<Pick<HousingRequest, "requestedPeriods">>;
+  | "guests" | "maxBudgetCents" | "budgetPeriod" | "roomType" | "flintaOnly" | "needsAnmeldung" | "withPets"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay">>;
 
 export function ownSearchQuery(r: Own, period?: Block): URLSearchParams {
   const dates = period ?? requestPeriods(r).find(block => block.endDay > todayInBerlin());
@@ -22,8 +23,9 @@ export function ownSearchQuery(r: Own, period?: Block): URLSearchParams {
     checkIn: fromDayNumber(dates?.startDay ?? r.checkIn), checkOut: fromDayNumber(dates?.endDay ?? r.checkOut),
     guests: String(r.guests),
   });
-  if (r.maxBudgetCents !== null && r.budgetPeriod) {
-    q.set("maxPrice", String(Math.round(r.maxBudgetCents / 100)));
+  const total = dates && totalBudgetForStay(r, { checkIn: dates.startDay, checkOut: dates.endDay });
+  if (r.maxBudgetCents !== null && r.budgetPeriod && (r.budgetPeriod !== "total" || total !== undefined)) {
+    q.set("maxPrice", String(r.maxBudgetCents / 100));
     q.set("budgetUnit", r.budgetPeriod);
   }
   if (r.roomType !== "either") q.set("roomType", r.roomType);

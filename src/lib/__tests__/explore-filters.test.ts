@@ -9,12 +9,12 @@ describe("Explore filters", () => {
     expect(readHomeTypes("")).toEqual([]);
   });
 
-  it("accepts only recognised positive amenity selections", () => {
+  it("ignores retired amenities and requires confirmed retained amenities", () => {
     const preferences = readHomePreferences({ furnished: "1", amenities: "wifi|washer|wifi|unknown" });
-    expect(preferences.amenities).toEqual(["wifi", "washer"]);
+    expect(preferences.amenities).toEqual(["wifi"]);
     expect(matchesHomePreferences({
       utilitiesIncluded: null,
-      propertyDetails: { ...emptyPropertyDetails, furnishing: "Furnished", amenities: ["wifi"] },
+      propertyDetails: { ...emptyPropertyDetails, furnishing: "Furnished", amenities: ["washer"] },
     }, preferences)).toBe(false);
     expect(matchesHomePreferences({
       utilitiesIncluded: null,

@@ -1,6 +1,7 @@
 import { searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
+import { notifySearchMatches } from "@/lib/match-notifications";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
 import { hasActiveMembership, publishingRightsResponse } from "@/lib/publishing-rights";
@@ -10,7 +11,7 @@ import { housingRequests } from "@/db/schema";
 import { requestSchema } from "@/lib/validation";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { SwapListingError } from "@/lib/swap";
-import { requireContactableUser, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
+import { requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 /** Mark found, closed, or open again. */
 export async function PATCH(
@@ -18,7 +19,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
+    const user = await requireApprovedMember();
     const id = Number((await params).id);
     const { status, operation, start, end } = (await request.json()) as {
       status?: string; operation?: unknown; start?: unknown; end?: unknown;
@@ -41,7 +42,7 @@ export async function PATCH(
       const result = operation === "restore"
         ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) }, change)
         : await withPostOwnerLock(user.id, change);
-      after(() => syncSearchPost(id));
+      after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
       return Response.json({ ok: true, offerVoluntaryContribution: operation !== "restore" && result.complete
         && !await hasActiveMembership(getDb(), user.id, new Date()) });
     }
@@ -73,7 +74,7 @@ export async function PATCH(
     } else {
       await withPostOwnerLock(user.id, (tx) => setRequestStatus(id, user.id, status, tx));
     }
-    after(() => syncSearchPost(id));
+    after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
     return Response.json({ ok: true, offerVoluntaryContribution: status === "found" && existing.status !== "found"
       && !await hasActiveMembership(getDb(), user.id, new Date()) });
   } catch (error) {
@@ -125,7 +126,7 @@ export async function PUT(
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
-    after(() => syncSearchPost(id));
+    after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
     return Response.json({ id });
   } catch (error) {
     if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 409 });
@@ -142,7 +143,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
+    const user = await requireApprovedMember();
     const id = Number((await params).id);
     if (!(await deleteRequest(id, user.id))) {
       return Response.json({ error: "Not found." }, { status: 404 });

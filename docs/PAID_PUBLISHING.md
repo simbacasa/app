@@ -1,4 +1,4 @@
-# SimbaCasa paid publishing V0.4
+# SimbaCasa paid publishing and monthly membership
 
 Space Time UG operates SimbaCasa. Exact registered details and the English and
 German draft terms are pending legal review.
@@ -47,12 +47,14 @@ Members with current publishing entitlement are not invited to pay again.
 
 ## Subscription lifecycle
 
-Annual recurring Stripe Checkout uses one product, reusable prices and
-explicit agreement. A signed paid invoice activates publishing rights.
+Monthly recurring Stripe Checkout uses one product, reusable prices and
+explicit agreement. Verified Stripe events and a paid Stripe invoice activate publishing rights.
 Existing one-time payment periods remain intact and need new consent for
 renewal. Standard billing emails use English. Contract confirmations also include German copy.
 The daily job sends 30- and 7-day reminders from the latest contribution.
-Existing publishing drafts return in the same browser session after checkout.
+An authorised publishing draft resumes in the same browser session after the
+payment webhook activates publishing access. A transactional attempt ID
+links retries to the original post and avoids duplicate distribution.
 
 Failed-payment notices are sent when payment fails and after seven days.
 The original renewal period anchors the 14-day publishing grace and the
@@ -60,14 +62,16 @@ The original renewal period anchors the 14-day publishing grace and the
 terminated. If Stripe settles the invoice first, normal recovery applies.
 Keep Stripe retries and cancellation settings consistent with this schedule.
 
-Ordinary cancellation during the first year can be made through the day
-before renewal and takes effect at the end of that term. After that, the
-contract continues indefinitely, billed annually, with one calendar month's
-notice. The unused portion of the actual invoice is calculated using Berlin
-calendar days and rounded to the nearest cent. The Stripe cancellation
-webhook reconciles the refund. A cancellation whose effective date crosses
-the next billing date can still generate an invoice before a proportional
-refund. Avoiding that advance charge is a remaining Stripe integration item.
+For new subscriptions, ordinary cancellation stops automatic renewal at the
+end of the current paid month. Members can reverse the cancellation before
+expiry. Contribution changes keep the same billing date and use Stripe's
+`proration_behavior: none`. The current paid amount comes from its invoice.
+The selected new price is shown as the upcoming contribution until the next
+invoice is paid. [Stripe subscription update reference](https://docs.stripe.com/api/subscriptions/update)
+
+Historical annual agreements retain their original terms. Their cancellation
+and proportional refund logic is kept, and their prices are never converted
+to monthly automatically.
 
 Valid statutory withdrawals are approved by an administrator against a paid
 test contract, including exceptions to the normal 14-day period. Approval
@@ -87,11 +91,11 @@ support one-time withdrawals.
 
 ## Test setup
 
-Apply migrations `0031` and `0032` with `scripts/migrate.mjs` to an isolated
+Apply the ordered migrations through `0048_publishing_retries.sql` with `scripts/migrate.mjs` to an isolated
 database. Set `MEMBERSHIP_RENEWAL_TEST=1`, a test-only Stripe key,
 `STRIPE_MEMBERSHIP_PRODUCT`, the test `STRIPE_WEBHOOK_SECRET` and
 `BETTER_AUTH_URL`. Configure payment methods and receipts in Stripe's test
-customer portal and point the test Checkout terms URL at the draft terms.
+customer portal and point the test Checkout terms URL at the monthly draft on a publicly reachable development preview (`/terms#monthly-membership`). Keep the live Checkout Terms URL on the approved published terms.
 Subscribe the webhook to `checkout.session.completed`,
 `checkout.session.async_payment_succeeded`, `invoice.paid`,
 `invoice.payment_failed`, `customer.subscription.updated` and
@@ -105,27 +109,18 @@ contractual term, final button wording, immediate-performance and withdrawal
 information, refunds, receipt wording, unpaid waiver, outstanding-charge
 handling and retention rules with counsel before production activation.
 
-## Launch language
+## Membership language
 
-V1.0 membership, checkout and account management use the English-only
-interface. Standard billing messages are English. Preserve the existing
-English and German legal wording and disclosures for terms, privacy, imprint,
-withdrawal, payment, renewal and cancellation, and any legally required
-contract confirmations. Link to the German legal information where relevant.
-Keep locale-aware formatting and existing localisation infrastructure.
-Full German interface localisation is a dedicated post-launch task.
-See the [V1.0 language decision](DECISIONS.md#platform-language-for-v10).
-
-Member text remains in the language supplied. AI-assisted listing drafts keep the source language, using the description as the signal for mixed input. Structured matching compares locations, dates, party size and budget across languages. It does not translate listings or infer equivalent free-text keywords across languages.
-
-Before production, review both versions of the legal text, operator details, payment data and retention disclosures, the statutory withdrawal/cancellation flows and contractual confirmation delivery.
+Membership pricing, settings, consent and terms are available in English
+and German. Standard billing messages use English, with bilingual contract
+payment confirmations. The broader marketplace language policy is unchanged.
 
 ## Stripe billing and invoices V1.0
 
 - Stripe subscription invoices cover initial payments and renewals. New one-time test payments enable Checkout invoice creation. In the Stripe test dashboard, enable customer payment/invoice emails and verify which message is sent for each flow. The application also sends its distinct recurring contract confirmation once per invoice when test email is configured.
 - The private download endpoint serves only the signed-in owner's payment references and resolves the original PDF through Stripe. Cancellation, withdrawal and expiry do not remove this history. Historic one-time payments without a Stripe invoice require manual handling.
 - Configure `MEMBERSHIP_BILLING_CONTACT` with the confirmed billing inbox. Handle personalised invoices and historic corrections manually. Full and proportional Stripe refunds with invoices attach a credit note to the existing refund, retaining the original invoice.
-- Configure the exact registered name and address, tax number, VAT ID if applicable, registration status and approved rates/exemption wording in Stripe before production. Payment email settings, the billing portal customer details editor and Stripe role permissions also require configuration. `STRIPE_SIMPLIFIED_INVOICES=1` is opt-in only after tax confirmation that the applicable test checkout can omit a full address at €250 or below. Stripe may still collect what it requires. The threshold is based on the total annual price. Higher contributions remain available.
+- Configure the exact registered name and address, tax number, VAT ID if applicable, registration status and approved rates/exemption wording in Stripe before production. Payment email settings, the billing portal customer details editor and Stripe role permissions also require configuration. `STRIPE_SIMPLIFIED_INVOICES=1` is opt-in only after tax confirmation that the applicable test checkout can omit a full address at €250 or below. Stripe may still collect what it requires. The threshold is based on the invoice total. Higher contributions remain available.
 - Account deletion purges the app account and its linked payment history. It does not erase the merchant's separate Stripe invoice, refund and credit note records. Verify access-controlled exports and retention in the merchant's accounting system before launch, including the generally applicable eight-year invoice period, exceptions, and the legal basis and policy for retaining billing records.
 - Ask the tax adviser to confirm domestic B2B structured e-invoicing and transitional provisions, cross-border VAT and invoice fields, and when a simplified invoice is allowed. A Stripe PDF is not itself a structured e-invoice. Keep live payments off pending approval.
 
@@ -133,7 +128,7 @@ Before production, review both versions of the legal text, operator details, pay
 
 The confirmed domestic treatment is standard German VAT (19% for taxable domestic membership). All contributions are gross. New recurring prices use a separate inclusive lookup key so older Stripe price objects and finalized invoices remain intact. Stripe Tax runs at checkout and on subsequent invoices of Stripe Tax-enabled subscriptions. Contribution updates use the same gross inclusive price family, without proration or a billing-date reset. Historical tax corrections use the original invoice line and a Stripe preview. If Stripe cannot reconcile the refunded gross amount, review the correction manually in Stripe and retain the original invoice and refund.
 
-In the Space Time Studios UG Stripe **test** account, configure the German registration and business origin, the confirmed service tax code on the membership product, and the legal invoice identity and VAT ID from the register and BZSt notices. Use the same approved product classification in the legacy one-time path via `STRIPE_MEMBERSHIP_TAX_CODE`. Set the account's default pricing tax behavior to inclusive as well. Validate the existing sandbox webhook events, restrict the test key to necessary billing resources, enable invoice/payment emails where supported and configure payment details and invoice history in the customer portal. Verify the €25 invoice shows €21.01 net and €3.99 VAT.
+In the Space Time Studios UG Stripe **test** account, configure the German registration and business origin, the confirmed service tax code on the membership product, and the legal invoice identity and VAT ID from the register and BZSt notices. Use the same approved product classification in the legacy one-time path via `STRIPE_MEMBERSHIP_TAX_CODE`. Set the account's default pricing tax behavior to inclusive as well. Validate the existing sandbox webhook events, restrict the test key to necessary billing resources, enable invoice/payment emails where supported and configure payment details and invoice history in the customer portal. Use €5 and €10 test invoices as launch checks and reconcile their gross, net and VAT against Stripe.
 
 `STRIPE_MEMBERSHIP_TAX_MODE` defaults to `stripe-tax`. `off` is available for explicitly tax-free technical previews and hides the VAT note. Keep paid checkout in test mode. Configuring the app does not change existing subscriptions. Before their next renewal, review test subscriptions created with older prices or disabled automatic tax in Stripe's migration workflow. Use equivalent gross inclusive prices, preserve billing anchors, disable proration, remove any manual rates that would conflict with Stripe Tax, and preview the next invoice before applying changes. Preserve historical invoices. An adviser must confirm cross-border service classification, customer-location and business treatment, and applicable invoice and structured e-invoice requirements before live collection.
 
@@ -146,3 +141,59 @@ For a separate destination-country **test** scenario, configure the sandbox's ap
 For monitoring, reconcile quarterly and annual Stripe Tax and credit note exports against accounting and load the current and previous Berlin calendar years in `MEMBERSHIP_TURNOVER_REPORT`. This is a manually supplied JSON array, with each record containing `year`, reconciliation timestamp `asOf` (ISO UTC), and integer net euro cents in `domesticNetCents`, `euB2cRelevantNetCents`, `otherInternationalNetCents`, `b2bNetCents` and `externalRelevantNetCents`. Use null for unknown external turnover. The relevant total is the qualifying Stripe net turnover plus reported relevant turnover from the rest of the company. Have accounting confirm which supplies and corrections qualify. Set `MEMBERSHIP_TAX_REPORT_INBOX` and include it in the existing test email allowlist for daily warnings from the existing billing job. A warning starts at €8,000 and test destination checkout is held from €9,000 or when the snapshot is incomplete or over a day old.
 
 The reporting snapshot is not a transaction ledger or a real-time threshold control. It does not stop provider-managed renewals or make Phase 1 a verified country-restricted checkout. Keep cross-border collection off until the sandbox verifies a safeguard before payment for initial checkouts and renewals, including changed addresses, simultaneous payments, and the threshold-crossing sale. Existing subscriptions need provider-side review before changing registrations. Domestic production payments are also still disabled in the application.
+
+## Monthly membership and Stripe accounting handover
+
+New paid memberships start at €5 monthly. Happy Roar is €5, Mighty Roar is €10,
+and Roar Your Way accepts a whole euro amount from €5. All amounts use the
+same entitlements and one Stripe product, **SimbaCasa Monthly Membership**.
+
+- In the Stripe sandbox, configure the active product under
+  `STRIPE_MEMBERSHIP_PRODUCT`. The app checks its name and configured tax code.
+  Set the existing German registration and billing/tax configuration in Stripe
+  Tax. Confirm the standard 19% German VAT on an actual test invoice.
+- Matching active EUR monthly prices are reused. The app searches by a
+  deterministic lookup key (including `simbacasa_monthly_5` and
+  `simbacasa_monthly_10` for the supplied standard prices), then by product and billing configuration before
+  creating a price with the same idempotency key. Amounts are integer cents
+  and prices are tax-inclusive. Keep subscription amount changes in SimbaCasa.
+  The Stripe portal should be configured for billing details, payment methods,
+  and receipts, with subscription switching disabled.
+- Book every monthly contribution to the same membership revenue category.
+  Use the Stripe product ID to classify Stripe accounting exports. Keep
+  invoice IDs for reconciliation and account for refunds and credit notes
+  against their original invoice. Use the actual invoice gross, net and tax
+  fields. The application stores these figures as a membership invoice event
+  when Stripe supplies the net amount. Do not recalculate closed invoices
+  from the current contribution. The existing destination-tax and turnover
+  controls stay in place.
+- Migration `0047` records billing interval and validates the monthly range
+  without rewriting historical payments. Migration `0048` adds owner-scoped
+  publication attempt records. Draft content stays in the initiating browser
+  session. The duplicate-prevention record stores the owner, attempt, post type
+  and resulting ID.
+- Before launch, run an actual Stripe sandbox Checkout and test clock with €5,
+  €10 and a custom amount. Verify invoice gross/net/VAT, cancellation before
+  renewal, a revised contribution, failed-payment recovery, withdrawal credit
+  notes and return to a publishing draft. Obtain sign-off on the bilingual
+  terms, withdrawal, cancellation wording and account mapping.
+- Successful connections currently offer voluntary membership to eligible
+  free members. The new specification also describes an activation trigger.
+  The existing voluntary rules remain in place. Confirm whether a required
+  activation prompt is intended before changing that flow.
+
+### Development verification
+
+- 360 unit tests and 88 PostgreSQL integration tests passed. The integration
+  suite uses mocked Stripe responses and covers the €5 subscription, reuse of
+  a €10 price, a €12 change, invoice gross/net/VAT, renewal, cancellation,
+  refund and credit note records, concurrent checkout retries, and duplicate
+  webhook and publication handling.
+- Reviewed English desktop and German mobile against the isolated browser
+  preview. The viewport checks covered 320px, 390px and 1440px. Verified that
+  a decimal contribution shows an error while a whole-euro contribution does
+  not. See the accompanying desktop and mobile captures.
+- The development workspace had no Stripe sandbox key, product or webhook
+  secret. Hosted Checkout, actual test-clock renewal, final invoice PDF and
+  merchant export reconciliation remain open. No live Stripe configuration
+  was edited.

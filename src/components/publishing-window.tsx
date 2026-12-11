@@ -11,7 +11,7 @@ import { RequestForm } from "@/components/request-form";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
 import { readPostPrefill } from "@/lib/post-prefill";
-import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
+import type { PublishingEntry, PublishingKind, PublishingRequirement } from "@/lib/publishing-types";
 
 const titles = { offer: "Share your home", search: explorePublishingCopy.en.search } as const;
 
@@ -23,8 +23,9 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   onNavigate?: () => void;
 }) {
   const formId = useId();
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [step, setStep] = useState<0 | 1>(0);
   const focusTarget = useRef<string | null>(null);
+  const stepLabel = useRef<HTMLParagraphElement>(null);
   const editStep = (next: 0 | 1, target?: string) => {
     if (next === step && target) { focusPublishingField(target); return; }
     focusTarget.current = target ?? null;
@@ -34,6 +35,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const [closing, setClosing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lateRequirement, setLateRequirement] = useState<PublishingRequirement | null>(null);
   const [published, setPublished] = useState<number | null>(null);
   useEffect(() => {
     if (!dirty && !busy) return;
@@ -42,7 +44,22 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty, busy]);
   const ready = entry && "ready" in entry ? entry.ready : null;
+  const requirement = lateRequirement ?? (entry && "requirement" in entry ? entry.requirement : null);
   const limit = entry && "limit" in entry ? entry.limit : null;
+  async function checkRequirement() {
+    if (!ready) return;
+    const query = new URL(ready.path, "https://simbacasa.invalid").searchParams;
+    query.set("kind", kind);
+    try {
+      const response = await fetch(`/api/publishing/entry?${query}`, { cache: "no-store", credentials: "same-origin" });
+      if (!response.ok) return;
+      const updated: PublishingEntry = await response.json();
+      setLateRequirement("requirement" in updated ? updated.requirement : null);
+    } catch {
+      // The form already shows the server’s validation message and stays mounted.
+    }
+  }
+
   const close = () => {
     if (busy) return;
     if (dirty && !published) setClosing(true);
@@ -53,27 +70,36 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const matchHref = offer ? `/explore?tab=people&offer=${published}&posted=${published}` : `/explore?mine=${published}&posted=${published}`;
 
   return (
-    <RetroDialog title={titles[kind]} onClose={close} busy={busy} sheet wide lockScroll
+    <RetroDialog title={titles[kind]} onClose={close} busy={busy} framed lockScroll bodyClassName="p-4 sm:p-6"
+      subheader={ready && !published && !closing && !requirement && (
+        <p ref={stepLabel} className="font-retro text-xl leading-none text-petrol" aria-live="polite" tabIndex={-1}>
+          {step + 1} of 2 — {step === 1 ? "Review & publish" : offer ? "Your home" : "Your search"}
+        </p>
+      )}
       footer={<div ref={setFooter} className="flex flex-wrap items-center justify-between gap-2" />}>
       {ready && !published && (
-        <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={closing}>
-          <div className="sticky -top-4 z-10 mb-3 border-b border-line bg-background py-2">
-            <p className="font-retro text-xl text-petrol" aria-live="polite" tabIndex={-1}>
-              {step + 1} of 3 · {["Basics", "Details", "Review"][step]}
-            </p>
-          </div>
-          <ScrollStep key={step} focusTarget={focusTarget} />
+        <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={closing || Boolean(requirement)}>
+          <ScrollStep key={step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
-                wizard={{ step, formId, draftPath: ready.path, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(step === 0 ? 1 : 2); }} />
-            : <RequestForm aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
-                wizard={{ step, formId, draftPath: ready.path, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(step === 0 ? 1 : 2); }} />}
+                wizard={{ step, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />
+            : <RequestForm aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} notificationConnection={ready.notificationConnection} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
+                wizard={{ step, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />}
+          {step === 1 && !ready.hasDirectContact && <p className="mt-4 text-sm text-ink-muted">
+            To receive direct messages through this post, add a Telegram username to your account.
+          </p>}
         </div>
       )}
       {closing && <div role="alert" className="space-y-2 py-3">
         <h3 className="v6-h2">Discard this draft?</h3>
         <p>Your current entries will be cleared when you close this window.</p>
       </div>}
+      {requirement && !closing && <RetroError title={requirement.title}>
+        <p>{requirement.message}</p>
+        {requirement.action && <Link className="btn btn-primary mt-3" href={requirement.action.href} prefetch={false} onNavigate={onNavigate}>
+          {requirement.action.label}
+        </Link>}
+      </RetroError>}
       {limit && <RetroError title={limit.title}>
         <p>{limit.message}</p><Link className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings" onNavigate={onNavigate}>Manage my posts</Link>
       </RetroError>}
@@ -90,19 +116,22 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {footer && createPortal(closing ? <>
         <button type="button" className="btn btn-secondary" onClick={() => setClosing(false)}>Keep editing</button>
         <button type="button" className="btn btn-primary" onClick={onClose}>Discard and close</button>
-      </> : ready && !published ? <>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => step === 0 ? close() : setStep(step === 2 ? 1 : 0)}>
+      </> : ready && !published && !requirement ? <>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => step === 0 ? close() : setStep(0)}>
           {step === 0 ? "Cancel" : "Back"}
         </button>
         <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>
-          {busy ? "Publishing…" : step === 2 ? (offer ? "Publish your home" : "Publish your search") : "Continue"}
+          {busy ? "Publishing…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue"}
         </button>
-      </> : <button type="button" className="btn btn-secondary ml-auto" onClick={onClose}>Close</button>, footer)}
+      </> : <button type="button" className="btn btn-secondary ml-auto" onClick={close}>Close</button>, footer)}
     </RetroDialog>
   );
 }
 
-function ScrollStep({ focusTarget }: { focusTarget: { current: string | null } }) {
+function ScrollStep({ focusTarget, stepLabel }: {
+  focusTarget: { current: string | null };
+  stepLabel: { current: HTMLParagraphElement | null };
+}) {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const body = marker.current?.closest("[data-dialog-body]");
@@ -110,7 +139,7 @@ function ScrollStep({ focusTarget }: { focusTarget: { current: string | null } }
     const field = focusTarget.current;
     focusTarget.current = null;
     if (field) focusPublishingField(field);
-    else marker.current?.previousElementSibling?.querySelector("p")?.focus();
-  }, [focusTarget]);
+    else stepLabel.current?.focus({ preventScroll: true });
+  }, [focusTarget, stepLabel]);
   return <span ref={marker} />;
 }

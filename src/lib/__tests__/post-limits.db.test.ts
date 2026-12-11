@@ -18,7 +18,7 @@ vi.mock("@/lib/session", async (orig) => {
     const [u] = await getDb().select().from(users).where(eq(users.id, currentUserId));
     return u;
   };
-  return { ...real, requireUser: user, requireContactableUser: user, requirePublisher: user, requireAdmin: user };
+  return { ...real, requireUser: user, requireApprovedMember: user, requirePublisher: user, requireAdmin: user };
 });
 
 const d = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);

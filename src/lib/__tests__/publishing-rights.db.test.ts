@@ -24,7 +24,7 @@ vi.mock("@/lib/session", async (orig) => {
     const [u] = await getDb().select().from(users).where(eq(users.id, currentUserId));
     return u;
   };
-  return { ...real, requireUser: user, requireContactableUser: user, requirePublisher: user };
+  return { ...real, requireUser: user, requireApprovedMember: user, requirePublisher: user };
 });
 
 type Kind = "offer" | "search";

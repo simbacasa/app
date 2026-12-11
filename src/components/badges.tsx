@@ -1,15 +1,12 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
 import { formatMoney, formatAllRates, quoteForStay, type Prices } from "@/lib/pricing";
 
 export function RoomTypeBadge({ roomType, flatmateCount }:
   { roomType: "whole_flat" | "shared"; flatmateCount: number | null }) {
-  if (roomType === "whole_flat") {
-    return <span className="badge bg-paper text-ink-soft border border-line">Whole flat</span>;
-  }
   return (
     <span className="badge bg-paper text-ink-soft border border-line">
-      {flatmateCount === 0
-        ? "Shared flat"
-        : `Shared with ${flatmateCount}`}
+      {homeTypeCopy.en.options[roomType]}
+      {roomType === "shared" && flatmateCount ? ` · Shared with ${flatmateCount}` : ""}
     </span>
   );
 }

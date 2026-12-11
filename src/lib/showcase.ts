@@ -1,3 +1,4 @@
+import { readFixedStayPrice } from "./pricing";
 import { listingPhotoGroups } from "./listing-photo-groups";
 /**
  * Real homes for brand moments (homepage, Brand Lab): the newest published
@@ -18,6 +19,7 @@ export interface ShowcaseHome {
   id: number;
   title: string;
   summary?: string | null;
+  maxGuests?: number;
   area: string;
   coverPhotoKey: string;
   photoKeys?: string[];
@@ -35,8 +37,8 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
     const db = getDb();
     const rows = await db
       .select({
-        id: listings.id, title: listings.title, summary: listings.summary, address: listings.address, city: listings.city,
-        fixedStayPrice: listings.fixedStayPrice, pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
+        id: listings.id, title: listings.title, summary: listings.summary, maxGuests: listings.maxGuests, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
+        fixedStayCents: listings.fixedStayCents, fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
@@ -56,9 +58,9 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
       .filter((r) => galleries.has(r.id))
       .slice(0, limit)
       .map((r) => ({
-        id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city),
+        id: r.id, title: r.title, summary: r.summary, maxGuests: r.maxGuests, area: areaOf(r.address, r.city, r.neighbourhood),
         coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
-        fixedStayPrice: r.fixedStayPrice, priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
+        fixedStayPrice: readFixedStayPrice(r), priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),
       }));
   } catch {
@@ -84,14 +86,14 @@ export async function getNoticeboard(location: string | undefined, includeGaller
   try {
     if (!process.env.DATABASE_URL) return { homes: [], options, selected: noticeboardSelection(location, options) };
     const rows = await getDb().select({
-      id: listings.id, city: listings.city, country: listings.country, address: listings.address,
+      id: listings.id, city: listings.city, country: listings.country, address: listings.address, neighbourhood: listings.neighbourhood,
     }).from(listings).innerJoin(listingPhotos, and(
       eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0),
     )).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
       .orderBy(desc(listings.createdAt), desc(listings.id));
 
-    const locations = rows.map(({ id, city, country, address }) => {
-      const area = areaOf(address, city);
+    const locations = rows.map(({ id, city, country, address, neighbourhood }) => {
+      const area = areaOf(address, city, neighbourhood);
       const cityKey = `city:${city}`;
       const areaKey = `area:${area}`;
       options.set(cityKey, { label: city, city });

@@ -1,3 +1,7 @@
+import { mergeTypedHomeFeatures } from "./property-details";
+import type { GeocodeResult } from "./geo";
+import { readFixedStayPrice } from "./pricing";
+import { readUtilityStatus, type UtilityStatus } from "./utilities";
 /**
  * Listing reads and writes.
  *
@@ -8,7 +12,7 @@
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import {
-  listings, availabilityBlocks, flexibleDays, listingPhotos, users, type Listing,
+  listings, listingCities, listingNeighbourhoods, availabilityBlocks, flexibleDays, listingPhotos, users, type Listing,
 } from "@/db/schema";
 import { mergeBlocks, pruneFlexibleDays, lastAvailableDay } from "./blocks";
 import { cheapestPerNightCents } from "./pricing";
@@ -38,6 +42,8 @@ export interface FullListing {
   correctionBaseline: Listing["correctionBaseline"];
   swapDestination: string | null;
   address: string;
+  cityId: number | null;
+  neighbourhood: string | null;
   city: string;
   country: string;
   currency: string;
@@ -55,6 +61,7 @@ export interface FullListing {
   depositCents: number;
   propertyDetails: Listing["propertyDetails"];
   utilitiesIncluded: boolean | null;
+  utilityStatus: UtilityStatus | null;
   mandatoryCosts: string | null;
   anmeldung: boolean;
   petsAllowed: boolean;
@@ -98,14 +105,14 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
   return {
     id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
     swapDestination: l.swapDestination,
-    address: l.address, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
-    fixedStayPrice: l.pausedReason === "pricing_review" ? null : l.fixedStayPrice,
+    address: l.address, cityId: l.cityId, neighbourhood: l.neighbourhood, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
+    fixedStayPrice: l.pausedReason === "pricing_review" ? null : readFixedStayPrice(l),
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
     priceMonthCents: l.priceMonthCents, pricePerNightCents: l.pricePerNightCents,
     roomType: l.roomType, flatmateCount: l.flatmateCount, maxGuests: l.maxGuests,
     flintaOnly: l.flintaOnly, depositCents: l.depositCents,
-    propertyDetails: l.propertyDetails,
-    utilitiesIncluded: l.utilitiesIncluded, mandatoryCosts: l.mandatoryCosts,
+    propertyDetails: mergeTypedHomeFeatures(l.propertyDetails, l),
+    utilitiesIncluded: l.utilitiesIncluded, utilityStatus: readUtilityStatus(l.utilityStatus, l.utilitiesIncluded), mandatoryCosts: l.mandatoryCosts,
     anmeldung: l.anmeldung, petsAllowed: l.petsAllowed,
     minNights: l.minNights, maxNights: l.maxNights, status: l.status,
     pausedReason: l.pausedReason,
@@ -137,7 +144,7 @@ export async function getListingsByHost(hostId: string) {
 /** Insert or update a listing, normalising availability along the way. */
 export async function saveListing(
   input: ListingInput,
-  geo: { lat: number; lng: number; city: string; country: string },
+  geo: Omit<GeocodeResult, "displayName"> & { displayName?: string },
   hostId: string,
   existingId?: number,
   db: Executor = getDb(),
@@ -150,13 +157,32 @@ export async function saveListing(
   const fixedStayPrice = input.fixedStayCents == null ? null : { cents: input.fixedStayCents, ...blocks[0] };
   const flex = pruneFlexibleDays(input.flexibleDays.map(toDayNumber), blocks);
 
+  let cityId: number | null = null;
+  let neighbourhoodId: number | null = null;
+  const place = geo.publicLocation;
+  if (place?.cityProviderId) {
+    const [city] = await db.insert(listingCities).values({
+      providerId: place.cityProviderId, name: geo.city, country: geo.country, lat: place.cityLat, lng: place.cityLng,
+    }).onConflictDoUpdate({ target: listingCities.providerId, set: { name: geo.city } }).returning();
+    cityId = city.id;
+    if (place.neighbourhood) {
+      const [area] = await db.insert(listingNeighbourhoods).values({ cityId, name: place.neighbourhood })
+        .onConflictDoUpdate({
+          target: [listingNeighbourhoods.cityId, listingNeighbourhoods.name],
+          set: { name: place.neighbourhood },
+        }).returning();
+      neighbourhoodId = area.id;
+    }
+  }
+
   const values = {
     hostId,
     title: input.title,
     description: input.description ?? null,
     summary: input.summary || null,
     swapDestination: input.swapDestination,
-    address: input.address,
+    address: place ? geo.displayName ?? geo.city : input.address,
+    ...(place ? { cityId, neighbourhoodId, neighbourhood: place.neighbourhood, locationIsCoarse: true } : {}),
     lat: geo.lat,
     lng: geo.lng,
     city: geo.city,
@@ -165,7 +191,9 @@ export async function saveListing(
     currency: currencyFor(geo.country),
     // Kept in step with lat/lng; this is the column distance queries use.
     location: { lat: geo.lat, lng: geo.lng },
-    fixedStayPrice,
+    fixedStayCents: fixedStayPrice?.cents ?? null,
+    fixedStayStartDay: fixedStayPrice?.startDay ?? null,
+    fixedStayEndDay: fixedStayPrice?.endDay ?? null,
     priceNightCents: input.priceNightCents,
     priceWeekCents: input.priceWeekCents,
     priceMonthCents: input.priceMonthCents,
@@ -177,7 +205,8 @@ export async function saveListing(
     flintaOnly: input.flintaOnly,
     depositCents: input.depositCents,
     propertyDetails: input.propertyDetails,
-    utilitiesIncluded: input.utilitiesIncluded,
+    utilityStatus: input.utilityStatus,
+    utilitiesIncluded: input.utilityStatus === undefined ? input.utilitiesIncluded : input.utilityStatus === null ? null : input.utilityStatus === "included",
     mandatoryCosts: input.mandatoryCosts,
     // Registering your address is a German thing.
     anmeldung: input.anmeldung && geo.country === "DE",
@@ -204,7 +233,8 @@ export async function saveListing(
       || flex.length !== previousFlex.length || flex.some((day, index) => day !== previousFlex[index]);
     await db.update(listings).set({
       ...values,
-      ...(datesChanged ? { availabilityConfirmedAt: new Date(now) } : {}),
+      ...(place ? { privateAddress: sql`coalesce(${listings.privateAddress}, CASE WHEN NOT ${listings.locationIsCoarse} THEN ${listings.address} END)` } : {}),
+      ...(datesChanged ? { availabilityConfirmedAt: new Date(now), matchChangedAt: now } : {}),
     }).where(eq(listings.id, existingId));
     id = existingId;
   } else {

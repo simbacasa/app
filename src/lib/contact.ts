@@ -96,10 +96,9 @@ export function telegramUrl(handle: string): string {
 }
 
 /**
- * Can this person post or reveal someone else's contact?
+ * Does this person have a direct Telegram contact link?
  *
- * Only with a Telegram @username: that is how members reach each other, and
- * what lets the other side recognise who's writing.
+ * This capability is separate from publishing eligibility.
  */
 export function hasContact(u: { telegramHandle: string | null }): boolean {
   return Boolean(u.telegramHandle);

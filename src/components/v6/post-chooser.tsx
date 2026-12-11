@@ -17,7 +17,7 @@ export function PostChooser({ full = { offer: false, search: false } }: {
   // Nothing preselected: Continue must never quietly pick "offer" for someone looking.
   const [kind, setKind] = useState<"offer" | "search" | null>(null);
   const options: ["offer" | "search", string, string][] = [
-    ["offer", "I have a home to share.", "A room, a flat or a place that's free for a while."],
+    ["offer", "I have a home to share.", "An entire home or a room that's free for a while."],
     ["search", explorePublishingCopy.en.search, "Somewhere to stay, for a little while or longer. Visitors can browse your search basics."],
   ];
   return (

@@ -1,3 +1,4 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
 import { totalNights } from "@/lib/blocks";
@@ -39,6 +40,7 @@ export function HomeSearchCard({
   const dates = { checkIn, checkOut, requestedPeriods };
   const nights = totalNights(requestPeriods(dates));
   const name = member?.name ?? "A member";
+  const flexibleHomeType = roomLabel === homeTypeCopy.en.options.either;
   const body = (
     <>
       {member && <Avatar name={name} image={member.image} size="portrait" />}
@@ -49,7 +51,7 @@ export function HomeSearchCard({
         </div>
         <div className={`mt-1.5 flex items-start justify-between gap-x-3 ${editorialTitle ? "flex-wrap gap-y-1" : ""}`}>
           <h3 className={editorialTitle ? "public-card-title min-w-0 flex-[1_1_11rem]" : "text-title font-semibold tracking-[-0.01em]"}>
-            {roomLabel} in {city}
+            {flexibleHomeType ? `Looking for a home in ${city}` : `${roomLabel} in ${city}`}
           </h3>
           {budget && (
             <span className="shrink-0 whitespace-nowrap text-title font-medium tabular-nums">
@@ -58,7 +60,7 @@ export function HomeSearchCard({
           )}
         </div>
         <p className="mt-1 text-sm text-petrol font-medium">
-          {formatRequestedPeriods(dates) || "Dates covered"} · {nights} {nights === 1 ? "night" : "nights"} · {guests} {guests === 1 ? "person" : "people"}
+          {flexibleHomeType && <>{roomLabel} · </>}{formatRequestedPeriods(dates) || "Dates covered"} · {nights} {nights === 1 ? "night" : "nights"} · {guests} {guests === 1 ? "person" : "people"}
         </p>
         {note && (
           <p className="display mt-2 text-[1.0625rem] leading-snug text-ink line-clamp-2">

@@ -5,7 +5,7 @@ import { pageScrollRegion } from "@/lib/app-scroll";
 import { WindowTitleBar } from "./window-title-bar";
 
 export function RetroDialog({
-  title, onClose, children, footer, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog",
+  title, onClose, children, footer, subheader, framed = false, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog",
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
@@ -17,6 +17,9 @@ export function RetroDialog({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  subheader?: ReactNode;
+  /** A stable, viewport-constrained window for multi-step forms. */
+  framed?: boolean;
   busy?: boolean;
   bodyClassName?: string;
 }) {
@@ -25,22 +28,34 @@ export function RetroDialog({
 
   useEffect(() => {
     const dialog = ref.current;
-    dialog?.showModal();
     const root = pageScrollRegion();
     const previousOverflow = root.style.overflow;
+    const previousScroll = root.scrollTop;
     const viewport = window.visualViewport;
     function fitVisibleHeight() {
-      if (viewport) dialog?.style.setProperty("--dialog-viewport-height", `${viewport.height}px`);
+      if (!viewport || !dialog) return;
+      dialog.style.setProperty("--dialog-viewport-height", `${viewport.height}px`);
+      if (framed) {
+        dialog.style.setProperty("--dialog-top", `${viewport.offsetTop}px`);
+        dialog.style.setProperty("--dialog-bottom", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+      }
     }
     if (lockScroll) root.style.overflow = "hidden";
+    dialog?.showModal();
+    if (lockScroll) root.scrollTop = previousScroll;
     fitVisibleHeight();
     viewport?.addEventListener("resize", fitVisibleHeight);
+    if (framed) viewport?.addEventListener("scroll", fitVisibleHeight);
     return () => {
       dialog?.close();
       viewport?.removeEventListener("resize", fitVisibleHeight);
-      if (lockScroll) root.style.overflow = previousOverflow;
+      if (framed) viewport?.removeEventListener("scroll", fitVisibleHeight);
+      if (lockScroll) {
+        root.style.overflow = previousOverflow;
+        root.scrollTop = previousScroll;
+      }
     };
-  }, [lockScroll]);
+  }, [framed, lockScroll]);
 
   return (
     <dialog
@@ -53,10 +68,10 @@ export function RetroDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
-      className={`fixed inset-0 m-auto ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
+      className={`fixed inset-0 m-auto ${framed ? "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
     >
-      <div className={`flex ${fullscreen ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
-        <WindowTitleBar
+      <div className={`flex ${fullscreen || framed ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
+        <WindowTitleBar className="shrink-0"
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={
             <button type="button" aria-label={closeLabel} autoFocus disabled={busy} onClick={onClose}
@@ -65,7 +80,8 @@ export function RetroDialog({
             </button>
           }
         />
-        <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${bodyClassName}`}>{children}</div>
+        {subheader && <div className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
+        <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed ? "flex-1" : ""} ${bodyClassName}`}>{children}</div>
         {footer && <div className="shrink-0 border-t border-line-strong bg-paper px-4 py-3 sm:px-5">{footer}</div>}
       </div>
     </dialog>

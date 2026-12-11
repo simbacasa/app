@@ -1,3 +1,4 @@
+import { notifyListingMatches } from "@/lib/match-notifications";
 import { listingDateLimit, LISTING_DATE_LIMIT_MESSAGE } from "@/lib/listing-rules";
 import { offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, lt, or } from "drizzle-orm";
@@ -15,16 +16,16 @@ import {
   saveListing, getListing, setListingStatus,
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
 } from "@/lib/listings";
-import { geocodeAddress } from "@/lib/geo";
+import { geocodeAddress, geocodePublicLocation, type GeocodeResult } from "@/lib/geo";
 import { deletePhoto, listingPhotoError } from "@/lib/photos";
-import { requireContactableUser, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
+import { requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
+    const user = await requireApprovedMember();
     const id = Number((await params).id);
     const [listing] = await getDb().select({ hostId: listings.hostId, status: listings.status })
       .from(listings).where(eq(listings.id, id)).limit(1);
@@ -87,9 +88,9 @@ export async function PUT(
 
     // Only re-geocode when the address actually changed: it's a network call
     // to a rate-limited service, and the old coordinates are still correct.
-    let geo = { lat: existing.lat, lng: existing.lng, city: existing.city, country: existing.country };
-    if (parsed.data.address !== existing.address) {
-      const result = await geocodeAddress(parsed.data.address);
+    let geo: Omit<GeocodeResult, "displayName"> & { displayName?: string } = { lat: existing.lat, lng: existing.lng, city: existing.city, country: existing.country };
+    if (parsed.data.publicLocation || parsed.data.address !== existing.address) {
+      const result = await (parsed.data.publicLocation ? geocodePublicLocation(parsed.data.publicLocation) : geocodeAddress(parsed.data.address));
       if (!result.ok) return Response.json({ error: result.message }, { status: 400 });
       geo = result.result;
     }
@@ -114,7 +115,9 @@ export async function PUT(
     if (saved === false) {
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
-    after(() => syncListingPost(id));
+    after(async () => {
+      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+    });
     return Response.json({ id });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
@@ -131,7 +134,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
+    const user = await requireApprovedMember();
     const id = Number((await params).id);
     const { status, guest, startsOn, endsOn, coverage, openBlocks } = (await request.json()) as {
       status?: string; guest?: GuestChoice; startsOn?: string | null; endsOn?: string | null; coverage?: "full" | "partial"; openBlocks?: unknown;
@@ -187,7 +190,7 @@ export async function PATCH(
       requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
         async (tx) => {
-          const [current] = await tx.select({ status: listings.status, fixedStayPrice: listings.fixedStayPrice, pausedReason: listings.pausedReason }).from(listings)
+          const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason }).from(listings)
             .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update");
           if (!current || current.status === "hidden" || current.pausedReason === "pricing_review") return false;
           const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
@@ -199,7 +202,7 @@ export async function PATCH(
       if (!republished) return Response.json({ error: "No available dates are left. Create a new post for other dates." }, { status: 409 });
     } else {
       const result = await withPostOwnerLock(user.id, async (tx) => {
-        const [current] = await tx.select({ status: listings.status, fixedStayPrice: listings.fixedStayPrice, pausedReason: listings.pausedReason }).from(listings)
+        const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason }).from(listings)
           .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update").limit(1);
         if (!current || current.status === "hidden") return false;
         if (status === "archived") {
@@ -235,7 +238,8 @@ export async function PATCH(
               period.startDay < block.endDay && block.startDay < period.endDay));
             await tx.update(listings).set({
               updatedAt: Date.now(),
-              ...(current.fixedStayPrice ? { status: "paused" as const, pausedReason: "pricing_review" as const } : {}),
+              matchChangedAt: Date.now(),
+              ...(current.fixedStayCents !== null ? { status: "paused" as const, pausedReason: "pricing_review" as const } : {}),
               ...(bookedOpenDates ? { availabilityConfirmedAt: new Date() } : {}),
             }).where(eq(listings.id, id));
           } else {
@@ -265,7 +269,7 @@ export async function PATCH(
       }
     }
     after(async () => {
-      await syncListingPost(id);
+      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
       if (stayId !== null) await onStayRecorded(stayId, fullPeriods);
     });
     return Response.json({ ok: true });
@@ -281,7 +285,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireContactableUser();
+    const user = await requireApprovedMember();
     const id = Number((await params).id);
 
     const existing = await getListing(id);

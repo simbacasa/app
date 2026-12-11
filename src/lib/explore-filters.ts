@@ -1,12 +1,14 @@
-import { amenityLabels, type PropertyDetails } from "./property-details";
+import { homeTypeCopy } from "@/lib/home-type-copy";
+import { retainedHomeFeatures, type PropertyDetails } from "./property-details";
 
 export const homeTypes = {
-  whole_flat: "Entire apartment",
-  shared: "Room in a shared flat",
+  whole_flat: homeTypeCopy.en.options.whole_flat,
+  shared: homeTypeCopy.en.options.shared,
 } as const;
 
 export type HomeType = keyof typeof homeTypes;
-export type Amenity = keyof typeof amenityLabels;
+export const filterableAmenities = retainedHomeFeatures;
+export type Amenity = typeof filterableAmenities[number];
 
 export const additionalFilterKeys = [
   "maxPrice", "budgetUnit", "guests", "roomType", "furnished",
@@ -18,7 +20,7 @@ export function readHomeTypes(raw?: string | null): HomeType[] {
 }
 
 export function readAmenities(raw?: string | null): Amenity[] {
-  return (Object.keys(amenityLabels) as Amenity[]).filter(key => raw?.split("|").includes(key));
+  return filterableAmenities.filter(key => raw?.split("|").includes(key));
 }
 
 export type HomePreferences = { furnished: boolean; utilities: boolean; amenities: Amenity[] };
@@ -38,4 +40,25 @@ export function readHomePreferences(raw: Record<string, unknown>): HomePreferenc
     utilities: raw.utilities === "1",
     amenities: readAmenities(typeof raw.amenities === "string" ? raw.amenities : null),
   };
+}
+
+export type AccommodationRequirements = {
+  needsAnmeldung?: boolean;
+  withPets?: boolean;
+  flintaOnly?: boolean;
+};
+
+export type AccommodationCapabilities = {
+  anmeldung?: boolean | null;
+  petsAllowed?: boolean | null;
+  flintaOnly?: boolean | null;
+};
+
+export function meetsAccommodationRequirements(
+  home: AccommodationCapabilities,
+  search: AccommodationRequirements,
+) {
+  return (!search.needsAnmeldung || home.anmeldung === true)
+    && (!search.withPets || home.petsAllowed === true)
+    && (!search.flintaOnly || home.flintaOnly === true);
 }

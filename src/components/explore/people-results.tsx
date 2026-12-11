@@ -82,7 +82,7 @@ export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCoun
   const candidates = rows.filter((r) => r.seekerId !== viewer?.id
     && (!scope.city || r.city.toLowerCase() === scope.city.toLowerCase())
     && (!scope.country || r.country === scope.country)
-    && (!selectedAreas.size || !r.areas.length || r.areas.some((area) => selectedAreas.has(noticeboardNeighbourhood(area)))));
+    && (!selectedAreas.size || r.areas.some((area) => selectedAreas.has(noticeboardNeighbourhood(area)))));
   const { exact, near } = matchPeople(candidates, c);
   const dated = c.checkIn != null && c.checkOut != null;
   const nights = dated ? c.checkOut! - c.checkIn! : 0;
@@ -92,11 +92,11 @@ export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCoun
   if (!filtered && !offer) return null;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
-  const card = ({ request: r, reasons, fit }: PeopleMatch<Flat>, meter: boolean) => (
+  const card = ({ request: r, reasons, fit, unknown }: PeopleMatch<Flat>, meter: boolean) => (
     <div key={r.id} className="pt-4">
       {(meter || reasons.length > 0) && (
         <div className="mb-2">
-          {meter && <FitMeter percent={fit} compact />}
+          {meter && <FitMeter percent={fit} unknown={unknown} compact />}
           <FitReasons reasons={reasons} />
         </div>
       )}

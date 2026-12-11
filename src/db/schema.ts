@@ -1,10 +1,11 @@
+import type { UtilityStatus } from "@/lib/utilities";
 import type { PropertyDetails } from "@/lib/property-details";
 import { sql } from "drizzle-orm";
 import type { ApplicationProfile } from "@/lib/application-profile";
 import type { ProfileAnswers } from "@/lib/profile-prompts";
 import {
   pgTable, serial, integer, text, boolean, real, bigint, timestamp,
-  jsonb, index, uniqueIndex, check, primaryKey, customType, type AnyPgColumn,
+  jsonb, index, uniqueIndex, check, primaryKey, uuid, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -165,6 +166,21 @@ export const verifications = pgTable("verifications", {
 
 /* --------------------------------------------------------------- listings */
 
+export const listingCities = pgTable("listing_cities", {
+  id: serial("id").primaryKey(),
+  providerId: text("provider_id").notNull().unique(),
+  name: text("name").notNull(),
+  country: text("country").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+});
+
+export const listingNeighbourhoods = pgTable("listing_neighbourhoods", {
+  id: serial("id").primaryKey(),
+  cityId: integer("city_id").notNull().references(() => listingCities.id),
+  name: text("name").notNull(),
+});
+
 export const listings = pgTable("listings", {
   id: serial("id").primaryKey(),
   hostId: text("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -178,6 +194,11 @@ export const listings = pgTable("listings", {
   // Geocoded once at save time, then never again. Anywhere in the world.
   address: text("address").notNull(),
   /** City and country (ISO code, e.g. "DE") the address is in. */
+  cityId: integer("city_id").references(() => listingCities.id),
+  neighbourhoodId: integer("neighbourhood_id"),
+  neighbourhood: text("neighbourhood"),
+  privateAddress: text("private_address"),
+  locationIsCoarse: boolean("location_is_coarse").notNull().default(false),
   city: text("city").notNull().default("Berlin"),
   country: text("country").notNull().default("DE"),
   /** ISO 4217, from the country. Every price on the listing is in it. */
@@ -192,6 +213,9 @@ export const listings = pgTable("listings", {
   // A host can quote any combination of these — many offer a nightly rate for
   // short stays and a cheaper monthly one for long stays. At least one must be
   // set; search picks whichever suits the requested stay.
+  fixedStayCents: integer("fixed_stay_cents"),
+  fixedStayStartDay: integer("fixed_stay_start_day"),
+  fixedStayEndDay: integer("fixed_stay_end_day"),
   fixedStayPrice: jsonb("fixed_stay_price").$type<{ cents: number; startDay: number; endDay: number }>(),
   priceNightCents: integer("price_night_cents"),
   priceWeekCents: integer("price_week_cents"),
@@ -205,8 +229,14 @@ export const listings = pgTable("listings", {
   maxGuests: integer("max_guests").notNull().default(1),
 
   flintaOnly: boolean("flinta_only").notNull().default(false),
+  furnishing: text("furnishing").$type<PropertyDetails["furnishing"]>(),
+  wifi: boolean("wifi"),
+  workspace: boolean("workspace"),
+  elevator: boolean("elevator"),
+  stepFreeEntrance: boolean("step_free_entrance"),
   propertyDetails: jsonb("property_details").$type<PropertyDetails>(),
   utilitiesIncluded: boolean("utilities_included"),
+  utilityStatus: text("utility_status").$type<UtilityStatus>(),
   mandatoryCosts: text("mandatory_costs"),
   depositCents: integer("deposit_cents").notNull().default(0), // 0 == no deposit
 
@@ -234,6 +264,7 @@ export const listings = pgTable("listings", {
   /** The bot's post about it in the group, so it can be taken down. */
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
 
+  matchChangedAt: bigint("match_changed_at", { mode: "number" }).notNull().default(0),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 }, (t) => [
@@ -249,7 +280,7 @@ export const listings = pgTable("listings", {
   // flatmate_count is present exactly when the room is shared.
   check(
     "ck_listings_shared",
-    sql`(${t.roomType} = 'shared') = (${t.flatmateCount} IS NOT NULL)`,
+    sql`${t.roomType} = 'shared' OR ${t.flatmateCount} IS NULL`,
   ),
   check(
     "ck_listings_money",
@@ -397,7 +428,11 @@ export const housingRequests = pgTable("housing_requests", {
 
   // Optional. Integer cents for one period, like listing prices.
   maxBudgetCents: integer("max_budget_cents"),
-  budgetPeriod: text("budget_period", { enum: ["night", "week", "month"] }),
+  budgetPeriod: text("budget_period", { enum: ["night", "week", "month", "total"] }),
+  matchNotificationMode: text("match_notification_mode", { enum: ["instant", "daily", "off"] }).notNull().default("off"),
+  matchNotificationSince: bigint("match_notification_since", { mode: "number" }),
+  budgetStartDay: integer("budget_start_day"),
+  budgetEndDay: integer("budget_end_day"),
 
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
   flintaOnly: boolean("flinta_only").notNull().default(false),
@@ -436,6 +471,36 @@ export const housingRequests = pgTable("housing_requests", {
  * Who stayed where: recorded when a host marks a place taken, so host and
  * guest can review each other. A place can be taken many times.
  */
+export const housingRequestPeriods = pgTable("housing_request_periods", {
+  requestId: integer("request_id").notNull().references(() => housingRequests.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["requested", "covered"] }).notNull(),
+  ordinal: integer("ordinal").notNull(),
+  startDay: integer("start_day").notNull(),
+  endDay: integer("end_day").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.requestId, table.kind, table.ordinal] }),
+  check("housing_request_periods_kind_check", sql`${table.kind} IN ('requested', 'covered')`),
+  check("housing_request_periods_ordinal_check", sql`${table.ordinal} >= 1`),
+  check("housing_request_periods_check", sql`${table.endDay} > ${table.startDay}`),
+]);
+
+export const matchNotificationDeliveries = pgTable("match_notification_deliveries", {
+  id: serial("id").primaryKey(),
+  memberId: text("member_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  channel: text("channel", { enum: ["instant", "digest"] }).notNull(),
+  deliveryDay: integer("delivery_day").notNull(),
+  state: text("state", { enum: ["uncertain", "sent", "retry"] }).notNull(),
+  retryAt: timestamp("retry_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("idx_match_notification_deliveries_member").on(table.memberId, table.channel, table.deliveryDay)]);
+
+export const matchNotificationItems = pgTable("match_notification_items", {
+  deliveryId: integer("delivery_id").notNull().references(() => matchNotificationDeliveries.id, { onDelete: "cascade" }),
+  requestId: integer("request_id").notNull().references(() => housingRequests.id, { onDelete: "cascade" }),
+  listingId: integer("listing_id").notNull().references(() => listings.id, { onDelete: "cascade" }),
+  quality: text("quality", { enum: ["exact", "near"] }).notNull(),
+}, (table) => [primaryKey({ columns: [table.deliveryId, table.requestId, table.listingId] })]);
+
 export const stays = pgTable("stays", {
   id: serial("id").primaryKey(),
   // Kept if the place is later deleted: the reviews are about people.
@@ -566,6 +631,7 @@ export const membershipBilling = pgTable("membership_billing", {
   consentVersion: text("consent_version").notNull(),
   consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
   contributionCents: integer("contribution_cents").notNull(),
+  billingInterval: text("billing_interval", { enum: ["month", "year"] }).notNull().default("year"),
   startsAt: timestamp("starts_at", { withTimezone: true }),
   renewalAt: timestamp("renewal_at", { withTimezone: true }),
   cancelAt: timestamp("cancel_at", { withTimezone: true }),
@@ -575,7 +641,10 @@ export const membershipBilling = pgTable("membership_billing", {
   firstTermEndsAt: timestamp("first_term_ends_at", { withTimezone: true }),
 }, (t) => [
   check("membership_billing_locale_check", sql`${t.locale} IN ('en','de')`),
-  check("membership_billing_contribution_cents_check", sql`${t.contributionCents} >= 1000`),
+  check("membership_billing_contribution_cents_check", sql`
+    (${t.billingInterval} = 'year' AND ${t.contributionCents} >= 1000) OR
+    (${t.billingInterval} = 'month' AND ${t.contributionCents} BETWEEN 500 AND 99999900 AND ${t.contributionCents} % 100 = 0)
+  `),
 ]);
 
 export const membershipBillingEvents = pgTable("membership_billing_events", {
@@ -611,6 +680,13 @@ export const membershipDeclarations = pgTable("membership_declarations", {
   check("membership_declarations_kind_check", sql`${t.kind} IN ('cancel','extraordinary','withdraw')`),
   check("membership_declarations_locale_check", sql`${t.locale} IN ('en','de')`),
 ]);
+
+export const publicationAttempts = pgTable("publication_attempts", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  attemptId: uuid("attempt_id").notNull(),
+  kind: text("kind", { enum: ["offer", "search"] }).notNull(),
+  postId: integer("post_id").notNull(),
+}, (table) => [primaryKey({ columns: [table.userId, table.attemptId, table.kind] })]);
 
 export const listingPublicationEntitlements = pgTable("listing_publication_entitlements", {
   id: serial("id").primaryKey(),

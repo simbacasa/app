@@ -1,7 +1,7 @@
 import { and, eq, gt, isNotNull, isNull, like, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingMail, publishingMemberships } from "@/db/schema";
-import { billingDate, contribution, MEMBERSHIP_TERMS_VERSION, membershipTestInbox, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt } from "./membership-contract";
+import { billingDate, contribution, membershipTestInbox, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt } from "./membership-contract";
 import { todayInBerlin } from "./dates";
 import { siteUrl } from "./bot";
 
@@ -73,11 +73,13 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     const amount = contribution(member.contributionCents, "en");
     const manage = siteUrl("/profile/membership");
     const cancel = siteUrl("/membership/cancel");
-    const germanTerms = siteUrl("/terms?lang=de#annual-membership");
+    const monthly = member.billingInterval === "month";
+    const termsSection = monthly ? "monthly-membership" : "annual-membership";
+    const germanTerms = siteUrl(`/terms?lang=de#${termsSection}`);
     let subject: string;
     let body: string;
     if (isReminder) {
-      subject = kind === "30" ? "Another year of sharing homes together" : "Your SimbaCasa membership renews soon";
+      subject = "Your SimbaCasa membership renews soon";
       body = `Your membership renews on ${date} at a total of ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
     } else if (kind === "paid") {
       subject = "Thank you for supporting SimbaCasa";
@@ -85,16 +87,16 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       const [payment] = await db.select({ cents: publishingMemberships.amountCents }).from(publishingMemberships)
         .where(and(eq(publishingMemberships.userId, member.userId), like(publishingMemberships.externalRef, `renewal:%:${invoiceId}`)));
       const paid = contribution(payment?.cents ?? member.contributionCents, "en");
-      const terms = siteUrl("/terms#annual-membership");
-      body = `Your annual contribution of ${paid} from ${date} has been paid. Your contribution is billed annually. The initial term lasts twelve months and then continues until cancelled. Terms (${MEMBERSHIP_TERMS_VERSION}): ${terms}\n\nDein Jahresbeitrag von ${contribution(payment?.cents ?? member.contributionCents, "de")} ab dem ${billingDate(periodAt, "de")} wurde bezahlt. Dein Beitrag wird jährlich eingezogen. Die ersten zwölf Monate sind fest vereinbart. Danach läuft der Vertrag bis zur Kündigung weiter. AGB (${MEMBERSHIP_TERMS_VERSION}): ${germanTerms}`;
+      const terms = siteUrl(`/terms#${termsSection}`);
+      body = `Your ${monthly ? "monthly" : "annual"} contribution of ${paid} from ${date} has been paid. Your membership renews automatically until cancelled. Terms (${member.consentVersion}): ${terms}\n\nDein ${monthly ? "Monatsbeitrag" : "Jahresbeitrag"} von ${contribution(payment?.cents ?? member.contributionCents, "de")} ab dem ${billingDate(periodAt, "de")} wurde bezahlt. Deine Mitgliedschaft verlängert sich automatisch bis zur Kündigung. AGB (${member.consentVersion}): ${germanTerms}`;
     } else if (kind === "failed" || kind === "failed-7") {
       subject = "Please check your payment method";
       const grace = billingDate(renewalGraceEnd(periodAt), "en");
       const end = billingDate(unpaidEndsAt(periodAt), "en");
       body = `Your renewal payment didn’t go through. Update your payment method from your profile. Publishing access continues until ${grace}. Without payment, the membership ends on ${end}. Your eligible live posts stay visible.`;
     } else if (kind === "ended-unpaid") {
-      subject = "Your annual membership has ended";
-      body = "The unpaid annual contribution has been waived. Your community account and eligible live posts remain active.";
+      subject = "Your membership has ended";
+      body = "The unpaid contribution has been waived. Your community account and eligible live posts remain active.";
     } else {
       subject = "Membership cancellation confirmation";
       body = `Your membership ends on ${date}. Your community account stays active.\n\nDeine Mitgliedschaft endet am ${billingDate(periodAt, "de")}. Dein Konto bleibt bestehen.`;

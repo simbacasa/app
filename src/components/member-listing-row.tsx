@@ -1,3 +1,4 @@
+import { ListingPhotograph } from "@/components/listing-photograph";
 import Link from "next/link";
 import { compactDateRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
@@ -22,8 +23,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
         {cover !== undefined && (
           <span className="w-[30%] max-w-36 shrink-0 border border-line bg-paper p-1 pb-1.5 shadow-sm">
             {cover ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl(cover, 400)} alt="" loading="lazy" className="block aspect-[4/3] w-full object-cover" />
+              <ListingPhotograph src={photoUrl(cover, 400)} locale={locale} className="block aspect-[4/3] w-full object-cover" />
             ) : <span aria-hidden="true" className="block aspect-[4/3] bg-petrol-tint" />}
           </span>
         )}

@@ -158,3 +158,14 @@ notifications, and the contact reveal.
 - **Cancelled:** DEC-1 (bot relay) and DEC-3 (introduction limits).
 - **Possible later item:** blocking and reporting between members. The `member_blocks` table was
   dropped with the prototype; reports already exist.
+
+## Development update — optional publishing usernames
+
+Approved members can create and manage offers and searches without a Telegram
+username. Publishing still validates the session, onboarding, applicable ID
+checks, membership entitlements and post limits. A username-less verified
+member can use the existing contact flow to message someone with a public
+Telegram username. Incoming direct contact still needs the post owner's
+username. The website has no reviewed username-less inbound channel and never
+exposes private Telegram IDs. The review step explains this limitation without
+blocking publication.

@@ -1,5 +1,7 @@
 "use client";
 
+import { homeTypeCopy } from "@/lib/home-type-copy";
+
 import { orderDateInputs } from "@/lib/dates";
 import { StayDateCalendar } from "./date-range-calendar";
 import { RetroError } from "@/components/v6/retro-error";
@@ -12,7 +14,7 @@ import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { isPricePeriod, suggestBudgetPeriod, type PricePeriod } from "@/lib/pricing";
 import type { PlaceSuggestion } from "@/lib/geo";
-import { additionalFilterKeys, homeTypes, readAmenities, readHomeTypes, type Amenity, type HomeType } from "@/lib/explore-filters";
+import { additionalFilterKeys, filterableAmenities, homeTypes, readAmenities, readHomeTypes, type Amenity, type HomeType } from "@/lib/explore-filters";
 import { amenityLabels } from "@/lib/property-details";
 import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
 
@@ -241,7 +243,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
       </>}
 
-      {/* Budget and type of place: two of the first things people decide. */}
+      {/* Budget and type of home: two of the first things people decide. */}
       <fieldset className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem]">
         <legend className="font-medium">Budget &amp; people</legend>
         <div className="min-w-0">
@@ -271,18 +273,18 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         </div>
       </fieldset>
         {publishing ? <div className="mt-3">
-          <label className="label" htmlFor={`roomType-${id}`}>{people ? "You offer" : "Type of place"}</label>
+          <label className="label" htmlFor={`roomType-${id}`}>{homeTypeCopy[german ? "de" : "en"].label}</label>
           <select suppressHydrationWarning id={`roomType-${id}`} className="field" value={roomType}
                   onChange={(e) => setRoomType(e.target.value)}>
             <option value="">Any</option>
-            <option value="whole_flat">Whole flat</option>
-            <option value="shared">Shared flat</option>
+            <option value="whole_flat">{homeTypeCopy[german ? "de" : "en"].options.whole_flat}</option>
+            <option value="shared">{homeTypeCopy[german ? "de" : "en"].options.shared}</option>
           </select>
         </div> : <fieldset className="mt-4 border-t border-line pt-2">
-          <legend className="font-medium">Type of place</legend>
+          <legend className="font-medium">{homeTypeCopy[german ? "de" : "en"].label}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(homeTypes) as HomeType[]).map(type => (
-              <SearchFilter key={type} label={homeTypes[type]} checked={types.includes(type)}
+              <SearchFilter key={type} label={homeTypeCopy[german ? "de" : "en"].options[type]} checked={types.includes(type)}
                 onChange={checked => setTypes(values => checked ? [...values, type] : values.filter(value => value !== type))} />
             ))}
           </div>
@@ -325,7 +327,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
           <details open={locationInToolbar || amenities.length > 0} className="border-t border-line">
             <summary className="flex min-h-11 cursor-pointer items-center font-medium">Amenities{amenities.length > 0 ? ` (${amenities.length})` : ""}</summary>
             <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(amenityLabels) as Amenity[]).map(key => (
+              {filterableAmenities.map(key => (
                 <SearchFilter key={key} label={amenityLabels[key]} checked={amenities.includes(key)}
                   onChange={checked => setAmenities(values => checked ? [...values, key] : values.filter(value => value !== key))} />
               ))}

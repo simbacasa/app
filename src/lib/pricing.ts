@@ -24,7 +24,27 @@ export type PricePeriod = "night" | "week" | "month";
  */
 export const NIGHTS_IN: Record<PricePeriod, number> = { night: 1, week: 7, month: 30 };
 
+export type BudgetPeriod = PricePeriod | "total";
+
+export function totalBudgetForStay(
+  terms: { maxBudgetCents: number | null; budgetPeriod: BudgetPeriod | null;
+    budgetStartDay?: number | null; budgetEndDay?: number | null },
+  stay: StaySpan,
+): number | undefined {
+  return terms.budgetPeriod === "total" && terms.budgetStartDay === stay.checkIn &&
+    terms.budgetEndDay === stay.checkOut ? terms.maxBudgetCents ?? undefined : undefined;
+}
+
 export type FixedStayPrice = { cents: number; startDay: number; endDay: number };
+export function readFixedStayPrice(row: {
+  fixedStayCents: number | null;
+  fixedStayStartDay: number | null;
+  fixedStayEndDay: number | null;
+}): FixedStayPrice | null {
+  const { fixedStayCents: cents, fixedStayStartDay: startDay, fixedStayEndDay: endDay } = row;
+  return cents === null || startDay === null || endDay === null ? null : { cents, startDay, endDay };
+}
+
 
 export interface Prices {
   fixedStayPrice?: FixedStayPrice | null;
@@ -174,12 +194,13 @@ const PERIOD_LABEL: Record<PricePeriod, string> = {
   month: "month",
 };
 
-export function formatRate(cents: number, period: PricePeriod, currency: string): string {
+export function formatRate(cents: number, period: BudgetPeriod, currency: string): string {
+  if (period === "total") return `${formatMoney(cents, currency, true)} total`;
   return `${formatMoney(cents, currency)} / ${PERIOD_LABEL[period]}`;
 }
 
 export function formatFixedStayPrice(price: FixedStayPrice, currency: string): string {
-  return `${formatMoney(price.cents, currency)} total · ${formatRange(price.startDay, price.endDay)}`;
+  return `${formatMoney(price.cents, currency, true)} total · ${formatRange(price.startDay, price.endDay)}`;
 }
 
 export function acceptsFixedStay(price: FixedStayPrice | null | undefined, stay: StaySpan): boolean {

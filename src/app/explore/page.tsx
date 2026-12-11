@@ -1,3 +1,5 @@
+import { notFound, redirect } from "next/navigation";
+import { exploreHref } from "@/lib/explore-href";
 import { ExploreDateFilter } from "@/components/explore/date-filter";
 import { matchesHomePreferences, readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
 import { quotedRates, isPricePeriod } from "@/lib/pricing";
@@ -42,7 +44,7 @@ type Raw = Record<string, string | string[] | undefined>;
 /**
  * Explore is browsing, not searching: what members have posted, newest
  * first, homes or people looking, narrowed only by where. Searching with
- * dates and budget stays one tap away. Browsing is public. Names and
+ * dates and budget stays one tap away. Browsing requires a session. Names and
  * contact follow the member access rules.
  */
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Raw> }) {
@@ -53,6 +55,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const shown = Math.min(240, Math.max(PAGE, Number(raw.n) || PAGE));
   const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
+  if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
+  if (viewer.isBanned) notFound();
   const canFilterSwaps = Boolean(viewer && isMember(viewer) && !viewer.isBanned);
   const scalar = (key: string) => typeof raw[key] === "string" ? raw[key] as string : undefined;
   const roomTypes = readHomeTypes(scalar("roomType"));
@@ -93,7 +97,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const areaMatches = (area: string) => selectedAreas.has(noticeboardNeighbourhood(area));
   const inHomeScope = (home: ExploreHome) => cityMatches(home.city, home.country) && (!selectedAreas.size || areaMatches(home.area));
   const inPeopleScope = ({ request }: (typeof people)[number]) =>
-    cityMatches(request.city, request.country) && (!selectedAreas.size || !request.areas.length || request.areas.some(areaMatches));
+    cityMatches(request.city, request.country) && (!selectedAreas.size || request.areas.some(areaMatches));
   const places = tab === "homes" ? homes : people.map(({ request: r }) => r);
   const picked = readPicked(raw, places);
 
@@ -106,7 +110,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   // The fit meter: with your own search post (homes) or your own home that's up (people).
   // A Newest / Best fit switch for members with a post to compare with.
   let hasOwn = false;
-  let cards: { key: number; fit: number | null; label: string | null; node: React.ReactNode }[];
+  let cards: { key: number; fit: number | null; label: string | null; reason: string | undefined; unknown?: boolean; node: React.ReactNode }[];
   if (tab === "homes") {
     const own = viewer ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
     hasOwn = own.length > 0;
@@ -125,7 +129,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
       const best = bestHomeFit(h, own);
-      return { key: h.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <HomeRow home={h} polaroid locale={locale} footer={<PreviewContactRow complete kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} /> };
+      return { key: h.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, reason: best?.fit.reasons[0], unknown: best?.fit.unknown, node: <HomeRow home={h} polaroid locale={locale} footer={<PreviewContactRow complete kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} /> };
     });
   } else {
     const offers = viewer
@@ -134,7 +138,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     hasOwn = offers.length > 0;
     cards = people.filter((item) => inPicked(item.request, picked) && inPeopleScope(item)).map(({ request, member }) => {
       const best = bestPersonFit(request, offers, criteriaForListing);
-      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, node: <PersonRow request={request} member={member} viewer={viewer} locale={locale} /> };
+      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, reason: best?.fit.reasons[0], unknown: best?.fit.unknown, node: <PersonRow request={request} member={member} viewer={viewer} locale={locale} /> };
     });
   }
   if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
@@ -273,17 +277,18 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <>
           <div className="mt-2 grid gap-4 md:mt-3 md:grid-cols-3 md:gap-x-8 md:gap-y-6">
             {cards.slice(0, shown).map((c) => (
-              <div key={c.key} className="flex min-w-0 flex-col">
+              <div key={c.key} className={`flex min-w-0 flex-col ${hasOwn ? "md:row-span-2 md:grid md:grid-rows-subgrid md:gap-y-0" : ""}`}>
                 {hasOwn && (
                   <div className="max-md:border max-md:border-b-0 max-md:border-line max-md:bg-[#FFFCF6] max-md:px-3 max-md:pt-2 pb-2 md:min-h-12">
                     {c.fit !== null ? (
-                      <FitMeter percent={c.fit} compact />
+                      <FitMeter percent={c.fit} unknown={c.unknown} compact />
                     ) : (
                       <p className="text-sm text-ink-muted">
                         {tab === "homes" ? "No close fit with your searches" : "No close fit with your homes"}
                       </p>
                     )}
-                    {c.label && <p className="mt-1 break-words text-xs md:truncate text-ink-muted" title={c.label}>{c.label}</p>}
+                    {c.reason && <p className="mt-1 text-xs text-ink-muted">{c.reason}</p>}
+                    {c.label && <p className="mt-1 break-words text-xs text-ink-muted" title={c.label}>{c.label}</p>}
                   </div>
                 )}
                 <div className={`flex flex-1 flex-col ${hasOwn ? "max-md:-mt-px" : ""}`}>{c.node}</div>

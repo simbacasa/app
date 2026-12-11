@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { currentUser } from "@/lib/session";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { recentHomes, type ShowcaseHome } from "@/lib/showcase";
@@ -30,6 +32,8 @@ export const metadata: Metadata = {
  * product, so what's approved here is what ships.
  */
 export default async function BrandLabPage() {
+  const viewer = await currentUser();
+  if (!viewer || viewer.isBanned) notFound();
   const homes = await recentHomes(6);
   const today = new Date();
 
@@ -695,7 +699,7 @@ function Product({ homes }: { homes: ShowcaseHome[] }) {
         <div className="grid gap-4">
           <ListingCard listing={sample} checkIn={today + 25} checkOut={today + 70} />
           <HomeSearchCard member={{ name: "Leyla", image: null, idChecked: true }} city="Berlin"
-            checkIn={today + 25} checkOut={today + 115} guests={1} roomLabel="A room in a shared flat"
+            checkIn={today + 25} checkOut={today + 115} guests={1} roomLabel="Room in a shared home"
             budget="€700 / month" note="Cellist, moving from Lisbon for an orchestra job. Quiet, tidy, cooks too much."
             areas={["Neukölln", "Kreuzberg"]} needs={["Needs Anmeldung"]} />
         </div>

@@ -139,7 +139,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
 
       <Section id="payments" title="Membership and payments">
         <p>
-          If you pay an annual contribution, Stripe processes the payment. SimbaCasa records the contact email, contribution,
+          If you pay an monthly contribution, Stripe processes the payment. SimbaCasa records the contact email, contribution,
           status and references for payments and renewals. We use these details to record contributions, manage memberships
           and send payment information.
         </p>

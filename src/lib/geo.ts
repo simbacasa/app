@@ -1,3 +1,4 @@
+import { areasFor } from "./areas";
 /**
  * Geocoding: address suggestions while a host types, city suggestions for
  * searches, and a check of the address when a listing is saved. Worldwide.
@@ -17,6 +18,7 @@ export interface GeocodeResult {
   lat: number;
   lng: number;
   displayName: string;
+  publicLocation?: { cityProviderId?: string; neighbourhood: string | null; cityLat: number; cityLng: number };
   city: string;
   /** ISO 3166-1 alpha-2, e.g. "DE". */
   country: string;
@@ -41,6 +43,7 @@ export interface PlaceSuggestion {
   lat: number;
   lng: number;
   bbox: Bbox;
+  providerId?: string;
 }
 
 const PHOTON = "https://photon.komoot.io/api/";
@@ -52,7 +55,7 @@ interface PhotonFeature {
     name?: string; street?: string; housenumber?: string;
     district?: string; locality?: string; city?: string; postcode?: string;
     state?: string; country?: string; countrycode?: string;
-    osm_key?: string; osm_value?: string;
+    osm_key?: string; osm_value?: string; osm_type?: string; osm_id?: number;
     /** [west, north, east, south] */
     extent?: [number, number, number, number];
   };
@@ -158,7 +161,9 @@ export async function suggestPlaces(query: string, limit = 6): Promise<PlaceSugg
     seen.add(label);
     const e = f.properties.extent;
     const bbox = e ? { west: e[0], north: e[1], east: e[2], south: e[3] } : boxAround(lat, lng);
-    out.push({ name, label, country, lat, lng, bbox });
+    const { osm_type, osm_id } = f.properties;
+    const providerId = osm_type && osm_id ? `osm:${osm_type}:${osm_id}` : undefined;
+    out.push({ name, label, country, lat, lng, bbox, providerId });
   }
   const exact = query.trim().toLocaleLowerCase("en");
   return out.sort((a, b) => Number(b.name.toLocaleLowerCase("en") === exact) - Number(a.name.toLocaleLowerCase("en") === exact));
@@ -182,4 +187,32 @@ export async function geocodeAddress(address: string): Promise<GeocodeOutcome> {
   }
   const { lat, lng, label, city, country } = hits[0];
   return { ok: true, result: { lat, lng, displayName: label, city, country } };
+}
+
+export async function geocodePublicLocation(input: {
+  city: string; country: string; providerId?: string; neighbourhood: string | null;
+}): Promise<GeocodeOutcome> {
+  const cities = await suggestPlaces(input.city, 12);
+  const candidates = cities.filter(city => city.name.toLowerCase() === input.city.toLowerCase() &&
+    city.country === input.country && (!input.providerId || city.providerId === input.providerId));
+  const city = candidates.length === 1 ? candidates[0] : null;
+  const areas = city ? areasFor(city.name, city.country) : [];
+  if (!city || (areas.length > 0 ? !input.neighbourhood || !areas.includes(input.neighbourhood) : input.neighbourhood !== null)) {
+    return { ok: false, reason: "not_found", message: "Choose a city and, where available, a neighbourhood from the suggestions." };
+  }
+  const district = input.neighbourhood;
+  const features = district ? await photon({ q: `${district}, ${city.name}`, limit: "10" }) : [];
+  const locality = features?.find(({ properties: p, geometry }) =>
+    p.countrycode === city.country && p.name?.toLowerCase() === district?.toLowerCase() &&
+    !p.street && !p.housenumber &&
+    ((p.osm_key === "place" && ["neighbourhood", "suburb", "quarter", "city_district"].includes(p.osm_value ?? ""))
+      || (p.osm_key === "boundary" && p.osm_value === "administrative")) &&
+    geometry.coordinates[0] >= city.bbox.west && geometry.coordinates[0] <= city.bbox.east &&
+    geometry.coordinates[1] >= city.bbox.south && geometry.coordinates[1] <= city.bbox.north);
+  const [lng, lat] = locality?.geometry.coordinates ?? [city.lng, city.lat];
+  return { ok: true, result: {
+    city: city.name, country: city.country, lat, lng,
+    displayName: district ? `${district}, ${city.name}` : city.name,
+    publicLocation: { cityProviderId: city.providerId, neighbourhood: district, cityLat: city.lat, cityLng: city.lng },
+  } };
 }

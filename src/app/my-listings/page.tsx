@@ -1,3 +1,6 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
+import { ManageMatchNotifications } from "@/components/match-notification-preference";
+import { notificationConnection } from "@/lib/bot-messages";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { confirmationStage } from "@/lib/listing-reconfirmation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -22,12 +25,6 @@ import { HomeSearchCard } from "@/components/home-search-card";
 import { PostKind } from "@/components/post-kind";
 import { formatRate } from "@/lib/pricing";
 
-const ROOM_LABEL = {
-  either: "A room or a flat",
-  whole_flat: "A whole flat",
-  shared: "A room in a shared flat",
-} as const;
-
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Posts · SimbaCasa" };
 
@@ -39,6 +36,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
     feedbackToGive(user.id), searchParams,
   ]);
+  const matchConnection = requests.length ? await notificationConnection(user, "/my-listings") : { connected: false };
   const now = new Date();
   const today = todayInBerlin(now);
   const due = (confirmedAt: Date | null) => confirmedAt && confirmationStage(confirmedAt, now) !== "current";
@@ -110,7 +108,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
       {listings.length === 0 ? (
         <div className="card p-8 mt-6 text-center">
           <p className="display text-[1.375rem]">Nothing here just yet.</p>
-          <p className="mt-1 text-sm text-ink-muted">Have a room or a flat free for a while? Share it with people who&apos;ll look after it.</p>
+          <p className="mt-1 text-sm text-ink-muted">Have a home or room free for a while? Share it with people who&apos;ll look after it.</p>
         </div>
       ) : (
         <div className="mt-6 space-y-3">
@@ -171,7 +169,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
             <HomeSearchCard key={r.id} href={`/requests/${r.id}`} editorialTitle={false}
               member={{ name: user.name, image: user.image, idChecked: user.idCheckStatus === "verified" }}
               city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} requestedPeriods={r.requestedPeriods} guests={r.guests}
-              roomLabel={ROOM_LABEL[r.roomType]}
+              roomLabel={homeTypeCopy.en.options[r.roomType]}
               budget={r.maxBudgetCents !== null && r.budgetPeriod !== null
                 ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null}
               note={r.note} areas={r.areas}
@@ -184,6 +182,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                     </Link>
                   )}
                   {((isActiveRequest(r) && due(r.availabilityConfirmedAt)) || (r.status === "paused" && r.pausedReason === "confirmation" && r.checkOut > today)) && <ReconfirmAvailability kind="search" id={r.id} language={language} />}
+                  <ManageMatchNotifications requestId={r.id} initialMode={r.matchNotificationMode} connection={matchConnection} />
                   <RequestActions language={language} id={r.id} status={effectiveStatus(r, today)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut <= today} />
                 </>
               } />

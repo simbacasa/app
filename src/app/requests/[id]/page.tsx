@@ -1,3 +1,4 @@
+import { totalBudgetForStay } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
 import { totalNights } from "@/lib/blocks";
 import { PreviewContactRow } from "@/components/member-contact-row";
@@ -8,7 +9,7 @@ import { MemberContactRow } from "@/components/member-contact-row";
 import { NavTab } from "@/components/v6/nav-tab";
 import { canSeeNames } from "@/lib/access";
 import { BackLink } from "@/components/v6/back-link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { ListingContactSection } from "@/components/listing-contact-section";
@@ -45,7 +46,8 @@ export default async function RequestPage({ params, searchParams }: {
   const fromPeople = typeof sp.fromPeople === "string" && sp.fromPeople.startsWith("/search/people?") ? sp.fromPeople : null;
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
-  const existing = viewer ? await getRequest(id) : null;
+  if (!viewer) redirect(`/sign-in?next=/requests/${id}`);
+  const existing = await getRequest(id);
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
   // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
   const showMemberDetails = Boolean(viewer);
@@ -83,7 +85,11 @@ export default async function RequestPage({ params, searchParams }: {
   const status = effectiveStatus(request);
   const periods = requestPeriods(request);
   const nights = totalNights(periods);
-  const results = isOwner && status === "open"
+  const budgetNeedsReview = request.budgetPeriod === "total" && (
+    periods.length !== 1 || totalBudgetForStay(request, {
+      checkIn: periods[0].startDay, checkOut: periods[0].endDay,
+    }) === undefined);
+  const results = isOwner && status === "open" && !budgetNeedsReview
     ? await Promise.all(periods.filter(period => period.endDay > todayInBerlin()).map(({ startDay, endDay }) =>
       runSearch({ ...requestToSearch({ ...request, checkIn: startDay, checkOut: endDay }), includeGallery: true })))
     : [];
@@ -168,6 +174,10 @@ export default async function RequestPage({ params, searchParams }: {
         )}
       </div>
 
+      {isOwner && status === "open" && budgetNeedsReview && <p className="mt-6 text-sm text-ink-muted">
+        {locale === "de" ? "Das Gesamtbudget gilt für den ursprünglichen Zeitraum. Prüfe dein Budget für die verbleibenden Tage." :
+          "Your total budget was set for the original dates. Review it for the remaining dates to see matches."}
+      </p>}
       {results.map(result => (
         <section key={result.checkIn}>
           {results.length > 1 && <h2 className="v6-h2 mt-8">{listingDateRange(result.checkIn, result.checkOut, locale)}</h2>}

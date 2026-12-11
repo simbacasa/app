@@ -1,10 +1,11 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { User } from "@/db/schema";
 import { canSeeNames } from "@/lib/access";
 import { compactDateRange } from "@/lib/dates";
 import { formatRate } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
-import { REQUEST_ROOM_LABEL, type HousingRequest, type listMemberSearches } from "@/lib/requests";
+import { type HousingRequest, type listMemberSearches } from "@/lib/requests";
 import { Avatar } from "@/components/avatar";
 import { VerifiedMark } from "@/components/brand/trust";
 import { PreviewContactRow } from "@/components/member-contact-row";
@@ -62,7 +63,7 @@ export function PersonRow({ request, member, viewer, href = `/requests/${request
 
       <Link href={href} className="group/listing-link mt-3 block min-w-0">
         <span className={previewTitle}>
-          {request.roomType === "whole_flat" ? "Entire apartment" : REQUEST_ROOM_LABEL[request.roomType]}
+          {homeTypeCopy[locale].options[request.roomType]}
         </span>
         <span className="mt-1 flex min-w-0 items-center gap-1.5">
           <Icon name="pin" className="size-4 shrink-0 text-petrol" />

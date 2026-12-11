@@ -1,22 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readPublishingDraft } from "@/lib/membership-draft";
 import Link from "next/link";
 import { MembershipPicker } from "./membership-picker";
 import { RetroError } from "./v6/retro-error";
-import { MEMBERSHIP_TERMS_VERSION, type MembershipLocale } from "@/lib/membership-contract";
+import { MEMBERSHIP_TERMS_VERSION, contribution, type MembershipLocale } from "@/lib/membership-contract";
 import { membershipCopy } from "@/lib/membership-copy";
 
-export function RecurringMembershipCheckout({ state, amount, locale }: {
+export function RecurringMembershipCheckout({ state, amount, locale, ownerId }: {
   state: "visitor" | "joining" | "ready";
   amount: number;
   locale: MembershipLocale;
+  ownerId?: string;
 }) {
   const copy = membershipCopy[locale];
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [publishAfterPayment, setPublishAfterPayment] = useState(false);
+  useEffect(() => {
+    setPublishAfterPayment(Boolean(readPublishingDraft(ownerId)?.pending));
+  }, [ownerId]);
 
   async function checkout(value: number) {
     const target = `/membership?amount=${value}&lang=${locale}`;
@@ -48,17 +54,20 @@ export function RecurringMembershipCheckout({ state, amount, locale }: {
       <MembershipPicker locale={locale} initial={amount} onContinue={busy ? undefined : checkout}
         beforeAction={state === "ready" ? (value) => (
           <div className="mt-5 space-y-3">
+            {publishAfterPayment && <p className="text-sm">{locale === "de"
+              ? "Sobald deine Zahlung bestätigt ist, veröffentlichen wir deinen Entwurf in diesem Browser."
+              : "When your payment is confirmed, we’ll publish your draft in this browser."}</p>}
             <label className="block">
               <span className="label">{copy.email}</span>
               <input className="field mt-1" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
             <label className="flex items-start gap-2 text-sm leading-relaxed">
               <input type="checkbox" className="mt-1 accent-petrol" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>{copy.consent}</span>
+              <span>{copy.consent} {contribution(value * 100, locale)}/{locale === "de" ? "Monat" : "month"}.</span>
             </label>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              <Link href={`/terms?amount=${value}#annual-membership`} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
-              <Link href={`/terms?lang=de&amount=${value}#annual-membership`} className="v6-link" target="_blank" rel="noopener" lang="de">Auf Deutsch lesen</Link>
+              <Link href={`/terms?lang=${locale}&amount=${value}#monthly-membership`} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
+              <Link href={`/terms?lang=${locale === "de" ? "en" : "de"}&amount=${value}#monthly-membership`} className="v6-link" target="_blank" rel="noopener">{locale === "de" ? "Read in English" : "Auf Deutsch lesen"}</Link>
             </div>
           </div>
         ) : undefined} />

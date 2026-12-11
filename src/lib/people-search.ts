@@ -1,3 +1,4 @@
+import { meetsAccommodationRequirements, type AccommodationCapabilities, type AccommodationRequirements } from "./explore-filters";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 import { mergeBlocks, totalNights } from "./blocks";
 /**
@@ -11,12 +12,12 @@ import { mergeBlocks, totalNights } from "./blocks";
  * budget that falls short make a near match, with the reason, as on Places.
  */
 import { formatRange } from "./dates";
-import { budgetPerNight, formatRate, type FixedStayPrice, type PricePeriod } from "./pricing";
+import { budgetPerNight, formatRate, quoteForStay, stayPricePerNight, totalBudgetForStay, type FixedStayPrice, type Prices, type PricePeriod } from "./pricing";
 import { budgetPerNightCents, SEARCH_RADIUS_M, type HousingRequest } from "./requests";
 import { distanceM } from "./swap";
 
 export type PeopleRequest = Pick<HousingRequest,
-  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods">>;
+  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay">> & AccommodationRequirements;
 
 export interface PeopleCriteria {
   availability?: { startDay: number; endDay: number }[];
@@ -32,6 +33,10 @@ export interface PeopleCriteria {
   priceCents?: number | null;
   pricePeriod?: PricePeriod | null;
   requireKnownBudget?: boolean;
+  capabilities?: AccommodationCapabilities;
+  prices?: Prices;
+  minNights?: number | null;
+  maxNights?: number | null;
   currency?: string | null;
   /** What the host offers. */
   roomType?: "whole_flat" | "shared" | null;
@@ -41,6 +46,7 @@ export interface PeopleCriteria {
 export interface PeopleMatch<R> {
   request: R;
   reasons: string[];
+  unknown?: boolean;
   /** How well the person fits, 0–100; 100 only when nothing is off. */
   fit: number;
 }
@@ -59,11 +65,20 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
     if (c.roomTypes?.length && r.roomType !== "either" && !c.roomTypes.includes(r.roomType)) continue;
     if (c.roomType && r.roomType !== "either" && r.roomType !== c.roomType) continue;
 
+    if (c.capabilities && !meetsAccommodationRequirements(c.capabilities, r)) continue;
+    const comparesPrice = c.fixedStayPrice || c.prices || c.priceCents != null;
+    if (comparesPrice && c.currency && r.maxBudgetCents !== null && c.currency !== r.currency) continue;
+
+    if (c.guests && r.guests > c.guests) continue;
     const reasons: string[] = [];
+    let unknown = false;
     let dateShare = 1;
     let otherFails = 0;
     const periods = requestPeriods(r);
     const fixed = c.fixedStayPrice;
+    if (periods.some(({ startDay, endDay }) =>
+      (c.minNights != null && endDay - startDay < c.minNights) ||
+      (c.maxNights != null && endDay - startDay > c.maxNights))) continue;
     if (fixed && !periods.some(period => period.startDay === fixed.startDay && period.endDay === fixed.endDay)) continue;
     if (availability.length > 0) {
       const overlap = periods.reduce((nights, period) => nights + availability.reduce((total, available) =>
@@ -75,11 +90,29 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
         dateShare = overlap / requested;
       }
     }
-    if (c.guests && r.guests > c.guests) {
-      reasons.push(`${r.guests} people, you have room for ${c.guests}`);
-      otherFails++;
-    }
-    if (fixed && r.maxBudgetCents !== null && r.budgetPeriod && (!c.currency || c.currency === r.currency)) {
+    if (r.budgetPeriod === "total" && comparesPrice) {
+      const total = periods.length === 1 ? totalBudgetForStay(r, {
+        checkIn: periods[0].startDay, checkOut: periods[0].endDay,
+      }) : undefined;
+      if (total === undefined) {
+        unknown = true;
+        reasons.push("The total budget was set for different dates.");
+      } else {
+        const span = { checkIn: periods[0].startDay, checkOut: periods[0].endDay };
+        const quoted = fixed?.cents ?? quoteForStay(c.prices ?? {
+          priceNightCents: c.pricePeriod === "night" ? c.priceCents ?? null : null,
+          priceWeekCents: c.pricePeriod === "week" ? c.priceCents ?? null : null,
+          priceMonthCents: c.pricePeriod === "month" ? c.priceCents ?? null : null,
+        }, span)?.totalCents;
+        if (quoted === undefined) {
+          unknown = true;
+          reasons.push("The total rent for these dates is unknown.");
+        } else if (quoted > total) {
+          reasons.push(`Budget ${formatRate(total, "total", r.currency)}, under your total price`);
+          otherFails++;
+        }
+      }
+    } else if (fixed && r.maxBudgetCents !== null && r.budgetPeriod && (!c.currency || c.currency === r.currency)) {
       const span = { checkIn: fixed.startDay, checkOut: fixed.endDay };
       const budget = budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, span)! * (fixed.endDay - fixed.startDay);
       if (budget < fixed.cents) {
@@ -88,10 +121,14 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       }
     } else if (c.priceCents != null && c.pricePeriod && r.maxBudgetCents !== null && r.budgetPeriod
         && (!c.currency || c.currency === r.currency)) {
-      // Both per night over the person's own stay, so months are calendar months.
-      const budget = budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, r)!;
-      const price = budgetPerNight(c.priceCents, c.pricePeriod, r);
-      if (budget < price) {
+      const { maxBudgetCents, budgetPeriod } = r;
+      const overBudget = periods.some(({ startDay, endDay }) => {
+        const span = { checkIn: startDay, checkOut: endDay };
+        const budget = budgetPerNightCents(maxBudgetCents, budgetPeriod, span)!;
+        const price = c.prices ? stayPricePerNight(c.prices, span) : budgetPerNight(c.priceCents!, c.pricePeriod!, span);
+        return budget < price;
+      });
+      if (overBudget) {
         reasons.push(`Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency)}, under your price`);
         otherFails++;
       }
@@ -100,8 +137,8 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       reasons.push("Budget not specified");
       otherFails++;
     }
-    const fit = personFit(dateShare, otherFails);
-    (reasons.length === 0 ? exact : near).push({ request: r, reasons, fit });
+    const fit = Math.min(unknown ? 99 : 100, personFit(dateShare, otherFails));
+    (reasons.length === 0 ? exact : near).push({ request: r, reasons, fit, ...(unknown ? { unknown } : {}) });
   }
   return { exact, near };
 }
@@ -115,7 +152,7 @@ export function criteriaForListing(l: {
   blocks: { startDay: number; endDay: number }[];
   fixedStayPrice?: FixedStayPrice | null;
   priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
-}): PeopleCriteria {
+} & AccommodationCapabilities & { minNights?: number | null; maxNights?: number | null }): PeopleCriteria {
   const first = [...l.blocks].sort((a, b) => a.startDay - b.startDay)[0];
   const rate: [PricePeriod, number] | undefined =
     l.priceNightCents !== null ? ["night", l.priceNightCents]
@@ -132,6 +169,9 @@ export function criteriaForListing(l: {
     pricePeriod: rate ? rate[0] : null,
     currency: l.currency,
     roomType: l.roomType,
+    ...(l.anmeldung !== undefined || l.petsAllowed !== undefined || l.flintaOnly !== undefined
+      ? { prices: l, minNights: l.minNights, maxNights: l.maxNights, capabilities: { anmeldung: l.anmeldung, petsAllowed: l.petsAllowed, flintaOnly: l.flintaOnly } }
+      : {}),
   };
 }
 

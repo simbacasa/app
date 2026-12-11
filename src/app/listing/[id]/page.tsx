@@ -1,3 +1,4 @@
+import { utilityLabels } from "@/lib/utilities";
 import { amenityLabels, describeProperty } from "@/lib/property-details";
 import { polaroidFrame } from "@/components/v6/polaroid";
 import { and, eq } from "drizzle-orm";
@@ -9,7 +10,7 @@ import { canSeeNames, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
@@ -46,10 +47,12 @@ export default async function ListingPage({ params, searchParams }: {
   const searchUrl = typeof fromSearch === "string" && fromSearch.startsWith("/search?") ? fromSearch : null;
   if (!Number.isInteger(id)) notFound();
 
+  const viewer = await currentUser();
+  if (!viewer) redirect(`/sign-in?next=/listing/${id}`);
+  if (viewer.isBanned) notFound();
   const listing = await getListing(id);
   if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
 
-  const viewer = await currentUser().catch(() => null);
   const isOwner = viewer?.id === listing.hostId;
   const [eligibleOwner] = await getDb().select({ id: users.id }).from(users)
     .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
@@ -80,10 +83,10 @@ export default async function ListingPage({ params, searchParams }: {
 
   const rates = quotedRates(listing);
   const copy = listingDetailCopy[locale];
-  const homeType = listing.roomType === "whole_flat" ? copy.wholeFlat
-    : listing.flatmateCount ? copy.flatmates(listing.flatmateCount) : copy.sharedFlat;
+  const homeType = copy.roomTypes[listing.roomType];
   const facts: OverviewFact[] = [
     { icon: "room", text: homeType },
+    ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
     { icon: "people", text: copy.sleeps(listing.maxGuests) },
     { icon: "calendar", text: listingStayLength(listing.minNights, listing.maxNights, locale) },
     { icon: "euro", text: listing.depositCents === 0 ? copy.noDeposit : copy.deposit(formatMoney(listing.depositCents, listing.currency)) },
@@ -115,8 +118,8 @@ export default async function ListingPage({ params, searchParams }: {
           <li key={period} className="whitespace-nowrap">{listingDetailRate(cents, period, listing.currency, locale)}</li>
         ))}
       </ul>
-      {listing.utilitiesIncluded !== null && <p className="mt-2 text-sm text-ink-soft">
-        {listing.utilitiesIncluded ? "Utilities included" : "Utilities separate from rent"}
+      {listing.utilityStatus !== null && <p className="mt-2 text-sm text-ink-soft">
+        Utilities: {utilityLabels[listing.utilityStatus]}
       </p>}
       {listing.mandatoryCosts && <p className="mt-1 break-words text-sm text-ink-soft">
         Mandatory costs outside rent · {listing.mandatoryCosts}
@@ -165,7 +168,7 @@ export default async function ListingPage({ params, searchParams }: {
             <div className="px-2 pt-4 sm:px-3 sm:pt-5">
               <PostKind kind="offer" />
               <h1 id="listing-title" className="v6-h1 mt-2 text-balance break-words">{listing.title}</h1>
-              <p className="mt-1.5 text-sm text-ink-muted">{areaOf(listing.address, listing.city)} · {homeType}</p>
+              <p className="mt-1.5 text-sm text-ink-muted">{areaOf(listing.address, listing.city, listing.neighbourhood)} · {homeType}</p>
               {listing.summary && (
                 <p className="mt-3 max-w-prose break-words text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
               )}

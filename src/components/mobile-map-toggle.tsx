@@ -1,5 +1,8 @@
 "use client";
 
+import { ListingPhotograph } from "@/components/listing-photograph";
+import { homeTypeCopy } from "@/lib/home-type-copy";
+
 import { pageScrollRegion } from "@/lib/app-scroll";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -134,9 +137,8 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
         <Link href={{ pathname: `/listing/${listing.id}`, query: { fromSearch: searchUrl } }} className="flex gap-3 p-3">
           <div className="size-20 shrink-0 rounded-lg bg-paper border border-line overflow-hidden">
             {listing.coverPhotoKey ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl(listing.coverPhotoKey, 400)} alt=""
-                   className="size-full object-cover" />
+              <ListingPhotograph src={photoUrl(listing.coverPhotoKey, 400)} alt=""
+                   className="block size-full object-cover" />
             ) : (
               <div className="size-full grid place-items-center text-ink-faint text-[10px]">
                 No photo
@@ -149,10 +151,8 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
               {formatAllRates(listing, listing.currency)}
             </p>
             <p className="text-xs text-ink-faint">
-              Sleeps {listing.maxGuests}
-              {listing.roomType === "shared" && listing.flatmateCount !== null
-                ? ` · shared with ${listing.flatmateCount}`
-                : " · whole flat"}
+              Sleeps {listing.maxGuests} · {homeTypeCopy.en.options[listing.roomType]}
+              {listing.roomType === "shared" && listing.flatmateCount ? ` · shared with ${listing.flatmateCount}` : ""}
             </p>
           </div>
         </Link>

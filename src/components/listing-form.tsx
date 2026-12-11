@@ -1,8 +1,12 @@
 "use client";
 
+import { homeTypeCopy } from "@/lib/home-type-copy";
+
+import { readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
+
 import { scrollPageToTop } from "@/lib/app-scroll";
 import { TOO_MANY_LISTINGS } from "@/lib/listing-rules";
-import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
+import { publishingGateFailed, publishingStep, reportPublishingIssue, type PublishingGateResponse, type PublishingSteps } from "@/lib/publishing-steps";
 
 import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
@@ -18,8 +22,7 @@ import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
 import type { PlaceSuggestion } from "@/lib/geo";
-import { AddressInput } from "./address-input";
-import { hasAnmeldung } from "@/lib/areas";
+import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
@@ -49,11 +52,21 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const [swapDestination, setSwapDestination] = useState(existing?.swapDestination ?? "");
   // The pop-up only knows the city: the street still has to be picked.
   const [addressCity, setAddressCity] = useState<PlaceSuggestion | null>(null);
+  const [neighbourhood, setNeighbourhood] = useState(existing?.neighbourhood ?? "");
+  const availableAreas = addressCity ? areasFor(addressCity.name, addressCity.country) : [];
+  const publicLocation = addressCity ? {
+    city: addressCity.name, country: addressCity.country, providerId: addressCity.providerId,
+    neighbourhood: availableAreas.includes(neighbourhood) ? neighbourhood : null,
+  } : undefined;
+
   const [cityHint, setCityHint] = useState(existing?.city ?? start?.city ?? "");
   const [address, setAddress] = useState(existing?.address ?? start?.place ?? "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     existing ? { lat: existing.lat, lng: existing.lng } : null,
   );
+  const validLocation = publicLocation
+    ? !availableAreas.length || publicLocation.neighbourhood !== null
+    : Boolean(existing && coords);
   const euros = (cents: number | null) => (cents === null ? "" : String(cents / 100));
   const [fixedStay, setFixedStay] = useState(existing?.fixedStayPrice ? euros(existing.fixedStayPrice.cents) : "");
   const [priceNight, setPriceNight] = useState(existing ? euros(existing.priceNightCents) : startPrice("night"));
@@ -61,8 +74,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const [priceMonth, setPriceMonth] = useState(existing ? euros(existing.priceMonthCents) : startPrice("month"));
   const [roomType, setRoomType] = useState(existing?.roomType ?? start?.roomType ?? "whole_flat");
   const [flatmateCount, setFlatmateCount] = useState(
-    existing?.flatmateCount != null ? String(existing.flatmateCount) : "1");
-  const [maxGuests, setMaxGuests] = useState(String(existing?.maxGuests ?? start?.guests ?? 2));
+    existing?.flatmateCount != null ? String(existing.flatmateCount) : "");
+  const [maxGuests, setMaxGuests] = useState(String(existing?.maxGuests ?? start?.guests ?? 1));
   const [flintaOnly, setFlintaOnly] = useState(existing?.flintaOnly ?? false);
   const [anmeldung, setAnmeldung] = useState(existing?.anmeldung ?? false);
   // Null until an address is picked: Anmeldung is only offered in Germany.
@@ -73,7 +86,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const currencyName = symbol === currency ? currency : `${currency} (${symbol})`;
   const [petsAllowed, setPetsAllowed] = useState(existing?.petsAllowed ?? false);
   const [propertyDetails, setPropertyDetails] = useState(existing?.propertyDetails ?? emptyPropertyDetails);
-  const [utilitiesIncluded, setUtilitiesIncluded] = useState<boolean | null>(existing?.utilitiesIncluded ?? null);
+  const [utilityStatus, setUtilityStatus] = useState<UtilityStatus | null>(readUtilityStatus(existing?.utilityStatus, existing?.utilitiesIncluded));
   const [mandatoryCosts, setMandatoryCosts] = useState(existing?.mandatoryCosts ?? "");
   const [deposit, setDeposit] = useState(existing ? String(existing.depositCents / 100) : "0");
   const [minNights, setMinNights] = useState(existing?.minNights ? String(existing.minNights) : "");
@@ -89,11 +102,11 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
   /** Fill the form from a draft Write or paste a text made of an old post. */
   function applyDraft(d: ListingDraft) {
-    const eur = (n: number | null) => (n === null ? "" : String(Math.round(n)));
+    const eur = (n: number | null) => (n === null ? "" : String(n));
     if (d.title) setTitle(d.title.slice(0, 120));
     if (d.description) setDescription(d.description.slice(0, 4000));
     if (d.city) setCityHint(d.city);
-    if (d.address) { setAddress(d.address); setCoords(null); }
+    if (d.neighbourhood) setNeighbourhood(d.neighbourhood);
     if (d.fixedStayEuros !== null) setFixedStay(String(d.fixedStayEuros));
     setPriceNight(eur(d.priceNightEuros));
     setPriceWeek(eur(d.priceWeekEuros));
@@ -108,11 +121,11 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       sharedLiving: d.propertyDetails.sharedLiving ?? previous.sharedLiving,
       amenities: [...new Set([...previous.amenities, ...d.propertyDetails.amenities])],
     }));
-    if (d.utilitiesIncluded !== null) setUtilitiesIncluded(d.utilitiesIncluded);
+    const extractedUtilities = readUtilityStatus(d.utilityStatus, d.utilitiesIncluded);
+    if (extractedUtilities) setUtilityStatus(extractedUtilities);
     if (d.mandatoryCosts) setMandatoryCosts(d.mandatoryCosts.slice(0, 500));
     if (d.depositEuros !== null) setDeposit(eur(d.depositEuros));
     if (d.roomType) setRoomType(d.roomType);
-    if (d.flatmateCount !== null) setFlatmateCount(String(d.flatmateCount));
     if (d.maxGuests !== null) setMaxGuests(String(d.maxGuests));
     if (d.flintaOnly !== null) setFlintaOnly(d.flintaOnly);
     if (d.anmeldung !== null) setAnmeldung(d.anmeldung);
@@ -133,12 +146,17 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   // The fields stay mounted while previewing, so Back keeps everything.
   const flow = !existing;
   const [pagePreview, setPreview] = useState(false);
-  const preview = wizard ? wizard.step === 2 : pagePreview;
+  const [rentUnit, setRentUnit] = useState<"night" | "week" | "month" | "total">("month");
+  const [showOtherRates, setShowOtherRates] = useState(false);
+  const [methodChosen, setMethodChosen] = useState(false);
+  const choosingMethod = Boolean(wizard && aiEnabled && !existing && !methodChosen);
+  const preview = wizard ? wizard.step === 1 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   useEffect(() => {
-    const draft = readPublishingDraft();
+    const draft = readPublishingDraft(wizard?.ownerId);
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
+    setMethodChosen(true);
     const { values } = draft;
     if ("title" in values) setTitle(values.title as typeof title);
     if ("description" in values) setDescription(values.description as typeof description);
@@ -146,6 +164,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
     if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
     if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
     if ("address" in values) setAddress(values.address as typeof address);
+    if ("addressCity" in values) setAddressCity(values.addressCity as typeof addressCity);
+    if ("neighbourhood" in values) setNeighbourhood(values.neighbourhood as typeof neighbourhood);
     if ("coords" in values) setCoords(values.coords as typeof coords);
     if ("fixedStay" in values) setFixedStay(values.fixedStay as string);
     if ("priceNight" in values) setPriceNight(values.priceNight as typeof priceNight);
@@ -159,7 +179,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
     if ("country" in values) setCountry(values.country as typeof country);
     if ("petsAllowed" in values) setPetsAllowed(values.petsAllowed as typeof petsAllowed);
     if ("propertyDetails" in values) setPropertyDetails(values.propertyDetails as PropertyDetails);
-    if ("utilitiesIncluded" in values) setUtilitiesIncluded(values.utilitiesIncluded as typeof utilitiesIncluded);
+    if ("utilityStatus" in values || "utilitiesIncluded" in values) {
+      setUtilityStatus(readUtilityStatus(values.utilityStatus as UtilityStatus | null, values.utilitiesIncluded as boolean | null));
+    }
     if ("mandatoryCosts" in values) setMandatoryCosts(values.mandatoryCosts as typeof mandatoryCosts);
     if ("deposit" in values) setDeposit(values.deposit as typeof deposit);
     if ("minNights" in values) setMinNights(values.minNights as typeof minNights);
@@ -171,93 +193,106 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const issue = (id: string, message: string) => {
+      if (!reportPublishingIssue(e.currentTarget, id, message)) setError(message);
+    };
     setError(null);
     setNeedsPublishingAccess(false);
+    if (choosingMethod) { setError("Choose how you’d like to enter your details."); return; }
     if (wizard && !preview && !publishingStep(e)) return;
 
-    if (photosBusy) { setError("Wait for your photographs to finish uploading."); return; }
-    if (!photoKeys.length) { setError("Add at least one photograph."); return; }
+    if (!validLocation) {
+      if (!addressCity) issue("offer-city", "Choose a city from the suggestions.");
+      else issue("offer-neighbourhood", "Choose a neighbourhood.");
+      return;
+    }
 
-    if (wizard?.step === 0) {
-      if (!coords) { setError("Pick an address from the suggestions so the map pin is right."); return; }
-      onAdvance?.();
-      return;
-    }
+    if ((!wizard || preview) && photosBusy) { issue("publishing-photos", "Wait for your photographs to finish uploading."); return; }
+    if ((!wizard || preview) && !photoKeys.length) { issue("publishing-photos", "Add at least one photograph."); return; }
+
     if (availableDays.length === 0) {
-      setError("Mark at least one period of availability on the calendar.");
+      issue("publishing-availability", "Mark at least one period of availability on the calendar.");
       return;
     }
-    if ((!existing || utilitiesIncluded !== null || mandatoryCosts.trim()) &&
-        (utilitiesIncluded === null || !mandatoryCosts.trim())) {
-      setError("Confirm whether utilities are included and describe any mandatory costs.");
+    if ((!existing || utilityStatus !== null || mandatoryCosts.trim()) &&
+        (utilityStatus === null || !mandatoryCosts.trim())) {
+      if (utilityStatus === null) issue("publishing-utilities", "Confirm whether utilities are included.");
+      else issue("publishing-mandatory-costs", "Describe any mandatory costs, or enter None.");
       return;
     }
     if (fixedStay && (priceNight || priceWeek || priceMonth || daysToBlocks(availableDays).length !== 1)) {
-      setError("A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.");
+      issue("publishing-rates", "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.");
       return;
     }
     if (!fixedStay && !priceNight && !priceWeek && !priceMonth) {
-      setError("Give a price for at least one period.");
-      return;
-    }
-    if (!coords) {
-      setError("Pick an address from the suggestions so the map pin is right.");
+      issue("publishing-rates", "Give a price for at least one period.");
       return;
     }
 
+
     if (offerSwap && !swapDestination.trim()) {
-      setError("Enter a city or area where you'd like to stay.");
+      issue("swap-destination", "Enter a city or area where you'd like to stay.");
       return;
     }
 
     if (flow && !preview) { if (wizard) onAdvance?.(); else showStep(true); return; }
 
+    if (!pledged) { issue("publishing-pledge", "Confirm the Fair Rent Pledge before publishing."); return; }
+
     setSaving(true);
     wizard?.setBusy(true);
     try {
-      const response = await fetch(existing ? `/api/listings/${existing.id}` : "/api/listings", {
+      const endpoint = "/api/listings";
+      const path = wizard?.draftPath ?? location.pathname + location.search;
+      const previous = readPublishingDraft(wizard?.ownerId);
+      const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
+      const payload = JSON.stringify({
+        title,
+        description: description || undefined,
+        summary: summary || undefined,
+        swapDestination: offerSwap ? swapDestination.trim() : null,
+        address,
+        publicLocation,
+        lat: coords?.lat ?? null,
+        lng: coords?.lng ?? null,
+        fixedStayCents: fixedStay ? Math.round(Number(fixedStay) * 100) : null,
+        priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
+        priceWeekCents: priceWeek ? Math.round(Number(priceWeek) * 100) : null,
+        priceMonthCents: priceMonth ? Math.round(Number(priceMonth) * 100) : null,
+        roomType,
+        flatmateCount: roomType === "shared" && flatmateCount !== "" ? Number(flatmateCount) : null,
+        maxGuests: Number(maxGuests),
+        flintaOnly,
+        anmeldung: anmeldung && hasAnmeldung(country),
+        petsAllowed,
+        propertyDetails: { ...propertyDetails, sharedLiving: roomType === "shared" ? propertyDetails.sharedLiving : null },
+        utilityStatus,
+        mandatoryCosts: mandatoryCosts.trim() || null,
+        depositCents: Math.round(Number(deposit) * 100),
+        minNights: minNights ? Number(minNights) : null,
+        maxNights: maxNights ? Number(maxNights) : null,
+        blocks: daysToBlocks(availableDays),
+        flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
+        photoKeys,
+        fairRentPledge: pledged,
+      });
+      const response = await fetch(existing ? `${endpoint}/${existing.id}` : endpoint, {
         method: existing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          description: description || undefined,
-          summary: summary || undefined,
-          swapDestination: offerSwap ? swapDestination.trim() : null,
-          address,
-          lat: coords?.lat ?? null,
-          lng: coords?.lng ?? null,
-          fixedStayCents: fixedStay ? Math.round(Number(fixedStay) * 100) : null,
-          priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
-          priceWeekCents: priceWeek ? Math.round(Number(priceWeek) * 100) : null,
-          priceMonthCents: priceMonth ? Math.round(Number(priceMonth) * 100) : null,
-          roomType,
-          flatmateCount: roomType === "shared" ? Number(flatmateCount) : null,
-          maxGuests: Number(maxGuests),
-          flintaOnly,
-          anmeldung: anmeldung && hasAnmeldung(country),
-          petsAllowed,
-          propertyDetails: { ...propertyDetails, sharedLiving: roomType === "shared" ? propertyDetails.sharedLiving : null },
-          utilitiesIncluded,
-          mandatoryCosts: mandatoryCosts.trim() || null,
-          depositCents: Math.round(Number(deposit) * 100),
-          minNights: minNights ? Number(minNights) : null,
-          maxNights: maxNights ? Number(maxNights) : null,
-          blocks: daysToBlocks(availableDays),
-          flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
-          photoKeys,
-          fairRentPledge: pledged,
-        }),
+        headers: { "Content-Type": "application/json", ...(!existing ? { "Idempotency-Key": key } : {}) },
+        body: payload,
       });
 
-      const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
+      const body = (await response.json()) as PublishingGateResponse;
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
-        if (body.needsPublishingMembership) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilitiesIncluded, mandatoryCosts, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, wizard?.draftPath);
+        const gate = wizard && publishingGateFailed(response.status, body);
+        if (body.needsPublishingMembership || gate) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
-      if (readPublishingDraft()?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
+      if (readPublishingDraft(wizard?.ownerId)?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
       if (wizard) {
         if (typeof body.id !== "number") throw new Error("Missing published post ID");
         wizard.onPublished(body.id);
@@ -275,6 +310,14 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const rates = ([["night", priceNight], ["week", priceWeek], ["month", priceMonth]] as const)
     .filter(([, v]) => v).map(([p, v]) => `${symbol}${v} / ${p}`).join(" · ");
 
+  const rateFields = [
+    { unit: "night", label: "Per night", value: priceNight, update: setPriceNight },
+    { unit: "week", label: "Per week", value: priceWeek, update: setPriceWeek },
+    { unit: "month", label: "Per month", value: priceMonth, update: setPriceMonth },
+    { unit: "total", label: "Total for one continuous period", value: fixedStay, update: setFixedStay },
+  ] as const;
+  const primaryRate = rateFields.find((rate) => rate.value)?.unit ?? rentUnit;
+
   return (
     <form id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
@@ -285,14 +328,19 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           {photoKeys.length > 0 && (
             <PhotoCarousel className="mt-5" variant="card" urls={photoKeys.map((key) => photoUrl(key, 800))} />
           )}
+          {wizard && (<div id="publishing-photos">
+          <h2 className="v6-h2">Show us your home.</h2>
+          <p className="my-2 text-sm text-ink-muted">Give others a feeling for your home. A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
+          <PhotoUploader keys={photoKeys} onChange={setPhotoKeys} onBusyChange={setPhotosBusy} />
+        </div>)}
           <p className="mt-5 text-[1.25rem] font-medium leading-snug">{title}</p>
-          <p className="mt-1 text-sm text-ink-muted">{address}</p>
+          <p className="mt-1 text-sm text-ink-muted">{[neighbourhood, addressCity?.name ?? cityHint].filter(Boolean).join(", ")}</p>
           <dl className="mt-4 border-t border-[#E8E1D6]">
-            <PreviewRow label="Type">
-              {roomType === "whole_flat" ? "Whole flat" : `Room, ${flatmateCount} already living there`} · sleeps {maxGuests}
+            <PreviewRow label={homeTypeCopy.en.label}>
+              {homeTypeCopy.en.options[roomType]} · sleeps {maxGuests}
             </PreviewRow>
             <PreviewRow label="Rent">{fixedStay ? `${symbol}${fixedStay} total for the period below` : rates || "None yet"}</PreviewRow>
-            {utilitiesIncluded !== null && <PreviewRow label="Utilities">{utilitiesIncluded ? "Included" : "Extra"}</PreviewRow>}
+            {utilityStatus !== null && <PreviewRow label="Utilities">{utilityLabels[utilityStatus]}</PreviewRow>}
             {mandatoryCosts && <PreviewRow label="Mandatory costs">{mandatoryCosts}</PreviewRow>}
             <PreviewRow label="Deposit">{Number(deposit) > 0 ? `${symbol}${deposit}` : "None"}</PreviewRow>
             <PreviewRow label="Free">
@@ -311,14 +359,23 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
               {propertyDetails.amenities.map((amenity) => amenityLabels[amenity]).join(" · ")}
             </PreviewRow>}
             {offerSwap && <PreviewRow label="Swap destination">{swapDestination.trim()}</PreviewRow>}
-            <PreviewRow label="Fair Rent Pledge">{pledged ? "Signed" : "Not signed"}</PreviewRow>
+            {!wizard && <PreviewRow label="Fair Rent Pledge">{pledged ? "Signed" : "Not signed"}</PreviewRow>}
           </dl>
           {summary && <p className="mt-5 text-[0.9375rem] font-medium text-ink">{summary}</p>}
           {description && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{description}</p>}
           {wizard?.onEditStep && <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit basics</button>
-            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(1)}>Edit details</button>
+            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit details</button>
           </div>}
+          {wizard && (<section id="publishing-pledge" className="border-t border-[#E8E1D6] pt-6">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input suppressHydrationWarning type="checkbox" className="mt-0.5" required checked={pledged}
+                 onChange={(e) => setPledged(e.target.checked)} />
+          <span className="text-sm">
+            <span className="font-medium">Fair Rent Pledge</span>
+            <span className="block text-ink-soft mt-0.5">{FAIR_RENT_PLEDGE}</span>
+          </span>
+        </label>
+      </section>)}
           <PreviewNote />
         </>
       ) : !wizard && (
@@ -331,17 +388,18 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
-      {aiEnabled && !existing && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000} onDraft={applyDraft}
+      {aiEnabled && !existing && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000} onDraft={(draft) => { applyDraft(draft); setMethodChosen(true); setError(null); }}
+        onManual={choosingMethod ? () => { setMethodChosen(true); setError(null); } : undefined}
         onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
         missing={([
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
-          !coords && { label: "Confirm the address using the location suggestions.", target: "address", step: 0 },
-          !photoKeys.length && { label: "Add at least one photograph.", target: "publishing-photos", step: 0 },
-          !availableDays.length && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 1 },
-          !fixedStay && !priceNight && !priceWeek && !priceMonth && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 1 },
-          utilitiesIncluded === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 1 },
-          !mandatoryCosts.trim() && { label: "Say whether other mandatory costs apply.", target: "publishing-mandatory-costs", step: 1 },
+          !validLocation && { label: "Confirm the city and neighbourhood.", target: addressCity ? "offer-neighbourhood" : "offer-city", step: 0 },
+          !availableDays.length && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
+          !fixedStay && !priceNight && !priceWeek && !priceMonth && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
+          utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
+          !mandatoryCosts.trim() && { label: "Say whether other mandatory costs apply.", target: "publishing-mandatory-costs", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false)} />}
+      <div hidden={choosingMethod} className="space-y-8">
       <Section title="The place">
         <div>
           <label className="label" htmlFor="title">Title</label>
@@ -350,7 +408,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
                  placeholder="Sunny room in Neukölln, quiet courtyard" />
         </div>
 
-        <div>
+        {existing && <div>
           <label className="label" htmlFor="summary">Short description <span className="font-normal text-ink-faint">(optional)</span></label>
           <input suppressHydrationWarning id="summary" maxLength={160} className="field" value={summary}
                  onChange={(e) => setSummary(e.target.value)}
@@ -359,7 +417,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
             Everyone can see this, including people who aren&apos;t members yet. Leave out your address and names.
             <span className="float-right tabular-nums">{summary.length}/160</span>
           </p>
-        </div>
+        </div>}
 
         <div>
           <label className="label" htmlFor="description">Description</label>
@@ -371,43 +429,55 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           </p>
         </div>
 
-        <div>
-          <label className="label" htmlFor="offer-city">City <span className="font-normal text-ink-faint">(optional lookup)</span></label>
+        <div data-validation-anchor>
+          <label className="label" htmlFor="offer-city">City</label>
           <PlaceInput key={cityHint} id="offer-city" place={addressCity} initialText={cityHint}
             placeholder="Enter a city..."
             onChange={city => {
               setAddressCity(city);
-              if (city) setCoords(null);
+              if (city) {
+                setCountry(city.country);
+                setNeighbourhood(previous => areasFor(city.name, city.country).find(
+                  area => area.localeCompare(previous, undefined, { sensitivity: "base" }) === 0,
+                ) ?? "");
+              } else {
+                setCountry(existing?.country ?? null);
+              }
             }} />
         </div>
 
-        <div>
-          <label className="label" htmlFor="address">Address or nearest cross street</label>
-          <AddressInput city={addressCity} value={address} onChange={setAddress}
-                        coords={coords} onCoordsChange={setCoords} onCountryChange={setCountry} />
-        </div>
+        {availableAreas.length > 0 && <div>
+          <label className="label" htmlFor="offer-neighbourhood">Neighbourhood</label>
+          <select className="field" id="offer-neighbourhood" required
+            value={availableAreas.includes(neighbourhood) ? neighbourhood : ""}
+            onChange={(event) => setNeighbourhood(event.target.value)}>
+            <option value="">Choose a neighbourhood</option>
+            {availableAreas.map(area => <option key={area}>{area}</option>)}
+          </select>
+        </div>}
 
-        <div id="publishing-photos">
+        {!wizard && (<div id="publishing-photos">
           <h2 className="v6-h2">Show us your home.</h2>
           <p className="my-2 text-sm text-ink-muted">Give others a feeling for your home. A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
           <PhotoUploader keys={photoKeys} onChange={setPhotoKeys} onBusyChange={setPhotosBusy} />
-        </div>
+        </div>)}
       </Section>
 
       </div>
-      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 1)} className="space-y-8">
+      </div>
+      <div data-publishing-step hidden={Boolean(choosingMethod || (wizard && wizard.step !== 0))} className="space-y-8">
       <Section title="What kind of place">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label" htmlFor="roomType">Whole flat or shared</label>
+            <label className="label" htmlFor="roomType">{homeTypeCopy.en.label}</label>
             <select suppressHydrationWarning id="roomType" className="field" value={roomType}
                     onChange={(e) => setRoomType(e.target.value as "whole_flat" | "shared")}>
-              <option value="whole_flat">The whole flat</option>
-              <option value="shared">A room in a shared flat</option>
+              <option value="whole_flat">{homeTypeCopy.en.options.whole_flat}</option>
+              <option value="shared">{homeTypeCopy.en.options.shared}</option>
             </select>
           </div>
 
-          {roomType === "shared" && (
+          {existing && roomType === "shared" && (
             <div>
               <label className="label" htmlFor="flatmates">People already living there</label>
               <input suppressHydrationWarning id="flatmates" type="number" min={0} max={20} className="field"
@@ -422,6 +492,69 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           </div>
         </div>
 
+      </Section>
+
+      <Section title="Rent"
+               hint={`Fill in whichever rates you offer, in ${currencyName}: the currency of the selected city. People searching a long stay will see your monthly rate, short stays the nightly one.`}>
+        {existing?.pausedReason === "pricing_review" && <RetroError title="Review your price">
+          Your available dates changed. Enter a total for the remaining continuous period,
+          or choose nightly, weekly or monthly rent if separate periods remain.
+        </RetroError>}
+        <div id="publishing-rates" className="space-y-2">
+          <label className="block">
+            <span className="label">Rent unit</span>
+            <select className="field" value={primaryRate} disabled={rateFields.some((rate) => Boolean(rate.value))}
+              onChange={(event) => {
+                const rate = rateFields.find((option) => option.unit === event.target.value);
+                if (rate) setRentUnit(rate.unit);
+              }}>
+              {rateFields.map((rate) => <option key={rate.unit} value={rate.unit}>{rate.label}</option>)}
+            </select>
+          </label>
+          {rateFields.filter((rate) => rate.unit === primaryRate || rate.value ||
+            (showOtherRates && primaryRate !== "total" && rate.unit !== "total")).map((rate) => (
+            <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value} onChange={(value) => {
+              if (rate.unit === primaryRate) setRentUnit(rate.unit);
+              rate.update(value);
+            }} />
+          ))}
+          {!showOtherRates && primaryRate !== "total" && <button type="button" className="v6-link min-h-11"
+            onClick={() => setShowOtherRates(true)}>+ Add another rate</button>}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>
+            <span className="label">Are utilities included in the rent?</span>
+            <select id="publishing-utilities" className="field" value={utilityStatus ?? ""}
+              onChange={(event) => setUtilityStatus(utilityStatuses.find(status => status === event.target.value) ?? null)}>
+              <option value="">Choose an answer</option>
+              {utilityStatuses.map(status => <option key={status} value={status}>{utilityLabels[status]}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="label">Mandatory costs outside rent</span>
+            <input id="publishing-mandatory-costs" className="field" maxLength={500} value={mandatoryCosts}
+              onChange={(event) => setMandatoryCosts(event.target.value)}
+              placeholder="Amount and frequency, or None" />
+          </label>
+        </div>
+        <div className="pt-2">
+          <label className="label" htmlFor="deposit">Deposit ({symbol}, 0 for none)</label>
+          <input suppressHydrationWarning id="deposit" type="number" min={0} step="1" className="field sm:max-w-48"
+                 value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+        </div>
+      </Section>
+
+      <Section title="When it's free" hint={existing ? "Changing dates needs publishing access after launch." : "Choose one or more periods within a year of posting."}>
+        <div id="publishing-availability"><AvailabilityEditor days={availableDays} onChange={setAvailableDays} /></div>
+
+      </Section>
+
+      <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} legacy={Boolean(existing)} shared={roomType === "shared"} />
+
+      <details className="border-t border-line pt-3">
+        <summary className="v6-link cursor-pointer py-3">Requirements &amp; terms</summary>
+        <div className="space-y-4 pt-2">
         {hasAnmeldung(country) && (
           <label className="flex items-start gap-2.5 cursor-pointer">
             <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={anmeldung}
@@ -451,48 +584,6 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
             </span>
           </span>
         </label>
-      </Section>
-
-      <Section title="Money"
-               hint={`Fill in whichever rates you offer, in ${currencyName}: the currency of the address. People searching a long stay will see your monthly rate, short stays the nightly one.`}>
-        {existing?.pausedReason === "pricing_review" && <RetroError title="Review your price">
-          Your available dates changed. Enter a total for the remaining continuous period,
-          or choose nightly, weekly or monthly rent if separate periods remain.
-        </RetroError>}
-        <div id="publishing-rates" className="space-y-2">
-          <RateField label="Total for one continuous period" symbol={symbol} value={fixedStay} onChange={setFixedStay} />
-          <RateField label="Per night" symbol={symbol} value={priceNight} onChange={setPriceNight} />
-          <RateField label="Per week" symbol={symbol} value={priceWeek} onChange={setPriceWeek} />
-          <RateField label="Per month" symbol={symbol} value={priceMonth} onChange={setPriceMonth} />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            <span className="label">Are utilities included in the rent?</span>
-            <select id="publishing-utilities" className="field" value={utilitiesIncluded === null ? "" : String(utilitiesIncluded)}
-              onChange={(event) => setUtilitiesIncluded(event.target.value === "" ? null : event.target.value === "true")}>
-              <option value="">Choose an answer</option>
-              <option value="true">Included</option>
-              <option value="false">Separate from rent</option>
-            </select>
-          </label>
-          <label>
-            <span className="label">Mandatory costs outside rent</span>
-            <input id="publishing-mandatory-costs" className="field" maxLength={500} value={mandatoryCosts}
-              onChange={(event) => setMandatoryCosts(event.target.value)}
-              placeholder="Amount and frequency, or None" />
-          </label>
-        </div>
-        <div className="pt-2">
-          <label className="label" htmlFor="deposit">Deposit ({symbol}, 0 for none)</label>
-          <input suppressHydrationWarning id="deposit" type="number" min={0} step="1" className="field sm:max-w-48"
-                 value={deposit} onChange={(e) => setDeposit(e.target.value)} />
-        </div>
-      </Section>
-
-      <Section title="When it's free" hint={existing ? "Changing dates needs publishing access after launch." : "Choose one or more periods within a year of posting."}>
-        <div id="publishing-availability"><AvailabilityEditor days={availableDays} onChange={setAvailableDays} /></div>
-
         <div className="grid gap-4 sm:grid-cols-2 pt-4 border-t border-line">
           <div>
             <label className="label" htmlFor="minNights">Shortest stay you'd accept</label>
@@ -512,10 +603,6 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
             about what doesn't line up.
           </p>
         </div>
-      </Section>
-
-      <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} shared={roomType === "shared"} />
-
       <Section title="Swap" hint="Optional. Let approved members know if you’d also swap during the dates above.">
         <label className="flex items-start gap-2.5">
           <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={offerSwap}
@@ -530,8 +617,10 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           </div>
         )}
       </Section>
+        </div>
+      </details>
 
-      <section className="border-t border-[#E8E1D6] pt-6">
+      {!wizard && (<section className="border-t border-[#E8E1D6] pt-6">
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input suppressHydrationWarning type="checkbox" className="mt-0.5" required checked={pledged}
                  onChange={(e) => setPledged(e.target.checked)} />
@@ -540,7 +629,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
             <span className="block text-ink-soft mt-0.5">{FAIR_RENT_PLEDGE}</span>
           </span>
         </label>
-      </section>
+      </section>)}
 
       </div>
 
@@ -590,7 +679,7 @@ function RateField({ label, symbol, value, onChange }:
     <div className="flex items-center gap-3">
       <span className="w-24 shrink-0 text-sm text-ink-soft">{label}</span>
       <div className="relative flex-1 sm:max-w-40">
-        <input suppressHydrationWarning aria-label={label} type="number" min={0} step="1" className="field pr-12" value={value}
+        <input suppressHydrationWarning aria-label={label} type="number" min={0} step="0.01" className="field pr-12" value={value}
                placeholder="Optional" onChange={(e) => onChange(e.target.value)} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
       </div>

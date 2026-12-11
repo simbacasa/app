@@ -12,7 +12,7 @@
  */
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { availabilityBlocks, housingRequests, listings } from "@/db/schema";
+import { availabilityBlocks, housingRequests, listings, publicationAttempts } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
@@ -87,38 +87,69 @@ export async function withPostOwnerLock<T>(userId: string, write: (tx: Tx) => Pr
  * the publishing-rights check (once charging has started, a membership is
  * needed: src/lib/publishing-rights.ts), in this same transaction.
  */
+type PublishOptions = { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean>; isFreeCorrection?: (tx: Tx) => Promise<boolean> };
+
+export function publicationAttempt(request: Request) {
+  const value = request.headers.get("Idempotency-Key");
+  return value && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value) ? value : null;
+}
+
+export async function findPublicationAttempt(tx: Executor, kind: PostKind, userId: string, attemptId: string) {
+  const [existing] = await tx.select({ id: publicationAttempts.postId }).from(publicationAttempts).where(and(
+    eq(publicationAttempts.userId, userId), eq(publicationAttempts.kind, kind), eq(publicationAttempts.attemptId, attemptId),
+  ));
+  return existing?.id;
+}
+
+export async function publishOnce(kind: PostKind, userId: string, attemptId: string | null, write: (tx: Tx) => Promise<number>) {
+  return withPostOwnerLock(userId, async (tx) => {
+    if (attemptId) {
+      const previous = await findPublicationAttempt(tx, kind, userId, attemptId);
+      if (previous !== undefined) return { id: previous, created: false };
+    }
+    const id = await publishLocked(tx, kind, userId, {}, write);
+    if (attemptId) await tx.insert(publicationAttempts).values({ userId, kind, attemptId, postId: id });
+    return { id, created: true };
+  });
+}
+
 export async function publishWithinLimit<T>(
   kind: PostKind,
   userId: string,
-  opts: { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean>; isFreeCorrection?: (tx: Tx) => Promise<boolean> },
+  opts: PublishOptions,
   write: (tx: Tx, freeCorrection: boolean) => Promise<T>,
 ): Promise<T> {
-  return withPostOwnerLock(userId, async (tx) => {
-    const already = opts.isAlreadyActive ? await opts.isAlreadyActive(tx) : false;
-    if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
-      throw new PostLimitError(kind);
-    }
-    const now = publishingNow();
-    const table = kind === "offer" ? listings : housingRequests;
-    const [current] = opts.postId ? await tx.select({ pausedReason: table.pausedReason }).from(table)
-      .where(eq(table.id, opts.postId)) : [];
-    const correction = already && await opts.isFreeCorrection?.(tx);
-    const entitlement = correction ? null : await publicationEntitlement(tx, userId, now);
-    const result = await write(tx, Boolean(correction));
-    const id = opts.postId ?? (typeof result === "number" ? result : null);
-    if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
-    if (result !== false) {
-      await clearPause(tx, kind, id);
-      if (!already && entitlement) {
-        if (current?.pausedReason === "confirmation") {
-          await tx.update(table).set({ availabilityConfirmedAt: now }).where(eq(table.id, id));
-        } else {
-          await recordPublication(tx, { userId, kind, postId: id, publishedAt: now, ...entitlement });
-        }
+  return withPostOwnerLock(userId, (tx) => publishLocked(tx, kind, userId, opts, write));
+}
+
+async function publishLocked<T>(
+  tx: Tx, kind: PostKind, userId: string, opts: PublishOptions,
+  write: (tx: Tx, freeCorrection: boolean) => Promise<T>,
+): Promise<T> {
+  const already = opts.isAlreadyActive ? await opts.isAlreadyActive(tx) : false;
+  if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
+    throw new PostLimitError(kind);
+  }
+  const now = publishingNow();
+  const table = kind === "offer" ? listings : housingRequests;
+  const [current] = opts.postId ? await tx.select({ pausedReason: table.pausedReason }).from(table)
+    .where(eq(table.id, opts.postId)) : [];
+  const correction = already && await opts.isFreeCorrection?.(tx);
+  const entitlement = correction ? null : await publicationEntitlement(tx, userId, now);
+  const result = await write(tx, Boolean(correction));
+  const id = opts.postId ?? (typeof result === "number" ? result : null);
+  if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
+  if (result !== false) {
+    await clearPause(tx, kind, id);
+    if (!already && entitlement) {
+      if (current?.pausedReason === "confirmation") {
+        await tx.update(table).set({ availabilityConfirmedAt: now }).where(eq(table.id, id));
+      } else {
+        await recordPublication(tx, { userId, kind, postId: id, publishedAt: now, ...entitlement });
       }
     }
-    return result;
-  });
+  }
+  return result;
 }
 
 export function postLimitResponse(error: unknown): Response | null {

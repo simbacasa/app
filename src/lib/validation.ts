@@ -1,3 +1,5 @@
+import { matchNotificationModes } from "./match-notification-preference";
+import { readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
 import { propertyDetailsSchema } from "./property-details";
 /**
@@ -58,7 +60,13 @@ export const listingSchema = z
     /** Shown to everyone, members or not. */
     summary: z.string().trim().max(160, "Keep the short description under 160 characters").optional(),
     swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").nullable().optional(),
-    address: z.string().trim().min(4, "Where is it?").max(200),
+    address: z.string().trim().max(200),
+    publicLocation: z.object({
+      city: z.string().trim().min(1).max(100),
+      country: z.string().regex(/^[A-Z]{2}$/),
+      providerId: z.string().regex(/^osm:[A-Z]:[0-9]+$/i).optional(),
+      neighbourhood: z.string().trim().min(1).max(100).nullable(),
+    }).optional(),
     // Captured when the host picks a suggestion, so the pin matches the text.
     lat: z.number().min(-90).max(90).nullable(),
     lng: z.number().min(-180).max(180).nullable(),
@@ -76,6 +84,7 @@ export const listingSchema = z
     flintaOnly: z.boolean(),
     propertyDetails: propertyDetailsSchema.nullable().optional(),
     utilitiesIncluded: z.boolean().nullable().optional(),
+    utilityStatus: z.enum(utilityStatuses).nullable().optional(),
     mandatoryCosts: z.string().trim().max(500).nullable().optional(),
     depositCents: z.number().int().min(0).max(100_000_00),
     anmeldung: z.boolean().default(false),
@@ -89,13 +98,16 @@ export const listingSchema = z
     photoKeys: z.array(z.string()),
     fairRentPledge: z.literal(true, { error: "Tick the Fair Rent Pledge to post" }),
   })
-  .refine((listing) => (listing.utilitiesIncluded != null) === Boolean(listing.mandatoryCosts), {
+  .refine((listing) => listing.publicLocation || listing.address.length > 0, {
+    message: "Choose your city or confirm an existing address.",
+    path: ["address"],
+  })
+  .refine((listing) => (readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) !== null) === Boolean(listing.mandatoryCosts), {
     message: "Confirm whether utilities are included and describe any mandatory costs.",
     path: ["mandatoryCosts"],
   })
-  // A shared room needs a flatmate count; a whole flat must not have one.
-  .refine((l) => (l.roomType === "shared") === (l.flatmateCount !== null), {
-    message: "Say how many people you'd be sharing with",
+  .refine((l) => l.roomType === "shared" || l.flatmateCount === null, {
+    message: "Only rooms in shared homes can include the number of people sharing",
     path: ["flatmateCount"],
   })
   .refine((l) => l.minNights === null || l.maxNights === null || l.minNights <= l.maxNights, {
@@ -118,7 +130,7 @@ export const searchSchema = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   guests: z.coerce.number().int().min(1).max(20).default(1),
-  maxPrice: z.coerce.number().int().min(0).nullable().default(null),
+  maxPrice: z.coerce.number().min(0).nullable().default(null),
   /** What maxPrice is per. Old links without it meant per night. */
   budgetUnit: z.enum(["night", "week", "month"]).nullable().default(null),
   roomType: z.enum(["whole_flat", "shared"]).nullable().default(null),
@@ -148,7 +160,8 @@ export const requestSchema = z
     withChildren: z.boolean(),
     withPets: z.boolean(),
     maxBudgetCents: z.number().int().min(0).max(100_000_00).nullable(),
-    budgetPeriod: z.enum(["night", "week", "month"]),
+    matchNotificationMode: z.enum(matchNotificationModes).optional(),
+    budgetPeriod: z.enum(["night", "week", "month", "total"]),
     needsAnmeldung: z.boolean(),
     flintaOnly: z.boolean(),
     // LOCAL DRAFT: one of their own published places, offered as a swap.
@@ -157,6 +170,13 @@ export const requestSchema = z
   .refine((r) => toDayNumber(r.checkOut) > toDayNumber(r.checkIn), {
     message: "The move-out date must be after the move-in date",
     path: ["checkOut"],
+  })
+  .refine((r) => r.budgetPeriod !== "total" || r.maxBudgetCents === null ||
+    !r.requestedPeriods || mergeBlocks(r.requestedPeriods.map(({ start, end }) => ({
+      startDay: toDayNumber(start), endDay: toDayNumber(end),
+    }))).length === 1, {
+    message: "A total budget applies to one continuous period. Choose a recurring budget for separate periods.",
+    path: ["budgetPeriod"],
   })
   // Only the neighbourhoods we offer for that city, and none elsewhere.
   .refine((r) => r.areas.every((a) => areasFor(r.city, r.country).includes(a)), {

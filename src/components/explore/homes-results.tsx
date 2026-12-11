@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/currency";
 import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
 import { PreviewContactRow } from "@/components/member-contact-row";
 import { explorePublishingCopy } from "@/lib/explore-copy";
@@ -80,13 +81,15 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   const q = parsed.data;
   const stay = { checkIn: toDayNumber(q.checkIn), checkOut: toDayNumber(q.checkOut) };
   const budgetUnit = q.budgetUnit ?? "night";
-  const totalBudgetCents = raw.budgetUnit === "total" && q.maxPrice !== null ? q.maxPrice * 100 : undefined;
+  const budgetCents = q.maxPrice === null ? null : Math.round(q.maxPrice * 100);
+  const country = scope.country || (typeof raw.country === "string" ? raw.country : null);
+  const totalBudgetCents = raw.budgetUnit === "total" ? budgetCents ?? undefined : undefined;
   const results = await runSearch({
     checkIn: toDayNumber(q.checkIn),
     checkOut: toDayNumber(q.checkOut),
     guests: q.guests,
-    maxPricePerNightCents: totalBudgetCents !== undefined ? Math.ceil(totalBudgetCents / (stay.checkOut - stay.checkIn))
-      : q.maxPrice === null ? null : budgetPerNight(q.maxPrice * 100, budgetUnit, stay),
+    maxPricePerNightCents: totalBudgetCents !== undefined || budgetCents === null ? null : budgetPerNight(budgetCents, budgetUnit, stay),
+    budgetCurrency: budgetCents !== null && country ? currencyFor(country) : undefined,
     totalBudgetCents,
     budgetPeriod: totalBudgetCents === undefined ? budgetUnit : undefined,
     budgetPeriodNights: totalBudgetCents === undefined ? nightsPerPeriod(budgetUnit, stay) : undefined,

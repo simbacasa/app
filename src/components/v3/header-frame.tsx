@@ -8,14 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
 import { HomeBanner } from "./home-banner";
-import { LionSeal } from "@/components/v6/lion-seal";
 
-/**
- * V6 header: a light editorial masthead on every page. The circular lion and
- * the wordmark, and a menu on phones. Signed-in people get the pixel-icon
- * bar at the bottom on every screen size (bottom-nav.tsx). Signed-in
- * phones use the bottom bar for main destinations and the menu for secondary links.
- */
+/** Shared masthead with a distinct homepage layout. */
 export type HeaderViewer = {
   signedIn: boolean; isMember: boolean;
   notice: "rejected" | "application-review" | null;
@@ -59,48 +53,41 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     "action-text flex min-h-11 items-center border-l-2 border-transparent px-3 text-left " +
     "hover:bg-petrol-tint focus-visible:bg-petrol-tint aria-[current=page]:border-petrol aria-[current=page]:bg-petrol-tint";
 
+  const menuHouse = (
+    <Image src="/landing/welcome-house.png" alt="" width={24} height={24}
+           unoptimized className="shrink-0 [image-rendering:pixelated]" />
+  );
+
   return (
     <>
     {home && <HomeBanner />}
-    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : "bg-background"}`}>
-      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "h-16 max-w-6xl px-5 lg:h-[4.5rem] lg:px-6"}`}>
+    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
+      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "h-12 max-w-6xl px-4 sm:h-14 md:px-5 lg:px-6"}`}>
         {!home && (
-          <Link href="/" aria-label={viewer.signedIn ? "SimbaCasa front page" : "SimbaCasa home"}
-                onNavigate={closeMenu} className="flex min-h-11 shrink-0 items-center gap-2.5">
-            <LionSeal size={24} className="sm:hidden" />
-            <LionSeal size={30} className="max-sm:hidden" />
-            <Image src="/brand/simbacasa-wordmark.svg" alt="" width={896} height={120}
-                   unoptimized className={viewer.signedIn ? "h-6 w-auto sm:h-[30px]" :
-                     "h-auto w-[clamp(4rem,calc(100vw-16rem),11.375rem)] sm:h-[30px] sm:w-auto"} />
+          <Link href="/" aria-label="SimbaCasa"
+                onNavigate={closeMenu} className="flex min-h-11 min-w-0 items-center gap-2 sm:gap-3">
+            <Image src="/brand/simbacasa-golden-wordmark.webp" alt="" width={720} height={240}
+                   unoptimized className="h-auto w-32 min-w-0 object-contain sm:w-48" />
           </Link>
         )}
 
-        <div className={`flex items-center gap-1 ${home ? "ml-auto" : ""}`}>
+        <div className={`flex shrink-0 items-center gap-1 ${home ? "ml-auto" : ""}`}>
           {!viewer.signedIn && (
             <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
                   className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
           )}
 
           {/* Every screen size: a native <details> menu, works before JS. */}
-          <details ref={menu} className={home ? "group relative" : "group"}>
-            {home ? (
+          <details ref={menu} className="group relative">
               <summary aria-label="Open navigation menu"
                        className="btn btn-primary flex h-11 min-w-14 cursor-pointer list-none items-center justify-center gap-1 !px-2 [&::-webkit-details-marker]:hidden group-open:shadow-[inset_2px_2px_var(--color-petrol-deep)]">
-                <Image src="/landing/welcome-house.png" alt="" width={24} height={24}
-                       unoptimized className="[image-rendering:pixelated]" />
+                {menuHouse}
                 <svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true" fill="currentColor">
                   <path d="M0 0h8v1H7v1H6v1H5v2H3V3H2V2H1V1H0z" />
                 </svg>
               </summary>
-            ) : (
-              <summary aria-label="Menu"
-                       className="grid size-11 cursor-pointer list-none place-items-center text-petrol hover:bg-petrol-tint group-open:bg-petrol-tint group-open:shadow-[inset_1px_1px_var(--color-line-strong)] [&::-webkit-details-marker]:hidden">
-                <svg viewBox="0 0 24 24" className="size-6 group-open:hidden" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M4 8h16M4 16h16" /></svg>
-                <svg viewBox="0 0 24 24" className="hidden size-6 group-open:block" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </summary>
-            )}
-            <div className={`absolute top-full z-40 border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)] ${home ? "right-0 mt-1 w-[min(20rem,calc(100vw-2*var(--landing-gutter)))]" : "inset-x-5 ml-auto max-w-xs"}`}>
-              <WindowTitleBar label="Menu" />
+            <div className="absolute right-0 top-full z-40 mt-1 w-[min(20rem,calc(100vw-2*var(--landing-gutter,1.25rem)))] border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)]">
+              <WindowTitleBar label="Menu" icon={menuHouse} />
               <nav aria-label="Menu" className="grid border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong p-2 text-[0.9375rem]">
                 {viewer.signedIn && (
                   <div className="mb-1 border-b border-line pb-1">

@@ -1,9 +1,10 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
 import { requestPeriods } from "@/lib/request-periods";
 import { MemberListingRow } from "@/components/member-listing-row";
 import { todayInBerlin } from "@/lib/dates";
-import { formatFixedStayPrice, formatRate } from "@/lib/pricing";
+import { formatFixedStayPrice, formatRate, readFixedStayPrice } from "@/lib/pricing";
 import { areaOf } from "@/lib/visibility";
-import { REQUEST_ROOM_LABEL } from "@/lib/requests";
+import { requestFields } from "@/lib/requests";
 import { liveOfferFilter, liveSearchFilter } from "@/lib/post-discovery";
 import { HistoryBack } from "@/components/v6/history-back";
 import { notFound, redirect } from "next/navigation";
@@ -51,13 +52,14 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const [reviews, places, searches] = await Promise.all([
     reviewsAbout(id),
     db.select({
-      id: listings.id, title: listings.title, address: listings.address, city: listings.city,
-      currency: listings.currency, fixedStayPrice: listings.fixedStayPrice, priceNightCents: listings.priceNightCents,
+      id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
+      currency: listings.currency, fixedStayCents: listings.fixedStayCents,
+      fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, priceNightCents: listings.priceNightCents,
       priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
     }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(eq(listings.hostId, id), liveOfferFilter(today)))
       .orderBy(desc(listings.createdAt), desc(listings.id)),
-    db.select({ request: housingRequests }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+    db.select({ request: requestFields }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
       .where(and(eq(housingRequests.seekerId, id), liveSearchFilter(today)))
       .orderBy(desc(housingRequests.createdAt), desc(housingRequests.id)),
   ]);
@@ -71,9 +73,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       .orderBy(availabilityBlocks.startDay),
   ]) : [[], []];
   const localeQuery = de ? "?lang=de" : "";
-  const searchTitles = de
-    ? { either: "Zimmer oder ganze Wohnung", whole_flat: "Ganze Wohnung", shared: "Zimmer in einer WG" }
-    : REQUEST_ROOM_LABEL;
+  const searchTitles = homeTypeCopy[locale].options;
 
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-8 sm:pt-8">
@@ -127,17 +127,20 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         <section className="mt-6 border-t border-line pt-3 sm:mt-7 sm:pt-4">
           <h2 className="v6-h2">Homes on offer.</h2>
           <ul className="mt-1 divide-y divide-line">
-            {places.map((place) => (
-              <MemberListingRow key={place.id} href={`/listing/${place.id}${localeQuery}`}
-                title={place.title} location={areaOf(place.address, place.city)}
-                cover={photos.find((photo) => photo.listingId === place.id)?.key ?? null}
-                periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
-                  startDay: Math.max(period.startDay, today), endDay: period.endDay,
-                }))}
-                price={place.fixedStayPrice ? formatFixedStayPrice(place.fixedStayPrice, place.currency) : place.priceMonthCents !== null ? formatRate(place.priceMonthCents, "month", place.currency)
-                  : place.priceWeekCents !== null ? formatRate(place.priceWeekCents, "week", place.currency)
-                  : place.priceNightCents !== null ? formatRate(place.priceNightCents, "night", place.currency) : null} locale={locale} />
-            ))}
+            {places.map((place) => {
+              const fixed = readFixedStayPrice(place);
+              return (
+                <MemberListingRow key={place.id} href={`/listing/${place.id}${localeQuery}`}
+                  title={place.title} location={areaOf(place.address, place.city, place.neighbourhood)}
+                  cover={photos.find((photo) => photo.listingId === place.id)?.key ?? null}
+                  periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
+                    startDay: Math.max(period.startDay, today), endDay: period.endDay,
+                  }))}
+                  price={fixed ? formatFixedStayPrice(fixed, place.currency) : place.priceMonthCents !== null ? formatRate(place.priceMonthCents, "month", place.currency)
+                    : place.priceWeekCents !== null ? formatRate(place.priceWeekCents, "week", place.currency)
+                    : place.priceNightCents !== null ? formatRate(place.priceNightCents, "night", place.currency) : null} locale={locale} />
+              );
+            })}
           </ul>
         </section>
       )}

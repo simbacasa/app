@@ -1,3 +1,5 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
+import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import Link from "next/link";
 import type { ResultListing, ResultHost } from "@/lib/search";
 import type { NearMiss } from "@/lib/matching";
@@ -55,7 +57,7 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
           <HostFree listing={listing} locale={locale} />
           <StayPrice listing={listing} stay={{ checkIn, checkOut }} locale={locale} />
 
-          <Facts listing={listing} swap={swap} />
+          <Facts locale={locale} listing={listing} swap={swap} />
 
           {host && !footer && <HostLine host={host} />}
         </Link>
@@ -103,7 +105,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
 
           <StayPrice listing={listing} stay={matching} partial={Boolean(partial)} locale={locale} />
 
-          <Facts listing={listing} swap={swap} />
+          <Facts locale={locale} listing={listing} swap={swap} />
 
           {host && !footer && <HostLine host={host} />}
         </Link>
@@ -117,11 +119,11 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
  * How well a near miss fits: a row of pixel blocks filling up like a loading
  * bar, with the percent in VT323. Petrol on petrol tint, no box.
  */
-export function FitMeter({ percent, compact = false }: { percent: number; compact?: boolean }) {
+export function FitMeter({ percent, compact = false, unknown = false }: { percent: number; compact?: boolean; unknown?: boolean }) {
   const filled = fitSegments(percent);
+  const label = unknown ? "Worth checking" : percent === 100 ? "Fits your search" : "Almost a match";
   return (
-    <p className={compact ? "flex items-center gap-2 md:gap-2.5" : "flex items-center gap-2.5"} role="meter" aria-valuemin={0} aria-valuemax={100}
-       aria-valuenow={percent} aria-label={percent === 100 ? "Fits your search" : `Fits ${percent}%`}>
+    <p className={compact ? "flex items-center gap-2 md:gap-2.5" : "flex items-center gap-2.5"}>
       <span className="flex gap-[3px]" aria-hidden>
         {Array.from({ length: FIT_SEGMENTS }, (_, i) => (
           <span key={i}
@@ -129,7 +131,7 @@ export function FitMeter({ percent, compact = false }: { percent: number; compac
                 style={{ animationDelay: `${i * 45}ms` }} />
         ))}
       </span>
-      <span className={`retro text-[1.125rem] leading-none text-petrol ${compact ? "max-md:text-base" : ""}`} aria-hidden>{percent}% fit</span>
+      <span className={`retro text-[1.125rem] leading-none text-petrol ${compact ? "max-md:text-base" : ""}`}>{label}</span>
     </p>
   );
 }
@@ -238,13 +240,12 @@ function StayPrice({ listing, stay, partial = false, locale }:
 }
 
 /** One quiet line of the facts that decide whether a place is for you. */
-function Facts({ listing, swap = false }: { listing: ResultListing; swap?: boolean }) {
+function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap?: boolean; locale: "en" | "de" }) {
   const facts = [
-    listing.roomType === "whole_flat"
-      ? "Whole flat"
-      : listing.flatmateCount ? `Shared with ${listing.flatmateCount}` : "Shared flat",
+    homeTypeCopy[locale].options[listing.roomType],
     `sleeps ${listing.maxGuests}`,
   ];
+  if (listing.roomType === "shared" && listing.flatmateCount) facts.push(listingDetailCopy[locale].flatmates(listing.flatmateCount));
   if (listing.flintaOnly) facts.push("FLINTA only");
 
   return (

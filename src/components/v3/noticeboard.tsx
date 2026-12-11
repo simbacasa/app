@@ -1,3 +1,5 @@
+import { ListingPhotograph } from "@/components/listing-photograph";
+import { homeTypeCopy } from "@/lib/home-type-copy";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 /**
  * The community noticeboard, V3. Two sides with equal weight: homes on
@@ -98,8 +100,7 @@ function OfferCard({ home, className = "" }: { home: ShowcaseHome; className?: s
     <Link href={`/listing/${home.id}`} className={`group grid grid-cols-[38%_1fr] items-center gap-4 rounded-md p-1 hover:bg-white/60 ${className}`}>
       <span className="v3-print block p-1.5">
         <span className="relative block aspect-[4/3] overflow-hidden bg-petrol-tint">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photoUrl(home.coverPhotoKey, 800)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          <ListingPhotograph src={photoUrl(home.coverPhotoKey, 800)} className="block size-full object-cover" />
           <DateStamp date={home.createdAt} className="absolute right-1.5 bottom-1 !text-[1rem]" />
         </span>
       </span>
@@ -108,7 +109,7 @@ function OfferCard({ home, className = "" }: { home: ShowcaseHome; className?: s
         <span className="public-card-title mt-0.5 block text-ink group-hover:underline">{home.title}</span>
         <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.875rem] text-ink-muted">
           <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="size-4" />{home.area}</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="room" className="size-4" />{home.roomType === "shared" ? "Room" : "Whole flat"}</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="room" className="size-4" />{homeTypeCopy.en.options[home.roomType]}</span>
           <span className="font-medium text-ink tabular-nums">{price}</span>
         </span>
       </span>
@@ -133,7 +134,7 @@ export function EmptyOffers() {
             We&apos;ve just moved in from the Telegram group. The first homes go up here soon.
           </p>
           <p className="mt-1.5 text-[0.875rem] leading-snug text-ink-muted">
-            Have a room or a flat coming free? Be one of the first to pin it up.
+            Have a home or room coming free? Be one of the first to pin it up.
           </p>
           <Link href="/new" className="retro mt-3 inline-flex min-h-11 items-center gap-1.5 text-[1.125rem] tracking-[0.04em] text-ink hover:text-petrol">
             <Icon name="arrow" className="size-4" /> SHARE A HOME

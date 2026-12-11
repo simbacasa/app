@@ -1,6 +1,6 @@
 import { todayInBerlin } from "./dates";
 
-export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.4-draft";
+export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.6-monthly-draft";
 export type MembershipLocale = "en" | "de";
 
 export function renewalTestEnabled(env: Record<string, string | undefined> = process.env): boolean {

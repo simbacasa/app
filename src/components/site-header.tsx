@@ -22,5 +22,5 @@ export async function SiteHeader() {
 
 export async function SiteTaskbar() {
   const user = await getChromeUser();
-  return <BottomNav signedIn={Boolean(user)} />;
+  return user && !user.isBanned ? <div className="app-taskbar"><BottomNav /></div> : null;
 }

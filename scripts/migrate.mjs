@@ -41,10 +41,12 @@ try {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    for (const statement of statements) {
-      await sql.unsafe(statement);
-    }
-    await sql`INSERT INTO applied_migrations (name) VALUES (${file})`;
+    await sql.begin(async (tx) => {
+      for (const statement of statements) {
+        await tx.unsafe(statement);
+      }
+      await tx`INSERT INTO applied_migrations (name) VALUES (${file})`;
+    });
     console.log(`apply ${file} (${statements.length} statements)`);
   }
   console.log("Migrations up to date.");

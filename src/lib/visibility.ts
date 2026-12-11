@@ -29,7 +29,8 @@ export function approximatePin<T extends { lat: number; lng: number }>(listing: 
  * Barcelona". Addresses picked from suggestions are "street, district,
  * city"; older Berlin ones have no city at the end.
  */
-export function areaOf(address: string, city: string): string {
+export function areaOf(address: string, city: string, neighbourhood?: string | null): string {
+  if (neighbourhood) return `${neighbourhood}, ${city}`;
   const parts = address.split(",").map((p) => p.trim()).filter(Boolean);
   // Drop the street, and anything that's just a postcode.
   const rest = parts.slice(1).filter((p) => !/^[\d\s-]+$/.test(p));

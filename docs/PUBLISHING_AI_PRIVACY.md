@@ -8,8 +8,10 @@ extraction prompt. It has no tools for publishing or reading member records.
 The server strips common emails, international phone numbers, labelled local numbers, possible IBANs, links and handles
 before sending the text. This is pattern-based and can miss personal data,
 including names, exact addresses, and locally formatted phone numbers. The
-form asks users to leave out private data. The offer form can collect the
-address separately after extraction.
+form asks users to leave out private data. New offers use a confirmed city
+and, where available, a neighbourhood. An existing street address stays in
+the legacy member-owned record, or in the private address field if the owner
+changes the listing to coarse location.
 
 The pasted text stays in the mounted form. The AI endpoint does not store raw
 input or log the text, extracted output or credentials. The extraction cache
@@ -40,3 +42,26 @@ verified for this workspace.
 
 Extraction responses are marked private and non-cacheable so intermediary and
 browser HTTP caches do not retain a second copy of the draft.
+
+## Launch verification
+
+The public offer card uses structured facts and an existing public summary,
+where one was explicitly supplied. It does not derive a public excerpt from
+the personal description. The search note and full offer description stay
+behind the existing member visibility checks.
+
+The listing upload client re-encodes photographs to JPEG through a canvas.
+Three synthetic browser-upload outputs in the isolated local sink had no
+EXIF, XMP, IPTC or comment segments. Actual R2 upload, delivery and deletion
+still require a separate test bucket. Re-encoding is a browser step, so the
+presigned upload and listing save do not independently verify stripped
+metadata on caller-supplied JPEGs. A removed photograph can remain in
+object storage after a listing edit, and listing deletion makes a best-effort
+R2 deletion after the database commit. Account deletion has a persistent
+cleanup queue for the objects it can still identify.
+
+The retention period of a cached result in the application and Anthropic's
+workspace retention are separate. The application allows reuse for one minute.
+Physical removal after expiration depends on the next extraction by the
+member or on the scheduled daily cleanup. The code review and isolated tests
+do not establish the deployment's retention, legal or data-processing status.

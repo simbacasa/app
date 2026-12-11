@@ -1,3 +1,6 @@
+import { readUtilityStatus } from "./utilities";
+import { mergeTypedHomeFeatures } from "./property-details";
+import { readFixedStayPrice } from "./pricing";
 import { listingPhotoGroups } from "./listing-photo-groups";
 import { liveOfferFilter } from "./post-discovery";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
@@ -36,10 +39,10 @@ export async function exploreHomes(includeGallery = false): Promise<ExploreHome[
   const byListing = new Map<number, Block[]>();
   for (const b of blocks) byListing.set(b.listingId, [...(byListing.get(b.listingId) ?? []), { startDay: b.startDay, endDay: b.endDay }]);
   return rows.filter((r) => galleries.has(r.id)).map((r) => ({
-    id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city), coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id),
-    fixedStayPrice: r.fixedStayPrice, pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
+    id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id),
+    fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
     roomType: r.roomType, createdAt: Number(r.createdAt), city: r.city, country: r.country,
-    propertyDetails: r.propertyDetails, utilitiesIncluded: r.utilitiesIncluded, anmeldung: r.anmeldung,
+    propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: readUtilityStatus(r.utilityStatus, r.utilitiesIncluded) === "included", anmeldung: r.anmeldung,
     petsAllowed: r.petsAllowed, flintaOnly: r.flintaOnly,
     blocks: byListing.get(r.id) ?? [], minNights: r.minNights, maxNights: r.maxNights, maxGuests: r.maxGuests,
     priceNightCents: r.priceNightCents, priceWeekCents: r.priceWeekCents,

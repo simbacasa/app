@@ -1,3 +1,4 @@
+import { homeTypeCopy } from "@/lib/home-type-copy";
 /**
  * Housing requests: reads, writes, and turning a request into a search.
  *
@@ -5,12 +6,12 @@
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, and, desc, gt, sql } from "drizzle-orm";
+import { eq, and, desc, getTableColumns, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, users } from "@/db/schema";
+import { housingRequestPeriods, housingRequests, users } from "@/db/schema";
 import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
 import { todayInBerlin } from "./dates";
-import { budgetPerNight, nightsPerPeriod, type PricePeriod, type StaySpan } from "./pricing";
+import { budgetPerNight, nightsPerPeriod, totalBudgetForStay, type BudgetPeriod, type StaySpan } from "./pricing";
 import { mergeBlocks, removeBookedNights } from "./blocks";
 import type { Block } from "./matching";
 import { currencyFor } from "./currency";
@@ -42,9 +43,11 @@ export function requestToSearch(r: HousingRequest): SearchParams {
     checkIn: r.checkIn,
     checkOut: r.checkOut,
     guests: r.guests,
-    maxPricePerNightCents: budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, r),
-    budgetPeriod: r.budgetPeriod ?? undefined,
-    budgetPeriodNights: r.budgetPeriod ? nightsPerPeriod(r.budgetPeriod, r) : undefined,
+    maxPricePerNightCents: r.budgetPeriod === "total" ? null : budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, r),
+    budgetPeriod: r.budgetPeriod === "total" ? undefined : r.budgetPeriod ?? undefined,
+    budgetPeriodNights: r.budgetPeriod && r.budgetPeriod !== "total" ? nightsPerPeriod(r.budgetPeriod, r) : undefined,
+    totalBudgetCents: totalBudgetForStay(r, r),
+    budgetCurrency: r.maxBudgetCents !== null ? r.currency : undefined,
     roomType: r.roomType === "either" ? null : r.roomType,
     flintaOnly: r.flintaOnly,
     anmeldung: r.needsAnmeldung,
@@ -60,14 +63,29 @@ export function requestToSearch(r: HousingRequest): SearchParams {
  * does it (pricing.ts): with the request's dates a month is the calendar
  * month(s) of the stay, 28 to 31 nights; without them, 30.
  */
-export function budgetPerNightCents(cents: number | null, period: PricePeriod | null,
+export function budgetPerNightCents(cents: number | null, period: BudgetPeriod | null,
   stay?: StaySpan): number | null {
   if (cents === null || period === null) return null;
+  if (period === "total") return stay && stay.checkOut > stay.checkIn ? cents / (stay.checkOut - stay.checkIn) : null;
   return budgetPerNight(cents, period, stay);
 }
 
+function readPeriods(kind: "requested" | "covered") {
+  return sql<Block[]>`(
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'startDay', p.start_day, 'endDay', p.end_day) ORDER BY p.ordinal), '[]'::jsonb)
+    FROM ${housingRequestPeriods} p WHERE p.request_id = ${housingRequests.id} AND p.kind = ${kind}
+  )`;
+}
+
+export const requestFields = {
+  ...getTableColumns(housingRequests),
+  requestedPeriods: readPeriods("requested").as("requested_periods"),
+  coveredPeriods: readPeriods("covered").as("covered_periods"),
+};
+
 export async function getRequest(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
-  const rows = await db.select().from(housingRequests)
+  const rows = await db.select(requestFields).from(housingRequests)
     .where(eq(housingRequests.id, id)).limit(1);
   return rows[0] ?? null;
 }
@@ -94,7 +112,7 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
   const filter = location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
   const query = getDb().select({
-    request: housingRequests,
+    request: requestFields,
     member: { id: users.id, name: users.name, image: users.image,
       idChecked: sql<boolean>`(${users.idCheckStatus} = 'verified')`,
       contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
@@ -105,7 +123,7 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
 }
 
 export async function getActiveMemberSearch(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
-  const [row] = await db.select({ request: housingRequests }).from(housingRequests)
+  const [row] = await db.select({ request: requestFields }).from(housingRequests)
     .innerJoin(users, eq(users.id, housingRequests.seekerId))
     .where(and(eq(housingRequests.id, id), eq(housingRequests.status, "open"),
       gt(housingRequests.checkOut, todayInBerlin()), eq(users.memberStatus, "member"),
@@ -114,14 +132,14 @@ export async function getActiveMemberSearch(id: number, db: Executor = getDb()):
 }
 
 export const REQUEST_ROOM_LABEL = {
-  either: "Room or whole flat",
-  whole_flat: "Whole flat",
-  shared: "Room in a shared flat",
+  either: homeTypeCopy.en.options.either,
+  whole_flat: homeTypeCopy.en.options.whole_flat,
+  shared: homeTypeCopy.en.options.shared,
 } as const;
 
 /** A seeker's own requests, newest first. */
 export async function getRequestsBySeeker(seekerId: string): Promise<HousingRequest[]> {
-  return getDb().select().from(housingRequests)
+  return getDb().select(requestFields).from(housingRequests)
     .where(eq(housingRequests.seekerId, seekerId))
     .orderBy(desc(housingRequests.updatedAt));
 }
@@ -150,6 +168,8 @@ function requestValues(input: RequestInput) {
     // The period is only stored alongside an amount; the schema enforces the pair.
     maxBudgetCents: input.maxBudgetCents,
     budgetPeriod: input.maxBudgetCents === null ? null : input.budgetPeriod,
+    budgetStartDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.startDay : null,
+    budgetEndDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.endDay : null,
     needsAnmeldung: input.needsAnmeldung,
     flintaOnly: input.flintaOnly,
     swapListingId: input.swapListingId,
@@ -172,6 +192,8 @@ export async function saveRequest(
     seekerId,
     ...requestValues(input),
     status: "open",
+    matchNotificationMode: input.matchNotificationMode ?? "off",
+    matchNotificationSince: input.matchNotificationMode && input.matchNotificationMode !== "off" ? now : null,
     createdAt: now,
     updatedAt: now,
   }).returning({ id: housingRequests.id });

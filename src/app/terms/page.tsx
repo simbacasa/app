@@ -1,8 +1,9 @@
 import { membershipTaxNote } from "@/lib/membership-tax";
 import { membershipLegalSummary } from "@/lib/legal-membership-copy";
 import { contribution } from "@/lib/membership-contract";
-import { amountToCents } from "@/lib/stripe-membership";
+import { monthlyContributionCents } from "@/lib/membership-contribution";
 import { membershipTermsV04 } from "@/lib/membership-terms-v04";
+import { membershipTermsMonthly } from "@/lib/membership-terms-monthly";
 import Link from "next/link";
 import { MEMBERSHIP_TERMS_VERSION, renewalTestEnabled } from "@/lib/membership-contract";
 import { HistoryBack } from "@/components/v6/history-back";
@@ -13,7 +14,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
   const de = lang === "de";
   const taxNote = membershipTaxNote(de ? "de" : "en");
   const legal = membershipLegalSummary[de ? "de" : "en"];
-  const selected = amountToCents(amount);
+  const selected = monthlyContributionCents(amount);
   return (
     <div className="mx-auto max-w-prose px-4 pt-4 pb-12" lang={de ? "de" : "en"}>
       <div className="mb-2"><HistoryBack fallback="/" /></div>
@@ -39,9 +40,9 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
         </p>
       </Section>}
 
-      <section className="mt-8 space-y-3" id="annual-membership">
-        <h2 className="v6-h2">{de ? "Jahresmitgliedschaft" : "Annual membership"}</h2>
-        <p className="text-sm text-ink-muted">{de ? "Version 0.4 · Entwurf zur rechtlichen Prüfung" : "Version 0.4 · Draft pending legal review"} · {MEMBERSHIP_TERMS_VERSION}</p>
+      <section className="mt-8 space-y-3" id="monthly-membership">
+        <h2 className="v6-h2">{de ? "Monatsmitgliedschaft" : "Monthly membership"}</h2>
+        <p className="text-sm text-ink-muted">{de ? "Entwurf zur rechtlichen Prüfung" : "Draft pending legal review"} · {MEMBERSHIP_TERMS_VERSION}</p>
         <section>
           <h3 className="font-medium">{legal.pricing}</h3>
           <p className="mt-1 text-ink-soft">{legal.payment}</p>
@@ -53,7 +54,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
           </p>}
         </section>
         <div className="space-y-4">
-          {membershipTermsV04[de ? "de" : "en"].map(([heading, paragraph]) => (
+          {membershipTermsMonthly[de ? "de" : "en"].map(([heading, paragraph]) => (
             <section key={heading}>
               <h3 className="font-medium">{heading}</h3>
               <p className="mt-1 text-ink-soft">{paragraph}</p>
@@ -70,6 +71,14 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
           <Link className="v6-link" href={`/membership/withdraw?lang=${de ? "de" : "en"}`}>{de ? "Vertrag widerrufen" : "Withdraw from your contract"}</Link>
         </p>}
       </section>
+
+      <details className="mt-5" id="annual-membership">
+        <summary className="v6-link">{de ? "Bisherige Bedingungen für Jahresmitgliedschaften" : "Previous terms for annual memberships"}</summary>
+        <div className="mt-3 space-y-4">
+          {membershipTermsV04[de ? "de" : "en"].map(([heading, paragraph]) =>
+            <section key={heading}><h3 className="font-medium">{heading}</h3><p className="mt-1 text-ink-soft">{paragraph}</p></section>)}
+        </div>
+      </details>
 
       {de ? <>
         <Section title="Was wir von dir erwarten"><p>Stelle nur echte Unterkünfte ein, über die du tatsächlich verfügen kannst, und gib die verfügbaren Zeiträume korrekt an. Nimm deinen Beitrag herunter, sobald das Angebot erledigt ist. Gehe respektvoll mit anderen Mitgliedern um.</p><p>Nutze Kontaktdaten nur, um wegen des jeweiligen Beitrags nachzufragen. Veröffentliche ein Angebot nicht mehrfach und sammle keine Daten automatisiert.</p></Section>
