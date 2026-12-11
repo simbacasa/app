@@ -14,8 +14,12 @@ export function savePublishingDraft(values: object, path = location.pathname + l
 export function readPublishingDraft(): { path: string; values: Record<string, unknown> } | null {
   try {
     const draft = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+    if (typeof draft?.savedAt === "number" && Date.now() - draft.savedAt > DAY) {
+      clearPublishingDraft();
+      return null;
+    }
     if (!draft || typeof draft.path !== "string" || typeof draft.savedAt !== "number"
-      || Date.now() - draft.savedAt > DAY || !draft.values || typeof draft.values !== "object") return null;
+      || !draft.values || typeof draft.values !== "object") return null;
     const url = new URL(draft.path, location.origin);
     if (url.origin !== location.origin || !/^\/(?:post|new|requests\/new|(?:listing|requests)\/\d+\/edit)$/.test(url.pathname)) return null;
     return { path: url.pathname + url.search, values: draft.values };

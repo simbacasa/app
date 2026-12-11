@@ -160,7 +160,8 @@ export async function suggestPlaces(query: string, limit = 6): Promise<PlaceSugg
     const bbox = e ? { west: e[0], north: e[1], east: e[2], south: e[3] } : boxAround(lat, lng);
     out.push({ name, label, country, lat, lng, bbox });
   }
-  return out;
+  const exact = query.trim().toLocaleLowerCase("en");
+  return out.sort((a, b) => Number(b.name.toLocaleLowerCase("en") === exact) - Number(a.name.toLocaleLowerCase("en") === exact));
 }
 
 export type GeocodeOutcome =

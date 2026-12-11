@@ -1,3 +1,4 @@
+import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 import { liveOfferFilter } from "./post-discovery";
 import { hasActiveMembership } from "./publishing-rights";
 /**
@@ -331,7 +332,7 @@ export async function syncSearchPost(id: number) {
   await quietly(`update the group post for home search ${id}`, async () => {
     const found = await getActiveMemberSearch(id);
     const place = found && { country: found.country, city: found.city, lat: found.cityLat, lng: found.cityLng };
-    const target = searchTarget() && placeTarget(place, found ? found.checkOut - found.checkIn : 0);
+    const target = searchTarget() && placeTarget(place, found ? longestStay(requestPeriods(found).filter(period => period.endDay > todayInBerlin())) : 0);
     const text = async (tx: Executor) => {
       const search = await getActiveMemberSearch(id, tx);
       if (!search || !target) return null;
@@ -343,7 +344,7 @@ export async function syncSearchPost(id: number) {
       return [
         `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
         `${REQUEST_ROOM_LABEL[search.roomType]} · ${people}`,
-        `${formatRange(search.checkIn, search.checkOut)}${search.datesFlexible ? " · flexible dates" : ""}`,
+        `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
         ...(budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
         ...(swap ? ["Swap possible"] : []),
         "",

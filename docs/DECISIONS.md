@@ -28,6 +28,22 @@ otherwise. Preserve existing localisation infrastructure and bilingual legal
 content. Do not add partial German UI translations or build a localisation
 system as part of unrelated work.
 
+## Claude-assisted publishing
+
+Claude has one job: prefill the existing home offer or home search form when
+a member chooses to paste a post. The member reviews and completes the form,
+adds photographs where required, and publishes explicitly. Manual and assisted
+posts share the same data structure, validation and publication endpoints.
+
+Preserve the original language of the post. Keep relevant details that cannot
+be represented in structured fields in the description and flag them for
+review. Leave ambiguous structured fields unfilled. Apply the existing privacy
+redaction and description limits.
+
+Claude calls belong only to the initial text extraction. Matching,
+recommendations, price evaluation, browsing, searching, editing and all
+post-publication activity use the existing application logic.
+
 ## Fewer rules (Ezequiel, 8 Dec 2026)
 
 **We are not maximising security. We want the fewest rules that let us

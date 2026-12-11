@@ -29,13 +29,14 @@ type GalleryProps = {
   listingTitle?: string;
   locale?: keyof typeof galleryCopy;
   sharedAt?: number;
+  alignGridToolbar?: boolean;
   startIndex?: number;
   onPhotoChange?: (index: number) => void;
 };
 
 export function PhotoCarousel({
   urls, fullUrls, variant = "detail", aspectClass, className = "", href, listingTitle,
-  locale = "en", sharedAt, startIndex = 0, onPhotoChange,
+  locale = "en", sharedAt, alignGridToolbar = false, startIndex = 0, onPhotoChange,
 }: GalleryProps) {
   const count = urls.length;
   const [index, setIndex] = useState(startIndex);
@@ -46,6 +47,8 @@ export function PhotoCarousel({
   const pointer = useRef<{ x: number; y: number; scrollLeft: number; moved: boolean } | null>(null);
   const copy = galleryCopy[locale];
   const compact = variant === "card";
+  const longStrip = count > 8;
+  const twoRowToolbar = longStrip && !alignGridToolbar;
   const expanded = variant === "fullscreen";
   const formatIndex = (number: number) => String(number).padStart(2, "0");
   const counter = `${formatIndex(index + 1)} / ${formatIndex(count)}`;
@@ -88,16 +91,14 @@ export function PhotoCarousel({
 
   if (!count) return null;
   return (
-    <section aria-label={copy.title} className={`min-w-0 ${className}`} onKeyDown={handleKeys}>
+    <section data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} className={`min-w-0 ${compact ? "border border-line bg-paper p-1 sm:p-[7px] shadow-sm" : ""} ${className}`} onKeyDown={handleKeys}>
       {!compact && !expanded && (
         <WindowTitleBar
-          label={<span className="flex items-center gap-1.5 text-lg">
-            <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5 shrink-0" fill="none" stroke="currentColor">
+          label={<span className="text-lg">{copy.title}</span>}
+          icon={<svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5 shrink-0" fill="none" stroke="currentColor">
               <path d="M1.5 2.5h13v11h-13zM2 11l4-4 3 3 2-2 3 3" />
               <path d="M10 5h2v2h-2z" fill="currentColor" stroke="none" />
-            </svg>
-            {copy.title}
-          </span>}
+            </svg>}
           action={count > 1 ? <span aria-live="polite" className="retro shrink-0 text-lg leading-none">{counter}</span> : undefined}
         />
       )}
@@ -166,23 +167,30 @@ export function PhotoCarousel({
       </div>
 
       {count > 1 && (
-        <div className={`flex min-w-0 items-center gap-1 border-t border-line bg-paper ${compact ? "pl-1 pr-2" : "px-1"}`}>
+        <div className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 border-t border-line bg-paper px-1 ${twoRowToolbar ? "grid-rows-[auto_auto]" : ""}`}>
           <Arrow compact={compact} label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
-          <div className="min-w-0 flex-1">
-            <div ref={strip} className="no-scrollbar mx-auto flex w-fit max-w-full overflow-x-auto overflow-y-hidden overscroll-y-auto">
+          <div className={`flex min-w-0 items-center justify-center gap-1 ${twoRowToolbar ? "col-span-3 col-start-1 row-start-2" : ""}`}>
+            <div ref={strip} className={`no-scrollbar flex min-w-0 max-w-full overflow-x-auto overflow-y-hidden overscroll-y-auto ${twoRowToolbar ? "w-full justify-center" : "w-fit"}`}>
               {urls.map((url, i) => (
                 <button key={`${i}-${url}`} type="button" aria-label={copy.view(i + 1)}
                   aria-current={i === index ? "true" : undefined} onClick={() => show(i)}
-                  className={`grid h-11 shrink-0 place-items-center focus-visible:outline focus-visible:outline-offset-[-3px] ${compact ? "min-w-8" : "min-w-11"}`}>
-                  <span aria-hidden="true" className={`h-1.5 w-3 ${i === index ? "bg-petrol" : "bg-line-strong"}`} />
+                  className={`grid h-11 min-w-0 place-items-center focus-visible:outline focus-visible:outline-offset-[-3px] ${twoRowToolbar ? "w-8 shrink" : "min-w-8 shrink-0"}`}>
+                  <span aria-hidden="true" className={`h-1.5 w-3 max-w-[65%] ${i === index ? "bg-petrol" : "bg-line-strong"}`} />
                 </button>
               ))}
             </div>
+            {!twoRowToolbar && (compact || expanded) && <span aria-live="polite" className="retro action-meta shrink-0 whitespace-nowrap text-ink-muted">{counter}</span>}
           </div>
-          {compact || expanded ? <span aria-live="polite" className="retro shrink-0 whitespace-nowrap text-sm text-ink-muted">{counter}</span> : null}
-          <Arrow compact={compact} label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
+          {twoRowToolbar && (compact || expanded) && (
+            <span aria-live="polite" className="retro action-meta col-start-2 row-start-1 justify-self-center text-ink-muted">{counter}</span>
+          )}
+          <div className="col-start-3 row-start-1">
+            <Arrow compact={compact} label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
+          </div>
         </div>
       )}
+
+      {alignGridToolbar && count === 1 && <div aria-hidden="true" className="h-[calc(2.75rem+1px)] border-t border-transparent" />}
 
       {fullscreen && (
         <RetroDialog title={copy.title} closeLabel={copy.close} fullscreen lockScroll bodyClassName="p-0"

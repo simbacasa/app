@@ -66,6 +66,7 @@ export interface MapPin {
   title: string;
   /** Cheapest rate per night — comparable between listings priced differently. */
   pricePerNightCents: number;
+  fixedStayPrice?: { cents: number } | null;
   currency: string;
   isNearMiss?: boolean;
 }
@@ -75,10 +76,12 @@ export function ListingsMap({
   onSearchArea,
   onPinClick,
   selectedId = null,
+  neutralMarker = false,
   area = null,
   className = "",
 }: {
   pins: MapPin[];
+  neutralMarker?: boolean;
   /** The area searched, e.g. a city: shown when there are no pins to frame. */
   area?: Bbox | null;
   onSearchArea?: (bbox: { south: number; west: number; north: number; east: number }) => void;
@@ -192,6 +195,13 @@ export function ListingsMap({
       if (cancelled) return;
 
     for (const pin of pins) {
+      if (neutralMarker) {
+        const marker = new maplibre.Marker({ color: "#005052" })
+          .setLngLat([pin.lng, pin.lat])
+          .addTo(m);
+        markers.current.push(marker);
+        continue;
+      }
       const el = document.createElement("button");
       el.type = "button";
       el.className = "simbacasa-pin";
@@ -199,7 +209,8 @@ export function ListingsMap({
       el.dataset.nearMiss = pin.isNearMiss ? "1" : "";
       paintMarker(el, pin.isNearMiss ? "nearMiss" : "exact");
 
-      el.textContent = formatMoney(pin.pricePerNightCents, pin.currency);
+      el.textContent = pin.fixedStayPrice ? `${formatMoney(pin.fixedStayPrice.cents, pin.currency)} total`
+        : formatMoney(pin.pricePerNightCents, pin.currency);
       el.setAttribute("aria-label", `View listing: ${pin.title}`);
       el.onclick = () => {
         if (onPinClickRef.current) onPinClickRef.current(pin.id);
@@ -238,7 +249,7 @@ export function ListingsMap({
     })();
 
     return () => { cancelled = true; };
-  }, [pins, ready]);
+  }, [pins, ready, neutralMarker]);
 
   /**
    * Apply the selected style in place.

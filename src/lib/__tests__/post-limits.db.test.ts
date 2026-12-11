@@ -18,7 +18,7 @@ vi.mock("@/lib/session", async (orig) => {
     const [u] = await getDb().select().from(users).where(eq(users.id, currentUserId));
     return u;
   };
-  return { ...real, requireUser: user, requireContactableUser: user, requirePublisher: user };
+  return { ...real, requireUser: user, requireContactableUser: user, requirePublisher: user, requireAdmin: user };
 });
 
 const d = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -62,7 +62,29 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     expect(await activeSearches()).toBe(2);
     expect(results.filter((r) => r.status === 409)).toHaveLength(8);
     const body = await results.find((r) => r.status === 409)!.json();
-    expect(body.error).toMatch(/2 searches/);
+    expect(body.error).toMatch(/edit or close an existing search/);
+  });
+
+  it("keeps the offer and search limits independent under mixed concurrent writes", async () => {
+    const { PATCH } = await import("@/app/api/listings/[id]/route");
+    const { POST } = await import("@/app/api/requests/route");
+    const ids = await Promise.all([1, 2, 3].map(() => createListing(sql, currentUserId)));
+    const replies = await Promise.all([
+      ...ids.map((id) => PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })),
+      ...[1, 2, 3].map(() => POST(jsonReq("POST", searchBody()))),
+    ]);
+    expect(replies.filter((response) => response.status === 200)).toHaveLength(4);
+    expect(await activeOffers()).toBe(2);
+    expect(await activeSearches()).toBe(2);
+  });
+
+  it("does not let moderation restore an offer above the limit", async () => {
+    await createListing(sql, currentUserId, "published");
+    await createListing(sql, currentUserId, "published");
+    const hidden = await createListing(sql, currentUserId, "hidden");
+    const { POST } = await import("@/app/api/admin/route");
+    expect((await POST(jsonReq("POST", { action: "unhide", listingId: hidden }))).status).toBe(409);
+    expect((await sql`SELECT status FROM listings WHERE id = ${hidden}`)[0].status).toBe("hidden");
   });
 
   it("concurrent reopening of closed searches is also capped", async () => {

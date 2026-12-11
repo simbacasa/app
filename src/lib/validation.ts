@@ -1,9 +1,10 @@
+import { mergeBlocks } from "./blocks";
+import { propertyDetailsSchema } from "./property-details";
 /**
  * Input validation. Every write path parses through these — never trust a form.
  */
 import { z } from "zod";
 import { toDayNumber } from "./dates";
-import { MAX_PHOTOS_PER_LISTING } from "./photos";
 import { areasFor } from "./areas";
 import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
@@ -63,6 +64,7 @@ export const listingSchema = z
     lng: z.number().min(-180).max(180).nullable(),
 
     // Any combination; at least one is required (checked below).
+    fixedStayCents: z.number().int().min(0).max(100_000_00).nullable().optional(),
     priceNightCents: z.number().int().min(0).max(100_000_00).nullable(),
     priceWeekCents: z.number().int().min(0).max(100_000_00).nullable(),
     priceMonthCents: z.number().int().min(0).max(100_000_00).nullable(),
@@ -72,6 +74,9 @@ export const listingSchema = z
     maxGuests: z.number().int().min(1, "At least one").max(20),
 
     flintaOnly: z.boolean(),
+    propertyDetails: propertyDetailsSchema.nullable().optional(),
+    utilitiesIncluded: z.boolean().nullable().optional(),
+    mandatoryCosts: z.string().trim().max(500).nullable().optional(),
     depositCents: z.number().int().min(0).max(100_000_00),
     anmeldung: z.boolean().default(false),
     petsAllowed: z.boolean().default(false),
@@ -81,9 +86,12 @@ export const listingSchema = z
 
     blocks: z.array(availabilityBlockSchema).min(1, "Add at least one period of availability"),
     flexibleDays: z.array(isoDate).max(366),
-    photoKeys: z.array(z.string()).max(MAX_PHOTOS_PER_LISTING,
-      `At most ${MAX_PHOTOS_PER_LISTING} photos`),
+    photoKeys: z.array(z.string()),
     fairRentPledge: z.literal(true, { error: "Tick the Fair Rent Pledge to post" }),
+  })
+  .refine((listing) => (listing.utilitiesIncluded != null) === Boolean(listing.mandatoryCosts), {
+    message: "Confirm whether utilities are included and describe any mandatory costs.",
+    path: ["mandatoryCosts"],
   })
   // A shared room needs a flatmate count; a whole flat must not have one.
   .refine((l) => (l.roomType === "shared") === (l.flatmateCount !== null), {
@@ -95,8 +103,13 @@ export const listingSchema = z
     path: ["maxNights"],
   })
   .refine(
-    (l) => l.priceNightCents !== null || l.priceWeekCents !== null || l.priceMonthCents !== null,
+    (l) => l.fixedStayCents != null || l.priceNightCents !== null || l.priceWeekCents !== null || l.priceMonthCents !== null,
     { message: "Give a price for at least one period", path: ["priceNightCents"] },
+  )
+  .refine((listing) => listing.fixedStayCents == null || (
+    listing.priceNightCents === null && listing.priceWeekCents === null && listing.priceMonthCents === null &&
+    mergeBlocks(listing.blocks.map(({ start, end }) => ({ startDay: toDayNumber(start), endDay: toDayNumber(end) }))).length === 1
+  ), { message: "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.", path: ["fixedStayCents"] }
   );
 
 export type ListingInput = z.infer<typeof listingSchema>;
@@ -122,6 +135,7 @@ export const requestSchema = z
   .object({
     checkIn: isoDate,
     checkOut: isoDate,
+    requestedPeriods: z.array(availabilityBlockSchema).min(1).max(24).optional(),
     datesFlexible: z.boolean(),
     city: z.string().trim().min(1, "Which city?").max(100),
     country: z.string().regex(/^[A-Z]{2}$/, "Pick the city from the suggestions"),

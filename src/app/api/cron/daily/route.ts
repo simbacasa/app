@@ -1,3 +1,4 @@
+import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
 import { pauseUnconfirmedPosts } from "@/lib/listing-reconfirmation";
 import { closeUnpaidRenewals } from "@/lib/membership-renewal";
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
+  await prunePublishingExtractions();
   const expired = await expireStaleListings();
   for (const id of expired) await syncListingPost(id);
   const telegram = await retryTelegramPosts();

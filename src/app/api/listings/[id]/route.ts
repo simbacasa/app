@@ -16,7 +16,7 @@ import {
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
 } from "@/lib/listings";
 import { geocodeAddress } from "@/lib/geo";
-import { deletePhoto } from "@/lib/photos";
+import { deletePhoto, listingPhotoError } from "@/lib/photos";
 import { requireContactableUser, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
@@ -69,6 +69,9 @@ export async function PUT(
       );
     }
 
+    const photoError = listingPhotoError(parsed.data.photoKeys, user.id, existing.photoKeys);
+    if (photoError) return Response.json({ error: photoError }, { status: 400 });
+
     if (parsed.data.blocks.some((block) => block.end > listingDateLimit(new Date(existing.createdAt)))) {
       return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
     }
@@ -99,6 +102,7 @@ export async function PUT(
         return Boolean(current && offerCorrection(current, parsed.data));
       },
     }, async (tx, freeCorrection) => {
+      await tx.select({ id: listings.id }).from(listings).where(eq(listings.id, id)).for("update");
       const current = await getListing(id, tx);
       if (!current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
       const baseline = freeCorrection ? current.correctionBaseline ?? {
@@ -183,6 +187,9 @@ export async function PATCH(
       requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
         async (tx) => {
+          const [current] = await tx.select({ status: listings.status, fixedStayPrice: listings.fixedStayPrice, pausedReason: listings.pausedReason }).from(listings)
+            .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update");
+          if (!current || current.status === "hidden" || current.pausedReason === "pricing_review") return false;
           const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
             .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, todayInBerlin()))).limit(1);
           if (!futureBlock) return false;
@@ -192,7 +199,7 @@ export async function PATCH(
       if (!republished) return Response.json({ error: "No available dates are left. Create a new post for other dates." }, { status: 409 });
     } else {
       const result = await withPostOwnerLock(user.id, async (tx) => {
-        const [current] = await tx.select({ status: listings.status }).from(listings)
+        const [current] = await tx.select({ status: listings.status, fixedStayPrice: listings.fixedStayPrice, pausedReason: listings.pausedReason }).from(listings)
           .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update").limit(1);
         if (!current || current.status === "hidden") return false;
         if (status === "archived") {
@@ -227,7 +234,9 @@ export async function PATCH(
             const bookedOpenDates = previous.some((block) => periods.some((period) =>
               period.startDay < block.endDay && block.startDay < period.endDay));
             await tx.update(listings).set({
-              updatedAt: Date.now(), ...(bookedOpenDates ? { availabilityConfirmedAt: new Date() } : {}),
+              updatedAt: Date.now(),
+              ...(current.fixedStayPrice ? { status: "paused" as const, pausedReason: "pricing_review" as const } : {}),
+              ...(bookedOpenDates ? { availabilityConfirmedAt: new Date() } : {}),
             }).where(eq(listings.id, id));
           } else {
             await setListingStatus(id, user.id, "taken", tx);

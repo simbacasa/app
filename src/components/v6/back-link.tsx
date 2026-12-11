@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const backLinkClass = "inline-flex min-h-11 items-center gap-1.5 font-medium text-petrol";
+export const backLinkClass = "action-text inline-flex min-h-11 items-center gap-1.5 text-petrol";
 
 export function BackLink({ href, children = "Back" }: { href: string; children?: string }) {
   return <Link href={href} className={backLinkClass}><BackChevron />{children}</Link>;

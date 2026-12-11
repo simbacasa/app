@@ -83,7 +83,7 @@ export function FormValidationFeedback() {
   const alert = (
     <RetroError
       title="Before you continue"
-      className={dialog ? "absolute inset-x-2 bottom-2 z-10" : "fixed inset-x-4 bottom-[calc(var(--v6-nav-h)+1rem)] z-[100] mx-auto max-w-md"}
+      className={dialog ? "absolute inset-x-2 bottom-2 z-10" : "fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-md"}
       action={
         <button type="button" className="grid size-7 place-items-center border border-current text-xl leading-none"
           aria-label="Dismiss validation message" onClick={() => dismiss.current()}>

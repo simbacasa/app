@@ -8,62 +8,80 @@ import type { ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { contactCopy } from "@/lib/contact-copy";
 
-export function MemberContactRow({ kind, member, locale, extra, children, overview = false }: {
+export function MemberContactRow({ kind, member, locale, extra, children, overview = false, sidebar = false }: {
   kind: "offer" | "search";
   member?: { id: string; name: string | null; image: string | null } | null;
   locale: keyof typeof contactCopy;
   overview?: boolean;
+  sidebar?: boolean;
   extra?: ReactNode;
   children?: ReactNode;
 }) {
   const copy = contactCopy[locale];
   const label = kind === "offer" ? copy.sharedBy : copy.postedBy;
+  const displayName = (overview || sidebar ? member?.name?.trim().split(/\s+/)[0] : member?.name?.trim()) || copy.anonymous;
+  const identity = (
+    <>
+      <Avatar name={member?.name ?? null} image={member?.image ?? null} size={overview ? 44 : 52} />
+      <span className="preview-member-identity min-w-0 text-left [overflow-wrap:anywhere]">
+        <span className="block text-xs leading-tight text-ink-muted">{label}</span>
+        <span className="display block text-xl font-medium leading-tight text-ink underline-offset-2 group-hover/profile-link:underline group-focus-visible/profile-link:underline">
+          {displayName}
+        </span>
+      </span>
+    </>
+  );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-y border-line py-1.5">
+    <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 ${sidebar ? "" : "border-y border-line py-1.5"} ${overview ? "preview-member-row" : ""}`}>
       <div className="flex min-w-0 flex-[1_1_7rem] items-center gap-2">
         {member ? (
-          <Link href={`/members/${member.id}`} className="group inline-flex min-h-11 min-w-0 items-center gap-1.5">
-            <Avatar name={member.name} image={member.image} size={52} />
-            <span className="min-w-0 text-left [overflow-wrap:anywhere]">
-              <span className="block text-xs leading-tight text-ink-muted">{label}</span>
-              <span className="display block text-xl font-medium leading-tight text-ink underline-offset-2 group-hover:underline">
-                {(overview ? member.name?.trim().split(/\s+/)[0] : member.name?.trim()) || copy.anonymous}
-              </span>
-            </span>
+          <Link href={`/members/${member.id}`} className="group/profile-link inline-flex min-h-11 min-w-0 items-center gap-1.5">
+            {identity}
           </Link>
+        ) : overview ? (
+          <span className="inline-flex min-h-11 min-w-0 items-center gap-1.5">{identity}</span>
         ) : (
           <p className="min-w-0 text-sm text-ink-muted">{label} {copy.anonymous}</p>
         )}
         {extra}
       </div>
-      {children && <div className={`ml-auto min-w-0 max-w-full ${overview ? "" : "max-w-[55%] lg:hidden"}`}>{children}</div>}
+      {children && <div className={`ml-auto min-w-0 max-w-full ${overview ? "preview-member-action flex min-h-11 items-center" : "max-w-[55%] lg:hidden"}`}>{children}</div>}
     </div>
   );
 }
 
-export function PreviewContactRow({ kind, listingId, member, viewer, locale = "en" }: {
+export function PreviewContactRow({ kind, listingId, member, viewer, locale = "en", complete = false, actionsOnly = false }: {
   kind: "offer" | "search";
   listingId: number;
   member?: { id: string; name: string | null; image: string | null; contactable: boolean } | null;
   viewer: User | null;
+  complete?: boolean;
+  actionsOnly?: boolean;
   locale?: keyof typeof contactCopy;
 }) {
-  if (!member) return null;
+  if (!member && !complete) return null;
   const visible = canSeeNames(viewer) ? member : null;
-  const canContactOtherMember = !viewer?.isBanned && viewer?.id !== member.id;
-  const showContact = canContactOtherMember && member.contactable;
-  const showUnavailable = canContactOtherMember && !member.contactable && Boolean(visible);
-  if (!visible && !showContact) return null;
+  const ownPost = Boolean(member && viewer?.id === member.id);
+  const canContactOtherMember = !viewer?.isBanned && !ownPost;
+  const showContact = canContactOtherMember && member?.contactable;
+  const showUnavailable = canContactOtherMember && !member?.contactable && Boolean(visible);
+  if (!complete && !visible && !showContact) return null;
 
-  return (
-    <MemberContactRow kind={kind} locale={locale} member={visible} overview>
+  const action = (
+    <>
       {showContact && (
         <ContactReveal listingId={listingId} kind={kind} contactName={visible?.name}
           locale={locale} overview signedIn={Boolean(viewer)} member={viewer ? isMember(viewer) : false}
           onboardingAccepted={viewer ? hasAcceptedOnboarding(viewer) : false}
           idCheckStatus={viewer?.idCheckStatus ?? "none"} />
       )}
-      {showUnavailable && <span className="text-sm text-ink-muted">{contactCopy[locale].unavailable}</span>}
-    </MemberContactRow>
+      {(showUnavailable || (complete && !showContact)) && (
+        <span className="text-sm text-ink-muted">{ownPost ? (locale === "de" ? "Dein Beitrag" : "Your post") : contactCopy[locale].unavailable}</span>
+      )}
+    </>
+  );
+
+  return actionsOnly ? action : (
+    <MemberContactRow kind={kind} locale={locale} member={visible} overview>{action}</MemberContactRow>
   );
 }

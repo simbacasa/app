@@ -117,3 +117,9 @@ export function compactDateRange(start: number, end: number, locale: "en" | "de"
   });
   return `${sameYear ? short.format(first) : formatDay(start, locale)} – ${formatDay(end, locale)}`;
 }
+
+/** Order two completed date fields while leaving an unfinished pair in place. */
+export function orderDateInputs(start: string, end: string): [string, string] {
+  const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+  return isoDay.test(start) && isoDay.test(end) && end < start ? [end, start] : [start, end];
+}

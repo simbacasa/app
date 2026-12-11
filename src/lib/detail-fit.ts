@@ -1,6 +1,7 @@
+import { requestPeriods } from "./request-periods";
 import { explainShortfall, isExactMatch, scoreNearMiss, type Block } from "./matching";
 import { fitPercent } from "./fit-meter";
-import { budgetPerNight, isPricePeriod, nightsPerPeriod, stayPricePerNight, type Prices, type PricePeriod } from "./pricing";
+import { acceptsFixedStay, budgetPerNight, isPricePeriod, nightsPerPeriod, stayPricePerNight, type Prices, type PricePeriod } from "./pricing";
 import { matchPeople, type PeopleCriteria } from "./people-search";
 import { formatRange, toDayNumber } from "./dates";
 
@@ -44,6 +45,7 @@ export function homeFit(home: Prices & {
   blocks: Block[]; minNights: number | null; maxNights: number | null; maxGuests: number; currency: string;
 }, w: SeekerWants): DetailFit | null {
   const stay = { checkIn: w.checkIn, checkOut: w.checkOut };
+  if (!acceptsFixedStay(home.fixedStayPrice, stay)) return null;
   const host = {
     blocks: home.blocks, minNights: home.minNights, maxNights: home.maxNights, maxGuests: home.maxGuests,
     pricePerNightCents: stayPricePerNight(home, stay),
@@ -71,6 +73,7 @@ export function personDetailFit<R extends Parameters<typeof matchPeople>[0][numb
 /** A seeker's own search post as what they want, if it's for this city. */
 export function wantsFromRequest(r: {
   city: string; checkIn: number; checkOut: number; guests: number;
+  requestedPeriods?: { startDay: number; endDay: number }[] | null;
   maxBudgetCents: number | null; budgetPeriod: PricePeriod | null; currency: string;
 }, home: { city: string; currency: string }): SeekerWants | null {
   if (r.city.trim().toLowerCase() !== home.city.trim().toLowerCase()) return null;
@@ -95,9 +98,12 @@ export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
 ): { fit: DetailFit; label: string } | null {
   let best: { fit: DetailFit; label: string } | null = null;
   for (const r of own) {
-    const w = wantsFromRequest(r, home);
-    const f = w ? homeFit(home, w) : null;
-    if (f && (!best || f.percent > best.fit.percent)) best = { fit: f, label: searchLabel(r) };
+    for (const { startDay, endDay } of requestPeriods(r)) {
+      const period = { ...r, checkIn: startDay, checkOut: endDay };
+      const w = wantsFromRequest(period, home);
+      const f = w ? homeFit(home, w) : null;
+      if (f && (!best || f.percent > best.fit.percent)) best = { fit: f, label: searchLabel(period) };
+    }
   }
   return best;
 }

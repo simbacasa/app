@@ -9,7 +9,7 @@ const arrowOffsets: Partial<Record<string, number>> = {
 };
 
 export function DateRangeCalendar({
-  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods,
+  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods, inline = false,
 }: {
   firstDay: number;
   lastDay: number;
@@ -17,6 +17,7 @@ export function DateRangeCalendar({
   endDay: number | null;
   locale?: "en" | "de";
   openPeriods?: readonly Block[];
+  inline?: boolean;
   onSelect: (start: number, end: number) => void;
 }) {
   // The first day of a range in progress (from a click, or a drag's start).
@@ -111,9 +112,8 @@ export function DateRangeCalendar({
     ? [Math.min(anchor, hover), Math.max(anchor, hover)] as const
     : null;
 
-  return (
-    <details className="mt-3">
-      <summary className="v6-link cursor-pointer py-2 text-sm">{de ? "Termine im Kalender auswählen" : "Choose dates on the calendar"}</summary>
+  const calendar = (
+    <>
       <p className="mb-3 text-xs text-ink-faint" aria-live="polite">
         {anchor === null
           ? de ? "Wähle zwei Tage oder ziehe über den Zeitraum." : "Select two dates or drag across the dates."
@@ -181,13 +181,20 @@ export function DateRangeCalendar({
             </button>
         );
       })}
-    </div>
+      </div>
+    </>
+  );
 
-  </details>
+  return inline ? calendar : (
+    <details className="mt-3">
+      <summary className="v6-link cursor-pointer py-2 text-sm">{de ? "Termine im Kalender auswählen" : "Choose dates on the calendar"}</summary>
+      {calendar}
+    </details>
   );
 }
 
-export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale }: {
+export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale, inline }: {
+  inline?: boolean;
   today: string;
   checkIn: string;
   checkOut: string;
@@ -200,7 +207,7 @@ export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale }:
 
   return (
     <DateRangeCalendar firstDay={toDayNumber(today)} lastDay={toDayNumber("9999-12-31")}
-                       startDay={dayOrNull(checkIn)} endDay={dayOrNull(checkOut)} locale={locale}
+                       startDay={dayOrNull(checkIn)} endDay={dayOrNull(checkOut)} locale={locale} inline={inline}
                        onSelect={(start, end) => onSelect(fromDayNumber(start), fromDayNumber(end))} />
   );
 }

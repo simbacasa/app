@@ -1,5 +1,6 @@
 "use client";
 
+import { pageScrollRegion } from "@/lib/app-scroll";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -47,9 +48,10 @@ export function MobileMapToggle({
   // Stop the page behind the map from scrolling while it's open.
   useEffect(() => {
     if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
+    const region = pageScrollRegion();
+    const previous = region.style.overflow;
+    region.style.overflow = "hidden";
+    return () => { region.style.overflow = previous; };
   }, [open]);
 
   // The hardware back button should close the map, not leave the results.
@@ -102,7 +104,7 @@ export function MobileMapToggle({
       <button
         type="button"
         onClick={closeMap}
-        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10
+        className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-10
                    btn bg-ink text-white shadow-lg px-5 py-2.5"
       >
         <ListIcon />
@@ -119,7 +121,7 @@ export function MobileMapToggle({
 /** The card that slides up from the bottom when a pin is tapped. */
 function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing; searchUrl: string; onClose: () => void }) {
   return (
-    <div className="fixed inset-x-3 bottom-20 z-20">
+    <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-20">
       <div className="card shadow-xl overflow-hidden relative">
         <button
           onClick={onClose}
@@ -162,7 +164,7 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
 function toPin(l: ResultListing, isNearMiss: boolean): MapPin {
   return {
     id: l.id, lat: l.lat, lng: l.lng, title: l.title,
-    pricePerNightCents: l.pricePerNightCents, currency: l.currency, isNearMiss,
+    pricePerNightCents: l.pricePerNightCents, fixedStayPrice: l.fixedStayPrice, currency: l.currency, isNearMiss,
   };
 }
 

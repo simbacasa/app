@@ -1,5 +1,7 @@
 "use client";
 
+import { scrollPageToTop } from "@/lib/app-scroll";
+import { TOO_MANY_LISTINGS } from "@/lib/listing-rules";
 import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
 
 import type { PostPrefill } from "@/lib/post-prefill";
@@ -8,13 +10,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter } from "next/navigation";
+import { PropertyDetailsFields } from "./property-details-fields";
+import { amenityLabels, describeProperty, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
 import { AvailabilityEditor } from "./availability-editor";
 import { daysToBlocks, blocksToDays } from "@/lib/availability";
+import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
+import { PlaceInput } from "./place-input";
+import type { PlaceSuggestion } from "@/lib/geo";
 import { AddressInput } from "./address-input";
 import { hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import type { ListingDraft } from "@/lib/listing-draft";
 import type { FullListing } from "@/lib/listings";
 import { FAIR_RENT_PLEDGE, stayLengthLabel } from "@/lib/listing-rules";
@@ -40,11 +48,14 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const [offerSwap, setOfferSwap] = useState(Boolean(existing?.swapDestination));
   const [swapDestination, setSwapDestination] = useState(existing?.swapDestination ?? "");
   // The pop-up only knows the city: the street still has to be picked.
+  const [addressCity, setAddressCity] = useState<PlaceSuggestion | null>(null);
+  const [cityHint, setCityHint] = useState(existing?.city ?? start?.city ?? "");
   const [address, setAddress] = useState(existing?.address ?? start?.place ?? "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     existing ? { lat: existing.lat, lng: existing.lng } : null,
   );
   const euros = (cents: number | null) => (cents === null ? "" : String(cents / 100));
+  const [fixedStay, setFixedStay] = useState(existing?.fixedStayPrice ? euros(existing.fixedStayPrice.cents) : "");
   const [priceNight, setPriceNight] = useState(existing ? euros(existing.priceNightCents) : startPrice("night"));
   const [priceWeek, setPriceWeek] = useState(existing ? euros(existing.priceWeekCents) : startPrice("week"));
   const [priceMonth, setPriceMonth] = useState(existing ? euros(existing.priceMonthCents) : startPrice("month"));
@@ -61,9 +72,13 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const symbol = currencySymbol(currency);
   const currencyName = symbol === currency ? currency : `${currency} (${symbol})`;
   const [petsAllowed, setPetsAllowed] = useState(existing?.petsAllowed ?? false);
+  const [propertyDetails, setPropertyDetails] = useState(existing?.propertyDetails ?? emptyPropertyDetails);
+  const [utilitiesIncluded, setUtilitiesIncluded] = useState<boolean | null>(existing?.utilitiesIncluded ?? null);
+  const [mandatoryCosts, setMandatoryCosts] = useState(existing?.mandatoryCosts ?? "");
   const [deposit, setDeposit] = useState(existing ? String(existing.depositCents / 100) : "0");
   const [minNights, setMinNights] = useState(existing?.minNights ? String(existing.minNights) : "");
   const [maxNights, setMaxNights] = useState(existing?.maxNights ? String(existing.maxNights) : "");
+  const [photosBusy, setPhotosBusy] = useState(false);
   const [photoKeys, setPhotoKeys] = useState<string[]>(existing?.photoKeys ?? []);
   const [pledged, setPledged] = useState(existing?.fairRentPledged ?? false);
 
@@ -72,22 +87,36 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       : start?.from != null && start.until != null ? blocksToDays([{ startDay: start.from, endDay: start.until }]) : [],
   );
 
-  /** Fill the form from a draft Create with AI made of an old post. */
+  /** Fill the form from a draft Write or paste a text made of an old post. */
   function applyDraft(d: ListingDraft) {
     const eur = (n: number | null) => (n === null ? "" : String(Math.round(n)));
     if (d.title) setTitle(d.title.slice(0, 120));
     if (d.description) setDescription(d.description.slice(0, 4000));
+    if (d.city) setCityHint(d.city);
     if (d.address) { setAddress(d.address); setCoords(null); }
+    if (d.fixedStayEuros !== null) setFixedStay(String(d.fixedStayEuros));
     setPriceNight(eur(d.priceNightEuros));
     setPriceWeek(eur(d.priceWeekEuros));
     setPriceMonth(eur(d.priceMonthEuros));
+    setPropertyDetails(previous => ({
+      ...previous,
+      sizeSqm: d.propertyDetails.sizeSqm ?? previous.sizeSqm,
+      bedrooms: d.propertyDetails.bedrooms ?? previous.bedrooms,
+      furnishing: d.propertyDetails.furnishing ?? previous.furnishing,
+      smoking: d.propertyDetails.smoking ?? previous.smoking,
+      floor: d.propertyDetails.floor ?? previous.floor,
+      sharedLiving: d.propertyDetails.sharedLiving ?? previous.sharedLiving,
+      amenities: [...new Set([...previous.amenities, ...d.propertyDetails.amenities])],
+    }));
+    if (d.utilitiesIncluded !== null) setUtilitiesIncluded(d.utilitiesIncluded);
+    if (d.mandatoryCosts) setMandatoryCosts(d.mandatoryCosts.slice(0, 500));
     if (d.depositEuros !== null) setDeposit(eur(d.depositEuros));
     if (d.roomType) setRoomType(d.roomType);
     if (d.flatmateCount !== null) setFlatmateCount(String(d.flatmateCount));
     if (d.maxGuests !== null) setMaxGuests(String(d.maxGuests));
-    setFlintaOnly(d.flintaOnly);
-    setAnmeldung(d.anmeldung);
-    setPetsAllowed(d.petsAllowed);
+    if (d.flintaOnly !== null) setFlintaOnly(d.flintaOnly);
+    if (d.anmeldung !== null) setAnmeldung(d.anmeldung);
+    if (d.petsAllowed !== null) setPetsAllowed(d.petsAllowed);
     setMinNights(d.minNights ? String(d.minNights) : "");
     setMaxNights(d.maxNights ? String(d.maxNights) : "");
     if (d.periods.length > 0) {
@@ -105,7 +134,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const flow = !existing;
   const [pagePreview, setPreview] = useState(false);
   const preview = wizard ? wizard.step === 2 : pagePreview;
-  const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
+  const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   useEffect(() => {
     const draft = readPublishingDraft();
@@ -118,6 +147,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
     if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
     if ("address" in values) setAddress(values.address as typeof address);
     if ("coords" in values) setCoords(values.coords as typeof coords);
+    if ("fixedStay" in values) setFixedStay(values.fixedStay as string);
     if ("priceNight" in values) setPriceNight(values.priceNight as typeof priceNight);
     if ("priceWeek" in values) setPriceWeek(values.priceWeek as typeof priceWeek);
     if ("priceMonth" in values) setPriceMonth(values.priceMonth as typeof priceMonth);
@@ -128,6 +158,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
     if ("anmeldung" in values) setAnmeldung(values.anmeldung as typeof anmeldung);
     if ("country" in values) setCountry(values.country as typeof country);
     if ("petsAllowed" in values) setPetsAllowed(values.petsAllowed as typeof petsAllowed);
+    if ("propertyDetails" in values) setPropertyDetails(values.propertyDetails as PropertyDetails);
+    if ("utilitiesIncluded" in values) setUtilitiesIncluded(values.utilitiesIncluded as typeof utilitiesIncluded);
+    if ("mandatoryCosts" in values) setMandatoryCosts(values.mandatoryCosts as typeof mandatoryCosts);
     if ("deposit" in values) setDeposit(values.deposit as typeof deposit);
     if ("minNights" in values) setMinNights(values.minNights as typeof minNights);
     if ("maxNights" in values) setMaxNights(values.maxNights as typeof maxNights);
@@ -142,6 +175,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
     setNeedsPublishingAccess(false);
     if (wizard && !preview && !publishingStep(e)) return;
 
+    if (photosBusy) { setError("Wait for your photographs to finish uploading."); return; }
+    if (!photoKeys.length) { setError("Add at least one photograph."); return; }
+
     if (wizard?.step === 0) {
       if (!coords) { setError("Pick an address from the suggestions so the map pin is right."); return; }
       onAdvance?.();
@@ -151,11 +187,16 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       setError("Mark at least one period of availability on the calendar.");
       return;
     }
-    if (!existing && daysToBlocks(availableDays).length !== 1) {
-      setError("Choose one date range per post. Create a new post for other dates.");
+    if ((!existing || utilitiesIncluded !== null || mandatoryCosts.trim()) &&
+        (utilitiesIncluded === null || !mandatoryCosts.trim())) {
+      setError("Confirm whether utilities are included and describe any mandatory costs.");
       return;
     }
-    if (!priceNight && !priceWeek && !priceMonth) {
+    if (fixedStay && (priceNight || priceWeek || priceMonth || daysToBlocks(availableDays).length !== 1)) {
+      setError("A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.");
+      return;
+    }
+    if (!fixedStay && !priceNight && !priceWeek && !priceMonth) {
       setError("Give a price for at least one period.");
       return;
     }
@@ -185,6 +226,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           address,
           lat: coords?.lat ?? null,
           lng: coords?.lng ?? null,
+          fixedStayCents: fixedStay ? Math.round(Number(fixedStay) * 100) : null,
           priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
           priceWeekCents: priceWeek ? Math.round(Number(priceWeek) * 100) : null,
           priceMonthCents: priceMonth ? Math.round(Number(priceMonth) * 100) : null,
@@ -194,6 +236,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           flintaOnly,
           anmeldung: anmeldung && hasAnmeldung(country),
           petsAllowed,
+          propertyDetails: { ...propertyDetails, sharedLiving: roomType === "shared" ? propertyDetails.sharedLiving : null },
+          utilitiesIncluded,
+          mandatoryCosts: mandatoryCosts.trim() || null,
           depositCents: Math.round(Number(deposit) * 100),
           minNights: minNights ? Number(minNights) : null,
           maxNights: maxNights ? Number(maxNights) : null,
@@ -207,7 +252,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
-        if (body.needsPublishingMembership) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, wizard?.draftPath);
+        if (body.needsPublishingMembership) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilitiesIncluded, mandatoryCosts, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, wizard?.draftPath);
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
@@ -238,12 +283,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           <h1 className="v6-h1">Ready to share?</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">Visitors see the area, dates, rates, short description and first photo. Approved members can also see your name, full description and photo gallery. Your street address stays off the post.</p>
           {photoKeys.length > 0 && (
-            <div className="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 no-scrollbar sm:mx-0 sm:px-0">
-              {photoKeys.map((k) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={k} src={photoUrl(k, 400)} alt="" className="aspect-[4/3] w-44 shrink-0 object-cover" />
-              ))}
-            </div>
+            <PhotoCarousel className="mt-5" variant="card" urls={photoKeys.map((key) => photoUrl(key, 800))} />
           )}
           <p className="mt-5 text-[1.25rem] font-medium leading-snug">{title}</p>
           <p className="mt-1 text-sm text-ink-muted">{address}</p>
@@ -251,7 +291,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
             <PreviewRow label="Type">
               {roomType === "whole_flat" ? "Whole flat" : `Room, ${flatmateCount} already living there`} · sleeps {maxGuests}
             </PreviewRow>
-            <PreviewRow label="Rates">{rates || "None yet"}</PreviewRow>
+            <PreviewRow label="Rent">{fixedStay ? `${symbol}${fixedStay} total for the period below` : rates || "None yet"}</PreviewRow>
+            {utilitiesIncluded !== null && <PreviewRow label="Utilities">{utilitiesIncluded ? "Included" : "Extra"}</PreviewRow>}
+            {mandatoryCosts && <PreviewRow label="Mandatory costs">{mandatoryCosts}</PreviewRow>}
             <PreviewRow label="Deposit">{Number(deposit) > 0 ? `${symbol}${deposit}` : "None"}</PreviewRow>
             <PreviewRow label="Free">
               {daysToBlocks(availableDays).map((b) => formatRange(toDayNumber(b.start), toDayNumber(b.end))).join(", ") || "No dates marked"}
@@ -263,11 +305,20 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
               {[flintaOnly && "FLINTA only", anmeldung && hasAnmeldung(country) && "Anmeldung possible", petsAllowed && "Pets allowed"]
                 .filter(Boolean).join(" · ") || "Nothing else"}
             </PreviewRow>
+            {describeProperty(propertyDetails).map((fact) => <PreviewRow key={fact} label="Home detail">{fact}</PreviewRow>)}
+            {roomType === "shared" && propertyDetails.sharedLiving && <PreviewRow label="Sharing">{propertyDetails.sharedLiving}</PreviewRow>}
+            {propertyDetails.amenities.length > 0 && <PreviewRow label="Amenities">
+              {propertyDetails.amenities.map((amenity) => amenityLabels[amenity]).join(" · ")}
+            </PreviewRow>}
             {offerSwap && <PreviewRow label="Swap destination">{swapDestination.trim()}</PreviewRow>}
             <PreviewRow label="Fair Rent Pledge">{pledged ? "Signed" : "Not signed"}</PreviewRow>
           </dl>
           {summary && <p className="mt-5 text-[0.9375rem] font-medium text-ink">{summary}</p>}
           {description && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{description}</p>}
+          {wizard?.onEditStep && <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit basics</button>
+            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(1)}>Edit details</button>
+          </div>}
           <PreviewNote />
         </>
       ) : !wizard && (
@@ -280,7 +331,17 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
-      {aiEnabled && !existing && <CreateWithAi onDraft={applyDraft} />}
+      {aiEnabled && !existing && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000} onDraft={applyDraft}
+        onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
+        missing={([
+          !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
+          !coords && { label: "Confirm the address using the location suggestions.", target: "address", step: 0 },
+          !photoKeys.length && { label: "Add at least one photograph.", target: "publishing-photos", step: 0 },
+          !availableDays.length && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 1 },
+          !fixedStay && !priceNight && !priceWeek && !priceMonth && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 1 },
+          utilitiesIncluded === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 1 },
+          !mandatoryCosts.trim() && { label: "Say whether other mandatory costs apply.", target: "publishing-mandatory-costs", step: 1 },
+        ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false)} />}
       <Section title="The place">
         <div>
           <label className="label" htmlFor="title">Title</label>
@@ -311,14 +372,25 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
         </div>
 
         <div>
-          <label className="label" htmlFor="address">Address or nearest cross street</label>
-          <AddressInput value={address} onChange={setAddress}
-                        coords={coords} onCoordsChange={setCoords} onCountryChange={setCountry} />
+          <label className="label" htmlFor="offer-city">City <span className="font-normal text-ink-faint">(optional lookup)</span></label>
+          <PlaceInput key={cityHint} id="offer-city" place={addressCity} initialText={cityHint}
+            placeholder="Enter a city..."
+            onChange={city => {
+              setAddressCity(city);
+              if (city) setCoords(null);
+            }} />
         </div>
 
         <div>
-          <span className="label">Photos</span>
-          <PhotoUploader keys={photoKeys} onChange={setPhotoKeys} />
+          <label className="label" htmlFor="address">Address or nearest cross street</label>
+          <AddressInput city={addressCity} value={address} onChange={setAddress}
+                        coords={coords} onCoordsChange={setCoords} onCountryChange={setCountry} />
+        </div>
+
+        <div id="publishing-photos">
+          <h2 className="v6-h2">Show us your home.</h2>
+          <p className="my-2 text-sm text-ink-muted">Give others a feeling for your home. A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
+          <PhotoUploader keys={photoKeys} onChange={setPhotoKeys} onBusyChange={setPhotosBusy} />
         </div>
       </Section>
 
@@ -383,12 +455,34 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
       <Section title="Money"
                hint={`Fill in whichever rates you offer, in ${currencyName}: the currency of the address. People searching a long stay will see your monthly rate, short stays the nightly one.`}>
-        <div className="space-y-2">
+        {existing?.pausedReason === "pricing_review" && <RetroError title="Review your price">
+          Your available dates changed. Enter a total for the remaining continuous period,
+          or choose nightly, weekly or monthly rent if separate periods remain.
+        </RetroError>}
+        <div id="publishing-rates" className="space-y-2">
+          <RateField label="Total for one continuous period" symbol={symbol} value={fixedStay} onChange={setFixedStay} />
           <RateField label="Per night" symbol={symbol} value={priceNight} onChange={setPriceNight} />
           <RateField label="Per week" symbol={symbol} value={priceWeek} onChange={setPriceWeek} />
           <RateField label="Per month" symbol={symbol} value={priceMonth} onChange={setPriceMonth} />
         </div>
 
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>
+            <span className="label">Are utilities included in the rent?</span>
+            <select id="publishing-utilities" className="field" value={utilitiesIncluded === null ? "" : String(utilitiesIncluded)}
+              onChange={(event) => setUtilitiesIncluded(event.target.value === "" ? null : event.target.value === "true")}>
+              <option value="">Choose an answer</option>
+              <option value="true">Included</option>
+              <option value="false">Separate from rent</option>
+            </select>
+          </label>
+          <label>
+            <span className="label">Mandatory costs outside rent</span>
+            <input id="publishing-mandatory-costs" className="field" maxLength={500} value={mandatoryCosts}
+              onChange={(event) => setMandatoryCosts(event.target.value)}
+              placeholder="Amount and frequency, or None" />
+          </label>
+        </div>
         <div className="pt-2">
           <label className="label" htmlFor="deposit">Deposit ({symbol}, 0 for none)</label>
           <input suppressHydrationWarning id="deposit" type="number" min={0} step="1" className="field sm:max-w-48"
@@ -396,8 +490,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
         </div>
       </Section>
 
-      <Section title="When it's free" hint={existing ? "Changing dates needs publishing access after launch." : "Choose one date range within a year of posting."}>
-        <AvailabilityEditor days={availableDays} onChange={setAvailableDays} />
+      <Section title="When it's free" hint={existing ? "Changing dates needs publishing access after launch." : "Choose one or more periods within a year of posting."}>
+        <div id="publishing-availability"><AvailabilityEditor days={availableDays} onChange={setAvailableDays} /></div>
 
         <div className="grid gap-4 sm:grid-cols-2 pt-4 border-t border-line">
           <div>
@@ -419,6 +513,8 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           </p>
         </div>
       </Section>
+
+      <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} shared={roomType === "shared"} />
 
       <Section title="Swap" hint="Optional. Let approved members know if you’d also swap during the dates above.">
         <label className="flex items-start gap-2.5">
@@ -451,8 +547,9 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       </div>
 
       {error && (
-        <RetroError className="mt-6" title={needsPublishingAccess ? "Publishing access needed" : undefined}>
+        <RetroError className="mt-6" title={error === TOO_MANY_LISTINGS ? "You already have two active home offers." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
+          {error === TOO_MANY_LISTINGS && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings">Manage my posts</a>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
@@ -478,7 +575,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
         ) : (
           <Link href={existing ? "/my-listings" : "/"} className="btn btn-secondary">Cancel</Link>
         )}
-        <button type="submit" disabled={saving} className="btn btn-primary">
+        <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
           {saving ? "Publishing…" : existing ? "Save changes" : preview ? "Publish" : "Preview post"}
         </button>
       </div>
@@ -510,74 +607,6 @@ function Section({ title, hint, children }:
         {hint && <p className="text-sm text-ink-muted mt-1">{hint}</p>}
       </div>
       {children}
-    </section>
-  );
-}
-
-/**
- * Paste an old Telegram post and let Claude fill in the form. Everything stays
- * editable; the address still has to be picked from the suggestions.
- */
-function CreateWithAi({ onDraft }: { onDraft: (draft: ListingDraft) => void }) {
-  const [open, setOpen] = useState(false);
-  const [post, setPost] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run() {
-    setBusy(true);
-    setError(null);
-    const response = await fetch("/api/listings/draft", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ post }),
-    });
-    const body = (await response.json().catch(() => ({}))) as { draft?: ListingDraft; error?: string };
-    setBusy(false);
-    if (!response.ok || !body.draft) {
-      setError(body.error ?? "Couldn't read that post.");
-      return;
-    }
-    onDraft(body.draft);
-    setDone(true);
-    setOpen(false);
-  }
-
-  if (!open) {
-    return (
-      <section className="card p-5 flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <p className="font-medium">{done ? "Filled in from your post" : "Already posted it on Telegram?"}</p>
-          <p className="text-sm text-ink-soft mt-0.5">
-            {done
-              ? "Check every field below and pick the address from the suggestions."
-              : "Paste the post and we'll fill in the form for you."}
-          </p>
-        </div>
-        <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary">
-          {done ? "Try another post" : "Create with AI"}
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <section className="card p-5 space-y-3">
-      <label className="label" htmlFor="ai-post">Your Telegram post</label>
-      <textarea suppressHydrationWarning id="ai-post" rows={8} maxLength={6000} className="field resize-y" value={post}
-                onChange={(e) => setPost(e.target.value)}
-                placeholder="Paste the whole post, with the dates and the price." />
-      <p className="text-xs text-ink-faint">
-        It's read by Claude, an AI by Anthropic, only to fill in this form. Nothing is posted until you press Post it.
-      </p>
-      {error && <RetroError>{error}</RetroError>}
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="btn btn-secondary">Cancel</button>
-        <button type="button" onClick={run} disabled={busy || post.trim().length < 20} className="btn btn-primary">
-          {busy ? "Reading…" : "Fill in the form"}
-        </button>
-      </div>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
-import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest } from "@/lib/requests";
+import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
 import { hasActiveMembership, publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { getDb } from "@/db";
@@ -20,7 +20,31 @@ export async function PATCH(
   try {
     const user = await requireContactableUser();
     const id = Number((await params).id);
-    const { status } = (await request.json()) as { status?: string };
+    const { status, operation, start, end } = (await request.json()) as {
+      status?: string; operation?: unknown; start?: unknown; end?: unknown;
+    };
+    if (operation === "cover" || operation === "cover_all" || operation === "restore") {
+      let period: { startDay: number; endDay: number } | null = null;
+      if (operation !== "cover_all") {
+        try {
+          if (typeof start !== "string" || typeof end !== "string") throw new Error();
+          const startDay = toDayNumber(start);
+          const endDay = toDayNumber(end);
+          if (endDay <= startDay) throw new Error();
+          period = { startDay, endDay };
+        } catch {
+          return Response.json({ error: "Choose a move-in and a later move-out date." }, { status: 400 });
+        }
+      }
+      const change = (tx: Tx) => changeSearchPeriod(id, user.id, operation, period, tx);
+      if (operation === "restore") requirePublishingOnboarding(user);
+      const result = operation === "restore"
+        ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) }, change)
+        : await withPostOwnerLock(user.id, change);
+      after(() => syncSearchPost(id));
+      return Response.json({ ok: true, offerVoluntaryContribution: operation !== "restore" && result.complete
+        && !await hasActiveMembership(getDb(), user.id, new Date()) });
+    }
 
     if (status !== "open" && status !== "found" && status !== "closed") {
       return Response.json({ error: "Unknown status." }, { status: 400 });
@@ -34,6 +58,9 @@ export async function PATCH(
     // Reopening a request whose dates have passed would only make it expire
     // again on the spot.
     if (status === "open") {
+      if (existing.requestedPeriods?.length === 0) {
+        return Response.json({ error: "Restore a covered period or enter new dates." }, { status: 400 });
+      }
       if (existing.checkOut <= todayInBerlin()) {
         return Response.json({ error: "Those dates have passed. Post new dates instead." }, { status: 400 });
       }
@@ -50,6 +77,7 @@ export async function PATCH(
     return Response.json({ ok: true, offerVoluntaryContribution: status === "found" && existing.status !== "found"
       && !await hasActiveMembership(getDb(), user.id, new Date()) });
   } catch (error) {
+    if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
@@ -100,6 +128,7 @@ export async function PUT(
     after(() => syncSearchPost(id));
     return Response.json({ id });
   } catch (error) {
+    if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 409 });
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },

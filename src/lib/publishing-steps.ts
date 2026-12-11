@@ -4,6 +4,7 @@ export type PublishingSteps = {
   draftPath: string;
   step: 0 | 1 | 2;
   formId: string;
+  onEditStep?: (step: 0 | 1, target?: string) => void;
   onPublished: (id: number) => void;
   setBusy: (busy: boolean) => void;
 };

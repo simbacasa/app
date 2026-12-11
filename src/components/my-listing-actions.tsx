@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Avatar } from "./avatar";
-import { formatRange, fromDayNumber, todayInBerlin, toDayNumber } from "@/lib/dates";
+import { formatRange, fromDayNumber, orderDateInputs, todayInBerlin, toDayNumber } from "@/lib/dates";
 import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
 import type { Block } from "@/lib/matching";
 
@@ -21,13 +21,14 @@ interface Candidate { id: string; name: string | null; image: string | null; tel
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, status, blocks, expired, language = "en", suggestedGuests = [] }: {
+export function MyListingActions({ id, status, blocks, expired, fixedPrice = false, language = "en", suggestedGuests = [] }: {
   id: number;
   status: string;
   language?: ConnectionLanguage;
   suggestedGuests?: Candidate[];
   blocks: Block[];
   expired: boolean;
+  fixedPrice?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -83,6 +84,7 @@ export function MyListingActions({ id, status, blocks, expired, language = "en",
       {asking && (
         <WhoIsStaying
           listingId={id}
+          fixedPrice={fixedPrice}
           language={language}
           suggestedGuests={suggestedGuests}
           blocks={blocks}
@@ -102,8 +104,9 @@ type CoveredDates = { coverage: "full"; openBlocks: Block[] } |
 
 type Choice = { kind: "member"; id: string } | { kind: "outside" };
 
-function WhoIsStaying({ listingId, language, suggestedGuests, blocks, busy, error, onCancel, onConfirm }: {
+function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks, busy, error, onCancel, onConfirm }: {
   listingId: number;
+  fixedPrice: boolean;
   language: ConnectionLanguage;
   suggestedGuests: Candidate[];
   blocks: Block[];
@@ -250,12 +253,18 @@ function WhoIsStaying({ listingId, language, suggestedGuests, blocks, busy, erro
             <label htmlFor={startId}>
               <span className="label">{copy.moveIn}</span>
               <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field"
-                     value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
+                     value={startsOn} onInput={(event) => {
+                       const [start, end] = orderDateInputs(event.currentTarget.value, endsOn);
+                       setStartsOn(start); setEndsOn(end);
+                     }} />
             </label>
             <label htmlFor={endsOnId}>
               <span className="label">{copy.moveOut}</span>
               <input suppressHydrationWarning id={endsOnId} type="date" max="9999-12-31" className="field"
-                     value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
+                     value={endsOn} onInput={(event) => {
+                       const [start, end] = orderDateInputs(startsOn, event.currentTarget.value);
+                       setStartsOn(start); setEndsOn(end);
+                     }} />
             </label>
           </div>
         )}
@@ -287,7 +296,7 @@ function WhoIsStaying({ listingId, language, suggestedGuests, blocks, busy, erro
                 <li key={block.startDay}>{formatRange(block.startDay, block.endDay)}</li>
               ))}
             </ul>
-            <p className="text-ink-muted">{copy.staysActive}</p>
+            <p className="text-ink-muted">{fixedPrice ? "Review the price before sharing the remaining dates again." : copy.staysActive}</p>
           </>
         ) : <p>{copy.completed}</p>)}
       </div>

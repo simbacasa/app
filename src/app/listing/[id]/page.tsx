@@ -1,3 +1,4 @@
+import { amenityLabels, describeProperty } from "@/lib/property-details";
 import { polaroidFrame } from "@/components/v6/polaroid";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -12,15 +13,16 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getListing } from "@/lib/listings";
-import { currentUser, isIdVerified, isMember } from "@/lib/session";
+import { currentUser, isMember } from "@/lib/session";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { approximate, areaOf } from "@/lib/visibility";
 import { listingDetailCopy, listingDetailRate, listingStayLength } from "@/lib/listing-detail-copy";
 import { ListingOverview, ListingStory, type OverviewFact } from "@/components/listing-overview";
-import { formatMoney, quotedRates } from "@/lib/pricing";
+import { formatFixedStayPrice, formatMoney, quotedRates } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
 import { ContactReveal } from "@/components/contact-reveal";
+import { ListingContactSection } from "@/components/listing-contact-section";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
 import { MemberContactRow } from "@/components/member-contact-row";
@@ -90,6 +92,8 @@ export default async function ListingPage({ params, searchParams }: {
   if (listing.petsAllowed) facts.push({ icon: "heart", text: copy.pets });
   if (listing.flintaOnly) facts.push({ icon: "verified", text: copy.flinta });
 
+  for (const text of describeProperty(listing.propertyDetails)) facts.push({ icon: "room", text });
+
   const contactProps = {
     listingId: listing.id,
     contactName: member ? listing.host.name : null,
@@ -102,11 +106,21 @@ export default async function ListingPage({ params, searchParams }: {
 
   const price = (
     <>
+      {listing.fixedStayPrice && <p className="text-[1.125rem] font-semibold">
+        {formatFixedStayPrice(listing.fixedStayPrice, listing.currency)}
+      </p>}
+      {listing.pausedReason === "pricing_review" && <p className="text-sm text-ink-soft">Review the rent for the remaining dates before sharing this home again.</p>}
       <ul role="list" aria-label="Rental rates" className="flex flex-wrap gap-x-5 gap-y-1 text-[1.125rem] font-semibold tabular-nums leading-snug">
         {rates.map(([period, cents]) => (
           <li key={period} className="whitespace-nowrap">{listingDetailRate(cents, period, listing.currency, locale)}</li>
         ))}
       </ul>
+      {listing.utilitiesIncluded !== null && <p className="mt-2 text-sm text-ink-soft">
+        {listing.utilitiesIncluded ? "Utilities included" : "Utilities separate from rent"}
+      </p>}
+      {listing.mandatoryCosts && <p className="mt-1 break-words text-sm text-ink-soft">
+        Mandatory costs outside rent · {listing.mandatoryCosts}
+      </p>}
       {rates.length === 1 && rates[0][0] !== "night" && (
         <p className="mt-0.5 text-xs text-ink-faint">
           about {formatMoney(listing.pricePerNightCents, listing.currency)} a night
@@ -137,32 +151,33 @@ export default async function ListingPage({ params, searchParams }: {
       )}
       {isOwner && justPosted && listing.status === "published" && <WhosLooking listing={listing} />}
 
-      <section aria-labelledby="listing-title" className={`${polaroidFrame} mb-3 lg:max-w-4xl`}>
-        {photos.length > 0 ? (
-          <PhotoCarousel urls={photos.map((key) => photoUrl(key, 800))}
-            fullUrls={photos.map((key) => photoUrl(key, 1600))} locale={locale} />
-        ) : (
-          <div className="grid aspect-[16/9] max-h-72 place-items-center bg-[#EEE9DF]">
-            <span className="text-sm text-ink-muted">No photos yet</span>
-          </div>
-        )}
-        <div className="px-2 pt-4 sm:px-3 sm:pt-5">
-          <PostKind kind="offer" />
-          <h1 id="listing-title" className="v6-h1 mt-2 text-balance break-words">{listing.title}</h1>
-          <p className="mt-1.5 text-sm text-ink-muted">{areaOf(listing.address, listing.city)} · {homeType}</p>
-          {listing.summary && (
-            <p className="mt-3 max-w-prose break-words text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
-          )}
-          <div className="mt-4 border-t border-line pt-3">{price}</div>
-        </div>
-      </section>
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
         <div className="min-w-0">
-          <MemberContactRow kind="offer" member={member ? listing.host : null} locale={locale}
-            extra={listing.fairRentPledged && <PledgeMark />}>
-            {!isOwner && live && <ContactReveal {...contactProps} compact />}
-          </MemberContactRow>
+          <section aria-labelledby="listing-title" className={`${polaroidFrame} mb-3`}>
+            {photos.length > 0 ? (
+              <PhotoCarousel urls={photos.map((key) => photoUrl(key, 800))}
+                fullUrls={photos.map((key) => photoUrl(key, 1600))} locale={locale} />
+            ) : (
+              <div className="grid aspect-[16/9] max-h-72 place-items-center bg-[#EEE9DF]">
+                <span className="text-sm text-ink-muted">No photos yet</span>
+              </div>
+            )}
+            <div className="px-2 pt-4 sm:px-3 sm:pt-5">
+              <PostKind kind="offer" />
+              <h1 id="listing-title" className="v6-h1 mt-2 text-balance break-words">{listing.title}</h1>
+              <p className="mt-1.5 text-sm text-ink-muted">{areaOf(listing.address, listing.city)} · {homeType}</p>
+              {listing.summary && (
+                <p className="mt-3 max-w-prose break-words text-[1.0625rem] leading-relaxed text-ink">{listing.summary}</p>
+              )}
+              <div className="mt-4 border-t border-line pt-3">{price}</div>
+            </div>
+          </section>
+          <div className="lg:hidden">
+            <MemberContactRow kind="offer" member={member ? listing.host : null} locale={locale}
+              extra={listing.fairRentPledged && <PledgeMark />}>
+              {!isOwner && live && <ContactReveal {...contactProps} compact />}
+            </MemberContactRow>
+          </div>
           <ListingOverview kind="offer" facts={facts} locale={locale}>
             <AvailabilityCalendar blocks={listing.blocks} flexibleDays={listing.flexibleDays} locale={locale} />
             {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
@@ -174,6 +189,17 @@ export default async function ListingPage({ params, searchParams }: {
             </ListingStory>
           )}
 
+          {viewer && listing.roomType === "shared" && listing.propertyDetails?.sharedLiving && (
+            <p className="mt-4 max-w-prose whitespace-pre-wrap break-words text-sm text-ink-soft">{listing.propertyDetails.sharedLiving}</p>
+          )}
+          {!!listing.propertyDetails?.amenities.length && (
+            <section className="mt-6">
+              <h2 className="v6-h2">What you’ll find here.</h2>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {listing.propertyDetails.amenities.map((amenity) => <li key={amenity}>{amenityLabels[amenity]}</li>)}
+              </ul>
+            </section>
+          )}
           {viewer && listing.swapDestination && (
             <section aria-label="Swap possible" className="mt-6 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
               <WindowTitleBar label="Swap possible" />
@@ -182,10 +208,10 @@ export default async function ListingPage({ params, searchParams }: {
           )}
 
           <section className="mt-6">
-            <h2 className="v6-h2">Where it is</h2>
+            <h2 className="v6-h2">The neighbourhood.</h2>
             <p className="mt-1 text-sm text-ink-soft">The map shows the approximate area.</p>
             <div className="mt-3 h-64">
-              <ListingMapPanel
+              <ListingMapPanel neutralMarker
                 pins={[{
                   id: listing.id, lat: pin.lat, lng: pin.lng, title: listing.title,
                   pricePerNightCents: listing.pricePerNightCents, currency: listing.currency,
@@ -195,39 +221,17 @@ export default async function ListingPage({ params, searchParams }: {
           </section>
         </div>
 
-        {/* Contact, not checkout: members arrange everything between them. */}
-        <aside className="lg:sticky lg:top-6 lg:self-start space-y-4">
-          <div className="border-t border-petrol pt-5 lg:border lg:border-line lg:p-5">
-            {isOwner ? (
-              <div className="flex items-center justify-between gap-4">
-                <p className="text-sm text-ink-soft">This is your listing.</p>
-                {listing.blocks.length > 0 && <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>}
-              </div>
-            ) : live ? (
-              <>
-                <ContactReveal {...contactProps} />
-                <p className="mt-4 text-xs text-ink-muted">
-                  SimbaCasa doesn&apos;t take bookings or payments: you agree
-                  dates, money and keys member to member.
-                </p>
-              </>
-            ) : <p className="text-sm text-ink-muted">This home is no longer available.</p>}
-          </div>
-
-          <p className="text-xs leading-relaxed text-ink-muted">
-            Everyone who posts is an approved member of the community. That isn&apos;t
-            an official ID check and it doesn&apos;t tell you how someone will behave,
-            so meet and agree things the way you normally would.
-            {listing.fairRentPledged && " The Fair Rent Pledge is the host's own promise, not a price check by us."}
-          </p>
-
-          {viewer && !isOwner && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-              <p className="text-sm text-ink-muted">Does this price seem unfair?</p>
-              <ReportButton listingId={listing.id} />
+        <ListingContactSection kind="offer" member={member ? listing.host : null} locale={locale}
+          pledged={listing.fairRentPledged}
+          contact={!isOwner && live ? <ContactReveal {...contactProps} fullWidth /> : null}
+          report={viewer && !isOwner ? <ReportButton listingId={listing.id} /> : null}>
+          {isOwner ? (
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm text-ink-soft">This is your listing.</p>
+              {listing.blocks.length > 0 && <Link href={`/listing/${listing.id}/edit`} className="btn btn-secondary">Edit</Link>}
             </div>
-          )}
-        </aside>
+          ) : !live ? <p className="text-sm text-ink-muted">This home is no longer available.</p> : null}
+        </ListingContactSection>
       </div>
     </div>
   );

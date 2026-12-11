@@ -22,12 +22,12 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
 
   if (offer) {
     if (await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
-      return { limit: { title: "Home limit reached", message: TOO_MANY_LISTINGS } };
+      return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
     return { ready: { path, aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
   if (await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
-    return { limit: { title: "Search limit reached", message: TOO_MANY_SEARCHES } };
+    return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { path, aiEnabled: false, ownPlaces: await ownPublishedPlaces(user.id) } };
+  return { ready: { path, aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id) } };
 }

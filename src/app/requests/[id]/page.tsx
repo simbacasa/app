@@ -1,3 +1,5 @@
+import { requestPeriods } from "@/lib/request-periods";
+import { totalNights } from "@/lib/blocks";
 import { PreviewContactRow } from "@/components/member-contact-row";
 import type { User } from "@/db/schema";
 import { ListingOverview, ListingStory, type OverviewFact } from "@/components/listing-overview";
@@ -9,6 +11,7 @@ import { BackLink } from "@/components/v6/back-link";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
+import { ListingContactSection } from "@/components/listing-contact-section";
 import { ContactReveal } from "@/components/contact-reveal";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { getDb } from "@/db";
@@ -64,8 +67,9 @@ export default async function RequestPage({ params, searchParams }: {
   }
 
   const [seeker] = isOwner ? [viewer] : !canSeeNames(viewer) ? [] : await getDb()
-    .select({ name: users.name, image: users.image }).from(users)
+    .select({ name: users.name, image: users.image, idCheckStatus: users.idCheckStatus }).from(users)
     .where(eq(users.id, request.seekerId)).limit(1);
+  const seekerIdentity = seeker ? { id: request.seekerId, name: seeker.name, image: seeker.image, idChecked: seeker.idCheckStatus === "verified" } : null;
   const contactProps = {
     listingId: request.id,
     kind: "search" as const,
@@ -77,8 +81,13 @@ export default async function RequestPage({ params, searchParams }: {
     locale,
   };
   const status = effectiveStatus(request);
-  const nights = request.checkOut - request.checkIn;
-  const results = isOwner && status === "open" ? await runSearch({ ...requestToSearch(request), includeGallery: true }) : null;
+  const periods = requestPeriods(request);
+  const nights = totalNights(periods);
+  const results = isOwner && status === "open"
+    ? await Promise.all(periods.filter(period => period.endDay > todayInBerlin()).map(({ startDay, endDay }) =>
+      runSearch({ ...requestToSearch({ ...request, checkIn: startDay, checkOut: endDay }), includeGallery: true })))
+    : [];
+
 
   const swap = showMemberDetails && request.swapListingId !== null
     && await isOwnPublishedListing(request.swapListingId, request.seekerId);
@@ -87,7 +96,7 @@ export default async function RequestPage({ params, searchParams }: {
   const budget = request.maxBudgetCents !== null && request.budgetPeriod !== null
     ? listingDetailRate(request.maxBudgetCents, request.budgetPeriod, request.currency, locale)
     : null;
-  const dates = listingDateRange(request.checkIn, request.checkOut, locale);
+  const dates = periods.map(({ startDay, endDay }) => listingDateRange(startDay, endDay, locale)).join(" · ");
   const preferredPlaces = showMemberDetails
     ? [...new Set([request.city, ...request.areas])].join(" · ")
     : request.city;
@@ -107,7 +116,7 @@ export default async function RequestPage({ params, searchParams }: {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-5 sm:py-8">
+    <div className={`mx-auto max-w-3xl px-5 py-5 sm:py-8 ${isOwner ? "" : "lg:max-w-6xl lg:px-6 lg:pt-10"}`}>
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
         <BackLink href={isOwner ? "/my-listings" : "/explore?tab=people"}>
@@ -119,45 +128,52 @@ export default async function RequestPage({ params, searchParams }: {
           Your search is on Explore → People. Signed-in people see it; only approved members see your name, and verified members can get in touch. The homes that fit are below.
         </Moment>
       )}
-      <header className="flex items-start justify-between gap-3">
+      <div className={isOwner ? "" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12"}>
         <div className="min-w-0">
-          <PostKind kind="search" />
-          <h1 className="v6-h1 mt-1 [overflow-wrap:anywhere]">{copy.lookingIn(request.city)}</h1>
-          {budget && <p className="mt-1 text-sm font-medium text-petrol">{copy.upTo} {budget}</p>}
+          <header className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <PostKind kind="search" />
+              <h1 className="v6-h1 mt-1 [overflow-wrap:anywhere]">{copy.lookingIn(request.city)}</h1>
+              {budget && <p className="mt-1 text-sm font-medium text-petrol">{copy.upTo} {budget}</p>}
+            </div>
+            <RequestStatusBadge status={status} />
+          </header>
+          <div className={isOwner ? "mt-3" : "mt-3 lg:hidden"}>
+            <MemberContactRow kind="search" locale={locale}
+              member={seekerIdentity}>
+              {!isOwner && <ContactReveal {...contactProps} compact />}
+            </MemberContactRow>
+          </div>
+
+          <ListingOverview kind="search" facts={facts} locale={locale}>
+            {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
+          </ListingOverview>
+
+          {showMemberDetails && request.note && (
+            <ListingStory kind="search" locale={locale}>{request.note}</ListingStory>
+          )}
+
+          {swap && (
+            <p className="mt-4 text-sm font-medium text-petrol">Swap possible · {dates}</p>
+          )}
+          {isOwner && (
+            <div className="mt-4 border-t border-line pt-4">
+              <RequestActions id={request.id} status={status} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut <= todayInBerlin()} />
+            </div>
+          )}
         </div>
-        <RequestStatusBadge status={status} />
-      </header>
-      <div className="mt-3">
-        <MemberContactRow kind="search" locale={locale}
-          member={seeker ? { id: request.seekerId, name: seeker.name, image: seeker.image } : null}>
-          {!isOwner && <ContactReveal {...contactProps} compact />}
-        </MemberContactRow>
+        {!isOwner && (
+          <ListingContactSection kind="search" member={seekerIdentity} locale={locale}
+            contact={<ContactReveal {...contactProps} fullWidth />} />
+        )}
       </div>
 
-      <ListingOverview kind="search" facts={facts} locale={locale}>
-        {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
-      </ListingOverview>
-
-      {showMemberDetails && request.note && (
-        <ListingStory kind="search" locale={locale}>{request.note}</ListingStory>
-      )}
-
-      {swap && (
-        <p className="mt-4 text-sm font-medium text-petrol">Swap possible · {dates}</p>
-      )}
-      {isOwner && (
-        <div className="mt-4 border-t border-line pt-4">
-          <RequestActions id={request.id} status={status} datesPassed={request.checkOut <= todayInBerlin()} />
-        </div>
-      )}
-
-      {!isOwner && (
-        <div className="mt-5">
-          <ContactReveal {...contactProps} />
-        </div>
-      )}
-
-      {results && <Matches results={results} locale={locale} viewer={viewer} />}
+      {results.map(result => (
+        <section key={result.checkIn}>
+          {results.length > 1 && <h2 className="v6-h2 mt-8">{listingDateRange(result.checkIn, result.checkOut, locale)}</h2>}
+          <Matches results={result} locale={locale} viewer={viewer} />
+        </section>
+      ))}
     </div>
   );
 }

@@ -18,6 +18,7 @@
   --color-petrol: #014E4C;
   --color-gold: #FDA52F;
   --color-background: #FAF6EF;
+  --color-page: #f1e6d2;
   --color-ink: #102624;
   --color-ink-muted: #5B6B69;
   --color-petrol-tint: #E6EFEE;
@@ -76,6 +77,9 @@
   --text-meta--line-height: 1.4;
   --text-retro: clamp(1.125rem, 1rem + 0.4vw, 1.5rem);           /* 18 → 24 */
   --text-retro--line-height: 1;
+  --text-action: 1.25rem;
+  --text-action-compact: 1.125rem;
+  --text-action-meta: 1rem;
 
   /* ── Shape ───────────────────────────────────────────────────────── */
   /* Square-ish, printed-matter corners. Tailwind's own rounded-lg/xl/2xl
@@ -141,7 +145,7 @@
   html { color-scheme: light; }
 
   body {
-    background: var(--color-background);
+    background: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
@@ -748,14 +752,52 @@
  * VT323 only for deliberate retro moments. Whitespace and hairlines group
  * things; no ornamental shadows, pills or heavy headings.
  */
-:root { --v6-nav-h: 0px; }
-/* The signed-in bottom bar reserves its height for fixed elements; on
-   desktop it floats 1rem up as a dock, so reserve that gap too. */
-:root:has(.v6-bottom-nav) { --v6-nav-h: calc(3.75rem + env(safe-area-inset-bottom)); }
-@media (min-width: 1024px) {
-  :root:has(.v6-bottom-nav) { --v6-nav-h: 5.5rem; }
+:root { --v6-nav-row: 3.75rem; }
+
+.app-page-viewport {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
 }
-body { padding-bottom: var(--v6-nav-h); }
+
+.app-scroll { flex: 1; }
+
+.app-shell:has(.app-taskbar) {
+  block-size: 100vh;
+  block-size: var(--app-viewport-height, 100dvh);
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.app-shell:has(.app-taskbar) .app-page-viewport {
+  /* Anchor page-local loading and map overlays to the content viewport. */
+  contain: paint;
+  min-block-size: 0;
+}
+
+.app-shell:has(.app-taskbar) .app-scroll {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.app-taskbar {
+  flex: none;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-background);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 64rem) {
+  .app-taskbar {
+    padding-top: 0.375rem;
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.app-shell[data-app-keyboard] .app-taskbar { display: none; }
 
 @layer components {
   /* A shallow bevel gives shared buttons a raised edge and a pressed state. */
@@ -763,8 +805,6 @@ body { padding-bottom: var(--v6-nav-h); }
     --button-highlight: #ffffffb3;
     --button-shadow: #002c3026;
     border-radius: 2px;
-    font-weight: 500;
-    font-size: 0.9375rem;
     box-shadow: inset 1px 1px var(--button-highlight), inset -2px -2px var(--button-shadow);
   }
   .btn:active:not(:disabled) {
@@ -776,7 +816,7 @@ body { padding-bottom: var(--v6-nav-h); }
     color: var(--color-background);
     border-color: var(--color-petrol-deep);
   }
-  .btn-secondary { background: transparent; color: var(--color-petrol); border-color: var(--color-petrol); }
+  .btn-secondary { background: var(--color-paper); color: var(--color-petrol); border-color: var(--color-petrol); }
   .btn-secondary:hover:not(:disabled) { background: var(--color-petrol-tint); border-color: var(--color-petrol); }
   .btn-tertiary { font-weight: 500; text-underline-offset: 4px; }
   .field {
@@ -892,4 +932,297 @@ body { padding-bottom: var(--v6-nav-h); }
   .fit-seg {
     animation: pixel-in 1ms steps(1, end) both;
   }
+}
+
+/* Action typography follows the control, including links that act as buttons. */
+.btn, .btn-tertiary, .action-text, .retro-tab, .retro-key, .v3-retro-btn, .action-meta {
+  font-family: var(--font-retro);
+  font-size: var(--text-action);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+
+:is(.btn, .action-text):where(.text-sm, .text-xs), .retro-key, .v3-retro-btn {
+  font-size: var(--text-action-compact);
+}
+
+.action-meta { font-size: var(--text-action-meta); }
+
+/* The preview footer fits one 3rem framed avatar plus its borders and padding. */
+.listing-preview-footer {
+  min-block-size: calc(3rem + 0.75rem + 2px);
+}
+
+.listing-preview .preview-member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  min-block-size: calc(3rem + 0.75rem + 2px);
+}
+
+.listing-preview .preview-member-identity > span,
+.listing-preview .preview-member-action > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listing-preview .preview-member-action .btn {
+  display: block;
+  align-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.listing-preview .preview-member-action > div {
+  min-inline-size: 0;
+}
+
+/* The landing page uses its own paper and sky colours. */
+.app-scroll:has(.landing-page) {
+  --landing-cream: #f5ecdd;
+  --landing-sky: #b7cfd5;
+  --landing-masthead: 3.5rem;
+  --landing-gutter: max(0.75rem, 4vw);
+  --landing-window-width: 62rem;
+}
+
+.landing-nav-row {
+  inline-size: min(var(--landing-window-width, 62rem), calc(100% - 2 * var(--landing-gutter, 0.75rem)));
+  block-size: var(--landing-masthead, 3.5rem);
+}
+
+.landing-page {
+  padding-bottom: 1.5rem;
+  background: var(--color-page);
+}
+
+.landing-hero {
+  position: relative;
+  padding: clamp(0.35rem, 1vw, 0.85rem) var(--landing-gutter) clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.landing-landscape {
+  position: absolute;
+  inset: calc(-1 * var(--landing-masthead)) 0 0;
+  display: block;
+  background: var(--landing-sky);
+  pointer-events: none;
+}
+
+.landing-landscape img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+  filter: saturate(0.78);
+}
+
+.landing-hero::after {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: clamp(0.75rem, 1.5vw, 1.3rem);
+  background: var(--color-page);
+  clip-path: polygon(0 26%, 4% 48%, 8% 38%, 12% 58%, 16% 27%, 21% 40%, 26% 20%, 31% 36%, 35% 20%, 39% 45%, 43% 35%, 47% 52%, 51% 33%, 55% 56%, 60% 29%, 64% 38%, 70% 17%, 74% 34%, 78% 27%, 82% 50%, 86% 30%, 90% 44%, 95% 22%, 100% 38%, 100% 100%, 0 100%);
+  content: "";
+  pointer-events: none;
+}
+
+.landing-welcome {
+  position: relative;
+  max-width: var(--landing-window-width);
+  margin-inline: auto;
+  padding: 3px;
+  border: 1px solid var(--color-petrol-deep);
+  background: var(--landing-cream);
+  box-shadow: inset 2px 2px #fff9ec, inset -2px -2px #a99b83, 5px 6px 0 rgb(16 38 36 / 32%);
+}
+
+.landing-welcome-title {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.65rem;
+  border-bottom: 1px solid var(--color-petrol-deep);
+  background: var(--color-petrol);
+  color: var(--landing-cream);
+  font-family: var(--font-retro);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.landing-welcome-title > :first-child { font-size: inherit; }
+
+.landing-welcome-body {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2.75rem);
+  align-items: center;
+  padding: clamp(1rem, 3.3vw, 3rem);
+}
+
+.landing-intro { min-width: 0; }
+
+.landing-intro h1 {
+  font-size: clamp(1.95rem, 7.3vw, 3.35rem);
+  text-wrap: balance;
+}
+
+.landing-intro h1 span { display: block; }
+
+.landing-tagline {
+  margin-top: 0.95rem;
+  color: var(--color-petrol-deep);
+  font-size: clamp(0.9rem, 2.7vw, 1.05rem);
+}
+
+.landing-actions {
+  display: grid;
+  max-width: 23rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1.15rem;
+}
+
+.landing-actions .btn {
+  padding-inline: 0.35rem;
+  border-radius: 0;
+  box-shadow: inset 2px 2px rgb(255 255 255 / 27%), inset -2px -3px rgb(0 36 36 / 45%);
+  font-family: var(--font-retro);
+  font-size: clamp(1.03rem, 4.4vw, 1.35rem);
+}
+
+.landing-actions .btn:active {
+  box-shadow: inset 2px 2px rgb(0 36 36 / 45%), inset -1px -1px rgb(255 255 255 / 27%);
+}
+
+.landing-polaroid {
+  min-width: 0;
+  margin: 0.15rem 0.35rem 0;
+  padding: 0.45rem 0.45rem 1rem;
+  transform: rotate(1.5deg);
+  border: 1px solid #e3d6c1;
+  background: #fffcf4;
+  box-shadow: 2px 4px 8px rgb(67 47 28 / 18%);
+}
+
+.landing-polaroid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.62;
+  object-fit: cover;
+}
+
+@media (min-width: 40rem) {
+  .landing-welcome-body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .landing-intro h1 { font-size: clamp(2rem, 4.1vw, 3.25rem); }
+  .landing-tagline { margin-top: 1.2rem; }
+  .landing-actions { margin-top: 1.45rem; }
+  .landing-polaroid { padding: 0.65rem 0.65rem 1.6rem; }
+  .landing-polaroid img { aspect-ratio: 1.32; }
+}
+
+
+/* The sidebar sticks inside the page scroll region, above the separate taskbar. */
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .listing-contact-sidebar:not(:has(form)) {
+    position: sticky;
+    inset-block-start: 1.25rem;
+  }
+}
+
+.home-banner {
+  --banner-height: clamp(3rem, 5.65vw, 5rem);
+  --banner-repeat: max(clamp(21rem, 43vw, 38rem), calc(100vw / 7));
+  position: relative;
+  flex: none;
+  block-size: var(--banner-height);
+  overflow: clip;
+  isolation: isolate;
+  background: #24566a;
+}
+
+.home-banner-water {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  image-rendering: pixelated;
+}
+
+.home-banner-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  inline-size: max-content;
+  block-size: 100%;
+  animation: banner-scroll 13s linear infinite paused;
+}
+
+.home-banner-pair {
+  display: flex;
+  flex: 0 0 var(--banner-repeat);
+  align-items: center;
+  justify-content: space-evenly;
+}
+
+.home-banner-word {
+  color: rgb(255 246 222 / 76%);
+  font-family: Impact, "Arial Narrow", sans-serif;
+  font-size: calc(var(--banner-height) * .98);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.025em;
+  transform: scaleX(.81);
+  text-shadow: 2px 2px rgb(21 51 60 / 19%);
+}
+
+.home-banner-lion {
+  flex: none;
+  width: calc(var(--banner-height) * 1.02);
+  aspect-ratio: 36 / 24;
+  background: url("/landing/running-lion.svg") no-repeat 0 0 / 800% 100%;
+  image-rendering: pixelated;
+  animation: banner-lion .72s steps(8, jump-none) infinite paused;
+}
+
+.home-banner[data-running="true"] :is(.home-banner-track, .home-banner-lion) {
+  animation-play-state: running;
+}
+
+.home-banner-toggle {
+  position: absolute;
+  inset: auto .35rem .2rem auto;
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  color: #fff6de;
+  cursor: pointer;
+}
+
+.home-banner-toggle span {
+  display: grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  background: var(--color-petrol-deep);
+  font-size: .75rem;
+  line-height: 1;
+}
+
+.home-banner-toggle:focus-visible { outline-color: #fff6de; outline-offset: -1px; }
+
+@keyframes banner-scroll {
+  to { transform: translateX(calc(-1 * var(--banner-repeat))); }
+}
+
+@keyframes banner-lion {
+  to { background-position: 100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-banner-track, .home-banner-lion { animation: none; }
+  .home-banner-toggle { display: none; }
 }

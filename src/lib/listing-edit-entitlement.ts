@@ -1,3 +1,4 @@
+import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
 import { mergeBlocks, pruneFlexibleDays } from "./blocks";
 import { toDayNumber } from "./dates";
 import type { FullListing } from "./listings";
@@ -26,6 +27,7 @@ export function limitedTextCorrection(before: string | null, after: string | nul
 }
 
 export function offerCorrection(before: FullListing, after: ListingInput): boolean {
+  if ((before.fixedStayPrice?.cents ?? null) !== (after.fixedStayCents ?? null)) return false;
   const blocks = mergeBlocks(after.blocks.map((block) => ({ startDay: toDayNumber(block.start), endDay: toDayNumber(block.end) })));
   const flex = pruneFlexibleDays(after.flexibleDays.map(toDayNumber), blocks).sort((a, b) => a - b);
   const copy = before.correctionBaseline ?? before;
@@ -47,7 +49,7 @@ export function offerCorrection(before: FullListing, after: ListingInput): boole
 export function searchCorrection(before: HousingRequest, after: RequestInput): boolean {
   return before.city === after.city && before.country === after.country
     && before.cityLat === after.cityLat && before.cityLng === after.cityLng
-    && before.checkIn === toDayNumber(after.checkIn) && before.checkOut === toDayNumber(after.checkOut)
+    && equal(requestPeriods(before), normaliseRequestPeriods(after))
     && before.datesFlexible === after.datesFlexible && equal([...before.areas].sort(), [...after.areas].sort())
     && before.roomType === after.roomType && before.guests === after.guests
     && before.withChildren === after.withChildren && before.withPets === after.withPets

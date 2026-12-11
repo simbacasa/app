@@ -1,5 +1,8 @@
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import { InitialLoading } from "@/components/v6/initial-loading";
+import { AppScrollRestoration } from "@/components/v6/app-scroll-restoration";
+import { AppViewport } from "@/components/v6/app-viewport";
+import { BottomNav } from "@/components/v6/bottom-nav";
 import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -7,7 +10,7 @@ import { Suspense } from "react";
 import { Fraunces, Inter, VT323 } from "next/font/google";
 import "./globals.css";
 import { PublicSiteChrome } from "@/components/public-site-chrome";
-import { SiteHeader } from "@/components/site-header";
+import { SiteHeader, SiteTaskbar } from "@/components/site-header";
 
 /*
  * The three brand typefaces, self-hosted by next/font: no request reaches
@@ -46,6 +49,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#FAF6EF",
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -57,12 +61,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // on that one element, never on anything inside it.
     <html lang="en" suppressHydrationWarning
           className={`${fraunces.variable} ${inter.variable} ${vt323.variable}`}>
-      <body className="min-h-screen flex flex-col" suppressHydrationWarning>
-        <InitialLoading />
-        <PublicSiteChrome><Suspense fallback={null}><SiteHeader /></Suspense></PublicSiteChrome>
-        <main className="flex-1">{children}</main>
-        <FormValidationFeedback />
-        <PublicSiteChrome><SiteFooter /></PublicSiteChrome>
+      <body className="app-shell min-h-screen flex flex-col" suppressHydrationWarning>
+        <AppViewport />
+        <Suspense fallback={null}><AppScrollRestoration /></Suspense>
+        <div className="app-page-viewport">
+          <div id="app-scroll" className="app-scroll flex flex-col">
+            <InitialLoading />
+            <PublicSiteChrome><Suspense fallback={null}><SiteHeader /></Suspense></PublicSiteChrome>
+            <main className="flex-1">{children}</main>
+            <FormValidationFeedback />
+            <PublicSiteChrome><SiteFooter /></PublicSiteChrome>
+          </div>
+        </div>
+        <PublicSiteChrome>
+          <div className="app-taskbar">
+            <Suspense fallback={<div inert><BottomNav signedIn={false} /></div>}><SiteTaskbar /></Suspense>
+          </div>
+        </PublicSiteChrome>
       </body>
     </html>
   );

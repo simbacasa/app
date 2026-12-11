@@ -18,11 +18,13 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import postgres from "postgres";
-import { toDayNumber } from "../dates";
+import { todayInBerlin, toDayNumber } from "../dates";
+import { acceptsFixedStay, type FixedStayPrice } from "../pricing";
 import { isExactMatch, type HostTerms } from "../matching";
 import { exactMatchQuery, type SearchParams } from "../search-query";
 
-const d = toDayNumber;
+const offset = todayInBerlin() + 40 - toDayNumber("2026-03-01");
+const d = (date: string) => toDayNumber(date) + offset;
 const connectionString = process.env.DATABASE_URL;
 const hasDatabase = Boolean(connectionString);
 
@@ -43,6 +45,7 @@ interface Fixture {
   max: number | null;
   guests: number;
   price: number;
+  fixed?: FixedStayPrice;
 }
 
 /**
@@ -62,6 +65,8 @@ const FIXTURES: Fixture[] = [
   { id: 9008,  blocks: [["2026-02-01", "2026-03-01"]], min: null, max: null, guests: 4, price: 5000 },
   { id: 9009,  blocks: [["2026-03-01", "2026-04-01"]], min: null, max: null, guests: 1, price: 5000 },
   { id: 9010, blocks: [["2026-03-01", "2026-04-01"]], min: null, max: null, guests: 4, price: 12000 },
+  { id: 9011, blocks: [["2026-03-01", "2026-03-21"]], min: null, max: null, guests: 4, price: 5000,
+    fixed: { startDay: d("2026-03-01"), endDay: d("2026-03-21"), cents: 100000 } },
 ];
 
 const STAYS: [string, string][] = [
@@ -86,10 +91,10 @@ async function seed() {
   await sql(`DELETE FROM availability_blocks WHERE listing_id IN (${ids});`);
   await sql(`DELETE FROM listings WHERE id IN (${ids});`);
   await sql("DELETE FROM users WHERE id = 'pu';");
-  await sql("INSERT INTO users (id,email,email_verified,is_admin,is_banned,created_at,updated_at) VALUES ('pu','p@x.de',true,false,false,now(),now());");
+  await sql("INSERT INTO users (id,email,email_verified,is_admin,is_banned,member_status,created_at,updated_at) VALUES ('pu','p@x.de',true,false,false,'member',now(),now());");
   for (const f of FIXTURES) {
-    await sql(`INSERT INTO listings (id,host_id,title,address,lat,lng,location,price_cents,price_period,price_per_night_cents,room_type,max_guests,min_nights,max_nights,flinta_only,deposit_cents,status,created_at,updated_at)
-         VALUES (${f.id},'pu','L${f.id}','Berlin',52.5,13.4,ST_MakePoint(13.4,52.5)::geography,${f.price},'night',${f.price},'whole_flat',${f.guests},${f.min ?? "NULL"},${f.max ?? "NULL"},false,0,'published',0,0);`);
+    await sql(`INSERT INTO listings (id,host_id,title,address,lat,lng,location,price_night_cents,fixed_stay_price,price_per_night_cents,room_type,max_guests,min_nights,max_nights,flinta_only,deposit_cents,status,created_at,updated_at)
+         VALUES (${f.id},'pu','L${f.id}','Berlin',52.5,13.4,ST_MakePoint(13.4,52.5)::geography,${f.fixed ? 'NULL' : f.price},${f.fixed ? `'${JSON.stringify(f.fixed)}'::jsonb` : 'NULL'},${f.price},'whole_flat',${f.guests},${f.min ?? "NULL"},${f.max ?? "NULL"},false,0,'published',0,0);`);
     for (const [s, e] of f.blocks) {
       await sql(`INSERT INTO availability_blocks (listing_id,start_day,end_day) VALUES (${f.id},${d(s)},${d(e)});`);
     }
@@ -120,7 +125,7 @@ describe.skipIf(!hasDatabase)("SQL / TypeScript parity", () => {
           minNights: f.min, maxNights: f.max,
           maxGuests: f.guests, pricePerNightCents: f.price,
         };
-        const inTs = isExactMatch(host, {
+        const inTs = acceptsFixedStay(f.fixed, search) && isExactMatch(host, {
           stay: { checkIn: search.checkIn, checkOut: search.checkOut },
           guests: search.guests,
           maxPricePerNightCents: search.maxPricePerNightCents,

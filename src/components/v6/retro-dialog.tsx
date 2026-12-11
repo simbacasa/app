@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { pageScrollRegion } from "@/lib/app-scroll";
 import { WindowTitleBar } from "./window-title-bar";
 
 export function RetroDialog({
@@ -25,23 +26,19 @@ export function RetroDialog({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    const root = document.documentElement;
+    const root = pageScrollRegion();
     const previousOverflow = root.style.overflow;
     const viewport = window.visualViewport;
     function fitVisibleHeight() {
       if (viewport) dialog?.style.setProperty("--dialog-viewport-height", `${viewport.height}px`);
     }
-    if (lockScroll) {
-      root.style.overflow = "hidden";
-      fitVisibleHeight();
-      viewport?.addEventListener("resize", fitVisibleHeight);
-    }
+    if (lockScroll) root.style.overflow = "hidden";
+    fitVisibleHeight();
+    viewport?.addEventListener("resize", fitVisibleHeight);
     return () => {
       dialog?.close();
-      if (lockScroll) {
-        viewport?.removeEventListener("resize", fitVisibleHeight);
-        root.style.overflow = previousOverflow;
-      }
+      viewport?.removeEventListener("resize", fitVisibleHeight);
+      if (lockScroll) root.style.overflow = previousOverflow;
     };
   }, [lockScroll]);
 
@@ -58,7 +55,7 @@ export function RetroDialog({
       }}
       className={`fixed inset-0 m-auto ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
     >
-      <div className={`flex ${fullscreen ? "h-full" : "max-h-[min(85dvh,var(--dialog-viewport-height,100dvh))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
+      <div className={`flex ${fullscreen ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
         <WindowTitleBar
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={

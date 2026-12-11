@@ -58,13 +58,14 @@ describe("post prefill", () => {
 });
 
 describe("new home as a host's search", () => {
-  it("uses its place, first free stretch, size, type and first rate", () => {
+  it("uses its place, all free stretches, size, type and first rate", () => {
     const c = criteriaForListing({
       lat: 52.5, lng: 13.4, currency: "EUR", maxGuests: 2, roomType: "whole_flat",
       blocks: [{ startDay: 20, endDay: 30 }, { startDay: 5, endDay: 10 }],
       priceNightCents: null, priceWeekCents: 30000, priceMonthCents: 90000,
     });
     expect(c).toEqual({
+      availability: [{ startDay: 20, endDay: 30 }, { startDay: 5, endDay: 10 }],
       checkIn: 5, checkOut: 10, guests: 2, near: { lat: 52.5, lng: 13.4 },
       priceCents: 30000, pricePeriod: "week", currency: "EUR", roomType: "whole_flat",
     });

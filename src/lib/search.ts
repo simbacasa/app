@@ -16,7 +16,7 @@ import {
   type Block, type NearMiss, type HostTerms,
 } from "./matching";
 import { todayInBerlin } from "./dates";
-import { stayPricePerNight } from "./pricing";
+import { quoteForStay, stayPricePerNight, type FixedStayPrice } from "./pricing";
 import { areaOf } from "./visibility";
 
 interface ListingRow {
@@ -28,6 +28,7 @@ interface ListingRow {
   city: string;
   lat: number;
   lng: number;
+  fixed_stay_price: FixedStayPrice | null;
   price_night_cents: number | null;
   price_week_cents: number | null;
   price_month_cents: number | null;
@@ -55,6 +56,7 @@ export interface ResultListing {
   description: string | null;
   lat: number;
   lng: number;
+  fixedStayPrice?: FixedStayPrice | null;
   priceNightCents: number | null;
   priceWeekCents: number | null;
   priceMonthCents: number | null;
@@ -129,6 +131,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     description: row.description,
     lat: row.lat,
     lng: row.lng,
+    fixedStayPrice: row.fixed_stay_price,
     priceNightCents: row.price_night_cents,
     priceWeekCents: row.price_week_cents,
     priceMonthCents: row.price_month_cents,
@@ -157,7 +160,13 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   // night for a 5-night stay, so it moves down to the near misses.
   const span = { checkIn: params.checkIn, checkOut: params.checkOut };
   const budget = params.maxPricePerNightCents;
-  const withinBudget = (l: ResultListing) => budget === null || stayPricePerNight(l, span) <= budget;
+  const withinBudget = (l: ResultListing) => {
+    if (params.totalBudgetCents !== undefined) {
+      const total = l.fixedStayPrice?.cents ?? quoteForStay(l, span)?.totalCents;
+      return total !== undefined && total <= params.totalBudgetCents;
+    }
+    return budget === null || stayPricePerNight(l, span) <= budget;
+  };
   const exactAll = exactRows.map(toResult);
   const exact = exactAll.filter(withinBudget);
   const overBudget = exactAll.filter((l) => !withinBudget(l));

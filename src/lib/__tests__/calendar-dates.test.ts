@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { calendarMonth, compactDateRange, nightsBetween, toDayNumber as day } from "../dates";
+import { calendarMonth, compactDateRange, nightsBetween, orderDateInputs, toDayNumber as day } from "../dates";
 
 describe("shared calendar dates", () => {
+  it("keeps incomplete dates in place and orders complete dates in either direction", () => {
+    expect(orderDateInputs("2027-01-17", "2026-12-24")).toEqual(["2026-12-24", "2027-01-17"]);
+    expect(orderDateInputs("2026-12-24", "2027-01-17")).toEqual(["2026-12-24", "2027-01-17"]);
+    expect(orderDateInputs("", "2027-01-17")).toEqual(["", "2027-01-17"]);
+  });
+
   it("uses a Monday-first grid and includes leap day", () => {
     const february = calendarMonth(2028, 1);
     expect(february.weekdays[0]).toBe("Mon");

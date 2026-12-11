@@ -1,24 +1,12 @@
-import { cookies } from "next/headers";
+import { cache } from "react";
 import { currentUser, isMember } from "@/lib/session";
-import { NUDGE_DISMISSED_COOKIE } from "@/components/v3/header-frame";
 import { HeaderBar, type HeaderViewer } from "@/components/v3/header-frame";
-import { onboardingReady } from "@/lib/onboarding-progress";
 import { BottomNav } from "@/components/v6/bottom-nav";
 
-/**
- * V6 header (light masthead) and, for signed-in phones, the bottom bar.
- * Links map to existing routes only.
- */
+const getChromeUser = cache(() => currentUser().catch(() => null));
 export async function SiteHeader() {
-  const user = await currentUser().catch(() => null);
+  const user = await getChromeUser();
   const member = user ? isMember(user) : false;
-  const missingPhoto = !user?.image;
-  const missingAnswer = !Object.values(user?.profileAnswers ?? {}).some((answer) => answer?.trim());
-  // The profile nudge is optional: once dismissed it stays away for 30 days.
-  const nudgeDismissed = (await cookies()).get(NUDGE_DISMISSED_COOKIE)?.value === "1";
-  const profileSuggestion = user && !nudgeDismissed && onboardingReady(user) && (missingPhoto || missingAnswer)
-    ? missingPhoto && missingAnswer ? "both" : missingPhoto ? "photo" : "answer"
-    : null;
   const viewer: HeaderViewer = {
     signedIn: !!user,
     isMember: member,
@@ -26,14 +14,13 @@ export async function SiteHeader() {
       ? user.memberStatus === "rejected" ? "rejected"
         : (user.idCheckStatus === "submitted"
           || (user.memberStatus === "pending" && !user.invitedById && user.joinRequestedAt)) ? "application-review"
-        : profileSuggestion ? "profile-suggestion" : null
+        : null
       : null,
-    profileSuggestion,
   };
-  return (
-    <>
-      <HeaderBar viewer={viewer} />
-      <BottomNav signedIn={!!user} />
-    </>
-  );
+  return <HeaderBar viewer={viewer} />;
+}
+
+export async function SiteTaskbar() {
+  const user = await getChromeUser();
+  return <BottomNav signedIn={Boolean(user)} />;
 }

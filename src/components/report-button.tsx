@@ -15,7 +15,7 @@ export function ReportButton({ listingId }: { listingId: number }) {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="btn btn-secondary w-full sm:w-auto">
+      <button onClick={() => setOpen(true)} type="button" className="action-text v6-link inline-flex min-h-11 items-center text-xs text-ink-muted">
         Report this listing
       </button>
     );

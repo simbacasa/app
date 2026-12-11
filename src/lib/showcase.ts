@@ -21,6 +21,7 @@ export interface ShowcaseHome {
   area: string;
   coverPhotoKey: string;
   photoKeys?: string[];
+  fixedStayPrice?: typeof listings.$inferSelect.fixedStayPrice;
   pricePerNightCents: number;
   priceMonthCents: number | null;
   currency: string;
@@ -35,7 +36,7 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
     const rows = await db
       .select({
         id: listings.id, title: listings.title, summary: listings.summary, address: listings.address, city: listings.city,
-        pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
+        fixedStayPrice: listings.fixedStayPrice, pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
@@ -57,7 +58,7 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
       .map((r) => ({
         id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city),
         coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
-        priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
+        fixedStayPrice: r.fixedStayPrice, priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),
       }));
   } catch {
@@ -66,43 +67,42 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
 }
 
 
-export function noticeboardSelection(
+function noticeboardSelection(
   value: string | undefined,
   options: Map<string, { label: string; city: string }>,
 ): string {
-  if (!value) return "";
-  if (options.has(value)) return value;
-  const city = value.startsWith("city:") ? value.slice(5).trim() : "";
-  if (!city || city.length > 80) return "";
-  const key = `city:${city}`;
-  options.set(key, { label: city, city });
+  if (value === "all") return "";
+  const city = value?.startsWith("city:") ? value.slice(5).trim() : options.get(value ?? "")?.city;
+  const selected = city && city.length <= 80 ? city : "Berlin";
+  const key = `city:${selected}`;
+  options.set(key, { label: selected, city: selected });
   return key;
 }
 
-export async function getNoticeboard(location: string | undefined, limit: number, includeGallery = false) {
-  const options = new Map<string, { label: string; city: string }>();
+export async function getNoticeboard(location: string | undefined, includeGallery = false, country?: string) {
+  const options = new Map([["city:Berlin", { label: "Berlin", city: "Berlin" }]]);
   try {
-    if (!process.env.DATABASE_URL) return { homes: [], options, selected: "" };
+    if (!process.env.DATABASE_URL) return { homes: [], options, selected: noticeboardSelection(location, options) };
     const rows = await getDb().select({
-      id: listings.id, city: listings.city, address: listings.address,
+      id: listings.id, city: listings.city, country: listings.country, address: listings.address,
     }).from(listings).innerJoin(listingPhotos, and(
       eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0),
     )).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
       .orderBy(desc(listings.createdAt), desc(listings.id));
 
-    const locations = rows.map(({ id, city, address }) => {
+    const locations = rows.map(({ id, city, country, address }) => {
       const area = areaOf(address, city);
       const cityKey = `city:${city}`;
       const areaKey = `area:${area}`;
       options.set(cityKey, { label: city, city });
       if (area !== city) options.set(areaKey, { label: area, city });
-      return { id, cityKey, areaKey };
+      return { id, cityKey, country };
     });
     const selected = noticeboardSelection(location, options);
-    const ids = locations.filter((row) => !selected || row.cityKey === selected || row.areaKey === selected)
-      .slice(0, limit).map((row) => row.id);
-    return { homes: await recentHomes(limit, ids, includeGallery), options, selected };
+    const ids = locations.filter((row) => !selected || (row.cityKey.toLowerCase() === selected.toLowerCase() && (!country || row.country === country)))
+      .map((row) => row.id);
+    return { homes: await recentHomes(ids.length, ids, includeGallery), options, selected };
   } catch {
-    return { homes: [], options, selected: "" };
+    return { homes: [], options, selected: noticeboardSelection(location, options) };
   }
 }

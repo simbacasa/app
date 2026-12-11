@@ -1,3 +1,5 @@
+import { formatRequestedPeriods, requestPeriods } from "./request-periods";
+import { mergeBlocks, totalNights } from "./blocks";
 /**
  * Explore → People: members' open home searches, seen from a host's side.
  *
@@ -9,14 +11,16 @@
  * budget that falls short make a near match, with the reason, as on Places.
  */
 import { formatRange } from "./dates";
-import { budgetPerNight, formatRate, type PricePeriod } from "./pricing";
+import { budgetPerNight, formatRate, type FixedStayPrice, type PricePeriod } from "./pricing";
 import { budgetPerNightCents, SEARCH_RADIUS_M, type HousingRequest } from "./requests";
 import { distanceM } from "./swap";
 
 export type PeopleRequest = Pick<HousingRequest,
-  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng">;
+  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods">>;
 
 export interface PeopleCriteria {
+  availability?: { startDay: number; endDay: number }[];
+  fixedStayPrice?: FixedStayPrice | null;
   /** The host's free dates, as day numbers; both or neither. */
   checkIn?: number | null;
   checkOut?: number | null;
@@ -27,9 +31,11 @@ export interface PeopleCriteria {
   /** What the host would ask, in the place's currency, for one `pricePeriod`. */
   priceCents?: number | null;
   pricePeriod?: PricePeriod | null;
+  requireKnownBudget?: boolean;
   currency?: string | null;
   /** What the host offers. */
   roomType?: "whole_flat" | "shared" | null;
+  roomTypes?: import("./explore-filters").HomeType[];
 }
 
 export interface PeopleMatch<R> {
@@ -44,28 +50,43 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
 } {
   const exact: PeopleMatch<R>[] = [];
   const near: PeopleMatch<R>[] = [];
-  const hasDates = c.checkIn != null && c.checkOut != null && c.checkOut > c.checkIn;
+  const availability = c.availability ? mergeBlocks(c.availability)
+    : c.checkIn != null && c.checkOut != null && c.checkOut > c.checkIn
+      ? [{ startDay: c.checkIn, endDay: c.checkOut }] : [];
   for (const r of requests) {
     // Place and type are hard: someone looking in Hamburg isn't close to Berlin.
     if (c.near && distanceM(c.near, { lat: r.cityLat, lng: r.cityLng }) > SEARCH_RADIUS_M) continue;
+    if (c.roomTypes?.length && r.roomType !== "either" && !c.roomTypes.includes(r.roomType)) continue;
     if (c.roomType && r.roomType !== "either" && r.roomType !== c.roomType) continue;
 
     const reasons: string[] = [];
     let dateShare = 1;
     let otherFails = 0;
-    if (hasDates) {
-      const overlap = Math.min(r.checkOut, c.checkOut!) - Math.max(r.checkIn, c.checkIn!);
+    const periods = requestPeriods(r);
+    const fixed = c.fixedStayPrice;
+    if (fixed && !periods.some(period => period.startDay === fixed.startDay && period.endDay === fixed.endDay)) continue;
+    if (availability.length > 0) {
+      const overlap = periods.reduce((nights, period) => nights + availability.reduce((total, available) =>
+        total + Math.max(0, Math.min(period.endDay, available.endDay) - Math.max(period.startDay, available.startDay)), 0), 0);
       if (overlap < 1) continue;
-      if (r.checkIn < c.checkIn! || r.checkOut > c.checkOut!) {
-        reasons.push(`Needs ${formatRange(r.checkIn, r.checkOut).replace(" to ", "–")}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"}`);
-        dateShare = overlap / Math.max(1, r.checkOut - r.checkIn);
+      const requested = totalNights(periods);
+      if (overlap < requested) {
+        reasons.push(`Needs ${formatRequestedPeriods(r).replaceAll(" to ", "–")}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"}`);
+        dateShare = overlap / requested;
       }
     }
     if (c.guests && r.guests > c.guests) {
       reasons.push(`${r.guests} people, you have room for ${c.guests}`);
       otherFails++;
     }
-    if (c.priceCents != null && c.pricePeriod && r.maxBudgetCents !== null && r.budgetPeriod
+    if (fixed && r.maxBudgetCents !== null && r.budgetPeriod && (!c.currency || c.currency === r.currency)) {
+      const span = { checkIn: fixed.startDay, checkOut: fixed.endDay };
+      const budget = budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, span)! * (fixed.endDay - fixed.startDay);
+      if (budget < fixed.cents) {
+        reasons.push(`Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency)}, under your total price`);
+        otherFails++;
+      }
+    } else if (c.priceCents != null && c.pricePeriod && r.maxBudgetCents !== null && r.budgetPeriod
         && (!c.currency || c.currency === r.currency)) {
       // Both per night over the person's own stay, so months are calendar months.
       const budget = budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, r)!;
@@ -74,6 +95,10 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
         reasons.push(`Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency)}, under your price`);
         otherFails++;
       }
+    }
+    if (c.requireKnownBudget && c.priceCents != null && (r.maxBudgetCents === null || !r.budgetPeriod)) {
+      reasons.push("Budget not specified");
+      otherFails++;
     }
     const fit = personFit(dateShare, otherFails);
     (reasons.length === 0 ? exact : near).push({ request: r, reasons, fit });
@@ -88,6 +113,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
 export function criteriaForListing(l: {
   lat: number; lng: number; currency: string; maxGuests: number; roomType: "whole_flat" | "shared";
   blocks: { startDay: number; endDay: number }[];
+  fixedStayPrice?: FixedStayPrice | null;
   priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
 }): PeopleCriteria {
   const first = [...l.blocks].sort((a, b) => a.startDay - b.startDay)[0];
@@ -96,6 +122,8 @@ export function criteriaForListing(l: {
     : l.priceWeekCents !== null ? ["week", l.priceWeekCents]
     : l.priceMonthCents !== null ? ["month", l.priceMonthCents] : undefined;
   return {
+    availability: l.blocks,
+    ...(l.fixedStayPrice ? { fixedStayPrice: l.fixedStayPrice } : {}),
     checkIn: first ? first.startDay : null,
     checkOut: first ? first.endDay : null,
     guests: l.maxGuests,
@@ -111,13 +139,13 @@ export function criteriaForListing(l: {
  * The member's own search post that already covers this search: same city
  * (or within reach of it) and overlapping dates. Pass active posts only.
  */
-export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityLat" | "cityLng" | "checkIn" | "checkOut">>(
+export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityLat" | "cityLng" | "checkIn" | "checkOut"> & Partial<Pick<HousingRequest, "requestedPeriods">>>(
   own: R[], s: { city: string | null; near: { lat: number; lng: number } | null; checkIn: number; checkOut: number },
 ): R | null {
   return own.find((r) => {
     const sameCity = (s.city !== null && r.city.trim().toLowerCase() === s.city.trim().toLowerCase())
       || (s.near !== null && distanceM(s.near, { lat: r.cityLat, lng: r.cityLng }) <= SEARCH_RADIUS_M);
-    return sameCity && r.checkIn < s.checkOut && s.checkIn < r.checkOut;
+    return sameCity && requestPeriods(r).some(({ startDay, endDay }) => startDay < s.checkOut && s.checkIn < endDay);
   }) ?? null;
 }
 

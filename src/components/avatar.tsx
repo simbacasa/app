@@ -5,14 +5,16 @@ export function Avatar({
   name: string | null;
   image: string | null;
   /** Use fill inside an existing Polaroid, or portrait for a standalone card photo. */
-  size?: number | "fill" | "portrait";
+  size?: number | "fill" | "portrait" | "profile";
 }) {
   const initial = name?.trim().charAt(0).toUpperCase() || "?";
   const fill = size === "fill";
   const portrait = size === "portrait";
   const tiny = typeof size === "number" && size < 32;
-  const large = portrait || (typeof size === "number" && size >= 72);
-  const frame = fill ? "size-full" : tiny
+  const profile = size === "profile";
+  const large = profile || portrait || (typeof size === "number" && size >= 72);
+  const frame = fill ? "size-full" : profile
+    ? "w-full border border-line bg-paper px-[7px] pt-[7px] pb-3.5 shadow-sm sm:px-2 sm:pt-2 sm:pb-4 lg:px-2.5 lg:pt-2.5 lg:pb-5" : tiny
     ? "border border-line bg-paper p-px"
     : large
       ? "border border-line bg-[#FFFCF6] px-1 pt-1 pb-2.5 shadow-sm"

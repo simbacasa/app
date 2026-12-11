@@ -1,5 +1,9 @@
 "use client";
 
+import { scrollPageToTop } from "@/lib/app-scroll";
+import { requestPeriods } from "@/lib/request-periods";
+import { TOO_MANY_SEARCHES } from "@/lib/request-rules";
+import { orderDateInputs } from "@/lib/dates";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 
 import { publishingStep, type PublishingSteps } from "@/lib/publishing-steps";
@@ -18,6 +22,8 @@ import { areasFor } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
+import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
+import type { SearchListingDraft } from "@/lib/listing-draft";
 import { PlaceInput } from "./place-input";
 import { formatRange } from "@/lib/dates";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
@@ -29,8 +35,8 @@ type Period = "night" | "week" | "month";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvance }: {
-  existing?: HousingRequest; ownPlaces?: OwnPlace[];
+export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance }: {
+  existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
@@ -41,8 +47,16 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
   const e = existing;
   const p = existing ? undefined : prefill;
 
-  const [checkIn, setCheckIn] = useState(e ? fromDayNumber(e.checkIn) : p?.from != null ? fromDayNumber(p.from) : "");
-  const [checkOut, setCheckOut] = useState(e ? fromDayNumber(e.checkOut) : p?.until != null ? fromDayNumber(p.until) : "");
+  const existingRanges = e ? requestPeriods(e) : [];
+  const [checkIn, setCheckIn] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : p?.from != null ? fromDayNumber(p.from) : "");
+  const [checkOut, setCheckOut] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].endDay) : p?.until != null ? fromDayNumber(p.until) : "");
+
+  function editDates(start: string, end: string) {
+    const [first, last] = orderDateInputs(start, end);
+    setCheckIn(first);
+    setCheckOut(last);
+  }
+
   const [datesFlexible, setDatesFlexible] = useState(e?.datesFlexible ?? false);
   const [place, setPlace] = useState<PlaceSuggestion | null>(e ? {
     name: e.city, label: e.city, country: e.country, lat: e.cityLat, lng: e.cityLng,
@@ -67,6 +81,41 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
     e?.swapListingId ?? (ownPlaces.length === 1 ? ownPlaces[0].id : null));
   const swapPlace = offerSwap ? ownPlaces.find((p) => p.id === swapListingId) ?? null : null;
 
+  const [suggestedCity, setSuggestedCity] = useState("");
+  const [suggestedAreas, setSuggestedAreas] = useState<string[]>([]);
+
+  function applyDraft(draft: SearchListingDraft) {
+    if (draft.city) {
+      setPlace(null);
+      setSuggestedCity(draft.city);
+      setSuggestedAreas(draft.areas);
+    }
+    if (draft.description) setNote(draft.description.slice(0, REQUEST_NOTE_MAX));
+    const [first, ...others] = draft.periods;
+    if (first) editDates(first.start, first.end);
+    if (draft.datesFlexible !== null) setDatesFlexible(draft.datesFlexible);
+    if (draft.roomType) setRoomType(draft.roomType);
+    if (draft.guests !== null) setGuests(String(draft.guests));
+    if (draft.budget !== null && draft.budgetPeriod) {
+      setBudget(String(draft.budget));
+      setBudgetPeriod(draft.budgetPeriod);
+    }
+    if (draft.needsAnmeldung !== null) setNeedsAnmeldung(draft.needsAnmeldung);
+    if (draft.withPets !== null) setWithPets(draft.withPets);
+    if (draft.withChildren != null) setWithChildren(draft.withChildren);
+    if (draft.flintaOnly != null) setFlintaOnly(draft.flintaOnly);
+    if (first) setExtraPeriods(others);
+  }
+
+  const [extraPeriods, setExtraPeriods] = useState<SearchListingDraft["periods"]>(
+    existingRanges.slice(1).map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) })),
+  );
+
+  function editExtraPeriod(index: number, start: string, end: string) {
+    const [first, last] = orderDateInputs(start, end);
+    setExtraPeriods(periods => periods.map((period, i) => i === index ? { start: first, end: last } : period));
+  }
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
@@ -74,7 +123,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
   const flow = !e;
   const [pagePreview, setPreview] = useState(false);
   const preview = wizard ? wizard.step === 2 : pagePreview;
-  const showStep = (next: boolean) => { setPreview(next); window.scrollTo({ top: 0 }); };
+  const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   const nights =
     checkIn && checkOut
@@ -97,6 +146,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
     const draft = readPublishingDraft();
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     const { values } = draft;
+    if ("extraPeriods" in values) setExtraPeriods(values.extraPeriods as typeof extraPeriods);
     if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
     if ("checkOut" in values) setCheckOut(values.checkOut as typeof checkOut);
     if ("datesFlexible" in values) setDatesFlexible(values.datesFlexible as typeof datesFlexible);
@@ -129,6 +179,10 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
       return;
     }
 
+    if (extraPeriods.some(({ start, end }) => !start || !end || start >= end)) {
+      setError("Enter a move-in and later move-out date for every period.");
+      return;
+    }
     if (wizard?.step === 0) { onAdvance?.(); return; }
 
     if (offerSwap && !swapPlace) {
@@ -146,7 +200,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
-          checkIn, checkOut, datesFlexible, areas, note: note.trim() || null, roomType,
+          checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: note.trim() || null, roomType,
           guests: Number(guests), withChildren, withPets,
           maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
           budgetPeriod, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
@@ -157,7 +211,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
       const body = (await response.json()) as { error?: string; id?: number; needsPublishingMembership?: boolean };
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
-        if (body.needsPublishingMembership) savePublishingDraft({ checkIn, checkOut, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, wizard?.draftPath);
+        if (body.needsPublishingMembership) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, wizard?.draftPath);
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
@@ -195,6 +249,7 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
             </PreviewRow>
             <PreviewRow label="When">
               {checkIn && checkOut && !invalidDates ? formatRange(toDayNumber(checkIn), toDayNumber(checkOut)) : "Not set"}
+              {extraPeriods.map(({ start, end }, index) => <span className="block" key={index}>{formatRange(toDayNumber(start), toDayNumber(end))}</span>)}
               {datesFlexible && <span className="block text-xs font-normal text-ink-muted">Dates flexible</span>}
             </PreviewRow>
             <PreviewRow label="Type">{roomLabel}</PreviewRow>
@@ -213,6 +268,10 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
             </PreviewRow>
           </dl>
           {note.trim() && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{note}</p>}
+          {wizard?.onEditStep && <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit basics</button>
+            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(1)}>Edit details</button>
+          </div>}
           <PreviewNote />
         </>
       ) : !wizard && (
@@ -227,18 +286,24 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
-      <Section title="When" hint="Use one date range per search post.">
+      {aiEnabled && !existing && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX} onDraft={applyDraft}
+        onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
+        missing={([
+          (!checkIn || !checkOut || invalidDates) && { label: "Confirm your move-in and move-out dates.", target: "checkIn", step: 0 },
+          !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
+        ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false)} />}
+      <Section title="When" hint="Add each period you need separately.">
         {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="checkIn">Move in</label>
             <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" required min={e ? undefined : today} className="field"
-                   value={checkIn} onInput={(e) => setCheckIn(e.currentTarget.value)} />
+                   value={checkIn} onBlur={(event) => editDates(event.currentTarget.value, checkOut)} onInput={(e) => setCheckIn(e.currentTarget.value)} />
           </div>
           <div>
             <label className="label" htmlFor="checkOut">Move out</label>
-            <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" required min={checkIn || today} className="field"
-                   value={checkOut} onInput={(e) => setCheckOut(e.currentTarget.value)} />
+            <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" required min={e ? undefined : today} className="field"
+                   value={checkOut} onBlur={(event) => editDates(checkIn, event.currentTarget.value)} onInput={(e) => setCheckOut(e.currentTarget.value)} />
           </div>
         </div>
         {(
@@ -252,14 +317,52 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
             {nights > 0 && <>{nights} {nights === 1 ? "night" : "nights"}</>}
           </p>
         )}
+        {extraPeriods.map(({ start, end }, index) => (
+          <fieldset key={index} className="space-y-2 border-t border-line pt-3">
+            <legend className="label">Period {index + 2}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="min-w-0">
+                <span className="label">Move in</span>
+                <input type="date" className="field" max="9999-12-31" min={e ? undefined : today} required value={start}
+                  onInput={event => {
+                    const value = event.currentTarget.value;
+                    setExtraPeriods(periods => periods.map((period, i) => i === index ? { ...period, start: value } : period));
+                  }}
+                  onBlur={event => editExtraPeriod(index, event.currentTarget.value, end)} />
+              </label>
+              <label className="min-w-0">
+                <span className="label">Move out</span>
+                <input type="date" className="field" max="9999-12-31" min={e ? undefined : today} required value={end}
+                  onInput={event => {
+                    const value = event.currentTarget.value;
+                    setExtraPeriods(periods => periods.map((period, i) => i === index ? { ...period, end: value } : period));
+                  }}
+                  onBlur={event => editExtraPeriod(index, start, event.currentTarget.value)} />
+              </label>
+            </div>
+            <StayDateCalendar today={today} checkIn={start} checkOut={end}
+              onSelect={(first, last) => editExtraPeriod(index, first, last)} />
+            <button type="button" className="v6-link min-h-11" onClick={() => setExtraPeriods(periods => periods.filter((_, i) => i !== index))}>Remove period</button>
+          </fieldset>
+        ))}
+        <button type="button" className="btn btn-secondary" disabled={!checkIn || !checkOut || invalidDates || extraPeriods.length >= 23}
+          onClick={() => setExtraPeriods(periods => [...periods, { start: "", end: "" }])}>+ Add another period</button>
         <Check checked={datesFlexible} onChange={setDatesFlexible}
                label="My dates are flexible"
                hint="Hosts see this, so they know it's worth offering slightly different dates." />
       </Section>
 
       <Section title="Where">
-        <PlaceInput id="place" place={place} required
-                    onChange={(p) => { setPlace(p); setAreas([]); }} />
+        {suggestedCity && !place && <p className="text-sm text-ink-muted">Confirm the city using the location suggestions.</p>}
+        <label className="sr-only" htmlFor="place">City</label>
+        <PlaceInput key={suggestedCity} placeholder="Enter a city..." id="place" place={place} initialText={suggestedCity} required
+          onChange={(selected) => {
+            setPlace(selected);
+            const matches = selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0;
+            setAreas(selected && matches ? areasFor(selected.name, selected.country).filter(area =>
+              suggestedAreas.some(value => value.localeCompare(area, undefined, { sensitivity: "base" }) === 0)) : []);
+            if (selected) setSuggestedAreas([]);
+          }} />
         {place && cityAreas.length > 0 && (
           <>
           <p className="text-xs text-ink-faint">
@@ -368,8 +471,9 @@ export function RequestForm({ existing, ownPlaces = [], prefill, wizard, onAdvan
       </div>
 
       {error && (
-        <RetroError className="mt-6" title={needsPublishingAccess ? "Publishing access needed" : undefined}>
+        <RetroError className="mt-6" title={error === TOO_MANY_SEARCHES ? "You already have two active home searches." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
+          {error === TOO_MANY_SEARCHES && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings">Manage my posts</a>}
           {needsPublishingAccess && (
             <>
               {wizard ? (

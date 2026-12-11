@@ -10,3 +10,5 @@ export type ProfilePromptKey = keyof typeof profilePrompts;
 export type ProfileAnswers = Partial<Record<ProfilePromptKey, string>>;
 export const profilePromptKeys = Object.keys(profilePrompts) as ProfilePromptKey[];
 export const PROFILE_ANSWER_MAX = 300;
+
+export const NUDGE_DISMISSED_COOKIE = "sc_profile_nudge_dismissed";

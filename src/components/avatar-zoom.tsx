@@ -9,23 +9,25 @@ import { RetroDialog } from "./v6/retro-dialog";
  * just the initial, with nothing to open.
  */
 export function AvatarZoom({
-  name, image, size = 40,
+  name, image, size = 40, locale = "en",
 }: {
-  name: string | null; image: string | null; size?: number;
+  name: string | null; image: string | null; size?: number | "profile"; locale?: "en" | "de";
 }) {
   const [open, setOpen] = useState(false);
+
+  const de = locale === "de";
 
   if (!image) return <Avatar name={name} image={null} size={size} />;
 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-              className="shrink-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2"
-              aria-label={`See ${name ?? "this member"}'s photo`}>
+              className={`shrink-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 ${size === "profile" ? "block w-full" : ""}`}
+              aria-label={de ? "Profilfoto vergrößern" : `See ${name ?? "this member"}'s photo`}>
         <Avatar name={name} image={image} size={size} />
       </button>
       {open && (
-        <RetroDialog title={name || "Member photo"} onClose={() => setOpen(false)} bodyClassName="">
+        <RetroDialog title={name || (de ? "Profilfoto" : "Member photo")} closeLabel={de ? "Foto schließen" : "Close photo"} onClose={() => setOpen(false)} bodyClassName="">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt={name ?? ""} className="block w-full max-h-[75dvh] object-contain" />
         </RetroDialog>

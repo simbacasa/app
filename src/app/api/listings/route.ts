@@ -1,3 +1,4 @@
+import { listingPhotoError } from "@/lib/photos";
 import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
 import { syncListingPost } from "@/lib/bot";
@@ -24,11 +25,15 @@ export async function POST(request: Request) {
       );
     }
 
-    if (parsed.data.blocks.length !== 1) {
-      return Response.json({ error: "Choose one date range per post. Create a new post for other dates." }, { status: 400 });
+    if (parsed.data.utilitiesIncluded == null || !parsed.data.mandatoryCosts) {
+      return Response.json({ error: "Confirm whether utilities are included and describe any mandatory costs." }, { status: 400 });
     }
 
-    if (!validNewListingDates(parsed.data.blocks[0], publishingNow())) {
+    const photoError = listingPhotoError(parsed.data.photoKeys, user.id);
+    if (photoError) return Response.json({ error: photoError }, { status: 400 });
+
+    const now = publishingNow();
+    if (!parsed.data.blocks.every((block) => validNewListingDates(block, now))) {
       return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
     }
 

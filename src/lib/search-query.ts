@@ -13,6 +13,7 @@
  * A test asserts they do — if you change one, change the other.
  */
 
+import type { HomePreferences, HomeType } from "./explore-filters";
 import { noticeboardNeighbourhood } from "./noticeboard-search";
 import { liveOfferSql } from "./post-discovery";
 import { todayInBerlin } from "./dates";
@@ -27,6 +28,9 @@ export interface SearchParams {
   budgetPeriod?: import("./pricing").PricePeriod;
   budgetPeriodNights?: number;
   roomType: "whole_flat" | "shared" | null;
+  roomTypes?: HomeType[];
+  preferences?: HomePreferences;
+  totalBudgetCents?: number;
   flintaOnly: boolean;
   /** Hard requirements, like FLINTA: never relaxed. */
   anmeldung: boolean;
@@ -43,7 +47,7 @@ export interface SearchParams {
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
   l.id, l.host_id, l.title, l.description, l.address, l.city, l.lat, l.lng,
-  l.price_night_cents, l.price_week_cents, l.price_month_cents,
+  l.fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
   l.price_per_night_cents, l.currency,
   l.room_type, l.flatmate_count, l.max_guests,
   l.flinta_only, l.deposit_cents, l.anmeldung, l.pets_allowed, l.min_nights, l.max_nights,
@@ -99,8 +103,15 @@ function commonFilters(
   if (budgetCents !== null) {
     clauses.push(`l.price_per_night_cents <= ${q.bind(budgetCents)}`);
   }
-  if (p.roomType !== null) {
+  if (p.roomTypes?.length) {
+    clauses.push(`l.room_type = ANY(${q.bind(p.roomTypes)}::text[])`);
+  } else if (p.roomType !== null) {
     clauses.push(`l.room_type = ${q.bind(p.roomType)}`);
+  }
+  if (p.preferences?.furnished) clauses.push("l.property_details->>'furnishing' = 'Furnished'");
+  if (p.preferences?.utilities) clauses.push("l.utilities_included IS TRUE");
+  if (p.preferences?.amenities.length) {
+    clauses.push(`(l.property_details->'amenities') ?& ${q.bind(p.preferences.amenities)}::text[]`);
   }
   if (p.flintaOnly) {
     // An eligibility boundary, not a preference: never relaxed, never widened.
@@ -154,6 +165,8 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
     SELECT ${LISTING_COLUMNS}
     FROM listings l
     WHERE ${clauses.join("\n      AND ")}
+      AND (l.fixed_stay_price IS NULL OR ((l.fixed_stay_price->>'startDay')::integer = ${checkIn}
+        AND (l.fixed_stay_price->>'endDay')::integer = ${checkOut}))
       AND ${nightsA} >= COALESCE(l.min_nights, 1)
       AND ${nightsB} <= COALESCE(l.max_nights, 100000000)
       AND EXISTS (
@@ -197,6 +210,8 @@ export function relaxedQuery(
     SELECT ${LISTING_COLUMNS}
     FROM listings l
     WHERE ${clauses.join("\n      AND ")}
+      AND (l.fixed_stay_price IS NULL OR ((l.fixed_stay_price->>'startDay')::integer = ${q.bind(p.checkIn)}
+        AND (l.fixed_stay_price->>'endDay')::integer = ${q.bind(p.checkOut)}))
       ${exclusion}
       AND EXISTS (
         SELECT 1 FROM availability_blocks b

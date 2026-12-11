@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/v3/kit";
 import type { PlaceSuggestion } from "@/lib/geo";
 
 /**
@@ -8,11 +9,12 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, onEdit, onSubmitText, inputClassName = "field", required = false, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
   onEdit?: () => void;
+  onClear?: () => void;
   onSubmitText?: (text: string) => void;
   inputClassName?: string;
   place: PlaceSuggestion | null;
@@ -78,6 +80,8 @@ export function PlaceInput({
     onChange(p);
   }
 
+  const clear = onClear ?? (place ? () => onChange(null) : undefined);
+
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter" && onSubmitText && (!open || (highlighted < 0 && suggestions.length !== 1))) {
       e.preventDefault();
@@ -89,13 +93,15 @@ export function PlaceInput({
       closeSuggestions();
       return;
     }
+    if (e.key === "Enter" && open) e.preventDefault();
+    if (e.key === "Tab") closeSuggestions();
     if (!open || suggestions.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setHighlighted((h) => (h + 1) % suggestions.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlighted((h) => (h - 1 + suggestions.length) % suggestions.length);
+      setHighlighted((h) => h <= 0 ? suggestions.length - 1 : h - 1);
     } else if (e.key === "Enter" && (highlighted >= 0 || suggestions.length === 1)) {
       e.preventDefault();
       choose(suggestions[Math.max(0, highlighted)]);
@@ -104,11 +110,12 @@ export function PlaceInput({
 
   return (
     <div ref={boxRef} className="relative">
+      <Icon name="pin" className="pointer-events-none absolute left-3 top-3.5 size-4 text-petrol" />
       <input suppressHydrationWarning
         id={id}
         required={required}
         maxLength={80}
-        className={inputClassName}
+        className={`${inputClassName} !min-h-11 w-full !rounded-none !border-petrol !bg-background !pl-9 text-sm ${clear ? "!pr-11" : ""}`}
         value={text}
         autoComplete="off"
         placeholder={placeholder}
@@ -127,22 +134,34 @@ export function PlaceInput({
         }}
         onFocus={() => suggestions.length > 0 && setOpen(true)}
         onKeyDown={onKeyDown}
+        role="combobox"
+        aria-controls={open ? `${id}-suggestions` : undefined}
+        aria-activedescendant={open && highlighted >= 0 ? `${id}-place-${highlighted}` : undefined}
         aria-autocomplete="list"
         aria-expanded={open}
       />
+      {clear && <button type="button" aria-label="Clear city" onClick={() => {
+        closeSuggestions();
+        setText("");
+        clear();
+        boxRef.current?.querySelector("input")?.focus();
+      }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full card overflow-hidden shadow-lg max-h-64 overflow-y-auto"
+        <ul id={`${id}-suggestions`} className="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto overscroll-contain border border-petrol bg-background shadow-[2px_2px_0_var(--color-line-strong)]"
             role="listbox">
           {suggestions.map((s, i) => (
-            <li key={`${s.label},${i}`}>
+            <li key={`${s.label},${i}`} role="presentation">
               <button
                 type="button"
+                onMouseDown={event => event.preventDefault()}
                 onClick={() => choose(s)}
                 onMouseEnter={() => setHighlighted(i)}
+                id={`${id}-place-${i}`}
+                tabIndex={-1}
                 role="option"
                 aria-selected={i === highlighted}
                 className={`w-full text-left px-3 py-3 text-sm ${
-                  i === highlighted ? "bg-accent-soft text-accent-ink" : "hover:bg-paper"
+                  i === highlighted ? "bg-petrol-tint text-petrol" : "hover:bg-petrol-tint"
                 }`}
               >
                 {s.label}

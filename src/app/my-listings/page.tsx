@@ -122,17 +122,17 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   {l.title}
                 </Link>
                 <p className="mt-0.5 text-sm text-ink-soft">
-                  {formatAllRates(l, l.currency)}
+                  {l.pausedReason === "pricing_review" ? "Price review needed" : formatAllRates(l, l.currency)}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {l.status === "published" && !l.expired && <span className="text-xs text-ink-muted">{language === "de" ? "Aktiv" : "Active"}</span>}
-                  {l.status === "taken" && <span className="badge bg-paper text-ink-soft border border-line">Taken</span>}
-                  {l.status === "hidden" && <span className="badge bg-flinta-soft text-flinta">Hidden by an admin</span>}
+                  {l.status === "taken" && <span className="badge action-meta bg-paper text-ink-soft border border-line">Taken</span>}
+                  {l.status === "hidden" && <span className="badge action-meta bg-flinta-soft text-flinta">Hidden by an admin</span>}
                   {l.status === "paused" && !l.expired && (
-                    <span className="badge bg-flexible-soft text-flexible">{l.pausedReason === "confirmation" ? "Paused: confirmation needed" : "Paused"}</span>
+                    <span className="badge action-meta bg-flexible-soft text-flexible">{l.pausedReason === "confirmation" ? "Paused: confirmation needed" : "Paused"}</span>
                   )}
                   {l.expired && (l.status === "published" || l.status === "archived" || l.status === "paused") && (
-                    <span className="badge bg-flexible-soft text-flexible">Dates have passed</span>
+                    <span className="badge action-meta bg-flexible-soft text-flexible">Dates have passed</span>
                   )}
                 </div>
               </div>
@@ -144,9 +144,11 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               )}
               <div className="mt-4">
                 {((l.status === "published" && due(l.availabilityConfirmedAt)) || (l.status === "paused" && l.pausedReason === "confirmation")) && !l.expired && <ReconfirmAvailability kind="offer" id={l.id} language={language} />}
-                <MyListingActions id={l.id} status={l.status}
+                {l.pausedReason === "pricing_review" && !l.expired ? (
+                  <Link href={`/listing/${l.id}/edit`} className="btn btn-primary">Review price</Link>
+                ) : <MyListingActions id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
                                   language={language} suggestedGuests={suggestedGuests.get(l.id)}
-                                  blocks={l.blocks} expired={l.expired} />
+                                  blocks={l.blocks} expired={l.expired} />}
               </div>
             </article>
           ))}
@@ -168,7 +170,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
           {requests.map((r) => (
             <HomeSearchCard key={r.id} href={`/requests/${r.id}`} editorialTitle={false}
               member={{ name: user.name, image: user.image, idChecked: user.idCheckStatus === "verified" }}
-              city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
+              city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} requestedPeriods={r.requestedPeriods} guests={r.guests}
               roomLabel={ROOM_LABEL[r.roomType]}
               budget={r.maxBudgetCents !== null && r.budgetPeriod !== null
                 ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null}
@@ -182,7 +184,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                     </Link>
                   )}
                   {((isActiveRequest(r) && due(r.availabilityConfirmedAt)) || (r.status === "paused" && r.pausedReason === "confirmation" && r.checkOut > today)) && <ReconfirmAvailability kind="search" id={r.id} language={language} />}
-                  <RequestActions language={language} id={r.id} status={effectiveStatus(r, today)} datesPassed={r.checkOut <= today} />
+                  <RequestActions language={language} id={r.id} status={effectiveStatus(r, today)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut <= today} />
                 </>
               } />
           ))}

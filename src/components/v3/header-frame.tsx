@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
+import { HomeBanner } from "./home-banner";
 import { LionSeal } from "@/components/v6/lion-seal";
 
 /**
@@ -17,20 +18,12 @@ import { LionSeal } from "@/components/v6/lion-seal";
  */
 export type HeaderViewer = {
   signedIn: boolean; isMember: boolean;
-  notice: "rejected" | "application-review" | "profile-suggestion" | null;
-  profileSuggestion: "both" | "photo" | "answer" | null;
+  notice: "rejected" | "application-review" | null;
 };
-
-/** Cookie that hides the optional profile nudge (30 days). */
-export const NUDGE_DISMISSED_COOKIE = "sc_profile_nudge_dismissed";
 
 export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const path = usePathname() ?? "/";
-  const [nudgeHidden, setNudgeHidden] = useState(false);
-  function dismissNudge() {
-    document.cookie = `${NUDGE_DISMISSED_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
-    setNudgeHidden(true);
-  }
+  const home = path === "/";
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -63,35 +56,50 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   ];
 
   const menuLink =
-    "flex min-h-11 items-center border-l-2 border-transparent px-3 text-left font-medium " +
+    "action-text flex min-h-11 items-center border-l-2 border-transparent px-3 text-left " +
     "hover:bg-petrol-tint focus-visible:bg-petrol-tint aria-[current=page]:border-petrol aria-[current=page]:bg-petrol-tint";
 
   return (
-    <header className="relative z-30 bg-background text-ink">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5 lg:h-[4.5rem] lg:px-6">
-        <Link href="/" aria-label={viewer.signedIn ? "SimbaCasa front page" : "SimbaCasa home"}
-              onNavigate={closeMenu} className="flex min-h-11 shrink-0 items-center gap-2.5">
-          <LionSeal size={24} className="sm:hidden" />
-          <LionSeal size={30} className="max-sm:hidden" />
-          <Image src="/brand/simbacasa-wordmark.svg" alt="" width={896} height={120}
-                 unoptimized className={viewer.signedIn ? "h-6 w-auto sm:h-[30px]" :
-                   "h-auto w-[clamp(4rem,calc(100vw-16rem),11.375rem)] sm:h-[30px] sm:w-auto"} />
-        </Link>
+    <>
+    {home && <HomeBanner />}
+    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : "bg-background"}`}>
+      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "h-16 max-w-6xl px-5 lg:h-[4.5rem] lg:px-6"}`}>
+        {!home && (
+          <Link href="/" aria-label={viewer.signedIn ? "SimbaCasa front page" : "SimbaCasa home"}
+                onNavigate={closeMenu} className="flex min-h-11 shrink-0 items-center gap-2.5">
+            <LionSeal size={24} className="sm:hidden" />
+            <LionSeal size={30} className="max-sm:hidden" />
+            <Image src="/brand/simbacasa-wordmark.svg" alt="" width={896} height={120}
+                   unoptimized className={viewer.signedIn ? "h-6 w-auto sm:h-[30px]" :
+                     "h-auto w-[clamp(4rem,calc(100vw-16rem),11.375rem)] sm:h-[30px] sm:w-auto"} />
+          </Link>
+        )}
 
-        <div className="flex items-center gap-1">
+        <div className={`flex items-center gap-1 ${home ? "ml-auto" : ""}`}>
           {!viewer.signedIn && (
             <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
                   className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
           )}
 
           {/* Every screen size: a native <details> menu, works before JS. */}
-          <details ref={menu} className="group">
-            <summary aria-label="Menu"
-                     className="grid size-11 cursor-pointer list-none place-items-center text-petrol hover:bg-petrol-tint group-open:bg-petrol-tint group-open:shadow-[inset_1px_1px_var(--color-line-strong)] [&::-webkit-details-marker]:hidden">
-              <svg viewBox="0 0 24 24" className="size-6 group-open:hidden" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M4 8h16M4 16h16" /></svg>
-              <svg viewBox="0 0 24 24" className="hidden size-6 group-open:block" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </summary>
-            <div className="absolute inset-x-5 top-full z-40 ml-auto max-w-xs border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)]">
+          <details ref={menu} className={home ? "group relative" : "group"}>
+            {home ? (
+              <summary aria-label="Open navigation menu"
+                       className="btn btn-primary flex h-11 min-w-14 cursor-pointer list-none items-center justify-center gap-1 !px-2 [&::-webkit-details-marker]:hidden group-open:shadow-[inset_2px_2px_var(--color-petrol-deep)]">
+                <Image src="/landing/welcome-house.png" alt="" width={24} height={24}
+                       unoptimized className="[image-rendering:pixelated]" />
+                <svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true" fill="currentColor">
+                  <path d="M0 0h8v1H7v1H6v1H5v2H3V3H2V2H1V1H0z" />
+                </svg>
+              </summary>
+            ) : (
+              <summary aria-label="Menu"
+                       className="grid size-11 cursor-pointer list-none place-items-center text-petrol hover:bg-petrol-tint group-open:bg-petrol-tint group-open:shadow-[inset_1px_1px_var(--color-line-strong)] [&::-webkit-details-marker]:hidden">
+                <svg viewBox="0 0 24 24" className="size-6 group-open:hidden" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M4 8h16M4 16h16" /></svg>
+                <svg viewBox="0 0 24 24" className="hidden size-6 group-open:block" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </summary>
+            )}
+            <div className={`absolute top-full z-40 border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)] ${home ? "right-0 mt-1 w-[min(20rem,calc(100vw-2*var(--landing-gutter)))]" : "inset-x-5 ml-auto max-w-xs"}`}>
               <WindowTitleBar label="Menu" />
               <nav aria-label="Menu" className="grid border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong p-2 text-[0.9375rem]">
                 {viewer.signedIn && (
@@ -143,33 +151,16 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </div>
       </div>
 
-      {viewer.notice && !(viewer.notice === "profile-suggestion" && nudgeHidden)
-        && (viewer.notice !== "profile-suggestion" || path !== "/profile")
-        && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
+      {viewer.notice && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
         <div className="bg-petrol-tint text-sm text-petrol-deep">
-          <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-2.5 lg:px-6">
-            <p className="min-w-0 flex-1">
+          <p className="mx-auto max-w-6xl px-5 py-2.5 lg:px-6">
             {viewer.notice === "rejected" ? "Your request to join wasn't approved."
-              : viewer.notice === "application-review" ? <>We’re reviewing your application. <Link href="/join" className="link font-medium">View status</Link></>
-              : <>
-                  Make your profile yours.{" "}
-                  {viewer.profileSuggestion === "both" ? "Add a photo or answer a question."
-                    : viewer.profileSuggestion === "photo" ? "Add a profile photo."
-                    : "Answer a profile question."}{" "}
-                  <Link href="/profile" className="link font-medium">Edit profile</Link>
-                </>}
-            </p>
-            {/* Only the optional nudge can be dismissed; status notices stay. */}
-            {viewer.notice === "profile-suggestion" && (
-              <button type="button" aria-label="Dismiss" onClick={dismissNudge}
-                      className="btn btn-secondary !min-h-8 !min-w-8 shrink-0 !p-0 !bg-background text-xl leading-none">
-                ×
-              </button>
-            )}
-          </div>
+              : <>We’re reviewing your application. <Link href="/join" className="link font-medium">View status</Link></>}
+          </p>
         </div>
       )}
     </header>
+    </>
   );
 }
 

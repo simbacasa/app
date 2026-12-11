@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { formatRange } from "@/lib/dates";
+import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
+import { totalNights } from "@/lib/blocks";
+import type { Block } from "@/lib/matching";
 import { PostKind } from "./post-kind";
 import { Avatar } from "./avatar";
 
@@ -17,6 +19,7 @@ export interface HomeSearchCardProps {
   city: string;
   checkIn: number;
   checkOut: number;
+  requestedPeriods?: Block[] | null;
   guests: number;
   roomLabel: string;
   budget?: string | null;
@@ -31,9 +34,10 @@ export interface HomeSearchCardProps {
 }
 
 export function HomeSearchCard({
-  href, member, city, checkIn, checkOut, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer, editorialTitle = true,
+  href, member, city, checkIn, checkOut, requestedPeriods, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer, editorialTitle = true,
 }: HomeSearchCardProps) {
-  const nights = checkOut - checkIn;
+  const dates = { checkIn, checkOut, requestedPeriods };
+  const nights = totalNights(requestPeriods(dates));
   const name = member?.name ?? "A member";
   const body = (
     <>
@@ -54,7 +58,7 @@ export function HomeSearchCard({
           )}
         </div>
         <p className="mt-1 text-sm text-petrol font-medium">
-          {formatRange(checkIn, checkOut)} · {nights} {nights === 1 ? "night" : "nights"} · {guests} {guests === 1 ? "person" : "people"}
+          {formatRequestedPeriods(dates) || "Dates covered"} · {nights} {nights === 1 ? "night" : "nights"} · {guests} {guests === 1 ? "person" : "people"}
         </p>
         {note && (
           <p className="display mt-2 text-[1.0625rem] leading-snug text-ink line-clamp-2">
