@@ -1,8 +1,10 @@
+import { explorePublishingCopy } from "@/lib/explore-copy";
+import { confirmationStage } from "@/lib/listing-reconfirmation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { ReconfirmAvailability } from "@/components/reconfirm-availability";
-import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
 import { getListingsByHost } from "@/lib/listings";
 import { formatAllRates } from "@/lib/pricing";
@@ -29,21 +31,23 @@ const ROOM_LABEL = {
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Posts · SimbaCasa" };
 
-export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ feedback?: string }> }) {
+export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ feedback?: string; lang?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/my-listings");
 
-  const [listings, requests, toReview, feedback, { feedback: feedbackSent }] = await Promise.all([
+  const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
     feedbackToGive(user.id), searchParams,
   ]);
-  const today = todayInBerlin();
-  // Who to offer when marking a place taken: the members who asked about it.
-  const candidates = new Map(await Promise.all(
-    listings.filter((l) => l.status === "published")
-      .map(async (l) => {
-        const people = await guestCandidates(l.id, user.id);
-        return [l.id, onboardingReady(user) ? people : people.map((p) => ({ ...p, telegramHandle: null }))] as const;
+  const now = new Date();
+  const today = todayInBerlin(now);
+  const due = (confirmedAt: Date | null) => confirmedAt && confirmationStage(confirmedAt, now) !== "current";
+  const language = lang === "de" ? "de" : "en";
+  const suggestedGuests = new Map(await Promise.all(
+    listings.filter((listing) => listing.status === "published" && !listing.expired)
+      .map(async (listing) => {
+        const people = await guestCandidates(listing.id, user.id);
+        return [listing.id, onboardingReady(user) ? people : people.map((person) => ({ ...person, telegramHandle: null }))] as const;
       }),
   ));
 
@@ -118,16 +122,17 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   {l.title}
                 </Link>
                 <p className="mt-0.5 text-sm text-ink-soft">
-                  {formatAllRates(l, l.currency)}
+                  {l.pausedReason === "pricing_review" ? "Price review needed" : formatAllRates(l, l.currency)}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {l.status === "taken" && <span className="badge bg-paper text-ink-soft border border-line">Taken</span>}
-                  {l.status === "hidden" && <span className="badge bg-flinta-soft text-flinta">Hidden by an admin</span>}
-                  {l.status === "paused" && (
-                    <span className="badge bg-flexible-soft text-flexible">Paused: confirm it’s still available</span>
+                  {l.status === "published" && !l.expired && <span className="text-xs text-ink-muted">{language === "de" ? "Aktiv" : "Active"}</span>}
+                  {l.status === "taken" && <span className="badge action-meta bg-paper text-ink-soft border border-line">Taken</span>}
+                  {l.status === "hidden" && <span className="badge action-meta bg-flinta-soft text-flinta">Hidden by an admin</span>}
+                  {l.status === "paused" && !l.expired && (
+                    <span className="badge action-meta bg-flexible-soft text-flexible">{l.pausedReason === "confirmation" ? "Paused: confirmation needed" : "Paused"}</span>
                   )}
-                  {l.expired && l.status === "published" && (
-                    <span className="badge bg-flexible-soft text-flexible">Dates have passed</span>
+                  {l.expired && (l.status === "published" || l.status === "archived" || l.status === "paused") && (
+                    <span className="badge action-meta bg-flexible-soft text-flexible">Dates have passed</span>
                   )}
                 </div>
               </div>
@@ -138,10 +143,12 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                 </p>
               )}
               <div className="mt-4">
-                {(l.status === "published" || l.pausedReason === "confirmation") && !l.expired && <ReconfirmAvailability kind="offer" id={l.id} />}
-                <MyListingActions id={l.id} status={l.status}
-                                  candidates={candidates.get(l.id) ?? []}
-                                  blocks={l.blocks} expired={l.expired} />
+                {((l.status === "published" && due(l.availabilityConfirmedAt)) || (l.status === "paused" && l.pausedReason === "confirmation")) && !l.expired && <ReconfirmAvailability kind="offer" id={l.id} language={language} />}
+                {l.pausedReason === "pricing_review" && !l.expired ? (
+                  <Link href={`/listing/${l.id}/edit`} className="btn btn-primary">Review price</Link>
+                ) : <MyListingActions id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
+                                  language={language} suggestedGuests={suggestedGuests.get(l.id)}
+                                  blocks={l.blocks} expired={l.expired} />}
               </div>
             </article>
           ))}
@@ -150,20 +157,20 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
       <div className="mt-12 flex items-center justify-between gap-4">
         <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Homes you&apos;re looking for</h2>
-        <PublishingQuickStart kind="search" className="btn btn-primary">Post your home search</PublishingQuickStart>
+        <PublishingQuickStart kind="search" className="btn btn-primary">{explorePublishingCopy.en.search}</PublishingQuickStart>
       </div>
 
       {requests.length === 0 ? (
         <div className="card p-8 mt-6 text-center">
           <p className="display text-[1.375rem]">Nothing here just yet.</p>
-          <p className="mt-1 text-sm text-ink-muted">Looking for somewhere? Post a home search and see the homes that match.</p>
+          <p className="mt-1 text-sm text-ink-muted">Looking for somewhere? Post a public home search and see the homes that match.</p>
         </div>
       ) : (
         <div className="mt-6 space-y-3">
           {requests.map((r) => (
             <HomeSearchCard key={r.id} href={`/requests/${r.id}`} editorialTitle={false}
               member={{ name: user.name, image: user.image, idChecked: user.idCheckStatus === "verified" }}
-              city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
+              city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} requestedPeriods={r.requestedPeriods} guests={r.guests}
               roomLabel={ROOM_LABEL[r.roomType]}
               budget={r.maxBudgetCents !== null && r.budgetPeriod !== null
                 ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null}
@@ -176,8 +183,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                       See matching homes
                     </Link>
                   )}
-                  {(isActiveRequest(r) || (r.pausedReason === "confirmation" && r.checkOut > today)) && <ReconfirmAvailability kind="search" id={r.id} />}
-                  <RequestActions id={r.id} status={effectiveStatus(r, today)} datesPassed={r.checkOut <= today} />
+                  {((isActiveRequest(r) && due(r.availabilityConfirmedAt)) || (r.status === "paused" && r.pausedReason === "confirmation" && r.checkOut > today)) && <ReconfirmAvailability kind="search" id={r.id} language={language} />}
+                  <RequestActions language={language} id={r.id} status={effectiveStatus(r, today)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut <= today} />
                 </>
               } />
           ))}

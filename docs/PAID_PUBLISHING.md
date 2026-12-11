@@ -30,9 +30,12 @@ dates, photos, swap, occupancy, deposit and listing policy fields are substantia
 Address spelling corrections, inserting a missing description and removing a
 rate are ambiguous and follow the paid edit path for now.
 
-A separate confirmation action updates only the confirmation date. The daily
-job asks after 14 days. The three-day grace runs from the confirmed Telegram
-notice; undelivered notices do not automatically pause listings. A system
+My Posts shows a check-in when confirmation is due. The daily job asks on
+day 28, sends a reminder on day 30 and can pause the post on day 31. If the
+first Telegram notice is delivered late, the member still gets three days
+from delivery. Undelivered notices do not automatically pause listings.
+Publishing, confirming, changing dates and recording a partial connection
+restart the cycle. A system
 confirmation pause keeps the publication record and any free launch entitlement.
 After a system pause, an approved owner can restore the same still-relevant
 post by explicitly confirming its current dates. Normal listing limits apply.

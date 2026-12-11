@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { AddressSuggestion } from "@/lib/geo";
+import { Icon } from "@/components/v3/kit";
+import type { AddressSuggestion, PlaceSuggestion } from "@/lib/geo";
 
 /**
  * Address field with suggestions, anywhere in the world.
@@ -17,6 +18,7 @@ export function AddressInput({
   coords,
   onCoordsChange,
   onCountryChange,
+  city,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -24,6 +26,7 @@ export function AddressInput({
   onCoordsChange: (coords: { lat: number; lng: number } | null) => void;
   /** The picked address's country (ISO code), e.g. to offer German-only options. */
   onCountryChange?: (country: string) => void;
+  city?: PlaceSuggestion | null;
 }) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -40,27 +43,32 @@ export function AddressInput({
       return;
     }
     if (value.trim().length < 3) {
+      setLoading(false);
       setSuggestions([]);
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const response = await fetch(`/api/geocode?q=${encodeURIComponent(value)}`);
+        const query = city ? `${value}, ${city.label}` : value;
+        const response = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const body = (await response.json()) as { suggestions?: AddressSuggestion[] };
-        setSuggestions(body.suggestions ?? []);
+        if (controller.signal.aborted) return;
+        setSuggestions(city ? (body.suggestions ?? []).filter(option => option.country === city.country
+          && option.city.toLowerCase() === city.name.toLowerCase()) : body.suggestions ?? []);
         setOpen(true);
         setHighlighted(-1);
       } catch {
-        setSuggestions([]);
+        if (!controller.signal.aborted) setSuggestions([]);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 600);
 
-    return () => clearTimeout(timer);
-  }, [value]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [value, city]);
 
   // Close when clicking elsewhere.
   useEffect(() => {
@@ -98,11 +106,12 @@ export function AddressInput({
 
   return (
     <div ref={boxRef} className="relative">
+      <Icon name="pin" className="pointer-events-none absolute left-3 top-3.5 size-4 text-petrol" />
       <input suppressHydrationWarning
         id="address"
         required
         maxLength={200}
-        className="field"
+        className="field !rounded-none !border-petrol !bg-background !pl-9"
         value={value}
         autoComplete="off"
         placeholder="Start typing the street and city, e.g. Sonnenallee 100 Berlin"
@@ -118,7 +127,7 @@ export function AddressInput({
       />
 
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full card overflow-hidden shadow-lg max-h-64 overflow-y-auto"
+        <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto border border-petrol bg-background shadow-[2px_2px_0_var(--color-line-strong)]"
             role="listbox">
           {suggestions.map((s, i) => (
             <li key={`${s.lat},${s.lng},${i}`}>

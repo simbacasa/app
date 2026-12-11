@@ -12,7 +12,7 @@
  */
 
 import { formatMoney } from "./currency";
-import { fromDayNumber, toDayNumber } from "./dates";
+import { formatRange, fromDayNumber, toDayNumber } from "./dates";
 
 export { formatMoney };
 
@@ -24,7 +24,10 @@ export type PricePeriod = "night" | "week" | "month";
  */
 export const NIGHTS_IN: Record<PricePeriod, number> = { night: 1, week: 7, month: 30 };
 
+export type FixedStayPrice = { cents: number; startDay: number; endDay: number };
+
 export interface Prices {
+  fixedStayPrice?: FixedStayPrice | null;
   priceNightCents: number | null;
   priceWeekCents: number | null;
   priceMonthCents: number | null;
@@ -47,6 +50,10 @@ export function quotedRates(p: Prices): [PricePeriod, number][] {
  * which the schema forbids anyway.
  */
 export function cheapestPerNightCents(p: Prices): number {
+  if (p.fixedStayPrice) {
+    const { cents, startDay, endDay } = p.fixedStayPrice;
+    return Math.round(cents / (endDay - startDay));
+  }
   const rates = quotedRates(p).map(([period, cents]) => Math.round(cents / NIGHTS_IN[period]));
   return rates.length === 0 ? 0 : Math.min(...rates);
 }
@@ -171,8 +178,17 @@ export function formatRate(cents: number, period: PricePeriod, currency: string)
   return `${formatMoney(cents, currency)} / ${PERIOD_LABEL[period]}`;
 }
 
+export function formatFixedStayPrice(price: FixedStayPrice, currency: string): string {
+  return `${formatMoney(price.cents, currency)} total · ${formatRange(price.startDay, price.endDay)}`;
+}
+
+export function acceptsFixedStay(price: FixedStayPrice | null | undefined, stay: StaySpan): boolean {
+  return !price || (price.startDay === stay.checkIn && price.endDay === stay.checkOut);
+}
+
 /** "€40 / night · €250 / week" — every rate the host quoted. */
 export function formatAllRates(p: Prices, currency: string): string {
+  if (p.fixedStayPrice) return formatFixedStayPrice(p.fixedStayPrice, currency);
   return quotedRates(p).map(([period, cents]) => formatRate(cents, period, currency)).join(" · ");
 }
 

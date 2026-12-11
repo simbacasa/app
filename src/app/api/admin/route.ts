@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { countActiveOffers, LIMITS, PostLimitError, postLimitResponse, withPostOwnerLock } from "@/lib/post-limits";
+import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
 import { reports, housingRequests, listings, users } from "@/db/schema";
@@ -34,11 +35,27 @@ export async function POST(request: Request) {
         after(() => syncListingPost(listingId!));
         break;
 
-      case "unhide":
-        await db.update(listings).set({ status: "published", updatedAt: now })
-          .where(eq(listings.id, listingId!));
-        after(() => syncListingPost(listingId!));
+      case "unhide": {
+        if (!Number.isInteger(listingId) || !listingId || listingId < 1 || listingId > 2_147_483_647) {
+          return Response.json({ error: "Unknown listing." }, { status: 400 });
+        }
+        const [listing] = await db.select({ hostId: listings.hostId }).from(listings)
+          .where(eq(listings.id, listingId));
+        if (!listing) return Response.json({ error: "Unknown listing." }, { status: 404 });
+
+        const restored = await withPostOwnerLock(listing.hostId, async (tx) => {
+          const [current] = await tx.select({ status: listings.status }).from(listings)
+            .where(and(eq(listings.id, listingId), eq(listings.hostId, listing.hostId)));
+          if (current?.status !== "hidden") return false;
+          if (await countActiveOffers(tx, listing.hostId) >= LIMITS.offer) throw new PostLimitError("offer");
+          await tx.update(listings).set({ status: "published", updatedAt: now })
+            .where(and(eq(listings.id, listingId), eq(listings.status, "hidden")));
+          return true;
+        });
+        if (!restored) return Response.json({ error: "This listing is no longer hidden." }, { status: 409 });
+        after(() => syncListingPost(listingId));
         break;
+      }
 
       case "ban":
         await db.update(users).set({ isBanned: true, updatedAt: new Date(now) })
@@ -84,7 +101,7 @@ export async function POST(request: Request) {
 
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't do that." }, { status: 500 },
     );
   }

@@ -4,9 +4,9 @@ import { TOO_MANY_SEARCHES, MAX_ACTIVE_SEARCHES } from "../request-rules";
 
 describe("post limit messages", () => {
   it("talk about homes for offers and searches for searches, never mixing them", () => {
-    expect(TOO_MANY_LISTINGS).toContain(`${MAX_ACTIVE_LISTINGS} homes up at once`);
-    expect(TOO_MANY_LISTINGS).toContain("Home searches don't count");
-    expect(TOO_MANY_SEARCHES).toContain(`${MAX_ACTIVE_SEARCHES} searches up at once`);
-    expect(TOO_MANY_SEARCHES).toContain("Homes you share don't count");
+    expect(MAX_ACTIVE_LISTINGS).toBe(2);
+    expect(MAX_ACTIVE_SEARCHES).toBe(2);
+    expect(TOO_MANY_LISTINGS).toContain("edit or close an existing offer");
+    expect(TOO_MANY_SEARCHES).toContain("edit or close an existing search");
   });
 });

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { lanAddresses } from "./src/lib/lan";
 
 const nextConfig: NextConfig = {
+  // Keep the development badge from covering the first mobile taskbar link.
+  devIndicators: false,
   // Lets a phone on the same Wi-Fi open the dev server at this computer's
   // address (e.g. http://192.168.178.114:4000). Dev only.
   // Also a tunnel's address (BETTER_AUTH_URL), for testing Telegram locally.

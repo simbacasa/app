@@ -9,5 +9,5 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
     expired: ["Dates have passed", "bg-flexible-soft text-flexible"],
   };
   const [label, cls] = styles[status] ?? [status, "bg-paper text-ink-soft"];
-  return <span className={`badge shrink-0 ${cls}`}>{label}</span>;
+  return <span className={`badge action-meta shrink-0 ${cls}`}>{label}</span>;
 }

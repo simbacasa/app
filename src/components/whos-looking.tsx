@@ -1,3 +1,6 @@
+import { PreviewContactRow } from "@/components/member-contact-row";
+import { canSeeNames } from "@/lib/access";
+import { currentUser } from "@/lib/session";
 import { FitReasons } from "@/components/listing-card";
 import Link from "next/link";
 import { HomeSearchCard } from "@/components/home-search-card";
@@ -7,6 +10,7 @@ import { listMemberSearches, REQUEST_ROOM_LABEL } from "@/lib/requests";
 
 /** Under "Your home is up.": members whose search this new home fits. */
 export async function WhosLooking({ listing }: { listing: Parameters<typeof criteriaForListing>[0] & { city: string } }) {
+  const viewer = await currentUser();
   const rows = (await listMemberSearches()).map(({ request, member }) => ({ ...request, member }));
   const { exact, near } = matchPeople(rows, criteriaForListing(listing));
   // Nobody exactly yet: the closest ones, each saying what doesn't fit.
@@ -25,8 +29,9 @@ export async function WhosLooking({ listing }: { listing: Parameters<typeof crit
         <div className="mt-4 space-y-3">
           {shown.map(({ request: r, reasons }) => (
             <div key={r.id}>
-              <HomeSearchCard href={`/requests/${r.id}`} member={r.member}
-                city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} guests={r.guests}
+              <HomeSearchCard href={`/requests/${r.id}`} member={canSeeNames(viewer) ? r.member : undefined}
+                footer={<PreviewContactRow kind="search" listingId={r.id} member={r.member} viewer={viewer} />}
+                city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} requestedPeriods={r.requestedPeriods} guests={r.guests}
                 roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas} note={r.note}
                 budget={r.maxBudgetCents !== null && r.budgetPeriod ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null} />
               <FitReasons reasons={reasons} />

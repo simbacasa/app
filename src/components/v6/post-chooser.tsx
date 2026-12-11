@@ -1,5 +1,7 @@
 "use client";
 
+import { explorePublishingCopy } from "@/lib/explore-copy";
+
 import Link from "next/link";
 import { useState } from "react";
 import { PublishingQuickStart } from "../publishing-quick-start";
@@ -16,7 +18,7 @@ export function PostChooser({ full = { offer: false, search: false } }: {
   const [kind, setKind] = useState<"offer" | "search" | null>(null);
   const options: ["offer" | "search", string, string][] = [
     ["offer", "I have a home to share.", "A room, a flat or a place that's free for a while."],
-    ["search", "I'm looking for a home.", "Somewhere to stay, for a little while or longer. Visitors can browse your search basics."],
+    ["search", explorePublishingCopy.en.search, "Somewhere to stay, for a little while or longer. Visitors can browse your search basics."],
   ];
   return (
     <div>

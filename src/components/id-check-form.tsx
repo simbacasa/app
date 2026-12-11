@@ -10,6 +10,8 @@ import { BackChevron, BackLink } from "@/components/v6/back-link";
 
 /** Big enough to read an ID card, small enough to upload quickly on a phone. */
 const MAX_SIDE = 1600;
+const MIN_ID_LONG_SIDE = 960;
+const MIN_ID_SHORT_SIDE = 540;
 
 type Slot = "doc" | "selfie";
 type SelectedPhoto = { file: File; preview: string; key?: string };
@@ -41,6 +43,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
   const [cameraState, setCameraState] = useState<"opening" | "ready" | null>(null);
   const [slot, setSlot] = useState<Slot>("doc");
   const [photos, setPhotos] = useState<Partial<Record<Slot, SelectedPhoto>>>({});
+  const [idReadable, setIdReadable] = useState(false);
   const [busy, setBusy] = useState<"prepare" | "send" | "sent" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const step = steps[slot];
@@ -64,7 +67,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
     setCameraState(null);
   }
 
-  async function openCamera() {
+  async function openCamera(target: Slot) {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Live capture is unavailable here. Open SimbaCasa in a browser with camera access.");
@@ -73,7 +76,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
     const request = ++cameraRequest.current;
     setCameraState("opening");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user" } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: steps[target].camera, width: { ideal: 1920 }, height: { ideal: 1080 } } });
       if (request !== cameraRequest.current || !video.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -86,12 +89,12 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
       if (request !== cameraRequest.current) return;
       closeCamera();
       setError(error instanceof DOMException && error.name === "NotAllowedError"
-        ? "Allow camera access in your browser to take your selfie, then try again."
+        ? "Allow camera access in your browser to take a photo, then try again."
         : "We couldn’t open your camera. Check that it’s available, then try again.");
     }
   }
 
-  async function takeSelfie() {
+  async function capturePhoto() {
     const frame = video.current;
     if (!frame?.videoWidth || !frame.videoHeight) {
       setError("Give the camera a moment, then try again.");
@@ -115,7 +118,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
       return;
     }
     closeCamera();
-    await pick(new File([blob], "selfie.jpg", { type: "image/jpeg" }));
+    await pick(new File([blob], slot === "doc" ? "id.jpg" : "selfie.jpg", { type: "image/jpeg" }));
   }
 
   function showStep(next: Slot) {
@@ -130,7 +133,8 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
     setError(null);
     setBusy("prepare");
     try {
-      const prepared = await shrink(file);
+      const prepared = await shrink(file, slot === "doc");
+      if (slot === "doc") setIdReadable(false);
       const previousPreview = previewUrls.current[slot];
       if (previousPreview) URL.revokeObjectURL(previousPreview);
       const preview = URL.createObjectURL(prepared);
@@ -198,45 +202,54 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
         <p className="mt-2 text-sm text-ink-muted">{step.hint}</p>
       </div>
       {photo && cameraState === null && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.preview} alt={slot === "doc" ? "Selected ID photo" : "Selected selfie"}
-             className="max-h-48 w-full border border-line object-contain" />
-      )}
-      <video ref={video} aria-label="Live camera preview" autoPlay muted playsInline
-             className="max-h-64 w-full border border-line bg-ink object-contain" hidden={cameraState === null} />
-      {slot === "doc" ? (
-        <div className="flex flex-wrap gap-2">
-          <div>
-            <input key={`${slot}-camera`} id={`${inputId}-camera`} className="peer sr-only" type="file"
-                   accept="image/*" capture={step.camera} disabled={busy !== null}
-                   onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
-            <label htmlFor={`${inputId}-camera`} className={fileLabelClass}>Take a photo</label>
-          </div>
-          <div>
-            <input key={`${slot}-upload`} id={`${inputId}-upload`} className="peer sr-only" type="file"
-                   accept="image/*" disabled={busy !== null}
-                   onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
-            <label htmlFor={`${inputId}-upload`} className={fileLabelClass}>{photo ? "Choose another photo" : "Upload a photo"}</label>
-          </div>
+        <div className="space-y-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.preview} alt={slot === "doc" ? "Selected ID photo" : "Selected selfie"}
+               className={slot === "doc" ? "max-h-96 w-full border border-line object-contain" : "max-h-48 w-full border border-line object-contain"} />
+          {slot === "doc" && (
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" className="size-4 shrink-0 accent-petrol" checked={idReadable}
+                     onChange={(event) => setIdReadable(event.target.checked)} />
+              My name and photo are clear, and all four corners of my ID are visible.
+            </label>
+          )}
         </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {cameraState === null ? (
-              <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={openCamera}>
-                {photo ? "Retake selfie" : "Take a selfie"}
-              </button>
-            ) : (
-              <>
-                <button type="button" className="btn btn-primary" disabled={cameraState !== "ready"} onClick={takeSelfie}>
-                  {cameraState === "opening" ? "Opening camera…" : "Capture selfie"}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={closeCamera}>Cancel</button>
-              </>
-            )}
-          </div>
-        </>
       )}
+      <div className="relative w-fit max-w-full" hidden={cameraState === null}>
+        <video ref={video} aria-label="Live camera preview" autoPlay muted playsInline
+               className="block h-auto max-h-80 w-auto max-w-full border border-line bg-ink" />
+        {slot === "doc" && cameraState === "ready" && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-[8%] border-2 border-white shadow-[0_0_0_1px_#0008]" />
+        )}
+      </div>
+      {slot === "doc" && cameraState === "ready" && (
+        <p className="text-sm text-ink-muted">Bring your ID close enough to fill the guide. Keep all four corners visible, avoid glare, and hold still until the text is sharp.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {cameraState === null ? (
+          <>
+            <button type="button" className="btn btn-secondary" disabled={busy !== null}
+                    onClick={() => void openCamera(slot)}>
+              {slot === "doc" ? (photo ? "Retake photo" : "Take a photo") : (photo ? "Retake selfie" : "Take a selfie")}
+            </button>
+            {slot === "doc" && (
+              <div>
+                <input id={`${inputId}-upload`} className="peer sr-only" type="file"
+                       accept="image/*" disabled={busy !== null}
+                       onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
+                <label htmlFor={`${inputId}-upload`} className={fileLabelClass}>{photo ? "Choose another photo" : "Upload a photo"}</label>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-primary" disabled={cameraState !== "ready"} onClick={capturePhoto}>
+              {cameraState === "opening" ? "Opening camera…" : slot === "doc" ? "Capture photo" : "Capture selfie"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={closeCamera}>Cancel</button>
+          </>
+        )}
+      </div>
       {busy === "prepare" ? (
         <p className="text-xs text-ink-muted" role="status">Preparing your photo…</p>
       ) : null}
@@ -273,11 +286,11 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
           </button>
         ) : <BackLink href={backHref} />}
         {slot === "doc" ? (
-          <button type="button" className="btn btn-primary ml-auto" disabled={!photo || busy !== null}
+          <button type="button" className="btn btn-primary ml-auto" disabled={!photo || !idReadable || busy !== null || cameraState !== null}
                   onClick={() => {
                     showStep("selfie");
-                    if (!photos.selfie) void openCamera();
-                  }}>{photos.selfie ? "Continue to selfie" : "Open selfie camera"}</button>
+                    if (!photos.selfie) void openCamera("selfie");
+                  }}>{photos.selfie ? "Continue to selfie" : "Make a selfie"}</button>
         ) : (
           <button type="button" className="btn btn-primary ml-auto" disabled={!photos.doc || !photos.selfie || busy !== null || cameraState !== null}
                   onClick={send}>{busy === "send" || busy === "sent" ? "Sending…" : "Send for checking"}</button>
@@ -288,8 +301,15 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
 }
 
 /** Downscale and re-encode as JPEG (also drops the photo's location metadata). */
-async function shrink(file: File): Promise<File> {
+async function shrink(file: File, checkIdResolution: boolean): Promise<File> {
   const bitmap = await createImageBitmap(file);
+  if (checkIdResolution && (
+    Math.max(bitmap.width, bitmap.height) < MIN_ID_LONG_SIDE ||
+    Math.min(bitmap.width, bitmap.height) < MIN_ID_SHORT_SIDE
+  )) {
+    bitmap.close();
+    throw new Error("This photo is too small to read clearly. Retake it with your ID filling the guide, or upload a higher-resolution photo.");
+  }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);

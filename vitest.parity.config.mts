@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { config } from "dotenv";
 
@@ -12,6 +13,7 @@ const { parsed } = config({ path: ".env.local", quiet: true });
  * silently skips itself.
  */
 export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     env: parsed ?? {},
     include: ["**/sql-parity.test.ts"],

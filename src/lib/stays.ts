@@ -30,9 +30,10 @@ function eligibleGuest(hostId: string) {
 export async function searchGuests(hostId: string, query: string) {
   const term = query.trim();
   if (term.length < 2 || term.length > 100) return [];
-  const match = term.startsWith("@")
-    ? sql`lower(${users.telegramHandle}) = ${term.toLowerCase()}`
-    : ilike(users.name, `%${term.replace(/[\\%_]/g, "\\$&")}%`);
+  const handle = term.startsWith("@") ? term : `@${term}`;
+  const handleMatch = sql`lower(${users.telegramHandle}) = ${handle.toLowerCase()}`;
+  const match = term.startsWith("@") ? handleMatch : or(handleMatch,
+    ilike(users.name, `%${term.replace(/[\\%_]/g, "\\$&")}%`));
   return getDb().select(guestFields).from(users)
     .where(and(eligibleGuest(hostId), match))
     .orderBy(users.name, users.id)

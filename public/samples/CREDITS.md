@@ -18,3 +18,11 @@ Unsplash License. Sample imagery for design previews only; not SimbaCasa members
 - record-player.jpg — Chris Rosiak — https://unsplash.com/photos/36SwPD6jIlc
 - hinterhof.jpg — Simeon Birkenstock (Berlin) — https://unsplash.com/photos/qHN8RAhIC54
 - portrait-fridge.jpg — Leon Seibert — https://unsplash.com/photos/apq6sN79pec
+
+## Demo listing galleries
+
+The images in `homes/` are generated illustrations of fictional Berlin rentals, used only for development sample listings. Each gallery contains four views of one imagined home.
+
+- `altbau` — a pre-war whole flat with parquet and high ceilings, showing the living room, bedroom, kitchen and bathroom.
+- `shared` — a room in a Berlin shared flat, showing two angles of the room and views of the shared kitchen and bathroom.
+- `studio` — a compact studio with rust-coloured accents, showing two angles of the main room, the kitchenette and the bathroom.

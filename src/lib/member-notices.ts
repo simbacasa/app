@@ -1,4 +1,4 @@
-import { confirmationNoticeKey, dueConfirmationNotices } from "./listing-reconfirmation";
+import { CONFIRMATION_DAYS, CONFIRMATION_GRACE_DAYS, confirmationNoticeKey, dueConfirmationNotices, firstConfirmationSentAt, remainingConfirmationDates } from "./listing-reconfirmation";
 /**
  * Bot messages about paid publishing, sent by the daily cron
  * (src/app/api/cron/daily/route.ts). Rules: src/lib/publishing-rights.ts.
@@ -29,7 +29,7 @@ import { and, eq, gt, isNotNull, lte, ne, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { botNotices, publishingMemberships, users } from "@/db/schema";
-import { formatDay, fromDayNumber, todayInBerlin } from "./dates";
+import { formatDay, formatRange, fromDayNumber, todayInBerlin } from "./dates";
 import { chargingHasStarted, chargingStartDay } from "./publishing-rights";
 import { escapeHtml, siteUrl } from "./bot";
 import { feedbackRemindersDue, type FeedbackReminder } from "./stay-feedback";
@@ -116,10 +116,10 @@ type SendResult = "sent" | "blocked" | "retry" | "skipped";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function sendOnce(message: Outgoing): Promise<SendResult> {
+async function sendOnce(message: Outgoing, now: Date): Promise<SendResult> {
   const db = getDb();
   const claimed = await db.insert(botNotices)
-    .values({ userId: message.userId, noticeKey: message.key, outcome: "sending" })
+    .values({ userId: message.userId, noticeKey: message.key, outcome: "sending", createdAt: now })
     .onConflictDoNothing().returning({ userId: botNotices.userId });
   if (claimed.length === 0) return "skipped"; // already sent (or being sent by another run)
 
@@ -264,11 +264,30 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
   const confirmations = await dueConfirmationNotices(now, MAX_SENDS_PER_RUN);
   for (const row of confirmations) {
     if (!row.telegramId || !row.confirmedAt) continue;
-    due.push({ userId: row.userId, telegramId: row.telegramId, key: confirmationNoticeKey(row.kind, row.id, row.confirmedAt),
-      text: `Is your ${row.kind === "offer" ? "home still available" : "search still current"}? Confirm it in My Posts within three days to keep it visible. It’s free to confirm: ${siteUrl("/my-listings")}` });
+    const today = todayInBerlin(now);
+    const sentAt = await firstConfirmationSentAt(getDb(), row, row.confirmedAt);
+    const pauseDay = Math.max(todayInBerlin(row.confirmedAt) + CONFIRMATION_DAYS,
+      sentAt ? todayInBerlin(sentAt) : today) + CONFIRMATION_GRACE_DAYS;
+    if (sentAt && today !== pauseDay - 1) continue;
+
+    const periods = await remainingConfirmationDates(row, today);
+    if (!periods.length || periods.every((period) => period.endDay <= today)) continue;
+    const title = row.kind === "offer" ? row.title : `Home search in ${row.city}`;
+    const dates = periods.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(" · ");
+    const key = confirmationNoticeKey(row.kind, row.id, row.confirmedAt);
+    due.push({
+      userId: row.userId, telegramId: row.telegramId, key: sentAt ? `${key}:reminder` : key,
+      text: [
+        sentAt ? "A quick reminder about your post" : "A quick check-in about your post",
+        `<b>${escapeHtml(title)}</b>`,
+        escapeHtml(dates),
+        `Confirm or update your dates in My Posts. If we don't hear from you, we'll temporarily pause your post on ${formatDay(pauseDay)}.`,
+        siteUrl("/my-listings"),
+      ].join("\n"),
+    });
   }
   for (const message of due.slice(0, MAX_SENDS_PER_RUN)) {
-    const result = await sendOnce(message);
+    const result = await sendOnce(message, now);
     if (result !== "skipped") run[result]++;
     if (result === "sent") await pause(PAUSE_BETWEEN_SENDS_MS);
   }

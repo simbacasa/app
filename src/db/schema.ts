@@ -1,3 +1,4 @@
+import type { PropertyDetails } from "@/lib/property-details";
 import { sql } from "drizzle-orm";
 import type { ApplicationProfile } from "@/lib/application-profile";
 import type { ProfileAnswers } from "@/lib/profile-prompts";
@@ -191,6 +192,7 @@ export const listings = pgTable("listings", {
   // A host can quote any combination of these — many offer a nightly rate for
   // short stays and a cheaper monthly one for long stays. At least one must be
   // set; search picks whichever suits the requested stay.
+  fixedStayPrice: jsonb("fixed_stay_price").$type<{ cents: number; startDay: number; endDay: number }>(),
   priceNightCents: integer("price_night_cents"),
   priceWeekCents: integer("price_week_cents"),
   priceMonthCents: integer("price_month_cents"),
@@ -203,6 +205,9 @@ export const listings = pgTable("listings", {
   maxGuests: integer("max_guests").notNull().default(1),
 
   flintaOnly: boolean("flinta_only").notNull().default(false),
+  propertyDetails: jsonb("property_details").$type<PropertyDetails>(),
+  utilitiesIncluded: boolean("utilities_included"),
+  mandatoryCosts: text("mandatory_costs"),
   depositCents: integer("deposit_cents").notNull().default(0), // 0 == no deposit
 
   // Hard requirements for many seekers, so requests can filter on them: a
@@ -221,7 +226,7 @@ export const listings = pgTable("listings", {
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
   correctionBaseline: jsonb("correction_baseline").$type<{ title: string; description: string | null; summary: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
-  pausedReason: text("paused_reason", { enum: ["confirmation"] }),
+  pausedReason: text("paused_reason", { enum: ["confirmation", "pricing_review"] }),
 
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
@@ -255,10 +260,18 @@ export const listings = pgTable("listings", {
   ),
   // A listing with no price at all is not an offer.
   check(
-    "ck_listings_has_price",
-    sql`${t.priceNightCents} IS NOT NULL
-     OR ${t.priceWeekCents} IS NOT NULL
-     OR ${t.priceMonthCents} IS NOT NULL`,
+    "ck_listings_pricing_model",
+    sql`(
+      ${t.fixedStayPrice} IS NULL
+      AND num_nonnulls(${t.priceNightCents}, ${t.priceWeekCents}, ${t.priceMonthCents}) > 0
+    ) OR (
+      ${t.fixedStayPrice} IS NOT NULL
+      AND num_nonnulls(${t.priceNightCents}, ${t.priceWeekCents}, ${t.priceMonthCents}) = 0
+      AND jsonb_typeof(${t.fixedStayPrice}) = 'object'
+      AND (${t.fixedStayPrice} ?& ARRAY['cents', 'startDay', 'endDay'])
+      AND (${t.fixedStayPrice}->>'cents')::integer >= 0
+      AND (${t.fixedStayPrice}->>'startDay')::integer < (${t.fixedStayPrice}->>'endDay')::integer
+    )`,
   ),
   check("ck_listings_guests", sql`${t.maxGuests} >= 1`),
 ]);
@@ -373,6 +386,8 @@ export const housingRequests = pgTable("housing_requests", {
   // Half-open [check_in, check_out), like every other interval here.
   checkIn: integer("check_in").notNull(),
   checkOut: integer("check_out").notNull(),
+  requestedPeriods: jsonb("requested_periods").$type<{ startDay: number; endDay: number }[]>(),
+  coveredPeriods: jsonb("covered_periods").$type<{ startDay: number; endDay: number }[]>(),
   datesFlexible: boolean("dates_flexible").notNull().default(false),
 
   roomType: text("room_type", { enum: ["whole_flat", "shared", "either"] }).notNull(),
@@ -611,4 +626,16 @@ export const listingPublicationEntitlements = pgTable("listing_publication_entit
   index("listing_publication_entitlements_subscription_idx").on(t.subscriptionId),
   check("listing_publication_entitlements_kind_check", sql`${t.kind} IN ('offer','search')`),
   check("listing_publication_entitlements_source_check", sql`${t.source} IN ('launch','paid','grace','legacy')`),
+]);
+
+export const publishingExtractions = pgTable("publishing_extractions", {
+  id: serial("id").primaryKey(),
+  publisherId: text("publisher_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fingerprint: text("fingerprint").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  pending: boolean("pending").notNull().default(true),
+  draft: jsonb("draft"),
+}, (table) => [
+  index("idx_publishing_extractions_publisher").on(table.publisherId),
+  index("idx_publishing_extractions_expiry").on(table.expiresAt),
 ]);

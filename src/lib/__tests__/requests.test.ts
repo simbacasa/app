@@ -6,7 +6,7 @@ const d = toDayNumber;
 
 const request = (over: Partial<HousingRequest> = {}): HousingRequest => ({
   id: 1, seekerId: "u", city: "Berlin", country: "DE", currency: "EUR", note: null, cityLat: 52.52, cityLng: 13.405, areas: [],
-  checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), datesFlexible: false,
+  checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), requestedPeriods: null, coveredPeriods: null, datesFlexible: false,
   roomType: "either", guests: 2, withChildren: false, withPets: false,
   maxBudgetCents: null, budgetPeriod: null, needsAnmeldung: false, flintaOnly: false,
   status: "open", telegramMessageId: null, createdAt: 0, updatedAt: 0,
@@ -22,6 +22,7 @@ describe("effective status", () => {
   it("expires on its own on the check-out day", () => {
     // Half-open: the 15th is check-out, so nothing of the stay is left.
     expect(effectiveStatus(request(), d("2026-03-15"))).toBe("expired");
+    expect(effectiveStatus(request({ status: "paused" }), d("2026-03-15"))).toBe("expired");
   });
 
   it("keeps a status the seeker chose, even after the dates pass", () => {

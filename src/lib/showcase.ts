@@ -1,3 +1,4 @@
+import { listingPhotoGroups } from "./listing-photo-groups";
 /**
  * Real homes for brand moments (homepage, Brand Lab): the newest published
  * listings that have a photo. Read-only, public basics only (cover photo,
@@ -16,8 +17,11 @@ import { areaOf } from "./visibility";
 export interface ShowcaseHome {
   id: number;
   title: string;
+  summary?: string | null;
   area: string;
   coverPhotoKey: string;
+  photoKeys?: string[];
+  fixedStayPrice?: typeof listings.$inferSelect.fixedStayPrice;
   pricePerNightCents: number;
   priceMonthCents: number | null;
   currency: string;
@@ -25,14 +29,14 @@ export interface ShowcaseHome {
   createdAt: number;
 }
 
-export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHome[]> {
+export async function recentHomes(limit = 6, ids?: number[], includeGallery = false): Promise<ShowcaseHome[]> {
   try {
     if (!process.env.DATABASE_URL || ids?.length === 0) return [];
     const db = getDb();
     const rows = await db
       .select({
-        id: listings.id, title: listings.title, address: listings.address, city: listings.city,
-        pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
+        id: listings.id, title: listings.title, summary: listings.summary, address: listings.address, city: listings.city,
+        fixedStayPrice: listings.fixedStayPrice, pricePerNightCents: listings.pricePerNightCents, priceMonthCents: listings.priceMonthCents,
         currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
@@ -44,16 +48,17 @@ export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHo
     const photos = await db
       .select({ listingId: listingPhotos.listingId, key: listingPhotos.r2Key, sort: listingPhotos.sortOrder })
       .from(listingPhotos)
-      .where(and(inArray(listingPhotos.listingId, rows.map((r) => r.id)), eq(listingPhotos.sortOrder, 0)));
-    const cover = new Map(photos.map((p) => [p.listingId, p.key]));
+      .where(and(inArray(listingPhotos.listingId, rows.map((r) => r.id)), includeGallery ? undefined : eq(listingPhotos.sortOrder, 0)))
+      .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id);
+    const galleries = listingPhotoGroups(photos);
 
     return rows
-      .filter((r) => cover.has(r.id))
+      .filter((r) => galleries.has(r.id))
       .slice(0, limit)
       .map((r) => ({
-        id: r.id, title: r.title, area: areaOf(r.address, r.city),
-        coverPhotoKey: cover.get(r.id)!, pricePerNightCents: r.pricePerNightCents,
-        priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
+        id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city),
+        coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
+        fixedStayPrice: r.fixedStayPrice, priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),
       }));
   } catch {
@@ -62,30 +67,42 @@ export async function recentHomes(limit = 6, ids?: number[]): Promise<ShowcaseHo
 }
 
 
-export async function getNoticeboard(location: string | undefined, limit: number) {
-  const options = new Map<string, { label: string; city: string }>();
+function noticeboardSelection(
+  value: string | undefined,
+  options: Map<string, { label: string; city: string }>,
+): string {
+  if (value === "all") return "";
+  const city = value?.startsWith("city:") ? value.slice(5).trim() : options.get(value ?? "")?.city;
+  const selected = city && city.length <= 80 ? city : "Berlin";
+  const key = `city:${selected}`;
+  options.set(key, { label: selected, city: selected });
+  return key;
+}
+
+export async function getNoticeboard(location: string | undefined, includeGallery = false, country?: string) {
+  const options = new Map([["city:Berlin", { label: "Berlin", city: "Berlin" }]]);
   try {
-    if (!process.env.DATABASE_URL) return { homes: [], options, selected: "" };
+    if (!process.env.DATABASE_URL) return { homes: [], options, selected: noticeboardSelection(location, options) };
     const rows = await getDb().select({
-      id: listings.id, city: listings.city, address: listings.address,
+      id: listings.id, city: listings.city, country: listings.country, address: listings.address,
     }).from(listings).innerJoin(listingPhotos, and(
       eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0),
     )).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
       .orderBy(desc(listings.createdAt), desc(listings.id));
 
-    const locations = rows.map(({ id, city, address }) => {
+    const locations = rows.map(({ id, city, country, address }) => {
       const area = areaOf(address, city);
       const cityKey = `city:${city}`;
       const areaKey = `area:${area}`;
       options.set(cityKey, { label: city, city });
       if (area !== city) options.set(areaKey, { label: area, city });
-      return { id, cityKey, areaKey };
+      return { id, cityKey, country };
     });
-    const selected = location && options.has(location) ? location : "";
-    const ids = locations.filter((row) => !selected || row.cityKey === selected || row.areaKey === selected)
-      .slice(0, limit).map((row) => row.id);
-    return { homes: await recentHomes(limit, ids), options, selected };
+    const selected = noticeboardSelection(location, options);
+    const ids = locations.filter((row) => !selected || (row.cityKey.toLowerCase() === selected.toLowerCase() && (!country || row.country === country)))
+      .map((row) => row.id);
+    return { homes: await recentHomes(ids.length, ids, includeGallery), options, selected };
   } catch {
-    return { homes: [], options, selected: "" };
+    return { homes: [], options, selected: noticeboardSelection(location, options) };
   }
 }

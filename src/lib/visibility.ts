@@ -1,12 +1,9 @@
 /**
  * What someone without an approved account may see of a listing.
  *
- * Since 9 Dec 2026 (Ezequiel, src/lib/access.ts): posts need a Telegram
- * sign-in. Signed-in people see the whole post (photos, description, area,
- * note); who's hosting or looking, and getting in touch, are for approved
- * members. The street address never shows: pins stay on the ~500 m grid and
- * pages show the district. The history below explains basicsOnly(), which
- * is kept for reference.
+ * Signed-in people can see full posts. Who's hosting or looking is visible
+ * to approved members. The street address never shows: pins stay on the
+ * ~500 m grid and pages show the district.
  *
  * Agreed with Boris on 13 Nov 2026: anyone can browse the basics (what kind of
  * place, roughly where, how much, when). The full details (description, all the photos, who's hosting) and the contact button are

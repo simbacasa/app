@@ -1,0 +1,43 @@
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
+import { getDb } from "@/db";
+import { fromDayNumber, todayInBerlin } from "../dates";
+import { changeSearchPeriod, getRequest, saveRequest } from "../requests";
+import { requestPeriods } from "../request-periods";
+import { withPostOwnerLock } from "../post-limits";
+
+const db = hasTestDatabase ? testSql() : null;
+const owner = "itest_request_periods";
+
+beforeAll(async () => { if (db) await createUser(db, owner); });
+afterAll(async () => { if (db) { await cleanup(db); await db.end(); } });
+
+it.skipIf(!hasTestDatabase)("persists disjoint periods, covers part of one, and restores exactly the covered dates", async () => {
+  const today = todayInBerlin();
+  const day = (offset: number) => fromDayNumber(today + offset);
+  const id = await saveRequest({
+    checkIn: day(5), checkOut: day(15),
+    requestedPeriods: [{ start: day(5), end: day(15) }, { start: day(20), end: day(30) }],
+    city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405,
+    datesFlexible: false, guests: 1, areas: [], roomType: "either", note: null,
+    withPets: false, withChildren: false, maxBudgetCents: null, budgetPeriod: "month",
+    needsAnmeldung: false, flintaOnly: false, swapListingId: null,
+  }, owner, getDb());
+  const original = requestPeriods((await getRequest(id))!);
+  expect(original).toHaveLength(2);
+  const covered = { startDay: today + 7, endDay: today + 9 };
+  await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "cover", covered, tx));
+  const partial = (await getRequest(id))!;
+  expect(partial.status).toBe("open");
+  expect(requestPeriods(partial)).toHaveLength(3);
+  expect(partial.coveredPeriods).toEqual([covered]);
+  await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", covered, tx));
+  expect(requestPeriods((await getRequest(id))!)).toEqual(original);
+  await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "cover_all", null, tx));
+  const complete = (await getRequest(id))!;
+  expect(complete.status).toBe("found");
+  expect(requestPeriods(complete)).toEqual([]);
+  expect(complete.coveredPeriods).toEqual(original);
+  await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", original[0], tx));
+  expect(requestPeriods((await getRequest(id))!)).toEqual([original[0]]);
+});

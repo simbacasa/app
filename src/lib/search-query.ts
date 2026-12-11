@@ -13,6 +13,8 @@
  * A test asserts they do — if you change one, change the other.
  */
 
+import type { HomePreferences, HomeType } from "./explore-filters";
+import { noticeboardNeighbourhood } from "./noticeboard-search";
 import { liveOfferSql } from "./post-discovery";
 import { todayInBerlin } from "./dates";
 import { NEAR_MISS_BUDGET_FACTOR, NEAR_MISS_WINDOW_PAD } from "./matching";
@@ -26,12 +28,16 @@ export interface SearchParams {
   budgetPeriod?: import("./pricing").PricePeriod;
   budgetPeriodNights?: number;
   roomType: "whole_flat" | "shared" | null;
+  roomTypes?: HomeType[];
+  preferences?: HomePreferences;
+  totalBudgetCents?: number;
   flintaOnly: boolean;
   /** Hard requirements, like FLINTA: never relaxed. */
   anmeldung: boolean;
   pets: boolean;
   /** If set, only include swap offers and searches still active on this day. */
   swapActiveSince?: number;
+  scope?: { city: string; districts: string[]; country?: string };
   /** Map viewport, when the seeker has panned to "search this area". */
   bbox: { south: number; north: number; west: number; east: number } | null;
   /** Radius search: everything within `radiusM` metres of a point. */
@@ -41,7 +47,7 @@ export interface SearchParams {
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
   l.id, l.host_id, l.title, l.description, l.address, l.city, l.lat, l.lng,
-  l.price_night_cents, l.price_week_cents, l.price_month_cents,
+  l.fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
   l.price_per_night_cents, l.currency,
   l.room_type, l.flatmate_count, l.max_guests,
   l.flinta_only, l.deposit_cents, l.anmeldung, l.pets_allowed, l.min_nights, l.max_nights,
@@ -82,13 +88,30 @@ function commonFilters(
 ): string[] {
   const clauses: string[] = [liveOfferSql(q.bind(todayInBerlin()))];
 
+  if (p.scope?.city) {
+    clauses.push(`lower(trim(l.city)) = lower(${q.bind(p.scope.city)})`);
+    if (p.scope.country) clauses.push(`l.country = ${q.bind(p.scope.country)}`);
+    if (p.scope.districts.length) {
+      const districts = p.scope.districts.map(noticeboardNeighbourhood);
+      clauses.push(`EXISTS (SELECT 1 FROM unnest(string_to_array(l.address, ',')) WITH ORDINALITY AS part(label, position)
+          WHERE position > 1 AND lower(trim(label)) = ANY(${q.bind(districts)}::text[]))`);
+    }
+  }
+
   clauses.push(`l.max_guests >= ${q.bind(guests)}`);
 
   if (budgetCents !== null) {
     clauses.push(`l.price_per_night_cents <= ${q.bind(budgetCents)}`);
   }
-  if (p.roomType !== null) {
+  if (p.roomTypes?.length) {
+    clauses.push(`l.room_type = ANY(${q.bind(p.roomTypes)}::text[])`);
+  } else if (p.roomType !== null) {
     clauses.push(`l.room_type = ${q.bind(p.roomType)}`);
+  }
+  if (p.preferences?.furnished) clauses.push("l.property_details->>'furnishing' = 'Furnished'");
+  if (p.preferences?.utilities) clauses.push("l.utilities_included IS TRUE");
+  if (p.preferences?.amenities.length) {
+    clauses.push(`(l.property_details->'amenities') ?& ${q.bind(p.preferences.amenities)}::text[]`);
   }
   if (p.flintaOnly) {
     // An eligibility boundary, not a preference: never relaxed, never widened.
@@ -136,11 +159,14 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
   const nightsB = q.bind(nights);
   const checkIn = q.bind(p.checkIn);
   const checkOut = q.bind(p.checkOut);
+  const today = q.bind(todayInBerlin());
 
   const sql = `
     SELECT ${LISTING_COLUMNS}
     FROM listings l
     WHERE ${clauses.join("\n      AND ")}
+      AND (l.fixed_stay_price IS NULL OR ((l.fixed_stay_price->>'startDay')::integer = ${checkIn}
+        AND (l.fixed_stay_price->>'endDay')::integer = ${checkOut}))
       AND ${nightsA} >= COALESCE(l.min_nights, 1)
       AND ${nightsB} <= COALESCE(l.max_nights, 100000000)
       AND EXISTS (
@@ -148,6 +174,7 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
         WHERE b.listing_id = l.id
           AND b.start_day <= ${checkIn}
           AND b.end_day   >= ${checkOut}
+          AND b.end_day   >  ${today}
       )
     ORDER BY l.price_per_night_cents ASC, l.id ASC
     LIMIT 100
@@ -176,13 +203,15 @@ export function relaxedQuery(
 
   const exclusion =
     excludeIds.length > 0 ? `AND l.id <> ALL(${q.bind(excludeIds)})` : "";
-  const from = q.bind(p.checkIn - NEAR_MISS_WINDOW_PAD);
+  const from = q.bind(Math.max(todayInBerlin(), p.checkIn - NEAR_MISS_WINDOW_PAD));
   const to = q.bind(p.checkOut + NEAR_MISS_WINDOW_PAD);
 
   const sql = `
     SELECT ${LISTING_COLUMNS}
     FROM listings l
     WHERE ${clauses.join("\n      AND ")}
+      AND (l.fixed_stay_price IS NULL OR ((l.fixed_stay_price->>'startDay')::integer = ${q.bind(p.checkIn)}
+        AND (l.fixed_stay_price->>'endDay')::integer = ${q.bind(p.checkOut)}))
       ${exclusion}
       AND EXISTS (
         SELECT 1 FROM availability_blocks b
@@ -200,9 +229,9 @@ export function blocksForListingsQuery(ids: number[]): { sql: string; binds: unk
   return {
     sql: `SELECT listing_id, start_day, end_day
           FROM availability_blocks
-          WHERE listing_id = ANY($1)
+          WHERE listing_id = ANY($1) AND end_day > $2
           ORDER BY listing_id, start_day`,
-    binds: [ids],
+    binds: [ids, todayInBerlin()],
   };
 }
 
@@ -223,6 +252,7 @@ export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unkn
   return {
     sql: `SELECT l.id AS listing_id, u.id AS host_id, u.name, u.image,
                  u.id_check_status = 'verified' AS id_checked,
+                 coalesce(u.telegram_handle, '') <> '' AS contactable,
                  l.fair_rent_pledged_at IS NOT NULL AS pledged
           FROM listings l JOIN users u ON u.id = l.host_id
           WHERE l.id = ANY($1)`,
@@ -230,11 +260,12 @@ export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unkn
   };
 }
 
-/** First photo of each listing, for result cards. One query for the whole page. */
-export function coverPhotosQuery(ids: number[]): { sql: string; binds: unknown[] } {
+/** Cover or gallery for each result, in a single ordered query. */
+export function coverPhotosQuery(ids: number[], includeGallery = false): { sql: string; binds: unknown[] } {
   return {
     sql: `SELECT listing_id, r2_key FROM listing_photos
-          WHERE listing_id = ANY($1) AND sort_order = 0`,
+          WHERE listing_id = ANY($1)${includeGallery ? "" : " AND sort_order = 0"}
+          ORDER BY listing_id, sort_order, id`,
     binds: [ids],
   };
 }

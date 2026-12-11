@@ -4,7 +4,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
-import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
+import { NUDGE_DISMISSED_COOKIE, PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
 import { AvatarPicker } from "./avatar-picker";
 
 export function ProfileForm({
@@ -15,6 +15,7 @@ export function ProfileForm({
   image: initialImage,
   telegramHandle,
   next,
+  showCompletionReminder,
 }: {
   name: string | null;
   bio: string | null;
@@ -23,6 +24,7 @@ export function ProfileForm({
   image: string | null;
   telegramHandle: string | null;
   next: string | null;
+  showCompletionReminder: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName ?? "");
@@ -36,6 +38,15 @@ export function ProfileForm({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [reminderDismissed, setReminderDismissed] = useState(false);
+  const missingPhoto = !initialImage;
+  const missingAnswer = !Object.values(savedAnswers).some((answer) => answer?.trim());
+
+  function dismissReminder() {
+    document.cookie = `${NUDGE_DISMISSED_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+    setReminderDismissed(true);
+  }
 
   function editAnswer(key: ProfilePromptKey, value: string) {
     setAnswerEdits((edits) => ({ ...edits, [key]: value }));
@@ -71,8 +82,20 @@ export function ProfileForm({
 
   return (
     <>
+      {showCompletionReminder && !reminderDismissed && (missingPhoto || missingAnswer) && (
+        <aside className="mb-4 flex items-center gap-3 bg-petrol-tint px-4 py-2 text-sm text-petrol-deep">
+          <p className="min-w-0 flex-1">
+            Make your profile yours.{" "}
+            {missingPhoto && missingAnswer ? "Add a photo or answer a question."
+              : missingPhoto ? "Add a profile photo." : "Answer a profile question."}{" "}
+            <a className="v6-link font-medium" href={missingPhoto ? "#profile-photo" : "#profile-questions"}>Edit profile</a>
+          </p>
+          <button type="button" aria-label="Dismiss profile reminder" onClick={dismissReminder}
+            className="btn btn-secondary min-h-11 min-w-11 shrink-0">×</button>
+        </aside>
+      )}
       <form onSubmit={submit} suppressHydrationWarning className="card p-5 space-y-5">
-        <div>
+        <div id="profile-photo">
           <span className="label">Profile photo</span>
           <AvatarPicker name={name || initialName} initialImage={initialImage}
                         onChange={(key) => { setAvatarKey(key); setSaved(false); }}
@@ -120,7 +143,7 @@ export function ProfileForm({
           </p>
         </div>
 
-        <fieldset disabled={saving} className="space-y-5 border-t border-line pt-4">
+        <fieldset id="profile-questions" disabled={saving} className="space-y-5 border-t border-line pt-4">
           <legend className="v6-h2 pr-3">Make your profile yours</legend>
           <p className="text-sm text-ink-soft">
             Answer any of these questions. Approved members can see your answers on your profile.

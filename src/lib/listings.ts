@@ -43,6 +43,7 @@ export interface FullListing {
   currency: string;
   lat: number;
   lng: number;
+  fixedStayPrice: Listing["fixedStayPrice"];
   priceNightCents: number | null;
   priceWeekCents: number | null;
   priceMonthCents: number | null;
@@ -52,12 +53,15 @@ export interface FullListing {
   maxGuests: number;
   flintaOnly: boolean;
   depositCents: number;
+  propertyDetails: Listing["propertyDetails"];
+  utilitiesIncluded: boolean | null;
+  mandatoryCosts: string | null;
   anmeldung: boolean;
   petsAllowed: boolean;
   minNights: number | null;
   maxNights: number | null;
   status: string;
-  pausedReason: "confirmation" | null;
+  pausedReason: Listing["pausedReason"];
   fairRentPledged: boolean;
   telegramMessageId: number | null;
   blocks: Block[];
@@ -95,10 +99,13 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
     id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
     swapDestination: l.swapDestination,
     address: l.address, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
+    fixedStayPrice: l.pausedReason === "pricing_review" ? null : l.fixedStayPrice,
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
     priceMonthCents: l.priceMonthCents, pricePerNightCents: l.pricePerNightCents,
     roomType: l.roomType, flatmateCount: l.flatmateCount, maxGuests: l.maxGuests,
     flintaOnly: l.flintaOnly, depositCents: l.depositCents,
+    propertyDetails: l.propertyDetails,
+    utilitiesIncluded: l.utilitiesIncluded, mandatoryCosts: l.mandatoryCosts,
     anmeldung: l.anmeldung, petsAllowed: l.petsAllowed,
     minNights: l.minNights, maxNights: l.maxNights, status: l.status,
     pausedReason: l.pausedReason,
@@ -140,6 +147,7 @@ export async function saveListing(
   const blocks = mergeBlocks(
     input.blocks.map((b) => ({ startDay: toDayNumber(b.start), endDay: toDayNumber(b.end) })),
   );
+  const fixedStayPrice = input.fixedStayCents == null ? null : { cents: input.fixedStayCents, ...blocks[0] };
   const flex = pruneFlexibleDays(input.flexibleDays.map(toDayNumber), blocks);
 
   const values = {
@@ -157,22 +165,27 @@ export async function saveListing(
     currency: currencyFor(geo.country),
     // Kept in step with lat/lng; this is the column distance queries use.
     location: { lat: geo.lat, lng: geo.lng },
+    fixedStayPrice,
     priceNightCents: input.priceNightCents,
     priceWeekCents: input.priceWeekCents,
     priceMonthCents: input.priceMonthCents,
     // Cheapest rate per night, so budget filters are one indexed compare.
-    pricePerNightCents: cheapestPerNightCents(input),
+    pricePerNightCents: cheapestPerNightCents({ ...input, fixedStayPrice }),
     roomType: input.roomType,
     flatmateCount: input.flatmateCount,
     maxGuests: input.maxGuests,
     flintaOnly: input.flintaOnly,
     depositCents: input.depositCents,
+    propertyDetails: input.propertyDetails,
+    utilitiesIncluded: input.utilitiesIncluded,
+    mandatoryCosts: input.mandatoryCosts,
     // Registering your address is a German thing.
     anmeldung: input.anmeldung && geo.country === "DE",
     petsAllowed: input.petsAllowed,
     minNights: input.minNights,
     maxNights: input.maxNights,
     status: "published" as const,
+    pausedReason: null,
     // Kept from the first time they ticked it; the form requires it every save.
     fairRentPledgedAt: sql`coalesce(${listings.fairRentPledgedAt}, now())`,
     updatedAt: now,
@@ -180,7 +193,19 @@ export async function saveListing(
 
   let id: number;
   if (existingId) {
-    await db.update(listings).set(values).where(eq(listings.id, existingId));
+    const [storedBlocks, storedFlex] = await Promise.all([
+      db.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, existingId)),
+      db.select({ day: flexibleDays.day }).from(flexibleDays).where(eq(flexibleDays.listingId, existingId)),
+    ]);
+    const previousBlocks = mergeBlocks(storedBlocks);
+    const previousFlex = pruneFlexibleDays(storedFlex.map(({ day }) => day), previousBlocks);
+    const datesChanged = blocks.length !== previousBlocks.length || blocks.some((block, index) =>
+      block.startDay !== previousBlocks[index].startDay || block.endDay !== previousBlocks[index].endDay)
+      || flex.length !== previousFlex.length || flex.some((day, index) => day !== previousFlex[index]);
+    await db.update(listings).set({
+      ...values,
+      ...(datesChanged ? { availabilityConfirmedAt: new Date(now) } : {}),
+    }).where(eq(listings.id, existingId));
     id = existingId;
   } else {
     const inserted = await db.insert(listings)

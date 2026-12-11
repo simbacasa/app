@@ -1,22 +1,22 @@
 import { listingDateLimit, LISTING_DATE_LIMIT_MESSAGE } from "@/lib/listing-rules";
 import { offerCorrection } from "@/lib/listing-edit-entitlement";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
-import { availabilityBlocks, flexibleDays, listings } from "@/db/schema";
+import { availabilityBlocks, flexibleDays, listings, stays } from "@/db/schema";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
-import { pruneFlexibleDays, subtractStay } from "@/lib/blocks";
+import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "@/lib/blocks";
 import { listingSchema } from "@/lib/validation";
 import {
   saveListing, getListing, setListingStatus,
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
 } from "@/lib/listings";
 import { geocodeAddress } from "@/lib/geo";
-import { deletePhoto } from "@/lib/photos";
+import { deletePhoto, listingPhotoError } from "@/lib/photos";
 import { requireContactableUser, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
@@ -69,6 +69,9 @@ export async function PUT(
       );
     }
 
+    const photoError = listingPhotoError(parsed.data.photoKeys, user.id, existing.photoKeys);
+    if (photoError) return Response.json({ error: photoError }, { status: 400 });
+
     if (parsed.data.blocks.some((block) => block.end > listingDateLimit(new Date(existing.createdAt)))) {
       return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
     }
@@ -99,6 +102,7 @@ export async function PUT(
         return Boolean(current && offerCorrection(current, parsed.data));
       },
     }, async (tx, freeCorrection) => {
+      await tx.select({ id: listings.id }).from(listings).where(eq(listings.id, id)).for("update");
       const current = await getListing(id, tx);
       if (!current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
       const baseline = freeCorrection ? current.correctionBaseline ?? {
@@ -129,8 +133,8 @@ export async function PATCH(
   try {
     const user = await requireContactableUser();
     const id = Number((await params).id);
-    const { status, guest, startsOn, endsOn } = (await request.json()) as {
-      status?: string; guest?: GuestChoice; startsOn?: string | null; endsOn?: string | null;
+    const { status, guest, startsOn, endsOn, coverage, openBlocks } = (await request.json()) as {
+      status?: string; guest?: GuestChoice; startsOn?: string | null; endsOn?: string | null; coverage?: "full" | "partial"; openBlocks?: unknown;
     };
 
     if (status !== "taken" && status !== "published" && status !== "archived") {
@@ -171,11 +175,21 @@ export async function PATCH(
       return Response.json({ error: "Choose a move-in and a later move-out date." }, { status: 400 });
     }
 
+    if (coverage !== undefined && (status !== "taken" || !guest ||
+        (coverage === "full" ? !Array.isArray(openBlocks) :
+          coverage !== "partial" || startDay === null || endDay === null))) {
+      return Response.json({ error: "Choose which dates are now covered." }, { status: 400 });
+    }
+
     let stayId: number | null = null;
+    let fullPeriods: { startDay: number; endDay: number }[] | undefined;
     if (status === "published") {
       requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
         async (tx) => {
+          const [current] = await tx.select({ status: listings.status, fixedStayPrice: listings.fixedStayPrice, pausedReason: listings.pausedReason }).from(listings)
+            .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update");
+          if (!current || current.status === "hidden" || current.pausedReason === "pricing_review") return false;
           const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
             .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, todayInBerlin()))).limit(1);
           if (!futureBlock) return false;
@@ -185,7 +199,7 @@ export async function PATCH(
       if (!republished) return Response.json({ error: "No available dates are left. Create a new post for other dates." }, { status: 409 });
     } else {
       const result = await withPostOwnerLock(user.id, async (tx) => {
-        const [current] = await tx.select({ status: listings.status }).from(listings)
+        const [current] = await tx.select({ status: listings.status, fixedStayPrice: listings.fixedStayPrice, pausedReason: listings.pausedReason }).from(listings)
           .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update").limit(1);
         if (!current || current.status === "hidden") return false;
         if (status === "archived") {
@@ -194,10 +208,21 @@ export async function PATCH(
         }
         if (current.status !== "published" && current.status !== "paused") return false;
 
-        if (startDay !== null && endDay !== null) {
+        if (coverage === "full" || (startDay !== null && endDay !== null)) {
           const previous = await tx.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
-          const remaining = subtractStay(previous, { startDay, endDay });
-          if (!remaining) return false;
+          const today = todayInBerlin();
+          const open = mergeBlocks(previous).filter((block) => block.endDay > today);
+          const periods = coverage === "full" ? open : [{ startDay: startDay!, endDay: endDay! }];
+          if (coverage === "full" && (!periods.length || !Array.isArray(openBlocks) ||
+              periods.length !== openBlocks.length || periods.some((block, index) =>
+                block.startDay !== openBlocks[index]?.startDay || block.endDay !== openBlocks[index]?.endDay))) return false;
+          if (coverage === "partial" && !open.some((block) =>
+            block.startDay < endDay! && startDay! < block.endDay)) return false;
+          const [overlappingStay] = await tx.select({ id: stays.id }).from(stays)
+            .where(and(eq(stays.listingId, id), or(...periods.map((period) =>
+              and(lt(stays.startsOn, period.endDay), gt(stays.endsOn, period.startDay)))))).limit(1);
+          if (overlappingStay) return "overlap" as const;
+          const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), mergeBlocks(previous));
           const flexible = await tx.select({ day: flexibleDays.day }).from(flexibleDays)
             .where(eq(flexibleDays.listingId, id));
           await tx.delete(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
@@ -206,9 +231,23 @@ export async function PATCH(
           const keptDays = pruneFlexibleDays(flexible.map(({ day }) => day), remaining);
           if (keptDays.length) await tx.insert(flexibleDays).values(keptDays.map((day) => ({ listingId: id, day })));
           if (remaining.some((block) => block.endDay > todayInBerlin())) {
-            await tx.update(listings).set({ updatedAt: Date.now() }).where(eq(listings.id, id));
+            const bookedOpenDates = previous.some((block) => periods.some((period) =>
+              period.startDay < block.endDay && block.startDay < period.endDay));
+            await tx.update(listings).set({
+              updatedAt: Date.now(),
+              ...(current.fixedStayPrice ? { status: "paused" as const, pausedReason: "pricing_review" as const } : {}),
+              ...(bookedOpenDates ? { availabilityConfirmedAt: new Date() } : {}),
+            }).where(eq(listings.id, id));
           } else {
             await setListingStatus(id, user.id, "taken", tx);
+          }
+          if (guest && coverage === "full") {
+            let firstStayId: number | null = null;
+            for (const period of periods) {
+              const recorded = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay);
+              firstStayId ??= recorded;
+            }
+            return { firstStayId, periods };
           }
         } else {
           await setListingStatus(id, user.id, "taken", tx);
@@ -216,12 +255,18 @@ export async function PATCH(
 
         return guest ? recordStay(id, user.id, guest, endDay, tx, startDay) : null;
       });
+      if (result === "overlap") return Response.json({ error: "These dates overlap with a stay already recorded for this home." }, { status: 409 });
       if (result === false) return Response.json({ error: "Those dates are no longer available. Reload to see the remaining dates." }, { status: 409 });
-      stayId = result;
+      if (result !== null && typeof result === "object") {
+        stayId = result.firstStayId;
+        fullPeriods = result.periods;
+      } else {
+        stayId = result;
+      }
     }
     after(async () => {
       await syncListingPost(id);
-      if (stayId !== null) await onStayRecorded(stayId);
+      if (stayId !== null) await onStayRecorded(stayId, fullPeriods);
     });
     return Response.json({ ok: true });
   } catch (error) {

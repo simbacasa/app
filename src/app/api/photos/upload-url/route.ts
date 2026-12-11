@@ -1,5 +1,5 @@
 import { createIdPhotoUpload, ID_UPLOAD_UNAVAILABLE, IdStorageUnavailableError } from "@/lib/id-photo-storage";
-import { createUploadUrl, photoKey, isAllowedPhotoType } from "@/lib/photos";
+import { createUploadUrl, photoKey, isAllowedPhotoType, listingUploadKey } from "@/lib/photos";
 import { requireContactableUser, requireIdentityApplicant, requireUser, authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -22,10 +22,12 @@ export async function POST(request: Request) {
       return Response.json(await createIdPhotoUpload(user.id, contentType));
     }
 
-    // Keyed by a random id rather than a listing id: the listing may not exist
-    // yet when photos are uploaded during creation.
-    const key = photoKey(0, contentType)
-      .replace("listings/0/", purpose === "avatar" ? "avatars/" : "uploads/");
+    if (purpose !== "avatar" && contentType !== "image/jpeg") {
+      return Response.json({ error: "Listing photographs must be optimised before uploading." }, { status: 400 });
+    }
+    const key = purpose === "avatar"
+      ? photoKey(0, contentType).replace("listings/0/", "avatars/")
+      : listingUploadKey(user.id);
     return Response.json(await createUploadUrl(key, contentType));
   } catch (error) {
     if (error instanceof IdStorageUnavailableError) {

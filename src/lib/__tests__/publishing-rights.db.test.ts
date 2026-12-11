@@ -47,9 +47,10 @@ const params = (id: number) => ({ params: Promise.resolve({ id: String(id) }) })
 const offerBody = (title = "Room in Neukölln") => ({
   title, description: "Bright room", address: "Teststraße 1, 12043 Berlin", lat: 52.48, lng: 13.43,
   priceNightCents: null, priceWeekCents: null, priceMonthCents: 60000,
+  utilitiesIncluded: true, mandatoryCosts: "None",
   roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,
   anmeldung: false, petsAllowed: false, minNights: null, maxNights: null,
-  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [], fairRentPledge: true,
+  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [`uploads/${currentUserId}/00000000-0000-4000-8000-000000000001.jpg`], fairRentPledge: true,
 });
 const searchBody = (note: string | null = null) => ({
   checkIn, checkOut, datesFlexible: false, city: "Berlin", country: "DE",

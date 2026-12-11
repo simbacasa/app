@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { NUDGE_DISMISSED_COOKIE } from "@/lib/profile-prompts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
@@ -17,6 +19,7 @@ export default async function ProfilePage({
   if (!user) redirect("/sign-in?next=/profile");
   const { next } = await searchParams;
   const ready = onboardingReady(user);
+  const nudgeDismissed = (await cookies()).get(NUDGE_DISMISSED_COOKIE)?.value === "1";
   const returnTo = onboardingReturnPath(user.onboardingReturnPath);
 
   return (
@@ -67,6 +70,7 @@ export default async function ProfilePage({
 
       <div className="mt-6">
         <ProfileForm
+          showCompletionReminder={ready && !user.isBanned && !nudgeDismissed}
           name={user.name}
           bio={user.bio}
           socialUrl={user.socialUrl}

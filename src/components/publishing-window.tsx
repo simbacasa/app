@@ -1,8 +1,11 @@
 "use client";
 
+import { explorePublishingCopy } from "@/lib/explore-copy";
+
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { focusPublishingField } from "./ai-publishing-input";
 import { ListingForm } from "@/components/listing-form";
 import { RequestForm } from "@/components/request-form";
 import { RetroDialog } from "@/components/v6/retro-dialog";
@@ -10,7 +13,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { readPostPrefill } from "@/lib/post-prefill";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
-const titles = { offer: "Share your home", search: "Post your home search" } as const;
+const titles = { offer: "Share your home", search: explorePublishingCopy.en.search } as const;
 
 export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onClose }: {
   kind: PublishingKind;
@@ -21,6 +24,12 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
 }) {
   const formId = useId();
   const [step, setStep] = useState<0 | 1 | 2>(0);
+  const focusTarget = useRef<string | null>(null);
+  const editStep = (next: 0 | 1, target?: string) => {
+    if (next === step && target) { focusPublishingField(target); return; }
+    focusTarget.current = target ?? null;
+    setStep(next);
+  };
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [closing, setClosing] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -53,12 +62,12 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
               {step + 1} of 3 · {["Basics", "Details", "Review"][step]}
             </p>
           </div>
-          <ScrollStep key={step} />
+          <ScrollStep key={step} focusTarget={focusTarget} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
-                wizard={{ step, formId, draftPath: ready.path, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(step === 0 ? 1 : 2); }} />
-            : <RequestForm ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
-                wizard={{ step, formId, draftPath: ready.path, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(step === 0 ? 1 : 2); }} />}
+                wizard={{ step, formId, draftPath: ready.path, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(step === 0 ? 1 : 2); }} />
+            : <RequestForm aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
+                wizard={{ step, formId, draftPath: ready.path, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(step === 0 ? 1 : 2); }} />}
         </div>
       )}
       {closing && <div role="alert" className="space-y-2 py-3">
@@ -66,7 +75,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         <p>Your current entries will be cleared when you close this window.</p>
       </div>}
       {limit && <RetroError title={limit.title}>
-        <p>{limit.message}</p><Link className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings" onNavigate={onNavigate}>Manage My Posts</Link>
+        <p>{limit.message}</p><Link className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings" onNavigate={onNavigate}>Manage my posts</Link>
       </RetroError>}
       {error && <RetroError>{error}</RetroError>}
       {!entry && !error && <p role="status">Opening your post…</p>}
@@ -86,19 +95,22 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
           {step === 0 ? "Cancel" : "Back"}
         </button>
         <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>
-          {busy ? "Publishing…" : step === 2 ? "Publish" : "Continue"}
+          {busy ? "Publishing…" : step === 2 ? (offer ? "Publish your home" : "Publish your search") : "Continue"}
         </button>
       </> : <button type="button" className="btn btn-secondary ml-auto" onClick={onClose}>Close</button>, footer)}
     </RetroDialog>
   );
 }
 
-function ScrollStep() {
+function ScrollStep({ focusTarget }: { focusTarget: { current: string | null } }) {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const body = marker.current?.closest("[data-dialog-body]");
     body?.scrollTo({ top: 0 });
-    marker.current?.previousElementSibling?.querySelector("p")?.focus();
-  }, []);
+    const field = focusTarget.current;
+    focusTarget.current = null;
+    if (field) focusPublishingField(field);
+    else marker.current?.previousElementSibling?.querySelector("p")?.focus();
+  }, [focusTarget]);
   return <span ref={marker} />;
 }

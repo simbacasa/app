@@ -1,17 +1,23 @@
+import { requestPeriods } from "@/lib/request-periods";
+import { MemberListingRow } from "@/components/member-listing-row";
+import { todayInBerlin } from "@/lib/dates";
+import { formatFixedStayPrice, formatRate } from "@/lib/pricing";
+import { areaOf } from "@/lib/visibility";
+import { REQUEST_ROOM_LABEL } from "@/lib/requests";
+import { liveOfferFilter, liveSearchFilter } from "@/lib/post-discovery";
 import { HistoryBack } from "@/components/v6/history-back";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { currentUser } from "@/lib/session";
 import { getPublicProfile } from "@/lib/members";
 import { getDb } from "@/db";
-import { listings } from "@/db/schema";
+import { availabilityBlocks, housingRequests, listingPhotos, listings, users } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { Avatar } from "@/components/avatar";
 import { reviewsAbout } from "@/lib/stays";
 import { reviewsEnabled } from "@/lib/pilot-flags";
-import { VerifiedMark } from "@/components/brand/trust";
-import { PostKind } from "@/components/post-kind";
+import { MemberVerification } from "@/components/member-verification";
 import { profilePromptKeys, profilePrompts } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
 
@@ -19,8 +25,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Member · SimbaCasa" };
 
 /** A member's profile, for other signed-in members. */
-export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function MemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }) {
+  const [{ id }, { lang }] = await Promise.all([params, searchParams]);
+  const locale = lang === "de" ? "de" : "en";
+  const de = locale === "de";
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?next=/members/${id}`);
 
@@ -33,35 +41,59 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     notFound();
   }
 
+  const firstName = person.name?.trim().split(/\s+/)[0] || (de ? "Ein Mitglied" : "A member");
   const sharedAnswers = profilePromptKeys.flatMap((key) => {
     const reply = person.profileAnswers[key];
     return typeof reply === "string" && reply ? [{ key, answer: reply }] : [];
   });
-  const reviews = await reviewsAbout(id);
-  const places = await getDb()
-    .select({ id: listings.id, title: listings.title })
-    .from(listings)
-    .where(and(eq(listings.hostId, id), eq(listings.status, "published")))
-    .orderBy(desc(listings.createdAt))
-    .limit(20);
+  const db = getDb();
+  const today = todayInBerlin();
+  const [reviews, places, searches] = await Promise.all([
+    reviewsAbout(id),
+    db.select({
+      id: listings.id, title: listings.title, address: listings.address, city: listings.city,
+      currency: listings.currency, fixedStayPrice: listings.fixedStayPrice, priceNightCents: listings.priceNightCents,
+      priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
+    }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(eq(listings.hostId, id), liveOfferFilter(today)))
+      .orderBy(desc(listings.createdAt), desc(listings.id)),
+    db.select({ request: housingRequests }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(eq(housingRequests.seekerId, id), liveSearchFilter(today)))
+      .orderBy(desc(housingRequests.createdAt), desc(housingRequests.id)),
+  ]);
+  const ids = places.map((place) => place.id);
+  const [photos, periods] = ids.length ? await Promise.all([
+    db.select({ listingId: listingPhotos.listingId, key: listingPhotos.r2Key }).from(listingPhotos)
+      .where(and(inArray(listingPhotos.listingId, ids), eq(listingPhotos.sortOrder, 0)))
+      .orderBy(listingPhotos.id),
+    db.select().from(availabilityBlocks)
+      .where(and(inArray(availabilityBlocks.listingId, ids), gt(availabilityBlocks.endDay, today)))
+      .orderBy(availabilityBlocks.startDay),
+  ]) : [[], []];
+  const localeQuery = de ? "?lang=de" : "";
+  const searchTitles = de
+    ? { either: "Zimmer oder ganze Wohnung", whole_flat: "Ganze Wohnung", shared: "Zimmer in einer WG" }
+    : REQUEST_ROOM_LABEL;
 
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-8 sm:pt-8">
       <div className="mb-2"><HistoryBack fallback="/" /></div>
       {/* One profile for everyone: host today, seeker tomorrow, same page. */}
-      <header>
-        <AvatarZoom name={person.name} image={person.image} size={76} />
-        <h1 className="v6-h1 mt-4">{person.name ?? "A member"}.</h1>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          {person.memberStatus === "member" && <VerifiedMark label="Approved member" />}
+      <header className="grid grid-cols-[clamp(8.75rem,38vw,10rem)_minmax(0,1fr)] items-center gap-3 border-b border-line pb-4 sm:grid-cols-[clamp(10rem,27vw,16.25rem)_minmax(0,1fr)] sm:gap-6 sm:pb-6 lg:gap-8">
+        <AvatarZoom name={firstName} image={person.image} size="profile" locale={locale} />
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="v6-h1">{firstName}</h1>
+          {person.memberStatus === "member" && person.idCheckStatus === "verified" && (
+            <MemberVerification locale={locale} />
+          )}
+          <p className="text-sm text-ink-muted">
+            {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
+          </p>
         </div>
-        <p className="mt-1.5 text-sm text-ink-muted">
-          Member since {new Date(person.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
-        </p>
       </header>
 
-      <section className="mt-8">
-        <h2 className="v6-h2">{isSelf ? "A little about me." : "A little about them."}</h2>
+      <section className="mt-4 max-w-prose sm:mt-6">
+        <h2 className="v6-h2">{de ? "Ein bisschen über mich." : "A little about me."}</h2>
         {person.bio ? (
           <p className="mt-2 whitespace-pre-wrap text-[1rem] leading-relaxed text-ink">{person.bio}</p>
         ) : (
@@ -91,9 +123,50 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
+      {places.length > 0 && (
+        <section className="mt-6 border-t border-line pt-3 sm:mt-7 sm:pt-4">
+          <h2 className="v6-h2">Homes on offer.</h2>
+          <ul className="mt-1 divide-y divide-line">
+            {places.map((place) => (
+              <MemberListingRow key={place.id} href={`/listing/${place.id}${localeQuery}`}
+                title={place.title} location={areaOf(place.address, place.city)}
+                cover={photos.find((photo) => photo.listingId === place.id)?.key ?? null}
+                periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
+                  startDay: Math.max(period.startDay, today), endDay: period.endDay,
+                }))}
+                price={place.fixedStayPrice ? formatFixedStayPrice(place.fixedStayPrice, place.currency) : place.priceMonthCents !== null ? formatRate(place.priceMonthCents, "month", place.currency)
+                  : place.priceWeekCents !== null ? formatRate(place.priceWeekCents, "week", place.currency)
+                  : place.priceNightCents !== null ? formatRate(place.priceNightCents, "night", place.currency) : null} locale={locale} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {searches.length > 0 && (
+        <section className="mt-6 border-t border-line pt-3 sm:mt-7 sm:pt-4">
+          <h2 className="v6-h2">Home searches.</h2>
+          <ul className="mt-1 divide-y divide-line">
+            {searches.map(({ request }) => (
+              <MemberListingRow key={request.id} href={`/requests/${request.id}${localeQuery}`}
+                title={searchTitles[request.roomType]}
+                location={[...request.areas.filter((area) => area !== request.city), request.city].join(", ")}
+                periods={requestPeriods(request).filter(period => period.endDay > today).map(period => ({ ...period, startDay: Math.max(period.startDay, today) }))}
+                preferences={[
+                  `${request.guests} ${request.guests === 1 ? (de ? "Person" : "person") : (de ? "Personen" : "people")}`,
+                  request.datesFlexible && (de ? "Flexible Termine" : "Flexible dates"),
+                  request.needsAnmeldung && "Anmeldung",
+                ].filter(Boolean).join(" · ")}
+                price={request.maxBudgetCents !== null && request.budgetPeriod
+                  ? `${de ? "Bis zu" : "Up to"} ${formatRate(request.maxBudgetCents, request.budgetPeriod, request.currency)}` : null}
+                locale={locale} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Written reviews: hidden during the pilot (P0-F, REVIEWS_ENABLED). Data is kept. */}
-      {reviewsEnabled() && <section className="mt-10">
-        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
+      {reviewsEnabled() && <section className="mt-7">
+        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-4">
           Reviews.{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
         </h2>
         {reviews.length === 0 ? (
@@ -122,72 +195,6 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         )}
       </section>}
 
-      {/* Same sections for everyone, so hosting doesn't rank above looking.
-          Home searches aren't listed on profiles yet (People looking, Sprint 2). */}
-      <section className="mt-10">
-        <h2 className="v6-h2 border-t border-[#E8E1D6] pt-6">
-          Homes shared.{places.length > 0 && <span className="text-ink-muted font-normal"> · {places.length}</span>}
-        </h2>
-        {places.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-muted">
-            {isSelf ? "You're not sharing a home right now." : "Not sharing a home right now."}
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-line border-y border-line">
-            {places.map((p) => (
-              <li key={p.id}>
-                <Link href={`/listing/${p.id}`} className="flex items-center justify-between gap-4 py-3 group">
-                  <span className="min-w-0">
-                    <PostKind kind="offer" />
-                    <span className="mt-0.5 block font-medium truncate group-hover:underline underline-offset-2">{p.title}</span>
-                  </span>
-                  <span aria-hidden className="text-petrol">→</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* What the marks mean, available but secondary. They confirm facts we
-          checked, nothing more: never a promise about how someone behaves. */}
-      <details className="group mt-10 border-t border-[#E8E1D6] pt-2">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
-          What we checked
-          <span aria-hidden className="text-xl leading-none text-petrol transition-transform group-open:rotate-45">+</span>
-        </summary>
-        <ul className="mt-1 space-y-2 text-sm text-ink-soft">
-          <li className="flex gap-2.5">
-            <Check on={person.memberStatus === "member"} />
-            <span>
-              <span className="font-medium text-ink">Approved member.</span>{" "}
-              {person.memberStatus === "member"
-                ? "An admin approved them after a member invited them or they joined the Telegram group."
-                : "Not approved yet."}
-            </span>
-          </li>
-        </ul>
-        <p className="mt-3 text-xs text-ink-muted">
-          Community approval isn&apos;t an official ID verification: how SimbaCasa
-          verifies identity is still being decided. It tells you someone is part
-          of the community, not how they&apos;ll behave. Meet and agree things the
-          way you normally would.
-        </p>
-      </details>
     </div>
-  );
-}
-
-function Check({ on }: { on: boolean }) {
-  return (
-    <span aria-hidden className={`mt-0.5 grid size-[1.125rem] shrink-0 place-items-center rounded-full ${
-      on ? "bg-petrol text-white" : "border border-line-strong text-ink-faint"}`}>
-      {on ? (
-        <svg viewBox="0 0 12 12" width={10} height={10}>
-          <path d="M2.5 6.3l2.3 2.2L9.5 3.8" fill="none" stroke="currentColor" strokeWidth={1.8}
-                strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ) : <span className="text-[0.625rem] leading-none">−</span>}
-    </span>
   );
 }

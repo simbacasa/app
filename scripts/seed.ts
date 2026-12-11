@@ -9,6 +9,7 @@
 import "dotenv/config";
 import postgres from "postgres";
 import { addSampleContacts } from "./sample-contacts";
+import { sampleListingPhotos } from "./sample-listing-photos";
 import { seedRefusal } from "../src/lib/seed-guard";
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -85,14 +86,6 @@ const STREETS = ["Weserstr", "Sonnenallee", "Kastanienallee", "Boxhagener Str", 
 
 /** Deterministic PRNG, so reseeding gives the same data. */
 let seed = 7;
-/**
- * Licensed sample images (public/samples, see CREDITS.md) used as cover photos
- * so pages that only show listings with a photo ("Recently shared") have
- * something to show locally. Places and rooms only, no portraits. Served from
- * /samples in development by photoUrl(); never uploaded to R2.
- */
-const SAMPLE_PHOTOS = ["window-light.jpg", "door.jpg", "hinterhof.jpg", "shelf.jpg", "record-player.jpg",
-  "window-night.jpg", "coffee.jpg", "dishes.jpg", "reading.jpg", "tv-tower.jpg"] as const;
 
 const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
@@ -185,12 +178,10 @@ async function main() {
         ${minN}, ${maxN}, 'published', ${Date.now()}, ${Date.now()})
       RETURNING id`;
 
-    // Most places get a sample cover photo; a few stay without, as in reality.
-    if (i % 5 !== 4) {
-      await sql`INSERT INTO listing_photos (listing_id, r2_key, sort_order, created_at)
-                VALUES (${id}, ${"samples/" + SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length]}, 0, ${Date.now()})`;
-      photoCount++;
-    }
+    const photoRows = sampleListingPhotos(title, shared ? "shared" : "whole_flat")
+      .map((key, index) => ({ listing_id: id, r2_key: key, sort_order: index, created_at: Date.now() }));
+    await sql`INSERT INTO listing_photos ${sql(photoRows, "listing_id", "r2_key", "sort_order", "created_at")}`;
+    photoCount += photoRows.length;
 
     // A mix of long spans, short windows, gaps, and near-miss shapes.
     const spans: [number, number][] = [

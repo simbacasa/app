@@ -74,8 +74,52 @@ export function formatRange(start: number, end: number): string {
 }
 
 /** One day for display, e.g. "20 Mar 2026". */
-export function formatDay(day: number): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatDay(day: number, locale: "en" | "de" = "en"): string {
+  return new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
     timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
   }).format(new Date(day * MS_PER_DAY));
+}
+
+/** Monday-first grid for a calendar month, using the same UTC day numbers as stays. */
+export function calendarMonth(year: number, month: number, locale: "en" | "de" = "en") {
+  const first = new Date(Date.UTC(year, month, 1));
+  const firstDay = first.getTime() / MS_PER_DAY;
+  const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const leading = (first.getUTCDay() + 6) % 7;
+  const formatter = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+    timeZone: "UTC", month: "long", year: "numeric",
+  });
+  const weekdays = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+    timeZone: "UTC", weekday: "short",
+  });
+  return {
+    label: formatter.format(first),
+    weekdays: Array.from({ length: 7 }, (_, index) => weekdays.format(new Date((4 + index) * MS_PER_DAY))),
+    days: Array.from({ length: leading + length }, (_, index) =>
+      index < leading ? null : firstDay + index - leading),
+  };
+}
+
+
+/** Compact display of two calendar boundaries without changing either date. */
+export function compactDateRange(start: number, end: number, locale: "en" | "de" = "en"): string {
+  const first = new Date(start * MS_PER_DAY);
+  const last = new Date(end * MS_PER_DAY);
+  if (start === end) return formatDay(start, locale);
+
+  const sameYear = first.getUTCFullYear() === last.getUTCFullYear();
+  if (sameYear && first.getUTCMonth() === last.getUTCMonth()) {
+    return `${first.getUTCDate()}${locale === "de" ? "." : ""}–${formatDay(end, locale)}`;
+  }
+
+  const short = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+    timeZone: "UTC", day: "numeric", month: "short",
+  });
+  return `${sameYear ? short.format(first) : formatDay(start, locale)} – ${formatDay(end, locale)}`;
+}
+
+/** Order two completed date fields while leaving an unfinished pair in place. */
+export function orderDateInputs(start: string, end: string): [string, string] {
+  const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+  return isoDay.test(start) && isoDay.test(end) && end < start ? [end, start] : [start, end];
 }

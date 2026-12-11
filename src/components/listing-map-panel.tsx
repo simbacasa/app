@@ -21,6 +21,6 @@ const ListingsMap = dynamic(
   },
 );
 
-export function ListingMapPanel({ pins }: { pins: MapPin[] }) {
-  return <ListingsMap pins={pins} className="size-full" />;
+export function ListingMapPanel({ pins, neutralMarker = false }: { pins: MapPin[]; neutralMarker?: boolean }) {
+  return <ListingsMap pins={pins} neutralMarker={neutralMarker} className="size-full" />;
 }

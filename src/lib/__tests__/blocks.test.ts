@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeBlocks, pruneFlexibleDays, totalNights, lastAvailableDay } from "../blocks";
+import { mergeBlocks, removeBookedNights, pruneFlexibleDays, totalNights, lastAvailableDay } from "../blocks";
 import { toDayNumber as d } from "../dates";
 
 const b = (s: string, e: string) => ({ startDay: d(s), endDay: d(e) });
@@ -83,5 +83,20 @@ describe("summaries", () => {
     expect(lastAvailableDay([b("2026-03-01", "2026-03-11"), b("2026-03-20", "2026-03-25")]))
       .toBe(d("2026-03-25"));
     expect(lastAvailableDay([])).toBeNull();
+  });
+});
+
+describe("removeBookedNights", () => {
+  const availability = [{ startDay: 10, endDay: 15 }, { startDay: 20, endDay: 25 }];
+
+  it("removes only the overlapping nights across multiple ranges", () => {
+    expect(removeBookedNights(availability, { startDay: 12, endDay: 22 })).toEqual([
+      { startDay: 10, endDay: 12 },
+      { startDay: 22, endDay: 25 },
+    ]);
+  });
+
+  it("preserves availability for stays entirely outside the posted dates", () => {
+    expect(removeBookedNights(availability, { startDay: 5, endDay: 10 })).toEqual(availability);
   });
 });

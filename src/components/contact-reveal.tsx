@@ -1,5 +1,6 @@
 "use client";
 
+import { contactCopy } from "@/lib/contact-copy";
 import { contactGateHref, searchContactGateHref } from "@/lib/member-gate";
 import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
@@ -11,14 +12,19 @@ import type { RevealedContact } from "@/lib/contact";
  * Verified members can reveal a host's Telegram contact on demand.
  */
 export function ContactReveal({
-  listingId, searchName,
+  listingId, kind = "offer", contactName, compact = false, overview = false, fullWidth = false, locale = "en",
   signedIn,
   member,
   onboardingAccepted,
   idCheckStatus,
 }: {
   listingId: number;
-  searchName?: string;
+  kind?: "offer" | "search";
+  contactName?: string | null;
+  compact?: boolean;
+  overview?: boolean;
+  fullWidth?: boolean;
+  locale?: keyof typeof contactCopy;
   signedIn: boolean;
   member: boolean;
   onboardingAccepted: boolean;
@@ -28,27 +34,39 @@ export function ContactReveal({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const isSearch = searchName !== undefined;
+  const isSearch = kind === "search";
   const destination = isSearch ? `/requests/${listingId}` : `/listing/${listingId}`;
   const next = new URLSearchParams({ next: destination });
-  const buttonLabel = isSearch ? `Write ${searchName}` : "Say hello";
+  const name = (contactName ?? "").trim().split(/\s+/)[0];
+  const buttonLabel = contactCopy[locale].contact(name);
+  const small = compact || overview;
+  const buttonClass = small
+    ? `btn ${overview ? "btn-secondary" : "btn-primary"} min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-2 py-1 text-center text-sm leading-tight`
+    : `btn btn-primary min-h-11 w-full whitespace-normal [overflow-wrap:anywhere] text-center ${fullWidth ? "" : "sm:w-auto"}`;
+  const layout = fullWidth ? "grid w-full min-w-0 gap-2.5" : "flex items-center justify-between gap-4 flex-wrap";
+  const gate = !signedIn
+    ? isSearch ? searchContactGateHref(listingId) : contactGateHref(listingId)
+    : !member || !onboardingAccepted ? `/join?${next}`
+    : idCheckStatus !== "verified" ? `/verify?${next}` : null;
+
+  if (small && gate) return <Link href={gate} className={buttonClass}>{buttonLabel}</Link>;
 
   if (!signedIn) {
     return (
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className={layout}>
         <p className="text-sm text-ink-soft">Members say hello on Telegram.</p>
-        <Link href={isSearch ? searchContactGateHref(listingId) : contactGateHref(listingId)} className="btn btn-primary w-full sm:w-auto">{buttonLabel}</Link>
+        <Link href={isSearch ? searchContactGateHref(listingId) : contactGateHref(listingId)} className={buttonClass}>{buttonLabel}</Link>
       </div>
     );
   }
 
   if (!member || !onboardingAccepted) {
     return (
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className={layout}>
         <p className="text-sm text-ink-soft">
           Finish setting up your account to message other members.
         </p>
-        <Link href={`/join?${next}`} className="btn btn-secondary w-full sm:w-auto">Continue setup</Link>
+        <Link href={`/join?${next}`} className={buttonClass}>{buttonLabel}</Link>
       </div>
     );
   }
@@ -56,32 +74,24 @@ export function ContactReveal({
   if (idCheckStatus !== "verified") {
     const pending = idCheckStatus === "submitted";
     return (
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className={layout}>
         <p className="text-sm text-ink-soft">
           {pending ? "Verification pending. We'll notify you on Telegram after review."
             : "Verify your ID for free to message this member."}
         </p>
-        <Link href={`/verify?${next}`} className="btn btn-primary w-full sm:w-auto">
-          {pending ? "View verification status" : "Verify your ID"}
+        <Link href={`/verify?${next}`} className={buttonClass}>
+          {buttonLabel}
         </Link>
       </div>
     );
   }
 
   const channel = contact?.channels[0];
-  if (contact && channel) {
-    const label = "Telegram";
+  if (channel) {
     return (
-      <div>
-        <p className="text-sm text-ink-soft">
-          Message {contact.hostName ?? "this member"} on {label}:
-        </p>
-        <a href={channel.url} target="_blank" rel="noopener noreferrer"
-           className="btn btn-primary w-full sm:w-auto mt-3">
-          Open {label}
-        </a>
-        <p className="mt-2 text-xs text-ink-faint">{channel.handle}</p>
-      </div>
+      <a href={channel.url} target="_blank" rel="noopener noreferrer" className={buttonClass}>
+        {buttonLabel}
+      </a>
     );
   }
 
@@ -101,15 +111,17 @@ export function ContactReveal({
   }
 
   return (
-    <div className="flex items-center justify-between gap-4 flex-wrap">
-      <div>
+    <div className={layout}>
+      {fullWidth && <p className="text-sm text-ink-soft">Connect directly and arrange the details together.</p>}
+      {!small && !fullWidth && <div>
         <p className="font-semibold">Interested? Say hello.</p>
         <p className="text-sm text-ink-soft">
-          You&apos;ll arrange everything directly with the other member on Telegram.
+          Connect directly and arrange the details together.
         </p>
         {error && <RetroError className="mt-1.5">{error}</RetroError>}
-      </div>
-      <button onClick={reveal} disabled={loading} className="btn btn-primary w-full sm:w-auto">
+      </div>}
+      {(small || fullWidth) && error && <RetroError className="mt-1.5">{error}</RetroError>}
+      <button type="button" onClick={reveal} disabled={loading} className={buttonClass}>
         {loading ? "Opening contact…" : buttonLabel}
       </button>
     </div>

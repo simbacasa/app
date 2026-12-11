@@ -1,5 +1,7 @@
 "use client";
 
+import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
+import { DateRangeCalendar } from "./date-range-calendar";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
 import { RetroError } from "@/components/v6/retro-error";
@@ -8,7 +10,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Avatar } from "./avatar";
-import { formatRange, toDayNumber } from "@/lib/dates";
+import { formatRange, fromDayNumber, orderDateInputs, todayInBerlin, toDayNumber } from "@/lib/dates";
+import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
 import type { Block } from "@/lib/matching";
 
 interface Candidate { id: string; name: string | null; image: string | null; telegramHandle: string | null }
@@ -18,13 +21,14 @@ interface Candidate { id: string; name: string | null; image: string | null; tel
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, status, candidates = [], blocks, expired }: {
+export function MyListingActions({ id, status, blocks, expired, fixedPrice = false, language = "en", suggestedGuests = [] }: {
   id: number;
   status: string;
-  /** Members who asked for this place's contact. */
-  candidates?: Candidate[];
+  language?: ConnectionLanguage;
+  suggestedGuests?: Candidate[];
   blocks: Block[];
   expired: boolean;
+  fixedPrice?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -80,42 +84,60 @@ export function MyListingActions({ id, status, candidates = [], blocks, expired 
       {asking && (
         <WhoIsStaying
           listingId={id}
-          candidates={candidates}
+          fixedPrice={fixedPrice}
+          language={language}
+          suggestedGuests={suggestedGuests}
           blocks={blocks}
           busy={busy}
           error={error}
           onCancel={() => { setAsking(false); setError(null); }}
-          onConfirm={(guest, startsOn, endsOn) => setStatus("taken", { guest, startsOn, endsOn })}
+          onConfirm={(guest, dates) => setStatus("taken", { guest, ...dates })}
         />
       )}
     </>
   );
 }
 
+type Coverage = "full" | "partial";
+type CoveredDates = { coverage: "full"; openBlocks: Block[] } |
+  { coverage: "partial"; startsOn: string; endsOn: string };
+
 type Choice = { kind: "member"; id: string } | { kind: "outside" };
 
-function WhoIsStaying({ listingId, candidates, blocks, busy, error, onCancel, onConfirm }: {
+function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks, busy, error, onCancel, onConfirm }: {
   listingId: number;
-  candidates: Candidate[];
+  fixedPrice: boolean;
+  language: ConnectionLanguage;
+  suggestedGuests: Candidate[];
   blocks: Block[];
   busy: boolean;
   error: string | null;
   onCancel: () => void;
-  onConfirm: (guest: Choice, startsOn: string, endsOn: string) => void;
+  onConfirm: (guest: Choice, dates: CoveredDates) => void;
 }) {
+  const copy = connectionCopy[language];
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const today = todayInBerlin();
+  const openBlocks = mergeBlocks(blocks).filter((block) => block.endDay > today);
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const startId = useId();
-  const validStay = (() => {
+  const stay = (() => {
+    if (coverage !== "partial") return null;
     try {
-      const start = toDayNumber(startsOn);
-      const end = toDayNumber(endsOn);
-      return start < end && blocks.some((block) => block.startDay <= start && block.endDay >= end);
+      const startDay = toDayNumber(startsOn);
+      const endDay = toDayNumber(endsOn);
+      return startDay < endDay && openBlocks.some((block) =>
+        block.startDay < endDay && startDay < block.endDay) ? { startDay, endDay } : null;
     } catch {
-      return false;
+      return null;
     }
   })();
+  const dates: CoveredDates | null = coverage === "full" && openBlocks.length
+    ? { coverage, openBlocks }
+    : stay ? { coverage: "partial", startsOn: fromDayNumber(stay.startDay), endsOn: fromDayNumber(stay.endDay) } : null;
+  const remaining = stay ? removeBookedNights(openBlocks, stay) : [];
   const searchId = useId();
   const endsOnId = useId();
   const [query, setQuery] = useState("");
@@ -146,11 +168,8 @@ function WhoIsStaying({ listingId, candidates, blocks, busy, error, onCancel, on
     }
   }
 
-  const people = new Map(candidates.map((person) => [person.id, person]));
+  const people = new Map((results ?? suggestedGuests).map((person) => [person.id, person]));
   if (selected && !people.has(selected.id)) people.set(selected.id, selected);
-  for (const person of results ?? []) {
-    if (!people.has(person.id)) people.set(person.id, person);
-  }
 
   const key = (c: Choice) => (c.kind === "member" ? c.id : c.kind);
 
@@ -165,17 +184,17 @@ function WhoIsStaying({ listingId, candidates, blocks, busy, error, onCancel, on
   ];
 
   return (
-    <RetroDialog title="Who's staying?" onClose={onCancel} busy={busy} footer={
+    <RetroDialog title={copy.providerTitle} onClose={onCancel} busy={busy} footer={
         <div className="btn-row">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>
-          <button type="button" disabled={busy || choice === null || !validStay} className="btn btn-gold"
-                  onClick={() => choice && onConfirm(choice, startsOn, endsOn)}>
-            {busy ? "Saving…" : "Mark dates as taken"}
+          <button type="button" disabled={busy || choice === null || !dates} className="btn btn-gold"
+                  onClick={() => choice && dates && onConfirm(choice, dates)}>
+            {busy ? copy.saving : copy.confirmConnection}
           </button>
         </div>
       }>
       <p className="text-sm text-ink-soft">
-        So we can count the homes SimbaCasa helped with. Nothing is shown publicly.
+        {copy.providerBody}
       </p>
 
       <form className="mt-4" onSubmit={findMember}>
@@ -196,6 +215,9 @@ function WhoIsStaying({ listingId, candidates, blocks, busy, error, onCancel, on
       </form>
 
       <div className="mt-4 space-y-2">
+        {results === null && suggestedGuests.length > 0 && (
+          <p className="text-sm text-ink-muted">Members who asked about this home</p>
+        )}
         {options.map((o) => {
           const on = choice !== null && key(choice) === key(o.choice);
           return (
@@ -213,26 +235,70 @@ function WhoIsStaying({ listingId, candidates, blocks, busy, error, onCancel, on
         })}
       </div>
 
-      <div className="mt-4">
-        <p className="text-sm text-ink-muted">Enter the dates this guest is staying. Any remaining dates stay available.</p>
+      <fieldset className="mt-4">
+        <legend className="label">{copy.coveredDates}</legend>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="radio" name={startId + "-coverage"} checked={coverage === "full"} onChange={() => setCoverage("full")} />
+            {copy.fullPeriod}
+          </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="radio" name={startId + "-coverage"} checked={coverage === "partial"} onChange={() => setCoverage("partial")} />
+          {copy.partialPeriod}
+        </label>
         <p className="mt-1 text-xs text-ink-muted">
-          Available: {blocks.map((block) => formatRange(block.startDay, block.endDay)).join(" · ")}
+          {copy.available} {openBlocks.map((block) => formatRange(block.startDay, block.endDay)).join(" · ")}
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label htmlFor={startId}>
-            <span className="label">Move-in day</span>
-            <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field"
-                   value={startsOn} onInput={(e) => setStartsOn(e.currentTarget.value)} />
-          </label>
-          <label htmlFor={endsOnId}>
-            <span className="label">Move-out day</span>
-            <input suppressHydrationWarning id={endsOnId} type="date" max="9999-12-31" className="field"
-                   value={endsOn} onInput={(e) => setEndsOn(e.currentTarget.value)} />
-          </label>
-        </div>
-        {startsOn && endsOn && !validStay && (
-          <RetroError title="Check your dates" className="mt-2">Choose a stay within one available date range.</RetroError>
+        {coverage === "partial" && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label htmlFor={startId}>
+              <span className="label">{copy.moveIn}</span>
+              <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field"
+                     value={startsOn} onInput={(event) => {
+                       const [start, end] = orderDateInputs(event.currentTarget.value, endsOn);
+                       setStartsOn(start); setEndsOn(end);
+                     }} />
+            </label>
+            <label htmlFor={endsOnId}>
+              <span className="label">{copy.moveOut}</span>
+              <input suppressHydrationWarning id={endsOnId} type="date" max="9999-12-31" className="field"
+                     value={endsOn} onInput={(event) => {
+                       const [start, end] = orderDateInputs(startsOn, event.currentTarget.value);
+                       setStartsOn(start); setEndsOn(end);
+                     }} />
+            </label>
+          </div>
         )}
+        {coverage === "partial" && openBlocks.length > 0 && (
+          <DateRangeCalendar
+            firstDay={openBlocks[0].startDay}
+            lastDay={openBlocks.at(-1)!.endDay}
+            startDay={stay?.startDay ?? null}
+            endDay={stay?.endDay ?? null}
+            openPeriods={openBlocks}
+            locale={language}
+            onSelect={(start, end) => {
+              setStartsOn(fromDayNumber(start));
+              setEndsOn(fromDayNumber(end));
+            }}
+          />
+        )}
+        {coverage === "partial" && startsOn && endsOn && !stay && (
+          <RetroError className="mt-2">{copy.invalidDates}</RetroError>
+        )}
+      </fieldset>
+
+      <div className="mt-3 text-sm" aria-live="polite">
+        {dates && (remaining.length ? (
+          <>
+            <h3 className="font-semibold">{copy.remainingDates}</h3>
+            <ul className="my-1">
+              {remaining.map((block) => (
+                <li key={block.startDay}>{formatRange(block.startDay, block.endDay)}</li>
+              ))}
+            </ul>
+            <p className="text-ink-muted">{fixedPrice ? "Review the price before sharing the remaining dates again." : copy.staysActive}</p>
+          </>
+        ) : <p>{copy.completed}</p>)}
       </div>
 
       {error && <RetroError className="mt-3">{error}</RetroError>}

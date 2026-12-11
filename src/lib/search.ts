@@ -1,3 +1,4 @@
+import { listingPhotoGroups } from "./listing-photo-groups";
 /**
  * The search service: runs both passes and assembles the results page.
  *
@@ -15,7 +16,7 @@ import {
   type Block, type NearMiss, type HostTerms,
 } from "./matching";
 import { todayInBerlin } from "./dates";
-import { stayPricePerNight } from "./pricing";
+import { quoteForStay, stayPricePerNight, type FixedStayPrice } from "./pricing";
 import { areaOf } from "./visibility";
 
 interface ListingRow {
@@ -27,6 +28,7 @@ interface ListingRow {
   city: string;
   lat: number;
   lng: number;
+  fixed_stay_price: FixedStayPrice | null;
   price_night_cents: number | null;
   price_week_cents: number | null;
   price_month_cents: number | null;
@@ -54,6 +56,7 @@ export interface ResultListing {
   description: string | null;
   lat: number;
   lng: number;
+  fixedStayPrice?: FixedStayPrice | null;
   priceNightCents: number | null;
   priceWeekCents: number | null;
   priceMonthCents: number | null;
@@ -71,6 +74,7 @@ export interface ResultListing {
   maxNights: number | null;
   blocks: Block[];
   coverPhotoKey: string | null;
+  photoKeys?: string[];
   /** Nights of the requested stay the host marked "maybe". Exact matches only. */
   flexibleNights: number;
   /** When it was posted (ms since epoch): the date stamp on its photo. */
@@ -85,7 +89,7 @@ export interface SearchResults {
   checkOut: number;
 }
 
-export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Promise<SearchResults> {
+export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includeGallery?: boolean }): Promise<SearchResults> {
   // Never search the past: a block that has expired must not match.
   const today = todayInBerlin();
   const params: SearchParams = {
@@ -117,7 +121,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
   const [blocksByListing, flexByListing, photoByListing] = await Promise.all([
     fetchBlocks(allIds),
     fetchFlexibleDays(allIds),
-    fetchCoverPhotos(allIds),
+    fetchListingPhotos(allIds, raw.includeGallery),
   ]);
 
   const toResult = (row: ListingRow): ResultListing => ({
@@ -127,6 +131,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
     description: row.description,
     lat: row.lat,
     lng: row.lng,
+    fixedStayPrice: row.fixed_stay_price,
     priceNightCents: row.price_night_cents,
     priceWeekCents: row.price_week_cents,
     priceMonthCents: row.price_month_cents,
@@ -142,7 +147,8 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
     minNights: row.min_nights,
     maxNights: row.max_nights,
     blocks: blocksByListing.get(row.id) ?? [],
-    coverPhotoKey: photoByListing.get(row.id) ?? null,
+    coverPhotoKey: photoByListing.get(row.id)?.[0] ?? null,
+    photoKeys: photoByListing.get(row.id),
     flexibleNights: countFlexibleNights(flexByListing.get(row.id) ?? [], stay),
     // int8 arrives from the driver as a string.
     createdAt: Number(row.created_at),
@@ -154,7 +160,13 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean }): Pro
   // night for a 5-night stay, so it moves down to the near misses.
   const span = { checkIn: params.checkIn, checkOut: params.checkOut };
   const budget = params.maxPricePerNightCents;
-  const withinBudget = (l: ResultListing) => budget === null || stayPricePerNight(l, span) <= budget;
+  const withinBudget = (l: ResultListing) => {
+    if (params.totalBudgetCents !== undefined) {
+      const total = l.fixedStayPrice?.cents ?? quoteForStay(l, span)?.totalCents;
+      return total !== undefined && total <= params.totalBudgetCents;
+    }
+    return budget === null || stayPricePerNight(l, span) <= budget;
+  };
   const exactAll = exactRows.map(toResult);
   const exact = exactAll.filter(withinBudget);
   const overBudget = exactAll.filter((l) => !withinBudget(l));
@@ -210,11 +222,11 @@ async function fetchFlexibleDays(ids: number[]): Promise<Map<number, number[]>> 
   return map;
 }
 
-async function fetchCoverPhotos(ids: number[]): Promise<Map<number, string>> {
-  const q = coverPhotosQuery(ids);
+async function fetchListingPhotos(ids: number[], includeGallery = false) {
+  const q = coverPhotosQuery(ids, includeGallery);
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; r2_key: string }[];
-  return new Map(rows.map((r) => [r.listing_id, r.r2_key]));
+  return listingPhotoGroups(rows.map(({ listing_id, r2_key }) => ({ listingId: listing_id, key: r2_key })));
 }
 
 export interface ResultHost {
@@ -223,20 +235,21 @@ export interface ResultHost {
   image: string | null;
   idChecked: boolean;
   pledged: boolean;
+  contactable: boolean;
 }
 
 /**
- * Hosts of a page of results, by listing id. Only call this for approved
- * members: host identity is members-only (see visibility.ts).
+ * Hosts of a page of results, by listing id. Keep identity on the server
+ * until the caller applies the member visibility rule.
  */
 export async function hostsForListings(ids: number[]): Promise<Map<number, ResultHost>> {
   if (ids.length === 0) return new Map();
   const q = hostsForListingsQuery(ids);
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; host_id: string; name: string | null; image: string | null;
-      id_checked: boolean; pledged: boolean }[];
+      id_checked: boolean; pledged: boolean; contactable: boolean }[];
   return new Map(rows.map((r) => [r.listing_id, {
-    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, pledged: r.pledged,
+    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, pledged: r.pledged, contactable: r.contactable,
   }]));
 }
 

@@ -1,8 +1,7 @@
 /**
  * Who sees what (Ezequiel, 9 Dec 2026). Three levels, nothing more:
  *
- *  - Not signed in: no posts at all. Sign in with Telegram first, so we
- *    know who's looking and nothing is open to search engines or copying.
+ *  - Not signed in: public basics on the Noticeboard, Explore and post details.
  *  - Signed in with Telegram: whole posts (photos, description, note,
  *    approximate location), but not who posted them, and no contact.
  *  - Approved member (or admin): names and photos of the people too, and

@@ -71,6 +71,6 @@ export function SearchResultsMap({
 function toPin(l: ResultListing, isNearMiss: boolean): MapPin {
   return {
     id: l.id, lat: l.lat, lng: l.lng, title: l.title,
-    pricePerNightCents: l.pricePerNightCents, currency: l.currency, isNearMiss,
+    pricePerNightCents: l.pricePerNightCents, fixedStayPrice: l.fixedStayPrice, currency: l.currency, isNearMiss,
   };
 }

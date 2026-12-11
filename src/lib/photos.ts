@@ -9,7 +9,9 @@
 import { AwsClient } from "aws4fetch";
 import { requireEnv } from "./env";
 
-export const MAX_PHOTOS_PER_LISTING = 10;
+export const MAX_PHOTOS_PER_LISTING = 12;
+export const MAX_ORIGINAL_PHOTO_BYTES = 20 * 1024 * 1024;
+export const MAX_LISTING_PHOTO_DIMENSION = 1920;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type PhotoType = (typeof ALLOWED_PHOTO_TYPES)[number];
@@ -26,6 +28,26 @@ const EXTENSION: Record<PhotoType, string> = {
   "image/png": "png",
   "image/webp": "webp",
 };
+
+export function listingUploadKey(userId: string): string {
+  if (!SAFE_USER_ID.test(userId)) throw new Error("Unexpected account id for a photo upload.");
+  return `uploads/${userId}/${crypto.randomUUID()}.jpg`;
+}
+
+export function listingPhotoError(keys: string[], userId: string, existing: string[] = []): string | null {
+  if (keys.length === 0) return "Add at least one photograph.";
+  if (new Set(keys).size !== keys.length) return "Each photograph can appear only once.";
+  if (keys.length > MAX_PHOTOS_PER_LISTING &&
+      (keys.length > existing.length || keys.some((key) => !existing.includes(key)))) {
+    return `Add up to ${MAX_PHOTOS_PER_LISTING} photographs.`;
+  }
+  const prefix = `uploads/${userId}/`;
+  if (keys.some((key) => !existing.includes(key) &&
+      (!key.startsWith(prefix) || !/^[0-9a-f-]{36}\.jpg$/.test(key.slice(prefix.length))))) {
+    return "Upload your photographs again before saving this listing.";
+  }
+  return null;
+}
 
 /** Opaque, unguessable object key. Listing id is a prefix so cleanup is easy. */
 export function photoKey(listingId: number, contentType: PhotoType): string {
@@ -67,7 +89,7 @@ export async function createUploadUrl(
  * `*.r2.dev` development URL returns 404 for /cdn-cgi/image paths. So we fall
  * back to the full-size original there rather than serving broken images.
  *
- * Uploads are already downscaled to 2000px in the browser, so full-size is
+ * Uploads are already downscaled to 1920px in the browser, so full-size is
  * acceptable; transformations are a bandwidth optimisation, not a requirement.
  * Point NEXT_PUBLIC_PHOTOS_BASE_URL at a custom domain to enable them. Note
  * only 5,000 unique (image, size) pairs per month are free, so stick to the

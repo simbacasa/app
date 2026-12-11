@@ -61,11 +61,15 @@ describe("annual membership test contract", () => {
     expect(limitedTextCorrection(baseline, "Sunny apartment near the station")).toBe(false);
   });
 
-  it("asks on day 14 and allows three days before an eligible pause", () => {
+  it("moves existing posts to the 28-day cycle, with a reminder and three-day grace", () => {
     const initial = new Date("2027-01-01T12:00:00Z");
     expect(confirmationStage(initial, new Date("2027-01-14T12:00:00Z"))).toBe("current");
-    expect(confirmationStage(initial, new Date("2027-01-15T12:00:00Z"))).toBe("remind");
-    expect(confirmationStage(initial, new Date("2027-01-18T12:00:00Z"))).toBe("pause");
+    expect(confirmationStage(initial, new Date("2027-01-18T12:00:00Z"))).toBe("current");
+    expect(confirmationStage(initial, new Date("2027-01-28T12:00:00Z"))).toBe("current");
+    expect(confirmationStage(initial, new Date("2027-01-28T23:00:00Z"))).toBe("request");
+    expect(confirmationStage(initial, new Date("2027-01-30T12:00:00Z"))).toBe("request");
+    expect(confirmationStage(initial, new Date("2027-01-31T12:00:00Z"))).toBe("remind");
+    expect(confirmationStage(initial, new Date("2027-02-01T12:00:00Z"))).toBe("pause");
   });
 
 });

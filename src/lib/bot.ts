@@ -1,3 +1,4 @@
+import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 import { liveOfferFilter } from "./post-discovery";
 import { hasActiveMembership } from "./publishing-rights";
 /**
@@ -28,13 +29,13 @@ import type { Executor } from "./post-limits";
 import { isOwnPublishedListing } from "./swap";
 import { getActiveMemberSearch, REQUEST_ROOM_LABEL } from "./requests";
 import { formatAllRates, formatRate } from "./pricing";
-import { formatRange } from "./dates";
+import { formatRange, todayInBerlin } from "./dates";
 import { areaOf } from "./visibility";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
-  syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget, inactiveSearchPosts,
-  postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
+  syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget,
+  inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
 } from "./telegram-posts";
 import { longestStay, swapTopicId, topicFor, topicId, type Place } from "./telegram-topics";
 
@@ -135,13 +136,15 @@ async function nameOf(userId: string): Promise<string> {
 }
 
 /** A host marked a place taken with a member staying: tell the guest. */
-export async function onStayRecorded(stayId: number) {
+export async function onStayRecorded(stayId: number, periods?: readonly { startDay: number; endDay: number }[]) {
   await quietly("tell the guest about their stay", async () => {
     const [stay] = await getDb().select().from(stays).where(eq(stays.id, stayId)).limit(1);
     if (!stay?.guestId) return;
+    const dates = periods?.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(" · ")
+      ?? (stay.startsOn !== null && stay.endsOn !== null ? formatRange(stay.startsOn, stay.endsOn) : null);
     const lines = [
-      stay.startsOn !== null && stay.endsOn !== null
-        ? `${escapeHtml(await nameOf(stay.hostId))} marked ${escapeHtml(formatRange(stay.startsOn, stay.endsOn))} as taken at <b>${escapeHtml(stay.listingTitle)}</b>, with you staying.`
+      dates
+        ? `${escapeHtml(await nameOf(stay.hostId))} marked ${escapeHtml(dates)} as taken at <b>${escapeHtml(stay.listingTitle)}</b>, with you staying.`
         : `${escapeHtml(await nameOf(stay.hostId))} marked <b>${escapeHtml(stay.listingTitle)}</b> as taken, with you staying.`,
       ...(reviewsEnabled() ? ["After your stay, you'll be asked to write a short review of each other."] : []),
     ];
@@ -268,7 +271,8 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   if (!live) return null;
   const listing = await getListing(listingId, db);
   if (listing?.status !== "published") return null;
-  const blocks = listing.blocks;
+  const today = todayInBerlin();
+  const blocks = listing.blocks.filter((block) => block.endDay > today);
   const when = blocks.length > 0
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
     : null;
@@ -295,7 +299,8 @@ export async function syncListingPost(listingId: number) {
   await quietly(`update the group post for listing ${listingId}`, async () => {
     const listing = await getListing(listingId);
     const text = (tx: Executor) => listingPostText(listingId, tx);
-    const nights = listing ? longestStay(listing.blocks) : 0;
+    const today = todayInBerlin();
+    const nights = listing ? longestStay(listing.blocks.filter((block) => block.endDay > today)) : 0;
     const outcome = await syncTelegramPost(offerKey(listingId), text, placeTarget(listing, nights));
     if (outcome === "send_unknown" || outcome === "held_unknown" || outcome === "send_failed" || outcome === "edit_deferred") {
       console.warn(`Bot: group post for listing ${listingId}: ${outcome}`);
@@ -327,7 +332,7 @@ export async function syncSearchPost(id: number) {
   await quietly(`update the group post for home search ${id}`, async () => {
     const found = await getActiveMemberSearch(id);
     const place = found && { country: found.country, city: found.city, lat: found.cityLat, lng: found.cityLng };
-    const target = searchTarget() && placeTarget(place, found ? found.checkOut - found.checkIn : 0);
+    const target = searchTarget() && placeTarget(place, found ? longestStay(requestPeriods(found).filter(period => period.endDay > todayInBerlin())) : 0);
     const text = async (tx: Executor) => {
       const search = await getActiveMemberSearch(id, tx);
       if (!search || !target) return null;
@@ -339,7 +344,7 @@ export async function syncSearchPost(id: number) {
       return [
         `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
         `${REQUEST_ROOM_LABEL[search.roomType]} · ${people}`,
-        `${formatRange(search.checkIn, search.checkOut)}${search.datesFlexible ? " · flexible dates" : ""}`,
+        `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
         ...(budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
         ...(swap ? ["Swap possible"] : []),
         "",
@@ -370,7 +375,8 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   const attention = await postsNeedingAttention();
   const deferred = await postsWithDeferredEdits();
   const inactive = searchTarget() ? await inactiveSearchPosts() : [];
-  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactive]
+  const expiredPeriods = searchTarget() ? await offersWithExpiredPeriods() : [];
+  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactive, ...expiredPeriods]
     .map((post) => post.postKey));
   let retried = 0;
   for (const key of keys) {

@@ -4,10 +4,11 @@ import type { NearMiss } from "@/lib/matching";
 import { explainShortfall } from "@/lib/matching";
 import { fitPercent, fitSegments, FIT_SEGMENTS } from "@/lib/fit-meter";
 import { stayLengthLabel } from "@/lib/listing-rules";
-import { formatRange } from "@/lib/dates";
+import { compactDateRange } from "@/lib/dates";
 import { quoteForStay, formatMoney, formatAllRates } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
 import { Avatar } from "./avatar";
+import { PhotoCarousel } from "./photo-carousel";
 
 interface Props {
   listing: ResultListing;
@@ -15,9 +16,11 @@ interface Props {
   checkOut: number;
   /** Who shares it. Only passed for approved members; null hides the line. */
   host?: ResultHost | null;
+  footer?: React.ReactNode;
   /** LOCAL DRAFT: the host is open to swapping this place. */
   swap?: boolean;
   searchUrl?: string;
+  locale?: "en" | "de";
   /** LOCAL DRAFT: why it fits both ways, for the top section. */
   bothWays?: string | null;
 }
@@ -29,36 +32,35 @@ interface Props {
  *
  * Phone: photo on top. From `sm`: a large print beside the text.
  */
-export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl }: Props) {
-  const nights = checkOut - checkIn;
+export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer }: Props) {
+  const query = new URLSearchParams();
+  if (searchUrl) query.set("fromSearch", searchUrl);
+  if (locale === "de") query.set("lang", locale);
+  const href = `/listing/${listing.id}${query.size ? `?${query}` : ""}`;
 
   return (
-    <article className="group">
-      <Link href={{ pathname: `/listing/${listing.id}`, query: searchUrl ? { fromSearch: searchUrl } : undefined }}
-            className="block py-5 sm:flex sm:gap-6">
-        <Cover listing={listing} />
-
-        <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+    <article className="group block py-5 sm:flex sm:items-start sm:gap-5">
+      <Cover listing={listing} href={href} locale={locale} />
+      <div className="min-w-0 flex-1 pt-3 sm:pt-0">
+        <Link href={href} className="group/listing-link block">
           {bothWays && <BothWaysReason reason={bothWays} />}
           <FitsStamp flexibleNights={listing.flexibleNights} />
+          <MatchingDates requested={{ checkIn, checkOut }} matching={{ checkIn, checkOut }} locale={locale} />
 
-          <h3 className="mt-1.5 public-card-title group-hover:underline underline-offset-4">
+          <h3 className="mt-1.5 public-card-title group-hover/listing-link:underline group-focus-visible/listing-link:underline underline-offset-4">
             {listing.title}
           </h3>
           <Area area={listing.area} />
 
-          <p className="mt-2.5 text-sm text-petrol font-medium">
-            Free {formatRange(checkIn, checkOut)}
-            <span className="text-ink-muted font-normal"> · your {nights} {nights === 1 ? "night" : "nights"}</span>
-          </p>
-
-          <StayPrice listing={listing} stay={{ checkIn, checkOut }} />
+          <HostFree listing={listing} locale={locale} />
+          <StayPrice listing={listing} stay={{ checkIn, checkOut }} locale={locale} />
 
           <Facts listing={listing} swap={swap} />
 
-          {host && <HostLine host={host} />}
-        </div>
-      </Link>
+          {host && !footer && <HostLine host={host} />}
+        </Link>
+        {footer && <div className="mt-3">{footer}</div>}
+      </div>
     </article>
   );
 }
@@ -67,37 +69,46 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
  * A listing that doesn't fit as posted, with exactly what doesn't fit. It
  * never says "available": the host would have to agree to something first.
  */
-export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl }:
+export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer }:
   Props & { listing: ResultListing & { near: NearMiss } }) {
-  const nights = checkOut - checkIn;
+  const requested = { checkIn, checkOut };
+  const partial = listing.near.shortfalls.find((reason) => reason.kind === "partialAvailability");
+  const noOverlap = listing.near.shortfalls.some((reason) => reason.kind === "startsLate" || reason.kind === "endsEarly");
+  const matching = partial ? { checkIn: partial.overlapStart, checkOut: partial.overlapEnd }
+    : noOverlap ? null : requested;
+  const reasons = listing.near.shortfalls.filter((reason) => reason.kind !== "partialAvailability");
+  const query = new URLSearchParams();
+  if (searchUrl) query.set("fromSearch", searchUrl);
+  if (locale === "de") query.set("lang", locale);
+  const href = `/listing/${listing.id}${query.size ? `?${query}` : ""}`;
 
   return (
-    <article className="group">
-      <Link href={{ pathname: `/listing/${listing.id}`, query: searchUrl ? { fromSearch: searchUrl } : undefined }}
-            className="block py-5 sm:flex sm:gap-6">
-        <Cover listing={listing} muted />
-
-        <div className="min-w-0 flex-1 flex flex-col pt-3 sm:pt-0">
+    <article className="group block py-5 sm:flex sm:items-start sm:gap-5">
+      <Cover listing={listing} href={href} locale={locale} muted />
+      <div className="min-w-0 flex-1 pt-3 sm:pt-0">
+        <Link href={href} className="group/listing-link block">
           {bothWays && <BothWaysReason reason={bothWays} />}
           {/* The reason leads: how much fits, as a small retro meter, then
               exactly what doesn't, said plainly. */}
           <FitMeter percent={fitPercent(listing.near)} />
-          <FitReasons reasons={listing.near.shortfalls.map((s) => explainShortfall(s, listing.currency))} />
+          {matching && <MatchingDates requested={requested} matching={matching} locale={locale} />}
+          <FitReasons plain reasons={reasons.map((reason) => explainShortfall(reason, listing.currency))} />
 
-          <h3 className="mt-3 public-card-title group-hover:underline underline-offset-4">
+          <h3 className="mt-3 public-card-title group-hover/listing-link:underline group-focus-visible/listing-link:underline underline-offset-4">
             {listing.title}
           </h3>
           <Area area={listing.area} />
 
-          <HostFree listing={listing} />
+          <HostFree listing={listing} locale={locale} />
 
-          <StayPrice listing={listing} stay={{ checkIn, checkOut }} conditional />
+          <StayPrice listing={listing} stay={matching} partial={Boolean(partial)} locale={locale} />
 
           <Facts listing={listing} swap={swap} />
 
-          {host && <HostLine host={host} />}
-        </div>
-      </Link>
+          {host && !footer && <HostLine host={host} />}
+        </Link>
+        {footer && <div className="mt-3">{footer}</div>}
+      </div>
     </article>
   );
 }
@@ -106,19 +117,19 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
  * How well a near miss fits: a row of pixel blocks filling up like a loading
  * bar, with the percent in VT323. Petrol on petrol tint, no box.
  */
-export function FitMeter({ percent }: { percent: number }) {
+export function FitMeter({ percent, compact = false }: { percent: number; compact?: boolean }) {
   const filled = fitSegments(percent);
   return (
-    <p className="flex items-center gap-2.5" role="meter" aria-valuemin={0} aria-valuemax={100}
+    <p className={compact ? "flex items-center gap-2 md:gap-2.5" : "flex items-center gap-2.5"} role="meter" aria-valuemin={0} aria-valuemax={100}
        aria-valuenow={percent} aria-label={percent === 100 ? "Fits your search" : `Fits ${percent}%`}>
       <span className="flex gap-[3px]" aria-hidden>
         {Array.from({ length: FIT_SEGMENTS }, (_, i) => (
           <span key={i}
-                className={`fit-seg h-3 w-[7px] ${i < filled ? "bg-petrol" : "bg-petrol-tint"}`}
+                className={`fit-seg h-3 w-[7px] ${compact ? "max-md:h-2.5 max-md:w-1.5" : ""} ${i < filled ? "bg-petrol" : "bg-petrol-tint"}`}
                 style={{ animationDelay: `${i * 45}ms` }} />
         ))}
       </span>
-      <span className="retro text-[1.125rem] leading-none text-petrol" aria-hidden>{percent}% fit</span>
+      <span className={`retro text-[1.125rem] leading-none text-petrol ${compact ? "max-md:text-base" : ""}`} aria-hidden>{percent}% fit</span>
     </p>
   );
 }
@@ -127,14 +138,14 @@ export function FitMeter({ percent }: { percent: number }) {
  * What doesn't fit, right under the meter: one short line per reason, each
  * led by a small pixel "≠" in the meter's VT323. No box, no accent border.
  */
-export function FitReasons({ reasons }: { reasons: string[] }) {
+export function FitReasons({ reasons, plain = false }: { reasons: string[]; plain?: boolean }) {
   const lines = reasons.flatMap((r) => r.split(/;\s*|\s·\s/)).map((r) => r.trim().replace(/\.$/, "")).filter(Boolean);
   if (lines.length === 0) return null;
   return (
     <ul className="mt-1.5 space-y-0.5" aria-label="What doesn't fit">
       {lines.map((line) => (
         <li key={line} className="flex items-baseline gap-2 text-sm leading-snug text-ink-muted">
-          <span aria-hidden className="retro w-3 shrink-0 text-center text-[1.0625rem] leading-none text-petrol">≠</span>
+          {!plain && <span aria-hidden className="retro w-3 shrink-0 text-center text-[1.0625rem] leading-none text-petrol">≠</span>}
           <span>{line}</span>
         </li>
       ))}
@@ -175,19 +186,43 @@ function Area({ area }: { area: string }) {
  * the same whole-period rule as the host's rates (pricing.ts), and says
  * "about" because the host and guest agree the final sum themselves.
  */
-function StayPrice({ listing, stay, conditional = false }:
-  { listing: ResultListing; stay: { checkIn: number; checkOut: number }; conditional?: boolean }) {
-  const nights = stay.checkOut - stay.checkIn;
-  const quote = quoteForStay(listing, stay);
+type Stay = { checkIn: number; checkOut: number };
+
+function MatchingDates({ requested, matching, locale }: { requested: Stay; matching: Stay; locale: "en" | "de" }) {
+  const total = requested.checkOut - requested.checkIn;
+  const nights = matching.checkOut - matching.checkIn;
+  const de = locale === "de";
+  const label = nights === total
+    ? de ? total === 1 ? "Deine gewünschte Nacht passt" : `Alle ${total} gewünschten Nächte passen`
+      : total === 1 ? "Your requested night matches" : `All ${total} of your nights match`
+    : de ? `${nights} von ${total} gewünschten Nächten passen` : `${nights} of your ${total} nights match`;
+  return (
+    <div className="mt-1">
+      <p className="text-sm font-semibold text-ink">{label}</p>
+      <p className="text-xs text-ink-muted">{compactDateRange(matching.checkIn, matching.checkOut, locale)}</p>
+    </div>
+  );
+}
+
+function StayPrice({ listing, stay, partial = false, locale }:
+  { listing: ResultListing; stay: Stay | null; partial?: boolean; locale: "en" | "de" }) {
+  const nights = stay ? stay.checkOut - stay.checkIn : 0;
+  const supported = stay && nights >= (listing.minNights ?? 1) && nights <= (listing.maxNights ?? Infinity);
+  const quote = supported ? quoteForStay(listing, stay) : null;
+  const de = locale === "de";
   return (
     <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       {quote ? (
         <>
           <span className="text-[1.125rem] font-semibold tabular-nums">
-            about {formatMoney(quote.totalCents, listing.currency)}
+            {de ? "Ca." : "Est."} {formatMoney(quote.totalCents, listing.currency)}
           </span>
           <span className="text-sm text-ink-muted">
-            {conditional ? "if it worked for" : "for"} {nights} {nights === 1 ? "night" : "nights"}
+            {partial
+              ? de ? `Für ${nights === 1 ? "die passende Nacht" : `die ${nights} passenden Nächte`}`
+                : `For the ${nights === 1 ? "matching night" : `${nights} matching nights`}`
+              : de ? `Für deinen Aufenthalt (${nights} ${nights === 1 ? "Nacht" : "Nächte"})`
+                : `For your ${nights}-night stay`}
           </span>
           <span className="basis-full text-xs text-ink-faint tabular-nums">
             {formatAllRates(listing, listing.currency)}
@@ -226,7 +261,7 @@ function Facts({ listing, swap = false }: { listing: ResultListing; swap?: boole
 }
 
 /** For a near miss: when the host is actually free, so the gap is concrete. */
-function HostFree({ listing }: { listing: ResultListing }) {
+function HostFree({ listing, locale }: { listing: ResultListing; locale: "en" | "de" }) {
   if (listing.blocks.length === 0) return null;
   const shown = listing.blocks.slice(0, 2);
   const rest = listing.blocks.length - shown.length;
@@ -236,7 +271,7 @@ function HostFree({ listing }: { listing: ResultListing }) {
       : "";
   return (
     <p className="mt-2.5 text-sm text-ink-soft">
-      Host free {shown.map((b) => formatRange(b.startDay, b.endDay)).join(", ")}
+      {locale === "de" ? "Verfügbar" : "Available"} {shown.map((b) => compactDateRange(b.startDay, b.endDay, locale)).join(" · ")}
       {rest > 0 && ` +${rest} more`}
       <span className="text-ink-muted">{stay}</span>
     </p>
@@ -253,26 +288,23 @@ function HostLine({ host }: { host: ResultHost }) {
   );
 }
 
-function Cover({ listing, muted = false }: { listing: ResultListing; muted?: boolean }) {
-  const frame =
-    "relative overflow-hidden shrink-0 bg-[#EEE9DF] aspect-[16/10] w-full sm:aspect-[4/3] sm:w-56 md:w-64 sm:self-start " +
-    (muted ? "sm:opacity-90 " : "");
+function Cover({ listing, href, locale, muted = false }: {
+  listing: ResultListing; href: string; locale: "en" | "de"; muted?: boolean;
+}) {
+  const ratio = "aspect-[16/10] sm:aspect-[4/3]";
+  const frame = `w-full shrink-0 self-start sm:w-[43%] ${muted ? "sm:opacity-95" : ""}`;
 
-  // No photo yet: a quiet placeholder, not a grey hole or a fake picture.
   if (!listing.coverPhotoKey) {
     return (
-      <div className={frame + "grid place-items-center"}>
-        <span className="text-xs text-ink-muted">No photo yet</span>
-      </div>
+      <Link href={href} className={`${frame} ${ratio} grid place-items-center bg-[#EEE9DF]`}>
+        <span className="text-xs text-ink-muted">{locale === "de" ? "Noch kein Foto" : "No photo yet"}</span>
+      </Link>
     );
   }
 
   return (
-    <div className={frame}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photoUrl(listing.coverPhotoKey, 800)} alt=""
-           className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]" loading="lazy" />
-    </div>
+    <PhotoCarousel variant="card" className={frame} aspectClass={ratio} href={href} listingTitle={listing.title}
+      locale={locale} urls={(listing.photoKeys ?? [listing.coverPhotoKey]).map((key) => photoUrl(key, 800))} />
   );
 }
 
