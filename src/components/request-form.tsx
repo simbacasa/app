@@ -1,5 +1,8 @@
 "use client";
 
+import { MyPostsLink } from "@/components/my-posts-back";
+import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
+
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { MatchNotificationPreference } from "./match-notification-preference";
@@ -27,6 +30,7 @@ import { areasFor } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
+import { usePublishingExtraction } from "./use-publishing-extraction";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import type { SearchListingDraft } from "@/lib/listing-draft";
 import { PlaceInput } from "./place-input";
@@ -40,13 +44,14 @@ type Period = "night" | "week" | "month" | "total";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, notificationConnection }: {
+export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, notificationConnection }: {
   notificationConnection?: MatchNotificationConnection;
   existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   onAdvance?: () => void;
+  fromMyPosts?: string | null;
 }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -91,29 +96,6 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   const [suggestedCity, setSuggestedCity] = useState("");
   const [suggestedAreas, setSuggestedAreas] = useState<string[]>([]);
 
-  function applyDraft(draft: SearchListingDraft) {
-    if (draft.city) {
-      setPlace(null);
-      setSuggestedCity(draft.city);
-      setSuggestedAreas(draft.areas);
-    }
-    if (draft.description) setNote(draft.description.slice(0, REQUEST_NOTE_MAX));
-    const [first, ...others] = draft.periods;
-    if (first) editDates(first.start, first.end);
-    if (draft.datesFlexible !== null) setDatesFlexible(draft.datesFlexible);
-    if (draft.roomType) setRoomType(draft.roomType);
-    if (draft.guests !== null) setGuests(String(draft.guests));
-    if (draft.budget !== null && draft.budgetPeriod) {
-      setBudget(String(draft.budget));
-      setBudgetPeriod(draft.budgetPeriod);
-    }
-    if (draft.needsAnmeldung !== null) setNeedsAnmeldung(draft.needsAnmeldung);
-    if (draft.withPets !== null) setWithPets(draft.withPets);
-    if (draft.withChildren != null) setWithChildren(draft.withChildren);
-    if (draft.flintaOnly != null) setFlintaOnly(draft.flintaOnly);
-    if (first) setExtraPeriods(others);
-  }
-
   const [extraPeriods, setExtraPeriods] = useState<SearchListingDraft["periods"]>(
     existingRanges.slice(1).map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) })),
   );
@@ -123,6 +105,35 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
     setExtraPeriods(periods => periods.map((period, i) => i === index ? { start: first, end: last } : period));
   }
 
+  const apply = usePublishingExtraction({
+    location: { place, suggestedCity, suggestedAreas, areas },
+    note, periods: { checkIn, checkOut, extraPeriods }, datesFlexible, roomType, guests,
+    budget: [budget, budgetPeriod], needsAnmeldung, withPets, withChildren, flintaOnly,
+  });
+
+  function applyDraft(draft: SearchListingDraft) {
+    if (draft.city) apply("location", {
+      place: null, suggestedCity: draft.city, suggestedAreas: draft.areas, areas,
+    }, value => {
+      setPlace(value.place); setSuggestedCity(value.suggestedCity); setSuggestedAreas(value.suggestedAreas);
+    });
+    if (draft.description) apply("note", draft.description.slice(0, REQUEST_NOTE_MAX), setNote);
+    const [first, ...others] = draft.periods;
+    if (first) apply("periods", { checkIn: first.start, checkOut: first.end, extraPeriods: others }, value => {
+      editDates(value.checkIn, value.checkOut); setExtraPeriods(value.extraPeriods);
+    });
+    if (draft.datesFlexible !== null) apply("datesFlexible", draft.datesFlexible, setDatesFlexible);
+    if (draft.roomType) apply("roomType", draft.roomType, setRoomType);
+    if (draft.guests !== null) apply("guests", String(draft.guests), setGuests);
+    if (draft.budget !== null && draft.budgetPeriod) apply("budget", [String(draft.budget), draft.budgetPeriod], ([amount, period]) => {
+      setBudget(amount); setBudgetPeriod(period as typeof budgetPeriod);
+    });
+    if (draft.needsAnmeldung !== null) apply("needsAnmeldung", draft.needsAnmeldung, setNeedsAnmeldung);
+    if (draft.withPets !== null) apply("withPets", draft.withPets, setWithPets);
+    if (draft.withChildren != null) apply("withChildren", draft.withChildren, setWithChildren);
+    if (draft.flintaOnly != null) apply("flintaOnly", draft.flintaOnly, setFlintaOnly);
+  }
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
@@ -130,7 +141,13 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   const flow = !e;
   const [pagePreview, setPreview] = useState(false);
   const [methodChosen, setMethodChosen] = useState(false);
-  const choosingMethod = Boolean(wizard && aiEnabled && !existing && !methodChosen);
+  const [sourceText, setSourceText] = useState("");
+  const [reviewExtraction, setReviewExtraction] = useState(false);
+  const choosingMethod = !existing && (wizard ? wizard.entryVisible : aiEnabled && !methodChosen);
+  function showEntry(visible: boolean) {
+    if (wizard) wizard.setEntryVisible(visible);
+    else setMethodChosen(!visible);
+  }
   const preview = wizard ? wizard.step === 1 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
@@ -154,8 +171,9 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   useEffect(() => {
     const draft = readPublishingDraft(wizard?.ownerId);
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
-    setMethodChosen(true);
+    showEntry(false);
     const { values } = draft;
+    if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if ("extraPeriods" in values) setExtraPeriods(values.extraPeriods as typeof extraPeriods);
     if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
     if ("checkOut" in values) setCheckOut(values.checkOut as typeof checkOut);
@@ -239,7 +257,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || gate) savePublishingDraft({ sourceText, checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -251,7 +269,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
         wizard.onPublished(body.id);
         return;
       }
-      router.push(e ? `/requests/${body.id}` : `/explore?mine=${body.id}&posted=${body.id}`);
+      router.push(e ? withMyPostsOrigin(`/requests/${body.id}`, fromMyPosts) : `/explore?mine=${body.id}&posted=${body.id}`);
     } catch {
       setError("Couldn’t save your post. Please try again.");
     } finally {
@@ -261,6 +279,15 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
   }
 
   const roomLabel = homeTypeCopy.en.options[roomType];
+
+  const clarifications = ([
+          (!checkIn || !checkOut || invalidDates) && { label: "Confirm your move-in and move-out dates.", target: !checkIn ? "checkIn" : "checkOut", step: 0 },
+          !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
+        ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
+  function hint(target: string) {
+    const issue = reviewExtraction && clarifications.find(item => item.target === target);
+    return issue && <p className="publishing-clarification mt-1 text-xs text-petrol">{issue.label}</p>;
+  }
 
   return (
     <form id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
@@ -315,24 +342,26 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
-      {aiEnabled && !existing && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX} onDraft={(draft) => { applyDraft(draft); setMethodChosen(true); setError(null); }}
-        onManual={choosingMethod ? () => { setMethodChosen(true); setError(null); } : undefined}
+      {!existing && (aiEnabled || wizard) && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX}
+        enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
+        onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
+        onManual={() => { showEntry(false); setError(null); }}
+        onEditText={() => showEntry(true)} onReview={setReviewExtraction} onBusy={wizard?.setBusy}
         onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
-        missing={([
-          (!checkIn || !checkOut || invalidDates) && { label: "Confirm your move-in and move-out dates.", target: "checkIn", step: 0 },
-          !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
-        ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false)} />}
+        missing={clarifications} />}
       <div hidden={choosingMethod} className="space-y-8">
       <Section title="When" hint="Add each period you need separately.">
         {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="checkIn">Move in</label>
+            {hint("checkIn")}
             <input suppressHydrationWarning id="checkIn" type="date" max="9999-12-31" required min={e ? undefined : today} className="field"
                    value={checkIn} onBlur={(event) => editDates(event.currentTarget.value, checkOut)} onInput={(e) => setCheckIn(e.currentTarget.value)} />
           </div>
           <div>
             <label className="label" htmlFor="checkOut">Move out</label>
+            {hint("checkOut")}
             <input suppressHydrationWarning id="checkOut" type="date" max="9999-12-31" required min={e ? undefined : today} className="field"
                    value={checkOut} onBlur={(event) => editDates(checkIn, event.currentTarget.value)} onInput={(e) => setCheckOut(e.currentTarget.value)} />
           </div>
@@ -382,8 +411,8 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
 
       <Section title="Where">
         <div data-validation-anchor>
-        {suggestedCity && !place && <p className="text-sm text-ink-muted">Confirm the city using the location suggestions.</p>}
         <label className="sr-only" htmlFor="place">City</label>
+        {hint("place")}
         <PlaceInput key={suggestedCity} placeholder="Enter a city..." id="place" place={place} initialText={suggestedCity} required
           onChange={(selected) => {
             setPlace(selected);
@@ -513,7 +542,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
       {error && (
         <RetroError className="mt-6" title={error === TOO_MANY_SEARCHES ? "You already have two active home searches." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
-          {error === TOO_MANY_SEARCHES && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings">Manage my posts</a>}
+          {error === TOO_MANY_SEARCHES && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
@@ -537,7 +566,7 @@ export function RequestForm({ existing, aiEnabled = false, ownPlaces = [], prefi
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
         ) : (
-          <Link href={e ? "/my-listings" : "/"} className="btn btn-secondary">Cancel</Link>
+          <Link href={e ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
           {saving ? "Posting…" : e ? "Save changes" : preview ? explorePublishingCopy.en.search : "Preview"}

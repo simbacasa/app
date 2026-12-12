@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /** A written review, no stars: what it was like, in your own words. */
-export function ReviewForm({ stayId, min, max, otherName }:
-  { stayId: number; min: number; max: number; otherName: string }) {
+export function ReviewForm({ stayId, min, max, otherName, returnHref = "/my-listings" }:
+  { stayId: number; min: number; max: number; otherName: string; returnHref?: string }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
@@ -27,7 +27,7 @@ export function ReviewForm({ stayId, min, max, otherName }:
       setSaving(false);
       return;
     }
-    router.push("/my-listings");
+    router.push(returnHref);
     router.refresh();
   }
 

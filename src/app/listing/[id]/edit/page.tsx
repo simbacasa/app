@@ -1,3 +1,4 @@
+import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
@@ -7,12 +8,15 @@ import { DeleteButton } from "@/components/delete-button";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditListingPage({ params }: { params: Promise<{ id: string }> }) {
-  const id = Number((await params).id);
+export default async function EditListingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
+  const [route, query] = await Promise.all([params, searchParams]);
+  const id = Number(route.id);
+  const from = myPostsOrigin(query.from);
+  const postsHref = withMyPostsOrigin("/my-listings", from);
   if (!Number.isInteger(id)) notFound();
 
   const user = await currentUser();
-  if (!user) redirect(`/sign-in?next=/listing/${id}/edit`);
+  if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/listing/${id}/edit`, from) })}`);
 
   const listing = await getListing(id);
   if (!listing) notFound();
@@ -20,13 +24,13 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <div className="mb-2"><BackLink href="/my-listings">Back to My Posts</BackLink></div>
+      <div className="mb-2"><BackLink href={postsHref}>Back to My Posts</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Edit listing</h1>
       <div className="mt-5">
-        <DeleteButton endpoint={`/api/listings/${listing.id}`} what="place" />
+        <DeleteButton returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />
       </div>
       <div className="mt-8">
-        <ListingForm existing={listing} />
+        <ListingForm fromMyPosts={from} existing={listing} />
       </div>
     </div>
   );

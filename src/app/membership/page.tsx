@@ -104,6 +104,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             {de ? "Deine Mitgliedschaft läuft bis zum" : "Your membership runs until"} <strong>{until}</strong>.
           </p>
         )}
+        <div id="choose-contribution" className="scroll-mt-4" />
         {hasSubscription || until ? (
           <Link href={`/profile/membership?lang=${locale}`} className="btn btn-primary mt-5">{copy.manage}</Link>
         ) : recurring ? (

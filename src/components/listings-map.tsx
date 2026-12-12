@@ -59,6 +59,8 @@ function paintMarker(el: HTMLElement, state: "exact" | "nearMiss" | "selected") 
   el.dataset.state = state;
 }
 
+export type PublicMapArea = { lat: number; lng: number; neighbourhood: boolean };
+
 export interface MapPin {
   id: number;
   lat: number;
@@ -77,11 +79,13 @@ export function ListingsMap({
   onPinClick,
   selectedId = null,
   neutralMarker = false,
+  publicArea,
   area = null,
   className = "",
 }: {
   pins: MapPin[];
   neutralMarker?: boolean;
+  publicArea?: PublicMapArea;
   /** The area searched, e.g. a city: shown when there are no pins to frame. */
   area?: Bbox | null;
   onSearchArea?: (bbox: { south: number; west: number; north: number; east: number }) => void;
@@ -140,8 +144,8 @@ export function ListingsMap({
       const instance = new maplibre.Map({
         container: container.current,
         style: STYLE_URL,
-        center: [DEFAULT_CENTER.lng, DEFAULT_CENTER.lat],
-        zoom: 10.5,
+        center: publicArea ? [publicArea.lng, publicArea.lat] : [DEFAULT_CENTER.lng, DEFAULT_CENTER.lat],
+        zoom: publicArea?.neighbourhood ? 12 : 10.5,
         attributionControl: { compact: true },
       });
       instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
@@ -193,6 +197,20 @@ export function ListingsMap({
     (async () => {
       const maplibre = await import("maplibre-gl");
       if (cancelled) return;
+
+    if (publicArea) {
+      if (publicArea.neighbourhood) {
+        const element = document.createElement("div");
+        element.className = "size-24 rounded-full border border-petrol/45 bg-petrol/20";
+        element.setAttribute("aria-label", "Approximate neighbourhood");
+        element.setAttribute("role", "img");
+        element.style.pointerEvents = "none";
+        markers.current.push(new maplibre.Marker({ element })
+          .setLngLat([publicArea.lng, publicArea.lat]).addTo(m));
+      }
+      m.jumpTo({ center: [publicArea.lng, publicArea.lat], zoom: publicArea.neighbourhood ? 12 : 10.5 });
+      return;
+    }
 
     for (const pin of pins) {
       if (neutralMarker) {
@@ -249,7 +267,7 @@ export function ListingsMap({
     })();
 
     return () => { cancelled = true; };
-  }, [pins, ready, neutralMarker]);
+  }, [pins, ready, neutralMarker, publicArea]);
 
   /**
    * Apply the selected style in place.
@@ -271,7 +289,7 @@ export function ListingsMap({
       <div ref={container} className="size-full rounded-xl overflow-hidden border border-line bg-[#EFEBE3]" />
       {tilesFailed && (
         <p role="status" className="pointer-events-none absolute inset-x-3 bottom-3 rounded-md bg-background/95 px-3 py-2 text-xs text-ink-muted shadow-sm">
-          The map background couldn&apos;t load. The pins are still in the right places.
+          The map background couldn&apos;t load. {!publicArea && "The pins are still in the right places."}
         </p>
       )}
       {onSearchArea && (

@@ -1,3 +1,4 @@
+import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -11,11 +12,13 @@ import { ReviewForm } from "@/components/review-form";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Write a review · SimbaCasa" };
 
-export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   if (!reviewsEnabled()) notFound();
-  const id = Number((await params).id);
+  const [route, { from }] = await Promise.all([params, searchParams]);
+  const id = Number(route.id);
+  const postsHref = withMyPostsOrigin("/my-listings", from);
   const user = await currentUser();
-  if (!user) redirect(`/sign-in?next=/stays/${id}/review`);
+  if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/stays/${id}/review`, from) })}`);
 
   const stay = Number.isInteger(id) ? await stayForReview(id, user.id) : null;
   if (!stay) notFound();
@@ -23,7 +26,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <div className="mb-2"><BackLink href="/my-listings">Back to My Posts</BackLink></div>
+      <div className="mb-2"><BackLink href={postsHref}>Back to My Posts</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Write a review</h1>
       <div className="mt-4 flex items-center gap-3">
         <Avatar name={stay.other.name} image={stay.other.image} size={44} />
@@ -43,7 +46,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             You can write a review from {stay.endsOn !== null ? formatDay(stay.endsOn) : "the end of the stay"}.
           </p>
         ) : (
-          <ReviewForm stayId={stay.id} min={REVIEW_MIN} max={REVIEW_MAX} otherName={name} />
+          <ReviewForm returnHref={postsHref} stayId={stay.id} min={REVIEW_MIN} max={REVIEW_MAX} otherName={name} />
         )}
       </div>
     </div>

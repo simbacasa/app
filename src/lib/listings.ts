@@ -9,7 +9,7 @@ import { readUtilityStatus, type UtilityStatus } from "./utilities";
  * pruneFlexibleDays(): matching assumes stored blocks are maximal contiguous
  * runs, and SQLite cannot enforce that itself.
  */
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, getTableColumns, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import {
   listings, listingCities, listingNeighbourhoods, availabilityBlocks, flexibleDays, listingPhotos, users, type Listing,
@@ -79,11 +79,14 @@ export interface FullListing {
   createdAt: number;
 }
 
+// These views use latitude and longitude. Leave the PostGIS geography to spatial queries.
+const { location: _spatialLocation, ...listingReadFields } = getTableColumns(listings);
+
 export async function getListing(id: number, db: Executor = getDb()): Promise<FullListing | null> {
 
   const rows = await db
     .select({
-      listing: listings,
+      listing: listingReadFields,
       host: { id: users.id, name: users.name, image: users.image, idCheckStatus: users.idCheckStatus },
     })
     .from(listings)
@@ -128,7 +131,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
 /** A host's own listings, newest first. */
 export async function getListingsByHost(hostId: string) {
   const db = getDb();
-  const rows = await db.select({ listing: listings }).from(listings)
+  const rows = await db.select({ listing: listingReadFields }).from(listings)
     .where(eq(listings.hostId, hostId))
     .orderBy(desc(listings.updatedAt));
 

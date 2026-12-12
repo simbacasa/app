@@ -27,6 +27,11 @@ export function Avatar({
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image} alt="" className="block aspect-square w-full bg-paper object-cover" loading={typeof size === "string" ? "lazy" : undefined} />
+      ) : profile ? (
+        <span className="grid aspect-square w-full place-items-center bg-[#f3e8d0]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img alt="" src="/icons/profile-placeholder.png" className="w-[78%] [image-rendering:pixelated]" />
+        </span>
       ) : (
         <span className={`grid aspect-square w-full place-items-center bg-accent-soft font-medium text-accent-ink ${typeof size === "string" ? "text-4xl" : ""}`}>
           {initial}

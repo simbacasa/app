@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { MapPin } from "./listings-map";
+import type { MapPin, PublicMapArea } from "./listings-map";
 
 /**
  * Client-only wrapper around the map.
@@ -21,6 +21,8 @@ const ListingsMap = dynamic(
   },
 );
 
-export function ListingMapPanel({ pins, neutralMarker = false }: { pins: MapPin[]; neutralMarker?: boolean }) {
-  return <ListingsMap pins={pins} neutralMarker={neutralMarker} className="size-full" />;
+const emptyPins: MapPin[] = [];
+
+export function ListingMapPanel({ pins = emptyPins, neutralMarker = false, publicArea }: { pins?: MapPin[]; neutralMarker?: boolean; publicArea?: PublicMapArea }) {
+  return <ListingsMap pins={pins} neutralMarker={neutralMarker} publicArea={publicArea} className="size-full" />;
 }

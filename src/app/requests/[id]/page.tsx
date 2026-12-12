@@ -1,3 +1,4 @@
+import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
 import { totalNights } from "@/lib/blocks";
@@ -41,12 +42,13 @@ export default async function RequestPage({ params, searchParams }: {
 }) {
   const id = Number((await params).id);
   const sp = await searchParams;
+  const from = sp.from;
   const locale: "en" | "de" = sp.lang === "de" ? "de" : "en";
   const justPosted = sp.posted === "1";
   const fromPeople = typeof sp.fromPeople === "string" && sp.fromPeople.startsWith("/search/people?") ? sp.fromPeople : null;
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
-  if (!viewer) redirect(`/sign-in?next=/requests/${id}`);
+  if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/requests/${id}`, from) })}`);
   const existing = await getRequest(id);
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
   // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
@@ -125,7 +127,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className={`mx-auto max-w-3xl px-5 py-5 sm:py-8 ${isOwner ? "" : "lg:max-w-6xl lg:px-6 lg:pt-10"}`}>
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink href={isOwner ? "/my-listings" : "/explore?tab=people"}>
+        <BackLink href={isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore?tab=people"}>
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>
@@ -164,7 +166,7 @@ export default async function RequestPage({ params, searchParams }: {
           )}
           {isOwner && (
             <div className="mt-4 border-t border-line pt-4">
-              <RequestActions id={request.id} status={status} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut <= todayInBerlin()} />
+              <RequestActions from={typeof from === "string" ? from : null} id={request.id} status={status} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut <= todayInBerlin()} />
             </div>
           )}
         </div>

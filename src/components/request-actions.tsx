@@ -1,5 +1,7 @@
 "use client";
 
+import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
+
 import { formatRange, fromDayNumber } from "@/lib/dates";
 import type { Block } from "@/lib/matching";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -17,8 +19,8 @@ import { useState } from "react";
  * Once its dates have passed there is nothing to reopen: the way forward is a
  * new request with new dates.
  */
-export function RequestActions({ id, status, datesPassed, coveredPeriods = [], language = "en" }:
-  { id: number; status: string; datesPassed: boolean; coveredPeriods?: Block[]; language?: ConnectionLanguage }) {
+export function RequestActions({ id, from, management = false, status, datesPassed, coveredPeriods = [], language = "en" }:
+  { from?: string | null; management?: boolean; id: number; status: string; datesPassed: boolean; coveredPeriods?: Block[]; language?: ConnectionLanguage }) {
   const copy = connectionCopy[language];
   const [confirming, setConfirming] = useState(false);
   const [partial, setPartial] = useState(false);
@@ -70,7 +72,8 @@ export function RequestActions({ id, status, datesPassed, coveredPeriods = [], l
 
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.
-  const editLink = <Link href={`/requests/${id}/edit`} className="btn btn-secondary">Edit</Link>;
+  const actionsClass = management ? "flex flex-wrap gap-2" : "btn-row";
+  const editLink = <Link href={withMyPostsOrigin(`/requests/${id}/edit`, from)} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</Link>;
 
   const restore = coveredPeriods.length > 0 && <div className="space-y-2 py-2">
     {coveredPeriods.map(period => (
@@ -86,7 +89,7 @@ export function RequestActions({ id, status, datesPassed, coveredPeriods = [], l
 
   if (datesPassed && !coveredPeriods.length) {
     return (
-      <div className="btn-row">
+      <div className={actionsClass}>
         {editLink}
         <PublishingQuickStart kind="search" className="btn btn-primary">Post new dates</PublishingQuickStart>
       </div>
@@ -96,7 +99,7 @@ export function RequestActions({ id, status, datesPassed, coveredPeriods = [], l
     return (
       <>
         {restore}
-        <div className="btn-row">
+        <div className={actionsClass}>
           {editLink}
           <button type="button" onClick={() => setConfirming(true)} className="btn btn-gold">
             {language === "de" ? "Termine als gefunden markieren" : "Mark dates as found"}
@@ -140,7 +143,7 @@ export function RequestActions({ id, status, datesPassed, coveredPeriods = [], l
   return (
     <div>
       {restore}
-      <div className="btn-row">
+      <div className={actionsClass}>
         {editLink}
         {!coveredPeriods.length && <>
           {error && <p role="alert">{error}</p>}

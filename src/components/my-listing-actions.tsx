@@ -1,5 +1,7 @@
 "use client";
 
+import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
+
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 import { DateRangeCalendar } from "./date-range-calendar";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -21,7 +23,8 @@ interface Candidate { id: string; name: string | null; image: string | null; tel
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, status, blocks, expired, fixedPrice = false, language = "en", suggestedGuests = [] }: {
+export function MyListingActions({ id, from, status, blocks, expired, fixedPrice = false, language = "en", suggestedGuests = [] }: {
+  from?: string | null;
   id: number;
   status: string;
   language?: ConnectionLanguage;
@@ -60,8 +63,8 @@ export function MyListingActions({ id, status, blocks, expired, fixedPrice = fal
 
   return (
     <>
-      <div className="btn-row">
-        {blocks.length > 0 && <Link href={`/listing/${id}/edit`} className="btn btn-secondary">Edit</Link>}
+      <div className="flex flex-wrap gap-2">
+        {blocks.length > 0 && <Link href={withMyPostsOrigin(`/listing/${id}/edit`, from)} className="btn btn-secondary">Edit post</Link>}
         {(expired || blocks.length === 0) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}

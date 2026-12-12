@@ -1268,6 +1268,11 @@
   max-block-size: none;
 }
 
+.retro-dialog-content-sized {
+  block-size: fit-content;
+  max-block-size: min(85dvh, calc(var(--dialog-viewport-height, 100dvh) - 1.5rem));
+}
+
 .rules-clipboard-dialog {
   inset-block: var(--dialog-top, 0px) var(--dialog-bottom, 0px);
 }
@@ -1341,4 +1346,16 @@
 
 .rules-clipboard-dialog .rules-clipboard-paper > h2 {
   padding-inline-end: 2rem;
+}
+
+/* Extraction notes pair the amber outline with an explicit field instruction. */
+:has(> .publishing-clarification):is(div, label) > .field,
+:has(> .publishing-clarification) :is(#offer-city, #place),
+:has(> .publishing-clarification):is(#publishing-availability, #publishing-rates) {
+  outline: 1px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.retro-dialog-framed:has([data-publishing-progress]) {
+  max-inline-size: 38rem;
 }

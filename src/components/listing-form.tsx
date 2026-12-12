@@ -1,5 +1,8 @@
 "use client";
 
+import { MyPostsLink } from "@/components/my-posts-back";
+import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
+
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
@@ -25,6 +28,7 @@ import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { usePublishingExtraction } from "./use-publishing-extraction";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import type { ListingDraft } from "@/lib/listing-draft";
 import type { FullListing } from "@/lib/listings";
@@ -33,12 +37,13 @@ import { formatRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
-export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAdvance }: {
+export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill, wizard, onAdvance }: {
   existing?: FullListing; aiEnabled?: boolean;
   /** Share a home's quick start, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   onAdvance?: () => void;
+  fromMyPosts?: string | null;
 }) {
   const start = existing ? undefined : prefill;
   const startPrice = (period: "night" | "week" | "month") =>
@@ -100,43 +105,54 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       : start?.from != null && start.until != null ? blocksToDays([{ startDay: start.from, endDay: start.until }]) : [],
   );
 
-  /** Fill the form from a draft Write or paste a text made of an old post. */
+  const apply = usePublishingExtraction({
+    title, description, location: [cityHint, neighbourhood, addressCity], rates: [fixedStay, priceNight, priceWeek, priceMonth],
+    propertyDetails, utilityStatus, mandatoryCosts, deposit, roomType, maxGuests, flintaOnly, anmeldung, petsAllowed,
+    stay: [minNights, maxNights], availableDays,
+  });
+
   function applyDraft(d: ListingDraft) {
-    const eur = (n: number | null) => (n === null ? "" : String(n));
-    if (d.title) setTitle(d.title.slice(0, 120));
-    if (d.description) setDescription(d.description.slice(0, 4000));
-    if (d.city) setCityHint(d.city);
-    if (d.neighbourhood) setNeighbourhood(d.neighbourhood);
-    if (d.fixedStayEuros !== null) setFixedStay(String(d.fixedStayEuros));
-    setPriceNight(eur(d.priceNightEuros));
-    setPriceWeek(eur(d.priceWeekEuros));
-    setPriceMonth(eur(d.priceMonthEuros));
-    setPropertyDetails(previous => ({
-      ...previous,
-      sizeSqm: d.propertyDetails.sizeSqm ?? previous.sizeSqm,
-      bedrooms: d.propertyDetails.bedrooms ?? previous.bedrooms,
-      furnishing: d.propertyDetails.furnishing ?? previous.furnishing,
-      smoking: d.propertyDetails.smoking ?? previous.smoking,
-      floor: d.propertyDetails.floor ?? previous.floor,
-      sharedLiving: d.propertyDetails.sharedLiving ?? previous.sharedLiving,
-      amenities: [...new Set([...previous.amenities, ...d.propertyDetails.amenities])],
-    }));
-    const extractedUtilities = readUtilityStatus(d.utilityStatus, d.utilitiesIncluded);
-    if (extractedUtilities) setUtilityStatus(extractedUtilities);
-    if (d.mandatoryCosts) setMandatoryCosts(d.mandatoryCosts.slice(0, 500));
-    if (d.depositEuros !== null) setDeposit(eur(d.depositEuros));
-    if (d.roomType) setRoomType(d.roomType);
-    if (d.maxGuests !== null) setMaxGuests(String(d.maxGuests));
-    if (d.flintaOnly !== null) setFlintaOnly(d.flintaOnly);
-    if (d.anmeldung !== null) setAnmeldung(d.anmeldung);
-    if (d.petsAllowed !== null) setPetsAllowed(d.petsAllowed);
-    setMinNights(d.minNights ? String(d.minNights) : "");
-    setMaxNights(d.maxNights ? String(d.maxNights) : "");
-    if (d.periods.length > 0) {
-      setAvailableDays(blocksToDays(
-        d.periods.map((p) => ({ startDay: toDayNumber(p.start), endDay: toDayNumber(p.end) })),
-      ));
+    const eur = (n: number | null) => n === null ? "" : String(n);
+    if (d.title) apply("title", d.title.slice(0, 120), setTitle);
+    if (d.description) apply("description", d.description.slice(0, 4000), setDescription);
+    if (d.city || d.neighbourhood) {
+      apply("location", [d.city ?? cityHint, d.neighbourhood ?? neighbourhood, addressCity], () => {
+        if (d.city) setCityHint(d.city);
+        if (d.neighbourhood) setNeighbourhood(d.neighbourhood);
+      });
     }
+    const recurring = [d.priceNightEuros, d.priceWeekEuros, d.priceMonthEuros];
+    const rates = d.fixedStayEuros !== null ? [eur(d.fixedStayEuros), "", "", ""]
+      : recurring.some(rate => rate !== null) ? ["", ...recurring.map((rate, index) => rate === null
+        ? [priceNight, priceWeek, priceMonth][index] : eur(rate))] : null;
+    if (rates) apply("rates", rates, ([fixed, nightly, weekly, monthly]) => {
+      setFixedStay(fixed); setPriceNight(nightly); setPriceWeek(weekly); setPriceMonth(monthly);
+    });
+    apply("propertyDetails", {
+      ...propertyDetails,
+      sizeSqm: d.propertyDetails.sizeSqm ?? propertyDetails.sizeSqm,
+      bedrooms: d.propertyDetails.bedrooms ?? propertyDetails.bedrooms,
+      furnishing: d.propertyDetails.furnishing ?? propertyDetails.furnishing,
+      smoking: d.propertyDetails.smoking ?? propertyDetails.smoking,
+      floor: d.propertyDetails.floor ?? propertyDetails.floor,
+      sharedLiving: d.propertyDetails.sharedLiving ?? propertyDetails.sharedLiving,
+      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])],
+    }, setPropertyDetails);
+    const extractedUtilities = readUtilityStatus(d.utilityStatus, d.utilitiesIncluded);
+    if (extractedUtilities) apply("utilityStatus", extractedUtilities, setUtilityStatus);
+    if (d.mandatoryCosts) apply("mandatoryCosts", d.mandatoryCosts.slice(0, 500), setMandatoryCosts);
+    if (d.depositEuros !== null) apply("deposit", eur(d.depositEuros), setDeposit);
+    if (d.roomType) apply("roomType", d.roomType, setRoomType);
+    if (d.maxGuests !== null) apply("maxGuests", String(d.maxGuests), setMaxGuests);
+    if (d.flintaOnly !== null) apply("flintaOnly", d.flintaOnly, setFlintaOnly);
+    if (d.anmeldung !== null) apply("anmeldung", d.anmeldung, setAnmeldung);
+    if (d.petsAllowed !== null) apply("petsAllowed", d.petsAllowed, setPetsAllowed);
+    if (d.minNights || d.maxNights) apply("stay", [d.minNights === null ? minNights : eur(d.minNights), d.maxNights === null ? maxNights : eur(d.maxNights)], ([min, max]) => {
+      setMinNights(min); setMaxNights(max);
+    });
+    if (d.periods.length) apply("availableDays", blocksToDays(
+      d.periods.map(p => ({ startDay: toDayNumber(p.start), endDay: toDayNumber(p.end) })),
+    ), setAvailableDays);
   }
 
   const [saving, setSaving] = useState(false);
@@ -149,15 +165,22 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
   const [rentUnit, setRentUnit] = useState<"night" | "week" | "month" | "total">("month");
   const [showOtherRates, setShowOtherRates] = useState(false);
   const [methodChosen, setMethodChosen] = useState(false);
-  const choosingMethod = Boolean(wizard && aiEnabled && !existing && !methodChosen);
+  const [sourceText, setSourceText] = useState("");
+  const [reviewExtraction, setReviewExtraction] = useState(false);
+  const choosingMethod = !existing && (wizard ? wizard.entryVisible : aiEnabled && !methodChosen);
+  function showEntry(visible: boolean) {
+    if (wizard) wizard.setEntryVisible(visible);
+    else setMethodChosen(!visible);
+  }
   const preview = wizard ? wizard.step === 1 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   useEffect(() => {
     const draft = readPublishingDraft(wizard?.ownerId);
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
-    setMethodChosen(true);
+    showEntry(false);
     const { values } = draft;
+    if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if ("title" in values) setTitle(values.title as typeof title);
     if ("description" in values) setDescription(values.description as typeof description);
     if ("summary" in values) setSummary(values.summary as typeof summary);
@@ -286,7 +309,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || gate) savePublishingDraft({ title, description, summary, offerSwap, swapDestination, address, coords, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || gate) savePublishingDraft({ sourceText, title, description, summary, offerSwap, swapDestination, address, coords, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -298,7 +321,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
         wizard.onPublished(body.id);
         return;
       }
-      router.push(existing ? `/listing/${body.id}` : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
+      router.push(existing ? withMyPostsOrigin(`/listing/${body.id}`, fromMyPosts) : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
     } catch {
       setError("Couldn’t save your post. Please try again.");
     } finally {
@@ -317,6 +340,19 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
     { unit: "total", label: "Total for one continuous period", value: fixedStay, update: setFixedStay },
   ] as const;
   const primaryRate = rateFields.find((rate) => rate.value)?.unit ?? rentUnit;
+
+  const clarifications = ([
+          !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
+          !validLocation && { label: "Confirm the city and neighbourhood.", target: addressCity ? "offer-neighbourhood" : "offer-city", step: 0 },
+          !availableDays.length && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
+          ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || daysToBlocks(availableDays).length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
+          utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
+          !mandatoryCosts.trim() && { label: "Say whether other mandatory costs apply.", target: "publishing-mandatory-costs", step: 0 },
+        ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
+  function hint(target: string) {
+    const issue = reviewExtraction && clarifications.find(item => item.target === target);
+    return issue && <p className="publishing-clarification mt-1 text-xs text-petrol">{issue.label}</p>;
+  }
 
   return (
     <form id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
@@ -388,17 +424,13 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-8" : "space-y-8"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-8">
-      {aiEnabled && !existing && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000} onDraft={(draft) => { applyDraft(draft); setMethodChosen(true); setError(null); }}
-        onManual={choosingMethod ? () => { setMethodChosen(true); setError(null); } : undefined}
+      {!existing && (aiEnabled || wizard) && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000}
+        enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
+        onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
+        onManual={() => { showEntry(false); setError(null); }}
+        onEditText={() => showEntry(true)} onReview={setReviewExtraction} onBusy={wizard?.setBusy}
         onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
-        missing={([
-          !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
-          !validLocation && { label: "Confirm the city and neighbourhood.", target: addressCity ? "offer-neighbourhood" : "offer-city", step: 0 },
-          !availableDays.length && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
-          !fixedStay && !priceNight && !priceWeek && !priceMonth && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
-          utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
-          !mandatoryCosts.trim() && { label: "Say whether other mandatory costs apply.", target: "publishing-mandatory-costs", step: 0 },
-        ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false)} />}
+        missing={clarifications} />}
       <div hidden={choosingMethod} className="space-y-8">
       <Section title="The place">
         <div>
@@ -406,6 +438,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           <input suppressHydrationWarning id="title" required maxLength={120} className="field" value={title}
                  onChange={(e) => setTitle(e.target.value)}
                  placeholder="Sunny room in Neukölln, quiet courtyard" />
+          {hint("title")}
         </div>
 
         {existing && <div>
@@ -431,6 +464,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
         <div data-validation-anchor>
           <label className="label" htmlFor="offer-city">City</label>
+          {hint("offer-city")}
           <PlaceInput key={cityHint} id="offer-city" place={addressCity} initialText={cityHint}
             placeholder="Enter a city..."
             onChange={city => {
@@ -448,6 +482,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
 
         {availableAreas.length > 0 && <div>
           <label className="label" htmlFor="offer-neighbourhood">Neighbourhood</label>
+          {hint("offer-neighbourhood")}
           <select className="field" id="offer-neighbourhood" required
             value={availableAreas.includes(neighbourhood) ? neighbourhood : ""}
             onChange={(event) => setNeighbourhood(event.target.value)}>
@@ -501,6 +536,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           or choose nightly, weekly or monthly rent if separate periods remain.
         </RetroError>}
         <div id="publishing-rates" className="space-y-2">
+          {hint("publishing-rates")}
           <label className="block">
             <span className="label">Rent unit</span>
             <select className="field" value={primaryRate} disabled={rateFields.some((rate) => Boolean(rate.value))}
@@ -525,6 +561,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
         <div className="grid gap-3 sm:grid-cols-2">
           <label>
             <span className="label">Are utilities included in the rent?</span>
+            {hint("publishing-utilities")}
             <select id="publishing-utilities" className="field" value={utilityStatus ?? ""}
               onChange={(event) => setUtilityStatus(utilityStatuses.find(status => status === event.target.value) ?? null)}>
               <option value="">Choose an answer</option>
@@ -533,6 +570,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
           </label>
           <label>
             <span className="label">Mandatory costs outside rent</span>
+            {hint("publishing-mandatory-costs")}
             <input id="publishing-mandatory-costs" className="field" maxLength={500} value={mandatoryCosts}
               onChange={(event) => setMandatoryCosts(event.target.value)}
               placeholder="Amount and frequency, or None" />
@@ -546,7 +584,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       </Section>
 
       <Section title="When it's free" hint={existing ? "Changing dates needs publishing access after launch." : "Choose one or more periods within a year of posting."}>
-        <div id="publishing-availability"><AvailabilityEditor days={availableDays} onChange={setAvailableDays} /></div>
+        <div id="publishing-availability">{hint("publishing-availability")}<AvailabilityEditor days={availableDays} onChange={setAvailableDays} /></div>
 
       </Section>
 
@@ -638,7 +676,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
       {error && (
         <RetroError className="mt-6" title={error === TOO_MANY_LISTINGS ? "You already have two active home offers." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
-          {error === TOO_MANY_LISTINGS && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href="/my-listings">Manage my posts</a>}
+          {error === TOO_MANY_LISTINGS && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
@@ -662,7 +700,7 @@ export function ListingForm({ existing, aiEnabled = false, prefill, wizard, onAd
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
         ) : (
-          <Link href={existing ? "/my-listings" : "/"} className="btn btn-secondary">Cancel</Link>
+          <Link href={existing ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
           {saving ? "Publishing…" : existing ? "Save changes" : preview ? "Publish" : "Preview post"}

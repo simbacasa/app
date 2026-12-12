@@ -6,7 +6,7 @@ import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, subheader, framed = false, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false,
+  title, onClose, children, footer, subheader, framed = false, compactFrame = false, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
@@ -22,6 +22,7 @@ export function RetroDialog({
   subheader?: ReactNode;
   /** A stable, viewport-constrained window for multi-step forms. */
   framed?: boolean;
+  compactFrame?: boolean;
   busy?: boolean;
   bodyClassName?: string;
 }) {
@@ -71,14 +72,14 @@ export function RetroDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
-      className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `fixed inset-0 m-auto ${framed ? "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
+      className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `fixed inset-0 m-auto ${framed ? compactFrame ? "retro-dialog-framed retro-dialog-content-sized" : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
     >
       {clipboard ? (
         <Clipboard close={<button type="button" aria-label={closeLabel} autoFocus onClick={onClose}
                                   className="btn btn-secondary absolute right-1 top-1 z-10 !min-h-11 !min-w-11 !rounded-none !bg-background !p-0 text-xl leading-none">×</button>}>
           {children}
         </Clipboard>
-      ) : <div className={`flex ${fullscreen || framed ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
+      ) : <div className={`flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
         <WindowTitleBar className="shrink-0"
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={
@@ -89,7 +90,7 @@ export function RetroDialog({
           }
         />
         {subheader && <div className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
-        <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed ? "flex-1" : ""} ${bodyClassName}`}>{children}</div>
+        <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>{children}</div>
         {footer && <div className="shrink-0 border-t border-line-strong bg-paper px-4 py-3 sm:px-5">{footer}</div>}
       </div>}
     </dialog>

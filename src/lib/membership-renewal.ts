@@ -70,7 +70,7 @@ async function monthlyPrice(cents: number): Promise<string> {
   }
 }
 
-export async function startRenewalCheckout(userId: string, cents: number, email: string, locale: MembershipLocale, consent: unknown) {
+export async function startRenewalCheckout(userId: string, cents: number, locale: MembershipLocale, consent: unknown) {
   if (!isMonthlyContribution(cents)) throw new BillingConflict("amountError");
   if (!renewalTestEnabled() || consent !== MEMBERSHIP_TERMS_VERSION) throw new BillingConflict("consent");
   return getDb().transaction(async (tx) => {
@@ -98,21 +98,20 @@ export async function startRenewalCheckout(userId: string, cents: number, email:
       const session = await stripe().checkout.sessions.retrieve(previous.checkoutId);
       if (session.status === "complete") throw new BillingConflict("processing");
       if (session.status === "open" && session.url) {
-        if (previous.billingInterval === "month" && previous.contributionCents === cents && previous.email === email && previous.locale === locale
+        if (previous.billingInterval === "month" && previous.contributionCents === cents && previous.email === "" && previous.locale === locale
           && session.metadata?.membershipTaxMode === taxMode && session.metadata?.membershipTaxPhase === taxPhase) return session.url;
         await stripe().checkout.sessions.expire(session.id);
       }
       previousCheckout = session.id;
     }
 
-    const key = Buffer.from(JSON.stringify([userId, previousCheckout, "month", cents, email, locale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
+    const key = Buffer.from(JSON.stringify([userId, previousCheckout, "month", cents, locale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
       .toString("base64url");
     const attempt = createHash("sha256").update(key).digest("hex");
     const metadata = { userId, membershipAttempt: attempt, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
       client_reference_id: userId,
-      customer_email: email,
       ...membershipCheckoutBilling(cents),
       ...membershipCheckoutTax(taxMode),
       locale,
@@ -128,7 +127,7 @@ export async function startRenewalCheckout(userId: string, cents: number, email:
     }, { idempotencyKey: `membership-checkout-${attempt}` });
     if (!session.url) throw new Error("Missing Checkout URL");
     const entry = {
-      checkoutId: session.id, subscriptionId: null, customerId: null, status: "pending", email, locale,
+      checkoutId: session.id, subscriptionId: null, customerId: null, status: "pending", email: "", locale,
       contributionCents: cents, billingInterval: "month" as const, consentVersion: MEMBERSHIP_TERMS_VERSION, consentAt: now,
       startsAt: null, renewalAt: null, cancelAt: null, graceUntil: null,
       failedInvoiceId: null, failedPeriodAt: null, firstTermEndsAt: null,
@@ -187,6 +186,10 @@ export async function processRenewalEvent(event: Stripe.Event) {
     }).onConflictDoNothing().returning({ key: membershipBillingEvents.key });
     if (!inserted.length) return;
 
+    const email = (session.customer_details?.email ?? session.customer_email)?.trim().toLowerCase();
+    if (email && email !== row.email) {
+      await tx.update(membershipBilling).set({ email }).where(eq(membershipBilling.userId, userId));
+    }
     const current = await stripe().subscriptions.retrieve(subId);
     const item = await subscriptionState(tx, row, current);
 

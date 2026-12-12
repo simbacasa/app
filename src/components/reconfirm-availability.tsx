@@ -1,6 +1,4 @@
 "use client";
-import Link from "next/link";
-import { WindowTitleBar } from "./v6/window-title-bar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -29,27 +27,19 @@ export function ReconfirmAvailability({ kind, id, language = "en" }: { kind: "of
   }
   if (confirmed) return null;
   return (
-    <section className="my-3 border border-line-strong">
-      <WindowTitleBar label={<h3>{de ? "Kurz nachgefragt" : "A quick check-in"}</h3>} />
-      <div className="space-y-2 p-3">
-        <p className="font-semibold">{offer
-          ? de ? "Ist dein Zuhause noch frei?" : "Is your home still available?"
-          : de ? "Suchst du noch ein Zuhause?" : "Still looking for a home?"}</p>
+    <section className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-flexible-soft px-3 py-2.5">
+      <div className="min-w-0">
+        <h4 className="font-semibold text-petrol">{offer
+          ? de ? "Noch verfügbar?" : "Still available?"
+          : de ? "Suchst du noch?" : "Still looking?"}</h4>
         <p className="text-sm text-ink-muted">{offer
-          ? de ? "Halte dein Angebot aktuell, damit andere wissen, dass sie dir schreiben können."
-            : "Keep your listing up to date so other members know they can still contact you."
-          : de ? "Halte dein Gesuch aktuell, damit andere wissen, dass du noch suchst."
-            : "Keep your search up to date so other members know you're still looking."}</p>
-        <div className="btn-row">
-          <button className="btn btn-primary" type="button" disabled={busy} onClick={confirm}>
-            {offer ? de ? "Noch verfügbar" : "Still available" : de ? "Ich suche noch" : "Still looking"}
-          </button>
-          <Link className="btn btn-secondary" href={offer ? `/listing/${id}/edit` : `/requests/${id}/edit`}>
-            {de ? "Termine ändern" : "Update dates"}
-          </Link>
-        </div>
-        {errorMessage && <p role="alert" className="text-sm">{errorMessage}</p>}
+          ? de ? "Bitte bestätige, dass dein Zuhause noch frei ist." : "Please confirm that your home is still available."
+          : de ? "Bitte bestätige, dass du noch ein Zuhause suchst." : "Please confirm that you're still looking for a home."}</p>
       </div>
+      <button className="btn btn-primary" type="button" disabled={busy} onClick={confirm}>
+        {offer ? de ? "Verfügbarkeit bestätigen" : "Confirm availability" : de ? "Suche bestätigen" : "Confirm search"}
+      </button>
+      {errorMessage && <p role="alert" className="basis-full text-sm">{errorMessage}</p>}
     </section>
   );
 }

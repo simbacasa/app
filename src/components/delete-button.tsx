@@ -8,7 +8,7 @@ import { useState } from "react";
  * A big red delete at the top of an edit page, for a place or a search.
  * It asks once more in place, since there's no undo.
  */
-export function DeleteButton({ endpoint, what }: { endpoint: string; what: string }) {
+export function DeleteButton({ endpoint, what, returnHref = "/my-listings" }: { endpoint: string; what: string; returnHref?: string }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export function DeleteButton({ endpoint, what }: { endpoint: string; what: strin
       setBusy(false);
       return;
     }
-    router.push("/my-listings");
+    router.push(returnHref);
     router.refresh();
   }
 

@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { Avatar } from "./avatar";
 import { useEffect, useRef, useState } from "react";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 
-type Invitation = { url: string | null; history: { date: string; status: string }[] };
+type Invitation = { url: string | null; history: { id: string; name: string | null; image: string | null; joinedAt: string }[] };
 
 const icons = {
   copy: "M5 1h9v10h-2V3H5zm-3 3h8v11H2zm2 2v7h4V6z",
@@ -27,6 +29,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const rulesTrigger = useRef<HTMLButtonElement>(null);
   const url = invitation?.url;
+  const count = invitation?.history.length ?? 0;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,17 +95,29 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
       {invitation && !url && <p className="text-sm text-ink-muted">Your invitation link is disabled.</p>}
       {status && <p role="status" className="text-sm text-petrol">{status}</p>}
       {error && <RetroError>{error}</RetroError>}
-      <details className="text-sm">
-        <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Invitation history</summary>
-        {invitation?.history.length ? (
-          <ul className="space-y-1">
-            {invitation.history.map(({ date, status }, index) => (
-              <li key={index} className="flex flex-wrap gap-x-3 border-t border-line py-1">
-                {status} <time className="text-ink-muted" dateTime={date}>{new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Berlin" })}</time>
-              </li>
-            ))}
-          </ul>
-        ) : invitation && <p className="text-ink-muted">No one has registered through your link yet.</p>}
+      <details className="text-sm" open={standalone || undefined}>
+        <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Your invitations</summary>
+        {invitation && (count ? (
+          <>
+            <p className="text-ink-muted">{count === 1 ? "1 person has joined through your invitation." : `${count} people have joined through your invitation.`}</p>
+            <ul className="mt-2 space-y-1">
+              {invitation.history.map(({ id, name, image, joinedAt }) => (
+                <li key={id} className="flex items-start gap-3 border-t border-line py-2">
+                  <Avatar name={name} image={image} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words">{name?.trim() || "A member"} joined SimbaCasa through your invitation!</p>
+                    <time className="block text-xs text-ink-muted" dateTime={joinedAt}>
+                      {new Date(joinedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Berlin" })}
+                    </time>
+                    <Link href={`/members/${encodeURIComponent(id)}`} className="v6-link inline-flex min-h-11 items-center"
+                      aria-label={name ? `View profile of ${name}` : "View profile"}>View profile</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : <p className="text-ink-muted">No one has joined through your invitation yet.</p>)}
+        {url && <p className="mt-2 text-ink-muted">Don&apos;t recognise someone? You can regenerate your invitation link.</p>}
         {url && (confirming ? (
           <div className="mt-2">
             <p className="text-ink-muted">Replacing your link will make the old one stop working.</p>

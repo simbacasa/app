@@ -71,6 +71,8 @@ export const users = pgTable("users", {
   /** The secret in this member's personal invite link, /join/<code>. */
   inviteCode: text("invite_code").unique(),
   invitationsDisabled: boolean("invitations_disabled").notNull().default(false),
+  invitationHistoryHidden: boolean("invitation_history_hidden").notNull().default(false),
+  invitationNoticeClaimedAt: timestamp("invitation_notice_claimed_at", { withTimezone: true }),
   /** Whose invite link they joined through. Null for founding group members. */
   invitedById: text("invited_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   joinRequestedAt: timestamp("join_requested_at", { withTimezone: true }),

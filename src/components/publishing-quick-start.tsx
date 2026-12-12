@@ -5,6 +5,14 @@ import { postPrefillQuery } from "@/lib/post-prefill";
 import { PublishingWindow } from "@/components/publishing-window";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
+export async function loadPublishingEntry(kind: PublishingKind, search: string, signal: AbortSignal): Promise<PublishingEntry> {
+  const query = new URLSearchParams(postPrefillQuery(new URLSearchParams(search)));
+  query.set("kind", kind);
+  const response = await fetch(`/api/publishing/entry?${query}`, { signal, cache: "no-store", credentials: "same-origin" });
+  if (!response.ok) throw new Error("Publishing unavailable");
+  return response.json();
+}
+
 export function PublishingQuickStart({ kind, locale = "en", className, children, prefill }: {
   kind: PublishingKind;
   locale?: "en" | "de";
@@ -15,10 +23,12 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
   const [open, setOpen] = useState(false);
   const [entry, setEntry] = useState<PublishingEntry | null>(null);
   const [error, setError] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   function close() {
     request.current?.abort();
     setOpen(false);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
 
   async function start() {
@@ -28,12 +38,8 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
     setOpen(true);
     setEntry(null);
     setError("");
-    const query = new URLSearchParams(postPrefillQuery(new URLSearchParams(prefill ?? location.search)));
-    query.set("kind", kind);
     try {
-      const response = await fetch(`/api/publishing/entry?${query}`, { signal: pending.signal, cache: "no-store", credentials: "same-origin" });
-      if (!response.ok) throw new Error();
-      const entry: PublishingEntry = await response.json();
+      const entry = await loadPublishingEntry(kind, prefill ?? location.search, pending.signal);
       if (pending.signal.aborted) return;
       setEntry(entry);
     } catch {
@@ -43,7 +49,7 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
 
   return (
     <>
-      <button type="button" lang={locale} aria-haspopup="dialog" className={`action-text ${className}`} onClick={start}>
+      <button ref={trigger} type="button" lang={locale} aria-haspopup="dialog" className={`action-text ${className}`} onClick={start}>
         {children}
       </button>
       {open && <PublishingWindow kind={kind} entry={entry} error={error} onClose={close} />}

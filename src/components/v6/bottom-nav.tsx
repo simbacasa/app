@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PostChooserTrigger } from "./post-chooser";
 import { LionSeal } from "./lion-seal";
 import { useNavTabOverride } from "./nav-tab";
 import { gateHref, isGateKey } from "@/lib/member-gate";
@@ -34,16 +35,17 @@ export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
         </li>
         {NAV_ITEMS.map((it) => {
           const on = override ? it.icon === override : it.match(path);
+          const className = `flex h-full w-full min-h-12 flex-col items-center justify-center gap-0.5 action-meta ${on ? "text-petrol" : "text-ink-muted"}`;
+          const content = <>
+            <Image src={`/icons/navigation/${it.icon}.png`} alt="" width={32} height={32} unoptimized className="[image-rendering:pixelated]" />
+            {it.label}
+            <span aria-hidden className={`mt-0.5 h-0.5 w-5 ${on ? "bg-petrol" : "bg-transparent"}`} />
+          </>;
           return (
             <li key={it.href}>
-              <Link href={!signedIn && isGateKey(it.icon) ? gateHref(it.icon) : it.href} aria-current={on ? "page" : undefined}
-                    className={`flex h-full min-h-12 flex-col items-center justify-center gap-0.5 action-meta ${
-                      on ? "text-petrol" : "text-ink-muted"}`}>
-                <Image src={`/icons/navigation/${it.icon}.png`} alt=""
-                       width={32} height={32} unoptimized className="[image-rendering:pixelated]" />
-                {it.label}
-                <span aria-hidden className={`mt-0.5 h-0.5 w-5 ${on ? "bg-petrol" : "bg-transparent"}`} />
-              </Link>
+              {signedIn && it.icon === "post" ? <PostChooserTrigger className={className}>{content}</PostChooserTrigger>
+                : <Link href={!signedIn && isGateKey(it.icon) ? gateHref(it.icon) : it.href} aria-current={on ? "page" : undefined}
+                    className={className}>{content}</Link>}
             </li>
           );
         })}

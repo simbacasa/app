@@ -1,3 +1,4 @@
+import { AvailabilityDialog } from "@/components/availability-dialog";
 import { availabilityOverview } from "@/lib/availability-overview";
 import { Icon } from "@/components/v3/kit";
 import { AvailabilityMonths } from "@/components/availability-months";
@@ -16,10 +17,12 @@ export function AvailabilityCalendar({
   blocks,
   flexibleDays,
   locale = "en",
+  popup = false,
 }: {
   blocks: Block[];
   flexibleDays: number[];
   locale?: ListingLocale;
+  popup?: boolean;
 }) {
   const copy = listingDetailCopy[locale];
   const today = todayInBerlin();
@@ -31,6 +34,46 @@ export function AvailabilityCalendar({
     const [year, month] = key.split("-").map(Number);
     return calendarMonth(year, month - 1, locale);
   });
+
+  const calendar = (
+    <div>
+    <AvailabilityMonths locale={locale} months={grids.map((g) => (
+        <div key={g.label}>
+          <p className="text-sm font-medium mb-2">{g.label}</p>
+          <div className="grid grid-cols-7 gap-y-1 text-center">
+            {g.weekdays.map((d, i) => (
+              <span key={i} className="text-[10px] text-ink-faint pb-1">{d}</span>
+            ))}
+            {g.days.map((day, i) =>
+              day === null ? (
+                <span key={i} />
+              ) : (
+                <span
+                  key={i}
+                  className={[
+                    "text-xs py-1",
+                    available.has(day)
+                      ? flexible.has(day)
+                        ? "bg-flexible-soft text-flexible font-medium"
+                        : "bg-accent-soft text-accent-ink font-medium"
+                      : "text-ink-faint",
+                  ].join(" ")}
+                  title={flexible.has(day) ? copy.maybeHint : undefined}
+                >
+                  {new Date(fromDayNumber(day) + "T00:00:00Z").getUTCDate()}
+                </span>
+              ),
+            )}
+          </div>
+        </div>
+      ))} />
+
+    <div className="mt-5 flex flex-wrap gap-4 text-xs text-ink-faint">
+      <Key className="bg-accent-soft" label={copy.availableKey} />
+      {ranges.some(({ maybe }) => maybe) && <Key className="bg-flexible-soft" label={copy.maybeKey} />}
+    </div>
+  </div>
+  );
 
   return (
     <div>
@@ -48,49 +91,13 @@ export function AvailabilityCalendar({
           </ul>
         </div>
       </div>
-      <details className="group/calendar mt-0.5">
+      {popup ? <AvailabilityDialog title={copy.viewCalendar}>{calendar}</AvailabilityDialog> : <details className="group/calendar mt-0.5">
         <summary className="v6-link min-h-11 w-fit cursor-pointer list-none py-3 text-sm [&::-webkit-details-marker]:hidden">
           <span className="group-open/calendar:hidden">{copy.viewCalendar} ›</span>
           <span className="hidden group-open/calendar:inline">{copy.hideCalendar}</span>
         </summary>
-        <div className="border-t border-line pt-2">
-          <AvailabilityMonths locale={locale} months={grids.map((g) => (
-              <div key={g.label}>
-                <p className="text-sm font-medium mb-2">{g.label}</p>
-                <div className="grid grid-cols-7 gap-y-1 text-center">
-                  {g.weekdays.map((d, i) => (
-                    <span key={i} className="text-[10px] text-ink-faint pb-1">{d}</span>
-                  ))}
-                  {g.days.map((day, i) =>
-                    day === null ? (
-                      <span key={i} />
-                    ) : (
-                      <span
-                        key={i}
-                        className={[
-                          "text-xs py-1",
-                          available.has(day)
-                            ? flexible.has(day)
-                              ? "bg-flexible-soft text-flexible font-medium"
-                              : "bg-accent-soft text-accent-ink font-medium"
-                            : "text-ink-faint",
-                        ].join(" ")}
-                        title={flexible.has(day) ? copy.maybeHint : undefined}
-                      >
-                        {new Date(fromDayNumber(day) + "T00:00:00Z").getUTCDate()}
-                      </span>
-                    ),
-                  )}
-                </div>
-              </div>
-            ))} />
-
-          <div className="mt-5 flex flex-wrap gap-4 text-xs text-ink-faint">
-            <Key className="bg-accent-soft" label={copy.availableKey} />
-            {ranges.some(({ maybe }) => maybe) && <Key className="bg-flexible-soft" label={copy.maybeKey} />}
-          </div>
-        </div>
-      </details>
+        {calendar}
+      </details>}
     </div>
   );
 }

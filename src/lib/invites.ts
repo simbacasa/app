@@ -11,6 +11,7 @@
  */
 import { randomInt } from "node:crypto";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 
@@ -56,9 +57,57 @@ export async function setPersonalInvitationsDisabled(userId: string, disabled: b
     .where(eq(users.id, userId));
 }
 
+const inviter = alias(users, "invitation_owner");
+
+function joinedInvitations() {
+  return getDb().select({
+    id: users.id, name: users.name, image: users.image, joinedAt: users.onboardingCompletedAt,
+    inviterId: inviter.id, telegramId: inviter.telegramId, botDmStatus: inviter.botDmStatus,
+  }).from(users).innerJoin(inviter, eq(users.invitedById, inviter.id));
+}
+
+// Match the member profile's approval and ban checks, and wait for completed onboarding.
+function visibleInvitation() {
+  return and(
+    eq(users.memberStatus, "member"), eq(users.isBanned, false),
+    eq(users.idCheckStatus, "verified"), isNotNull(users.onboardingCompletedAt),
+    eq(users.invitationHistoryHidden, false),
+    eq(inviter.memberStatus, "member"), eq(inviter.isBanned, false),
+  );
+}
+
 export async function invitationHistory(userId: string) {
-  return getDb().select({ date: users.createdAt, status: users.memberStatus, completed: users.onboardingCompletedAt })
-    .from(users).where(eq(users.invitedById, userId)).orderBy(desc(users.createdAt));
+  const members = await joinedInvitations().where(and(eq(inviter.id, userId), visibleInvitation()))
+    .orderBy(desc(users.onboardingCompletedAt), users.id);
+  return members.map(({ id, name, image, joinedAt }) => ({ id, name, image, joinedAt: joinedAt! }));
+}
+
+export async function pendingInvitationNotices(limit: number) {
+  return joinedInvitations().where(and(visibleInvitation(), isNull(users.invitationNoticeClaimedAt),
+    isNotNull(inviter.telegramId), eq(inviter.botDmStatus, "ok")))
+    .orderBy(users.onboardingCompletedAt, users.id).limit(limit);
+}
+
+export async function currentInvitationNotice(memberId: string) {
+  const [row] = await joinedInvitations().where(and(visibleInvitation(), eq(users.id, memberId),
+    isNotNull(inviter.telegramId), eq(inviter.botDmStatus, "ok"))).limit(1);
+  return row;
+}
+
+export async function claimInvitationNotice(memberId: string, claimedAt: Date) {
+  const [row] = await getDb().update(users).set({ invitationNoticeClaimedAt: claimedAt })
+    .where(and(eq(users.id, memberId), isNull(users.invitationNoticeClaimedAt),
+      eq(users.invitationHistoryHidden, false))).returning({ id: users.id });
+  return Boolean(row);
+}
+
+export async function releaseInvitationNotice(memberId: string, claimedAt: Date) {
+  await getDb().update(users).set({ invitationNoticeClaimedAt: null })
+    .where(and(eq(users.id, memberId), eq(users.invitationNoticeClaimedAt, claimedAt)));
+}
+
+export async function hideInvitationHistoryEntry(userId: string) {
+  await getDb().update(users).set({ invitationHistoryHidden: true }).where(eq(users.id, userId));
 }
 
 /** Who a code belongs to, if they can still invite people. */

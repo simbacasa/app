@@ -6,6 +6,8 @@ export type PublishingSteps = {
   onRequirement: () => void;
   step: 0 | 1;
   formId: string;
+  entryVisible: boolean;
+  setEntryVisible: (visible: boolean) => void;
   onEditStep?: (step: 0 | 1, target?: string) => void;
   onPublished: (id: number) => void;
   setBusy: (busy: boolean) => void;

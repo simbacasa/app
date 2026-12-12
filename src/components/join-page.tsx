@@ -30,7 +30,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
   if (!viewer) {
     return (
       <TelegramEntry next={entry} errorReturn={entry} failed={failed}>
-        {inviter ? <Invitation inviter={inviter} /> : (
+        {inviter ? <><Invitation inviter={inviter} /><InvitationPrivacyNotice /></> : (
           <p className="mt-4 text-sm text-ink-muted">
             Already in our Telegram group? Continue with Telegram. New to SimbaCasa? Ask a member for an invite link.
           </p>
@@ -95,6 +95,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
         </>
       ) : !viewer.onboardingProfileAt || revisitProfile ? (
         <>
+          {(inviter || viewer.invitedById) && <InvitationPrivacyNotice />}
           <JoinForm code={code} defaultName={viewer.name}
                     defaultApplication={viewer.applicationProfile} resumeHref={revisitProfile ? entry : undefined} />
         </>
@@ -106,6 +107,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
           <p className="mt-3 text-body text-ink-muted">
             Every home has its own house rules. These are the five we share as a community.
           </p>
+          {(inviter || viewer.invitedById) && <InvitationPrivacyNotice />}
           <OnboardingAction step="rules" code={code} resumeHref={revisitRules ? entry : undefined} />
         </>
       ) : viewer.memberStatus !== "member" ? (
@@ -142,6 +144,20 @@ function safeReturnPath(next: string | undefined): string {
     // Invalid return paths go to the front page.
   }
   return "/";
+}
+
+function InvitationPrivacyNotice() {
+  return (
+    <aside className="my-4 space-y-2 text-sm text-ink-muted" aria-label="Invitation privacy">
+      <p>If you join through a personal invitation link, the member who invited you will be able to see that you have joined SimbaCasa and receive a notification.</p>
+      <Link href="/privacy" className="v6-link" target="_blank" rel="noopener">Privacy policy</Link>
+      <details lang="de">
+        <summary className="cursor-pointer">Hinweis auf Deutsch</summary>
+        <p className="mt-1">Wenn du über einen persönlichen Einladungslink beitrittst, kann das einladende Mitglied sehen, dass du SimbaCasa beigetreten bist, und erhält eine Benachrichtigung.</p>
+        <Link href="/privacy#deutsch" className="v6-link" target="_blank" rel="noopener">Datenschutzerklärung</Link>
+      </details>
+    </aside>
+  );
 }
 
 function Invitation({ inviter }: { inviter: { name: string | null; image: string | null } }) {

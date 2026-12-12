@@ -13,6 +13,7 @@ import type { RevealedContact } from "@/lib/contact";
  */
 export function ContactReveal({
   listingId, kind = "offer", contactName, compact = false, overview = false, fullWidth = false, locale = "en",
+  supportingText = "Connect directly and arrange the details together.",
   signedIn,
   member,
   onboardingAccepted,
@@ -25,6 +26,7 @@ export function ContactReveal({
   overview?: boolean;
   fullWidth?: boolean;
   locale?: keyof typeof contactCopy;
+  supportingText?: string;
   signedIn: boolean;
   member: boolean;
   onboardingAccepted: boolean;
@@ -112,7 +114,7 @@ export function ContactReveal({
 
   return (
     <div className={layout}>
-      {fullWidth && <p className="text-sm text-ink-soft">Connect directly and arrange the details together.</p>}
+      {fullWidth && <p className="text-sm text-ink-soft">{supportingText}</p>}
       {!small && !fullWidth && <div>
         <p className="font-semibold">Interested? Say hello.</p>
         <p className="text-sm text-ink-soft">

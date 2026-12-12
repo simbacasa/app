@@ -10,10 +10,7 @@ async function invitationResponse(replace = false) {
   const history = await invitationHistory(user.id);
   return Response.json({
     url: code ? inviteUrl(code) : null,
-    history: history.map(({ date, status, completed }) => ({
-      date, status: status === "member" ? "Joined" : status === "rejected" ? "Application closed"
-        : completed ? "Awaiting approval" : "Registration started",
-    })),
+    history,
   }, { headers });
 }
 
