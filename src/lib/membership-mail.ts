@@ -73,7 +73,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     const amount = contribution(member.contributionCents, "en");
     const manage = siteUrl("/profile/membership");
     const cancel = siteUrl("/membership/cancel");
-    const germanTerms = siteUrl("/terms?lang=de#annual-membership");
+    const germanTerms = siteUrl("/terms#mitgliedschaft");
     let subject: string;
     let body: string;
     if (isReminder) {
@@ -85,7 +85,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       const [payment] = await db.select({ cents: publishingMemberships.amountCents }).from(publishingMemberships)
         .where(and(eq(publishingMemberships.userId, member.userId), like(publishingMemberships.externalRef, `renewal:%:${invoiceId}`)));
       const paid = contribution(payment?.cents ?? member.contributionCents, "en");
-      const terms = siteUrl("/terms#annual-membership");
+      const terms = siteUrl("/terms#membership");
       body = `Your annual contribution of ${paid} from ${date} has been paid. Your contribution is billed annually. The initial term lasts twelve months and then continues until cancelled. Terms (${MEMBERSHIP_TERMS_VERSION}): ${terms}\n\nDein Jahresbeitrag von ${contribution(payment?.cents ?? member.contributionCents, "de")} ab dem ${billingDate(periodAt, "de")} wurde bezahlt. Dein Beitrag wird jährlich eingezogen. Die ersten zwölf Monate sind fest vereinbart. Danach läuft der Vertrag bis zur Kündigung weiter. AGB (${MEMBERSHIP_TERMS_VERSION}): ${germanTerms}`;
     } else if (kind === "failed" || kind === "failed-7") {
       subject = "Please check your payment method";

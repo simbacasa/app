@@ -67,7 +67,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         </p>
         <p className="mt-3 text-[0.9375rem] text-ink-soft">Contributing before charging starts is entirely optional.</p>
         {taxNote && <p className="mt-2 text-sm text-ink-muted">{taxNote}</p>}
-        <Link className="v6-link mt-2 inline-block text-sm" href="/terms?lang=de#annual-membership">Mitgliedschaft und Zahlungen auf Deutsch</Link>
+        <Link className="v6-link mt-2 inline-block text-sm" href="/terms#mitgliedschaft">Mitgliedschaft und Zahlungen auf Deutsch</Link>
         {until && (
           <p role="status" className="mt-5 border-l-4 border-gold bg-gold-tint px-4 py-3 text-pretty text-ink">
             {justPaid ? <>Thank you! Your membership runs until <strong>{until}</strong>. Stripe emails you the receipt.</>

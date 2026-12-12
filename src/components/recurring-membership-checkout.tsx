@@ -57,8 +57,8 @@ export function RecurringMembershipCheckout({ state, amount, locale }: {
               <span>{copy.consent}</span>
             </label>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              <Link href={`/terms?amount=${value}#annual-membership`} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
-              <Link href={`/terms?lang=de&amount=${value}#annual-membership`} className="v6-link" target="_blank" rel="noopener" lang="de">Auf Deutsch lesen</Link>
+              <Link href={`/terms#membership`} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
+              <Link href={`/terms#mitgliedschaft`} className="v6-link" target="_blank" rel="noopener" lang="de">Auf Deutsch lesen</Link>
             </div>
           </div>
         ) : undefined} />

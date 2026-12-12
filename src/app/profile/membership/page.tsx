@@ -46,7 +46,7 @@ export default async function ProfileMembership({ searchParams }: { searchParams
     <div className="mx-auto max-w-2xl px-5 py-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <BackLink href="/profile">Back to profile</BackLink>
-        <Link href="/terms?lang=de#annual-membership" lang="de" className="v6-link text-sm">Mitgliedschaft auf Deutsch</Link>
+        <Link href="/terms#mitgliedschaft" lang="de" className="v6-link text-sm">Mitgliedschaft auf Deutsch</Link>
       </div>
       <header className="mt-6 sm:mt-8">
         <h1 className="v6-h1">Your membership</h1>
