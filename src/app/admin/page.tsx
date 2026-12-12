@@ -1,3 +1,4 @@
+import { changeInvitationAccess } from "./invitation-actions";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
@@ -269,6 +270,14 @@ export default async function AdminPage() {
                   ` · ID checked ${date(person.idCheckedAt)}${person.idCheckedBy ? ` by ${person.idCheckedBy}` : ""}`}
               </p>
             </div>
+            {person.memberStatus === "member" && !person.isBanned && (
+              <form action={changeInvitationAccess} className="shrink-0">
+                <input type="hidden" name="member" value={person.id} />
+                <button className="v6-link min-h-11 text-xs" name="mode" value={person.invitationsDisabled ? "enable" : "disable"}>
+                  {person.invitationsDisabled ? "Enable invitations" : "Disable invitations"}
+                </button>
+              </form>
+            )}
             <span className="text-xs text-ink-soft shrink-0">
               {person.isBanned ? "Banned"
                 : person.memberStatus === "member" ? ""

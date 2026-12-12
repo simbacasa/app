@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
 import { HomeBanner } from "./home-banner";
+import { HouseRulesDialog } from "@/components/house-rules-dialog";
+import { InviteDialog } from "@/components/invite-link";
 
 /** Shared masthead with a distinct homepage layout. */
 export type HeaderViewer = {
@@ -21,6 +23,8 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   async function logOut() {
     setLoggingOut(true);
@@ -38,16 +42,15 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     if (menu.current) menu.current.open = false;
   }
 
+  function focusMenu() {
+    menu.current?.querySelector("summary")?.focus({ preventScroll: true });
+  }
+
   useEffect(closeMenu, [path]);
 
   const current = (href: string) =>
     (path === href || (href !== "/" && path.startsWith(href + "/")) ||
       (href === "/search" && path === "/requests")) ? "page" : undefined;
-
-  const communityLinks: [string, string][] = [
-    ["/about", "About SimbaCasa"],
-    ["/#principles", viewer.signedIn ? "Principles" : "House Rules"],
-  ];
 
   const menuLink =
     "action-text flex min-h-11 items-center border-l-2 border-transparent px-3 text-left " +
@@ -72,7 +75,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         )}
 
         <div className={`flex shrink-0 items-center gap-1 ${home ? "ml-auto" : ""}`}>
-          {!viewer.signedIn && (
+          {!viewer.signedIn && path !== "/sign-in" && (
             <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
                   className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
           )}
@@ -86,7 +89,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   <path d="M0 0h8v1H7v1H6v1H5v2H3V3H2V2H1V1H0z" />
                 </svg>
               </summary>
-            <div className="absolute right-0 top-full z-40 mt-1 w-[min(20rem,calc(100vw-2*var(--landing-gutter,1.25rem)))] border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)]">
+            <div className="absolute right-0 top-full z-40 mt-1 w-[min(20rem,calc(100vw-2*var(--landing-nav-gutter,1.25rem)))] border border-petrol-deep bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)]">
               <WindowTitleBar label="Menu" icon={menuHouse} />
               <nav aria-label="Menu" className="grid border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong p-2 text-[0.9375rem]">
                 {viewer.signedIn && (
@@ -99,28 +102,29 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     </Link>
                   </div>
                 )}
-                {communityLinks.map(([href, label]) => (
-                  href === "/#principles" ? (
-                    // Use the browser's fragment scroll, including repeat visits to the same hash.
-                    // eslint-disable-next-line @next/next/no-html-link-for-pages
-                    <a key={href} href={href} onClick={closeMenu} className={`${menuLink} gap-2`}>
-                      <CommunityMenuIcon kind={viewer.signedIn ? "booklet" : "house-rules"} />
-                      {label}
-                    </a>
-                  ) : (
-                    <Link key={href} href={href} aria-current={current(href)}
-                          onNavigate={closeMenu} className={`${menuLink} gap-2`}>
-                      {href === "/about" && <CommunityMenuIcon kind={viewer.signedIn ? "info" : "plain-info"} />}
-                      {label}
-                    </Link>
-                  )
-                ))}
+                <Link href="/about" aria-current={current("/about")} onNavigate={closeMenu} className={`${menuLink} gap-2`}>
+                  <CommunityMenuIcon kind={viewer.signedIn ? "info" : "plain-info"} />
+                  About SimbaCasa
+                </Link>
+                <button type="button" aria-haspopup="dialog" className={`${menuLink} gap-2`}
+                        onClick={() => {
+                          closeMenu();
+                          focusMenu();
+                          setRulesOpen(true);
+                        }}>
+                  <CommunityMenuIcon kind="house-rules" />
+                  House Rules
+                </button>
                 {viewer.isMember && (
-                  <Link href="/invite" aria-current={current("/invite")} onNavigate={closeMenu}
-                        className={`${menuLink} gap-2 text-sm`}>
+                  <button type="button" aria-haspopup="dialog" className={`${menuLink} gap-2 text-sm`}
+                          onClick={() => {
+                            closeMenu();
+                            focusMenu();
+                            setInviteOpen(true);
+                          }}>
                     <CommunityMenuIcon kind="invite" />
                     Invite a friend
-                  </Link>
+                  </button>
                 )}
                 {viewer.signedIn && (
                   <div className="mt-1 grid border-t border-line pt-1">
@@ -147,6 +151,14 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </div>
       )}
     </header>
+    {rulesOpen && <HouseRulesDialog onClose={() => {
+      setRulesOpen(false);
+      requestAnimationFrame(focusMenu);
+    }} />}
+    {inviteOpen && <InviteDialog onClose={() => {
+      setInviteOpen(false);
+      requestAnimationFrame(focusMenu);
+    }} />}
     </>
   );
 }
@@ -161,12 +173,6 @@ const menuIconPaths = {
     outline: "M7 1h2v1h1v1h1v1h1v1h1v1h1v2h-1v6H3V8H2V6h1V5h1V4h1V3h1V2h1z",
     cream: "M7 3h2v1h1v1h1v1h1v7H4V6h1V5h1V4h1z",
     detail: "M5 7h1v1H5zm2 0h4v1H7zm-2 2h1v1H5zm2 0h4v1H7zm-2 2h1v1H5zm2 0h4v1H7z",
-  },
-  booklet: {
-    outline: "M1 3h5v1h1v1h2V4h1V3h5v10h-5v1H6v-1H1z",
-    cream: "M2 4h4v1h1v8H6v-1H2zm8 1h1V4h3v8h-4v1H9V6h1z",
-    detail: "M3 6h3v1H3zm0 2h3v1H3zm0 2h2v1H3zm7-2h3v1h-3zm0 2h2v1h-2z",
-    gold: "M11 4h2v3h-1V6h-1z",
   },
   invite: {
     outline: "M1 3h14v10H1z",

@@ -13,7 +13,7 @@ export const membershipCopy = {
     consent: "I agree to pay the selected amount each month. Membership renews automatically until I cancel.",
     terms: "Membership terms and withdrawal information",
     email: "Email for receipts and membership updates",
-    choose: "Choose an amount",
+    choose: "Choose your contribution",
     amount: "Your amount",
     minimum: "Enter a whole euro amount of €5 or more per month.",
     contribute: "Become a member",

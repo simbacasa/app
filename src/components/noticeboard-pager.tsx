@@ -51,7 +51,7 @@ export function NoticeboardPager({ children, browse, label }: {
 
   return (
     <div role="group" aria-label={label} className="[overflow-anchor:none]">
-      {cards.length > 0 && <div className="mt-1 grid gap-4 sm:grid-cols-2 sm:gap-y-0 md:gap-x-8 lg:grid-cols-3 max-sm:[&>*:nth-child(n+2)]:hidden max-lg:[&>*:nth-child(n+3)]:hidden"
+      {cards.length > 0 && <div className="noticeboard-grid mt-1 grid gap-4 sm:grid-cols-2 sm:gap-y-0 md:gap-x-8 lg:grid-cols-3 max-sm:[&>*:nth-child(n+2)]:hidden max-lg:[&>*:nth-child(n+3)]:hidden"
         onTouchStart={startSwipe} onTouchEnd={endSwipe} onTouchCancel={() => { touch.current = null; }}>
         {cards.slice(page * perPage, (page + 1) * perPage)}
       </div>}

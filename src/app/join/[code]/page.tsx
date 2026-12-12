@@ -4,7 +4,7 @@ import { findInviter } from "@/lib/invites";
 import { JoinPage } from "@/components/join-page";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "You're invited · SimbaCasa" };
+export const metadata = { title: "You're invited · SimbaCasa", robots: { index: false, follow: false }, referrer: "no-referrer" as const };
 
 /** A member's personal invite link. */
 export default async function JoinThroughInvitePage({ params, searchParams }: {

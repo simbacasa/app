@@ -1,218 +1,133 @@
 "use client";
 
-import { RetroError } from "@/components/v6/retro-error";
-import { useState } from "react";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { signOut } from "@/lib/auth-client";
-import { NUDGE_DISMISSED_COOKIE, PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
+import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, type ProfileAnswers } from "@/lib/profile-prompts";
 import { AvatarPicker } from "./avatar-picker";
+import { RetroDialog } from "./v6/retro-dialog";
+import { RetroError } from "./v6/retro-error";
 
-export function ProfileForm({
-  name: initialName,
-  bio: initialBio,
-  socialUrl: initialSocialUrl,
-  profileAnswers,
-  image: initialImage,
-  telegramHandle,
-  next,
-  showCompletionReminder,
-}: {
+export type EditableProfile = {
   name: string | null;
   bio: string | null;
   socialUrl: string | null;
   profileAnswers: ProfileAnswers;
   image: string | null;
-  telegramHandle: string | null;
-  next: string | null;
-  showCompletionReminder: boolean;
-}) {
+};
+
+const tabs = ["About you", "Little things"] as const;
+
+export function ProfileForm({ profile, onClose }: { profile: EditableProfile; onClose: () => void }) {
   const router = useRouter();
-  const [name, setName] = useState(initialName ?? "");
-  const [bio, setBio] = useState(initialBio ?? "");
-  const [socialUrl, setSocialUrl] = useState(initialSocialUrl ?? "");
-  // undefined: photo unchanged; null: removed; string: newly uploaded key.
-  const [avatarKey, setAvatarKey] = useState<string | null | undefined>(undefined);
-  const [savedAnswers, setSavedAnswers] = useState(profileAnswers);
-  const [answerEdits, setAnswerEdits] = useState<ProfileAnswers>({});
+  const id = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [tab, setTab] = useState(0);
+  const [name, setName] = useState(profile.name ?? "");
+  const [bio, setBio] = useState(profile.bio ?? "");
+  const [socialUrl, setSocialUrl] = useState(profile.socialUrl ?? "");
+  const [avatarKey, setAvatarKey] = useState<string | null | undefined>();
+  const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const changedAnswers = Object.fromEntries(profilePromptKeys.flatMap(key =>
+    answers[key] !== undefined && answers[key] !== (profile.profileAnswers[key] ?? "") ? [[key, answers[key]]] : []));
+  const dirty = name !== (profile.name ?? "") || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
+    || avatarKey !== undefined || Object.keys(changedAnswers).length > 0;
+  const busy = saving || uploading;
 
-  const [reminderDismissed, setReminderDismissed] = useState(false);
-  const missingPhoto = !initialImage;
-  const missingAnswer = !Object.values(savedAnswers).some((answer) => answer?.trim());
-
-  function dismissReminder() {
-    document.cookie = `${NUDGE_DISMISSED_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
-    setReminderDismissed(true);
+  function close() {
+    if (busy) return;
+    if (confirming) setConfirming(false);
+    else if (dirty) setConfirming(true);
+    else onClose();
   }
 
-  function editAnswer(key: ProfilePromptKey, value: string) {
-    setAnswerEdits((edits) => ({ ...edits, [key]: value }));
-    setSaved(false);
+  function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const target = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - tab;
+    setTab(target);
+    tabRefs.current[target]?.focus();
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || confirming) return;
     setSaving(true);
     setError(null);
-
-    const response = await fetch("/api/profile", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, bio, socialUrl, profileAnswers: answerEdits, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
-    });
-
-    if (!response.ok) {
-      const body = (await response.json()) as { error?: string };
-      setError(body.error ?? "Couldn't save that.");
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, bio, socialUrl, profileAnswers: changedAnswers, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error ?? "Couldn’t save your changes. Please try again.");
+      }
+      onClose();
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t save your changes. Please try again.");
+    } finally {
       setSaving(false);
-      return;
     }
-
-    setSavedAnswers((answers) => ({ ...answers, ...answerEdits }));
-    setAnswerEdits({});
-    setSaved(true);
-    setSaving(false);
-    setAvatarKey(undefined);
-    router.refresh();
-    if (next) router.push(next);
   }
 
-  return (
-    <>
-      {showCompletionReminder && !reminderDismissed && (missingPhoto || missingAnswer) && (
-        <aside className="mb-4 flex items-center gap-3 bg-petrol-tint px-4 py-2 text-sm text-petrol-deep">
-          <p className="min-w-0 flex-1">
-            Make your profile yours.{" "}
-            {missingPhoto && missingAnswer ? "Add a photo or answer a question."
-              : missingPhoto ? "Add a profile photo." : "Answer a profile question."}{" "}
-            <a className="v6-link font-medium" href={missingPhoto ? "#profile-photo" : "#profile-questions"}>Edit profile</a>
-          </p>
-          <button type="button" aria-label="Dismiss profile reminder" onClick={dismissReminder}
-            className="btn btn-secondary min-h-11 min-w-11 shrink-0">×</button>
-        </aside>
-      )}
-      <form onSubmit={submit} suppressHydrationWarning className="card p-5 space-y-5">
-        <div id="profile-photo">
-          <span className="label">Profile photo</span>
-          <AvatarPicker name={name || initialName} initialImage={initialImage}
-                        onChange={(key) => { setAvatarKey(key); setSaved(false); }}
-                        onError={setError} onUploading={setUploading} />
-        </div>
-
-        <div>
-          <label className="label" htmlFor="name">Your name</label>
-          <input suppressHydrationWarning id="name" className="field" value={name} maxLength={80}
-                 onChange={(e) => { setName(e.target.value); setSaved(false); }}
-                 placeholder="How other members will see you" />
-          <p className="mt-1.5 text-xs text-ink-faint">
-            Taken from Telegram when you first sign in. You can use a different one here.
-          </p>
-        </div>
-
-        <div>
-          <label className="label" htmlFor="bio">About you</label>
-          <textarea suppressHydrationWarning id="bio" className="field min-h-28" value={bio} maxLength={600}
-                    onChange={(e) => { setBio(e.target.value); setSaved(false); }}
-                    placeholder="What you do, where you're based, what you're like to live with…" />
-          <p className="mt-1.5 text-xs text-ink-faint text-right tabular-nums">{bio.length}/600</p>
-        </div>
-
-        <div>
-          <label className="label" htmlFor="social">Instagram or other social profile <span className="font-normal text-ink-faint">(optional)</span></label>
-          <input suppressHydrationWarning id="social" className="field" value={socialUrl} maxLength={200}
-                 inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                 onChange={(e) => { setSocialUrl(e.target.value); setSaved(false); }}
-                 placeholder="@yourname or a link to your profile" />
-          <p className="mt-1.5 text-xs text-ink-faint">
-            Helps members get a feel for who you are. Only approved members see it, on your profile.
-          </p>
-        </div>
-
-        <div>
-          <span className="label">Telegram</span>
-          <p className={`text-sm ${telegramHandle ? "" : "text-ink-faint"}`}>
-            {telegramHandle ?? "No username yet"}
-          </p>
-          <p className="mt-1.5 text-xs text-ink-faint">
-            This is how members reach you. It comes from Telegram: change it
-            there, then sign in again. It's only shown to signed-in members who
-            press "show contact".
-          </p>
-        </div>
-
-        <fieldset id="profile-questions" disabled={saving} className="space-y-5 border-t border-line pt-4">
-          <legend className="v6-h2 pr-3">Make your profile yours</legend>
-          <p className="text-sm text-ink-soft">
-            Answer any of these questions. Approved members can see your answers on your profile.
-          </p>
-          {profilePromptKeys.map((key) => {
-            const value = answerEdits[key] ?? savedAnswers[key] ?? "";
-            return (
-              <div key={key}>
-                <label className="label" htmlFor={key}>{profilePrompts[key]}</label>
-                <textarea id={key} className="field min-h-20" maxLength={PROFILE_ANSWER_MAX}
-                          value={value}
-                          onChange={(e) => editAnswer(key, e.target.value)} />
-              </div>
-            );
-          })}
-        </fieldset>
-
-        {error && <RetroError>{error}</RetroError>}
-
-        <div className="flex items-center justify-end gap-3">
-          {saved && <span className="text-xs text-ink-faint">Saved</span>}
-          <button type="submit" disabled={saving || uploading} className="btn btn-primary">
-            {saving ? "Saving…" : "Save"}
-          </button>
-        </div>
-      </form>
-
-      <div className="mt-6">
-        <AccountActions onSignOut={() => signOut().then(() => router.push("/"))} />
+  return <RetroDialog title="Edit your profile" lockScroll onClose={close} busy={busy}
+    subheader={<div role="tablist" aria-label="Profile sections" className="flex flex-wrap gap-2">
+      {tabs.map((label, index) => <button key={label} type="button" role="tab"
+        id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={tab === index}
+        tabIndex={tab === index ? 0 : -1} ref={element => { tabRefs.current[index] = element; }}
+        className={`btn ${tab === index ? "btn-primary" : "btn-secondary"}`}
+        onClick={() => setTab(index)} onKeyDown={navigateTabs}>{label}</button>)}
+    </div>}
+    footer={confirming ? <div role="group" aria-label="Discard unsaved changes">
+      <p className="mb-2 text-sm">Discard your unsaved changes?</p>
+      <div className="flex flex-wrap justify-between gap-2">
+        <button type="button" autoFocus className="btn btn-secondary" onClick={() => setConfirming(false)}>Keep editing</button>
+        <button type="button" className="btn btn-danger" onClick={onClose}>Discard changes</button>
       </div>
-    </>
-  );
-}
-
-/** Sign out and delete side by side; deleting asks once more in place. */
-function AccountActions({ onSignOut }: { onSignOut: () => void }) {
-  const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-
-  if (!confirming) {
-    return (
-      <div className="btn-row">
-        <button onClick={onSignOut} className="btn btn-secondary">Sign out</button>
-        <button onClick={() => setConfirming(true)} className="btn btn-danger">Delete account</button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="card p-4">
-      <p className="text-sm text-ink-soft text-center">Delete your account, permanently?</p>
-      <p className="mt-1 text-xs text-ink-muted text-center">
-        Your profile, homes, searches, photos and their posts in the Telegram group are removed.
-        Reports you sent about others are kept without your name.
-      </p>
-      <div className="btn-row mt-3">
-        <button onClick={() => setConfirming(false)} className="btn btn-secondary">
-          No
-        </button>
-        <button
-          onClick={async () => {
-            await fetch("/api/profile", { method: "DELETE" });
-            router.push("/");
-          }}
-          className="btn btn-danger"
-        >
-          Yes, delete
-        </button>
-      </div>
-    </div>
-  );
+    </div> : <div className="flex flex-wrap justify-between gap-2">
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>
+      <button type="submit" form={id} className="btn btn-primary" disabled={busy}>{saving ? "Saving…" : "Save changes"}</button>
+    </div>}
+  >
+    <form id={id} onSubmit={submit}>
+      {error && <div className="mb-3"><RetroError>{error}</RetroError></div>}
+      <fieldset disabled={saving || confirming}>
+        <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} hidden={tab !== 0}>
+          <div className="space-y-4">
+            <div><span className="label">Profile photograph</span>
+              <AvatarPicker name={name || profile.name} initialImage={profile.image} onChange={setAvatarKey} onError={setError} onUploading={setUploading} />
+            </div>
+            <label className="block"><span className="label">Display name</span>
+              <input className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+            </label>
+            <label className="block"><span className="label">Personal introduction</span>
+              <textarea className="field min-h-24" value={bio} maxLength={600} onChange={e => setBio(e.target.value)} />
+              <span className="block text-right text-xs text-ink-muted">{bio.length}/600</span>
+            </label>
+            <label className="block"><span className="label">Instagram or other social profile (optional)</span>
+              <input className="field" value={socialUrl} maxLength={200} inputMode="url" autoCapitalize="none" spellCheck={false}
+                onChange={e => setSocialUrl(e.target.value)} placeholder="@yourname or a link to your profile" />
+              <span className="mt-1 block text-xs text-ink-muted">Only approved members can see it on your profile.</span>
+            </label>
+          </div>
+        </div>
+        <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
+          <div className="space-y-3">
+            <p className="text-sm text-ink-muted">Answer whichever questions you like. It&apos;s a little way for others to get to know you.</p>
+            {profilePromptKeys.map(key => <label key={key} className="block">
+              <span className="label">{profilePrompts[key]}</span>
+              <textarea rows={2} className="field resize-y [field-sizing:content]" maxLength={PROFILE_ANSWER_MAX}
+                value={answers[key] ?? profile.profileAnswers[key] ?? ""} onChange={e => setAnswers(edits => ({ ...edits, [key]: e.target.value }))} />
+            </label>)}
+          </div>
+        </div>
+      </fieldset>
+    </form>
+  </RetroDialog>;
 }

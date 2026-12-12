@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RetroError } from "@/components/v6/retro-error";
-import { PRINCIPLES } from "@/lib/principles";
+import { HouseRulesContent } from "./house-rules";
+import { Clipboard } from "./v6/clipboard";
 
 type ActionProps =
   | { step: "rules"; code: string | null; resumeHref?: string }
@@ -49,14 +50,7 @@ export function OnboardingAction(props: ActionProps) {
     <form className="mt-6" onSubmit={submit}>
       {props.step === "rules" && (
         <>
-          <ol className="space-y-4 border-l border-line-strong pl-4">
-            {PRINCIPLES.map(([title, copy]) => (
-              <li key={title}>
-                <h2 className="display text-lg">{title}</h2>
-                <p className="mt-1 text-sm leading-relaxed text-ink-muted">{copy}</p>
-              </li>
-            ))}
-          </ol>
+          <Clipboard><HouseRulesContent keepPlace /></Clipboard>
           {props.resumeHref ? (
             <p className="mt-6 text-sm text-ink-muted">You’ve already accepted the House Rules.</p>
           ) : (

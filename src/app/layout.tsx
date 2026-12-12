@@ -4,6 +4,7 @@ import { AppScrollRestoration } from "@/components/v6/app-scroll-restoration";
 import { AppViewport } from "@/components/v6/app-viewport";
 import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
 import type { Metadata, Viewport } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Fraunces, Inter, VT323 } from "next/font/google";
@@ -80,10 +81,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 }
 
-/**
- * V6: a minimal off-white footer. The tagline, the links people need (legal
- * included), nothing decorative.
- */
 function SiteFooter() {
   const links: [string, string][] = [
     // Finding and sharing live in the header and the bottom
@@ -95,16 +92,18 @@ function SiteFooter() {
     links.push(["/membership/cancel", "Cancel your contract"], ["/membership/withdraw", "Withdraw from your contract"]);
   }
   return (
-    <footer className="mt-20 border-t border-[#E8E1D6]">
-      <div className="mx-auto max-w-6xl px-5 py-7 lg:max-w-[40rem] lg:px-6 lg:pb-10 lg:text-center">
-        <p className="display text-[1.0625rem] italic text-petrol">Feeling home, wherever you are.</p>
-        <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-muted lg:justify-center">
+    <footer className="mt-8 sm:mt-10">
+      <div className="mx-auto max-w-6xl px-5 py-6 text-center lg:px-6">
+        <Link href="/" aria-label="SimbaCasa home" className="inline-flex min-h-11 items-center">
+          <Image src="/brand/simbacasa-golden-wordmark.webp" alt="" width={720} height={240} className="h-auto w-32 sm:w-36" />
+        </Link>
+        <nav aria-label="Footer" className="mt-1 flex flex-wrap justify-center gap-x-4 font-retro text-lg text-petrol">
           {links.map(([href, label]) => (
             <Link key={href} href={href} className="inline-flex min-h-11 items-center hover:text-petrol hover:underline">{label}</Link>
           ))}
         </nav>
-        <p className="mt-1 text-[0.75rem] text-ink-muted">
-          A member-to-member community from Berlin.
+        <p className="mt-1 text-sm text-ink-muted">
+          Born in Berlin. At home in the world.
         </p>
       </div>
     </footer>

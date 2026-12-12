@@ -8,11 +8,12 @@ import { RetroError } from "./v6/retro-error";
 import { MEMBERSHIP_TERMS_VERSION, contribution, type MembershipLocale } from "@/lib/membership-contract";
 import { membershipCopy } from "@/lib/membership-copy";
 
-export function RecurringMembershipCheckout({ state, amount, locale, ownerId }: {
+export function RecurringMembershipCheckout({ state, amount, locale, ownerId, taxNote }: {
   state: "visitor" | "joining" | "ready";
   amount: number;
   locale: MembershipLocale;
   ownerId?: string;
+  taxNote?: string | null;
 }) {
   const copy = membershipCopy[locale];
   const [email, setEmail] = useState("");
@@ -51,7 +52,7 @@ export function RecurringMembershipCheckout({ state, amount, locale, ownerId }: 
 
   return (
     <div aria-busy={busy}>
-      <MembershipPicker locale={locale} initial={amount} onContinue={busy ? undefined : checkout}
+      <MembershipPicker locale={locale} initial={amount} taxNote={taxNote} onContinue={busy ? undefined : checkout}
         beforeAction={state === "ready" ? (value) => (
           <div className="mt-5 space-y-3">
             {publishAfterPayment && <p className="text-sm">{locale === "de"

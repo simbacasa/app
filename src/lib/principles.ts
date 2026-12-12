@@ -1,23 +1,23 @@
-/** What we believe. One list, shown on the homepage under the noticeboard (/#principles). */
+/** The shared House Rules for public reading and onboarding. */
 export const PRINCIPLES: [string, string][] = [
   [
-    "Someone’s home is your home, for a little while.",
-    "Every home here is part of someone’s life. Respect their space, their belongings and the little things that make it theirs.",
+    "Make yourself at home.",
+    "Respect the space, the belongings and the little things that make it someone’s home.",
   ],
   [
-    "Leave it as you found it. Or a little better.",
-    "Take care of the spaces you are welcomed into. Water the plants, respect the neighbours, and leave the kind of home you would love to return to yourself.",
+    "Leave it a little better.",
+    "Water the plants, respect the neighbours and leave a home you’d love to return to.",
   ],
   [
     "Be open. Be honest.",
-    "Whether you’re offering a home or looking for one, be transparent about your intentions, expectations and arrangements. Good connections begin with honesty.",
+    "Be transparent about your intentions, expectations and arrangements.",
   ],
   [
     "Keep it fair.",
-    "Sharing a home should benefit both sides. Ask for a fair rent rather than the highest possible price. If something feels overpriced, speak up.",
+    "Ask for a fair rent. Sharing a home should benefit both sides. If something feels overpriced, speak up.",
   ],
   [
-    "Trust is something we build together.",
+    "Build trust together.",
     "Keep your word, honour your agreements and take responsibility when things don’t go as planned.",
   ],
 ];

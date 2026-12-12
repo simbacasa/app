@@ -18,7 +18,7 @@ import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { listMemberSearches } from "@/lib/requests";
-import { PRINCIPLES } from "@/lib/principles";
+import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 
 export const dynamic = "force-dynamic";
 
@@ -53,8 +53,9 @@ export default async function HomePage({ searchParams }: {
     <div className="landing-page">
       <Front signedIn action={action} />
       <Noticeboard {...noticeboard} people={people} city={city} country={country} viewer={viewer} hosts={hosts} locale={locale} />
-      <Principles />
-      <Origin />
+      <div id="principles" className="mt-6 scroll-mt-6 text-center">
+        <HouseRulesTrigger label="Our House Rules" />
+      </div>
     </div>
   );
 }
@@ -80,11 +81,11 @@ function Front({ signedIn, action }: { signedIn: boolean; action?: string }) {
               <span>Feeling Home,</span>{" "}
               <span>Wherever You Are!</span>
             </h1>
-            <p className="landing-tagline">Home sharing within a trusted community.</p>
+            <p className="landing-tagline">Home sharing within a curated community.</p>
             <HomeDoors className="landing-actions" resume={action}
               auth={signedIn ? undefined : {
-                find: <TelegramEntry next="/join?next=%2F%3Faction%3Dfind" errorReturn="/sign-in?next=%2F%3Faction%3Dfind" failed={false} />,
-                share: <TelegramEntry next="/join?next=%2Fnew" errorReturn="/sign-in?next=%2Fnew" failed={false} />,
+                find: <TelegramEntry embedded next="/join?next=%2F%3Faction%3Dfind" errorReturn="/sign-in?next=%2F%3Faction%3Dfind" failed={false} />,
+                share: <TelegramEntry embedded next="/join?next=%2Fnew" errorReturn="/sign-in?next=%2Fnew" failed={false} />,
               }} />
           </div>
 
@@ -100,30 +101,59 @@ function Front({ signedIn, action }: { signedIn: boolean; action?: string }) {
 
 function Community() {
   return (
-    <section id="principles" aria-labelledby="community-title" className="mx-auto max-w-6xl scroll-mt-6 px-5 pt-4 sm:pt-5 lg:px-6 lg:pt-6">
-      <h2 id="community-title" className="font-retro text-[2rem] leading-none text-petrol lg:text-4xl">The community</h2>
-      <p className="v6-display mt-6 text-balance text-petrol lg:mt-9">Good homes. Good company.</p>
-      <div className="mt-4 max-w-xl space-y-3 text-pretty leading-relaxed text-ink-muted">
-        <p>A community of people sharing their homes, finding temporary places to stay and making connections along the way.</p>
-        <p>Join for free to discover available homes and meet the people behind them.</p>
+    <section id="principles" aria-labelledby="community-title" className="landing-community mx-auto max-w-6xl scroll-mt-6 px-5 pt-4 sm:pt-5 lg:px-6 lg:pt-6">
+      <div className="grid items-start gap-y-6 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:gap-x-10 md:gap-y-0 lg:gap-x-16">
+        <div>
+          <h2 id="community-title" className="v6-display text-balance text-petrol text-[clamp(1.875rem,1.4rem+2vw,2.25rem)] md:text-[clamp(2rem,4vw,2.875rem)]">More than a place to stay.</h2>
+          <p className="mt-4 max-w-xl text-pretty leading-relaxed text-ink-muted">
+            A different way to find and share homes. Discover new places, open your own door and feel a little more at home in the world.
+          </p>
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:flex md:flex-wrap md:items-start md:gap-x-5">
+            <div className="contents md:block">
+              <Link href="/join" className="btn btn-primary min-h-11 max-md:col-span-2">Join the community</Link>
+              <p className="text-sm text-ink-muted md:mt-2">Free to join and explore.</p>
+            </div>
+            <Link href="/sign-in" className="v6-link inline-flex min-h-11 items-center max-md:min-w-11"><span className="hidden md:inline">Already a member? Sign in.</span><span className="md:hidden">Sign in</span></Link>
+          </div>
+        </div>
+        <div className="md:col-span-2 md:mt-9 lg:mt-12">
+          <ul className="grid gap-3 md:grid-cols-3 md:gap-5">
+            {[
+              ["Home to Home", "Sharing more than just a space.", "/landing/welcome-house.png"],
+              ["People to People", "A community built on trust.", "/landing/community-together.png"],
+              ["Fair & Accessible", "Keeping homes within reach.", "/landing/community-key.png"],
+            ].map(([title, detail, icon]) => (
+              <li key={title} className="flex items-start gap-3 md:flex-col md:items-center md:gap-2 md:text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={icon} width={28} height={28} alt="" className="shrink-0 [image-rendering:pixelated]" />
+                <div><h3 className="v6-h2 text-petrol">{title}</h3><p className="mt-1 text-ink-muted">{detail}</p></div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 text-center">
+            <HouseRulesTrigger />
+          </div>
+        </div>
+        <div className="md:col-start-2 md:row-start-1">
+          <h2 className="v6-h2 text-petrol">How it works.</h2>
+          <ol role="list" className="mt-3 grid gap-2 md:mt-4 md:gap-3">
+            {[
+              ["01", "Join the community", "Create your free account and explore available homes.", "Create your free account."],
+              ["02", "Find or share a home", "Browse offers, publish a home search or share your own place.", "Explore homes or publish your own post."],
+              ["03", "Connect directly", "Get verified to contact other members and arrange your stay together.", "Get verified and arrange your stay together."],
+            ].map(([number, title, detail, mobileDetail]) => (
+              <li key={number} className="grid grid-cols-[auto_1fr] items-start gap-x-3">
+                <span aria-hidden="true" className="font-retro text-petrol">{number}</span>
+                <div>
+                  <h3 className="font-semibold text-petrol">{title}</h3>
+                  <p className="mt-0.5 text-pretty text-sm leading-relaxed text-ink-muted"><span className="hidden md:inline">{detail}</span><span className="md:hidden">{mobileDetail}</span></p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <Link href="/membership" className="v6-link mt-1 inline-flex min-h-11 items-center text-sm">How membership works</Link>
+        </div>
       </div>
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
-        <Link href="/join" className="btn btn-primary min-h-11">Join the community</Link>
-        <Link href="/sign-in" className="v6-link inline-flex min-h-11 items-center">Already a member? Sign in.</Link>
-      </div>
-      <ul className="mt-9 grid gap-5 sm:grid-cols-3 lg:mt-12">
-        {[
-          ["Real homes", "Shared by real people.", "/landing/welcome-house.png"],
-          ["Human connections", "A community built on trust.", "/icons/navigation/profile.png"],
-          ["Fair prices", "Sharing, not speculation.", "/icons/navigation/my-posts.png"],
-        ].map(([title, detail, icon]) => (
-          <li key={title} className="flex items-start gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={icon} width={28} height={28} alt="" className="shrink-0 [image-rendering:pixelated]" />
-            <div><h3 className="v6-h2 text-petrol">{title}</h3><p className="mt-1 text-ink-muted">{detail}</p></div>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
@@ -139,49 +169,50 @@ function Noticeboard({ homes, selected, people, city, country, viewer, hosts, lo
 }) {
   const locationLabel = city && country ? `${city}, ${countryName(country)}` : city ?? "";
   return (
-    <section aria-labelledby="noticeboard-title" className="mx-auto max-w-6xl px-5 pt-4 sm:pt-5 lg:px-6 lg:pt-6">
-      <h2 id="noticeboard-title" className="mb-6 text-left font-retro text-[2rem] leading-none text-petrol lg:mb-9 lg:text-4xl">
-        The Noticeboard
-      </h2>
-      <NoticeboardHeading id="board" title="Recent home offers." kind="search" locale={locale} city={city} country={country}>
-        <NoticeboardLocationForm section="board" selected={locationLabel} locale={locale}
-          label="Filter recent home offers by location" />
-      </NoticeboardHeading>
-
-      <NoticeboardPager key={`offers-${selected}-${country}`} label="Browse recent home offers"
-        browse={<NoticeboardBrowse kind="search" locale={locale} />}>
-        {homes.map(home => <HomeRow key={home.id} home={home} polaroid locale={locale} footer={<PreviewContactRow complete kind="offer" listingId={home.id} member={hosts.get(home.id)} viewer={viewer} locale={locale} />} />)}
-      </NoticeboardPager>
-      {homes.length === 0 && (
-        <div className="mt-5 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
-          <WindowTitleBar label="Noticeboard" />
-          <div className="px-5 py-4">
-          <p className="text-[1.0625rem] font-medium">{selected ? "No active home offers in this area yet." : "New board, same neighbours."}</p>
-          {!selected && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
-            We&apos;ve just moved over from the Telegram group, so the first homes
-            are still to be pinned up. Have a home or room coming free?
-          </p>}
-          <PublishingQuickStart kind="offer" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</PublishingQuickStart>
-          </div>
-        </div>
-      )}
-
-      <section aria-labelledby="board-people" className="mt-10 border-t border-[#E8E1D6] pt-8">
-        <NoticeboardHeading id="board-people" title="Recent home searches." kind="offer" locale={locale} city={city} country={country}>
-          <NoticeboardLocationForm section="board-people" selected={locationLabel} locale={locale}
-            label="Filter recent home searches by location" />
+    <section aria-labelledby="noticeboard-title" className="landing-noticeboard">
+      <div className="mx-auto max-w-6xl px-5 pt-4 pb-4 sm:pt-5 lg:px-6 lg:pt-6 lg:pb-6">
+        <h2 id="noticeboard-title" className="mb-6 text-left font-retro text-[2.125rem] leading-none text-petrol lg:mb-9 lg:text-[2.5rem]">
+          The Noticeboard
+        </h2>
+        <NoticeboardHeading id="board" title="Recent home offers." kind="search" locale={locale} city={city} country={country}>
+          <NoticeboardLocationForm section="board" selected={locationLabel} locale={locale}
+            label="Filter recent home offers by location" />
         </NoticeboardHeading>
-        <NoticeboardPager key={`searches-${selected}-${country}`} label="Browse recent home searches"
-          browse={<NoticeboardBrowse kind="offer" locale={locale} />}>
-          {people?.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} viewer={viewer} locale={locale} />)}
-        </NoticeboardPager>
-        {!people?.length && (
-          <p className="mt-2 text-sm text-ink-muted">
-            {people === null ? "Home searches couldn’t be loaded." : selected ? "No active home searches in this area yet." : "No active home searches yet."}
-          </p>
-        )}
-      </section>
 
+        <NoticeboardPager key={`offers-${selected}-${country}`} label="Browse recent home offers"
+          browse={<NoticeboardBrowse kind="search" locale={locale} />}>
+          {homes.map(home => <HomeRow key={home.id} home={home} polaroid locale={locale} footer={<PreviewContactRow complete kind="offer" listingId={home.id} member={hosts.get(home.id)} viewer={viewer} locale={locale} />} />)}
+        </NoticeboardPager>
+        {homes.length === 0 && (
+          <div className="mt-5 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
+            <WindowTitleBar label="Noticeboard" />
+            <div className="px-5 py-4">
+            <p className="text-[1.0625rem] font-medium">{selected ? "No active home offers in this area yet." : "New board, same neighbours."}</p>
+            {!selected && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-muted">
+              We&apos;ve just moved over from the Telegram group, so the first homes
+              are still to be pinned up. Have a home or room coming free?
+            </p>}
+            <PublishingQuickStart kind="offer" className="v6-link mt-2 inline-flex min-h-11 items-center">Share it here first</PublishingQuickStart>
+            </div>
+          </div>
+        )}
+
+        <section aria-labelledby="board-people" className="mt-14 lg:mt-16">
+          <NoticeboardHeading id="board-people" title="Recent home searches." kind="offer" locale={locale} city={city} country={country}>
+            <NoticeboardLocationForm section="board-people" selected={locationLabel} locale={locale}
+              label="Filter recent home searches by location" />
+          </NoticeboardHeading>
+          <NoticeboardPager key={`searches-${selected}-${country}`} label="Browse recent home searches"
+            browse={<NoticeboardBrowse kind="offer" locale={locale} />}>
+            {people?.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} viewer={viewer} locale={locale} />)}
+          </NoticeboardPager>
+          {!people?.length && (
+            <p className="mt-2 text-sm text-ink-muted">
+              {people === null ? "Home searches couldn’t be loaded." : selected ? "No active home searches in this area yet." : "No active home searches yet."}
+            </p>
+          )}
+        </section>
+      </div>
     </section>
   );
 }
@@ -221,50 +252,5 @@ function NoticeboardHeading({ id, title, kind, locale, city, country, children }
         </div>
       </div>
     </div>
-  );
-}
-
-/** The community’s beginnings and the link to Our Story. */
-function Origin() {
-  return (
-    <section aria-labelledby="origin" className="mx-auto max-w-6xl px-5 pt-14 lg:max-w-[40rem] lg:px-6 lg:pt-24 lg:text-center">
-      <h2 id="origin" className="v6-h2 text-petrol">A place of our own.</h2>
-      <div className="mt-4 max-w-md lg:mx-auto lg:max-w-none">
-        <p className="text-pretty text-[0.9375rem] leading-relaxed text-ink-muted">
-          What started as a Telegram group in Berlin has grown into a community of thousands of people finding and sharing homes.
-          Now, we’re creating a home for the community itself - making it easier to find each other, share our spaces and build connections based on trust.
-        </p>
-        <Link href="/about" className="v6-link mt-1 inline-flex min-h-11 items-center">Discover our story</Link>
-      </div>
-    </section>
-  );
-}
-
-/**
- * What we believe, as a printed house-rules sheet on the noticeboard
- * above it. The footer's "Principles" links here.
- */
-function Principles() {
-  return (
-    <section aria-labelledby="principles-title" id="principles" className="mx-auto max-w-6xl scroll-mt-6 px-5 pt-14 lg:px-6 lg:pt-24">
-      <h2 id="principles-title" className="sr-only">What we believe</h2>
-      <div className="mx-auto max-w-2xl border border-line bg-paper px-5 pt-8 pb-6 sm:px-9 sm:pt-10 sm:pb-8">
-        <p className="retro text-[1.25rem] leading-none text-petrol">HOUSE RULES · SIMBACASA</p>
-        <ol className="mt-5 space-y-4">
-          {PRINCIPLES.map(([t, d], i) => (
-            <li key={t} className="grid grid-cols-[1.75rem_1fr] gap-x-3 sm:grid-cols-[2.25rem_1fr]">
-              <span aria-hidden className="display text-[2rem] leading-[0.9] text-petrol sm:text-[2.5rem]">{i + 1}</span>
-              <div className="text-base leading-relaxed text-ink">
-                <h3 className="font-semibold">{t}</h3>
-                <p className="mt-1">{d}</p>
-                {i === 4 && (
-                  <Link href="/about#trust" className="v6-link mt-1 inline-flex min-h-11 items-center">How trust works here</Link>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
   );
 }

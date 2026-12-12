@@ -9,7 +9,8 @@
  *
  * Confirmed Telegram group members join through onboarding without an invitation.
  */
-import { and, count, eq, isNotNull, isNull } from "drizzle-orm";
+import { randomInt } from "node:crypto";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 
@@ -19,8 +20,7 @@ const CODE_LENGTH = 12;
 
 /** Random and long enough that links can't be guessed or forged. */
 export function newInviteCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+  return Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 }
 
 export function inviteUrl(code: string): string {
@@ -28,35 +28,46 @@ export function inviteUrl(code: string): string {
   return `${base}/join/${code}`;
 }
 
-/** This member's invite code, created the first time they ask for it. */
-export async function ensureInviteCode(user: User): Promise<string> {
-  if (user.inviteCode) return user.inviteCode;
-  if (user.memberStatus !== "member") throw new Error("Only members can invite people.");
+/** Read or atomically replace an approved member's personal link. */
+export async function personalInviteCode(userId: string, replace = false): Promise<string | null> {
   const db = getDb();
+  const eligible = and(eq(users.id, userId), eq(users.memberStatus, "member"),
+    eq(users.isBanned, false), eq(users.invitationsDisabled, false));
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (!replace) {
+      const [current] = await db.select({ code: users.inviteCode }).from(users).where(eligible);
+      if (!current || current.code) return current?.code ?? null;
+    }
     try {
-      // Only set it if still unset, so two tabs can't hand out different links.
-      const [row] = await db.update(users).set({ inviteCode: newInviteCode() })
-        .where(and(eq(users.id, user.id), isNull(users.inviteCode)))
-        .returning({ inviteCode: users.inviteCode });
-      if (row?.inviteCode) return row.inviteCode;
-      const [current] = await db.select({ inviteCode: users.inviteCode })
-        .from(users).where(eq(users.id, user.id)).limit(1);
-      if (current?.inviteCode) return current.inviteCode;
+      const [saved] = await db.update(users).set({ inviteCode: newInviteCode() })
+        .where(replace ? eligible : and(eligible, isNull(users.inviteCode)))
+        .returning({ code: users.inviteCode });
+      if (saved || replace) return saved?.code ?? null;
     } catch (error) {
-      // A clash with someone else's code: astronomically rare, just retry.
-      if (!String(error).includes("unique")) throw error;
+      if ((error as { cause?: { code?: string } }).cause?.code !== "23505") throw error;
     }
   }
-  throw new Error("Couldn't create an invite link.");
+  throw new Error("Couldn’t create an invitation link.");
+}
+
+export async function setPersonalInvitationsDisabled(userId: string, disabled: boolean) {
+  await getDb().update(users)
+    .set(disabled ? { invitationsDisabled: true, inviteCode: null } : { invitationsDisabled: false })
+    .where(eq(users.id, userId));
+}
+
+export async function invitationHistory(userId: string) {
+  return getDb().select({ date: users.createdAt, status: users.memberStatus, completed: users.onboardingCompletedAt })
+    .from(users).where(eq(users.invitedById, userId)).orderBy(desc(users.createdAt));
 }
 
 /** Who a code belongs to, if they can still invite people. */
 export async function findInviter(code: string) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(code)) return null;
   const [row] = await getDb()
     .select({ id: users.id, name: users.name, image: users.image, isBanned: users.isBanned,
       memberStatus: users.memberStatus })
-    .from(users).where(eq(users.inviteCode, code)).limit(1);
+    .from(users).where(and(eq(users.inviteCode, code), eq(users.invitationsDisabled, false))).limit(1);
   // A banned or removed member's link stops working.
   if (!row || row.isBanned || row.memberStatus !== "member") return null;
   return row;

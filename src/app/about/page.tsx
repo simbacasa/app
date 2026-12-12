@@ -8,95 +8,92 @@ export const metadata = {
   description: "A shared idea of home. What began as a small community in Berlin has grown into a network of thousands of people finding and sharing homes.",
 };
 
-const TRUST: [string, string][] = [
+const TRUST = [
   [
-    "Knowing who you’re sharing with.",
-    "Behind every profile is a real person. Members verify their identity before they can contact one another, creating a safer environment for sharing homes.",
+    "Knowing who you're sharing with.",
+    "Members verify their identity before they can contact one another, helping create a safer environment for sharing homes.",
+    "/landing/community-shield.png",
   ],
   [
     "Getting to know each other.",
-    "Personal profiles give you a glimpse of the people behind the listings. You decide who you feel comfortable sharing your home with.",
+    "Personal profiles and direct conversations give you a glimpse of the people behind the posts. You decide who you feel comfortable sharing with.",
+    "/landing/community-together.png",
   ],
   [
     "Keeping rent fair.",
-    "We encourage fair prices and give members the possibility to flag overpriced listings for our team to review.",
+    "We encourage fair rents and transparent conditions. Members can flag overpriced offers for our team to review.",
+    "/landing/community-key.png",
   ],
   [
     "Looking out for each other.",
-    "If something doesn’t feel right, you can reach out to our team. Everyone has a part to play in keeping SimbaCasa a trustworthy community.",
+    "If something doesn't feel right, you can reach out to our team. Everyone has a part to play in looking after the community.",
+    "/landing/community-helping-hands.png",
   ],
-];
+] as const;
 
-/** V6 About: the origin, the lion, trust and membership. */
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-6">
-      <div className="mb-2"><HistoryBack fallback="/" /></div>
-      <section className="pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-16 lg:pt-14">
-        <div>
-          <p className="v6-edition">Our Story · Born in Berlin</p>
-          <h1 className="v6-display mt-4 max-w-[18ch] text-balance text-petrol">A shared idea of home.</h1>
-          <p className="mt-5 max-w-[48ch] text-pretty text-[1.0625rem] leading-relaxed">
-            What began as a small community in Berlin has grown into a network of thousands of people finding and sharing homes.
-            We are now building a platform around what brought us together in the first place: trust, fairness and the simple idea of sharing what we have.
-          </p>
-        </div>
-        <figure className="mt-8 lg:mt-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} className="aspect-[4/3] w-full object-cover" />
-          <figcaption className="mt-2 text-[0.6875rem] text-ink-muted">Sample photograph, not members.</figcaption>
-        </figure>
-      </section>
+      <HistoryBack fallback="/" />
+      <div className="mt-5 space-y-11 lg:mt-8 lg:space-y-16">
+        <section aria-labelledby="about-story" className="grid items-center gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16">
+          <div>
+            <p className="font-retro text-xl text-petrol">Born in Berlin.</p>
+            <h1 id="about-story" className="v6-display mt-2 text-balance text-petrol">A shared idea of home.</h1>
+            <div className="mt-4 max-w-[55ch] space-y-3 text-pretty leading-relaxed text-ink-soft">
+              <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
+              <p>What started as a small group in Berlin grew organically into a community of thousands, opening their doors and helping each other find a place to stay.</p>
+              <p>With SimbaCasa, we want to make finding and sharing homes easier, create a stronger foundation for trust and give the community room to grow — without losing the spirit that brought us together.</p>
+            </div>
+          </div>
+          <figure className="min-w-0 px-1">
+            <div className="landing-polaroid">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} />
+            </div>
+            <figcaption className="mt-3 text-center text-xs text-ink-muted">Sample photograph for illustration.</figcaption>
+          </figure>
+        </section>
 
-      <section className="max-w-prose pt-14 lg:pt-24">
-        <h2 className="v6-h1 text-balance">From a group chat to a shared home.</h2>
-        <div className="mt-4 space-y-3 text-pretty text-[0.9375rem] leading-relaxed text-ink-soft">
-          <p>Over the years, SimbaCasa has grown organically through people opening their homes, sharing opportunities and helping each other find a place to live.</p>
-          <p>As the community grew, so did the possibilities - and the limitations of a group chat became increasingly apparent.</p>
-          <p>With our own platform, we want to make finding and sharing homes easier, create a stronger foundation for trust and give the community room to grow, without losing the spirit that brought us together.</p>
-        </div>
-      </section>
-
-      <section className="pt-14 lg:pt-24">
-        <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-6 lg:gap-10">
-          <LionSeal size={96} label="The SimbaCasa lion" className="shrink-0 lg:!size-36" />
-          <div className="min-w-0">
-            <h2 className="v6-h2 text-balance">The spirit of SimbaCasa.</h2>
-            <div className="mt-2 max-w-md space-y-3 text-pretty text-[0.9375rem] leading-relaxed text-ink-muted">
-              <p>Lions live in prides, looking out for one another and sharing a sense of belonging.</p>
-              <p>Our lion, with its mane of sun rays, symbolises the warmth of a home and the strength of a community.</p>
+        <section aria-labelledby="about-spirit" className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8 lg:gap-12">
+          <LionSeal size={152} label="The SimbaCasa lion" className="!size-24 sm:!size-32 lg:!size-40" />
+          <div>
+            <h2 id="about-spirit" className="v6-h1 text-balance text-petrol">The spirit of SimbaCasa.</h2>
+            <div className="mt-3 max-w-prose space-y-2 text-pretty leading-relaxed text-ink-muted">
+              <p>Lions live in prides. They look out for one another and find strength in being together.</p>
+              <p>Our lion, with its mane of sun rays, brings together two things we believe in: the warmth of a home and the strength of a community.</p>
               <p>Both are at the heart of SimbaCasa.</p>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section id="trust" className="max-w-prose scroll-mt-6 pt-14 lg:pt-24">
-        <h2 className="v6-h1">How trust works here.</h2>
-        <div className="mt-5 space-y-5 border-l border-line-strong pl-4 sm:pl-6">
-          {TRUST.map(([heading, copy]) => (
-            <div key={heading}>
-              <h3 className="display text-xl leading-snug">{heading}</h3>
-              <p className="mt-1 text-[0.9375rem] leading-relaxed text-ink-soft">{copy}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-5 text-[0.9375rem] leading-relaxed text-ink-soft">
-          Our team checks identity. When arranging a stay, ask questions and take the same care you would anywhere else.
-        </p>
-      </section>
-
-      <section className="pt-14 lg:pt-24">
-        <div className="bg-gold-tint px-5 py-7 lg:px-10 lg:py-10">
-          <p className="v6-edition">Membership</p>
-          <h2 className="v6-h2 mt-2 max-w-[22ch]">A little from everyone, a better place for all.</h2>
-          <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-ink-muted">
-            We want SimbaCasa to remain accessible, independent and shaped by its community.
-            Your contribution helps us look after the community, maintain the platform and keep SimbaCasa a fair and trustworthy place to find and share homes.
+        <section id="trust" aria-labelledby="about-trust" className="scroll-mt-6">
+          <h2 id="about-trust" className="v6-h1 text-petrol">How trust works here.</h2>
+          <ul className="mt-5 grid gap-5 md:grid-cols-2 lg:gap-x-16 lg:gap-y-6">
+            {TRUST.map(([heading, copy, icon]) => (
+              <li key={heading} className="flex items-start gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={icon} width={28} height={28} alt="" className="shrink-0 [image-rendering:pixelated]" />
+                <div>
+                  <h3 className="display text-xl leading-snug text-petrol">{heading}</h3>
+                  <p className="mt-1 max-w-[52ch] text-pretty text-[0.9375rem] leading-relaxed text-ink-soft">{copy}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 max-w-prose text-pretty text-sm leading-relaxed text-ink-muted">
+            Identity verification helps establish trust, but doesn&apos;t replace getting to know someone and taking care when arranging a stay.
           </p>
-          <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">More about membership</Link>
-        </div>
-      </section>
+        </section>
+
+        <section aria-labelledby="about-membership">
+          <h2 id="about-membership" className="v6-h1 text-pretty text-petrol">A little from everyone, a better place for all.</h2>
+          <p className="mt-3 max-w-prose text-pretty leading-relaxed text-ink-muted">
+            We want SimbaCasa to remain independent, accessible and shaped by its community. Membership contributions help us maintain the platform and look after the community as it grows.
+          </p>
+          <Link href="/membership" className="btn btn-primary mt-4 min-h-11">Membership and Posting</Link>
+        </section>
+      </div>
     </div>
   );
 }

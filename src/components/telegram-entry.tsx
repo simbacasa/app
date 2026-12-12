@@ -2,43 +2,67 @@ import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { LionSeal } from "./v6/lion-seal";
+import { Suspense, type ReactNode } from "react";
+import { WindowTitleBar } from "./v6/window-title-bar";
 import { SignInForm } from "./sign-in-form";
 import { isTelegramConfigured } from "@/lib/env";
 import { getDevTestMembers, isLocalDemoSignInEnabled } from "@/lib/dev-sign-in";
 
-export async function TelegramEntry({ next, errorReturn, failed, children }: {
+type EntryProps = {
   next: string;
   errorReturn: string;
   failed: boolean;
   children?: ReactNode;
-}) {
-  const choices = getDevTestMembers();
-  const accounts = choices.length
-    ? await getDb().select({ id: users.id }).from(users)
-        .where(inArray(users.id, choices.map(choice => choice.id))).catch(() => [])
-    : [];
-  const availableIds = new Set(accounts.map(account => account.id));
-  const testMembers = choices.filter(choice => availableIds.has(choice.id));
-  return (
-    <section className="mx-auto max-w-lg px-5 pt-9 pb-14 text-center sm:pt-14 sm:pb-20">
-      <LionSeal size={56} />
-      <h1 className="v6-display mt-5 text-balance text-petrol">Make yourself at home.</h1>
-      <p className="mx-auto mt-3 max-w-xs text-pretty leading-relaxed text-ink-muted">
+};
+
+export function TelegramEntry({ next, errorReturn, failed, children, embedded = false }: EntryProps & { embedded?: boolean }) {
+  const Heading = embedded ? "h3" : "h1";
+  const content = (
+    <>
+      <Heading className="v6-h1 text-balance text-petrol">Make yourself at home.</Heading>
+      <p className="mt-2 text-pretty leading-relaxed text-ink-muted">
         Already part of SimbaCasa or joining us for the first time? Come on in.
       </p>
       {children}
-      <div className="mx-auto mt-6 max-w-xs">
-        <SignInForm telegram={isTelegramConfigured()} next={next} errorReturn={errorReturn} failed={failed}
-                    testMembers={testMembers}
-                    testCodeRequired={!isLocalDemoSignInEnabled()}>
-          <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
-            New here? We&apos;ll guide you through a few simple steps to join the community.
-          </p>
-          <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">Get to know SimbaCasa</Link>
-        </SignInForm>
+      <div className="mt-5">
+        <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading sign-in options…</p>}>
+          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} />
+        </Suspense>
+      </div>
+    </>
+  );
+  if (embedded) return content;
+
+  return (
+    <section className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] sm:my-10">
+      <div className="border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong">
+        <WindowTitleBar label={<span className="py-1">Welcome to SimbaCasa</span>} />
+        <div className="px-4 py-4 sm:px-5">{content}</div>
       </div>
     </section>
+  );
+}
+
+async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
+  const choices = getDevTestMembers();
+  let testMembers: typeof choices = [];
+  if (choices.length) {
+    try {
+      const accounts = await getDb().select({ id: users.id }).from(users)
+        .where(inArray(users.id, choices.map(choice => choice.id)));
+      const availableIds = new Set(accounts.map(account => account.id));
+      testMembers = choices.filter(choice => availableIds.has(choice.id));
+    } catch {
+      // The Telegram flow can still render when the local test database is unavailable.
+    }
+  }
+  return (
+    <SignInForm {...props} telegram={isTelegramConfigured()} testMembers={testMembers}
+                testCodeRequired={!isLocalDemoSignInEnabled()}>
+      <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
+        New here? We&apos;ll guide you through a few simple steps to join the community.
+      </p>
+      <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">Get to know SimbaCasa</Link>
+    </SignInForm>
   );
 }

@@ -28,7 +28,7 @@ export function HomeDoors({ choices = false, className = "", auth, resume }: {
     <div className={className}>
       <button type="button" className={primaryClass} aria-haspopup="dialog" onClick={() => setIntent("find")}>Find a home</button>
       <button type="button" className={primaryClass} aria-haspopup="dialog" onClick={() => setIntent("share")}>Share a home</button>
-      {intent && <RetroDialog title={intent === "find" ? "Find a home" : "Share a home"} framed lockScroll onClose={() => setIntent(null)}>
+      {intent && <RetroDialog title="Welcome to SimbaCasa" lockScroll onClose={() => setIntent(null)}>
         {auth[intent]}
       </RetroDialog>}
     </div>

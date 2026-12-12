@@ -988,13 +988,47 @@
 }
 
 .landing-nav-row {
-  inline-size: min(var(--landing-window-width, 62rem), calc(100% - 2 * var(--landing-gutter, 0.75rem)));
+  --landing-nav-gutter: clamp(1rem, 3vw, 2rem);
+  inline-size: 100%;
   block-size: var(--landing-masthead, 3.5rem);
+  padding-inline: var(--landing-nav-gutter);
 }
 
 .landing-page {
-  padding-bottom: 1.5rem;
+  padding-bottom: 0.75rem;
   background: var(--color-page);
+}
+
+.landing-page:has(> .landing-noticeboard) {
+  --noticeboard-paper: #eadcc4;
+}
+
+.landing-noticeboard {
+  background-color: var(--noticeboard-paper);
+  background-image: var(--v3-grain);
+}
+
+/* Keep the pushpin clear of the controls without changing the card box. */
+.landing-noticeboard .noticeboard-grid {
+  padding-block-start: 0.75rem;
+}
+
+.landing-noticeboard .noticeboard-grid > .listing-preview {
+  position: relative;
+  box-shadow: 3px 3px 0 rgb(67 47 28 / 19%);
+}
+
+.landing-noticeboard .noticeboard-grid > .listing-preview::before {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-start: 50%;
+  inline-size: clamp(16px, 2vw, 20px);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  background: url("/icons/noticeboard-pushpin.png") center / contain no-repeat;
+  image-rendering: pixelated;
+  content: "";
+  pointer-events: none;
 }
 
 .landing-hero {
@@ -1023,7 +1057,7 @@
   position: absolute;
   inset: auto 0 -1px;
   height: clamp(0.75rem, 1.5vw, 1.3rem);
-  background: var(--color-page);
+  background: var(--noticeboard-paper, var(--color-page));
   clip-path: polygon(0 26%, 4% 48%, 8% 38%, 12% 58%, 16% 27%, 21% 40%, 26% 20%, 31% 36%, 35% 20%, 39% 45%, 43% 35%, 47% 52%, 51% 33%, 55% 56%, 60% 29%, 64% 38%, 70% 17%, 74% 34%, 78% 27%, 82% 50%, 86% 30%, 90% 44%, 95% 22%, 100% 38%, 100% 100%, 0 100%);
   content: "";
   pointer-events: none;
@@ -1232,4 +1266,79 @@
   inset-block: var(--dialog-top, 0px) var(--dialog-bottom, 0px);
   block-size: min(85dvh, calc(var(--dialog-viewport-height, 100dvh) - 1.5rem));
   max-block-size: none;
+}
+
+.rules-clipboard-dialog {
+  inset-block: var(--dialog-top, 0px) var(--dialog-bottom, 0px);
+}
+
+.rules-clipboard {
+  --board-edge: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 0.5rem 0.5625rem;
+  filter: drop-shadow(4px 4px 0 rgb(16 38 36 / 40%));
+}
+
+.rules-clipboard::before,
+.rules-clipboard::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--board-edge);
+  pointer-events: none;
+}
+
+.rules-clipboard::before {
+  inset: 0;
+  background: var(--color-petrol-deep);
+}
+
+.rules-clipboard::after {
+  inset: 2px;
+  background: #ad8959;
+  box-shadow: inset 2px 2px #c5a16e, inset -2px -2px #8c6a43;
+}
+
+.rules-clipboard-dialog .rules-clipboard {
+  max-block-size: calc(var(--dialog-viewport-height, 100dvh) - 1.5rem);
+}
+
+.rules-clipboard-clip {
+  --clip-edge: polygon(0 36%, 8% 36%, 8% 18%, 25% 18%, 25% 0, 75% 0, 75% 18%, 92% 18%, 92% 36%, 100% 36%, 100% 82%, 94% 82%, 94% 100%, 6% 100%, 6% 82%, 0 82%);
+  position: absolute;
+  z-index: 20;
+  inset-block-start: 0.1875rem;
+  inset-inline-start: 50%;
+  inline-size: clamp(4.5rem, 19vw, 5.5rem);
+  block-size: clamp(1.375rem, 6vw, 1.6875rem);
+  translate: -50% 0;
+  clip-path: var(--clip-edge);
+  background: var(--color-petrol-deep);
+  pointer-events: none;
+}
+
+.rules-clipboard-clip::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  clip-path: var(--clip-edge);
+  background: var(--color-gold);
+  box-shadow: inset 0 -4px #d28a2b;
+}
+
+.rules-clipboard-clip::after {
+  content: "";
+  position: absolute;
+  inset: 4px 28% auto;
+  block-size: 2px;
+  background: #ffe7ad;
+}
+
+.rules-clipboard-paper {
+  background-image: var(--v3-grain), var(--v3-fibre);
+}
+
+.rules-clipboard-dialog .rules-clipboard-paper > h2 {
+  padding-inline-end: 2rem;
 }

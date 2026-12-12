@@ -41,7 +41,7 @@ export async function pendingJoinRequests() {
 /** Everyone, newest first, with who invited them. */
 export async function allMembers() {
   const rows = await getDb()
-    .select({ person: personFields, inviter: inviterFields })
+    .select({ person: { ...personFields, invitationsDisabled: users.invitationsDisabled }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
     .orderBy(desc(users.createdAt))
