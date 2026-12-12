@@ -95,6 +95,9 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             </p>}
           </section>
         )}
+        <Link className="v6-link mt-2 inline-block text-sm" href={de ? "/terms#mitgliedschaft" : "/terms#membership"}>
+          {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
+        </Link>
         {until && (
           <p role="status" className="mt-5 border-l-4 border-gold bg-gold-tint px-4 py-3 text-pretty text-ink">
             {justPaid && (de ? "Danke! " : "Thank you! ")}

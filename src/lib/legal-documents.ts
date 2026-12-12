@@ -1,0 +1,191 @@
+/**
+ * The Terms and Conditions and the Privacy Notice, as drafted for legal review
+ * on 12 Dec 2026 (SimbaCasa – AGB / Datenschutzerklärung, Entwurf).
+ *
+ * Each page shows the English text first, then the German. Bracketed fields
+ * such as [SERVICE EMAIL] are still open in the draft and must be filled in
+ * before publication. Text of the form simbacasa.com/… is shown as a link.
+ */
+
+export type LegalBlock = string | { list: string[] };
+export type LegalSection = { id: string; title: string; body: LegalBlock[] };
+export type LegalDocument = { title: string; draftNote: string; sections: LegalSection[] };
+
+export const LEGAL_DRAFT_DATE = "12 Dec 2026";
+
+const operatorEn = "Space Time Studios UG (haftungsbeschränkt), c/o Boris Tankilewitsch, Mariannenplatz 21c, 10997 Berlin, Germany";
+const operatorDe = "Space Time Studios UG (haftungsbeschränkt), c/o Boris Tankilewitsch, Mariannenplatz 21c, 10997 Berlin, Deutschland";
+const cancelUrl = "simbacasa.com/membership/cancel";
+const withdrawUrl = "simbacasa.com/membership/withdraw";
+
+export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
+  en: {
+    title: "Terms and Conditions",
+    draftNote: "Draft pending legal review",
+    sections: [
+      { id: "operator", title: "1. Operator and service", body: [
+        `SimbaCasa is operated by ${operatorEn}. Managing director Boris Tankilewitsch. Registered with Amtsgericht Charlottenburg, HRB 293058 B. Email [SERVICE EMAIL].`,
+        "SimbaCasa operates an online noticeboard for home offers and searches, including home swaps. Members make their own arrangements directly. Rental and swap agreements are between the people involved. SimbaCasa does not collect rent or deposits or guarantee a home's availability, a match or performance of a member agreement.",
+      ] },
+      { id: "account", title: "2. Account and contact", body: [
+        "SimbaCasa is for people aged 18 or over. Registration, browsing, identity verification and contacting members once verified are free. Sign-in uses Telegram. Verification covers the identity check. Members are responsible for checking the home, listing details and permission to rent it out. See our Privacy Notice for who can see your information.",
+      ] },
+      { id: "posting", title: "3. Posting and launch", body: [
+        "Eligible members can post for free in the first six weeks from [LAUNCH DATE]. After that, you need valid publishing access to publish, relist or make substantial changes, including changes to photos or availability dates.",
+        "Eligible live posts can remain visible and be included in matches after membership ends, until they are completed, removed, deactivated or expired. Normal listing rules still apply. Confirm that your post is current when we ask. We may pause it after a reminder if you do not confirm. Confirming, making limited factual corrections, reducing a price or budget, completing, deactivating and deleting posts remain free. Any contribution after a successful home connection is voluntary.",
+      ] },
+      { id: "membership", title: "4. Monthly membership and payment", body: [
+        "Happy Roar costs €5 a month, Mighty Roar costs €10 a month, and Roar Your Way lets you choose a whole-euro amount from €5 a month. Every amount provides the same publishing access and includes applicable VAT. We show your total price, billing terms and cancellation conditions before you place a binding order. You receive confirmation on a durable medium.",
+        "Monthly membership runs until cancelled. Stripe charges monthly in advance. If you choose a different contribution, it applies on your next billing date. Your billing date stays the same. Existing annual memberships remain governed by their original terms. Statutory rights remain in force.",
+      ] },
+      { id: "cancellation", title: "5. Failed payments and cancellation", body: [
+        "If a renewal payment fails, we notify you and remind you after seven days. Publishing access continues for 14 days from the due date. If payment is still outstanding after 30 days, paid membership ends and the outstanding contribution is waived. No late fees apply. Your community account and eligible live posts remain active.",
+        `You can cancel at any time with effect from the end of the current paid billing period in membership settings or through “Cancel your contract” at ${cancelUrl}. The statutory right to terminate for cause remains in force. Ordinary cancellation leaves verification and eligible live posts active.`,
+      ] },
+      { id: "withdrawal-information", title: "6. Consumer right of withdrawal", body: [
+        `You have 14 days from the day the contract is concluded to withdraw without giving a reason. Tell ${operatorEn}, [PHONE], [WITHDRAWAL EMAIL] by a clear statement, such as a letter or email. You can also use “Withdraw from your contract” at ${withdrawUrl} or the model form below. Send the statement before the deadline to exercise your right in time.`,
+        "For a valid withdrawal we refund all payments under the withdrawn contract without undue delay and within 14 days of receiving your statement. We use the same means of payment unless expressly agreed otherwise. We charge no refund fees or amount for use before withdrawal. Future charges under that contract stop. Posts published solely through the withdrawn membership are deactivated. They remain saved and can be republished with valid publishing access.",
+        "Model withdrawal form",
+        { list: [
+          `To ${operatorEn}, [WITHDRAWAL EMAIL]`,
+          "I/We (*) give notice that I/we (*) withdraw from my/our (*) contract for the following service: [membership/contract reference].",
+          "Ordered on (*): [date].",
+          "Name and address of consumer(s): [details].",
+          "Date and signature (signature only for paper notices).",
+          "(*) Delete as appropriate.",
+        ] },
+      ] },
+      { id: "conduct", title: "7. Posts and conduct", body: [
+        "Post genuine offers and searches with accurate prices, costs and dates. You must have the right to offer the home. Check required permissions and local rules, including subletting and short-term letting rules, before publishing. Only upload text and images you have permission to use. You allow us to store and display your post and images to run the service and share selected details through our Telegram channels where applicable to your post.",
+        "Use contact information only for the relevant post. Fraud, harassment, unlawful discrimination, misleading or duplicate posts and automated collection of member data are prohibited.",
+      ] },
+      { id: "moderation", title: "8. Reporting and moderation", body: [
+        "Use [REPORTING URL] to report illegal content or breaches of these terms. Explain the issue and provide the link or another precise location if possible. We review reports and may hide or remove posts, restrict features or suspend accounts based on severity, repetition and urgency. Where practical we give members the opportunity to respond. We give affected members reasons and information about available remedies as required by law. For questions or challenges use [MODERATION CONTACT].",
+      ] },
+      { id: "statutory-rights", title: "9. Statutory rights", body: [
+        "Statutory rules on service defects and liability apply. [INSERT CONSUMER DISPUTE RESOLUTION STATEMENT AFTER REVIEW.]",
+      ] },
+    ],
+  },
+  de: {
+    title: "Allgemeine Geschäftsbedingungen",
+    draftNote: "Entwurf zur rechtlichen Prüfung",
+    sections: [
+      { id: "de-anbieterin", title: "1. Anbieterin und Leistung", body: [
+        `SimbaCasa wird von ${operatorDe}, betrieben. Geschäftsführer ist Boris Tankilewitsch. Handelsregister Amtsgericht Charlottenburg, HRB 293058 B. E-Mail [SERVICE-E-MAIL].`,
+        "SimbaCasa betreibt ein digitales Schwarzes Brett für Wohnungsangebote und Wohnungsgesuche, einschließlich Wohnungstausch. Die Beteiligten treffen ihre Vereinbarungen direkt miteinander. Ein Miet- oder Tauschvertrag kommt zwischen den Beteiligten zustande. SimbaCasa nimmt keine Miete oder Kaution entgegen und garantiert weder die Verfügbarkeit einer Unterkunft noch das Zustandekommen oder die Erfüllung einer Vereinbarung.",
+      ] },
+      { id: "de-konto", title: "2. Konto und Kontakt", body: [
+        "SimbaCasa richtet sich an Personen ab 18 Jahren. Registrierung, Suche, Identitätsprüfung und Kontaktaufnahme nach erfolgreicher Verifizierung sind kostenlos. Die Anmeldung erfolgt über Telegram. Eine Prüfung der Identität bestätigt den durchgeführten Identitätscheck. Die Berechtigung zur Vermietung, die Unterkunft und die Angaben zum Beitrag prüfen die Beteiligten selbst. Angaben zur Sichtbarkeit findest du in der Datenschutzerklärung.",
+      ] },
+      { id: "de-veroeffentlichungen", title: "3. Veröffentlichungen und Startphase", body: [
+        "In den ersten sechs Wochen ab [STARTDATUM] können berechtigte Mitglieder kostenlos veröffentlichen. Danach ist für neue Angebote und Gesuche, erneute Veröffentlichungen und wesentliche Änderungen, etwa an Fotos oder Verfügbarkeitszeiträumen, eine gültige Veröffentlichungsberechtigung erforderlich.",
+        "Berechtigte laufende Beiträge können auch nach Ende der Mitgliedschaft sichtbar bleiben und beim Abgleich berücksichtigt werden, bis sie abgeschlossen, entfernt, deaktiviert oder abgelaufen sind. Die allgemeinen Beitragsregeln gelten weiter. Bestätige die Aktualität, wenn wir dich darum bitten. Bei ausbleibender Bestätigung können wir den Beitrag nach einer Erinnerung pausieren. Bestätigungen, begrenzte sachliche Korrekturen, Preis- und Budgetsenkungen sowie das Abschließen, Deaktivieren oder Löschen eines Beitrags bleiben kostenlos. Ein Beitrag nach erfolgreicher Wohnungsvermittlung ist freiwillig.",
+      ] },
+      { id: "mitgliedschaft", title: "4. Monatsmitgliedschaft und Zahlung", body: [
+        "Happy Roar kostet 5 € im Monat, Mighty Roar 10 € im Monat. Bei Roar Your Way wählst du einen vollen Eurobetrag ab 5 € pro Monat. Alle Beträge bieten dieselbe Veröffentlichungsberechtigung und enthalten die gegebenenfalls anfallende Umsatzsteuer. Den gewählten Gesamtpreis, die Abrechnung und die Kündigungsbedingungen zeigen wir vor der verbindlichen Bestellung an. Du erhältst eine Vertragsbestätigung auf einem dauerhaften Datenträger.",
+        "Die Monatsmitgliedschaft läuft auf unbestimmte Zeit. Stripe zieht den Beitrag monatlich im Voraus ein. Eine von dir veranlasste Beitragsänderung gilt ab dem nächsten Abrechnungstermin. Der Abrechnungstermin bleibt gleich. Bestehende Jahresmitgliedschaften richten sich nach den Bedingungen, die für ihren jeweiligen Abschluss galten. Gesetzliche Rechte bleiben erhalten.",
+      ] },
+      { id: "de-kuendigung", title: "5. Fehlgeschlagene Zahlung und Kündigung", body: [
+        "Wenn eine Verlängerungszahlung fehlschlägt, informieren wir dich und erinnern dich nach sieben Tagen. Die Veröffentlichungsberechtigung bleibt 14 Tage ab Fälligkeit aktiv. Steht der Beitrag nach 30 Tagen noch aus, endet die bezahlte Mitgliedschaft und wir erlassen den offenen Beitrag. Mahngebühren fallen nicht an. Dein Community-Konto und berechtigte laufende Beiträge bleiben bestehen.",
+        `Du kannst jederzeit zum Ende des laufenden bezahlten Abrechnungszeitraums kündigen. Nutze dafür die Mitgliedschaftseinstellungen oder die Schaltfläche „Verträge hier kündigen“ unter ${cancelUrl}. Das gesetzliche Recht zur außerordentlichen Kündigung bleibt bestehen. Deine Verifizierung und berechtigte laufende Beiträge bleiben bei einer gewöhnlichen Kündigung bestehen.`,
+      ] },
+      { id: "widerrufsbelehrung", title: "6. Widerrufsbelehrung für Verbraucherinnen und Verbraucher", body: [
+        `Du hast das Recht, diesen Vertrag binnen 14 Tagen ohne Angabe von Gründen zu widerrufen. Die Frist beginnt mit dem Tag des Vertragsschlusses. Um dein Widerrufsrecht auszuüben, informiere ${operatorDe}, [TELEFON], [WIDERRUFS-E-MAIL], durch eine eindeutige Erklärung, etwa per Brief oder E-Mail. Du kannst auch „Vertrag widerrufen“ unter ${withdrawUrl} oder das folgende Musterformular verwenden. Zur Fristwahrung genügt es, die Erklärung vor Ablauf der Frist abzusenden.`,
+        "Bei einem wirksamen Widerruf erstatten wir alle Zahlungen aus dem widerrufenen Vertrag unverzüglich und spätestens binnen 14 Tagen ab Eingang der Erklärung. Wir verwenden dasselbe Zahlungsmittel, es sei denn, wir haben mit dir ausdrücklich etwas anderes vereinbart. Es fallen keine Rückzahlungsentgelte an. Wir berechnen keinen Wertersatz für die bisherige Nutzung. Künftige Abbuchungen aus diesem Vertrag stellen wir ein. Beiträge, deren Veröffentlichung ausschließlich auf der widerrufenen Mitgliedschaft beruhte, werden deaktiviert. Sie bleiben gespeichert und können mit gültiger Berechtigung erneut veröffentlicht werden.",
+        "Muster-Widerrufsformular",
+        { list: [
+          `An ${operatorDe}, [WIDERRUFS-E-MAIL]`,
+          "Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über folgende Dienstleistung: [Mitgliedschaft/Vertragsreferenz].",
+          "Bestellt am (*): [Datum]",
+          "Name und Anschrift der Verbraucherinnen oder Verbraucher: [Angaben]",
+          "Datum und Unterschrift (Unterschrift nur bei Mitteilung auf Papier).",
+          "(*) Unzutreffendes streichen.",
+        ] },
+      ] },
+      { id: "de-verhalten", title: "7. Beiträge und Verhalten", body: [
+        "Veröffentliche echte Angebote und Gesuche mit zutreffenden Angaben zu Preisen, Kosten und Verfügbarkeit. Bei einem Angebot musst du zur Überlassung berechtigt sein. Kläre vorab erforderliche Zustimmungen und örtliche Vorgaben, etwa zur Untervermietung und Zweckentfremdung. Lade nur Texte und Bilder hoch, die du verwenden darfst. Du erlaubst uns, deine Beiträge und Bilder zur Bereitstellung des Dienstes zu speichern und anzuzeigen sowie ausgewählte Beitragsdaten über unsere Telegram-Kanäle zu teilen, soweit dies zum jeweiligen Beitrag gehört.",
+        "Nutze Kontaktdaten ausschließlich für den jeweiligen Beitrag. Betrug, Belästigung, rechtswidrige Diskriminierung, irreführende oder doppelte Beiträge und automatisiertes Sammeln von Mitgliederdaten sind untersagt.",
+      ] },
+      { id: "de-moderation", title: "8. Meldungen und Moderation", body: [
+        "Über [MELDEWEG/URL] kannst du rechtswidrige Inhalte sowie Verstöße gegen diese Bedingungen melden. Beschreibe den Grund und gib möglichst den Link oder eine andere eindeutige Fundstelle an. Wir prüfen Meldungen und können je nach Schwere, Wiederholung und Dringlichkeit Beiträge ausblenden oder entfernen, Funktionen einschränken oder Konten sperren. Soweit möglich geben wir Gelegenheit zur Stellungnahme. Betroffene erhalten nach Maßgabe der gesetzlichen Vorgaben eine Begründung und Informationen zu verfügbaren Rechtsbehelfen. Rückfragen und Anfechtungen gehen an [MODERATIONS-KONTAKT].",
+      ] },
+      { id: "de-gesetzliche-rechte", title: "9. Gesetzliche Rechte", body: [
+        "Für unsere Leistungen gelten die gesetzlichen Mängel- und Haftungsregeln. [VSBG-ANGABE ZUR VERBRAUCHERSCHLICHTUNG NACH PRÜFUNG EINFÜGEN.]",
+      ] },
+    ],
+  },
+};
+
+export const privacyDocuments: { en: LegalDocument; de: LegalDocument } = {
+  en: {
+    title: "Privacy Notice",
+    draftNote: "Draft pending legal review",
+    sections: [
+      { id: "controller", title: "1. Controller and contact", body: [
+        `${operatorEn}. Managing director Boris Tankilewitsch. For privacy requests use [PRIVACY EMAIL]. [DATA PROTECTION OFFICER CONTACT IF APPOINTED.]`,
+      ] },
+      { id: "account", title: "2. Website, sign-in and profile", body: [
+        "When you visit, we process your IP address, the time and page requested, and technical browser and log data to provide the site, troubleshoot and maintain security. Our lawful basis is our legitimate interest in operating a secure service (Article 6(1)(f) GDPR). Logs are retained for [PERIOD]. We use cookies strictly necessary for sign-in and session management under section 25(2)(2) TDDDG. [ADD ANY OTHER COOKIES OR SIMILAR TECHNOLOGIES AFTER CHECKING PRODUCTION.]",
+        "Telegram supplies your account ID and, where available, your name, username and profile photo. We use these for sign-in, community membership checks and account-related bot messages. We may record an invitation link to the inviting member, your application answer and a social media link you supply to review your application. Approved, signed-in members can see your display name and profile information you choose to display. We process data needed to provide your account and take steps at your request before entering a contract (Article 6(1)(b)). Where admission checks prevent misuse, we rely on our legitimate interest in protecting the community (Article 6(1)(f)). You need Telegram sign-in and a reachable bot to use the account. Optional profile fields can be left blank.",
+      ] },
+      { id: "id-photos", title: "3. Identity checks", body: [
+        "To unlock contact access, the SimbaCasa team checks your identity manually. We use [PHOTOS AND ID FIELDS ACTUALLY REQUESTED]. Authorised admins can open the privately stored files for review. We log access and keep the result, time and reviewer separately. We remove photos after the review decision or account deletion. Pending checks, review records, access logs and backups follow [RETENTION PERIODS AND DELETION PROCESS]. We rely on our legitimate interest in preventing identity misuse and enabling safer contact (Article 6(1)(f)). [CONFIRM THE PRODUCTION WORKFLOW.]",
+      ] },
+      { id: "posts", title: "4. Posts, maps, contact and matching", body: [
+        "We process descriptions, photos, prices, budgets, dates and locations to publish and match offers and searches. For offers, this may include an address and derived coordinates. People signed in with Telegram can view posts and approximate locations. The poster's name and profile photo are visible to approved members. SimbaCasa does not display the full home address. When the bot shares a post on Telegram, group members can see selected details such as area, dates and price or budget, plus a link. Copies forwarded by others are outside our control.",
+        "Verified members can reveal the other person's Telegram handle for a post, where available. We log contact reveals to prevent misuse. If you mark a post as completed we may record stay details and the selected member. Admins can access private feedback and reports to follow up.",
+        "We use rules such as location, dates and budget to match posts. If you turn on notifications for a search, the bot can send matching and near-matching offers in a daily digest. You can turn these notifications off. We rely on Article 6(1)(b) for posts, searches, contact and requested notifications. We rely on our legitimate interest in protecting the community for abuse prevention, reports, moderation and private feedback (Article 6(1)(f)).",
+        "If you use the optional AI draft tool, the submitted text is sent to Anthropic to extract post fields [CONFIRM PRODUCTION DATA FLOW AND RECIPIENT]. You can review the draft before publishing or use the manual form. We rely on Article 6(1)(b) for this step you request. Matching at launch uses rules.",
+      ] },
+      { id: "payments", title: "5. Payment and contract communications", body: [
+        "When you buy a membership, Stripe processes payment and the contact, billing and payment information requested at checkout. We receive and store your contact email, contribution, status, contract and payment references and records of invoices, cancellations and withdrawals. We use them for billing, confirmation, payment updates and contract administration (Article 6(1)(b)) and to meet accounting and tax duties (Article 6(1)(c)). We do not process card or bank details you enter directly into Stripe. We send transactional emails through [CONFIRM PRODUCTION EMAIL PROVIDER].",
+      ] },
+      { id: "recipients", title: "6. Recipients and processing outside the EEA", body: [
+        "Authorised team members and providers needed to operate the service can receive data. They include Vercel (hosting), Neon on AWS (database), Cloudflare R2 (images and ID photos where applicable), Telegram (sign-in, group posts and bot), Stripe (payments), [EMAIL PROVIDER] and [ANTHROPIC CONTRACTING ENTITY] when you use optional drafting. We use Photon with OpenStreetMap data and OpenFreeMap for location search and maps. [CONFIRM WHO RECEIVES SEARCH QUERIES, COORDINATES AND IP ADDRESSES IN PRODUCTION.]",
+        "Telegram also processes information under its own privacy policy. Stripe is a separate controller for certain processing to meet its own legal obligations [VERIFY ROLES]. [ADD CONTRACTING ENTITY, ROLE, RELEVANT DESTINATION COUNTRIES AND TRANSFER BASIS FOR EACH PROVIDER. FOR TRANSFERS OUTSIDE THE EEA IDENTIFY ADEQUACY DECISIONS OR SAFEGUARDS AND HOW TO OBTAIN A COPY.]",
+      ] },
+      { id: "retention", title: "7. Retention and deletion", body: [
+        "We generally keep your account and profile until account deletion. Posts whose dates have passed may be archived. When you delete your account, we remove the account and posts from the service and arrange deletion of associated images and bot posts. Failed deletions by connected services may be retried. We retain records still needed to meet legal duties or establish, exercise or defend claims for the relevant period and use them for those purposes. The periods or criteria for applications, archived posts, contact reveals, feedback, moderation, billing records and backups are [ADD PERIODS OR CRITERIA].",
+      ] },
+      { id: "rights", title: "8. Your rights", body: [
+        "You can request access and correction. Subject to the statutory conditions, you can request erasure, restriction and portability. You can object to processing based on legitimate interests on grounds relating to your particular situation. Where we rely on consent, you can withdraw it at any time with effect for the future. Contact [PRIVACY EMAIL]. You can complain to a supervisory authority, such as the Berlin Commissioner for Data Protection and Freedom of Information or the authority where you live or work. In Profile you can edit your details and request account deletion. [VERIFY WHETHER ARTICLE 22 AUTOMATED DECISION-MAKING APPLIES BEFORE PUBLICATION.]",
+      ] },
+    ],
+  },
+  de: {
+    title: "Datenschutzerklärung",
+    draftNote: "Entwurf zur rechtlichen Prüfung",
+    sections: [
+      { id: "de-verantwortliche", title: "1. Verantwortliche und Kontakt", body: [
+        `${operatorDe}. Geschäftsführer Boris Tankilewitsch. Datenschutzanfragen an [DATENSCHUTZ-E-MAIL]. [KONTAKT DES DATENSCHUTZBEAUFTRAGTEN, FALLS BENANNT.]`,
+      ] },
+      { id: "de-konto", title: "2. Website, Anmeldung und Profil", body: [
+        "Beim Seitenaufruf verarbeiten wir IP-Adresse, Zeitpunkt, angeforderte Seite sowie technische Browser- und Protokolldaten zur Bereitstellung, Fehlerbehebung und Sicherheit. Grundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Protokolle werden für [FRIST] gespeichert. Wir verwenden für Anmeldung und Sitzung technisch erforderliche Cookies. Der Zugriff auf dein Endgerät hierfür beruht auf § 25 Abs. 2 Nr. 2 TDDDG. [WEITERE COOKIES ODER ÄHNLICHE TECHNIK NACH PRODUKTIONSPRÜFUNG ERGÄNZEN.]",
+        "Von Telegram erhalten wir deine Konto-ID sowie je nach Profil Name, Benutzername und Profilfoto. Wir verwenden sie zur Anmeldung, zur Prüfung der Telegram-Community-Mitgliedschaft und für kontobezogene Bot-Nachrichten. Wir speichern gegebenenfalls den Einladungsbezug, deine Bewerbungsantwort und einen von dir angegebenen Social-Media-Link zur Aufnahmeprüfung. Freigeschaltete, angemeldete Mitglieder können deinen Anzeigenamen und die Profilinformationen sehen, die du zur Anzeige hinterlegst. Wir verarbeiten die erforderlichen Daten zur Bereitstellung des Kontos und für vorvertragliche Maßnahmen auf deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO). Soweit Aufnahmekontrollen der Missbrauchsprävention dienen, beruht dies auf unserem berechtigten Interesse am Schutz der Community (lit. f). Telegram-Anmeldung und die Erreichbarkeit über den Bot sind für die Kontonutzung erforderlich. Freiwillige Profilfelder kannst du leer lassen.",
+      ] },
+      { id: "de-ausweisfotos", title: "3. Identitätsprüfung", body: [
+        "Wenn du die Kontaktfunktion freischalten möchtest, prüft das SimbaCasa-Team deine Identität manuell. Dafür verwenden wir [TATSÄCHLICH ANGEFORDERTE FOTOS UND AUSWEISFELDER]. Berechtigte Admins können die privat gespeicherten Fotos für die Prüfung öffnen. Wir protokollieren den Zugriff und speichern Prüfergebnis, Zeitpunkt und prüfende Person getrennt. Die Fotos werden nach der Entscheidung oder bei Kontolöschung entfernt. Für unbearbeitete Anträge, Prüfvermerke, Zugriffsprotokolle und Sicherungskopien gelten [FRISTEN UND LÖSCHABLÄUFE]. Grundlage ist unser berechtigtes Interesse, Identitätsmissbrauch vorzubeugen und sichere Kontakte zu ermöglichen (Art. 6 Abs. 1 lit. f DSGVO). [DIESE PASSAGE GILT FÜR DEN BESTÄTIGTEN PRODUKTIONSABLAUF.]",
+      ] },
+      { id: "de-beitraege", title: "4. Beiträge, Karten, Kontakt und Matching", body: [
+        "Für die Veröffentlichung und den Abgleich von Angeboten und Gesuchen verarbeiten wir Texte, Fotos, Preise, Budget, Zeiträume und Ortsangaben. Bei Angeboten verwenden wir gegebenenfalls die eingegebene Adresse und daraus abgeleitete Koordinaten. Angemeldete Telegram-Nutzerinnen und -Nutzer können Beiträge und die ungefähre Lage sehen. Name und Profilfoto der veröffentlichenden Person sind freigeschalteten Mitgliedern vorbehalten. Die vollständige Wohnadresse wird auf SimbaCasa nicht angezeigt. Wenn der Bot Beiträge in Telegram teilt, können Gruppenmitglieder ausgewählte Angaben wie Ort, Zeitraum und Preis oder Budget sowie den Link sehen. Kopien, die Dritte in Telegram weiterleiten, liegen außerhalb unserer Kontrolle.",
+        "Verifizierte Mitglieder können für einen Beitrag den Telegram-Benutzernamen der anderen Person abrufen, sofern verfügbar. Wir protokollieren Abrufe, um Missbrauch entgegenzuwirken. Wenn du einen Beitrag als erledigt markierst, können wir Angaben zum Aufenthalt und zum ausgewählten Mitglied speichern. Das Admin-Team kann vertrauliches Feedback und Meldungen zur Bearbeitung einsehen.",
+        "Wir gleichen Beiträge anhand von Regeln wie Ort, Zeitraum und Budget ab. Wenn du Benachrichtigungen für ein Gesuch aktivierst, kann der Bot passende und beinahe passende Angebote in einer täglichen Übersicht senden. Du kannst diese Benachrichtigungen wieder abschalten. Grundlage für Beiträge, Suche, Kontakt und gewünschte Benachrichtigungen ist Art. 6 Abs. 1 lit. b DSGVO. Für Missbrauchsprävention, Meldungen, Moderation und vertrauliches Feedback stützen wir uns auf unser berechtigtes Interesse am Schutz der Community (lit. f).",
+        "Wenn du die optionale KI-Eingabe für einen Beitragsentwurf nutzt, wird der eingegebene Text zur Extraktion von Beitragsfeldern an Anthropic übermittelt [PRODUKTIONSDATENFLUSS UND EMPFÄNGER BESTÄTIGEN]. Du kannst den Entwurf vor Veröffentlichung prüfen oder das Formular verwenden. Grundlage für diesen von dir angeforderten Schritt ist Art. 6 Abs. 1 lit. b DSGVO. Das Matching zum Start verwendet Regeln.",
+      ] },
+      { id: "de-zahlungen", title: "5. Zahlungen und Vertragskommunikation", body: [
+        "Beim Abschluss einer Mitgliedschaft verarbeitet Stripe die Zahlung und die im Checkout abgefragten Kontakt-, Abrechnungs- und Zahlungsdaten. Wir erhalten und speichern insbesondere die Kontakt-E-Mail, den Beitrag, Status, Vertrags- und Zahlungsreferenzen sowie Daten zu Rechnungen, Kündigungen und Widerrufen. Wir verwenden diese Angaben für Abrechnung, Vertragsbestätigung, Zahlungsinformationen und Vertragsverwaltung (Art. 6 Abs. 1 lit. b DSGVO) sowie für gesetzliche Buchführungs- und Steuerpflichten (lit. c). Karten- oder Kontodaten, die du direkt bei Stripe eingibst, verarbeiten wir nicht selbst. Transaktions-E-Mails versenden wir über [PRODUKTIVEN VERSANDDIENST BESTÄTIGEN].",
+      ] },
+      { id: "de-empfaenger", title: "6. Empfänger und Verarbeitung außerhalb des EWR", body: [
+        "Zugriff erhalten berechtigte Teammitglieder und die für den Dienst erforderlichen Anbieter. Dazu gehören Vercel (Hosting), Neon auf AWS (Datenbank), Cloudflare R2 (Bilder und gegebenenfalls Ausweisfotos), Telegram (Anmeldung, Gruppenbeiträge und Bot), Stripe (Zahlungen), [E-MAIL-DIENST] und bei Nutzung der optionalen Entwurfshilfe [ANTHROPIC-VERTRAGSPARTNER]. Für Ortssuche und Karten nutzen wir Photon mit OpenStreetMap-Daten und OpenFreeMap. [WER SUCHANFRAGEN, KOORDINATEN UND IP-ADRESSEN ERHÄLT, NACH PRODUKTIONSPRÜFUNG PRÄZISIEREN.]",
+        "Telegram verarbeitet Daten auch nach seiner eigenen Datenschutzerklärung. Stripe verarbeitet bestimmte Daten in eigener Verantwortung, soweit es eigene rechtliche Pflichten erfüllt [ROLLEN BESTÄTIGEN]. [PRO ANBIETER VERTRAGSPARTNER, ROLLE, RELEVANTE EMPFÄNGERLÄNDER UND TRANSFERGRUNDLAGE ERGÄNZEN. BEI ÜBERMITTLUNGEN AUSSERHALB DES EWR ANGEMESSENHEITSBESCHLUSS ODER GARANTIEN NENNEN UND ERKLÄREN, WIE EINE KOPIE ERHÄLTLICH IST.]",
+      ] },
+      { id: "de-speicherdauer", title: "7. Speicherdauer und Kontolöschung", body: [
+        "Konto und Profil speichern wir grundsätzlich bis zur Kontolöschung. Beiträge mit abgelaufenen Zeiträumen können archiviert werden. Bei Kontolöschung nehmen wir Konto und Beiträge aus dem Dienst und veranlassen die Entfernung zugehöriger Bilder und Bot-Beiträge. Fehlgeschlagene Löschungen bei eingebundenen Diensten können erneut angestoßen werden. Daten, die wir aufgrund gesetzlicher Pflichten oder zur Durchsetzung oder Abwehr von Ansprüchen weiterhin benötigen, speichern wir zweckgebunden bis zum Ende der jeweiligen Frist. Für Bewerbungen, archivierte Beiträge, Kontaktabrufe, Feedback, Moderation, Zahlungsunterlagen und Backups gelten [KONKRETE FRISTEN ODER KRITERIEN ERGÄNZEN].",
+      ] },
+      { id: "de-rechte", title: "8. Deine Rechte", body: [
+        "Du kannst Auskunft und Berichtigung verlangen. Unter den gesetzlichen Voraussetzungen hast du Anspruch auf Löschung, Einschränkung und Datenübertragbarkeit. Einer Verarbeitung auf Grundlage berechtigter Interessen kannst du aus Gründen, die sich aus deiner besonderen Situation ergeben, widersprechen. Eine Einwilligung kannst du, soweit wir uns darauf stützen, jederzeit mit Wirkung für die Zukunft widerrufen. Wende dich an [DATENSCHUTZ-E-MAIL]. Du kannst dich bei einer Datenschutzaufsicht beschweren, etwa bei der Berliner Beauftragten für Datenschutz und Informationsfreiheit oder bei der Behörde an deinem Wohn- oder Arbeitsort. Im Profil kannst du Angaben ändern und die Kontolöschung anstoßen. [EINSATZ AUTOMATISIERTER ENTSCHEIDUNGEN NACH ART. 22 DSGVO VOR VERÖFFENTLICHUNG PRÜFEN.]",
+      ] },
+    ],
+  },
+};

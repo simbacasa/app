@@ -74,8 +74,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     const manage = siteUrl("/profile/membership");
     const cancel = siteUrl("/membership/cancel");
     const monthly = member.billingInterval === "month";
-    const termsSection = monthly ? "monthly-membership" : "annual-membership";
-    const germanTerms = siteUrl(`/terms?lang=de#${termsSection}`);
+    const germanTerms = siteUrl(monthly ? "/terms#mitgliedschaft" : "/terms#jahresmitgliedschaft");
     let subject: string;
     let body: string;
     if (isReminder) {
@@ -87,7 +86,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       const [payment] = await db.select({ cents: publishingMemberships.amountCents }).from(publishingMemberships)
         .where(and(eq(publishingMemberships.userId, member.userId), like(publishingMemberships.externalRef, `renewal:%:${invoiceId}`)));
       const paid = contribution(payment?.cents ?? member.contributionCents, "en");
-      const terms = siteUrl(`/terms#${termsSection}`);
+      const terms = siteUrl(monthly ? "/terms#membership" : "/terms#annual-membership");
       body = `Your ${monthly ? "monthly" : "annual"} contribution of ${paid} from ${date} has been paid. Your membership renews automatically until cancelled. Terms (${member.consentVersion}): ${terms}\n\nDein ${monthly ? "Monatsbeitrag" : "Jahresbeitrag"} von ${contribution(payment?.cents ?? member.contributionCents, "de")} ab dem ${billingDate(periodAt, "de")} wurde bezahlt. Deine Mitgliedschaft verlängert sich automatisch bis zur Kündigung. AGB (${member.consentVersion}): ${germanTerms}`;
     } else if (kind === "failed" || kind === "failed-7") {
       subject = "Please check your payment method";

@@ -67,8 +67,8 @@ export function RecurringMembershipCheckout({ state, amount, locale, ownerId, ta
               <span>{copy.consent} {contribution(value * 100, locale)}/{locale === "de" ? "Monat" : "month"}.</span>
             </label>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              <Link href={`/terms?lang=${locale}&amount=${value}#monthly-membership`} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
-              <Link href={`/terms?lang=${locale === "de" ? "en" : "de"}&amount=${value}#monthly-membership`} className="v6-link" target="_blank" rel="noopener">{locale === "de" ? "Read in English" : "Auf Deutsch lesen"}</Link>
+              <Link href={locale === "de" ? "/terms#mitgliedschaft" : "/terms#membership"} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
+              <Link href={locale === "de" ? "/terms#membership" : "/terms#mitgliedschaft"} className="v6-link" target="_blank" rel="noopener">{locale === "de" ? "Read in English" : "Auf Deutsch lesen"}</Link>
             </div>
           </div>
         ) : undefined} />

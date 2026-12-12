@@ -52,6 +52,9 @@ export default async function ProfileMembership({ searchParams }: { searchParams
       <header className="mt-6 sm:mt-8">
         <h1 className="v6-h1">{de ? "Deine Mitgliedschaft" : "Your membership"}</h1>
         <p className="mt-3 max-w-prose text-pretty leading-relaxed text-ink-muted">{copy.free}</p>
+        <Link href={de ? "/terms#mitgliedschaft" : "/terms#membership"} className="v6-link mt-2 inline-block text-sm">
+          {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
+        </Link>
       </header>
       {checkout === "returned" && !current && <p role="status" className="mt-4">{copy.processing}</p>}
       <section className="mt-6 space-y-4">
