@@ -1,5 +1,7 @@
 "use client";
 
+import { AccordionSummary } from "@/components/v6/accordion-summary";
+
 import { useId } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PlaceInput } from "@/components/place-input";
@@ -67,13 +69,10 @@ export function LocationFilter({ city, cityLabel, neighbourhoods, selected }: {
               event.stopPropagation();
             }
           }}>
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 border border-petrol bg-background px-3 text-sm text-petrol [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 break-words">
-              <span className={showNamesOnDesktop ? "md:hidden" : undefined}>{summary}</span>
-              {showNamesOnDesktop && <span className="hidden md:inline">{names}</span>}
-            </span>
-            <span aria-hidden="true">▾</span>
-          </summary>
+          <AccordionSummary>
+            <span className={showNamesOnDesktop ? "md:hidden" : undefined}>{summary}</span>
+            {showNamesOnDesktop && <span className="hidden md:inline">{names}</span>}
+          </AccordionSummary>
           <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto overscroll-contain border border-petrol bg-background shadow-[2px_2px_0_var(--color-line-strong)]">
             <fieldset>
               <legend className="sr-only">{german ? "Stadtteile" : "Neighbourhoods"}</legend>

@@ -1,7 +1,13 @@
+import { experienceCounts } from "@/components/experience-breakdown";
+import { OfferExperiences } from "@/components/offer-experiences";
+import { PledgeMark } from "@/components/brand/trust";
+import { ExperienceStories } from "@/components/experience-stories";
+import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
 import { Suspense } from "react";
 import { utilityLabels } from "@/lib/utilities";
 import { amenityLabels, describeProperty } from "@/lib/property-details";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
@@ -24,10 +30,10 @@ import { AvailabilityCalendar } from "@/components/availability-calendar";
 import { ContactReveal } from "@/components/contact-reveal";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
-import { Avatar } from "@/components/avatar";
+import { ListingContactNotes, ListingContactSection } from "@/components/listing-contact-section";
+import { contactAvailableSql } from "@/lib/contact";
 import { offerPublicArea } from "@/lib/offer-public-area";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
-import { PledgeMark, VerifiedMark } from "@/components/brand/trust";
 import { WhosLooking } from "@/components/whos-looking";
 import { DetailFitNote } from "@/components/detail-fit-note";
 import { bestHomeFit, homeFit, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
@@ -54,7 +60,7 @@ export default async function ListingPage({ params, searchParams }: {
   if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
 
   const isOwner = viewer?.id === listing.hostId;
-  const [eligibleOwner] = await getDb().select({ availableOnTelegram: sql<boolean>`nullif(btrim(${users.telegramHandle}), '') is not null` }).from(users)
+  const [eligibleOwner] = await getDb().select({ availableOnTelegram: contactAvailableSql() }).from(users)
     .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
   if (!eligibleOwner && !isOwner) notFound();
   const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
@@ -65,6 +71,17 @@ export default async function ListingPage({ params, searchParams }: {
   // hosting, contacting them and their member page are for members.
   const member = isOwner || canSeeNames(viewer);
   if (!member) listing.host = withoutIdentity(listing.host);
+  const showExperiences = experiencesEnabled() && viewer.memberStatus === "member";
+  const [reviews, experienceCount] = showExperiences ? await Promise.all([
+    publishedExperiences(listing.hostId, listing.id),
+    completedExperienceCount(listing.hostId),
+  ]) : [[], 0] as const;
+  const experiences = reviews.length > 0 && (
+    <OfferExperiences counts={experienceCounts(reviews)}>
+      <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this host"} showAll />
+    </OfferExperiences>
+  );
+  const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} />} />;
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
@@ -98,7 +115,7 @@ export default async function ListingPage({ params, searchParams }: {
   const contactProps = {
     listingId: listing.id,
     contactName: member ? listing.host.name : null,
-    supportingText: "Get to know each other and arrange your stay directly.",
+    supportingText: "Your next home starts with a hello.",
     signedIn: Boolean(viewer),
     member: viewer ? isMember(viewer) : false,
     onboardingAccepted: viewer ? hasAcceptedOnboarding(viewer) : false,
@@ -126,8 +143,6 @@ export default async function ListingPage({ params, searchParams }: {
     </>
   );
 
-  const hostName = listing.host.name?.trim() || (locale === "de" ? "Ein Mitglied" : "A member");
-  const hostHref = `/members/${encodeURIComponent(listing.host.id)}`;
   const hasTelegram = Boolean(eligibleOwner?.availableOnTelegram);
   const summary = listing.summary?.trim();
   const description = listing.description?.trim();
@@ -144,7 +159,7 @@ export default async function ListingPage({ params, searchParams }: {
     <div className="mx-auto max-w-6xl px-5 pt-0 pb-6 sm:pt-6 lg:px-6 lg:pt-10">
       <NavTab tab={isOwner && !searchUrl ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink href={searchUrl ?? (isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore")}>
+        <BackLink exploreReturn href={searchUrl ?? (isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore")}>
           {searchUrl ? "Back to results" : isOwner ? "Back to My Posts" : "Back to Find a home"}
         </BackLink>
       </div>
@@ -181,52 +196,35 @@ export default async function ListingPage({ params, searchParams }: {
             <div>
               <h2 className="mb-1 font-retro text-lg text-petrol">{locale === "de" ? "Miete" : "Rent"}</h2>
               {price}
+              {listing.fairRentPledged && (
+                <details className="mt-2">
+                  <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                    <PledgeMark prominent gold />
+                    <span className="grid size-4 place-items-center rounded-full border border-petrol text-[10px] leading-none text-petrol" aria-hidden="true">i</span>
+                    <span className="sr-only">About the pledge</span>
+                  </summary>
+                  <p className="text-sm text-ink-muted">The Fair Rent Pledge is the host's own promise. SimbaCasa does not check the price.</p>
+                </details>
+              )}
             </div>
             <AvailabilityCalendar blocks={listing.blocks} flexibleDays={listing.flexibleDays} locale={locale} popup />
             {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
           </section>
         </div>
 
-        <aside aria-label="Listing contact" className="listing-contact-sidebar min-w-0 space-y-4 self-start lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {member && (
-            <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3 lg:grid-cols-1">
-              <Link href={hostHref} aria-label={`View ${hostName}’s profile`} className="block lg:max-w-44">
-                <Avatar name={hostName} image={listing.host.image} size="profile" />
-              </Link>
-              <div className="min-w-0">
-                <p className="text-sm text-ink-muted">{locale === "de" ? "Geteilt von" : "Shared by"}</p>
-                <h2 className="v6-h2 text-petrol [overflow-wrap:anywhere]"><Link href={hostHref}>{hostName}</Link></h2>
-                <div className="flex flex-wrap items-center gap-x-3">
-                  {listing.host.idChecked && <VerifiedMark label={locale === "de" ? "Verifiziertes Mitglied" : "Verified member"} />}
-                  <Link href={hostHref} className="v6-link inline-flex min-h-11 items-center text-sm">View profile</Link>
-                </div>
-              </div>
-            </div>
-          )}
+        <ListingContactSection kind="offer" locale={locale} member={member ? listing.host : null}
+          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          experienceCount={experienceCount}
+          experiences={experiences && <div className="hidden lg:block">{experiences}</div>}
+          contact={!isOwner && live ? <ContactReveal {...contactProps} available={hasTelegram} fullWidth /> : undefined}
+          supporting={<div className="hidden lg:block">{contactNotes}</div>}>
           {isOwner ? (
             <div className="space-y-2">
               <h2 className="v6-h2 text-petrol">This is your home offer.</h2>
               <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full">Edit your post</Link>
             </div>
-          ) : live ? (
-            <div className="space-y-2">
-              <h2 className="v6-h2 text-petrol">Interested? Say hello.</h2>
-              {hasTelegram ? <ContactReveal {...contactProps} fullWidth /> :
-                <p className="text-sm text-ink-muted">Direct Telegram contact is unavailable for this host.</p>}
-            </div>
-          ) : <p className="text-sm text-ink-muted">This home is no longer available.</p>}
-          {listing.fairRentPledged && (
-            <div className="space-y-1">
-              <PledgeMark />
-              <p className="text-xs leading-relaxed text-ink-muted">The Fair Rent Pledge is the host&apos;s own promise, not a price check by us.</p>
-            </div>
-          )}
-          {!isOwner && live && <p className="text-xs leading-relaxed text-ink-muted">Agree on rental terms and rent payments directly with each other.</p>}
-          <div className="flex flex-wrap items-center gap-x-4 text-sm">
-            <Link href="/about#trust" className="v6-link inline-flex min-h-11 items-center">How trust works here</Link>
-            {!isOwner && <ReportButton listingId={listing.id} />}
-          </div>
-        </aside>
+          ) : !live && <p className="text-sm text-ink-muted">This home is no longer available.</p>}
+        </ListingContactSection>
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <section aria-labelledby="offer-details" className={infoFrame + " lg:border-t-0"}>
@@ -246,6 +244,8 @@ export default async function ListingPage({ params, searchParams }: {
               {[distinctSummary, description && !summaryIncludesDescription ? listing.description : null].filter(Boolean).join("\n\n")}
             </ListingStory>
           )}
+          {experiences && <div className="mt-5 lg:hidden">{experiences}</div>}
+          <div className="mt-3 lg:hidden">{contactNotes}</div>
           {listing.swapDestination && (
             <section aria-label="Swap possible" className="mt-6 max-w-xl border border-petrol bg-paper">
               <WindowTitleBar label="Swap possible" />

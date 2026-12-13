@@ -18,30 +18,31 @@ const NOTE_MAX = 1000;
  * it. Used on My Posts and on /stays/[id]/feedback.
  */
 export function StayFeedbackForm({
-  stayId, initial, onSavedHref,
+  stayId, initial, onSavedHref, concern = false,
 }: {
   stayId: number;
+  concern?: boolean;
   initial?: { mood: Mood; note: string | null } | null;
   /** Where to go once saved; without it the page is refreshed (My Posts drops the prompt). */
   onSavedHref?: string;
 }) {
   const id = useId();
   const router = useRouter();
-  const [mood, setMood] = useState<Mood | null>(initial?.mood ?? null);
+  const [mood, setMood] = useState<Mood | null>(concern ? "not_right" : initial?.mood ?? null);
   const [note, setNote] = useState(initial?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   async function submit() {
-    if (!mood || busy) return;
+    if (!mood || busy || (concern && !note.trim())) return;
     setBusy(true);
     setError(null);
     try {
       const res = await fetch(`/api/stays/${stayId}/feedback`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mood, note }),
+        body: JSON.stringify({ mood, note, concern }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) { setError(data.error ?? "Couldn't save that. Try again."); return; }
@@ -61,7 +62,7 @@ export function StayFeedbackForm({
 
   return (
     <div>
-      <fieldset>
+      {!concern && <fieldset>
         <legend className="sr-only">How did it go?</legend>
         <div className="grid grid-cols-2 gap-2.5">
           {CHOICES.map((c) => (
@@ -72,10 +73,10 @@ export function StayFeedbackForm({
             </Bevel>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <label htmlFor={`${id}-note`} className="mt-4 block text-[0.9375rem] font-medium text-ink">
-        Anything you&apos;d like us to know? <span className="font-normal text-ink-muted">(optional)</span>
+        {concern ? "What happened?" : <>Anything you&apos;d like us to know? <span className="font-normal text-ink-muted">(optional)</span></>}
       </label>
       <textarea id={`${id}-note`} value={note} maxLength={NOTE_MAX} rows={3}
                 onChange={(e) => setNote(e.target.value)}
@@ -85,7 +86,7 @@ export function StayFeedbackForm({
 
       {error && <p className="mt-3 text-[0.9375rem] text-delete" role="alert">{error}</p>}
 
-      <button type="button" className="btn btn-primary mt-4 w-full sm:w-auto" disabled={!mood || busy} onClick={submit}>
+      <button type="button" className="btn btn-primary mt-4 w-full sm:w-auto" disabled={!mood || busy || (concern && !note.trim())} onClick={submit}>
         {busy ? "Sending…" : initial ? "Save changes" : "Send to the team"}
       </button>
     </div>

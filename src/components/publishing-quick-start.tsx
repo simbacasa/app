@@ -32,7 +32,7 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
   }
 
   async function start() {
-    request.current?.abort();
+    if (request.current && !request.current.signal.aborted) return;
     const pending = new AbortController();
     request.current = pending;
     setOpen(true);
@@ -44,6 +44,8 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
       setEntry(entry);
     } catch {
       if (!pending.signal.aborted) setError("Couldn’t open publishing. Close this window and try again.");
+    } finally {
+      if (request.current === pending) request.current = null;
     }
   }
 

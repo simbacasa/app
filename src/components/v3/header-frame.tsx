@@ -64,20 +64,21 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   return (
     <>
     {home && <HomeBanner />}
-    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
-      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "h-12 max-w-6xl px-4 sm:h-14 md:px-5 lg:px-6"}`}>
+    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : "pb-2"}`}>
+      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "relative h-12 max-w-6xl px-4 sm:h-14 md:px-5 lg:px-6"}`}>
         {!home && (
           <Link href="/" aria-label="SimbaCasa"
-                onNavigate={closeMenu} className="flex min-h-11 min-w-0 items-center gap-2 sm:gap-3">
-            <Image src="/brand/simbacasa-golden-wordmark.webp" alt="" width={720} height={240}
-                   unoptimized className="h-auto w-32 min-w-0 object-contain sm:w-48" />
+                onNavigate={closeMenu} className="absolute left-1/2 top-[calc(50%+14px)] flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center">
+            <Image src="/brand/simbacasa-golden-brush.webp" alt="" width={2172} height={724}
+                   sizes="(max-width: 22rem) 128px, (max-width: 39.99rem) 160px, 240px"
+                   className="h-auto w-40 min-w-0 object-contain max-[22rem]:w-32 sm:w-60" />
           </Link>
         )}
 
-        <div className={`flex shrink-0 items-center gap-1 ${home ? "ml-auto" : ""}`}>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {!viewer.signedIn && path !== "/sign-in" && (
             <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
-                  className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
+                  className={`btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2 ${home ? "" : "max-[29rem]:absolute max-[29rem]:left-4"}`}>Sign in</Link>
           )}
 
           {/* Every screen size: a native <details> menu, works before JS. */}

@@ -100,8 +100,10 @@ export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCoun
           <FitReasons reasons={reasons} />
         </div>
       )}
-      <PersonRow request={r} member={r.member} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"}
-        href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
+      <div className="pt-2">
+        <PersonRow request={r} member={r.member} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"}
+          href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
+      </div>
     </div>
   );
 

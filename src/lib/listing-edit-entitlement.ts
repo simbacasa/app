@@ -53,6 +53,7 @@ export function searchCorrection(before: HousingRequest, after: RequestInput): b
     && before.datesFlexible === after.datesFlexible && equal([...before.areas].sort(), [...after.areas].sort())
     && before.roomType === after.roomType && before.guests === after.guests
     && before.withChildren === after.withChildren && before.withPets === after.withPets
+    && equal([...(before.preferredAmenities ?? [])].sort(), [...(after.preferredAmenities ?? before.preferredAmenities ?? [])].sort())
     && before.needsAnmeldung === after.needsAnmeldung && before.flintaOnly === after.flintaOnly
     && before.swapListingId === after.swapListingId && (before.budgetPeriod ?? "month") === after.budgetPeriod
     && priceIsUnchangedOrLower(before.maxBudgetCents, after.maxBudgetCents)

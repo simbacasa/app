@@ -4,7 +4,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { contribution, type MembershipLocale } from "@/lib/membership-contract";
 import { membershipCopy } from "@/lib/membership-copy";
 import { useId, useState } from "react";
-import { MIN_MONTHLY_EUROS, monthlyContributionCents } from "@/lib/membership-contribution";
+import { DEFAULT_MONTHLY_CENTS, MIN_MONTHLY_EUROS, monthlyContributionCents } from "@/lib/membership-contribution";
 
 const OPTIONS = [
   { amount: MIN_MONTHLY_EUROS, label: "Happy Roar", en: "Happy to be part of it.", de: "Schön, dabei zu sein." },
@@ -16,7 +16,7 @@ const amountRow = "grid w-24 content-start gap-1";
 const optionLabel = "font-retro text-lg leading-none";
 
 function amountTile(selected: boolean) {
-  return `relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 sm:row-span-3 sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-y-2 sm:p-4
+  return `retro-choice contribution-option relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 sm:row-span-3 sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-y-2 sm:p-4
     focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-petrol ${
       selected
         ? "border-petrol-deep bg-petrol text-background shadow-[inset_1px_1px_0_var(--color-petrol-deep)]"
@@ -25,7 +25,7 @@ function amountTile(selected: boolean) {
 }
 
 /** The contribution button becomes available when a checkout handler is connected. */
-export function MembershipPicker({ onContinue, locale = "en", initial = MIN_MONTHLY_EUROS, action, beforeAction, taxNote }: {
+export function MembershipPicker({ onContinue, locale = "en", initial = DEFAULT_MONTHLY_CENTS / 100, action, beforeAction, taxNote }: {
   onContinue?: (amount: number) => void;
   locale?: MembershipLocale;
   initial?: number;

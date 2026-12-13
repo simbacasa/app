@@ -20,3 +20,8 @@ export function idCheckRequiredToPublish(): boolean {
 export function reviewsEnabled(): boolean {
   return flag("REVIEWS_ENABLED") === "true";
 }
+
+/** Separate from legacy reviews, which published immediately. */
+export function experiencesEnabled(): boolean {
+  return flag("HOME_SHARING_EXPERIENCES") === "true";
+}

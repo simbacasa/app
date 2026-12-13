@@ -1,4 +1,5 @@
-import { CompletionBanner, CompletionBody } from "@/components/v6/completion-banner";
+import { CompletionBanner } from "@/components/v6/completion-banner";
+import { ApplicationTransmission } from "@/components/v6/application-transmission";
 import { BackLink } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
@@ -26,7 +27,7 @@ export default async function VerifyPage({ searchParams }: {
   const join = `/join?${new URLSearchParams({ next })}`;
   if (!canSubmitIdentity(user)) redirect(join);
   const verified = user.idCheckStatus === "verified";
-  if (verified && !user.onboardingCompletedAt) redirect(join);
+  if (verified && (!user.onboardingCompletedAt || user.memberStatus !== "member" || user.isBanned)) redirect(join);
   if (verified) {
     const destination = next === "/" ? "/explore" : next;
     const label = /^\/listing\//.test(destination) ? "Back to the home"
@@ -34,8 +35,9 @@ export default async function VerifyPage({ searchParams }: {
       : next === "/" ? "Explore SimbaCasa" : "Pick up where you left off";
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <section className="v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-approved">
+        <section className="special-window v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-approved">
           <WindowTitleBar label="Application approved" />
+          <CompletionBanner key={user.idCheckedAt?.getTime()} scene="welcome" approvalStamp={user.idCheckedAt?.getTime()} />
           <div className="px-5 py-6 sm:p-8">
             <h1 id="application-approved" className="v6-h1">You’re in!</h1>
             <p className="mt-3 text-body text-ink-muted">Welcome to SimbaCasa. You can now message other members.</p>
@@ -51,18 +53,7 @@ export default async function VerifyPage({ searchParams }: {
   if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <section className="v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-label="Application submitted">
-          <WindowTitleBar label="SimbaCasa" />
-          <CompletionBanner scene="onboarding" />
-          <CompletionBody headline="That's your part done!" actions={<>
-            <Link href="/" className="btn btn-primary">Back to homepage</Link>
-            <Link href="/privacy#id-photos" className="v6-link inline-flex min-h-11 items-center text-sm">How we handle your ID photos</Link>
-          </>}>
-            <p>Your introduction and photos are with us. We'll take a look and let you know on Telegram once we've reviewed your application.</p>
-            <p role="status" className="font-retro text-lg text-petrol"><span aria-hidden="true" className="mr-2 inline-block size-2 bg-gold" />Awaiting approval</p>
-            <p>See you on the other side!</p>
-          </CompletionBody>
-        </section>
+        <ApplicationTransmission />
       </div>
     );
   }

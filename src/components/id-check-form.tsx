@@ -1,6 +1,6 @@
 "use client";
 
-import { onboardingCelebrationKey } from "@/components/v6/completion-banner";
+import { applicationSavedKey } from "@/components/v6/application-transmission";
 import { IdPhotoPrivacy } from "@/components/id-photo-privacy";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { RetroError } from "@/components/v6/retro-error";
@@ -183,7 +183,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
         const body = await response.json().catch(() => null);
         throw new Error(body?.error ?? "We couldn’t send your photos. Try again.");
       }
-      try { sessionStorage.setItem(onboardingCelebrationKey, String(Date.now())); } catch { /* The confirmation still works. */ }
+      try { sessionStorage.setItem(applicationSavedKey, String(Date.now())); } catch { /* The confirmation still works. */ }
       setBusy("sent");
       router.refresh();
     } catch (error) {

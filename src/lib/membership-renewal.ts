@@ -123,7 +123,7 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
         price: await monthlyPrice(cents),
       }],
       success_url: siteUrl(`/profile/membership?checkout=returned&lang=${locale}`),
-      cancel_url: siteUrl(`/membership?lang=${locale}`),
+      cancel_url: siteUrl(`/membership?lang=${locale}&amount=${cents / 100}`),
     }, { idempotencyKey: `membership-checkout-${attempt}` });
     if (!session.url) throw new Error("Missing Checkout URL");
     const entry = {

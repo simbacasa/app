@@ -277,7 +277,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {cards.length > 0 ? (
         <>
-          <div className="mt-2 grid gap-4 md:mt-3 md:grid-cols-3 md:gap-x-8 md:gap-y-6">
+          <div className="mt-2 grid gap-4 pt-3 md:mt-3 md:grid-cols-3 md:gap-x-8 md:gap-y-6">
             {cards.slice(0, shown).map((c) => (
               <div key={c.key} className={`flex min-w-0 flex-col ${hasOwn ? "md:row-span-2 md:grid md:grid-rows-subgrid md:gap-y-0" : ""}`}>
                 {hasOwn && (
@@ -293,7 +293,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
                     {c.label && <p className="mt-1 break-words text-xs text-ink-muted" title={c.label}>{c.label}</p>}
                   </div>
                 )}
-                <div className={`flex flex-1 flex-col ${hasOwn ? "max-md:-mt-px" : ""}`}>{c.node}</div>
+                <div className={`flex flex-1 flex-col ${hasOwn ? "pt-[8px]" : ""}`}>{c.node}</div>
               </div>
             ))}
           </div>

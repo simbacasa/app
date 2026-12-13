@@ -58,12 +58,12 @@ export function NoticeboardPager({ children, browse, label }: {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
         {pages > 1 && (
           <div className="flex items-center gap-2" role="group" aria-label="Pagination">
-            <button type="button" className="btn btn-secondary min-h-11 min-w-11 !px-2"
+            <button type="button" className="btn btn-secondary btn-everyday min-h-11 min-w-11 !px-2"
               aria-label="Previous page" disabled={page === 0} onClick={() => move(-1)}>‹</button>
             <span className="retro action-meta tabular-nums text-petrol" aria-live="polite">
               {String(page + 1).padStart(2, "0")} / {String(pages).padStart(2, "0")}
             </span>
-            <button type="button" className="btn btn-secondary min-h-11 min-w-11 !px-2"
+            <button type="button" className="btn btn-secondary btn-everyday min-h-11 min-w-11 !px-2"
               aria-label="Next page" disabled={page + 1 === pages} onClick={() => move(1)}>›</button>
           </div>
         )}

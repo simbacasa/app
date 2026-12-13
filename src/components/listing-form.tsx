@@ -1,5 +1,8 @@
 "use client";
 
+import { SearchFilter } from "@/components/v6/search-filter";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
+
 import { MyPostsLink } from "@/components/my-posts-back";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
@@ -14,7 +17,7 @@ import { publishingGateFailed, publishingStep, reportPublishingIssue, type Publi
 import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter } from "next/navigation";
 import { PropertyDetailsFields } from "./property-details-fields";
@@ -94,6 +97,9 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const [utilityStatus, setUtilityStatus] = useState<UtilityStatus | null>(readUtilityStatus(existing?.utilityStatus, existing?.utilitiesIncluded));
   const [mandatoryCosts, setMandatoryCosts] = useState(existing?.mandatoryCosts ?? "");
   const [deposit, setDeposit] = useState(existing ? String(existing.depositCents / 100) : "0");
+  const lengthOptions = useId();
+  const [showStayLimits, setShowStayLimits] = useState(Boolean(existing?.minNights || existing?.maxNights));
+  const [stayTermsOpen, setStayTermsOpen] = useState(showStayLimits);
   const [minNights, setMinNights] = useState(existing?.minNights ? String(existing.minNights) : "");
   const [maxNights, setMaxNights] = useState(existing?.maxNights ? String(existing.maxNights) : "");
   const [photosBusy, setPhotosBusy] = useState(false);
@@ -108,7 +114,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const apply = usePublishingExtraction({
     title, description, location: [cityHint, neighbourhood, addressCity], rates: [fixedStay, priceNight, priceWeek, priceMonth],
     propertyDetails, utilityStatus, mandatoryCosts, deposit, roomType, maxGuests, flintaOnly, anmeldung, petsAllowed,
-    stay: [minNights, maxNights], availableDays,
+    stay: { minNights, maxNights, showStayLimits }, availableDays,
   });
 
   function applyDraft(d: ListingDraft) {
@@ -136,7 +142,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       smoking: d.propertyDetails.smoking ?? propertyDetails.smoking,
       floor: d.propertyDetails.floor ?? propertyDetails.floor,
       sharedLiving: d.propertyDetails.sharedLiving ?? propertyDetails.sharedLiving,
-      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])],
+      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])].filter(key =>
+        key === "accessibleEntrance" || propertyDetails.featureFlags?.[key] !== false),
     }, setPropertyDetails);
     const extractedUtilities = readUtilityStatus(d.utilityStatus, d.utilitiesIncluded);
     if (extractedUtilities) apply("utilityStatus", extractedUtilities, setUtilityStatus);
@@ -147,8 +154,12 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     if (d.flintaOnly !== null) apply("flintaOnly", d.flintaOnly, setFlintaOnly);
     if (d.anmeldung !== null) apply("anmeldung", d.anmeldung, setAnmeldung);
     if (d.petsAllowed !== null) apply("petsAllowed", d.petsAllowed, setPetsAllowed);
-    if (d.minNights || d.maxNights) apply("stay", [d.minNights === null ? minNights : eur(d.minNights), d.maxNights === null ? maxNights : eur(d.maxNights)], ([min, max]) => {
-      setMinNights(min); setMaxNights(max);
+    if (d.minNights || d.maxNights) apply("stay", {
+      minNights: d.minNights === null ? minNights : eur(d.minNights),
+      maxNights: d.maxNights === null ? maxNights : eur(d.maxNights),
+      showStayLimits: true,
+    }, limits => {
+      setMinNights(limits.minNights); setMaxNights(limits.maxNights); setShowStayLimits(limits.showStayLimits); setStayTermsOpen(true);
     });
     if (d.periods.length) apply("availableDays", blocksToDays(
       d.periods.map(p => ({ startDay: toDayNumber(p.start), endDay: toDayNumber(p.end) })),
@@ -209,6 +220,11 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     if ("deposit" in values) setDeposit(values.deposit as typeof deposit);
     if ("minNights" in values) setMinNights(values.minNights as typeof minNights);
     if ("maxNights" in values) setMaxNights(values.maxNights as typeof maxNights);
+    if ("showStayLimits" in values || "minNights" in values || "maxNights" in values) {
+      const restored = typeof values.showStayLimits === "boolean" ? values.showStayLimits : Boolean(values.minNights || values.maxNights);
+      setShowStayLimits(restored);
+      if (restored) setStayTermsOpen(true);
+    }
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if ("pledged" in values) setPledged(values.pledged as typeof pledged);
     if ("availableDays" in values) setAvailableDays(values.availableDays as typeof availableDays);
@@ -217,6 +233,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const issue = (id: string, message: string) => {
+      const section = e.currentTarget.querySelector<HTMLElement>(`[id="${id}"]`)?.closest("details");
+      if (section) section.open = true;
       if (!reportPublishingIssue(e.currentTarget, id, message)) setError(message);
     };
     setError(null);
@@ -252,6 +270,18 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       return;
     }
 
+
+    if (showStayLimits) {
+      const validNights = (value: string) => !value || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 365);
+      if (!validNights(minNights) || !validNights(maxNights)) {
+        issue(!validNights(minNights) ? "minNights" : "maxNights", "Enter a whole number between 1 and 365 nights.");
+        return;
+      }
+      if (minNights && maxNights && Number(minNights) > Number(maxNights)) {
+        issue("maxNights", "Maximum stay must be at least as long as minimum stay.");
+        return;
+      }
+    }
 
     if (offerSwap && !swapDestination.trim()) {
       issue("swap-destination", "Enter a city or area where you'd like to stay.");
@@ -292,8 +322,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
         utilityStatus,
         mandatoryCosts: mandatoryCosts.trim() || null,
         depositCents: Math.round(Number(deposit) * 100),
-        minNights: minNights ? Number(minNights) : null,
-        maxNights: maxNights ? Number(maxNights) : null,
+        minNights: showStayLimits && minNights ? Number(minNights) : null,
+        maxNights: showStayLimits && maxNights ? Number(maxNights) : null,
         blocks: daysToBlocks(availableDays),
         flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
         photoKeys,
@@ -309,7 +339,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || gate) savePublishingDraft({ sourceText, title, description, summary, offerSwap, swapDestination, address, coords, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, photoKeys, pledged, availableDays }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || gate) savePublishingDraft({ sourceText, title, description, summary, offerSwap, swapDestination, address, coords, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, pledged, availableDays }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -590,8 +620,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
 
       <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} legacy={Boolean(existing)} shared={roomType === "shared"} />
 
-      <details className="border-t border-line pt-3">
-        <summary className="v6-link cursor-pointer py-3">Requirements &amp; terms</summary>
+      <details open={stayTermsOpen} onToggle={event => setStayTermsOpen(event.currentTarget.open)}>
+        <AccordionSummary>Requirements &amp; terms</AccordionSummary>
         <div className="space-y-4 pt-2">
         {hasAnmeldung(country) && (
           <label className="flex items-start gap-2.5 cursor-pointer">
@@ -622,25 +652,39 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
             </span>
           </span>
         </label>
-        <div className="grid gap-4 sm:grid-cols-2 pt-4 border-t border-line">
-          <div>
-            <label className="label" htmlFor="minNights">Shortest stay you'd accept</label>
-            <input suppressHydrationWarning id="minNights" type="number" min={1} max={365} className="field"
-                   placeholder="No minimum" value={minNights}
-                   onChange={(e) => setMinNights(e.target.value)} />
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Length of stay</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <SearchFilter radioName={lengthOptions} label="I’m flexible" checked={!showStayLimits} onChange={() => {
+              setShowStayLimits(false); setMinNights(""); setMaxNights("");
+            }} />
+            <SearchFilter radioName={lengthOptions} label="Set a minimum or maximum stay" checked={showStayLimits}
+              onChange={() => setShowStayLimits(true)} />
           </div>
-          <div>
-            <label className="label" htmlFor="maxNights">Longest stay you'd accept</label>
-            <input suppressHydrationWarning id="maxNights" type="number" min={1} max={365} className="field"
-                   placeholder="No maximum" value={maxNights}
-                   onChange={(e) => setMaxNights(e.target.value)} />
-          </div>
-          <p className="sm:col-span-2 text-xs text-ink-faint">
-            Leave these blank if you're open to anything. People searching for
-            slightly different dates will still see your place, with a note
-            about what doesn't line up.
-          </p>
-        </div>
+          {showStayLimits && <>
+            <div className="mt-3 grid gap-2 min-[375px]:grid-cols-2 sm:gap-4">
+              <div>
+                <label className="label" htmlFor="minNights">Minimum stay<span className="sr-only"> in nights</span></label>
+                <div className="relative">
+                  <input id="minNights" type="text" inputMode="numeric"
+                    className="field !pr-12" placeholder="No minimum" aria-describedby={`${lengthOptions}-hint`}
+                    value={minNights} onChange={event => setMinNights(event.target.value)} />
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-muted">nights</span>
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="maxNights">Maximum stay<span className="sr-only"> in nights</span></label>
+                <div className="relative">
+                  <input id="maxNights" type="text" inputMode="numeric"
+                    className="field !pr-12" placeholder="No maximum" aria-describedby={`${lengthOptions}-hint`}
+                    value={maxNights} onChange={event => setMaxNights(event.target.value)} />
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-muted">nights</span>
+                </div>
+              </div>
+            </div>
+            <p id={`${lengthOptions}-hint`} className="mt-2 text-sm text-ink-muted">Leave either field blank if you’re flexible.</p>
+          </>}
+        </fieldset>
       <Section title="Swap" hint="Optional. Let approved members know if you’d also swap during the dates above.">
         <label className="flex items-start gap-2.5">
           <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={offerSwap}

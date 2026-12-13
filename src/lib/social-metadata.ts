@@ -5,7 +5,7 @@ export const productionUrl = new URL("https://simbacasa.com");
 const title = "SimbaCasa";
 const description = "Home sharing within a curated community.";
 const image = {
-  url: new URL("/brand/simbacasa-social-v1.png", productionUrl),
+  url: new URL("/brand/simbacasa-social-v2.png", productionUrl),
   width: 1200,
   height: 630,
   type: "image/png",

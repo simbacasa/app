@@ -1,6 +1,10 @@
 "use client";
 
-import { amenityLabels, type PropertyDetails } from "@/lib/property-details";
+import { useRef } from "react";
+import { SearchFilter } from "@/components/v6/search-filter";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
+
+import { amenityLabels, type HomeAmenity, type PropertyDetails } from "@/lib/property-details";
 
 import { filterableAmenities } from "@/lib/explore-filters";
 
@@ -10,9 +14,20 @@ export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
   shared: boolean;
   legacy: boolean;
 }) {
+  const previousFurnishing = useRef<Exclude<PropertyDetails["furnishing"], "Furnished">>(null);
+
+  function setAmenity(amenity: HomeAmenity, state: boolean | null) {
+    const amenities = details.amenities.filter(item => item !== amenity);
+    onChange({
+      ...details,
+      amenities: state === true ? [...amenities, amenity] : amenities,
+      featureFlags: { ...details.featureFlags, [amenity]: state },
+    });
+  }
+
   return (
-    <details className="border-t border-line pt-3">
-      <summary className="v6-link cursor-pointer py-3">Home features</summary>
+    <details>
+      <AccordionSummary count={details.amenities.length + Number(details.furnishing === "Furnished")}>What you’ll find here.</AccordionSummary>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {legacy && <>
         <label>
@@ -26,14 +41,6 @@ export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
             onChange={(event) => onChange({ ...details, bedrooms: event.target.value === "" ? null : event.target.valueAsNumber })} />
         </label>
         </>}
-        <label>
-          <span className="label">Furnishing</span>
-          <select className="field" value={details.furnishing ?? ""}
-            onChange={(event) => onChange({ ...details, furnishing: (event.target.value || null) as PropertyDetails["furnishing"] })}>
-            <option value="">Unspecified</option>
-            <option>Furnished</option><option>Partly furnished</option><option>Unfurnished</option>
-          </select>
-        </label>
         {legacy && <>
         <label>
           <span className="label">Smoking</span>
@@ -55,25 +62,19 @@ export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
         </label>}
         </>}
       </div>
-      <fieldset className="mt-4">
-        <legend className="font-semibold">What you’ll find here.</legend>
+      <fieldset className="mt-3">
+        <legend className="sr-only">What you’ll find here.</legend>
+        <p className="text-sm text-ink-muted">Select everything your home offers.</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          {filterableAmenities.map((amenity) => {
-            const value = details.featureFlags?.[amenity] ?? (details.amenities.includes(amenity) ? true : null);
-            return <label key={amenity}>
-              <span className="label">{amenityLabels[amenity]}</span>
-              <select className="field" value={value === null ? "" : String(value)} onChange={(event) => {
-                const state = event.target.value === "" ? null : event.target.value === "true";
-                const amenities = details.amenities.filter((item) => item !== amenity);
-                onChange({ ...details, amenities: state === true ? [...amenities, amenity] : amenities,
-                  featureFlags: { ...details.featureFlags, [amenity]: state } });
-              }}>
-                <option value="">Unspecified</option>
-                <option value="true">Yes</option>
-                <option value="false">No</option>
-              </select>
-            </label>;
-          })}
+          <SearchFilter label="Furnished" checked={details.furnishing === "Furnished"} onChange={checked => {
+            if (checked && details.furnishing !== "Furnished") previousFurnishing.current = details.furnishing;
+            onChange({ ...details, furnishing: checked ? "Furnished" : previousFurnishing.current });
+          }} />
+          {filterableAmenities.map(amenity => (
+            <SearchFilter key={amenity} label={amenityLabels[amenity]}
+              checked={details.featureFlags?.[amenity] ?? details.amenities.includes(amenity)}
+              onChange={checked => setAmenity(amenity, checked ? true : null)} />
+          ))}
           {legacy && (Object.keys(amenityLabels) as (keyof typeof amenityLabels)[])
             .filter(amenity => !filterableAmenities.some(key => key === amenity)).map((amenity) => (
               <label key={amenity} className="flex min-h-11 items-center gap-2 text-sm">
@@ -86,6 +87,33 @@ export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
             ))}
         </div>
       </fieldset>
+      <details className="mt-3">
+        <AccordionSummary>Furnishing and unavailable features</AccordionSummary>
+        <div className="mt-2 space-y-3">
+          <label className="block">
+            <span className="label">Furnishing</span>
+            <select className="field" value={details.furnishing ?? ""}
+              onChange={event => {
+                const furnishing = (event.target.value || null) as PropertyDetails["furnishing"];
+                if (furnishing !== "Furnished") previousFurnishing.current = furnishing;
+                onChange({ ...details, furnishing });
+              }}>
+              <option value="">Unspecified</option>
+              <option>Furnished</option><option>Partly furnished</option><option>Unfurnished</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend className="text-sm font-medium">Confirm features your home does not offer</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {filterableAmenities.map(amenity => (
+                <SearchFilter key={amenity} label={amenityLabels[amenity]}
+                  checked={details.featureFlags?.[amenity] === false}
+                  onChange={checked => setAmenity(amenity, checked ? false : null)} />
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      </details>
     </details>
   );
 }

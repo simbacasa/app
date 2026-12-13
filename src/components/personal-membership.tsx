@@ -166,6 +166,11 @@ export function PersonalMembership({ user, billing, payments, locale, checkout, 
           )}
         </details>
       )}
+      {current?.source === "payment" && billing?.status !== "withdrawn" && (
+        <Link href={de ? "/membership/withdraw?lang=de" : "/membership/withdraw"} className="v6-link inline-flex min-h-11 items-center text-sm">
+          {de ? "Vertrag widerrufen" : "Withdraw from contract"}
+        </Link>
+      )}
       <Link href={de ? "/terms#mitgliedschaft" : "/terms#membership"} className="v6-link inline-flex min-h-11 items-center text-sm">
         {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
       </Link>

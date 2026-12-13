@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { RetroDialog } from "./v6/retro-dialog";
 import { SearchForm } from "./search-form";
 import { fromDayNumber } from "@/lib/dates";
@@ -26,6 +26,7 @@ export function SearchSummary({
   type?: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const formId = useId();
   const nights = checkOut - checkIn;
 
   const short = (day: number) =>
@@ -54,8 +55,9 @@ export function SearchSummary({
       </button>
 
       {open && (
-        <RetroDialog title="Find a home" onClose={() => setOpen(false)} sheet bodyClassName="px-0 pt-2 pb-2 text-left">
-          <SearchForm mode="homes" canFilterSwaps={canFilterSwaps} onSearch={() => setOpen(false)} />
+        <RetroDialog title="Find a home" onClose={() => setOpen(false)} framed compactFrame lockScroll bodyClassName="px-0 text-left"
+          footer={<div className="flex justify-end"><button type="submit" form={formId} className="btn btn-primary">Search homes</button></div>}>
+          <SearchForm formId={formId} mode="homes" canFilterSwaps={canFilterSwaps} onSearch={() => setOpen(false)} />
         </RetroDialog>
       )}
     </>

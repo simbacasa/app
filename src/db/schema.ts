@@ -1,5 +1,5 @@
 import type { UtilityStatus } from "@/lib/utilities";
-import type { PropertyDetails } from "@/lib/property-details";
+import type { HomeAmenity, PropertyDetails } from "@/lib/property-details";
 import { sql } from "drizzle-orm";
 import type { ApplicationProfile } from "@/lib/application-profile";
 import type { ProfileAnswers } from "@/lib/profile-prompts";
@@ -237,6 +237,12 @@ export const listings = pgTable("listings", {
   workspace: boolean("workspace"),
   elevator: boolean("elevator"),
   stepFreeEntrance: boolean("step_free_entrance"),
+  balcony: boolean("balcony"),
+  bathtub: boolean("bathtub"),
+  washer: boolean("washer"),
+  dishwasher: boolean("dishwasher"),
+  terrace: boolean("terrace"),
+  garden: boolean("garden"),
   propertyDetails: jsonb("property_details").$type<PropertyDetails>(),
   utilitiesIncluded: boolean("utilities_included"),
   utilityStatus: text("utility_status").$type<UtilityStatus>(),
@@ -366,10 +372,11 @@ export const contactReveals = pgTable("contact_reveals", {
   listingId: integer("listing_id")
     .references(() => listings.id, { onDelete: "cascade" }),
   requestId: integer("request_id").references(() => housingRequests.id, { onDelete: "cascade" }),
+  memberId: text("member_id").references(() => users.id, { onDelete: "cascade" }),
   revealedAt: bigint("revealed_at", { mode: "number" }).notNull(),
 }, (t) => [
   index("idx_reveals_viewer_time").on(t.viewerId, t.revealedAt),
-  check("contact_reveal_one_post", sql`num_nonnulls(${t.listingId}, ${t.requestId}) = 1`),
+  check("contact_reveal_one_target", sql`num_nonnulls(${t.listingId}, ${t.requestId}, ${t.memberId}) = 1`),
   index("idx_reveals_request").on(t.requestId),
   index("idx_reveals_listing").on(t.listingId),
 ]);
@@ -438,6 +445,7 @@ export const housingRequests = pgTable("housing_requests", {
   budgetEndDay: integer("budget_end_day"),
 
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
+  preferredAmenities: text("preferred_amenities").array().$type<HomeAmenity[]>().notNull().default(sql`'{}'::text[]`),
   flintaOnly: boolean("flinta_only").notNull().default(false),
 
   /** An optional published home the seeker offers as a swap. */
@@ -516,9 +524,11 @@ export const stays = pgTable("stays", {
   /** The move-out day, as a day number. Reviews open on it; the bot asks the day after. */
   startsOn: integer("starts_on"),
   endsOn: integer("ends_on"),
+  arrangementId: uuid("arrangement_id"),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index("idx_stays_host").on(t.hostId), index("idx_stays_guest").on(t.guestId)]);
+}, (t) => [index("idx_stays_host").on(t.hostId), index("idx_stays_guest").on(t.guestId), index("idx_stays_arrangement").on(t.arrangementId).where(sql`${t.arrangementId} IS NOT NULL`)]);
 
 /** Written only: with so few stays per person, a star rating says little. */
 export const reviews = pgTable("reviews", {
@@ -527,9 +537,16 @@ export const reviews = pgTable("reviews", {
   authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   subjectId: text("subject_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
+  arrangementId: uuid("arrangement_id"),
+  answers: jsonb("answers").$type<("yes" | "partly" | "no")[]>(),
+  recommendation: text("recommendation", { enum: ["absolutely", "maybe", "no"] }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("uq_reviews_stay_author").on(t.stayId, t.authorId),
+  uniqueIndex("uq_reviews_arrangement_author").on(t.arrangementId, t.authorId),
+  check("reviews_arrangement_payload", sql`${t.arrangementId} IS NULL OR (${t.answers} IS NOT NULL AND jsonb_typeof(${t.answers}) = 'array' AND jsonb_array_length(${t.answers}) = 4 AND ${t.recommendation} IS NOT NULL AND ${t.recommendation} IN ('absolutely', 'maybe', 'no'))`),
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
@@ -546,11 +563,12 @@ export const stayFeedback = pgTable("stay_feedback", {
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  concernOnly: boolean("concern_only").notNull().default(false),
   flagOpen: boolean("flag_open").notNull().default(false),
   handledBy: text("handled_by").references(() => users.id, { onDelete: "set null" }),
   handledAt: timestamp("handled_at", { withTimezone: true }),
 }, (t) => [
-  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId),
+  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId, t.concernOnly),
   index("idx_stay_feedback_created").on(t.createdAt),
   check("stay_feedback_role", sql`${t.role} IN ('host', 'guest')`),
   check("stay_feedback_mood", sql`${t.mood} IN ('great', 'fine', 'not_right')`),

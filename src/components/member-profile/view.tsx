@@ -11,14 +11,17 @@ import { HistoryBack } from "@/components/v6/history-back";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
-import { currentUser } from "@/lib/session";
+import { ContactReveal } from "@/components/contact-reveal";
+import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { currentUser, isMember } from "@/lib/session";
 import { getPublicProfile } from "@/lib/members";
 import { getDb } from "@/db";
 import { availabilityBlocks, housingRequests, listingPhotos, listings, users } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
-import { Avatar } from "@/components/avatar";
-import { reviewsAbout } from "@/lib/stays";
-import { reviewsEnabled } from "@/lib/pilot-flags";
+import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
+import { ExperienceStories } from "@/components/experience-stories";
+import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
 import { MemberVerification } from "@/components/member-verification";
 import { profilePromptKeys, profilePrompts } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
@@ -58,8 +61,11 @@ export async function MemberProfile({ id, lang, owner, next }: {
   });
   const db = getDb();
   const today = todayInBerlin();
-  const [reviews, places, searches, billingInformation] = await Promise.all([
-    reviewsEnabled() ? reviewsAbout(id) : Promise.resolve([]),
+  const showExperiences = experiencesEnabled() && viewer.memberStatus === "member" && !viewer.isBanned
+    && person.memberStatus === "member" && !person.isBanned;
+  const [reviews, experienceCount, places, searches, billingInformation] = await Promise.all([
+    showExperiences ? publishedExperiences(id) : [],
+    showExperiences ? completedExperienceCount(id) : 0,
     db.select({
       id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
       currency: listings.currency, fixedStayCents: listings.fixedStayCents,
@@ -113,6 +119,13 @@ export async function MemberProfile({ id, lang, owner, next }: {
             {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
           </p>
           {editableProfile && <EditProfileTrigger profile={editableProfile} next={next} />}
+          {!isSelf && person.memberStatus === "member" && !person.isBanned && (
+            <div className="mt-3">
+              <ContactReveal kind="profile" memberId={id} contactName={firstName} locale={locale}
+                available={person.availableOnTelegram} signedIn member={isMember(viewer)}
+                onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />
+            </div>
+          )}
         </div>
       </header>
       {owner && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
@@ -210,35 +223,21 @@ export async function MemberProfile({ id, lang, owner, next }: {
         </section>
       )}
 
-      {/* Written reviews: hidden during the pilot (P0-F, REVIEWS_ENABLED). Data is kept. */}
-      {reviewsEnabled() && <section className="mt-7">
-        <h2 className="v6-h2">
-          Reviews.{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
-        </h2>
-        {reviews.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-muted">No reviews yet.</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {reviews.map((r) => (
-              <article key={r.id} className="py-3">
-                <div className="flex items-center gap-2.5">
-                  <Avatar name={r.author.name} image={r.author.image} size={28} />
-                  <div className="min-w-0 text-sm">
-                    <Link href={`/members/${r.author.id}`} className="font-medium hover:underline">
-                      {r.author.name ?? "A member"}
-                    </Link>
-                    <span className="text-ink-faint">
-                      {" "}· {r.byHost ? "hosted them" : "stayed at their place"} ·{" "}
-                      {r.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
-                    </span>
-                  </div>
-                </div>
-                <p className="mt-2.5 whitespace-pre-wrap leading-relaxed">{r.body}</p>
-                <p className="mt-2 text-xs text-ink-faint">{r.listingTitle}</p>
-              </article>
-            ))}
+      {showExperiences && <section id="home-sharing-experiences" className="mt-7 scroll-mt-6">
+        <h2 className="v6-h2">Homes shared. Stories told.</h2>
+        {(experienceCount > 0 || reviews.length > 0) && (
+          <p className="mt-2 text-sm text-ink-muted">
+            {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
+            {reviews.length > 0 && ` · ${reviews.length} published ${reviews.length === 1 ? "review" : "reviews"}`}
+          </p>
+        )}
+        {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
+        {reviews.length > 0 && (
+          <div className="mt-3 border border-petrol/35 bg-paper px-3 pb-3 sm:px-4">
+            <ExperienceBreakdown counts={experienceCounts(reviews)} personal />
           </div>
         )}
+        <ExperienceStories reviews={reviews} />
       </section>}
       </div>
       </div>

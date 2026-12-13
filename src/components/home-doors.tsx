@@ -23,11 +23,12 @@ export function HomeDoors({ choices = false, className = "", auth, resume }: {
 }) {
   const choiceClass = "btn btn-secondary !flex !w-full !p-4 !text-left items-start justify-between gap-3";
   const primaryClass = "btn btn-primary !min-h-12 w-full";
+  const shareClass = `${primaryClass} btn-everyday btn-welcome-share`;
   const [intent, setIntent] = useState<"find" | "share" | null>(null);
   if (auth) return (
     <div className={className}>
       <button type="button" className={primaryClass} aria-haspopup="dialog" onClick={() => setIntent("find")}>Find a home</button>
-      <button type="button" className={primaryClass} aria-haspopup="dialog" onClick={() => setIntent("share")}>Share a home</button>
+      <button type="button" className={shareClass} aria-haspopup="dialog" onClick={() => setIntent("share")}>Share a home</button>
       {intent && <RetroDialog title="Welcome to SimbaCasa" lockScroll onClose={() => setIntent(null)}>
         {auth[intent]}
       </RetroDialog>}
@@ -40,7 +41,7 @@ export function HomeDoors({ choices = false, className = "", auth, resume }: {
       ) : (
         <DetailedSearch tab="homes" homepage={{}} label="Find a home" initialOpen={resume === "find"} triggerClassName={primaryClass} showIcon={false} />
       )}
-      <PublishingQuickStart kind="offer" className={choices ? choiceClass : primaryClass}>
+      <PublishingQuickStart kind="offer" className={choices ? choiceClass : shareClass}>
         {choices ? <DoorChoice door="share" /> : "Share a home"}
       </PublishingQuickStart>
     </div>

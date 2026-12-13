@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { paintBannerWater, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
 export function HomeBanner() {
@@ -36,7 +37,7 @@ export function HomeBanner() {
 
     function draw(delta: number) {
       elapsed.current = (elapsed.current + delta / 30_000) % 1;
-      paintBannerWater(frame, elapsed.current);
+      paintBannerWater(frame, elapsed.current, "pastel-turquoise");
       surface?.putImageData(frame, 0, 0);
     }
 
@@ -57,7 +58,7 @@ export function HomeBanner() {
         {Array.from({ length: 8 }, (_, index) => (
           <span className="home-banner-pair" key={index}>
             <span className="home-banner-word">SIMBACASA</span>
-            <span className="home-banner-lion" />
+            <Mascot className="home-banner-lion" pose="run" facing="left" rays="full" />
           </span>
         ))}
       </div>

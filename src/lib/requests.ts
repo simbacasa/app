@@ -51,6 +51,7 @@ export function requestToSearch(r: HousingRequest): SearchParams {
     roomType: r.roomType === "either" ? null : r.roomType,
     flintaOnly: r.flintaOnly,
     anmeldung: r.needsAnmeldung,
+    preferences: { furnished: false, utilities: false, amenities: r.preferredAmenities ?? [] },
     pets: r.withPets,
     bbox: null,
     // Around the city's centre: near enough to commute, across city limits.
@@ -171,6 +172,7 @@ function requestValues(input: RequestInput) {
     budgetStartDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.startDay : null,
     budgetEndDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.endDay : null,
     needsAnmeldung: input.needsAnmeldung,
+    preferredAmenities: input.preferredAmenities && [...new Set(input.preferredAmenities)],
     flintaOnly: input.flintaOnly,
     swapListingId: input.swapListingId,
   };

@@ -18,9 +18,9 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
     ? (tab === "homes" ? "Search homes" : "Search for guests")
     : (tab === "homes" ? "Show homes" : "Show searches");
   const defaultTriggerClass = homepage
-    ? "btn btn-primary min-h-11 shrink-0 gap-2 whitespace-nowrap px-2.5 text-center text-sm sm:px-3"
+    ? "btn btn-primary btn-everyday min-h-11 shrink-0 gap-2 whitespace-nowrap px-2.5 text-center text-sm sm:px-3"
     : quiet ? "action-text v6-link inline-flex min-h-11 items-center text-sm"
-      : "v3-retro-btn inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium text-petrol max-md:shadow-none md:px-4";
+      : "v3-retro-btn btn-everyday inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium text-petrol max-md:shadow-none md:px-4";
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={triggerClassName ?? defaultTriggerClass}>
@@ -41,9 +41,9 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
       </button>
       {open && (
         <RetroDialog title={homepage ? (tab === "homes" ? "Find a home" : "Find a guest") : "Filters"} onClose={() => setOpen(false)}
-                     framed={Boolean(homepage)} sheet={!homepage} lockScroll bodyClassName="px-0 text-left"
+                     framed compactFrame lockScroll bodyClassName="px-0 text-left"
                      footer={<div className="flex flex-wrap justify-end gap-2">
-                       {!homepage && <button type="reset" form={formId} className="btn btn-secondary min-h-11">Reset filters</button>}
+                       {!homepage && <button type="reset" form={formId} className="btn btn-secondary retro-compact-control">Reset filters</button>}
                        <button type="submit" form={formId} className="btn btn-primary min-h-11">{submitLabel}</button>
                      </div>}>
           <SearchForm formId={formId} canFilterSwaps={canFilterSwaps} locationInToolbar={!homepage} initialCity={homepage?.city} scopedCountry={homepage?.country ?? scopedCountry} mode={tab === "homes" ? "homes" : "people"} onSearch={() => setOpen(false)} />

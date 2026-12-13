@@ -12,6 +12,7 @@ const labels = {
   offers: "Home offers",
   searches: "Home searches",
   connections: "Connections",
+  experiences: "Home-sharing experiences",
   telegram: "Telegram",
   settings: "Settings",
 };
@@ -85,10 +86,11 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
   } else if (section === "connections") {
     const rows = await db`
       WITH confirmed AS (
-        SELECT DISTINCT ON (s.listing_id,s.host_id,s.guest_id,s.starts_on,s.ends_on,CASE WHEN s.listing_id IS NULL THEN s.id END)
-          s.id,s.listing_title,s.starts_on,s.ends_on,s.created_at,h.name AS host,g.name AS guest
+        SELECT min(s.id) AS id, max(s.listing_title) AS listing_title, min(s.starts_on) AS starts_on,
+          max(s.ends_on) AS ends_on, min(s.created_at) AS created_at, max(h.name) AS host, max(g.name) AS guest
         FROM stays s JOIN users h ON h.id=s.host_id JOIN users g ON g.id=s.guest_id
-        ORDER BY s.listing_id,s.host_id,s.guest_id,s.starts_on,s.ends_on,CASE WHEN s.listing_id IS NULL THEN s.id END,s.created_at
+        WHERE s.cancelled_at IS NULL
+        GROUP BY coalesce(s.arrangement_id::text, 'historical:' || s.id::text)
       ) SELECT * FROM confirmed ORDER BY created_at DESC
     `;
     const months = new Map<string, number>();
@@ -97,13 +99,70 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       months.set(month, (months.get(month) ?? 0) + 1);
     }
     body = <><h2 className="v6-h2">Successful home connections per month.</h2>
-      <p className="my-2 text-sm text-ink-muted">Recorded stays between members. Separate confirmed date periods are counted separately. Self-reported searches without a linked stay are excluded.</p>
-      <Table columns={["Month", "Confirmed periods"]} rows={[...months]} />
-      <h2 className="v6-h2 mt-5">Recent confirmed stays</h2>
-      <Table columns={["Offer", "Host", "Guest", "Dates", "Recorded"]} rows={rows.slice(0, 100).map(row => [
+      <p className="my-2 text-sm text-ink-muted">Confirmed arrangements between members. Each new arrangement counts once. Older stay records are counted individually where their relationship is unknown.</p>
+      <Table columns={["Month", "Confirmed arrangements"]} rows={[...months]} />
+      <h2 className="v6-h2 mt-5">Recent confirmed arrangements</h2>
+      <Table columns={["Offer", "Host", "Guest", "Date range", "Recorded"]} rows={rows.slice(0, 100).map(row => [
         row.listing_title,row.host ?? "Host",row.guest ?? "Guest",
         row.starts_on == null || row.ends_on == null ? "No dates recorded" : formatRange(row.starts_on,row.ends_on),date(row.created_at),
       ])} /></>;
+  } else if (section === "experiences") {
+    const [reviews, metrics, history] = await Promise.all([
+      db`
+        SELECT r.id,r.arrangement_id,a.name AS author,b.name AS subject,r.answers,r.recommendation,r.body,
+          s.host_id=r.author_id AS by_host,s.listing_title,r.hidden_at,
+          ARRAY(SELECT f.id FROM stay_feedback f JOIN stays reported ON reported.id=f.stay_id
+            WHERE reported.arrangement_id=r.arrangement_id AND (f.concern_only OR f.flag_open)
+            ORDER BY f.created_at DESC) AS concern_ids,
+          r.published_at IS NOT NULL OR (SELECT max(ends_on)+14<=${today} FROM stays
+            WHERE arrangement_id=r.arrangement_id AND cancelled_at IS NULL) AS published
+        FROM reviews r JOIN stays s ON s.id=r.stay_id JOIN users a ON a.id=r.author_id JOIN users b ON b.id=r.subject_id
+        WHERE r.arrangement_id IS NOT NULL ORDER BY r.created_at DESC LIMIT 100
+      `,
+      db`
+        WITH eligible AS (
+          SELECT arrangement_id,max(host_id) AS host_id,max(guest_id) AS guest_id
+          FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND guest_id IS NOT NULL
+          GROUP BY arrangement_id HAVING count(ends_on)=count(*) AND max(ends_on)<=${today}
+        ), participants AS (
+          SELECT e.arrangement_id,x.role,x.member FROM eligible e
+          CROSS JOIN LATERAL (VALUES ('host',e.host_id),('guest',e.guest_id)) AS x(role,member)
+        )
+        SELECT p.role,count(*)::integer AS eligible,count(r.id)::integer AS submitted,
+          count(*) FILTER (WHERE r.recommendation='absolutely')::integer AS again,
+          count(*) FILTER (WHERE r.answers->>2 IN ('partly','no'))::integer AS communication,
+          count(*) FILTER (WHERE p.role='guest' AND r.answers->>3 IN ('partly','no'))::integer AS fairness,
+          count(*) FILTER (WHERE p.role='host' AND (r.answers->>0 IN ('partly','no') OR r.answers->>3 IN ('partly','no')))::integer AS care
+        FROM participants p LEFT JOIN reviews r ON r.arrangement_id=p.arrangement_id AND r.author_id=p.member
+        GROUP BY p.role
+      `,
+      db`SELECT actor_id,action,target,reason,created_at FROM hq_audit
+         WHERE action IN ('experience-hide','experience-restore') ORDER BY created_at DESC LIMIT 100`,
+    ]);
+    const proportion = (value: number, total: number) => total ? `${Math.round(100 * value / total)}% (${value}/${total})` : "No responses";
+    body = <>
+      <h2 className="v6-h2">Community feedback</h2>
+      <Table columns={["Role","Participation","Would share again","Communication concerns","Fairness concerns","Care concerns"]}
+        rows={metrics.map(row => [row.role,proportion(row.submitted,row.eligible),proportion(row.again,row.submitted),
+          proportion(row.communication,row.submitted),row.role === "guest" ? proportion(row.fairness,row.submitted) : "Guest question",
+          row.role === "host" ? proportion(row.care,row.submitted) : "Host questions"])} />
+      <h2 className="v6-h2 mt-5">Submitted experiences</h2>
+      <p className="text-sm text-ink-muted">Keep critical experiences visible unless they breach the House Rules. Confidential stay reports remain in After stays.</p>
+      <Table columns={["Arrangement","Feedback","Visibility","Moderation"]} rows={reviews.map(row => [
+        <div key="stay">{row.listing_title}<br />{row.author} ({row.by_host ? "host" : "guest"}) to {row.subject}<br />{row.arrangement_id}</div>,
+        <div key="review" className="whitespace-pre-wrap break-words">{row.answers.join(" · ")}<br />{row.recommendation}<br />{row.body}</div>,
+        <div key="visibility">{row.hidden_at ? "Hidden" : row.published ? "Published" : "Awaiting publication"}
+          {row.concern_ids.map((id: number) => <Link key={id} href={`/admin#feedback-${id}`} className="v6-link block">Confidential concern</Link>)}</div>,
+        hqCanWrite(admin) ? <form key="moderate" method="post" action="/api/admin/experiences">
+          <input type="hidden" name="id" value={row.id} />
+          <input type="hidden" name="action" value={row.hidden_at ? "restore" : "hide"} />
+          <label className="block text-sm">Reason<input name="reason" className="field" maxLength={500} required /></label>
+          <button className="btn btn-secondary mt-2">{row.hidden_at ? "Restore review" : "Hide review"}</button>
+        </form> : null,
+      ])} />
+      <h2 className="v6-h2 mt-5">Moderation history</h2>
+      <Table columns={["Review","Action","Staff","Reason","Date"]} rows={history.map(row => [row.target,row.action,row.actor_id,row.reason,date(row.created_at)])} />
+    </>;
   } else if (section === "telegram") {
     const [posts, notices] = await Promise.all([
       db`SELECT post_key,state,attempts,updated_at FROM telegram_posts ORDER BY updated_at DESC LIMIT 100`,

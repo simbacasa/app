@@ -1,3 +1,4 @@
+import type { PropertyDetails } from "./property-details";
 import { meetsAccommodationRequirements, type AccommodationCapabilities, type AccommodationRequirements } from "./explore-filters";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 import { mergeBlocks, totalNights } from "./blocks";
@@ -17,7 +18,7 @@ import { budgetPerNightCents, SEARCH_RADIUS_M, type HousingRequest } from "./req
 import { distanceM } from "./swap";
 
 export type PeopleRequest = Pick<HousingRequest,
-  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay">> & AccommodationRequirements;
+  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay" | "preferredAmenities">> & AccommodationRequirements;
 
 export interface PeopleCriteria {
   availability?: { startDay: number; endDay: number }[];
@@ -34,6 +35,7 @@ export interface PeopleCriteria {
   pricePeriod?: PricePeriod | null;
   requireKnownBudget?: boolean;
   capabilities?: AccommodationCapabilities;
+  amenities?: Readonly<PropertyDetails["amenities"]>;
   prices?: Prices;
   minNights?: number | null;
   maxNights?: number | null;
@@ -66,6 +68,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
     if (c.roomType && r.roomType !== "either" && r.roomType !== c.roomType) continue;
 
     if (c.capabilities && !meetsAccommodationRequirements(c.capabilities, r)) continue;
+    if (c.amenities && r.preferredAmenities?.some(key => !c.amenities?.includes(key))) continue;
     const comparesPrice = c.fixedStayPrice || c.prices || c.priceCents != null;
     if (comparesPrice && c.currency && r.maxBudgetCents !== null && c.currency !== r.currency) continue;
 
@@ -151,6 +154,7 @@ export function criteriaForListing(l: {
   lat: number; lng: number; currency: string; maxGuests: number; roomType: "whole_flat" | "shared";
   blocks: { startDay: number; endDay: number }[];
   fixedStayPrice?: FixedStayPrice | null;
+  propertyDetails?: PropertyDetails | null;
   priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
 } & AccommodationCapabilities & { minNights?: number | null; maxNights?: number | null }): PeopleCriteria {
   const first = [...l.blocks].sort((a, b) => a.startDay - b.startDay)[0];
@@ -169,6 +173,7 @@ export function criteriaForListing(l: {
     pricePeriod: rate ? rate[0] : null,
     currency: l.currency,
     roomType: l.roomType,
+    ...(l.propertyDetails !== undefined ? { amenities: l.propertyDetails?.amenities ?? [] } : {}),
     ...(l.anmeldung !== undefined || l.petsAllowed !== undefined || l.flintaOnly !== undefined
       ? { prices: l, minNights: l.minNights, maxNights: l.maxNights, capabilities: { anmeldung: l.anmeldung, petsAllowed: l.petsAllowed, flintaOnly: l.flintaOnly } }
       : {}),

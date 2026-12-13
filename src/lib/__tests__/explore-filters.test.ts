@@ -9,9 +9,9 @@ describe("Explore filters", () => {
     expect(readHomeTypes("")).toEqual([]);
   });
 
-  it("ignores retired amenities and requires confirmed retained amenities", () => {
+  it("ignores unknown keys and requires confirmed selected amenities", () => {
     const preferences = readHomePreferences({ furnished: "1", amenities: "wifi|washer|wifi|unknown" });
-    expect(preferences.amenities).toEqual(["wifi"]);
+    expect(preferences.amenities).toEqual(["wifi", "washer"]);
     expect(matchesHomePreferences({
       utilitiesIncluded: null,
       propertyDetails: { ...emptyPropertyDetails, furnishing: "Furnished", amenities: ["washer"] },
@@ -20,6 +20,19 @@ describe("Explore filters", () => {
       utilitiesIncluded: null,
       propertyDetails: { ...emptyPropertyDetails, furnishing: "Furnished", amenities: ["wifi", "washer"] },
     }, preferences)).toBe(true);
+  });
+
+  it("accepts each expanded amenity and requires explicit availability", () => {
+    const preferences = readHomePreferences({ amenities: "balcony|bathtub|washer|dishwasher|terrace|garden" });
+    expect(preferences.amenities).toHaveLength(6);
+    expect(matchesHomePreferences({
+      utilitiesIncluded: null,
+      propertyDetails: { ...emptyPropertyDetails, amenities: preferences.amenities },
+    }, preferences)).toBe(true);
+    expect(matchesHomePreferences({
+      utilitiesIncluded: null,
+      propertyDetails: { ...emptyPropertyDetails, amenities: preferences.amenities.slice(1) },
+    }, preferences)).toBe(false);
   });
 
   it("requires confirmed facts and accepts unspecified facts when no filter is applied", () => {

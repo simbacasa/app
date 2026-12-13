@@ -19,6 +19,7 @@ interface Props {
   /** Who shares it. Only passed for approved members; null hides the line. */
   host?: ResultHost | null;
   footer?: React.ReactNode;
+  pinned?: boolean;
   /** LOCAL DRAFT: the host is open to swapping this place. */
   swap?: boolean;
   searchUrl?: string;
@@ -34,14 +35,14 @@ interface Props {
  *
  * Phone: photo on top. From `sm`: a large print beside the text.
  */
-export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer }: Props) {
+export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer, pinned = false }: Props) {
   const query = new URLSearchParams();
   if (searchUrl) query.set("fromSearch", searchUrl);
   if (locale === "de") query.set("lang", locale);
   const href = `/listing/${listing.id}${query.size ? `?${query}` : ""}`;
 
   return (
-    <article className="group block py-5 sm:flex sm:items-start sm:gap-5">
+    <article className={`group block py-5 sm:flex sm:items-start sm:gap-5 ${pinned ? "pinned-listing my-3 border border-line bg-paper px-3" : ""}`}>
       <Cover listing={listing} href={href} locale={locale} />
       <div className="min-w-0 flex-1 pt-3 sm:pt-0">
         <Link href={href} className="group/listing-link block">
@@ -71,7 +72,7 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
  * A listing that doesn't fit as posted, with exactly what doesn't fit. It
  * never says "available": the host would have to agree to something first.
  */
-export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer }:
+export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, bothWays = null, searchUrl, locale = "en", footer, pinned = false }:
   Props & { listing: ResultListing & { near: NearMiss } }) {
   const requested = { checkIn, checkOut };
   const partial = listing.near.shortfalls.find((reason) => reason.kind === "partialAvailability");
@@ -85,7 +86,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
   const href = `/listing/${listing.id}${query.size ? `?${query}` : ""}`;
 
   return (
-    <article className="group block py-5 sm:flex sm:items-start sm:gap-5">
+    <article className={`group block py-5 sm:flex sm:items-start sm:gap-5 ${pinned ? "pinned-listing my-3 border border-line bg-paper px-3" : ""}`}>
       <Cover listing={listing} href={href} locale={locale} muted />
       <div className="min-w-0 flex-1 pt-3 sm:pt-0">
         <Link href={href} className="group/listing-link block">

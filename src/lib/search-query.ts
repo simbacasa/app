@@ -123,7 +123,8 @@ function commonFilters(
   if (p.preferences?.furnished) clauses.push("l.furnishing = 'Furnished'");
   if (p.preferences?.utilities) clauses.push("coalesce(l.utility_status = 'included', l.utilities_included) IS TRUE");
   if (p.preferences?.amenities.length) {
-    const columns = { wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step_free_entrance" };
+    const columns = { wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step_free_entrance",
+      balcony: "balcony", bathtub: "bathtub", washer: "washer", dishwasher: "dishwasher", terrace: "terrace", garden: "garden" };
     for (const amenity of p.preferences.amenities) {
       const column = columns[amenity];
       if (column) clauses.push(`l.${column} IS TRUE`);

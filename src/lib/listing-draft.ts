@@ -10,7 +10,7 @@ import { utilityStatuses } from "./utilities";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { emptyPropertyDetails, propertyDetailsSchema } from "./property-details";
+import { emptyPropertyDetails, homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
 import { toDayNumber, todayInBerlin, fromDayNumber } from "./dates";
 
 export const MAX_POST_CHARS = 6000;
@@ -52,7 +52,7 @@ const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, address: true, 
   neighbourhood: z.string().optional(),
   propertyDetails: z.object({
     furnishing: propertyDetailsSchema.shape.furnishing.unwrap().optional(),
-    amenities: z.array(z.enum(["wifi", "workspace", "elevator", "stepFreeEntrance"])).max(4),
+    amenities: z.array(homeAmenitySchema).max(retainedHomeFeatures.length),
   }),
 });
 
@@ -68,6 +68,7 @@ const SearchDraft = z.object({
   budget: z.number().nonnegative().nullable(),
   budgetPeriod: z.enum(["night", "week", "month", "total"]).nullable(),
   needsAnmeldung: z.boolean().nullable(),
+  preferredAmenities: z.array(homeAmenitySchema).max(retainedHomeFeatures.length).optional(),
   withPets: z.boolean().nullable(),
   withChildren: z.boolean().nullable(),
   flintaOnly: z.boolean().nullable(),
@@ -88,7 +89,7 @@ city, number of guests, or requirements. Extract distinct requested periods with
 start and move-out dates. Do not combine disconnected periods. Only set an actual budget together
 with an explicit unit. Never convert currencies. Preserve the member's original language and wording
 in the description, with private contact details and addresses omitted. Preserve stated furnishing and
-amenity preferences in the description, distinguishing requirements from preferences.
+amenity preferences in the description, distinguishing requirements from preferences. Populate preferredAmenities only when the seeker explicitly asks for a supported amenity. Leave unstated, unwanted or ambiguous amenities out.
 The structured fields are city, preferred neighbourhoods, requested periods, date flexibility,
 room type, number of guests, pets, Anmeldung, FLINTA housing and a budget explicitly
 per night, week or month. Keep references to accompanying children in the description. Use total only for an explicitly stated total-stay budget tied to one continuous requested period.
@@ -107,7 +108,7 @@ Rules:
 - fixedStayEuros: only extract an explicit total for one continuous stated period. Never convert it to other rates.
 - Prices are whole numbers as the post gives them, in the local currency (£ in the UK, $ in the US, € in the euro area); the form uses the currency of the address. Don't convert between currencies. "Warm" rent is the price; ignore "kalt" rent if a warm one is given. Put a monthly price in priceMonthEuros, a weekly one in priceWeekEuros, a nightly one in priceNightEuros.
 - Omit neighbourhood and individual optional propertyDetails keys if missing or ambiguous. Do not write null for those optional fields.
-- propertyDetails: extract explicitly stated furnishing, Wi-Fi, workspace, elevator and entrance accessibility. Set stepFreeEntrance only if the post explicitly describes step-free access at the entrance. Leave other amenities and home details in the personal description. Omit other occupants’ personal information.
+- propertyDetails: extract explicitly stated furnishing and available Wi-Fi, workspace, elevator, step-free entrance, balcony, bathtub, washing machine, dishwasher, terrace and garden access. Only list clearly available amenities. Missing or unclear information stays unknown. Set stepFreeEntrance only if the post explicitly describes step-free access at the entrance. Leave other amenities and home details in the personal description. Omit other occupants’ personal information.
 - utilityStatus: included, partly_included or not_included, only when explicitly stated. mandatoryCosts: describe mandatory costs outside rent in the original language, including any stated amount and billing frequency. Set it to null if unknown.
 - roomType: "whole_flat" for an entire private home (apartment, house, studio, or another self-contained living space), "shared" for a room in a shared home (including a shared house or WG). Use null if the post does not establish whether the home is shared or private.
 - flintaOnly: true only if the post says FLINTA, women only, or similar. anmeldung: true only if it says registration (Anmeldung) is possible; this only exists in Germany. petsAllowed: true only if it says pets are welcome.

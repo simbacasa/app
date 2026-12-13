@@ -3,6 +3,7 @@
  * carried in the URL to the post form (through sign-in for visitors).
  * Only these keys survive, each checked, so nothing else rides along.
  */
+import { readAmenities, type Amenity } from "./explore-filters";
 import { toDayNumber } from "./dates";
 import { isPricePeriod, type PricePeriod } from "./pricing";
 
@@ -42,6 +43,7 @@ export interface PostPrefill {
   guests: number | null;
   price: { amount: number; period: PricePeriod } | null;
   roomType: "whole_flat" | "shared" | null;
+  preferredAmenities?: Amenity[];
 }
 
 export function readPostPrefill(raw: Raw): PostPrefill {
@@ -56,7 +58,9 @@ export function readPostPrefill(raw: Raw): PostPrefill {
   const unit = get(raw, "budgetUnit");
   const roomType = get(raw, "roomType");
   const city = text(get(raw, "city"), 80);
+  const preferredAmenities = readAmenities(get(raw, "amenities"));
   return {
+    ...(preferredAmenities.length ? { preferredAmenities } : {}),
     place: text(get(raw, "place"), 120),
     city,
     country: country && /^[A-Z]{2}$/.test(country) ? country : null,
@@ -84,6 +88,7 @@ export function postPrefillQuery(raw: Raw): string {
   }
   if (p.guests !== null) q.set("guests", String(p.guests));
   if (p.price) { q.set("maxPrice", String(p.price.amount)); q.set("budgetUnit", p.price.period); }
+  if (p.preferredAmenities?.length) q.set("amenities", p.preferredAmenities.join("|"));
   if (p.roomType) q.set("roomType", p.roomType);
   return q.toString();
 }

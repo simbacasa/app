@@ -1,5 +1,9 @@
 "use client";
 
+import { SearchFilter } from "@/components/v6/search-filter";
+import { amenityLabels, retainedHomeFeatures, type HomeAmenity } from "@/lib/property-details";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
+
 import { MyPostsLink } from "@/components/my-posts-back";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
@@ -85,6 +89,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const [budget, setBudget] = useState(e?.maxBudgetCents != null ? String(e.maxBudgetCents / 100) : p?.price ? String(p.price.amount) : "");
   const [matchNotificationMode, setMatchNotificationMode] = useState<MatchNotificationMode | null>(null);
   const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? p?.price?.period ?? "month");
+  const [preferredAmenities, setPreferredAmenities] = useState<HomeAmenity[]>(e?.preferredAmenities ?? p?.preferredAmenities ?? []);
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
   const [flintaOnly, setFlintaOnly] = useState(e?.flintaOnly ?? false);
   // LOCAL DRAFT: offer one of your own places as a swap.
@@ -108,7 +113,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const apply = usePublishingExtraction({
     location: { place, suggestedCity, suggestedAreas, areas },
     note, periods: { checkIn, checkOut, extraPeriods }, datesFlexible, roomType, guests,
-    budget: [budget, budgetPeriod], needsAnmeldung, withPets, withChildren, flintaOnly,
+    budget: [budget, budgetPeriod], preferredAmenities, needsAnmeldung, withPets, withChildren, flintaOnly,
   });
 
   function applyDraft(draft: SearchListingDraft) {
@@ -128,6 +133,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if (draft.budget !== null && draft.budgetPeriod) apply("budget", [String(draft.budget), draft.budgetPeriod], ([amount, period]) => {
       setBudget(amount); setBudgetPeriod(period as typeof budgetPeriod);
     });
+    if (draft.preferredAmenities?.length) apply("preferredAmenities", draft.preferredAmenities, setPreferredAmenities);
     if (draft.needsAnmeldung !== null) apply("needsAnmeldung", draft.needsAnmeldung, setNeedsAnmeldung);
     if (draft.withPets !== null) apply("withPets", draft.withPets, setWithPets);
     if (draft.withChildren != null) apply("withChildren", draft.withChildren, setWithChildren);
@@ -188,6 +194,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if ("budget" in values) setBudget(values.budget as typeof budget);
     if ("matchNotificationMode" in values) setMatchNotificationMode(values.matchNotificationMode as typeof matchNotificationMode);
     if ("budgetPeriod" in values) setBudgetPeriod(values.budgetPeriod as typeof budgetPeriod);
+    if (Array.isArray(values.preferredAmenities)) setPreferredAmenities(retainedHomeFeatures.filter(key => (values.preferredAmenities as unknown[]).includes(key)));
     if ("needsAnmeldung" in values) setNeedsAnmeldung(values.needsAnmeldung as typeof needsAnmeldung);
     if ("flintaOnly" in values) setFlintaOnly(values.flintaOnly as typeof flintaOnly);
     if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
@@ -244,7 +251,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: note.trim() || null, roomType,
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
-        budgetPeriod, matchNotificationMode: !existing ? matchNotificationMode ?? undefined : undefined, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+        budgetPeriod, preferredAmenities, matchNotificationMode: !existing ? matchNotificationMode ?? undefined : undefined, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
         swapListingId: swapPlace?.id ?? null,
       });
       const response = await fetch(e ? `${endpoint}/${e.id}` : endpoint, {
@@ -257,7 +264,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || gate) savePublishingDraft({ sourceText, checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || gate) savePublishingDraft({ sourceText, checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -313,6 +320,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
               {guests}{withChildren ? ", with children" : ""}{withPets ? ", with a pet" : ""}
             </PreviewRow>
             <PreviewRow label="Budget">{budget ? `${symbol}${budget} ${budgetPeriod === "total" ? "total" : `/ ${budgetPeriod}`}` : "Any"}</PreviewRow>
+            {preferredAmenities.length > 0 && <PreviewRow label="Amenities">{preferredAmenities.map(amenity => amenityLabels[amenity]).join(" · ")}</PreviewRow>}
             <PreviewRow label="Swap">
               {swapPlace ? (
                 <>Your place: {swapPlace.title}<span className="block text-xs font-normal text-ink-muted">{swapPlace.city}</span></>
@@ -465,8 +473,16 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         </div>
       </Section>
 
-      <details className="border-t border-line pt-3">
-        <summary className="v6-link cursor-pointer py-3">Preferences</summary>
+      <details>
+        <AccordionSummary count={preferredAmenities.length}>Amenities</AccordionSummary>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {retainedHomeFeatures.map(key => <SearchFilter key={key} label={amenityLabels[key]} checked={preferredAmenities.includes(key)}
+            onChange={checked => setPreferredAmenities(values => checked ? [...values, key] : values.filter(value => value !== key))} />)}
+        </div>
+      </details>
+
+      <details>
+        <AccordionSummary>Preferences</AccordionSummary>
         <div className="space-y-4 pt-2">
         {place && cityAreas.length > 0 && (
           <>
@@ -480,7 +496,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
               <button key={area} type="button" onClick={() => toggleArea(area)}
                       aria-pressed={on}
                       className={`min-h-11 rounded-[3px] border px-3.5 text-sm transition-colors
-                        ${on ? "bg-petrol text-background border-petrol"
+                        retro-choice ${on ? "bg-petrol text-background border-petrol"
                              : "bg-transparent text-ink border-[#C9C4B8] hover:border-ink-muted"}`}>
                 {area}
               </button>

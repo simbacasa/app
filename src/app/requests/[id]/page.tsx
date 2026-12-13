@@ -1,3 +1,6 @@
+import { completedExperienceCount } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
+import { amenityLabels } from "@/lib/property-details";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
@@ -15,6 +18,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { ListingContactSection } from "@/components/listing-contact-section";
+import { contactAvailableSql } from "@/lib/contact";
 import { ContactReveal } from "@/components/contact-reveal";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { getDb } from "@/db";
@@ -73,13 +77,17 @@ export default async function RequestPage({ params, searchParams }: {
   }
 
   const [seeker] = isOwner ? [viewer] : !canSeeNames(viewer) ? [] : await getDb()
-    .select({ name: users.name, image: users.image, idCheckStatus: users.idCheckStatus }).from(users)
+    .select({ name: users.name, image: users.image, idCheckStatus: users.idCheckStatus, availableOnTelegram: contactAvailableSql() }).from(users)
     .where(eq(users.id, request.seekerId)).limit(1);
   const seekerIdentity = seeker ? { id: request.seekerId, name: seeker.name, image: seeker.image, idChecked: seeker.idCheckStatus === "verified" } : null;
+  const experienceCount = seekerIdentity && !isOwner && viewer.memberStatus === "member" && experiencesEnabled()
+    ? await completedExperienceCount(seekerIdentity.id) : 0;
   const contactProps = {
     listingId: request.id,
     kind: "search" as const,
     contactName: seeker?.name,
+    supportingText: "A shared home starts with a hello.",
+    available: seeker && "availableOnTelegram" in seeker ? seeker.availableOnTelegram : true,
     signedIn: Boolean(viewer),
     member: viewer ? isMember(viewer) : false,
     onboardingAccepted: viewer ? hasAcceptedOnboarding(viewer) : false,
@@ -129,7 +137,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className={`mx-auto max-w-3xl px-5 py-5 sm:py-8 ${isOwner ? "" : "lg:max-w-6xl lg:px-6 lg:pt-10"}`}>
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink href={isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore?tab=people"}>
+        <BackLink exploreReturn href={isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore?tab=people"}>
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>
@@ -148,17 +156,15 @@ export default async function RequestPage({ params, searchParams }: {
             </div>
             <RequestStatusBadge status={status} />
           </header>
-          <div className={isOwner ? "mt-3" : "mt-3 lg:hidden"}>
-            <MemberContactRow kind="search" locale={locale}
-              member={seekerIdentity}>
-              {!isOwner && <ContactReveal {...contactProps} compact />}
-            </MemberContactRow>
-          </div>
+          {isOwner && <div className="mt-3"><MemberContactRow kind="search" locale={locale} member={seekerIdentity} /></div>}
 
           <ListingOverview kind="search" facts={facts} locale={locale}>
             {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
           </ListingOverview>
 
+          {showMemberDetails && request.preferredAmenities?.length > 0 && (
+            <p className="mt-3 text-sm text-ink-muted">Amenities wanted · {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
+          )}
           {showMemberDetails && request.note && (
             <ListingStory kind="search" locale={locale}>{request.note}</ListingStory>
           )}
@@ -173,8 +179,8 @@ export default async function RequestPage({ params, searchParams }: {
           )}
         </div>
         {!isOwner && (
-          <ListingContactSection kind="search" member={seekerIdentity} locale={locale}
-            contact={<ContactReveal {...contactProps} fullWidth />} />
+          <ListingContactSection kind="search" member={seekerIdentity} locale={locale} experienceCount={experienceCount}
+            contact={status === "open" ? <ContactReveal {...contactProps} fullWidth /> : undefined} />
         )}
       </div>
 

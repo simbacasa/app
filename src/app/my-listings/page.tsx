@@ -1,3 +1,5 @@
+import { listMemberArrangements } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
 import Image from "next/image";
@@ -56,6 +58,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const matchConnection = requests.length ? await notificationConnection(user, withMyPostsOrigin("/my-listings", from)) : { connected: false };
   const now = new Date();
   const today = todayInBerlin(now);
+  const arrangements = experiencesEnabled() && user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
   const due = (confirmedAt: Date | null) => confirmedAt && confirmationStage(confirmedAt, now) !== "current";
   const language = lang === "de" ? "de" : "en";
   const suggestedGuests = new Map(await Promise.all(
@@ -74,6 +77,14 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
         <p className="mb-8 text-[0.9375rem] text-ink" role="status">Thank you. The SimbaCasa team will read it.</p>
       )}
 
+      {arrangements.length > 0 && <details className="mb-6">
+        <summary className="v6-link min-h-11 cursor-pointer">Home-sharing experiences</summary>
+        <ul className="space-y-2">{arrangements.map(arrangement => <li key={arrangement.id}>
+          <Link className="v6-link inline-flex min-h-11 items-center" href={`/experiences/${arrangement.id}`}>{arrangement.title}</Link>
+          <span className="ml-2 text-sm text-ink-muted">{arrangement.cancelled === arrangement.periods ? "Cancelled"
+            : arrangement.cancelled ? "Some dates cancelled" : arrangement.end_day !== null && arrangement.end_day <= today ? "Stay ended" : "Confirmed"}</span>
+        </li>)}</ul>
+      </details>}
       {/* Private check-in after a stay: only the team sees the answers (docs/STAY_FEEDBACK.md). */}
       {feedback.length > 0 && (
         <section aria-label="After your stays" className="mb-12 space-y-3">

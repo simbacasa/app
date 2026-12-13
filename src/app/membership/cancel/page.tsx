@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { currentUser } from "@/lib/session";
+import { billingFor } from "@/lib/membership-renewal";
 import { notFound } from "next/navigation";
 import { MembershipDeclarationForm } from "@/components/membership-declaration-form";
 import { renewalTestEnabled } from "@/lib/membership-contract";
@@ -10,9 +11,8 @@ export const metadata = { robots: { index: false } };
 export default async function DeclarationPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   if (!renewalTestEnabled()) notFound();
   const locale = membershipLocale((await searchParams).lang);
-  return <main lang={locale} className="mx-auto max-w-xl px-5 py-8">
-    <h1 className="v6-h1">{locale === "de" ? "Verträge hier kündigen" : "Cancel your contract"}</h1>
-    <Link className="v6-link mt-2 inline-block text-sm" href={locale === "de" ? "/membership/cancel" : "/membership/cancel?lang=de"} lang={locale === "de" ? "en" : "de"}>{locale === "de" ? "Read in English" : "Auf Deutsch lesen"}</Link>
-    <MembershipDeclarationForm locale={locale} withdraw={false} />
-  </main>;
+  const member = await currentUser().catch(() => null);
+  const billing = member ? await billingFor(member.id).catch(() => null) : null;
+  return <MembershipDeclarationForm locale={locale} withdraw={false}
+    prefill={{ name: member?.name ?? undefined, email: billing?.email || undefined, contractRef: billing?.subscriptionId ?? undefined }} />;
 }

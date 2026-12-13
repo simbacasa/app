@@ -1,10 +1,10 @@
 export const MIN_MONTHLY_EUROS = 5;
 export const MAX_MONTHLY_CENTS = 99_999_900;
-export const DEFAULT_MONTHLY_CENTS = 500;
+export const DEFAULT_MONTHLY_CENTS = 1000;
 
 export function isMonthlyContribution(cents: unknown): cents is number {
   return typeof cents === "number" && Number.isSafeInteger(cents)
-    && cents >= DEFAULT_MONTHLY_CENTS && cents <= MAX_MONTHLY_CENTS && cents % 100 === 0;
+    && cents >= MIN_MONTHLY_EUROS * 100 && cents <= MAX_MONTHLY_CENTS && cents % 100 === 0;
 }
 
 export function monthlyContributionCents(input: unknown): number | null {

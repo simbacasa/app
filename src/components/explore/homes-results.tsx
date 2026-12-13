@@ -200,11 +200,11 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                     note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
                   <div className="mt-2">
                     {twoWayExact.map((l) => (
-                      <ListingCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
+                      <ListingCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                    footer={contactRow(l.id)} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                     {twoWayNear.map((l) => (
-                      <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
+                      <NearMissCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                     footer={contactRow(l.id)} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
                     ))}
                   </div>
@@ -222,7 +222,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                   <div className="mt-2">
                     <ProgressiveList noun="homes">
                       {restExact.map((l) => (
-                        <ListingCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
+                        <ListingCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                      footer={contactRow(l.id)} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>
@@ -239,7 +239,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                   <div className="mt-2">
                     <ProgressiveList initial={5} step={5} noun="near matches">
                       {restNear.map((l) => (
-                        <NearMissCard key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
+                        <NearMissCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
                                       footer={contactRow(l.id)} swap={swapIds.has(l.id)} />
                       ))}
                     </ProgressiveList>

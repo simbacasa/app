@@ -1,7 +1,7 @@
 import { matchNotificationModes } from "./match-notification-preference";
 import { readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
-import { propertyDetailsSchema } from "./property-details";
+import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
 /**
  * Input validation. Every write path parses through these — never trust a form.
  */
@@ -163,6 +163,7 @@ export const requestSchema = z
     matchNotificationMode: z.enum(matchNotificationModes).optional(),
     budgetPeriod: z.enum(["night", "week", "month", "total"]),
     needsAnmeldung: z.boolean(),
+    preferredAmenities: z.array(homeAmenitySchema).max(retainedHomeFeatures.length).optional(),
     flintaOnly: z.boolean(),
     // LOCAL DRAFT: one of their own published places, offered as a swap.
     swapListingId: z.number().int().positive().nullable().default(null),

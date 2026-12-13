@@ -2,6 +2,11 @@ export const WATER_WIDTH = 192;
 export const WATER_HEIGHT = 32;
 
 const waterPalette = {
+  "pastel-sky": { base: [130, 176, 183], depth: [-13, -15, -12], light: [37, 31, 24] },
+  "pastel-turquoise": { base: [103, 163, 159], depth: [-10, -14, -12], light: [49, 37, 32] },
+  "pastel-gold": { base: [190, 149, 83], depth: [-16, -15, -12], light: [36, 39, 26] },
+  "pastel-peach": { base: [163, 110, 93], depth: [-18, -14, -14], light: [41, 32, 24] },
+  sunlit: { base: [66, 154, 153], depth: [-13, -17, -16], light: [54, 35, 28] },
   teal: { base: [0, 56, 55], depth: [20, 33, 30], light: [33, 48, 39] },
   gold: { base: [89, 61, 32], depth: [37, 28, 17], light: [56, 40, 22] },
   terracotta: { base: [83, 47, 42], depth: [36, 23, 15], light: [47, 31, 22] },

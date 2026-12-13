@@ -1,7 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { notifyListingMatches } from "@/lib/match-notifications";
 import { listingDateLimit, LISTING_DATE_LIMIT_MESSAGE } from "@/lib/listing-rules";
 import { offerCorrection } from "@/lib/listing-edit-entitlement";
-import { and, eq, gt, lt, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
@@ -222,7 +223,7 @@ export async function PATCH(
           if (coverage === "partial" && !open.some((block) =>
             block.startDay < endDay! && startDay! < block.endDay)) return false;
           const [overlappingStay] = await tx.select({ id: stays.id }).from(stays)
-            .where(and(eq(stays.listingId, id), or(...periods.map((period) =>
+            .where(and(eq(stays.listingId, id), isNull(stays.cancelledAt), or(...periods.map((period) =>
               and(lt(stays.startsOn, period.endDay), gt(stays.endsOn, period.startDay)))))).limit(1);
           if (overlappingStay) return "overlap" as const;
           const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), mergeBlocks(previous));
@@ -247,8 +248,9 @@ export async function PATCH(
           }
           if (guest && coverage === "full") {
             let firstStayId: number | null = null;
+            const arrangementId = randomUUID();
             for (const period of periods) {
-              const recorded = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay);
+              const recorded = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay, arrangementId);
               firstStayId ??= recorded;
             }
             return { firstStayId, periods };

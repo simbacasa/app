@@ -1,3 +1,5 @@
+import { experienceNotices } from "./home-sharing-experiences";
+import { experiencesEnabled } from "./pilot-flags";
 import { CONFIRMATION_DAYS, CONFIRMATION_GRACE_DAYS, confirmationNoticeKey, dueConfirmationNotices, firstConfirmationSentAt, remainingConfirmationDates } from "./listing-reconfirmation";
 /**
  * Bot messages about paid publishing, sent by the daily cron
@@ -110,7 +112,7 @@ export function stayFeedbackReminderText(r: Pick<FeedbackReminder, "stayId" | "l
 
 /* ---------------------------------------------------------------- sending */
 
-interface Outgoing { userId: string; telegramId: number; key: string; text: string }
+interface Outgoing { userId: string; telegramId: number; key: string; text: string; link?: string }
 
 type SendResult = "sent" | "blocked" | "retry" | "skipped";
 
@@ -133,6 +135,7 @@ async function sendOnce(message: Outgoing, now: Date): Promise<SendResult> {
       await botCall("sendMessage", {
         chat_id: message.telegramId, text: message.text, parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
+        ...(message.link ? { reply_markup: { inline_keyboard: [[{ text: "Share your experience ›", url: message.link }]] } } : {}),
       });
       await record("sent");
       await db.update(users).set({ botDmStatus: "ok" }).where(eq(users.id, message.userId));
@@ -256,6 +259,16 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
 
   // Stay feedback doesn't depend on paid publishing: it goes out either way.
   const due = await stayFeedbackMessages(now, MAX_SENDS_PER_RUN);
+  if (experiencesEnabled()) {
+    for (const row of await experienceNotices(todayInBerlin(now), MAX_SENDS_PER_RUN)) {
+      due.push({
+        userId: row.user_id, telegramId: Number(row.telegram_id), key: `experience:${row.id}:${row.kind}`,
+        text: [row.as_host ? "How was sharing your home?" : "How was your stay?",
+          "Every shared home has a little story. We'd love to hear yours."].join("\n\n"),
+        link: siteUrl(`/experiences/${row.id}`),
+      });
+    }
+  }
   const startDay = chargingStartDay();
   if (startDay !== null) {
     due.push(...await chargingMessages(now, startDay, MAX_SENDS_PER_RUN));

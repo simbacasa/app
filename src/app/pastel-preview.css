@@ -1,0 +1,158 @@
+/* Development preview. Every override is scoped to the opt-in member palette. */
+[data-member-palette="pastel"] {
+  --color-petrol: #005253;
+  --color-petrol-deep: #003d3e;
+  --color-gold: #ffb528;
+  --color-background: #faf7ef;
+  --color-page: #f0e6d3;
+  --color-surface: #faf7ef;
+  --color-line: #d3ccba;
+  --color-line-strong: #a3a996;
+  --color-ink-muted: #4a625d;
+  --color-petrol-tint: #e1eee5;
+  --pastel-seafoam: #a8cdc0;
+  --pastel-turquoise: #83b9b5;
+  --pastel-peach: #eac1a5;
+  --pastel-butter: #f4dfa1;
+  --color-gold-tint: color-mix(in srgb, var(--pastel-butter) 38%, var(--color-background));
+  --pastel-terracotta: #ad715c;
+  --pastel-selected: var(--pastel-seafoam);
+  --pastel-title: var(--pastel-seafoam);
+  --pastel-control: var(--pastel-turquoise);
+  --pastel-edge: var(--color-petrol);
+  --pastel-card-edge: color-mix(in srgb, var(--pastel-edge) 58%, var(--color-background));
+  --pastel-window-shadow: 4px 4px 0 rgb(0 82 83 / .22);
+  --pastel-card-shadow: 2px 2px 0 rgb(0 82 83 / .16);
+  --pastel-warm-peach: color-mix(in srgb, var(--pastel-peach) 35%, var(--color-background));
+  accent-color: var(--color-petrol);
+}
+
+[data-member-palette="pastel"] .window-title-bar:not([data-tone="error"]) {
+  background: var(--pastel-title);
+  border-color: var(--color-petrol);
+  color: var(--color-petrol-deep);
+}
+
+/* A title bar identifies existing standalone windows without adding a wrapper. */
+[data-member-palette="pastel"] :is(
+  .member-window,
+  :has(> .window-title-bar):not(.member-window-interior)
+) {
+  border-color: var(--pastel-edge);
+  border-radius: 0;
+  background-color: var(--color-background);
+  box-shadow: var(--pastel-window-shadow);
+}
+
+[data-member-palette="pastel"] :is(.retro-card, .pinned-listing, .contribution-option) {
+  border-color: var(--pastel-card-edge);
+  border-radius: 0;
+  background-color: var(--color-background);
+  box-shadow: var(--pastel-card-shadow);
+}
+
+[data-member-palette="pastel"] .member-window-interior { background-color: var(--color-background); }
+[data-member-palette="pastel"] .retro-choice.contribution-option:not(:has(> input:checked)):hover {
+  background: var(--color-gold-tint);
+}
+[data-member-palette="pastel"] .landing-noticeboard .pinned-listing {
+  box-shadow: var(--pastel-card-shadow);
+}
+
+[data-member-palette="pastel"] .btn-everyday {
+  background: var(--pastel-control);
+  border-color: var(--color-petrol);
+  color: var(--color-petrol-deep);
+  --button-highlight: #ffffffa6;
+  --button-shadow: #00525340;
+}
+[data-member-palette="pastel"] .btn-everyday:hover:not(:disabled) {
+  background: var(--pastel-seafoam);
+}
+
+[data-member-palette="pastel"] :is(input, textarea, select).field:not([aria-invalid="true"], [data-validation-error]) {
+  background-color: var(--color-background);
+  border-color: var(--color-petrol);
+}
+
+[data-member-palette="pastel"] :is(
+  .retro-choice:has(> input:checked),
+  .retro-choice[aria-pressed="true"],
+  .btn.retro-compact-control[aria-pressed="true"],
+  .retro-key:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]),
+  .retro-tab[aria-current="page"],
+  .v6-bottom-nav [aria-current="page"]
+) {
+  background: var(--pastel-selected);
+  border-color: var(--color-petrol);
+  color: var(--color-petrol-deep);
+  box-shadow: inset 1px 1px #ffffff90, inset -1px -1px #00525336;
+}
+
+[data-member-palette="pastel"] .contribution-option:has(> input:checked)::before {
+  content: "";
+  position: absolute;
+  top: .36rem;
+  right: .36rem;
+  width: .85rem;
+  height: .85rem;
+  background: var(--color-gold);
+  border: 1px solid var(--color-petrol-deep);
+  pointer-events: none;
+}
+[data-member-palette="pastel"] .contribution-option:has(> input:checked)::after {
+  content: "";
+  position: absolute;
+  top: .53rem;
+  right: .55rem;
+  width: .48rem;
+  height: .27rem;
+  border: solid var(--color-petrol-deep);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+
+[data-member-palette="pastel"] .home-banner {
+  background: var(--pastel-turquoise);
+}
+[data-member-palette="pastel"] .home-banner::after { background: #5e9879; }
+[data-member-palette="pastel"] .home-banner-word {
+  -webkit-text-stroke-color: var(--color-petrol-deep);
+  text-shadow: 2px 2px var(--color-petrol-deep);
+}
+[data-member-palette="pastel"] .landing-noticeboard {
+  background-image: radial-gradient(circle at 1px 1px, #765c3815 .45px, transparent .65px);
+  background-size: 4px 4px;
+}
+[data-member-palette="pastel"] .experience-breakdown > li { padding-inline: .35rem; }
+[data-member-palette="pastel"] .experience-breakdown > li:nth-child(1) { background: var(--color-petrol-tint); }
+
+[data-member-palette="pastel"] .btn-everyday:disabled {
+  background: var(--color-background);
+}
+[data-member-palette="pastel"] .btn.retro-compact-control[aria-pressed="true"] {
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .17em;
+}
+
+/* Warm accents support the hierarchy of actions and selected states. */
+[data-member-palette="pastel"] .btn-welcome-share {
+  --pastel-control: var(--pastel-seafoam);
+}
+[data-member-palette="pastel"] .btn-welcome-share:hover:not(:disabled) {
+  background: var(--pastel-turquoise);
+}
+[data-member-palette="pastel"] .retro-tab:not([aria-current="page"]) {
+  background: var(--pastel-warm-peach);
+}
+[data-member-palette="pastel"] .retro-tab:not([aria-current="page"]):hover {
+  background: var(--color-gold-tint);
+}
+[data-member-palette="pastel"] .experience-breakdown > li:nth-child(2) {
+  background: var(--color-gold-tint);
+}
+[data-member-palette="pastel"] .experience-breakdown > li:nth-child(3) {
+  background: var(--pastel-warm-peach);
+}

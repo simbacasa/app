@@ -21,7 +21,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/stays/${id}/review`, from) })}`);
 
   const stay = Number.isInteger(id) ? await stayForReview(id, user.id) : null;
-  if (!stay) notFound();
+  if (!stay || stay.arrangementId) notFound();
   const name = stay.other.name ?? (stay.asHost ? "your guest" : "your host");
 
   return (

@@ -1,6 +1,7 @@
 /**
  * Members as admins see them: who they are and who vouched for them.
  */
+import { contactAvailableSql } from "./contact";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
@@ -55,7 +56,7 @@ export async function getPublicProfile(id: string) {
   const [row] = await getDb()
     .select({ id: users.id, name: users.name, image: users.image, bio: users.bio, socialUrl: users.socialUrl,
       memberStatus: users.memberStatus, isBanned: users.isBanned, createdAt: users.createdAt,
-      profileAnswers: users.profileAnswers, idCheckStatus: users.idCheckStatus })
+      profileAnswers: users.profileAnswers, idCheckStatus: users.idCheckStatus, availableOnTelegram: contactAvailableSql() })
     .from(users).where(eq(users.id, id)).limit(1);
   return row ?? null;
 }
