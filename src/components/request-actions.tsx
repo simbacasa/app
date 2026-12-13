@@ -107,7 +107,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
         {restore}
         <div className={actionsClass}>
           {editLink}
-          <button type="button" onClick={() => setConfirming(true)} className="btn btn-gold">
+          <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-gold"}>
             {language === "de" ? "Termine als gefunden markieren" : "Mark dates as found"}
           </button>
         </div>

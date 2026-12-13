@@ -64,11 +64,11 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   return (
     <>
     {home && <HomeBanner />}
-    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : "pb-2"}`}>
-      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "relative h-12 max-w-6xl px-4 sm:h-14 md:px-5 lg:px-6"}`}>
+    <header className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
+      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "relative h-[86px] max-w-6xl px-4 pt-[26px] sm:h-[102px] sm:pt-[18px] md:px-5 lg:px-6"}`}>
         {!home && (
           <Link href="/" aria-label="SimbaCasa"
-                onNavigate={closeMenu} className="absolute left-1/2 top-[calc(50%+14px)] flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center">
+                onNavigate={closeMenu} className="absolute left-1/2 top-[56px] sm:top-[60px] flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center">
             <Image src="/brand/simbacasa-golden-brush.webp" alt="" width={2172} height={724}
                    sizes="(max-width: 22rem) 128px, (max-width: 39.99rem) 160px, 240px"
                    className="h-auto w-40 min-w-0 object-contain max-[22rem]:w-32 sm:w-60" />

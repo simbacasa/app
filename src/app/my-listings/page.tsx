@@ -77,8 +77,12 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
         <p className="mb-8 text-[0.9375rem] text-ink" role="status">Thank you. The SimbaCasa team will read it.</p>
       )}
 
-      {arrangements.length > 0 && <details className="mb-6">
-        <summary className="v6-link min-h-11 cursor-pointer">Home-sharing experiences</summary>
+      {arrangements.length > 0 && <details className="group mb-6">
+        <summary className="btn btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 [&::-webkit-details-marker]:hidden">
+          <Image src="/landing/community-together.png" width={20} height={20} alt="" unoptimized className="[image-rendering:pixelated]" />
+          Home sharing experiences
+          <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span>
+        </summary>
         <ul className="space-y-2">{arrangements.map(arrangement => <li key={arrangement.id}>
           <Link className="v6-link inline-flex min-h-11 items-center" href={`/experiences/${arrangement.id}`}>{arrangement.title}</Link>
           <span className="ml-2 text-sm text-ink-muted">{arrangement.cancelled === arrangement.periods ? "Cancelled"
@@ -229,8 +233,8 @@ function ManagedPost({ kind, title, href, cover, status, attention, details, pri
   const visual = cover ? <span className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
     <ListingPhotograph src={photoUrl(cover, 400)} className="block aspect-[4/3] w-full object-cover" />
   </span> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>;
-  return <article className="border border-petrol/30 bg-paper p-3 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
-    <div className="grid grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)] items-start gap-3 sm:gap-4">
+  return <article className="pinned-listing border border-petrol/55 bg-paper p-3 pt-5 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
+    <div className={`grid items-start gap-3 sm:gap-4 ${cover ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
       {href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status === "Active" ? "text-petrol" : "text-ink-muted"}`}>

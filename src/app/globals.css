@@ -361,6 +361,15 @@
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
   /* Primary: petrol. Trust is the action colour. */
+  .btn.btn-butter {
+    background: var(--pastel-butter, #f4dfa1);
+    border-color: var(--color-petrol);
+    color: var(--color-petrol);
+  }
+  .btn.btn-butter:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--pastel-butter, #f4dfa1) 85%, var(--color-gold));
+  }
+
   .btn-primary { background: var(--color-petrol); color: #fff; }
   .btn-primary:hover:not(:disabled) { background: var(--color-petrol-deep); }
 
@@ -1257,13 +1266,44 @@
 .home-banner {
   --banner-height: clamp(3rem, 5.65vw, 5rem);
   --banner-repeat: max(clamp(21rem, 43vw, 38rem), calc(100vw / 7));
+  --banner-loop-time: 13s;
+  --banner-loop-count: 1;
   position: relative;
   flex: none;
   block-size: var(--banner-height);
   overflow: clip;
   isolation: isolate;
-  background: var(--special-turquoise);
+  background: #8bc6d4;
 }
+
+.home-banner[data-atmosphere="daytime"] {
+  --banner-loop-time: 26s;
+  --banner-loop-count: 2;
+}
+
+.home-banner-sun {
+  position: absolute;
+  inset-block-start: 8%;
+  inline-size: calc(var(--banner-height) * .7);
+  block-size: auto;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.home-banner[data-atmosphere="morning"] { background: #87c5bc; }
+.home-banner[data-atmosphere="evening"] { background: #397e83; }
+.home-banner[data-atmosphere="night"] { background: #063f50; }
+
+.home-banner-scenery {
+  position: absolute;
+  inset-block-start: 3%;
+  inset-inline-end: 10%;
+  width: calc(var(--banner-height) * 2.08);
+  height: 85%;
+  pointer-events: none;
+}
+
+.home-banner-celestial-reflection { opacity: .56; }
 
 .home-banner-water {
   position: absolute;
@@ -1273,8 +1313,8 @@
   image-rendering: pixelated;
 }
 
-/* A low shoreline keeps the moving wordmark and lion clear. */
-.home-banner::after {
+/* The alternate preview scenes retain their shoreline. */
+.home-banner:not([data-atmosphere="daytime"])::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -1291,10 +1331,11 @@
   align-items: center;
   inline-size: max-content;
   block-size: 100%;
-  animation: banner-scroll 13s linear infinite paused;
+  animation: banner-scroll var(--banner-loop-time) linear infinite paused;
 }
 
 .home-banner-pair {
+  position: relative;
   display: flex;
   flex: 0 0 var(--banner-repeat);
   align-items: center;
@@ -1302,20 +1343,23 @@
 }
 
 .home-banner-word {
-  color: #fff0d2;
-  font-family: Impact, "Arial Narrow", sans-serif;
-  font-size: calc(var(--banner-height) * .98);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -.025em;
-  transform: scaleX(.81);
-  -webkit-text-stroke: 2px #235e57;
-  paint-order: stroke fill;
-  text-shadow: 2px 2px #235e57;
+  display: block;
+  flex: none;
+  inline-size: calc(var(--banner-height) * 3.64);
+  block-size: auto;
+  image-rendering: pixelated;
 }
+
+.home-banner[data-atmosphere="daytime"] { --ray-opacity: .86; }
+.home-banner[data-atmosphere="morning"] { --ray-opacity: .55; }
+.home-banner[data-atmosphere="evening"] { --ray-opacity: .48; }
+.home-banner[data-atmosphere="night"] { --ray-opacity: .4; }
+.home-banner[data-atmosphere="evening"]::after { background: #396e62; }
+.home-banner[data-atmosphere="night"]::after { background: #174e53; }
 
 .home-banner-lion { --mascot-width: calc(var(--banner-height) * 1.07); }
 .home-banner-lion .simba-rays { fill: #ffce63; stroke: #8a632c; stroke-width: .45; paint-order: stroke fill; }
+.home-banner[data-atmosphere="daytime"] .simba-rays { fill: #ffc044; }
 @media (prefers-reduced-motion: no-preference) {
   .home-banner-lion .simba-mascot-sprite { animation: mascot-stride .6s steps(6, jump-none) infinite paused; }
   .home-banner-lion .simba-rays { animation: mascot-rays 1.65s ease-out infinite paused; }
@@ -1347,7 +1391,7 @@
 .home-banner-toggle:focus-visible { outline-color: #fff6de; outline-offset: -1px; }
 
 @keyframes banner-scroll {
-  to { transform: translateX(calc(-1 * var(--banner-repeat))); }
+  to { transform: translateX(calc(-1 * var(--banner-repeat) * var(--banner-loop-count))); }
 }
 
 @media (prefers-reduced-motion: reduce) {

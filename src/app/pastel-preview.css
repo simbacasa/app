@@ -113,13 +113,8 @@
   pointer-events: none;
 }
 
-[data-member-palette="pastel"] .home-banner {
-  background: var(--pastel-turquoise);
-}
-[data-member-palette="pastel"] .home-banner::after { background: #5e9879; }
-[data-member-palette="pastel"] .home-banner-word {
-  -webkit-text-stroke-color: var(--color-petrol-deep);
-  text-shadow: 2px 2px var(--color-petrol-deep);
+[data-member-palette="pastel"] .home-banner[data-atmosphere="morning"]::after {
+  background: #5e9879;
 }
 [data-member-palette="pastel"] .landing-noticeboard {
   background-image: radial-gradient(circle at 1px 1px, #765c3815 .45px, transparent .65px);

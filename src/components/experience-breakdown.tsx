@@ -6,7 +6,7 @@ const responses = [
 
 export type ResponseKey = typeof responses[number]["key"];
 
-function ResponseIcon({ response }: { response: ResponseKey }) {
+export function ResponseIcon({ response }: { response: ResponseKey }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" shapeRendering="crispEdges">
       {response === "maybe" ? (
@@ -18,6 +18,12 @@ function ResponseIcon({ response }: { response: ResponseKey }) {
     </svg>
   );
 }
+
+const personalColours = {
+  absolutely: "bg-[var(--pastel-seafoam,#a8cdc0)]",
+  maybe: "bg-[var(--pastel-butter,#f4dfa1)]",
+  no: "bg-[var(--pastel-peach,#eac1a5)]",
+};
 
 const personalLabels = {
   absolutely: "Would share a home again",
@@ -32,13 +38,24 @@ export function experienceCounts(reviews: readonly { recommendation: ResponseKey
 }
 
 export function ExperienceBreakdown({ counts, personal = false }: { counts: Record<ResponseKey, number>; personal?: boolean }) {
+  if (personal) return (
+    <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+      {responses.map(({ key }) => (
+        <li key={key} className={`grid grid-cols-[auto_auto_1fr] items-center gap-2 border border-petrol/45 px-3 py-2 text-sm text-petrol sm:grid-cols-[auto_1fr] ${personalColours[key]}`}>
+          <ResponseIcon response={key} />
+          <span className="font-serif text-2xl font-semibold leading-none tabular-nums">{counts[key]}</span>
+          <span className="sm:col-span-2">{personalLabels[key]}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
   <ul className="experience-breakdown mt-3 space-y-1.5 text-sm">
     {responses.map(({ key, label, colour }) => (
       <li key={key} className={`grid grid-cols-[1.125rem_auto_1fr] items-center gap-2 ${colour}`}>
         <ResponseIcon response={key} />
         <span className="font-semibold tabular-nums">{counts[key]}</span>
-        <span>· {personal ? personalLabels[key] : label}</span>
+        <span>· {label}</span>
       </li>
     ))}
   </ul>

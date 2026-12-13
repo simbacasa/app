@@ -79,7 +79,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     }
   }
 
-  return <aside aria-label="Profile actions" className="w-full max-w-[24rem] text-sm md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-[18rem]">
+  return <aside aria-label="Profile actions" className="col-span-full w-full text-sm md:col-span-1 md:self-start">
     <div className="grid auto-rows-fr grid-cols-2 gap-2 md:grid-cols-1">
       {!isBanned && <>
         <MyPostsLink className={actionClass}><Icon name="my-posts" /> My Posts</MyPostsLink>

@@ -2,10 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import Image from "next/image";
 import { Mascot } from "@/components/brand/mascot";
-import { paintBannerWater, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
+import { paintMastheadWater, MASTHEAD_SUN_X, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
-export function HomeBanner() {
+import { isMastheadAtmosphere, type MastheadAtmosphere } from "@/lib/masthead-atmosphere";
+
+export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: MastheadAtmosphere }) {
+  const [localPreview, setLocalPreview] = useState<MastheadAtmosphere>("daytime");
+  const atmosphere = previewAtmosphere ?? localPreview;
+
+  useEffect(() => {
+    // Alternative atmospheres are available only in the local design review.
+    if (process.env.NODE_ENV !== "development" || previewAtmosphere) return;
+    const requested = new URLSearchParams(location.search).get("masthead");
+    if (isMastheadAtmosphere(requested)) setLocalPreview(requested);
+  }, [previewAtmosphere]);
+
   const banner = useRef<HTMLDivElement>(null);
   const water = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(false);
@@ -36,8 +49,8 @@ export function HomeBanner() {
     let last = performance.now();
 
     function draw(delta: number) {
-      elapsed.current = (elapsed.current + delta / 30_000) % 1;
-      paintBannerWater(frame, elapsed.current, "pastel-turquoise");
+      elapsed.current = (elapsed.current + delta / (atmosphere === "daytime" ? 26_000 : 30_000)) % 1;
+      paintMastheadWater(frame, elapsed.current, atmosphere);
       surface?.putImageData(frame, 0, 0);
     }
 
@@ -49,16 +62,17 @@ export function HomeBanner() {
       last = now;
     }, 84);
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, atmosphere]);
 
   return (
-    <div ref={banner} className="home-banner" data-running={running}>
+    <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-running={running}>
       <canvas ref={water} className="home-banner-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
+      {atmosphere === "daytime" ? <SignatureSun /> : <MastheadScenery atmosphere={atmosphere} />}
       <div className="home-banner-track" aria-hidden="true">
-        {Array.from({ length: 8 }, (_, index) => (
+        {Array.from({ length: 10 }, (_, index) => (
           <span className="home-banner-pair" key={index}>
-            <span className="home-banner-word">SIMBACASA</span>
-            <Mascot className="home-banner-lion" pose="run" facing="left" rays="full" />
+            <Image className="home-banner-word" src="/landing/simbacasa-masthead-pixels.png" width={207} height={48} alt="" unoptimized />
+            <Mascot className="home-banner-lion" pose="run" facing="left" rays={atmosphere === "night" ? "stars" : atmosphere === "daytime" ? "full" : "soft"} />
           </span>
         ))}
       </div>
@@ -68,4 +82,35 @@ export function HomeBanner() {
       </button>
     </div>
   );
+}
+
+function SignatureSun() {
+  return (
+    <svg className="home-banner-sun" style={{ insetInlineStart: `${MASTHEAD_SUN_X * 100}%` }} aria-hidden="true" viewBox="0 0 32 32" shapeRendering="crispEdges">
+      <path fill="#ffcf63" d="M12 5h8v2h3v3h2v3h2v5h-2v3h-2v2h-3v2h-8v-2H9v-2H7v-3H5v-5h2v-3h2V7h3z" />
+      <path fill="#f4dfa1" d="M15 0h2v3h-2zM4 4h3v3H4zm21 0h3v3h-3zM0 14h3v2H0zm29 0h3v2h-3zM4 24h3v3H4zm21 0h3v3h-3zM15 28h2v3h-2z" />
+    </svg>
+  );
+}
+
+function MastheadScenery({ atmosphere }: { atmosphere: Exclude<MastheadAtmosphere, "daytime"> }) {
+  const scene = {
+    morning: <>
+      <path fill="#f4dfa1" d="M29 5h10v2h4v3h3v3h2v5H20v-5h2v-3h3V7h4z" />
+      <path className="home-banner-celestial-reflection" fill="#f4dfa1" d="M16 19h36v1H16zm8 3h20v1H24zm6 3h9v1h-9z" />
+    </>,
+    evening: <>
+      <path fill="#e9bd89" d="M39 10h10v2h4v3h3v3h2v4H30v-4h2v-3h3v-3h4z" />
+      <path className="home-banner-celestial-reflection" fill="#e9bd89" d="M23 23h37v1H23zm13 2h17v1H36z" />
+      <path fill="#174d55" d="M2 22v-4h5v-2h3v6h4v-7h-2v-3h2v-2h2V3h1v7h2v2h2v3h-2v7h5v-4h5v4h5v-2h4v2z" />
+    </>,
+    night: <>
+      <path fill="#fff0d2" d="M50 4h6v2h-4v3h-2v5h2v2h5v-2h2v4h-3v2h-7v-2h-3v-3h-2V9h2V6h4z" />
+      <path fill="#f4dfa1" opacity=".73" d="M12 5h1v2h2v1h-2v2h-1V8h-2V7h2zm17 3h2v2h-2zM5 16h1v2H5zm33-3h2v2h-2z" />
+      <path className="home-banner-celestial-reflection" fill="#86c8c3" d="M37 21h25v1H37zm8 3h12v1H45z" />
+    </>,
+  };
+  return <svg className="home-banner-scenery" aria-hidden="true" viewBox="0 0 64 26" shapeRendering="crispEdges">
+    {scene[atmosphere]}
+  </svg>;
 }

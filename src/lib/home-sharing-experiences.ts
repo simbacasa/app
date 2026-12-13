@@ -89,7 +89,7 @@ export async function publishedExperiences(member: string, listingId?: number) {
   const db = getSql();
   return db<{
     id: number; body: string; recommendation: ExperienceReview["recommendation"];
-    author_name: string | null; author_image: string | null; by_host: boolean; end_day: number;
+    author_id: string; author_name: string | null; author_image: string | null; by_host: boolean; end_day: number;
   }[]>`
     WITH ended AS (
       SELECT arrangement_id,max(ends_on)::integer AS end_day,max(host_id) AS host_id
@@ -98,7 +98,7 @@ export async function publishedExperiences(member: string, listingId?: number) {
         ${listingId === undefined ? db`` : db`AND bool_and(listing_id IS NOT DISTINCT FROM ${listingId}::integer)
           AND bool_and(host_id=${member})`}
     )
-    SELECT r.id,r.body,r.recommendation,split_part(trim(u.name),' ',1) AS author_name,u.image AS author_image,
+    SELECT r.id,r.body,r.recommendation,r.author_id,split_part(trim(u.name),' ',1) AS author_name,u.image AS author_image,
       r.author_id=e.host_id AS by_host,e.end_day
     FROM reviews r JOIN ended e ON e.arrangement_id=r.arrangement_id JOIN users u ON u.id=r.author_id
     WHERE r.subject_id=${member} AND r.hidden_at IS NULL AND u.member_status='member' AND NOT u.is_banned

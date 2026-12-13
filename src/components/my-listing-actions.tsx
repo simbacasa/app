@@ -74,7 +74,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}
         {status === "published" && !expired ? (
-          <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-gold">
+          <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-butter">
             Mark dates as taken
           </button>
         ) : status === "taken" && !expired && blocks.length > 0 ? (

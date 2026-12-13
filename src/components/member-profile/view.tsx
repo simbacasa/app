@@ -103,11 +103,11 @@ export async function MemberProfile({ id, lang, owner, next }: {
     <div className={`mx-auto px-5 pb-8 pt-4 sm:pt-8 ${owner ? "max-w-5xl" : "max-w-2xl"}`}>
       {owner ? <h1 className="v6-h1 mb-5 text-petrol">Your profile.</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
       {/* One profile for everyone: host today, seeker tomorrow, same page. */}
-      <header className="grid grid-cols-[clamp(8.75rem,38vw,10rem)_minmax(0,1fr)] items-center gap-3 pb-2 sm:grid-cols-[clamp(10rem,27vw,16.25rem)_minmax(0,1fr)] sm:gap-6 sm:pb-3 lg:gap-8">
+      <header className={`grid grid-cols-[clamp(8.75rem,38vw,10rem)_minmax(0,1fr)] items-center gap-3 pb-2 sm:grid-cols-[clamp(10rem,27vw,16.25rem)_minmax(0,1fr)] sm:gap-6 sm:pb-3 lg:gap-8 ${owner ? "md:grid-cols-[clamp(10rem,25vw,16.25rem)_minmax(0,1fr)_minmax(11rem,15rem)]" : ""}`}>
         {!person.image && editableProfile ? <EditProfileTrigger profile={editableProfile} photograph />
           : <AvatarZoom name={firstName} image={person.image} size="profile" locale={locale} />}
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          {owner ? <h2 className="v6-h1">{person.name?.trim() || firstName}</h2> : <h1 className="v6-h1">{firstName}</h1>}
+          {owner ? <h2 className="v6-h1">{firstName}</h2> : <h1 className="v6-h1">{firstName}</h1>}
           {person.memberStatus === "member" && person.idCheckStatus === "verified" && (
             <MemberVerification locale={locale} />
           )}
@@ -127,13 +127,24 @@ export async function MemberProfile({ id, lang, owner, next }: {
             </div>
           )}
         </div>
+      {owner && <ProfileAccountActions
+        telegramHandle={owner.telegramHandle}
+        telegramLinked={Boolean(owner.telegramId)}
+        isBanned={owner.isBanned}
+        canInvite={owner.memberStatus === "member" && !owner.isBanned}
+        membershipStatus={billingInformation?.available ? personalMembershipLabel(membership, billing, owner.memberStatus === "member", locale)
+          : de ? "Beitrag nicht verfügbar" : "Contribution unavailable"}
+        membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
+        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
+        invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
+        notifications={owner.memberStatus === "member" && !owner.isBanned ? await notificationConnection(owner, "/profile") : undefined}
+      />}
       </header>
       {owner && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
         <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link mt-3 inline-flex min-h-11 items-center">
           {onboardingReady(owner) ? "Pick up where you left off" : "Application status"}
         </Link>
       )}
-      <div className={owner ? "mt-5 grid items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-x-8 md:gap-y-2" : undefined}>
 
       <section className="mt-4 max-w-prose sm:mt-6">
         <h2 className="v6-h2">{de ? "Ein bisschen über mich." : "A little about me."}</h2>
@@ -166,19 +177,6 @@ export async function MemberProfile({ id, lang, owner, next }: {
         )}
       </section>
 
-      {owner && <ProfileAccountActions
-        telegramHandle={owner.telegramHandle}
-        telegramLinked={Boolean(owner.telegramId)}
-        isBanned={owner.isBanned}
-        canInvite={owner.memberStatus === "member" && !owner.isBanned}
-        membershipStatus={billingInformation?.available ? personalMembershipLabel(membership, billing, owner.memberStatus === "member", locale)
-          : de ? "Beitrag nicht verfügbar" : "Contribution unavailable"}
-        membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
-        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
-        invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
-        notifications={owner.memberStatus === "member" && !owner.isBanned ? await notificationConnection(owner, "/profile") : undefined}
-      />}
-      <div>
       {places.length > 0 && (
         <section className="mt-7 sm:mt-9">
           <h2 className="v6-h2">Homes on offer.</h2>
@@ -224,23 +222,15 @@ export async function MemberProfile({ id, lang, owner, next }: {
       )}
 
       {showExperiences && <section id="home-sharing-experiences" className="mt-7 scroll-mt-6">
-        <h2 className="v6-h2">Homes shared. Stories told.</h2>
-        {(experienceCount > 0 || reviews.length > 0) && (
-          <p className="mt-2 text-sm text-ink-muted">
-            {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
-            {reviews.length > 0 && ` · ${reviews.length} published ${reviews.length === 1 ? "review" : "reviews"}`}
-          </p>
-        )}
+        <h2 className="v6-h2">Home sharing experiences.</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
+          {" · "}{reviews.length} published {reviews.length === 1 ? "review" : "reviews"}
+        </p>
         {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
-        {reviews.length > 0 && (
-          <div className="mt-3 border border-petrol/35 bg-paper px-3 pb-3 sm:px-4">
-            <ExperienceBreakdown counts={experienceCounts(reviews)} personal />
-          </div>
-        )}
-        <ExperienceStories reviews={reviews} />
+        {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
+        <ExperienceStories reviews={reviews} ownProfile={isSelf} />
       </section>}
-      </div>
-      </div>
     </div>
   );
 }

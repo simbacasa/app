@@ -9,8 +9,7 @@ function locationKey() {
   return `${pathname}?${new URLSearchParams(search)}`;
 }
 
-/** Next handles forward navigation and fragment links. Save the shell's
- * scroll offset on each history entry for browser Back and Forward. */
+/** Start new pages at the shell masthead and restore saved history entries. */
 export function AppScrollRestoration() {
   const pathname = usePathname();
   const search = useSearchParams();
@@ -67,12 +66,12 @@ export function AppScrollRestoration() {
     const popped = poppedKey.current === key;
     if (popped) poppedKey.current = null;
     const previousPath = previous?.split("?")[0];
-    const enteredExplore = pathname === "/explore" && previousPath !== "/explore";
+    const newPage = previousPath !== pathname && (previous !== null || pathname === "/explore");
     const detailFromExplore = previousPath === "/explore" && /^\/(listing|requests)\/\d+$/.test(pathname);
 
-    if (enteredExplore && !popped && !window.location.hash) {
+    if (newPage && !popped && !window.location.hash) {
       // The router scrolls to the Page element. The masthead lives above it
-      // in the shell, so Explore must reset the actual scrolling region.
+      // in the shell, so reset the actual scrolling region.
       pageScrollRegion().scrollTop = 0;
       pending.current = { key, top: 0 };
     }
