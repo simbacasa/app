@@ -272,7 +272,7 @@ export async function PATCH(
       await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
       if (stayId !== null) await onStayRecorded(stayId, fullPeriods);
     });
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },

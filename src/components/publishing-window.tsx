@@ -1,5 +1,7 @@
 "use client";
 
+import { CompletionBanner, CompletionBody } from "./v6/completion-banner";
+import { StepProgress } from "./v6/step-progress";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 
 import Link from "next/link";
@@ -70,21 +72,14 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   };
   const publish = (id: number) => { setPublished(id); setBusy(false); setDirty(false); };
   const offer = kind === "offer";
-  const matchHref = offer ? `/explore?tab=people&offer=${published}&posted=${published}` : `/explore?mine=${published}&posted=${published}`;
 
   const showForm = Boolean(ready && !entryVisible && !published && !closing && !requirement);
   const showFooter = Boolean(kind && (closing || showForm || requirement || limit || error || published));
   return (
-    <RetroDialog title={kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} lockScroll bodyClassName="p-4 sm:p-5"
+    <RetroDialog title={kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} lockScroll bodyClassName={published ? "p-0" : "p-4 sm:p-5"}
       subheader={showForm && (
-        <div ref={stepLabel} data-publishing-progress className="grid grid-cols-2 gap-3 font-retro text-lg leading-tight text-petrol" aria-live="polite" tabIndex={-1}>
-          {[offer ? "01 Your home" : "01 Your search", "02 Review"].map((label, index) => (
-            <div key={label} aria-current={index === step ? "step" : undefined}>
-              <span className={`mb-1 block h-1 ${index <= step ? "bg-petrol" : "bg-line-strong"}`} />
-              {label}
-            </div>
-          ))}
-        </div>
+        <StepProgress focusRef={stepLabel} publishing step={step}
+          labels={[offer ? "01 Your home" : "01 Your search", "02 Review"]} />
       )}
       footer={showFooter ? <div ref={setFooter} className="flex flex-wrap items-center justify-between gap-2" /> : undefined}>
       {!kind && choices}
@@ -116,14 +111,15 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       </RetroError>}
       {error && <RetroError>{error}</RetroError>}
       {kind && !entry && !error && <p role="status">Opening your post…</p>}
-      {published && <div role="status" className="space-y-3 py-3">
-        <h3 className="v6-h2">{offer ? "Your home is up." : "Your search is up."}</h3>
-        <p>{offer ? "Explore home searches to see who might be a good fit." : "Explore homes to see which ones fit your search."}</p>
-        <div className="flex flex-wrap gap-3">
-          <Link className="btn btn-primary" href={matchHref} onNavigate={onNavigate}>{offer ? "Explore matching home searches" : "Explore matching homes"}</Link>
-          <Link className="btn btn-secondary" href={offer ? `/listing/${published}` : `/requests/${published}`} onNavigate={onNavigate}>View your post</Link>
-        </div>
-      </div>}
+      {published && <>
+        <CompletionBanner scene={offer ? "offer" : "search"} play />
+        <CompletionBody headline={offer ? "Your home is out there!" : "Your search is out there!"} actions={<>
+          <Link className="btn btn-primary" href={offer ? `/listing/${published}` : `/requests/${published}`} onNavigate={onNavigate}>{offer ? "View your post" : "View your search"}</Link>
+          <MyPostsLink className="v6-link inline-flex min-h-11 items-center" onNavigate={onNavigate}>My Posts</MyPostsLink>
+        </>}>
+          <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."}</p>
+        </CompletionBody>
+      </>}
       {footer && createPortal(closing ? <>
         <button type="button" className="btn btn-secondary" onClick={() => setClosing(false)}>Keep editing</button>
         <button type="button" className="btn btn-primary" onClick={onClose}>Discard and close</button>

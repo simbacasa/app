@@ -7,7 +7,7 @@ import { RetroDialog } from "./v6/retro-dialog";
 export function HouseRulesDialog({ onClose }: { onClose: () => void }) {
   return (
     <RetroDialog title="House Rules" clipboard lockScroll onClose={onClose} closeLabel="Close House Rules">
-      <HouseRulesContent onNavigate={onClose} />
+      <HouseRulesContent />
     </RetroDialog>
   );
 }

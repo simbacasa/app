@@ -11,6 +11,7 @@
  * Why so few levels: docs/DECISIONS.md.
  */
 import { redirect } from "next/navigation";
+import { awaitingMarketplaceAdmission } from "./onboarding-progress";
 import type { User } from "@/db/schema";
 
 type Viewer = Pick<User, "memberStatus" | "isAdmin" | "isBanned"> | null;
@@ -28,4 +29,10 @@ export function withoutIdentity<T extends { name: string | null; image: string |
 /** Pages with posts: send anyone not signed in to Telegram sign-in, then back here. */
 export function requireSignedIn(viewer: unknown, path: string): void {
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: path })}`);
+}
+
+export function requireMarketplaceAdmission(viewer: User, path: string): void {
+  if (awaitingMarketplaceAdmission(viewer)) {
+    redirect(`/join?${new URLSearchParams({ next: path })}`);
+  }
 }

@@ -1,3 +1,4 @@
+import { requireMarketplaceAdmission } from "@/lib/access";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
@@ -49,6 +50,7 @@ export default async function RequestPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/requests/${id}`, from) })}`);
+  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/requests/${id}`, from));
   const existing = await getRequest(id);
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
   // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
@@ -133,7 +135,7 @@ export default async function RequestPage({ params, searchParams }: {
       </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Your search is on Explore → People. Signed-in people see it; only approved members see your name, and verified members can get in touch. The homes that fit are below.
+          Your search is on Explore → People. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
         </Moment>
       )}
       <div className={isOwner ? "" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12"}>

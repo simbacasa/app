@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const WATER_WIDTH = 192;
-const WATER_HEIGHT = 32;
-const TAU = Math.PI * 2;
+import { paintBannerWater, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
 export function HomeBanner() {
   const banner = useRef<HTMLDivElement>(null);
@@ -38,23 +36,7 @@ export function HomeBanner() {
 
     function draw(delta: number) {
       elapsed.current = (elapsed.current + delta / 30_000) % 1;
-      const t = elapsed.current * TAU;
-      for (let row = 0; row < WATER_HEIGHT; row++) {
-        const y = row / WATER_HEIGHT * TAU;
-        for (let col = 0; col < WATER_WIDTH; col++) {
-          const x = col / WATER_WIDTH * TAU;
-          const ripple = Math.sin(4 * x + 2 * y + t + Math.sin(y - t))
-            + Math.sin(7 * x - 3 * y - 2 * t + Math.cos(x + y + t))
-            + Math.sin(3 * x + 4 * y + t);
-          const light = Math.max(0, 1 - 4.5 * Math.abs(ripple - 0.6));
-          const depth = 0.5 + 0.5 * Math.cos(2 * x - y + t);
-          const i = (row * WATER_WIDTH + col) * 4;
-          frame.data[i] = 15 + 23 * depth + 42 * light;
-          frame.data[i + 1] = 57 + 43 * depth + 53 * light;
-          frame.data[i + 2] = 77 + 41 * depth + 39 * light;
-          frame.data[i + 3] = 255;
-        }
-      }
+      paintBannerWater(frame, elapsed.current);
       surface?.putImageData(frame, 0, 0);
     }
 

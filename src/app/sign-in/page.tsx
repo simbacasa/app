@@ -1,3 +1,4 @@
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { redirect } from "next/navigation";
 import { onboardingReturnPath, publishingReturnPath } from "@/lib/onboarding-return";
 import { currentUser } from "@/lib/session";
@@ -14,6 +15,11 @@ export default async function SignInPage({ searchParams }: {
   const publishing = publishingReturnPath(destination);
   const reconnectPublisher = reconnect === "telegram" ? publishing : null;
   if (publishing && !reconnectPublisher && await currentUser()) redirect(publishing);
+
+  if (next === "/" && !reconnect) {
+    const viewer = await currentUser();
+    if (viewer && onboardingReady(viewer)) redirect("/");
+  }
 
   const query = destination ? `?${new URLSearchParams({ next: destination, ...(reconnectPublisher ? { reconnect: "telegram" } : {}) })}` : "";
   return <TelegramEntry next={reconnectPublisher || `/join${query}`} errorReturn={`/sign-in${query}`} failed={Boolean(error)} />;

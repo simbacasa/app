@@ -14,7 +14,7 @@ export const connectionCopy = {
     moveOut: "Move-out day",
     invalidDates: "Choose a move-in and a later move-out date that overlap your availability.",
     remainingDates: "Your remaining dates",
-    staysActive: "Your listing will stay active for these dates, and we'll continue looking for matching members.",
+    staysActive: "Your listing stays active for these dates. We'll keep looking for matching members.",
     completed: "Your listing will be completed. No open dates remain.",
     confirmConnection: "Confirm connection",
     cancel: "Cancel",

@@ -86,12 +86,6 @@ export function isMember(user: Pick<User, "memberStatus">): boolean {
   return user.memberStatus === "member";
 }
 
-export async function requireAdmin(): Promise<User> {
-  const user = await requireUser();
-  if (!user.isAdmin) throw new ForbiddenError();
-  return user;
-}
-
 export class UnauthorizedError extends Error {
   constructor() { super("You need to sign in to do that."); }
 }

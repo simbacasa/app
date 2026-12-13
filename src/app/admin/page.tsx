@@ -2,17 +2,16 @@ import { changeInvitationAccess } from "./invitation-actions";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { currentUser } from "@/lib/session";
-import { getDb } from "@/db";
+import { hqPageAdmin } from "@/lib/hq-session";
+import { getDb, getSql } from "@/db";
 import { reports, listings, users, membershipDeclarations } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
-import { AdminActions, FeedbackHandledButton } from "@/components/admin-actions";
+import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
-import { formatDay, formatRange } from "@/lib/dates";
-import { JoinReviewActions, IdReviewActions } from "@/components/join-review-actions";
+import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
+import { JoinReviewActions, IdReviewActions, HqIdPhotos } from "@/components/join-review-actions";
 import { pendingIdChecks } from "@/lib/id-check";
 import { referralOptions, type ApplicationProfile } from "@/lib/application-profile";
 import { socialLabel } from "@/lib/social-link";
@@ -28,16 +27,17 @@ const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB") : 
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
-export default async function AdminPage() {
-  const user = await currentUser();
-  if (!user) redirect("/sign-in?next=/admin");
-  if (!user.isAdmin || user.isBanned) redirect("/");
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string }> }) {
+  const admin = await hqPageAdmin();
+  const owner = admin.role === "owner";
+  const { q, application, member } = await searchParams;
+  const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
 
   const [requests, idChecks, members, rows, feedback] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
     allMembers(),
-    getDb()
+    owner ? getDb()
       .select({
         report: reports,
         listing: { id: listings.id, title: listings.title, status: listings.status, hostId: listings.hostId },
@@ -51,99 +51,115 @@ export default async function AdminPage() {
       .innerJoin(host, eq(listings.hostId, host.id))
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
       .orderBy(desc(reports.createdAt))
-      .limit(100),
-    feedbackForAdmin(),
+      .limit(100) : Promise.resolve([]),
+    owner ? feedbackForAdmin() : Promise.resolve([]),
   ]);
-  const declarations = renewalTestEnabled() ? await getDb().select().from(membershipDeclarations)
+  const [metrics] = owner ? await getSql()`
+    SELECT
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned) AS verified,
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND
+        onboarding_completed_at >= date_trunc('month', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin') AS joined,
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND invited_by_id IS NOT NULL) AS invited,
+      (SELECT count(*)::int FROM membership_billing WHERE status='active' AND subscription_id IS NOT NULL) AS paid,
+      (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='month' AND subscription_id IS NOT NULL) AS gross,
+      (SELECT count(*)::int FROM membership_billing WHERE failed_invoice_id IS NOT NULL) AS payments,
+      (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram,
+      (SELECT count(*)::int FROM listings l JOIN users u ON u.id=l.host_id
+         WHERE l.status='published' AND u.member_status='member' AND NOT u.is_banned
+           AND EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${todayInBerlin()})) AS offers,
+      (SELECT count(*)::int FROM housing_requests r JOIN users u ON u.id=r.seeker_id
+         WHERE r.status='open' AND r.check_out > ${todayInBerlin()} AND u.member_status='member' AND NOT u.is_banned) AS searches
+  ` : [];
+  const declarations = owner && renewalTestEnabled() ? await getDb().select().from(membershipDeclarations)
     .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;
 
   const open = rows.filter((r) => r.report.status === "open");
   const closed = rows.filter((r) => r.report.status !== "open");
 
+  const selectedMember = owner && member ? members.find(({ person }) => person.id === member) : null;
+  const memberDetails = selectedMember ? await Promise.all([
+    getSql()`SELECT id,title,status FROM listings WHERE host_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
+    getSql()`SELECT id,city,status FROM housing_requests WHERE seeker_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
+    getSql()`SELECT listing_title, starts_on, ends_on FROM stays WHERE host_id=${selectedMember.person.id} OR guest_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
+    getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
+  ]) : null;
+
+  const checks = new Map(idChecks.map(check => [check.id, check]));
+  const requested = new Set(requests.map(({ person }) => person.id));
+  const pending = new Map(requests.map(row => [row.person.id, row]));
+  for (const { person, inviter } of members) {
+    const check = checks.get(person.id);
+    if (check && !pending.has(person.id)) pending.set(person.id, { person: { ...person, applicationProfile: check.applicationProfile }, inviter });
+  }
+  const queue = [...pending.values()].map(({ person, inviter }) => {
+    const idCheck = checks.get(person.id);
+    const community = requested.has(person.id);
+    return { person, inviter, idCheck, community, date: new Date(person.joinRequestedAt ?? idCheck?.idSubmittedAt ?? person.createdAt) };
+  }).filter(({ person, idCheck, community }) => who(person).toLowerCase().includes(query)
+    && (application !== "identity" || idCheck) && (application !== "community" || community))
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <Link href="/admin/membership" className="v6-link mb-4 inline-block">Membership and publishing</Link>
-      <h1 className="text-2xl font-medium tracking-tight">Join requests</h1>
-      {requests.length === 0 ? (
-        <p className="card p-8 mt-6 text-center text-ink-soft">Nobody waiting.</p>
-      ) : (
-        <div className="mt-6 space-y-3">
-          {requests.map(({ person, inviter }) => (
-            <article key={person.id} className="card p-4">
-              <div>
-                <div className="flex gap-3 min-w-0">
-                  <AvatarZoom name={person.name} image={person.image} size={44} />
-                  <div className="min-w-0">
-                    <p className="font-medium">{who(person)}</p>
-                    <p className="mt-1 text-sm">
-                      {inviter ? (
-                        <>
-                          Invited by <span className="font-medium">{who(inviter)}</span>
-                          <span className="text-ink-faint tabular-nums">
-                            {" · "}{inviter.invitedCount} invited, {inviter.approvedCount} approved
-                            {inviter.bannedCount > 0 && `, ${inviter.bannedCount} banned`}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-ink-soft">No invite link: says they're already in the Telegram group</span>
-                      )}
-                    </p>
-                    {person.bio && (
-                      <p className="mt-2 text-sm text-ink-soft whitespace-pre-wrap">{person.bio}</p>
-                    )}
-                    <p className="mt-1.5 text-xs text-ink-faint">
-                      Asked {date(person.joinRequestedAt)}
-                      {!person.telegramHandle && " · no Telegram username yet"}
-                    </p>
-                  </div>
-                </div>
+      <h1 className="v6-h1 text-petrol">Community overview.</h1>
+      <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="#applications">{requests.length}</Link></dd></div>
+        <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="#verification">{idChecks.length}</Link></dd></div>
+        {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="#reports">{open.length}</Link></dd></div>}
+        {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="#stay-feedback">{openFlags}</Link></dd></div>}
+        {metrics && <>
+          <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership">{metrics.payments}</Link></dd></div>
+          <div><dt>Telegram posts needing review</dt><dd className="font-retro text-2xl"><Link href="/admin/operations?tab=telegram">{metrics.telegram}</Link></dd></div>
+        </>}
+      </dl>
+      {metrics && <dl className="mb-5 grid grid-cols-2 gap-3 border border-line bg-paper p-4 text-sm sm:grid-cols-3">
+        <div><dt>Approved members</dt><dd>{metrics.approved}</dd></div>
+        <div><dt>Verified members</dt><dd>{metrics.verified}</dd></div>
+        <div><dt>Joined this month</dt><dd>{metrics.joined}</dd></div>
+        <div><dt>Joined through an invitation</dt><dd>{metrics.invited}</dd></div>
+        <div><dt>Active paid subscriptions</dt><dd>{metrics.paid}</dd></div>
+        <div><dt>Active home offers</dt><dd><Link href="/admin/operations?tab=offers&status=published" className="v6-link">{metrics.offers}</Link></dd></div>
+        <div><dt>Active home searches</dt><dd><Link href="/admin/operations?tab=searches&status=open" className="v6-link">{metrics.searches}</Link></dd></div>
+        <div><dt>Gross monthly contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.gross) / 100)}</dd></div>
+      </dl>}
+
+      <section id="applications">
+        <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
+        <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
+          <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
+          <label><span className="label">Review type</span><select name="application" defaultValue={application ?? ""} className="field"><option value="">All outstanding</option><option value="identity">Identity checks</option><option value="community">Community applications</option></select></label>
+          <button className="btn btn-secondary">Filter</button>
+        </form>
+        {queue.length === 0 && <p className="text-ink-muted">No outstanding applications match these filters.</p>}
+        <div className="space-y-3">
+          {queue.map(({ person, inviter, idCheck, community, date: submitted }, index) => (
+            <article id={`application-${encodeURIComponent(person.id)}`} key={person.id} className="border border-line bg-paper p-4">
+              <div className="flex items-start gap-3">
+                <AvatarZoom name={person.name} image={person.image} size={44} />
+                <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
+                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}</p>
+                <p className="text-sm">Submitted {date(submitted)} · {Math.max(0, Math.floor((Date.now() - submitted.getTime()) / 86400000))} days waiting</p>
+                {inviter && <p className="text-sm">Invited by {who(inviter)}</p>}
+                <p className="text-sm">{person.houseRulesAcceptedAt ? `House Rules accepted ${date(person.houseRulesAcceptedAt)}` : "House Rules acceptance not recorded"}</p>
+                {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
+                {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}</div>
               </div>
               <ApplicationDetails application={person.applicationProfile} />
-              <div className="mt-4">
-                <JoinReviewActions userId={person.id} name={person.name ?? "this person"} />
+              {idCheck && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
+              <div className="mt-3 space-y-2">
+                {community && <JoinReviewActions userId={person.id} />}
+                {idCheck && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
+              {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}
             </article>
           ))}
         </div>
-      )}
+      </section>
 
-      <h2 className="mt-12 text-xl font-medium tracking-tight">Application and identity checks</h2>
-      <p className="mt-1 text-sm text-ink-soft">
-        Compare the ID with the selfie. Either answer deletes both photos; only
-        the result, the date and your name are kept. Each photo opened is logged.
-      </p>
-      {idChecks.length === 0 ? (
-        <p className="card p-8 mt-6 text-center text-ink-soft">Nobody waiting.</p>
-      ) : (
-        <div className="mt-6 space-y-3">
-          {idChecks.map((p) => (
-            <article key={p.id} className="card p-4">
-              <div className="min-w-0">
-                <p className="font-medium">{who(p)}</p>
-                <p className="mt-0.5 text-xs text-ink-faint">Sent {date(p.idSubmittedAt)}</p>
-                {p.inviterName && <p className="mt-1 text-sm text-ink-muted">Invited by {p.inviterName}</p>}
-              </div>
-              <ApplicationDetails application={p.applicationProfile} />
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {[p.docUrl, p.selfieUrl].map((url, i) => (
-                  <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={i === 0 ? "ID" : "Selfie"} referrerPolicy="no-referrer"
-                         className="w-full h-48 sm:h-64 rounded-lg border border-line object-contain bg-paper" />
-                    <span className="mt-1 block text-xs text-ink-faint">{i === 0 ? "ID" : "Selfie"}</span>
-                  </a>
-                ))}
-              </div>
-              <div className="mt-4">
-                <IdReviewActions userId={p.id} name={p.name ?? "this person"} isApplication={p.memberStatus === "pending"} />
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      <h2 className="mt-12 text-xl font-medium tracking-tight">Reports</h2>
+      {owner && <>
+      <h2 id="reports" className="mt-12 v6-h2">Reports</h2>
       {open.length === 0 ? (
         <p className="card p-8 mt-6 text-center text-ink-soft">Nothing to look at.</p>
       ) : (
@@ -152,7 +168,7 @@ export default async function AdminPage() {
             <article key={report.id} className="card p-4">
               <div>
                 <div className="min-w-0">
-                  <Link href={`/listing/${listing.id}`} className="font-medium hover:underline">
+                  <Link href={`/admin/operations?tab=offers&offer=${listing.id}`} className="font-medium hover:underline">
                     {listing.title}
                   </Link>
                   <p className="mt-0.5 text-xs text-ink-soft">
@@ -248,17 +264,37 @@ export default async function AdminPage() {
         </ul>
       </section>}
 
-      <h2 className="mt-12 text-xl font-medium tracking-tight">Members</h2>
+      <h2 id="members" className="mt-12 v6-h2">Members</h2>
       <p className="mt-1 text-sm text-ink-soft tabular-nums">
         {members.filter((m) => m.person.memberStatus === "member").length} members
       </p>
+      {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
+        <h3 className="v6-h2">{who(selectedMember.person)}</h3>
+        <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}</p>
+        {selectedMember.inviter && <p>Invited by {who(selectedMember.inviter)}</p>}
+        {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
+        <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>
+        <h4 className="font-medium">Posts</h4>
+        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {row.status}</li>)}
+          {memberDetails[1].map(row => <li key={`search-${row.id}`}>Search in {row.city} · {row.status}</li>)}</ul>
+        <h4 className="font-medium">Recorded stays</h4>
+        <ul className="text-sm">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}
+          {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}</li>)}</ul>
+        <h4 className="font-medium">Administrative history</h4>
+        <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {row.action}{row.reason && ` · ${row.reason}`}</li>)}</ul>
+        {!selectedMember.person.isBanned && <HqActions target={{ hostId: selectedMember.person.id }} choices={[{ action: "ban", label: "Suspend member and hide offers", danger: true }]} />}
+      </article>}
       <div className="mt-4 card divide-y divide-line">
-        {members.map(({ person, inviter }) => (
+        <form action="/admin#members" className="flex flex-wrap gap-2 p-3">
+          <input name="q" defaultValue={q} aria-label="Search members" className="field max-w-xs" maxLength={100} />
+          <button className="btn btn-secondary">Search members</button>
+        </form>
+        {members.filter(({ person }) => who(person).toLowerCase().includes(query)).map(({ person, inviter }) => (
           <div key={person.id} className="p-3 flex items-center gap-3 text-sm">
             <AvatarZoom name={person.name} image={person.image} size={32} />
             <div className="min-w-0 flex-1">
               <p className="truncate">
-                <Link href={`/members/${person.id}`} className="font-medium hover:underline">
+                <Link href={`/admin?member=${encodeURIComponent(person.id)}#member-detail`} className="font-medium hover:underline">
                   {person.name ?? "No name"}
                 </Link>
                 {person.telegramHandle && <span className="text-ink-faint"> {person.telegramHandle}</span>}
@@ -271,13 +307,15 @@ export default async function AdminPage() {
               </p>
             </div>
             {person.memberStatus === "member" && !person.isBanned && (
-              <form action={changeInvitationAccess} className="shrink-0">
+              <form action={changeInvitationAccess} className="min-w-0">
+                <input required name="reason" aria-label="Reason for changing invitations" placeholder="Reason" maxLength={500} className="field max-w-36" />
                 <input type="hidden" name="member" value={person.id} />
                 <button className="v6-link min-h-11 text-xs" name="mode" value={person.invitationsDisabled ? "enable" : "disable"}>
                   {person.invitationsDisabled ? "Enable invitations" : "Disable invitations"}
                 </button>
               </form>
             )}
+            {person.isBanned && <HqActions target={{ hostId: person.id }} choices={[{ action: "restore-member", label: "Restore access" }]} />}
             <span className="text-xs text-ink-soft shrink-0">
               {person.isBanned ? "Banned"
                 : person.memberStatus === "member" ? ""
@@ -287,6 +325,7 @@ export default async function AdminPage() {
           </div>
         ))}
       </div>
+      </>}
     </div>
   );
 }

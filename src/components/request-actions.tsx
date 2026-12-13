@@ -1,5 +1,7 @@
 "use client";
 
+import { ConnectionConfirmation } from "./v6/connection-confirmation";
+
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { formatRange, fromDayNumber } from "@/lib/dates";
@@ -29,6 +31,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
+  const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
   const [offerContribution, setOfferContribution] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,16 +56,19 @@ export function RequestActions({ id, from, management = false, status, datesPass
         return;
       }
       setConfirming(false);
+      if (result?.connection) setConnection({ partial: !result.complete });
       setOfferContribution(Boolean(result?.offerVoluntaryContribution));
       router.refresh();
     } catch { setError("Couldn’t update your post."); }
     finally { setBusy(false); }
   }
 
+  if (connection) return <ConnectionConfirmation host={false} partial={connection.partial} onClose={() => setConnection(null)} />;
+
   if (offerContribution) return (
     <div className="card space-y-3 p-4">
       <h3 className="v6-h2">You found a home!</h3>
-      <p>If you’d like to help us make more connections like yours possible, you can become an monthly member.</p>
+      <p>If you’d like to help us make more connections like yours possible, you can become a monthly member.</p>
       <div className="flex flex-wrap gap-3">
         <Link href="/membership" className="btn btn-primary">Choose your contribution</Link>
         <button type="button" className="btn btn-secondary" onClick={() => setOfferContribution(false)}>Maybe later</button>

@@ -1,9 +1,10 @@
+import { requireHqAdmin, requireHqOrigin, recordHqAudit } from "@/lib/hq-session";
 import { countActiveOffers, LIMITS, PostLimitError, postLimitResponse, withPostOwnerLock } from "@/lib/post-limits";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
 import { reports, housingRequests, listings, users } from "@/db/schema";
-import { requireAdmin, authErrorResponse } from "@/lib/session";
+import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { reviewIdCheck } from "@/lib/id-check";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
@@ -11,11 +12,21 @@ import { onMemberApproved, onMemberRejected, onIdChecked, syncListingPost, syncS
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireAdmin();
-    const { action, reportId, listingId, hostId, userId, feedbackId } = (await request.json()) as {
+    await requireHqOrigin();
+    const admin = await requireHqAdmin();
+    const { action, reportId, listingId, hostId, userId, feedbackId, reason } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
-      feedbackId?: number;
+      feedbackId?: number; reason?: unknown;
     };
+
+    const reviewActions = ["approve", "reject", "verify-id", "reject-id", "approve-and-welcome"];
+    const ownerActions = ["dismiss", "hide", "unhide", "ban", "feedback-handled", "restore-member"];
+    if (!action || ![...reviewActions, ...ownerActions].includes(action)) return Response.json({ error: "Unknown action." }, { status: 400 });
+    if (ownerActions.includes(action) && admin.role !== "owner") return Response.json({ error: "HQ owner access required." }, { status: 403 });
+    const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
+    if (typeof target !== "string" && !Number.isInteger(target)) return Response.json({ error: "Choose a record." }, { status: 400 });
+    if (typeof reason !== "string" || !reason.trim() || reason.length > 500) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
+    await recordHqAudit(admin.id, action + ":requested", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target), reason.trim());
 
     const db = getDb();
     const now = Date.now();
@@ -30,7 +41,7 @@ export async function POST(request: Request) {
       case "hide":
         await db.update(listings).set({ status: "hidden", updatedAt: now })
           .where(eq(listings.id, listingId!));
-        await db.update(reports).set({ status: "actioned", resolvedAt: now })
+        if (reportId) await db.update(reports).set({ status: "actioned", resolvedAt: now })
           .where(eq(reports.id, reportId!));
         after(() => syncListingPost(listingId!));
         break;
@@ -68,8 +79,13 @@ export async function POST(request: Request) {
           for (const listing of theirs) await syncListingPost(listing.id);
           for (const search of searches) await syncSearchPost(search.id);
         });
-        await db.update(reports).set({ status: "actioned", resolvedAt: now })
+        if (reportId) await db.update(reports).set({ status: "actioned", resolvedAt: now })
           .where(eq(reports.id, reportId!));
+        break;
+
+      case "restore-member":
+        if (!hostId) return Response.json({ error: "Choose a member." }, { status: 400 });
+        await db.update(users).set({ isBanned: false, updatedAt: new Date(now) }).where(eq(users.id, hostId));
         break;
 
       case "approve":
@@ -81,12 +97,16 @@ export async function POST(request: Request) {
         break;
 
       case "verify-id":
-      case "reject-id":
-        if (!userId || !(await reviewIdCheck(userId, action === "verify-id" ? "verified" : "rejected", admin.id))) {
+      case "approve-and-welcome":
+      case "reject-id": {
+        const decision = action === "reject-id" ? "rejected" : "verified";
+        if (!userId || !(await reviewIdCheck(userId, decision, admin.id,
+          action === "approve-and-welcome" ? "pending" : action === "verify-id" ? "member" : undefined, true))) {
           return Response.json({ error: "That ID check was already handled." }, { status: 409 });
         }
-        after(() => onIdChecked(userId, action === "verify-id" ? "verified" : "rejected"));
+        after(() => onIdChecked(userId, decision));
         break;
+      }
 
       // "Something wasn't right" after a stay: an admin has looked into it.
       case "feedback-handled":
@@ -99,6 +119,7 @@ export async function POST(request: Request) {
         return Response.json({ error: "Unknown action." }, { status: 400 });
     }
 
+    await recordHqAudit(admin.id, action + ":completed", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target));
     return Response.json({ ok: true });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(

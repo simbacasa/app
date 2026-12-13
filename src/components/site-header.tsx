@@ -1,3 +1,4 @@
+import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
 import { cache } from "react";
 import { currentUser, isMember } from "@/lib/session";
 import { HeaderBar, type HeaderViewer } from "@/components/v3/header-frame";
@@ -22,5 +23,5 @@ export async function SiteHeader() {
 
 export async function SiteTaskbar() {
   const user = await getChromeUser();
-  return user && !user.isBanned ? <div className="app-taskbar"><BottomNav /></div> : null;
+  return user?.onboardingCompletedAt && !user.isBanned && !awaitingMarketplaceAdmission(user) ? <div className="app-taskbar"><BottomNav /></div> : null;
 }

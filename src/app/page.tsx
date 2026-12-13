@@ -1,3 +1,4 @@
+import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
 import { countryName } from "@/lib/explore-locations";
 import type { User } from "@/db/schema";
 import { PreviewContactRow } from "@/components/member-contact-row";
@@ -19,8 +20,13 @@ import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { listMemberSearches } from "@/lib/requests";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
+import { productionUrl, socialMetadata } from "@/lib/social-metadata";
 
 export const dynamic = "force-dynamic";
+export const metadata = {
+  alternates: { canonical: productionUrl },
+  openGraph: { ...socialMetadata.openGraph, url: productionUrl },
+};
 
 /*
  * V6 homepage, "The Neighbourhood Edit": a light editorial front page.
@@ -34,9 +40,14 @@ export default async function HomePage({ searchParams }: {
   const { location, searchLocation, locationCountry, lang, action } = await searchParams;
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
-  if (!viewer || viewer.isBanned) return (
+  if (!viewer || viewer.isBanned || awaitingMarketplaceAdmission(viewer)) return (
     <div className="landing-page">
-      <Front signedIn={false} />
+      <Front signedIn={Boolean(viewer && !viewer.isBanned)} />
+      {viewer?.idCheckStatus === "submitted" && !viewer.isBanned && viewer.memberStatus !== "rejected" && (
+        <p className="mx-auto max-w-6xl px-5 pt-4 text-sm">
+          Awaiting approval. <Link href="/verify" className="v6-link">View your application status</Link>
+        </p>
+      )}
       <Community />
     </div>
   );

@@ -11,6 +11,7 @@ import { Fraunces, Inter, VT323 } from "next/font/google";
 import "./globals.css";
 import { PublicSiteChrome } from "@/components/public-site-chrome";
 import { SiteHeader, SiteTaskbar } from "@/components/site-header";
+import { socialMetadata } from "@/lib/social-metadata";
 
 /*
  * The three brand typefaces, self-hosted by next/font: no request reaches
@@ -37,8 +38,7 @@ const vt323 = VT323({
 });
 
 export const metadata: Metadata = {
-  title: "SimbaCasa",
-  description: "Share and find homes within an approved community. Real people, fair prices and a little more trust.",
+  ...socialMetadata,
   appleWebApp: { title: "SimbaCasa" },
   // Stop iPhones turning dates, addresses and numbers into links: they'd be
   // wrong here ("8 Nov – 12 Nov" isn't an event to add to a calendar).

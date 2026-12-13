@@ -1,0 +1,155 @@
+import Link from "next/link";
+import { getSql } from "@/db";
+import { hqPageAdmin } from "@/lib/hq-session";
+import { formatRange, todayInBerlin } from "@/lib/dates";
+import { launchPublicationSource } from "@/lib/publishing-rights";
+import { HqActions } from "@/components/admin-actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Operations · SimbaCasa HQ", robots: { index: false, follow: false } };
+
+const labels = {
+  offers: "Home offers",
+  searches: "Home searches",
+  connections: "Connections",
+  telegram: "Telegram",
+  settings: "Settings",
+};
+
+const money = (cents: number, currency = "EUR") => new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(cents / 100);
+const date = (value: string | Date | number) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" });
+
+export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string }> }) {
+  await hqPageAdmin(true);
+  const { tab, q, status, offer } = await searchParams;
+  const section = tab && Object.hasOwn(labels, tab) ? tab as keyof typeof labels : "offers";
+  const term = `%${(q ?? "").trim().slice(0, 100)}%`;
+  const db = getSql();
+  const today = todayInBerlin();
+  let body;
+
+  if (section === "offers") {
+    const offerId = offer && /^\d{1,9}$/.test(offer) ? Number(offer) : null;
+    const [selected] = offerId ? await db`
+      SELECT title, description, summary, city, neighbourhood, status FROM listings WHERE id=${offerId}
+    ` : [];
+    const rows = await db`
+      SELECT l.id, l.title, l.city, l.neighbourhood, l.currency, l.price_night_cents, l.price_week_cents,
+             l.price_month_cents, l.fixed_stay_cents, l.fair_rent_pledged_at, l.created_at, l.availability_confirmed_at,
+             l.status AS stored_status, u.name AS host, p.state AS telegram,
+             EXISTS (SELECT 1 FROM reports r WHERE r.listing_id=l.id AND r.status='open') AS reported,
+             CASE WHEN l.status='published' AND NOT EXISTS (
+               SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${today}
+             ) THEN 'expired' ELSE l.status END AS status,
+             ARRAY(SELECT a.start_day FROM availability_blocks a WHERE a.listing_id=l.id ORDER BY a.start_day) AS starts,
+             ARRAY(SELECT a.end_day FROM availability_blocks a WHERE a.listing_id=l.id ORDER BY a.start_day) AS ends
+        FROM listings l JOIN users u ON u.id=l.host_id
+        LEFT JOIN telegram_posts p ON p.post_key='offer:' || l.id
+       WHERE (l.title ILIKE ${term} OR l.city ILIKE ${term} OR u.name ILIKE ${term})
+       ORDER BY l.created_at DESC LIMIT 200
+    `;
+    const filtered = rows.filter(row => !status || (status === "reported" ? row.reported : status === row.status));
+    body = <>{selected && <article className="mb-5 space-y-3 border border-petrol bg-paper p-4">
+        <h2 className="v6-h2">{selected.title}</h2>
+        <p>{[selected.city, selected.neighbourhood, selected.status].filter(Boolean).join(" · ")}</p>
+        <p className="whitespace-pre-wrap">{selected.description ?? selected.summary ?? "No description supplied."}</p>
+        <Link href="/admin/operations?tab=offers" className="v6-link">Close offer detail</Link>
+      </article>}
+      <Filters tab={section} q={q} status={status} options={["published","paused","expired","taken","hidden","reported"]} />
+      <Table columns={["Offer", "Host and location", "Rates and availability", "Status", "Moderation"]} rows={filtered.map(row => [
+        <Link key="offer" className="v6-link" href={`/admin/operations?tab=offers&offer=${row.id}`}>{row.title}</Link>,
+        [row.host, row.city, row.neighbourhood].filter(Boolean).join(" · "),
+        <div key="rates">{[[row.price_night_cents,"night"],[row.price_week_cents,"week"],[row.price_month_cents,"month"],[row.fixed_stay_cents,"stay"]]
+          .filter(([amount]) => amount != null).map(([amount, unit]) => `${money(Number(amount), row.currency)} / ${unit}`).join(" · ")}
+          <div>{row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])).join(" · ") || "No dates"}</div></div>,
+        <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
+          <br />Created {date(Number(row.created_at))}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
+        <HqActions key="action" target={{ listingId: row.id }} choices={[{ action: row.stored_status === "hidden" ? "unhide" : "hide", label: row.stored_status === "hidden" ? "Restore offer" : "Hide offer" }]} />,
+      ])} /></>;
+  } else if (section === "searches") {
+    const rows = await db`
+      SELECT s.id,s.city,s.areas,s.currency,s.max_budget_cents,s.budget_period,s.guests,s.check_in,s.check_out,
+             s.requested_periods,s.availability_confirmed_at,u.name,p.state AS telegram,
+             CASE WHEN s.status='open' AND s.check_out <= ${today} THEN 'expired' ELSE s.status END AS status
+      FROM housing_requests s JOIN users u ON s.seeker_id=u.id
+      LEFT JOIN telegram_posts p ON p.post_key='search:' || s.id
+      WHERE s.city ILIKE ${term} OR u.name ILIKE ${term} ORDER BY s.created_at DESC LIMIT 200
+    `;
+    body = <><Filters tab={section} q={q} status={status} options={["open","paused","found","expired","closed"]} />
+      <Table columns={["Search", "Member", "Dates and budget", "Status"]} rows={rows.filter(row => !status || status === row.status).map(row => [
+        [`Looking in ${row.city}`, ...row.areas].join(" · "), row.name ?? "No name",
+        <div key="dates">{(row.requested_periods ?? [{startDay: row.check_in, endDay: row.check_out}]).map(({startDay, endDay}: {startDay: number; endDay: number}) => formatRange(startDay, endDay)).join(" · ") || "No dates remaining"}<br />
+          {row.max_budget_cents == null ? "No budget supplied" : `${money(row.max_budget_cents, row.currency)} / ${row.budget_period ?? "period"}`} · {row.guests} people</div>,
+        <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
+      ])} /></>;
+  } else if (section === "connections") {
+    const rows = await db`
+      WITH confirmed AS (
+        SELECT DISTINCT ON (s.listing_id,s.host_id,s.guest_id,s.starts_on,s.ends_on,CASE WHEN s.listing_id IS NULL THEN s.id END)
+          s.id,s.listing_title,s.starts_on,s.ends_on,s.created_at,h.name AS host,g.name AS guest
+        FROM stays s JOIN users h ON h.id=s.host_id JOIN users g ON g.id=s.guest_id
+        ORDER BY s.listing_id,s.host_id,s.guest_id,s.starts_on,s.ends_on,CASE WHEN s.listing_id IS NULL THEN s.id END,s.created_at
+      ) SELECT * FROM confirmed ORDER BY created_at DESC
+    `;
+    const months = new Map<string, number>();
+    for (const row of rows) {
+      const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(new Date(row.created_at));
+      months.set(month, (months.get(month) ?? 0) + 1);
+    }
+    body = <><h2 className="v6-h2">Successful home connections per month.</h2>
+      <p className="my-2 text-sm text-ink-muted">Recorded stays between members. Separate confirmed date periods are counted separately. Self-reported searches without a linked stay are excluded.</p>
+      <Table columns={["Month", "Confirmed periods"]} rows={[...months]} />
+      <h2 className="v6-h2 mt-5">Recent confirmed stays</h2>
+      <Table columns={["Offer", "Host", "Guest", "Dates", "Recorded"]} rows={rows.slice(0, 100).map(row => [
+        row.listing_title,row.host ?? "Host",row.guest ?? "Guest",
+        row.starts_on == null || row.ends_on == null ? "No dates recorded" : formatRange(row.starts_on,row.ends_on),date(row.created_at),
+      ])} /></>;
+  } else if (section === "telegram") {
+    const [posts, notices] = await Promise.all([
+      db`SELECT post_key,state,attempts,updated_at FROM telegram_posts ORDER BY updated_at DESC LIMIT 100`,
+      db`SELECT notice_key,outcome,created_at FROM bot_notices ORDER BY created_at DESC LIMIT 100`,
+    ]);
+    body = <><p className="mb-3">Live Telegram delivery is disabled in this synthetic workspace. Records below show stored outcomes.</p>
+      <h2 className="v6-h2">Post distribution</h2>
+      <Table columns={["Post", "State", "Attempts", "Updated"]} rows={posts.map(row => [row.post_key,row.state,row.attempts,date(row.updated_at)])} />
+      <h2 className="v6-h2 mt-5">Recorded notifications</h2>
+      <Table columns={["Notification", "Outcome", "Recorded"]} rows={notices.map(row => [row.notice_key,row.outcome,date(row.created_at)])} />
+      <p className="mt-4 text-sm">Unknown delivery outcomes need investigation before a retry. This view does not send messages.</p></>;
+  } else {
+    const audit = await db`SELECT a.action,a.target,a.reason,a.created_at,h.email FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id ORDER BY a.id DESC LIMIT 100`;
+    body = <><dl className="space-y-2 border border-line bg-paper p-4">
+      <div><dt className="font-medium">Environment</dt><dd>Synthetic local test. Password-only HQ access is disabled in production.</dd></div>
+      <div><dt className="font-medium">Launch posting entitlement</dt><dd>{launchPublicationSource(today) ? "Active" : "Inactive"}</dd></div>
+      <div><dt className="font-medium">Sessions</dt><dd>Four-hour expiry. Sign out revokes the current session.</dd></div>
+      <div><dt className="font-medium">Team access</dt><dd>Owners manage operations. Reviewers review applications and identity checks.</dd></div>
+    </dl><h2 className="v6-h2 mt-5">Audit history</h2>
+      <Table columns={["Administrator", "Action", "Record", "Reason", "Recorded"]} rows={audit.map(row => [
+        row.email ?? "Former administrator",row.action,row.target ?? "None",row.reason ?? "None",date(row.created_at),
+      ])} /></>;
+  }
+
+  return <div className="mx-auto max-w-6xl px-3 py-6 sm:px-5">
+    <h1 className="v6-h1 mb-4 text-petrol">{labels[section]}</h1>{body}
+  </div>;
+}
+
+function Filters({ tab, q, status, options }: { tab: string; q?: string; status?: string; options: string[] }) {
+  return <form className="mb-4 flex flex-wrap items-end gap-2">
+    <input type="hidden" name="tab" value={tab} />
+    <label className="grow"><span className="label">Search</span><input name="q" defaultValue={q} maxLength={100} className="field" /></label>
+    <label><span className="label">Status</span><select name="status" defaultValue={status ?? ""} className="field"><option value="">All statuses</option>
+      {options.map(option => <option key={option} value={option}>{option}</option>)}
+    </select></label>
+    <button className="btn btn-secondary">Filter</button>
+  </form>;
+}
+
+function Table({ columns, rows }: { columns: string[]; rows: React.ReactNode[][] }) {
+  if (!rows.length) return <p className="my-4 text-ink-muted">No records match this view.</p>;
+  return <div className="overflow-x-auto border border-petrol bg-paper">
+    <table className="w-full text-left text-sm">
+      <thead className="bg-petrol text-background"><tr>{columns.map(column => <th key={column} scope="col" className="whitespace-nowrap px-3 py-2">{column}</th>)}</tr></thead>
+      <tbody>{rows.map((row, i) => <tr key={i} className="border-t border-line">{row.map((cell, j) => <td key={j} className="px-3 py-2 align-top">{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div>;
+}

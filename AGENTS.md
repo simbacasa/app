@@ -19,3 +19,19 @@ localisation infrastructure during unrelated work. Preserve existing
 localisation infrastructure and all existing English/German legal content
 and approved wording. Keep member-written posts in their original language.
 See [V1.0 platform language](docs/DECISIONS.md#platform-language-for-v10).
+
+## Member-facing copy
+
+Use natural British English. Keep the tone warm, human and welcoming. Be clear
+and concise, with a little playfulness where it fits. Avoid corporate language,
+generic marketing phrases and unnecessary explanations.
+
+Use short sentences and natural punctuation. Avoid em dashes, en dashes and
+Oxford commas in editorial and interface copy. Rephrase lists and clauses that
+would otherwise need an awkward comma before “and”.
+
+Apply this to web pages, onboarding, dialogs, forms, confirmations, Telegram
+notifications, emails, errors and social metadata. Preserve approved wording
+where possible and keep the legal meaning of Terms and privacy documents.
+Preserve punctuation in technical identifiers, numeric ranges and member-written
+content.

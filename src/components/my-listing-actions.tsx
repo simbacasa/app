@@ -1,5 +1,7 @@
 "use client";
 
+import { ConnectionConfirmation } from "./v6/connection-confirmation";
+
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
@@ -36,6 +38,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
 
   async function setStatus(next: "taken" | "published", extra: Record<string, unknown> = {}) {
@@ -51,7 +54,9 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
         const body = (await response.json().catch(() => ({}))) as { error?: string };
         setError(body.error ?? "Couldn't change that. Try again.");
       } else {
+        const result = await response.json();
         setAsking(false);
+        if (result.connection) setConnection({ partial: result.partial });
       }
       router.refresh();
     } catch {
@@ -84,6 +89,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
       </div>
       {error && !asking && <RetroError className="mt-2">{error}</RetroError>}
 
+      {connection && <ConnectionConfirmation host partial={connection.partial} onClose={() => setConnection(null)} />}
       {asking && (
         <WhoIsStaying
           listingId={id}

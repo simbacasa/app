@@ -1,3 +1,4 @@
+import { requireMarketplaceAdmission } from "@/lib/access";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { requestPeriods } from "@/lib/request-periods";
 import { MemberListingRow } from "@/components/member-listing-row";
@@ -37,6 +38,8 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const de = locale === "de";
   const viewer = owner ?? await currentUser();
   if (!viewer) redirect(`/sign-in?next=/members/${id}`);
+
+  if (!owner) requireMarketplaceAdmission(viewer, `/members/${encodeURIComponent(id)}`);
 
   const isSelf = viewer.id === id;
   // Profiles are for approved members, like the rest of the full details.

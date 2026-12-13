@@ -1,3 +1,4 @@
+import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
 import { isListingPhotoKey, readListingPhoto } from "@/lib/photos";
 import { authErrorResponse, requireUser } from "@/lib/session";
 
@@ -5,7 +6,8 @@ const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-O
 
 export async function GET(_request: Request, { params }: { params: Promise<{ key: string[] }> }) {
   try {
-    await requireUser();
+    const viewer = await requireUser();
+    if (awaitingMarketplaceAdmission(viewer)) return new Response(null, { status: 403, headers: privateHeaders });
     const key = (await params).key.join("/");
     if (!isListingPhotoKey(key)) return new Response(null, { status: 404, headers: privateHeaders });
     const photo = await readListingPhoto(key);

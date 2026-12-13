@@ -1,9 +1,11 @@
-import { authErrorResponse, requireAdmin } from "@/lib/session";
+import { requireHqAdmin, requireHqOrigin, recordHqAudit } from "@/lib/hq-session";
+import { authErrorResponse } from "@/lib/session";
 import { administerMembershipException } from "@/lib/membership-admin";
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireAdmin();
+    await requireHqOrigin();
+    const admin = await requireHqAdmin(true);
     const data = await request.json().catch(() => null);
     if (typeof data?.userId !== "string" || typeof data?.reason !== "string") {
       return Response.json({ error: "Select a member and give a reason." }, { status: 400 });
@@ -15,6 +17,7 @@ export async function POST(request: Request) {
     if (!exception || !await administerMembershipException(admin.id, data.userId, data.reason, exception)) {
       return Response.json({ error: "Check the exception details." }, { status: 409 });
     }
+    await recordHqAudit(admin.id, "membership-" + exception.kind, data.userId, data.reason.trim().slice(0, 500));
     return Response.json({ ok: true });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ error: "Couldn’t save the exception." }, { status: 500 });

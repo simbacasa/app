@@ -15,3 +15,8 @@ export function canSubmitIdentity(user: Progress & Pick<User, "memberStatus" | "
   return !user.isBanned && hasAcceptedOnboarding(user) &&
     (user.memberStatus === "member" || (user.memberStatus === "pending" && Boolean(user.invitedById)));
 }
+
+/** Existing members keep their access. Applicants complete admission before browsing private posts. */
+export function awaitingMarketplaceAdmission(user: Parameters<typeof onboardingReady>[0]): boolean {
+  return user.isBanned || user.memberStatus !== "member" || (!user.onboardingCompletedAt && !onboardingReady(user));
+}

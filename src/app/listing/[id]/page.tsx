@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
-import { canSeeNames, withoutIdentity } from "@/lib/access";
+import { requireMarketplaceAdmission, canSeeNames, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
@@ -49,6 +49,7 @@ export default async function ListingPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/listing/${id}`, from) })}`);
   if (viewer.isBanned) notFound();
+  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/listing/${id}`, from));
   const listing = await getListing(id);
   if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
 

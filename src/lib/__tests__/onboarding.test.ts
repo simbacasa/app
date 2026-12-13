@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
+import { awaitingMarketplaceAdmission, hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
 import { telegramCommunityStatus } from "../telegram-community";
 
 afterEach(() => {
@@ -19,6 +19,15 @@ describe("onboarding progress", () => {
     expect(onboardingReady({ ...accepted, ...member, memberStatus: "pending" })).toBe(false);
     expect(onboardingReady({ ...accepted, ...member })).toBe(true);
     expect(onboardingReady({ ...accepted, ...member, isBanned: true })).toBe(false);
+  });
+
+  it("keeps applicants outside the private marketplace until admitted", () => {
+    const accepted = { ...fresh, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, idCheckStatus: "submitted" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, idCheckStatus: "rejected" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, memberStatus: "pending" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, isBanned: true })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member })).toBe(false);
   });
 
   it("recognises previously completed accounts without fabricating a rules acceptance", () => {

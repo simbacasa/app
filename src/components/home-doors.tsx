@@ -11,7 +11,7 @@ type Door = "home" | "share";
 /** The homepage doors open the shared search and publishing windows. */
 const CHOICES: Record<Door, { title: string; hint: string }> = {
   home: { title: "A home", hint: "Rooms and flats members are sharing." },
-  share: { title: "Share your home", hint: "Post your place, and see who's looking for one." },
+  share: { title: "Share your home", hint: "Post your place and see who's looking for one." },
 };
 
 export function HomeDoors({ choices = false, className = "", auth, resume }: {

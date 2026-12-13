@@ -42,13 +42,18 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
   if (publishing && !viewer.isBanned && viewer.memberStatus === "member"
     && hasAcceptedOnboarding(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
 
-  // Everyone signing in with Telegram must let the bot write to them first.
+  if (canSubmitIdentity(viewer) && viewer.idCheckStatus === "submitted") {
+    redirect(`/verify?${new URLSearchParams({ next: returnTo })}`);
+  }
+
+  if (!viewer.isBanned && viewer.memberStatus === "member"
+      && viewer.idCheckStatus === "verified" && viewer.onboardingCompletedAt) redirect(returnTo);
+
+  // New applicants must let the bot reach them before submitting.
   if (!viewer.isBanned && viewer.memberStatus !== "rejected" && await botCanMessage(viewer) === "off") {
     const retry = new URLSearchParams({ ...(returnTo === "/" ? {} : { next: returnTo }), step: "messages" });
     return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} />;
   }
-  if (!viewer.isBanned && viewer.memberStatus === "member"
-      && viewer.idCheckStatus === "verified" && viewer.onboardingCompletedAt) redirect(returnTo);
 
   const profileHref = `${here}?${new URLSearchParams({ next: returnTo, step: "profile" })}`;
   const rulesHref = `${here}?${new URLSearchParams({ next: returnTo, step: "rules" })}`;
@@ -76,18 +81,20 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
           <p className="mt-3 text-body text-ink-muted">
             {status === "outside"
               ? "If you’re already in our Telegram group, try again. Otherwise, ask a SimbaCasa member for an invite link."
-              : "Please try again in a moment. You can still browse homes."}
+              : "Please try again in a moment."}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <a href={entry} className="btn btn-primary">Try again</a>
-            <Link href="/explore" className="btn btn-secondary">Browse homes</Link>
+            <Link href="/" className="btn btn-secondary">Back to homepage</Link>
           </div>
         </div>
       );
     }
   }
+  const showRules = !blocked && Boolean(viewer.onboardingProfileAt) && !revisitProfile
+    && (!viewer.houseRulesAcceptedAt || revisitRules);
   return (
-    <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
+    <div className={showRules ? "mx-auto max-w-[38rem] px-3 pt-1 pb-5 sm:px-4 md:max-w-[42rem]" : "mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14"}>
       {blocked ? (
         <>
           <h1 className="v6-h1">You can’t continue right now.</h1>
@@ -97,31 +104,29 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
         <>
           {(inviter || viewer.invitedById) && <InvitationPrivacyNotice />}
           <JoinForm code={code} defaultName={viewer.name}
-                    defaultApplication={viewer.applicationProfile} resumeHref={revisitProfile ? entry : undefined} />
+                    defaultApplication={viewer.applicationProfile} resumeHref={revisitProfile ? rulesHref : undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (
         <>
-          <BackLink href={profileHref}>Back to your introduction</BackLink>
-          <OnboardingStage>House Rules</OnboardingStage>
+          <BackLink href={profileHref} />
           <h1 className="v6-h1">Our House Rules.</h1>
-          <p className="mt-3 text-body text-ink-muted">
+          <p className="mt-1 hidden text-sm text-ink-muted sm:block">
             Every home has its own house rules. These are the five we share as a community.
           </p>
-          {(inviter || viewer.invitedById) && <InvitationPrivacyNotice />}
           <OnboardingAction step="rules" code={code} resumeHref={revisitRules ? entry : undefined} />
         </>
       ) : viewer.memberStatus !== "member" ? (
         <>
-          <BackLink href={rulesHref}>Back to House Rules</BackLink>
+          <BackLink href={rulesHref} />
           <OnboardingStage>Application</OnboardingStage>
           <h1 className="v6-h1">{viewer.joinRequestedAt ? "Application under review." : "Checking your Telegram membership."}</h1>
           <p className="mt-3 text-body text-ink-muted">
             {viewer.joinRequestedAt
-              ? "We’ll let you know on Telegram when you can continue. In the meantime, you can browse homes."
+              ? "We’ll let you know on Telegram when you can continue."
               : "We’ll check your Telegram group membership before you continue."}
           </p>
           {!viewer.joinRequestedAt && <OnboardingAction step="check-group" code={code} />}
-          <Link href="/explore" className="v6-link mt-3 inline-flex min-h-11 items-center">Browse homes</Link>
+          <Link href="/" className="v6-link mt-3 inline-flex min-h-11 items-center">Back to homepage</Link>
         </>
       ) : (
         <>

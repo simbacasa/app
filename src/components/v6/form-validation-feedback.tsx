@@ -2,8 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { RetroError } from "./retro-error";
+import { useEffect, useId, useState } from "react";
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -28,20 +27,29 @@ export function FormValidationFeedback() {
   const pathname = usePathname();
   const [message, setMessage] = useState("");
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
-  const dismiss = useRef<() => void>(() => {});
+  const messageId = useId();
 
   useEffect(() => {
     let firstInvalid: HTMLElement | undefined;
+    let inlineMount: HTMLElement | undefined;
+    let previousDescription: string | null = null;
+    let previousInvalid: string | null = null;
     let pending: number | undefined;
 
     function clear() {
       window.clearTimeout(pending);
       pending = undefined;
-      firstInvalid?.removeAttribute("data-validation-error");
+      if (firstInvalid && inlineMount) {
+        firstInvalid.removeAttribute("data-validation-error");
+        if (previousDescription === null) firstInvalid.removeAttribute("aria-describedby");
+        else firstInvalid.setAttribute("aria-describedby", previousDescription);
+        if (previousInvalid === null) firstInvalid.removeAttribute("aria-invalid");
+        else firstInvalid.setAttribute("aria-invalid", previousInvalid);
+      }
+      inlineMount?.remove();
+      inlineMount = undefined;
       firstInvalid = undefined;
       setMessage("");
-      setDialog(null);
       setAnchor(null);
     }
 
@@ -61,14 +69,23 @@ export function FormValidationFeedback() {
     function present(field: HTMLElement, message: string) {
       // The browser can report several invalid fields in one submission.
       if (pending !== undefined) return;
-      firstInvalid?.removeAttribute("data-validation-error");
+      clear();
       firstInvalid = field;
       pending = window.setTimeout(() => {
         pending = undefined;
         if (!field.isConnected) return clear();
         field.setAttribute("data-validation-error", "");
-        setDialog(field.closest<HTMLDialogElement>("dialog[open]"));
-        setAnchor(field.closest<HTMLElement>("[data-validation-anchor]"));
+        previousDescription = field.getAttribute("aria-describedby");
+        previousInvalid = field.getAttribute("aria-invalid");
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-describedby", [previousDescription, messageId].filter(Boolean).join(" "));
+        inlineMount = document.createElement("span");
+        const picker = field.closest("[data-validation-picker]");
+        const choice = field instanceof HTMLInputElement && ["radio", "checkbox"].includes(field.type)
+          ? field.closest("label") : null;
+        if (field.matches("input, textarea, select")) (picker ?? choice ?? field).after(inlineMount);
+        else (field.closest("[data-validation-anchor]") ?? field).append(inlineMount);
+        setAnchor(inlineMount);
         setMessage(message);
         field.scrollIntoView({ block: "center", inline: "nearest" });
         field.focus({ preventScroll: true });
@@ -79,7 +96,6 @@ export function FormValidationFeedback() {
       if (event.target === firstInvalid) clear();
     }
 
-    dismiss.current = clear;
     document.addEventListener("invalid", show, true);
     document.addEventListener("publishing-validation", showPublishingIssue);
     document.addEventListener("input", onEdit);
@@ -93,22 +109,9 @@ export function FormValidationFeedback() {
       document.removeEventListener("submit", clear, true);
       clear();
     };
-  }, [pathname]);
+  }, [messageId, pathname]);
 
-  if (!message) return null;
-  const alert = (
-    <RetroError
-      title="Before you continue"
-      className={anchor ? "mt-2" : dialog ? "absolute inset-x-2 bottom-2 z-10" : "fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-md"}
-      action={
-        <button type="button" className="grid size-7 place-items-center border border-current text-xl leading-none"
-          aria-label="Dismiss validation message" onClick={() => dismiss.current()}>
-          ×
-        </button>
-      }
-    >
-      {message}
-    </RetroError>
-  );
-  return anchor ? createPortal(alert, anchor) : dialog ? createPortal(alert, dialog) : alert;
+  return anchor && message
+    ? createPortal(<span id={messageId} className="field-validation-message" role="alert">{message}</span>, anchor)
+    : null;
 }

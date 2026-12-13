@@ -25,6 +25,7 @@ const personFields = {
   isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt,
   idCheckedBy: sql<string | null>`(SELECT c.name FROM users c WHERE c.id = ${users.idCheckedById})`,
   joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt,
+  houseRulesAcceptedAt: users.houseRulesAcceptedAt, reviewedAt: users.reviewedAt,
 };
 
 /** People who asked to join and are waiting, oldest first. */
@@ -44,6 +45,7 @@ export async function allMembers() {
     .select({ person: { ...personFields, invitationsDisabled: users.invitationsDisabled }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
+    .where(sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})`)
     .orderBy(desc(users.createdAt))
     .limit(500);
   return rows.map((r) => ({ ...r, inviter: r.inviter?.id ? r.inviter : null }));

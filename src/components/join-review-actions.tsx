@@ -1,61 +1,36 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { HqActions } from "./admin-actions";
 
-export function JoinReviewActions({ userId, name }: { userId: string; name: string }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-
-  async function act(action: "approve" | "reject") {
-    setBusy(true);
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, userId }),
-    });
-    router.refresh();
-    setBusy(false);
-  }
-
-  return (
-    <div className="btn-row">
-      <button onClick={() => { if (confirm(`Reject ${name}? They won't be able to ask again.`)) act("reject"); }}
-              disabled={busy} className="btn btn-danger">
-        Reject
-      </button>
-      <button onClick={() => act("approve")} disabled={busy} className="btn btn-primary">
-        Approve
-      </button>
-    </div>
-  );
+export function JoinReviewActions({ userId }: { userId: string }) {
+  return <HqActions target={{ userId }} choices={[
+    { action: "reject", label: "Decline application", danger: true },
+    { action: "approve", label: "Approve community application" },
+  ]} />;
 }
 
-/** Checked or not, for an ID check. Either way the photos are deleted. */
-export function IdReviewActions({ userId, name, isApplication }: { userId: string; name: string; isApplication: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+export function IdReviewActions({ userId, isApplication }: { userId: string; isApplication: boolean }) {
+  return <HqActions target={{ userId }} choices={[
+    { action: "reject-id", label: "Request replacement photos", danger: true },
+    { action: isApplication ? "approve-and-welcome" : "verify-id", label: isApplication ? "Approve and welcome member" : "Approve identity check" },
+  ]} />;
+}
 
-  async function act(action: "verify-id" | "reject-id") {
-    setBusy(true);
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, userId }),
-    });
-    router.refresh();
-    setBusy(false);
-  }
-
-  return (
-    <div className="btn-row">
-      <button onClick={() => { if (confirm(`Not confirmed for ${name}? They can send new photos.`)) act("reject-id"); }}
-              disabled={busy} className="btn btn-danger">
-        Can&apos;t confirm
-      </button>
-      <button onClick={() => act("verify-id")} disabled={busy} className="btn btn-primary">
-        {isApplication ? "Approve application" : "Same person"}
-      </button>
-    </div>
-  );
+export function HqIdPhotos({ documentUrl, selfieUrl }: { documentUrl: string; selfieUrl: string }) {
+  const [open, setOpen] = useState(false);
+  return <div className="mt-3 space-y-3">
+    <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? "Close identity photographs" : "Open ID and selfie for review"}
+    </button>
+    {open && <div className="grid gap-3 sm:grid-cols-2">
+      {[{ url: documentUrl, label: "ID photograph" }, { url: selfieUrl, label: "Selfie" }].map(({ url, label }) => (
+        <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="v6-link">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={label} referrerPolicy="no-referrer" className="h-52 w-full border border-petrol object-contain" />
+          Open {label} at full size
+        </a>
+      ))}
+    </div>}
+  </div>;
 }

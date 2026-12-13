@@ -109,13 +109,13 @@ export function PlaceInput({
   }
 
   return (
-    <div ref={boxRef} className="relative">
+    <div ref={boxRef} data-validation-picker className="relative">
       <Icon name="pin" className="pointer-events-none absolute left-3 top-3.5 size-4 text-petrol" />
       <input suppressHydrationWarning
         id={id}
         required={required}
         maxLength={80}
-        className={`${inputClassName} !min-h-11 w-full !rounded-none !border-petrol !bg-background !pl-9 text-sm ${clear ? "!pr-11" : ""}`}
+        className={`${inputClassName} w-full !pl-9 ${clear ? "!pr-11" : ""}`}
         value={text}
         autoComplete="off"
         placeholder={placeholder}

@@ -12,7 +12,7 @@ const TRUST = [
   [
     "Knowing who you're sharing with.",
     "Members verify their identity before they can contact one another, helping create a safer environment for sharing homes.",
-    "/landing/community-shield.png",
+    "/landing/trust-identity-card.png",
   ],
   [
     "Getting to know each other.",
@@ -27,7 +27,7 @@ const TRUST = [
   [
     "Looking out for each other.",
     "If something doesn't feel right, you can reach out to our team. Everyone has a part to play in looking after the community.",
-    "/landing/community-helping-hands.png",
+    "/landing/trust-hand-and-heart.png",
   ],
 ] as const;
 
@@ -43,7 +43,7 @@ export default function AboutPage() {
             <div className="mt-4 max-w-[55ch] space-y-3 text-pretty leading-relaxed text-ink-soft">
               <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
               <p>What started as a small group in Berlin grew organically into a community of thousands, opening their doors and helping each other find a place to stay.</p>
-              <p>With SimbaCasa, we want to make finding and sharing homes easier, create a stronger foundation for trust and give the community room to grow — without losing the spirit that brought us together.</p>
+              <p>We want to make it easier to find and share homes, build trust and give the community room to grow. Along the way, we want to keep the spirit that brought us together.</p>
             </div>
           </div>
           <figure className="min-w-0 px-1">
@@ -71,9 +71,9 @@ export default function AboutPage() {
           <h2 id="about-trust" className="v6-h1 text-petrol">How trust works here.</h2>
           <ul className="mt-5 grid gap-5 md:grid-cols-2 lg:gap-x-16 lg:gap-y-6">
             {TRUST.map(([heading, copy, icon]) => (
-              <li key={heading} className="flex items-start gap-3">
+              <li key={heading} className="grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-x-3 md:grid-cols-[2.5rem_minmax(0,1fr)] md:gap-x-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={icon} width={28} height={28} alt="" className="shrink-0 [image-rendering:pixelated]" />
+                <img src={icon} width={40} height={40} alt="" className="size-8 md:size-10 [image-rendering:pixelated]" />
                 <div>
                   <h3 className="display text-xl leading-snug text-petrol">{heading}</h3>
                   <p className="mt-1 max-w-[52ch] text-pretty text-[0.9375rem] leading-relaxed text-ink-soft">{copy}</p>

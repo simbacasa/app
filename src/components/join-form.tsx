@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { RetroError } from "@/components/v6/retro-error";
-import { BackChevron } from "@/components/v6/back-link";
+import { BackChevron, backLinkClass } from "@/components/v6/back-link";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/application-profile";
 import { normaliseApplicationSocialLink } from "@/lib/social-link";
 import { OnboardingStage } from "./onboarding-steps";
@@ -25,18 +25,21 @@ export function JoinForm({
 }) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(resumeHref ? prompts.length - 1 : 0);
   const [name, setName] = useState(defaultName ?? "");
   const [motivation, setMotivation] = useState(defaultApplication?.motivation ?? "");
   const [link, setLink] = useState(defaultApplication?.socialUrl ?? "");
   const [noLink, setNoLink] = useState(defaultApplication?.socialUrl === null);
   const [sending, setSending] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const inlineError = fieldError && <p id="join-field-error" role="alert" className="field-validation-message">{fieldError}</p>;
   const last = step === prompts.length - 1;
   const [title, hint] = prompts[step];
 
   function showStep(index: number) {
     setError(null);
+    setFieldError(null);
     setStep(index);
     requestAnimationFrame(() => heading.current?.focus());
   }
@@ -45,17 +48,17 @@ export function JoinForm({
     event.preventDefault();
     if (sending) return;
     if (step === 0 && !name.trim()) {
-      setError("Enter the name you’d like us to use.");
+      setFieldError("Enter the name you’d like us to use.");
       return;
     }
     if (step === 1 && !motivation.trim()) {
-      setError("Tell us a little about what brought you here.");
+      setFieldError("Tell us a little about what brought you here.");
       return;
     }
     if (step === 2) {
       const social = normaliseApplicationSocialLink(link);
       if (!noLink && ("error" in social || !social.url)) {
-        setError("error" in social ? social.error : "Add a link or choose to continue without one.");
+        setFieldError("error" in social ? social.error : "Add a link or choose to continue without one.");
         return;
       }
     }
@@ -98,16 +101,18 @@ export function JoinForm({
         {step === 0 && (
           <div>
             <label className="sr-only" htmlFor="join-name">Your name</label>
-            <input id="join-name" className="field" autoComplete="nickname" aria-describedby="join-hint"
-                   value={name} maxLength={80} required onChange={(event) => setName(event.target.value)} />
+            <input id="join-name" className="field" autoComplete="nickname" aria-describedby={fieldError ? "join-hint join-field-error" : "join-hint"} aria-invalid={Boolean(fieldError)}
+                   value={name} maxLength={80} required onChange={(event) => { setName(event.target.value); setFieldError(null); }} />
+            {inlineError}
           </div>
         )}
         {step === 1 && (
           <div>
             <label className="sr-only" htmlFor="join-motivation">{title}</label>
             <textarea id="join-motivation" className="field min-h-28" value={motivation}
-                      aria-describedby="join-hint" maxLength={APPLICATION_MOTIVATION_MAX} required
-                      onChange={(event) => setMotivation(event.target.value)} />
+                      aria-describedby={fieldError ? "join-hint join-field-error" : "join-hint"} aria-invalid={Boolean(fieldError)} maxLength={APPLICATION_MOTIVATION_MAX} required
+                      onChange={(event) => { setMotivation(event.target.value); setFieldError(null); }} />
+            {inlineError}
           </div>
         )}
         {step === 2 && (
@@ -115,11 +120,12 @@ export function JoinForm({
             <div>
               <label htmlFor="join-social" className="sr-only">Profile link</label>
               <input id="join-social" className="field disabled:opacity-60" type="text" inputMode="url"
-                     autoCapitalize="none" aria-describedby="join-hint" value={link} maxLength={200} disabled={noLink}
-                     onChange={(event) => setLink(event.target.value)} placeholder="Paste your profile link" />
+                     autoCapitalize="none" aria-describedby={fieldError ? "join-hint join-field-error" : "join-hint"} aria-invalid={Boolean(fieldError)} value={link} maxLength={200} disabled={noLink}
+                     onChange={(event) => { setLink(event.target.value); setFieldError(null); }} placeholder="Paste your profile link" />
+              {inlineError}
             </div>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-line-strong px-3 py-2 has-[:checked]:border-petrol has-[:checked]:bg-petrol-tint">
-              <input type="checkbox" checked={noLink} onChange={(event) => setNoLink(event.target.checked)}
+              <input type="checkbox" checked={noLink} onChange={(event) => { setNoLink(event.target.checked); setFieldError(null); }}
                      className="size-4 accent-petrol" />
               I don’t have a link to share
             </label>
@@ -131,7 +137,7 @@ export function JoinForm({
         {error && <RetroError title={step === 2 ? "Check your profile link" : undefined}>{error}</RetroError>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {step > 0 && (
-            <button type="button" className="btn btn-secondary gap-1" disabled={sending}
+            <button type="button" className={backLinkClass} disabled={sending}
                     onClick={() => showStep(step - 1)}>
               <BackChevron />
               Back

@@ -1,3 +1,4 @@
+import { CompletionBanner, CompletionBody } from "@/components/v6/completion-banner";
 import { BackLink } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
@@ -45,30 +46,26 @@ export default async function VerifyPage({ searchParams }: {
       </div>
     );
   }
+  const rulesHref = !user.onboardingCompletedAt && user.houseRulesAcceptedAt ? `${join}&step=rules` : null;
   const pending = user.idCheckStatus === "submitted";
   if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <section className="v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-received">
-          <WindowTitleBar label="Over to us" />
-          <div className="border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong px-5 py-6 sm:p-8">
-            <h1 id="application-received" className="v6-h1">Application received!</h1>
-            <p className="mt-3 text-body text-ink-muted">
-              Your photos are in. Our team will check your ID and selfie, then send you an update on Telegram.
-            </p>
-            <p className="mt-3 text-body text-ink-muted">In the meantime, have a look around.</p>
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link href="/explore" className="btn btn-primary">Explore SimbaCasa</Link>
-              <Link href="/privacy#id-photos" className="v6-link inline-flex min-h-11 items-center text-sm">
-                How we handle your ID photos
-              </Link>
-            </div>
-          </div>
+        <section className="v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-label="Application submitted">
+          <WindowTitleBar label="SimbaCasa" />
+          <CompletionBanner scene="onboarding" />
+          <CompletionBody headline="That's your part done!" actions={<>
+            <Link href="/" className="btn btn-primary">Back to homepage</Link>
+            <Link href="/privacy#id-photos" className="v6-link inline-flex min-h-11 items-center text-sm">How we handle your ID photos</Link>
+          </>}>
+            <p>Your introduction and photos are with us. We'll take a look and let you know on Telegram once we've reviewed your application.</p>
+            <p role="status" className="font-retro text-lg text-petrol"><span aria-hidden="true" className="mr-2 inline-block size-2 bg-gold" />Awaiting approval</p>
+            <p>See you on the other side!</p>
+          </CompletionBody>
         </section>
       </div>
     );
   }
-  const rulesHref = !user.onboardingCompletedAt && user.houseRulesAcceptedAt ? `${join}&step=rules` : null;
   const showUpload = idPhotoUploadsAvailable();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">

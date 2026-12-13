@@ -1,3 +1,4 @@
+import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { inArray } from "drizzle-orm";
@@ -40,6 +41,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const [user, query] = await Promise.all([currentUser(), searchParams]);
   const from = myPostsOrigin(query.from);
   if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin("/my-listings", from) })}`);
+
+  requireMarketplaceAdmission(user, withMyPostsOrigin("/my-listings", from));
 
   const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),

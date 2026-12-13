@@ -50,7 +50,7 @@ const DAY_MS = 86_400_000;
 /* ------------------------------------------------------------ the wording */
 
 const RULE =
-  "From that day, publishing, editing or relisting a home or search needs active publishing access. Browsing and messaging stay free. Posts already up stay live through their dates, and you can always take them down.";
+  "From that day, publishing, editing or relisting a home or search needs active publishing access. Browsing and messaging stay free. Live posts stay up through their dates. You can always take them down.";
 
 export function chargingAnnouncementText(startDay: number): string {
   return [
@@ -83,7 +83,7 @@ function lastDayOf(endsAt: Date): number {
 export function membershipEndingText(endsAt: Date): string {
   return [
     `Your SimbaCasa publishing access runs until <b>${formatDay(lastDayOf(endsAt))}</b>.`,
-    "Your profile and messaging stay active, and live posts stay up through their dates. Renew whenever you want to publish, make substantial edits or relist again.",
+    "Your profile and messaging stay active. Live posts stay up through their dates. Renew whenever you want to publish, make substantial edits or relist again.",
     "",
     `Renew publishing access: ${siteUrl("/membership")}`,
   ].join("\n");
@@ -92,7 +92,7 @@ export function membershipEndingText(endsAt: Date): string {
 export function membershipEndedText(endsAt: Date): string {
   return [
     `Your SimbaCasa publishing access ended on <b>${formatDay(lastDayOf(endsAt))}</b>.`,
-    "Your profile and messaging stay active, and live posts stay up through their dates. Renew whenever you want to publish, make substantial edits or relist again.",
+    "Your profile and messaging stay active. Live posts stay up through their dates. Renew whenever you want to publish, make substantial edits or relist again.",
     "",
     `Renew publishing access: ${siteUrl("/membership")}`,
   ].join("\n");

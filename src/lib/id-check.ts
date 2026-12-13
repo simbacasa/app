@@ -12,7 +12,7 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { idCheckViews, users, type User } from "@/db/schema";
-import { isOwnIdCheckKey } from "./photos";
+import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
@@ -62,13 +62,14 @@ export async function submitIdCheck(
 
 /** Mark someone checked (or not), and delete their photos either way. */
 export async function reviewIdCheck(
-  userId: string, decision: "verified" | "rejected", adminId: string,
+  userId: string, decision: "verified" | "rejected", adminId: string, expectedCommunityStatus?: "member" | "pending", localPhotosOnly = false,
 ): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users)
       .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("update");
-    if (!person || !canSubmitIdentity(person)) return false;
+    if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return false;
+    if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return false;
     await deleteIdPhotos(person);
     const now = new Date();
     await tx.update(users).set({
@@ -107,12 +108,12 @@ export async function pendingIdChecks() {
 }
 
 /** The route verifies admin access before calling this. */
-export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie") {
+export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie", localOnly = false) {
   return getDb().transaction(async (tx) => {
     const [submission] = await tx.select({ key: slot === "doc" ? users.idDocKey : users.idSelfieKey })
       .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("share");
-    if (!submission?.key) return null;
+    if (!submission?.key || (localOnly && !isLocalIdPhotoKey(submission.key))) return null;
     const contentType = idPhotoContentType(submission.key);
     if (!contentType) return null;
     const body = await openIdPhoto(submission.key);

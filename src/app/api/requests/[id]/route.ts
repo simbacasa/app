@@ -43,7 +43,8 @@ export async function PATCH(
         ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) }, change)
         : await withPostOwnerLock(user.id, change);
       after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
-      return Response.json({ ok: true, offerVoluntaryContribution: operation !== "restore" && result.complete
+      return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete,
+        offerVoluntaryContribution: operation !== "restore" && result.complete
         && !await hasActiveMembership(getDb(), user.id, new Date()) });
     }
 

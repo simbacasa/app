@@ -19,8 +19,8 @@ export const dynamic = "force-dynamic";
 
 const membershipDetails = {
   en: [
-    ["What can I do for free?", "You can join, explore homes and searches, and contact other members once your identity is verified. You can always mark a post as taken or found, or take it down."],
-    ["When do I need a membership?", "Posting offers and searches is free for the first six weeks after launch. After that, you need an active membership to post, make substantial edits, change dates or photos, or relist. Confirming availability, lowering a price or budget, and small factual corrections stay free."],
+    ["What can I do for free?", "Joining is free. Once your application is approved, you can explore homes and searches and contact other members. You can always mark a post as taken or found or take it down."],
+    ["When do I need a membership?", "Posting offers and searches is free for the first six weeks after launch. After that, you need an active membership to post, relist or make substantial edits such as changing dates or photos. Confirming availability, lowering a price or budget and making small factual corrections stay free."],
     ["Do all contributions offer the same benefits?", "Yes. Happy Roar, Mighty Roar and Roar Your Way are different monthly amounts for the same membership and posting access."],
     ["What does my contribution support?", "It helps us maintain SimbaCasa, look after the community and keep home sharing fair and accessible."],
     ["Can I change my contribution?", "Yes. Change your amount in Manage membership. The new amount takes effect at your next monthly renewal, with no charge or adjustment for the current period."],

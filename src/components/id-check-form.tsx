@@ -1,12 +1,13 @@
 "use client";
 
+import { onboardingCelebrationKey } from "@/components/v6/completion-banner";
 import { IdPhotoPrivacy } from "@/components/id-photo-privacy";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { RetroError } from "@/components/v6/retro-error";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { OnboardingStage } from "@/components/onboarding-steps";
-import { BackChevron, BackLink } from "@/components/v6/back-link";
+import { StepProgress } from "@/components/v6/step-progress";
+import { BackChevron, BackLink, backLinkClass } from "@/components/v6/back-link";
 
 /** Big enough to read an ID card, small enough to upload quickly on a phone. */
 const MAX_SIDE = 1600;
@@ -18,14 +19,12 @@ type SelectedPhoto = { file: File; preview: string; key?: string };
 
 const steps = {
   doc: {
-    number: 1,
     title: "Add a photo of your ID.",
     hint: "Use the side of your ID or passport with your name and photo. You can black out the ID number.",
     camera: "environment",
   },
   selfie: {
-    number: 2,
-    title: "Add a selfie.",
+    title: "Take a selfie.",
     hint: "Take a clear, well-lit photo of your face so our team can compare it with your ID.",
     camera: "user",
   },
@@ -184,6 +183,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
         const body = await response.json().catch(() => null);
         throw new Error(body?.error ?? "We couldn’t send your photos. Try again.");
       }
+      try { sessionStorage.setItem(onboardingCelebrationKey, String(Date.now())); } catch { /* The confirmation still works. */ }
       setBusy("sent");
       router.refresh();
     } catch (error) {
@@ -196,8 +196,8 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
 
   return (
     <section className="card space-y-4 p-5" aria-labelledby={`${inputId}-heading`}>
+      <StepProgress labels={["01 Your ID", "02 Your selfie"]} step={slot === "doc" ? 0 : 1} />
       <div>
-        <OnboardingStage>Photo {step.number} of 2</OnboardingStage>
         <h2 className="v6-h2" id={`${inputId}-heading`} ref={heading} tabIndex={-1}>{step.title}</h2>
         <p className="mt-2 text-sm text-ink-muted">{step.hint}</p>
       </div>
@@ -210,7 +210,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="checkbox" className="size-4 shrink-0 accent-petrol" checked={idReadable}
                      onChange={(event) => setIdReadable(event.target.checked)} />
-              My name and photo are clear, and all four corners of my ID are visible.
+              My name, photo and all four corners of my ID are visible.
             </label>
           )}
         </div>
@@ -223,7 +223,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
         )}
       </div>
       {slot === "doc" && cameraState === "ready" && (
-        <p className="text-sm text-ink-muted">Bring your ID close enough to fill the guide. Keep all four corners visible, avoid glare, and hold still until the text is sharp.</p>
+        <p className="text-sm text-ink-muted">Bring your ID close enough to fill the guide. Keep all four corners visible and avoid glare. Hold still until the text is sharp.</p>
       )}
       <div className="flex flex-wrap gap-2">
         {cameraState === null ? (
@@ -244,7 +244,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
         ) : (
           <>
             <button type="button" className="btn btn-primary" disabled={cameraState !== "ready"} onClick={capturePhoto}>
-              {cameraState === "opening" ? "Opening camera…" : slot === "doc" ? "Capture photo" : "Capture selfie"}
+              {cameraState === "opening" ? "Opening camera…" : "Take photo"}
             </button>
             <button type="button" className="btn btn-secondary" onClick={closeCamera}>Cancel</button>
           </>
@@ -280,7 +280,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
       {error && <RetroError>{error}</RetroError>}
       <div className="flex flex-wrap justify-between gap-2">
         {slot === "selfie" ? (
-          <button type="button" className="btn btn-secondary gap-1" disabled={busy !== null} onClick={() => showStep("doc")}>
+          <button type="button" className={backLinkClass} disabled={busy !== null} onClick={() => showStep("doc")}>
             <BackChevron />
             Back
           </button>
@@ -290,10 +290,10 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
                   onClick={() => {
                     showStep("selfie");
                     if (!photos.selfie) void openCamera("selfie");
-                  }}>{photos.selfie ? "Continue to selfie" : "Make a selfie"}</button>
+                  }}>Next ›</button>
         ) : (
           <button type="button" className="btn btn-primary ml-auto" disabled={!photos.doc || !photos.selfie || busy !== null || cameraState !== null}
-                  onClick={send}>{busy === "send" || busy === "sent" ? "Sending…" : "Send for checking"}</button>
+                  onClick={send}>{busy === "send" || busy === "sent" ? "Sending…" : "Submit for verification"}</button>
         )}
       </div>
     </section>

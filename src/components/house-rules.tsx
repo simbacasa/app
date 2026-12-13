@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { PRINCIPLES } from "@/lib/principles";
 
-export function HouseRulesContent({ onNavigate, keepPlace = false, standalone = false }: { onNavigate?: () => void; keepPlace?: boolean; standalone?: boolean }) {
+export function HouseRulesContent({ standalone = false }: { standalone?: boolean }) {
   const Heading = standalone ? "h1" : "h2";
   const RuleHeading = standalone ? "h2" : "h3";
   return (
@@ -15,10 +14,6 @@ export function HouseRulesContent({ onNavigate, keepPlace = false, standalone = 
             <div className="text-[0.9375rem] leading-snug text-ink">
               <RuleHeading className="display text-lg leading-tight text-petrol">{title}</RuleHeading>
               <p className="mt-0.5">{description}</p>
-              {i === 4 && (
-                <Link href="/about#trust" onNavigate={onNavigate} target={keepPlace ? "_blank" : undefined}
-                      rel={keepPlace ? "noopener" : undefined} className="v6-link inline-flex min-h-11 items-center">How trust works here</Link>
-              )}
             </div>
           </li>
         ))}

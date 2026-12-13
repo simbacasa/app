@@ -1,30 +1,46 @@
 import Link from "next/link";
 import { LionSeal } from "@/components/v6/lion-seal";
-import { currentUser } from "@/lib/session";
-import { openFeedbackFlagCount } from "@/lib/stay-feedback";
+import { currentHqAdmin } from "@/lib/hq-session";
+import { signOutHq } from "./login/actions";
+
+const sections = [
+  ["Community", [["Overview", "/admin"], ["Applications", "/admin#applications"], ["Verification", "/admin#verification"], ["Members", "/admin#members"]]],
+  ["Marketplace", [["Home offers", "/admin/operations?tab=offers"], ["Home searches", "/admin/operations?tab=searches"], ["Connections", "/admin/operations?tab=connections"], ["Reports", "/admin#reports"]]],
+  ["Operations", [["Memberships", "/admin/membership"], ["Telegram", "/admin/operations?tab=telegram"], ["Settings", "/admin/operations?tab=settings"]]],
+] as const;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const user = await currentUser();
-  const flags = user?.isAdmin ? await openFeedbackFlagCount() : 0;
-  return (
-    <>
-      <header className="border-b border-petrol-deep bg-petrol text-background">
-        <div className="mx-auto flex min-h-16 max-w-3xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-2">
-            <LionSeal size={32} />
-            <span className="font-retro text-xl">SimbaCasa Admin</span>
-          </div>
-          {flags > 0 && (
-            <Link href="/admin#stay-feedback" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">
-              {flags} open {flags === 1 ? "flag" : "flags"}
-            </Link>
-          )}
-          <Link href="/" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-            Back to site
-          </Link>
-        </div>
-      </header>
-      {children}
-    </>
-  );
+  const admin = await currentHqAdmin();
+  if (!admin) return children;
+  const navigation = <nav aria-label="HQ">
+    {sections.filter(([name]) => admin.role === "owner" || name === "Community").map(([name, pages]) => (
+      <div key={name} className="mb-4">
+        <p className="px-3 text-xs font-medium text-background/80">{name}</p>
+        {pages.filter(([label]) => admin.role === "owner" || label !== "Members").map(([label, href]) =>
+          <Link className="block min-h-10 px-3 py-1.5 font-retro text-lg hover:bg-background/15 focus-visible:outline-offset-[-3px]" key={href} href={href}>{label}</Link>
+        )}
+      </div>
+    ))}
+  </nav>;
+  return <div className="min-h-dvh bg-page">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-petrol bg-background px-3 py-2 sm:px-5">
+      <Link href="/admin" className="flex items-center gap-2 font-retro text-2xl text-petrol"><LionSeal size={32} /> SimbaCasa HQ</Link>
+      <div className="flex flex-wrap items-center gap-x-3 text-sm">
+        <span className="break-all">{admin.email} · {admin.role}</span>
+        <form action={signOutHq}><button className="btn btn-secondary">Sign out</button></form>
+      </div>
+    </header>
+    <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <aside className="hidden min-h-[calc(100dvh-4rem)] bg-petrol px-2 py-4 text-background lg:block">
+        <div className="sticky top-4">{navigation}</div>
+      </aside>
+      <div className="min-w-0">
+        <details className="bg-petrol p-3 text-background lg:hidden">
+          <summary className="cursor-pointer font-retro text-xl">HQ navigation</summary>
+          {navigation}
+        </details>
+        {children}
+      </div>
+    </div>
+  </div>;
 }

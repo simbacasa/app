@@ -1,3 +1,4 @@
+import { onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
@@ -24,7 +25,7 @@ import { hasActiveMembership } from "./publishing-rights";
  */
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
+import { botNotices, listings, reviews, stayFeedback, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
@@ -86,15 +87,37 @@ async function dm(userId: string, html: string) {
 
 /* ---------------------------------------------------------------- joining */
 
-/** After an admin approves someone: welcome them, and let them into the group. */
+async function sendAdmissionWelcome(userId: string): Promise<boolean> {
+  const db = getDb();
+  const [person] = await db.select().from(users).where(eq(users.id, userId));
+  if (!person || !onboardingReady(person)) return false;
+  if (!isBotConfigured() || !person.telegramId) return true;
+  const noticeKey = "community-admission-welcome";
+  const [claim] = await db.insert(botNotices)
+    .values({ userId, noticeKey, outcome: "sending", createdAt: new Date() })
+    .onConflictDoNothing().returning({ userId: botNotices.userId });
+  if (!claim) return true;
+  // Telegram has no idempotency key. Retain the claim if delivery is ambiguous.
+  await botCall("sendMessage", {
+    chat_id: person.telegramId,
+    text: "<b>You're part of the pride! 🦁</b>\n\nWelcome to SimbaCasa. Come on in and make yourself at home.",
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: "Enter SimbaCasa ›", url: siteUrl("/sign-in?next=%2F") }]] },
+  });
+  await db.update(botNotices).set({ outcome: "sent" })
+    .where(and(eq(botNotices.userId, userId), eq(botNotices.noticeKey, noticeKey)));
+  return true;
+}
+
 export async function onMemberApproved(userId: string) {
-  const invite = process.env.TELEGRAM_GROUP_INVITE_LINK;
-  await quietly("send the welcome", () => dm(userId, [
-    "<b>Welcome to SimbaCasa!</b> An admin approved you.",
-    "",
-    `Continue setting up your SimbaCasa account: ${siteUrl("/join")}`,
-    ...(invite ? ["", `Join the group here: ${invite}`, "The bot will let you in."] : []),
-  ].join("\n")));
+  await quietly("send the approval update", async () => {
+    if (await sendAdmissionWelcome(userId)) return;
+    const invite = process.env.TELEGRAM_GROUP_INVITE_LINK;
+    await dm(userId, [
+      `Your community application has been approved. Continue setting up your account: ${siteUrl("/join")}`,
+      ...(invite ? ["", `Join the group here: ${invite}`, "The bot will let you in."] : []),
+    ].join("\n"));
+  });
   await approveWaitingGroupRequest(userId);
 }
 
@@ -116,12 +139,13 @@ export async function onMemberRejected(userId: string) {
 }
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
-  const message = decision === "verified"
-    ? ["<b>You’re in! Welcome to SimbaCasa.</b>", "You can now message other members.",
-      "", `Pick up where you left off: ${siteUrl("/verify")}`]
-    : ["<b>Could you try those photos again?</b>", "We couldn’t confirm your identity from the photos you sent.",
-      "", `Send new photos: ${siteUrl("/verify")}`];
-  await quietly("send the ID check result", () => dm(userId, message.join("\n")));
+  await quietly("send the ID check result", async () => {
+    if (decision === "verified") {
+      if (!await sendAdmissionWelcome(userId)) await dm(userId, "We've checked your identity. We'll let you know when your community application has been reviewed.");
+    } else {
+      await dm(userId, `<b>Could you try those photos again?</b>\nWe couldn’t confirm your identity from the photos you sent.\n\nSend new photos: ${siteUrl("/verify")}`);
+    }
+  });
   if (decision === "verified") await approveWaitingGroupRequest(userId);
 }
 

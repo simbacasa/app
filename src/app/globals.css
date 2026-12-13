@@ -347,9 +347,9 @@
        on iPhone have a wide built-in minimum and spilled out of the form. */
     min-width: 0;
     min-height: 2.75rem;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-md);
+    background: var(--color-background);
+    border: 1px solid var(--color-petrol);
+    border-radius: 0;
     padding: 0.5625rem 0.75rem;
     /* 16px: below that, iPhones zoom in when a field is tapped and stay
        zoomed, which cut off the edges of the page. */
@@ -713,8 +713,6 @@
     font-size: 0.75rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--color-ink-muted); margin-bottom: 0.4375rem;
   }
-  .v3-search .field { min-height: 3rem; border-radius: 6px; background-color: var(--color-background); font-size: 1rem; }
-  .v3-search .field:focus { background-color: #fff; }
   .v3-board-card {
     background: color-mix(in srgb, var(--color-gold-tint) 35%, #fffdf8);
     border: 1px solid var(--color-line);
@@ -819,11 +817,6 @@
   .btn-secondary { background: var(--color-paper); color: var(--color-petrol); border-color: var(--color-petrol); }
   .btn-secondary:hover:not(:disabled) { background: var(--color-petrol-tint); border-color: var(--color-petrol); }
   .btn-tertiary { font-weight: 500; text-underline-offset: 4px; }
-  .field {
-    background: transparent; border-color: #C9C4B8; border-radius: 3px; min-height: 3rem;
-  }
-  .field:hover:not(:disabled) { border-color: var(--color-ink-muted); }
-  .field:focus { background-color: #fff; }
   .label { font-weight: 500; font-size: 0.8125rem; }
   .card { border-radius: 4px; }
   :focus-visible { outline-width: 3px; outline-offset: 3px; }
@@ -839,22 +832,20 @@
   .v3-search .label {
     font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--color-ink);
   }
-  .v3-search .field { background-color: transparent; border-radius: 3px; }
-  .v3-search .field:focus { background-color: #fff; }
 
   /* Every dropdown, the same retro way as the application's questions step:
      square, petrol edge, and a raised button on the right with a pixel
      arrow. It's still a native <select>, so keyboards and screen readers
      work as usual. Layers, top first: arrow, the button's dark bottom and
      right edges, its light top edge, its left border, its fill. */
-  select.field, .v3-search select.field {
+  select.field {
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
     border-radius: 0;
     border-color: var(--color-petrol);
     padding-right: 3.5rem;
-    background-color: var(--color-surface);
+    background-color: var(--color-background);
     background-image:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23014E4C' d='M3 6h10v2h-2v2H9v2H7v-2H5V8H3z'/%3E%3C/svg%3E"),
       linear-gradient(var(--color-line-strong), var(--color-line-strong)),
@@ -867,14 +858,8 @@
     background-position:
       right 0.75rem center, right bottom, right top, right top, right 2.75rem top, right top;
   }
-  select.field:hover:not(:disabled), .v3-search select.field:hover:not(:disabled) { border-color: var(--color-petrol-deep); }
-  select.field:focus, .v3-search select.field:focus { background-color: #fff; border-color: var(--color-petrol); }
+  select.field:hover:not(:disabled) { border-color: var(--color-petrol-deep); }
 
-  /* The search form's own fields match its dropdowns: white, square, petrol. */
-  .v3-search .field {
-    background-color: var(--color-surface); border-color: var(--color-petrol); border-radius: 0; color: var(--color-ink);
-  }
-  .v3-search .field:hover:not(:disabled) { border-color: var(--color-petrol-deep); }
   select.field:disabled { cursor: not-allowed; opacity: 0.55; }
 
   /* ── V6 type ──────────────────────────────────────────────────────── */
@@ -1174,7 +1159,7 @@
   block-size: var(--banner-height);
   overflow: clip;
   isolation: isolate;
-  background: #24566a;
+  background: #005253;
 }
 
 .home-banner-water {
@@ -1184,6 +1169,18 @@
   block-size: 100%;
   image-rendering: pixelated;
 }
+
+/* A low shoreline keeps the moving wordmark and lion clear. */
+.home-banner::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 13%;
+  pointer-events: none;
+  background: #214b40;
+  clip-path: polygon(0 60%, 8% 60%, 8% 32%, 16% 32%, 16% 48%, 25% 48%, 25% 75%, 37% 75%, 37% 48%, 44% 48%, 44% 20%, 55% 20%, 55% 44%, 64% 44%, 64% 65%, 76% 65%, 76% 38%, 86% 38%, 86% 22%, 94% 22%, 94% 50%, 100% 50%, 100% 100%, 0 100%);
+}
+.home-banner-toggle { z-index: 1; }
 
 .home-banner-track {
   position: relative;
@@ -1202,14 +1199,14 @@
 }
 
 .home-banner-word {
-  color: rgb(255 246 222 / 76%);
+  color: #f8e9c9;
   font-family: Impact, "Arial Narrow", sans-serif;
   font-size: calc(var(--banner-height) * .98);
   font-weight: 900;
   line-height: 1;
   letter-spacing: -.025em;
   transform: scaleX(.81);
-  text-shadow: 2px 2px rgb(21 51 60 / 19%);
+  text-shadow: 2px 2px #003d3d;
 }
 
 .home-banner-lion {
@@ -1359,3 +1356,173 @@
 .retro-dialog-framed:has([data-publishing-progress]) {
   max-inline-size: 38rem;
 }
+
+.onboarding-rules .rules-clipboard-paper {
+  padding-block: 0.5rem;
+}
+
+.onboarding-rules ol {
+  margin-block-start: 0.5rem;
+}
+
+.onboarding-rules li + li {
+  margin-block-start: 0.4rem;
+}
+
+@media (max-width: 639px) {
+  .onboarding-rules .rules-clipboard-paper {
+    padding-inline: 0.625rem;
+  }
+}
+
+
+.field-validation-message {
+  display: block;
+  margin-block-start: 0.375rem;
+  color: var(--color-delete);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.field:is([data-validation-error], [aria-invalid="true"]) {
+  border-color: var(--color-delete);
+}
+
+.completion-banner {
+  --scene-sky: #005253;
+  --scene-cream: #f8e9c9;
+  --scene-light: #efb33c;
+  --scene-hills: #214b40;
+  --scene-shore: #123e36;
+  --scene-rim: #668b70;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-block-size: 7rem;
+  background: var(--scene-sky);
+  color: var(--scene-cream);
+}
+.completion-banner[data-atmosphere="gold"] {
+  --scene-sky: #d6a456;
+  --scene-hills: #42634c;
+  --scene-shore: #003d3d;
+  --scene-rim: #6d8b63;
+  color: var(--color-petrol-deep);
+}
+.completion-banner[data-atmosphere="terracotta"] {
+  --scene-sky: #99513e;
+  --scene-hills: #674d3b;
+  --scene-shore: #173c34;
+  --scene-rim: #597453;
+}
+.completion-banner-title {
+  position: relative;
+  z-index: 1;
+  padding: .3rem .6rem;
+  text-align: center;
+  font-family: var(--font-vt323), monospace;
+  font-size: clamp(1.45rem, 5vw, 2rem);
+  line-height: 1;
+}
+.completion-water {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 47%;
+  image-rendering: pixelated;
+}
+.completion-hills {
+  position: absolute;
+  inset: auto 0 36%;
+  height: 26%;
+  background: var(--scene-hills);
+  clip-path: polygon(0 78%, 7% 78%, 7% 58%, 13% 58%, 13% 39%, 20% 39%, 20% 60%, 27% 60%, 27% 82%, 36% 82%, 36% 65%, 44% 65%, 44% 44%, 52% 44%, 52% 60%, 59% 60%, 59% 82%, 70% 82%, 70% 58%, 77% 58%, 77% 31%, 84% 31%, 84% 45%, 91% 45%, 91% 64%, 100% 64%, 100% 100%, 0 100%);
+}
+.completion-stage {
+  --runner-size: clamp(3.55rem, 14vw, 3.9rem);
+  --landing-position: max(10%, calc(86% - var(--runner-size) - 2.15rem));
+  position: absolute;
+  inset: auto 5% .6rem;
+  height: 3.2rem;
+}
+.completion-stage::before, .completion-stage::after {
+  content: "";
+  position: absolute;
+  inset: 62% 0 -12%;
+  background: var(--scene-shore);
+  clip-path: polygon(0 66%, 6% 66%, 6% 42%, 12% 42%, 12% 22%, 24% 22%, 24% 10%, 46% 10%, 46% 19%, 62% 19%, 62% 7%, 80% 7%, 80% 20%, 91% 20%, 91% 40%, 97% 40%, 97% 65%, 100% 65%, 100% 83%, 93% 83%, 93% 100%, 79% 100%, 79% 88%, 65% 88%, 65% 96%, 21% 96%, 21% 84%, 8% 84%, 8% 78%, 0 78%);
+}
+.completion-stage::after {
+  inset: 65% 4% 2%;
+  background: var(--scene-rim);
+  clip-path: polygon(0 74%, 8% 74%, 8% 48%, 15% 48%, 15% 26%, 28% 26%, 28% 12%, 44% 12%, 44% 23%, 62% 23%, 62% 8%, 79% 8%, 79% 24%, 90% 24%, 90% 42%, 96% 42%, 96% 65%, 100% 65%, 100% 78%, 84% 78%, 84% 90%, 69% 90%, 69% 81%, 30% 81%, 30% 93%, 16% 93%, 16% 82%, 0 82%);
+}
+.completion-house, .completion-board {
+  position: absolute;
+  z-index: 1;
+  bottom: .28rem;
+  height: 85%;
+}
+.completion-house-left { left: 17%; }
+.completion-house-right, .completion-board { right: 12%; }
+.completion-board svg { display: block; height: 100%; }
+.completion-windows { fill: var(--scene-light); }
+.completion-path {
+  position: absolute;
+  z-index: 1;
+  inset: auto 18% .46rem 22%;
+  height: .3rem;
+  background: var(--scene-light);
+  clip-path: polygon(0 65%, 20% 65%, 20% 35%, 46% 35%, 46% 0, 76% 0, 76% 25%, 100% 25%, 100% 65%, 80% 65%, 80% 100%, 0 100%);
+}
+.completion-runner {
+  position: absolute;
+  z-index: 2;
+  width: var(--runner-size);
+  bottom: .1rem;
+  left: var(--landing-position);
+}
+.completion-lion {
+  display: block;
+  width: 100%;
+  aspect-ratio: 36 / 24;
+  background: url("/landing/running-lion.svg") no-repeat 0 0 / 800% 100%;
+  image-rendering: pixelated;
+  /* The original sprite faces left. Only the completion runner travels right. */
+  transform: scaleX(-1);
+}
+.completion-carried {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: .95rem;
+  width: .66rem;
+  height: .46rem;
+  background: var(--color-background);
+  border: 1px solid var(--color-petrol);
+}
+.completion-pushpin {
+  position: absolute;
+  width: .8rem;
+  height: .8rem;
+  top: 0;
+  left: calc(50% - .4rem);
+  background: url("/icons/noticeboard-pushpin.png") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .completion-banner[data-play="true"] .completion-runner { animation: completion-run 2.04s linear both; }
+  .completion-banner[data-play="true"] .completion-lion { animation: banner-lion .68s steps(8, jump-none) 3; }
+  .completion-banner[data-play="true"] .completion-windows { animation: completion-light 2.15s step-end both; }
+  .completion-banner[data-play="true"][data-scene="connection"] .completion-house-left .completion-windows { animation-duration: .5s; }
+  .completion-banner[data-play="true"][data-scene="connection"] .completion-house-right .completion-windows { animation-duration: 2.12s; }
+  .completion-banner[data-play="true"] .completion-note { animation: completion-note 2.1s step-end both; }
+  .completion-banner[data-play="true"] .completion-pushpin { animation-duration: 2.25s; }
+  .completion-banner[data-play="true"] .completion-carried { display: block; animation: completion-carry 2.1s step-end both; }
+  .completion-banner[data-play="true"] .completion-path { animation: completion-path 1.65s steps(12, end) .5s both; transform-origin: left; }
+}
+@keyframes completion-run { from { left: 6%; } to { left: var(--landing-position); } }
+@keyframes completion-light { from { fill: #66776a; } to { fill: var(--scene-light); } }
+@keyframes completion-note { from { opacity: 0; } to { opacity: 1; } }
+@keyframes completion-carry { from { opacity: 1; } to { opacity: 0; } }
+@keyframes completion-path { from { transform: scaleX(0); } to { transform: scaleX(1); } }
