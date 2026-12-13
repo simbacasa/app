@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSql } from "@/db";
-import { hqPageAdmin } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import { formatRange, todayInBerlin } from "@/lib/dates";
 import { launchPublicationSource } from "@/lib/publishing-rights";
 import { HqActions } from "@/components/admin-actions";
@@ -20,7 +20,7 @@ const money = (cents: number, currency = "EUR") => new Intl.NumberFormat("en-GB"
 const date = (value: string | Date | number) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" });
 
 export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string }> }) {
-  await hqPageAdmin(true);
+  const admin = await hqPageAdmin(true, true);
   const { tab, q, status, offer } = await searchParams;
   const section = tab && Object.hasOwn(labels, tab) ? tab as keyof typeof labels : "offers";
   const term = `%${(q ?? "").trim().slice(0, 100)}%`;
@@ -64,7 +64,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           <div>{row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])).join(" · ") || "No dates"}</div></div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
           <br />Created {date(Number(row.created_at))}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
-        <HqActions key="action" target={{ listingId: row.id }} choices={[{ action: row.stored_status === "hidden" ? "unhide" : "hide", label: row.stored_status === "hidden" ? "Restore offer" : "Hide offer" }]} />,
+        hqCanWrite(admin) ? <HqActions key="action" target={{ listingId: row.id }} choices={[{ action: row.stored_status === "hidden" ? "unhide" : "hide", label: row.stored_status === "hidden" ? "Restore offer" : "Hide offer" }]} /> : null,
       ])} /></>;
   } else if (section === "searches") {
     const rows = await db`

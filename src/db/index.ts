@@ -28,9 +28,6 @@ function databaseUrl(): string {
 
 function client() {
   const url = databaseUrl();
-  if (process.env.NODE_ENV === "production") {
-    return postgres(url, { prepare: false });
-  }
   // LOCAL: the PGlite test database (../local-db) serves every connection from
   // one engine, and queries from parallel connections get mixed up. One
   // connection avoids that; DATABASE_POOL_MAX=1 in .env.local turns it on.

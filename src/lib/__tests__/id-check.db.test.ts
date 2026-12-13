@@ -7,7 +7,8 @@ import { hasTestDatabase, testSql, createUser, createListing, createRequest, cle
 
 let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost" }) }));
 vi.mock("@/lib/auth", () => ({
   getAuth: () => ({ api: { getSession: async () => (currentUserId ? { user: { id: currentUserId } } : null) } }),
 }));
@@ -55,6 +56,8 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
   afterAll(async () => { await cleanup(sql); await sql.end(); });
   beforeEach(async () => {
     await cleanup(sql);
+    vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
+    vi.stubEnv("HQ_SYNTHETIC_TEST", "false");
     vi.stubEnv("R2_ACCOUNT_ID", "acc"); vi.stubEnv("R2_ACCESS_KEY_ID", "k"); vi.stubEnv("R2_SECRET_ACCESS_KEY", "s");
     vi.stubEnv("R2_BUCKET", "photos"); vi.stubEnv("R2_ID_BUCKET", "ids");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:fake");

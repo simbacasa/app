@@ -63,14 +63,14 @@ export function HqActions({ choices, target }: {
   </>;
 }
 
-export function AdminActions({ reportId, listingId, hostId, hidden }: {
-  reportId: number; listingId: number; hostId: string; hidden: boolean;
+export function AdminActions({ reportId, listingId, hostId, hidden, recentMfa = true }: {
+  reportId: number; listingId: number; hostId: string; hidden: boolean; recentMfa?: boolean;
 }) {
-  return <HqActions target={{ reportId, listingId, hostId }} choices={[
+  return <HqActions target={{ reportId, listingId, hostId }} choices={recentMfa ? [
     { action: "dismiss", label: "Dismiss report" },
     { action: hidden ? "unhide" : "hide", label: hidden ? "Restore offer" : "Hide offer" },
     { action: "ban", label: "Suspend host and hide offers", danger: true },
-  ]} />;
+  ] : [{ action: "dismiss", label: "Dismiss report" }]} />;
 }
 
 export function FeedbackHandledButton({ feedbackId }: { feedbackId: number }) {

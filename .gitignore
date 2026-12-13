@@ -45,3 +45,6 @@ next-env.d.ts
 .wrangler/
 cloudflare-env.d.ts
 .env.local
+
+# Local About photograph pending commercial usage clearance
+/public/landing/about-preview/

@@ -4,7 +4,7 @@ import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { hqPageAdmin } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanReadIdentity, hqCanWrite } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
 import { reports, listings, users, membershipDeclarations } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
@@ -30,13 +30,16 @@ const who = (u: { name: string | null; telegramHandle: string | null }) =>
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
+  const canWrite = hqCanWrite(admin);
+  const canDoRoutineWork = hqCanWrite(admin, false);
+  const canReadIdentity = hqCanReadIdentity(admin);
   const { q, application, member } = await searchParams;
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
 
   const [requests, idChecks, members, rows, feedback] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
-    allMembers(),
+    allMembers(admin.lane !== "legacy"),
     owner ? getDb()
       .select({
         report: reports,
@@ -54,7 +57,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .limit(100) : Promise.resolve([]),
     owner ? feedbackForAdmin() : Promise.resolve([]),
   ]);
-  const [metrics] = owner ? await getSql()`
+  const [metrics] = owner && admin.lane !== "legacy" ? await getSql()`
     SELECT
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned) AS verified,
@@ -83,7 +86,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT id,title,status FROM listings WHERE host_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT id,city,status FROM housing_requests WHERE seeker_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT listing_title, starts_on, ends_on FROM stays WHERE host_id=${selectedMember.person.id} OR guest_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
-    getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
+    admin.lane === "legacy" ? Promise.resolve([]) : getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
   const checks = new Map(idChecks.map(check => [check.id, check]));
@@ -147,10 +150,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}</div>
               </div>
               <ApplicationDetails application={person.applicationProfile} />
-              {idCheck && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
+              {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
               <div className="mt-3 space-y-2">
-                {community && <JoinReviewActions userId={person.id} />}
-                {idCheck && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
+                {community && canWrite && <JoinReviewActions userId={person.id} />}
+                {idCheck && canReadIdentity && canWrite && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
               {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}
             </article>
@@ -168,7 +171,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <article key={report.id} className="card p-4">
               <div>
                 <div className="min-w-0">
-                  <Link href={`/admin/operations?tab=offers&offer=${listing.id}`} className="font-medium hover:underline">
+                  <Link href={admin.lane === "legacy" ? `/listing/${listing.id}` : `/admin/operations?tab=offers&offer=${listing.id}`} className="font-medium hover:underline">
                     {listing.title}
                   </Link>
                   <p className="mt-0.5 text-xs text-ink-soft">
@@ -184,10 +187,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   </p>
                 </div>
               </div>
-              <div className="mt-4">
-                <AdminActions reportId={report.id} listingId={listing.id}
+              {canDoRoutineWork && <div className="mt-4">
+                <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing.id}
                               hostId={listing.hostId} hidden={listing.status === "hidden"} />
-              </div>
+              </div>}
             </article>
           ))}
         </div>
@@ -243,7 +246,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {f.updatedAt.getTime() - f.createdAt.getTime() > 60_000 && `, changed ${date(f.updatedAt)}`}
                 {f.handledAt && ` · handled ${date(f.handledAt)}${f.handledByName ? ` by ${f.handledByName}` : ""}`}
               </p>
-              {f.flagOpen && <div className="mt-4"><FeedbackHandledButton feedbackId={f.id} /></div>}
+              {canDoRoutineWork && f.flagOpen && <div className="mt-4"><FeedbackHandledButton feedbackId={f.id} /></div>}
             </article>
           ))}
         </div>
@@ -259,7 +262,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
             {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
-            {entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
+            {canWrite && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
           </li>)}
         </ul>
       </section>}
@@ -275,14 +278,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
         <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>
         <h4 className="font-medium">Posts</h4>
-        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {row.status}</li>)}
+        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={admin.lane === "legacy" ? `/listing/${row.id}` : `/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {row.status}</li>)}
           {memberDetails[1].map(row => <li key={`search-${row.id}`}>Search in {row.city} · {row.status}</li>)}</ul>
         <h4 className="font-medium">Recorded stays</h4>
         <ul className="text-sm">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}
           {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}</li>)}</ul>
         <h4 className="font-medium">Administrative history</h4>
         <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {row.action}{row.reason && ` · ${row.reason}`}</li>)}</ul>
-        {!selectedMember.person.isBanned && <HqActions target={{ hostId: selectedMember.person.id }} choices={[{ action: "ban", label: "Suspend member and hide offers", danger: true }]} />}
+        {canWrite && !selectedMember.person.isBanned && <HqActions target={{ hostId: selectedMember.person.id }} choices={[{ action: "ban", label: "Suspend member and hide offers", danger: true }]} />}
       </article>}
       <div className="mt-4 card divide-y divide-line">
         <form action="/admin#members" className="flex flex-wrap gap-2 p-3">
@@ -306,7 +309,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   ` · ID checked ${date(person.idCheckedAt)}${person.idCheckedBy ? ` by ${person.idCheckedBy}` : ""}`}
               </p>
             </div>
-            {person.memberStatus === "member" && !person.isBanned && (
+            {canWrite && person.memberStatus === "member" && !person.isBanned && (
               <form action={changeInvitationAccess} className="min-w-0">
                 <input required name="reason" aria-label="Reason for changing invitations" placeholder="Reason" maxLength={500} className="field max-w-36" />
                 <input type="hidden" name="member" value={person.id} />
@@ -315,7 +318,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </button>
               </form>
             )}
-            {person.isBanned && <HqActions target={{ hostId: person.id }} choices={[{ action: "restore-member", label: "Restore access" }]} />}
+            {canWrite && person.isBanned && <HqActions target={{ hostId: person.id }} choices={[{ action: "restore-member", label: "Restore access" }]} />}
             <span className="text-xs text-ink-soft shrink-0">
               {person.isBanned ? "Banned"
                 : person.memberStatus === "member" ? ""

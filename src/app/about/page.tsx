@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import { SAMPLES } from "@/components/v3/kit";
@@ -31,7 +33,11 @@ const TRUST = [
   ],
 ] as const;
 
+const sofaPreview = "/landing/about-preview/retro-sofa-1200.webp";
+
 export default function AboutPage() {
+  const showSofa = process.env.NODE_ENV === "development"
+    && existsSync(join(process.cwd(), "public", sofaPreview));
   return (
     <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-6">
       <HistoryBack fallback="/" />
@@ -49,9 +55,17 @@ export default function AboutPage() {
           <figure className="min-w-0 px-1">
             <div className="landing-polaroid">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} />
+              {showSofa ? <img
+                src={sofaPreview}
+                srcSet={`/landing/about-preview/retro-sofa-640.webp 640w, ${sofaPreview} 1200w`}
+                sizes="(min-width: 72rem) 490px, (min-width: 48rem) 46vw, calc(100vw - 3.5rem)"
+                width={1200}
+                height={775}
+                style={{ aspectRatio: "auto", height: "auto" }}
+                alt="Three friends relaxing on a red sofa in a retro living room."
+              /> : <img src={SAMPLES.cooking.src} alt={SAMPLES.cooking.alt} />}
             </div>
-            <figcaption className="mt-3 text-center text-xs text-ink-muted">Sample photograph for illustration.</figcaption>
+            {!showSofa && <figcaption className="mt-3 text-center text-xs text-ink-muted">Sample photograph for illustration.</figcaption>}
           </figure>
         </section>
 

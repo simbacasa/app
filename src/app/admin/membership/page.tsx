@@ -1,4 +1,4 @@
-import { hqPageAdmin } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq, ilike, or } from "drizzle-orm";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Membership admin · SimbaCasa", robots: { index: false } };
 
 export default async function MembershipAdminPage({ searchParams }: { searchParams: Promise<{ member?: string; q?: string }> }) {
-  await hqPageAdmin(true);
+  const admin = await hqPageAdmin(true);
   const { member, q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const db = getDb();
@@ -63,7 +63,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         {entry.createdAt.toISOString()} · {entry.kind} · {entry.key}
         <details><summary>Details</summary><pre className="whitespace-pre-wrap">{JSON.stringify(entry.details, null, 2)}</pre></details>
       </li>)}</ul>
-      <MembershipAdminException userId={owner.id} grants={details[0].filter((row) => row.source === "admin" && row.endsAt > new Date()).map((row) => row.id)} />
+      {hqCanWrite(admin) && <MembershipAdminException userId={owner.id} grants={details[0].filter((row) => row.source === "admin" && row.endsAt > new Date()).map((row) => row.id)} />}
     </section>}
     <ul className="mt-6 divide-y divide-line border-y border-line">
       {people.map((person) => <li key={person.id} className="py-3">

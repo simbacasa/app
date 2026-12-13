@@ -40,12 +40,12 @@ export async function pendingJoinRequests() {
 }
 
 /** Everyone, newest first, with who invited them. */
-export async function allMembers() {
+export async function allMembers(hqTables = false) {
   const rows = await getDb()
     .select({ person: { ...personFields, invitationsDisabled: users.invitationsDisabled }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
-    .where(sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})`)
+    .where(hqTables ? sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})` : undefined)
     .orderBy(desc(users.createdAt))
     .limit(500);
   return rows.map((r) => ({ ...r, inviter: r.inviter?.id ? r.inviter : null }));
