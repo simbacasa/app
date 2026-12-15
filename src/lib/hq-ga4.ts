@@ -1,5 +1,6 @@
 import { createSign } from "node:crypto";
 import { unstable_cache } from "next/cache";
+import { getVercelOidcToken } from "@vercel/oidc";
 import { eligiblePage } from "./site-analytics";
 
 const oauthUrl = "https://oauth2.googleapis.com/token";
@@ -9,7 +10,8 @@ const metrics = ["activeUsers", "newUsers", "sessions", "screenPageViews"];
 type DateRange = { startDate: string; endDate: string };
 type Row = { dimensionValues?: { value: string }[]; metricValues?: { value: string }[] };
 type Report = { rows?: Row[]; metadata?: { subjectToThresholding?: boolean; dataLossFromOtherRow?: boolean } };
-type Config = { property: string; email: string; key: string };
+// Either a service account key, or keyless: a Workload Identity provider that trusts Vercel's OIDC token.
+type Config = { property: string; email: string } & ({ key: string } | { provider: string; oidcToken: () => Promise<string> });
 
 export function gaPropertyId(reference: string) {
   return /^(?:a\d+p|properties\/)?(\d+)$/.exec(reference.trim())?.[1] ?? null;
@@ -17,25 +19,56 @@ export function gaPropertyId(reference: string) {
 
 function credentials(): Config | null {
   if (process.env.HQ_SYNTHETIC_TEST === "true") return null;
-  const { HQ_GA4_PROPERTY_ID, HQ_GA4_SERVICE_ACCOUNT_EMAIL, HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY } = process.env;
+  const { HQ_GA4_PROPERTY_ID, HQ_GA4_SERVICE_ACCOUNT_EMAIL, HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY, HQ_GOOGLE_WIF_PROVIDER } = process.env;
   const property = gaPropertyId(HQ_GA4_PROPERTY_ID ?? "");
-  if (!property || !HQ_GA4_SERVICE_ACCOUNT_EMAIL || !HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY) return null;
-  return { property, email: HQ_GA4_SERVICE_ACCOUNT_EMAIL, key: HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY.replace(/\\n/g, "\n") };
+  if (!property || !HQ_GA4_SERVICE_ACCOUNT_EMAIL) return null;
+  if (HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY) {
+    return { property, email: HQ_GA4_SERVICE_ACCOUNT_EMAIL, key: HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY.replace(/\\n/g, "\n") };
+  }
+  // Same Vercel production identity and pool as the HQ directory check (hq-directory.ts).
+  const provider = HQ_GOOGLE_WIF_PROVIDER?.trim().replace(/^(?:https:)?\/\/iam\.googleapis\.com\//, "");
+  if (!provider || !/^projects\/\d+\/locations\/global\/workloadIdentityPools\/[\w-]+\/providers\/[\w-]+$/.test(provider)) return null;
+  return { property, email: HQ_GA4_SERVICE_ACCOUNT_EMAIL, provider, oidcToken: getVercelOidcToken };
+}
+
+async function accessToken(config: Config, request: typeof fetch) {
+  const fail = () => { throw new Error("Analytics authentication failed"); };
+  if ("key" in config) {
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { iss: config.email, scope, aud: oauthUrl, iat: now, exp: now + 300 };
+    const assertion = [JSON.stringify({ alg: "RS256", typ: "JWT" }), JSON.stringify(claims)]
+      .map(value => Buffer.from(value).toString("base64url")).join(".");
+    const signature = createSign("RSA-SHA256").update(assertion).sign(config.key, "base64url");
+    const result = await request(oauthUrl, {
+      method: "POST", cache: "no-store", signal: AbortSignal.timeout(8000),
+      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${assertion}.${signature}` }),
+    });
+    const token = result.ok ? (await result.json()).access_token : null;
+    return typeof token === "string" && token ? token : fail();
+  }
+  const subjectToken = await config.oidcToken().catch(() => "");
+  if (!subjectToken) return fail();
+  const exchanged = await request("https://sts.googleapis.com/v1/token", {
+    method: "POST", cache: "no-store", signal: AbortSignal.timeout(8000), headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      grantType: "urn:ietf:params:oauth:grant-type:token-exchange", audience: `//iam.googleapis.com/${config.provider}`,
+      scope: "https://www.googleapis.com/auth/cloud-platform", requestedTokenType: "urn:ietf:params:oauth:token-type:access_token",
+      subjectTokenType: "urn:ietf:params:oauth:token-type:jwt", subjectToken,
+    }),
+  });
+  const federated = exchanged.ok ? (await exchanged.json()).access_token : null;
+  if (typeof federated !== "string" || !federated) return fail();
+  const impersonated = await request(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(config.email)}:generateAccessToken`, {
+    method: "POST", cache: "no-store", signal: AbortSignal.timeout(8000),
+    headers: { authorization: `Bearer ${federated}`, "content-type": "application/json" },
+    body: JSON.stringify({ scope: [scope], lifetime: "300s" }),
+  });
+  const token = impersonated.ok ? (await impersonated.json()).accessToken : null;
+  return typeof token === "string" && token ? token : fail();
 }
 
 export async function fetchGa4Reports(config: Config, current: DateRange, previous: DateRange, request = fetch) {
-  const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: config.email, scope, aud: oauthUrl, iat: now, exp: now + 300 };
-  const assertion = [JSON.stringify({ alg: "RS256", typ: "JWT" }), JSON.stringify(claims)]
-    .map(value => Buffer.from(value).toString("base64url")).join(".");
-  const signature = createSign("RSA-SHA256").update(assertion).sign(config.key, "base64url");
-  const tokenResult = await request(oauthUrl, {
-    method: "POST", cache: "no-store", signal: AbortSignal.timeout(8000),
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${assertion}.${signature}` }),
-  });
-  if (!tokenResult.ok) throw new Error("Analytics authentication failed");
-  const token = (await tokenResult.json()).access_token;
-  if (typeof token !== "string" || !token) throw new Error("Analytics authentication failed");
+  const token = await accessToken(config, request);
 
   function report(range: DateRange, dimensions: string[], names: string[], limit = 12) {
     return { dateRanges: [range], dimensions: dimensions.map(name => ({ name })), metrics: names.map(name => ({ name })),
