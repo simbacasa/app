@@ -1,3 +1,5 @@
+import { telegramPrefersGerman } from "./telegram-direct";
+import { formatAllRates } from "./pricing";
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listings, matchNotificationDeliveries, matchNotificationItems, users, type User } from "@/db/schema";
@@ -9,7 +11,8 @@ import { withPostOwnerLock } from "./post-limits";
 import { getRequest, isActiveRequest, requestFields, requestToSearch, type HousingRequest } from "./requests";
 import { requestPeriods } from "./request-periods";
 import { runSearch, type ResultListing, type SearchResults } from "./search";
-import { needsIdCheckToPublish } from "./session";
+import { verifiedPostOwner } from "./post-discovery";
+import { isIdVerified } from "./session";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
 type Channel = "instant" | "digest";
@@ -28,7 +31,7 @@ const RETRY_DELAY_MS = 60_000;
 
 function canReceive(user: User) {
   return user.memberStatus === "member" && !user.isBanned && hasAcceptedOnboarding(user) &&
-    !needsIdCheckToPublish(user) && !!user.telegramId && user.botDmStatus === "ok";
+    isIdVerified(user) && !!user.telegramId && user.botDmStatus === "ok";
 }
 
 export function notificationChannel(mode: HousingRequest["matchNotificationMode"], quality: Quality): Channel | null {
@@ -73,7 +76,7 @@ async function candidatesFor(search: HousingRequest, channel: Channel, listingId
   return [...matches.values()].filter(match => notificationChannel(search.matchNotificationMode, match.quality) === channel);
 }
 
-export function matchNotificationText(channel: Channel, candidates: Candidate[]) {
+export function matchNotificationText(channel: Channel, candidates: Candidate[], de = false) {
   const grouped = new Map<number, Candidate[]>();
   for (const candidate of candidates) {
     const group = grouped.get(candidate.listing.id);
@@ -81,12 +84,14 @@ export function matchNotificationText(channel: Channel, candidates: Candidate[])
     else grouped.set(candidate.listing.id, [candidate]);
   }
   return [
-    channel === "instant" ? "<b>A home matches your search</b>" : "<b>Your SimbaCasa matches today</b>",
+    channel === "instant" ? (de ? "<b>Vielleicht etwas für dich? ☀️</b>" : "<b>Something for you? ☀️</b>")
+      : (de ? "<b>Deine Treffer von heute ☀️</b>" : "<b>Today's matches ☀️</b>"),
     ...[...grouped.values()].map(entries => {
       const { listing } = entries[0];
       return [
-        `<a href="${escapeHtml(siteUrl(`/listing/${listing.id}`))}">${escapeHtml(listing.title)}</a>`,
-        ...entries.map(entry => escapeHtml(`${entry.quality === "exact" ? "Fits your search" : "Almost a match"} · ${entry.search}${entry.reason ? ` · ${entry.reason}` : ""}`)),
+        `<b>${escapeHtml(listing.title)}</b>`,
+        escapeHtml(formatAllRates(listing, listing.currency)),
+        ...entries.map(entry => escapeHtml(`${entry.quality === "exact" ? (de ? "Passt zu deiner Suche" : "Fits your search") : (de ? "Passt fast" : "Almost a match")} · ${entry.search}${entry.reason ? ` · ${entry.reason}` : ""}`)),
       ].join("\n");
     }),
   ].join("\n\n");
@@ -143,8 +148,18 @@ async function sendMatches(memberId: string, channel: Channel, candidates: Candi
   if (!reservation) return "skipped";
 
   try {
-    await botCall("sendMessage", { chat_id: reservation.telegramId, parse_mode: "HTML",
-      text: matchNotificationText(channel, reservation.valid), link_preview_options: { is_disabled: true } });
+    const de = await telegramPrefersGerman(memberId);
+    const instant = channel === "instant";
+    const direct = instant && reservation.valid.every(candidate => candidate.listing.id === reservation.valid[0].listing.id);
+    const path = direct ? `/listing/${reservation.valid[0].listing.id}` : `/explore?mine=${reservation.valid[0].requestId}`;
+    await botCall("sendMessage", {
+      chat_id: reservation.telegramId, parse_mode: "HTML",
+      text: matchNotificationText(channel, reservation.valid, de), link_preview_options: { is_disabled: true },
+      reply_markup: { inline_keyboard: [[{
+        text: instant ? (de ? "Ansehen" : "Take a look") : (de ? "Treffer entdecken" : "Explore matches"),
+        url: siteUrl(path + (de ? (direct ? "?lang=de" : "&lang=de") : "")),
+      }]] },
+    });
   } catch (error) {
     if (isBlockedByUser(error)) {
       await getDb().update(users).set({ botDmStatus: "blocked" })
@@ -169,8 +184,7 @@ async function deliver(channel: Channel, { listingId, requestId }: { listingId?:
     .innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(requestId === undefined ? undefined : eq(housingRequests.id, requestId),
       eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
-      ne(housingRequests.matchNotificationMode, "off"), eq(users.memberStatus, "member"),
-      eq(users.isBanned, false), eq(users.botDmStatus, "ok")));
+      ne(housingRequests.matchNotificationMode, "off"), verifiedPostOwner(), eq(users.botDmStatus, "ok")));
   let sent = 0;
   const byMember = new Map<string, typeof rows>();
   for (const row of rows) {

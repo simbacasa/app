@@ -44,10 +44,16 @@ export function botUsername(): Promise<string | null> {
   return username;
 }
 
-export async function notificationConnection(user: Pick<User, "telegramId" | "botDmStatus">, next: string): Promise<MatchNotificationConnection> {
+export function knownNotificationConnection(user: Pick<User, "telegramId" | "botDmStatus">, next: string): MatchNotificationConnection | undefined {
   if (!isBotConfigured()) return { connected: false };
   if (user.telegramId && user.botDmStatus === "ok") return { connected: true };
   if (!user.telegramId) return { connected: false, href: `/sign-in?${new URLSearchParams({ next })}`, label: "Connect Telegram" };
+  return undefined;
+}
+
+export async function notificationConnection(user: Pick<User, "telegramId" | "botDmStatus">, next: string): Promise<MatchNotificationConnection> {
+  const known = knownNotificationConnection(user, next);
+  if (known) return known;
   const bot = await botUsername();
   return bot ? { connected: false, href: `https://t.me/${encodeURIComponent(bot)}?start=matches`, label: "Open the bot and press Start" }
     : { connected: false };

@@ -1,0 +1,37 @@
+.review {
+  max-inline-size: 1320px;
+  margin-inline: auto;
+  padding: 24px 12px;
+}
+.review > h1 { font-family: var(--font-fraunces), serif; font-size: 2rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-block: 12px; }
+.controls a { text-decoration: underline; }
+.section { margin-block: 24px; }
+.section > header { margin-block-end: 10px; }
+.section > header > h2 { font-family: var(--font-fraunces), serif; font-size: 1.4rem; }
+.section > header > p { font-size: .875rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+.column { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.column > h3 { padding: 6px 8px; background: var(--color-petrol); color: var(--color-surface); font-size: .9rem; }
+.specimen { position: relative; min-width: 0; padding: 8px; background: var(--color-background); font-family: var(--font-inter), sans-serif; }
+.specimen[data-type="completion"] :global(:is(.completion-banner-title, .v6-h1, .v6-h2, .v6-display, .site-loading-body .display)),
+.specimen[data-type="completion"] .status,
+.specimen[data-type="tv"] :global(.television-caption) {
+  font-family: var(--specimen-font);
+  font-weight: normal;
+  font-synthesis: none;
+}
+.specimen[data-type="completion"] :global(:is(.v6-h1, .v6-h2, .v6-display)) { font-size: clamp(1.2rem, 3.8vw, 1.65rem); }
+.specimen[data-type="tv"] :global(.television-caption) { font-size: clamp(.92rem, 3.7vw, 1.15rem); }
+.specimen :global(.site-loading) { position: relative; inset: auto; min-block-size: 330px; }
+@media (max-width: 639px) { .grid { grid-template-columns: 1fr; } }
+
+.grid[data-layout="final"] { max-width: 424px; }
+.grid[data-layout="masthead"] { max-width: 864px; }
+.specimen[data-type="tv-original"] :global(.television-caption) {
+  font-family: var(--font-vt323), monospace;
+  font-size: 1.25rem;
+}
+@media (min-width: 640px) {
+  .specimen[data-type="tv-original"] :global(.television-caption) { font-size: 1.5rem; }
+}

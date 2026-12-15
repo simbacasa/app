@@ -1,146 +1,233 @@
-/**
- * Paid-publishing bot messages (src/lib/member-notices.ts), against the real
- * database with a fake Telegram (src/test/telegram-mock.ts) and fixed clocks.
- */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
-import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
+import { hasTestDatabase, testSql, createUser, createListing, cleanup } from "@/test/db-fixtures";
 import { fakeTelegram } from "@/test/telegram-mock";
+import { getDb } from "@/db";
+import { todayInBerlin } from "@/lib/dates";
 
-const CHARGING = "2027-01-11";
-const at = (iso: string) => new Date(iso);
-const ANNOUNCE_DAY = at("2026-12-10T05:00:00+01:00");
-const REMINDER_DAY = at("2027-01-04T05:00:00+01:00");
+const start = "2026-11-30";
+const cutoff = "2027-01-11";
+const member = "itest_telegram_member";
+const now = new Date();
+const shift = (date: Date, days: number) => new Date(date.getTime() + days * 86_400_000);
+const dayBefore = new Date("2027-01-04T06:00:00Z");
+const transition = new Date("2027-01-11T06:00:00Z");
 
-describe.skipIf(!hasTestDatabase)("member notices (database, mocked Telegram)", () => {
-  const sql = hasTestDatabase ? testSql() : null!;
-  let tg: ReturnType<typeof fakeTelegram>;
-  const notices = () => import("@/lib/member-notices");
-  const dmsTo = (telegramId: number) => tg.sends().filter((c) => c.params.chat_id === telegramId);
-  const membership = (userId: string, startsAt: string, endsAt: string) =>
-    sql`INSERT INTO publishing_memberships (user_id, starts_at, ends_at, source)
-      VALUES (${userId}, ${startsAt}, ${endsAt}, 'admin') RETURNING id`;
+describe.skipIf(!hasTestDatabase)("member notices", () => {
+  const db = hasTestDatabase ? testSql() : null!;
+  let bot: ReturnType<typeof fakeTelegram>;
+  const bodies = () => bot.sends().map(call => String(call.params.text));
 
-  beforeAll(() => cleanup(sql));
-  afterAll(async () => { await cleanup(sql); await sql.end(); });
+  beforeAll(() => cleanup(db));
   beforeEach(async () => {
-    vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:fake");
-    vi.stubEnv("CHARGING_STARTS", CHARGING);
-    tg = fakeTelegram();
-    await cleanup(sql);
-    await createUser(sql, "itest_anna", { telegramId: 990001 });
+    await cleanup(db);
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-bot");
+    bot = fakeTelegram();
+    await createUser(db, member, { telegramId: 990001 });
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  afterAll(async () => { await cleanup(db); await db.end(); });
 
-  it("announces once to reachable members only, with the date", async () => {
-    await createUser(sql, "itest_pending", { telegramId: 990002 });
-    await sql`UPDATE users SET member_status = 'pending' WHERE id = 'itest_pending'`;
-    await createUser(sql, "itest_banned", { telegramId: 990003 });
-    await sql`UPDATE users SET is_banned = true WHERE id = 'itest_banned'`;
-    await createUser(sql, "itest_blocked", { telegramId: 990004 });
-    await sql`UPDATE users SET bot_dm_status = 'blocked' WHERE id = 'itest_blocked'`;
-    await createUser(sql, "itest_no_tg");
-    await createUser(sql, "itest_paid", { telegramId: 990005 });
-    await membership("itest_paid", "2026-12-01T00:00:00Z", "2027-12-01T00:00:00Z");
+  function configureLaunch() {
+    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
+    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", start);
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", cutoff);
+    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+  }
+  async function activateFounder() {
+    await db`update users set community_activated_at='2026-12-03', community_activation_required=true where id=${member}`;
+  }
+  async function paidOffer(protectedLaunch: boolean) {
+    const id = await createListing(db, member, "published");
+    await db`update listings set launch_entitled=${protectedLaunch} where id=${id}`;
+    await db`update availability_blocks set start_day=${todayInBerlin(now) + 10}, end_day=${todayInBerlin(now) + 90} where listing_id=${id}`;
+    await db`insert into listing_publication_entitlements (user_id, kind, post_id, source)
+      values (${member}, 'offer', ${id}, ${protectedLaunch ? "launch" : "paid"})`;
+    return id;
+  }
+  async function addPeriod(ends: Date, starts = shift(ends, -30)) {
+    await db`insert into publishing_memberships (user_id, starts_at, ends_at, source)
+      values (${member}, ${starts}, ${ends}, 'payment')`;
+  }
 
-    const { sendMemberNotices } = await notices();
-    const first = await sendMemberNotices(ANNOUNCE_DAY);
-    expect(first).toEqual({ sent: 1, blocked: 0, retry: 0 });
-    expect(dmsTo(990001)).toHaveLength(1);
-    expect(String(dmsTo(990001)[0].params.text)).toMatch(/Paid publishing starts on 11 Jan 2027/);
-    expect(tg.sends()).toHaveLength(1);
-
-    await sendMemberNotices(ANNOUNCE_DAY);
-    await sendMemberNotices(at("2026-12-20T05:00:00+01:00"));
-    expect(tg.sends()).toHaveLength(1);
+  it("announces the transition once to founding members and gives invited applicants the correct cutoff message", async () => {
+    configureLaunch();
+    await activateFounder();
+    for (const [id, chat] of [["itest_invited", 990002], ["itest_waived", 990003], ["itest_uninvited", 990004]] as const) {
+      await createUser(db, id, { telegramId: chat });
+      await db`update users set member_status='pending', community_entry_source=${id === "itest_uninvited" ? null : "invitation"}
+        where users.id=${id}`;
+    }
+    await db`update users set join_requested_at='2026-12-15', community_launch_waived_at='2026-12-15' where id='itest_waived'`;
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    await sendMemberNotices(shift(dayBefore, -1));
+    expect(bodies()).toHaveLength(0);
+    await sendMemberNotices(dayBefore);
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toEqual(expect.arrayContaining([
+      expect.stringContaining("A new chapter"), expect.stringContaining("Submit your completed application"),
+      expect.stringContaining("Your free joining eligibility is protected"),
+    ]));
+    expect(bodies()).toHaveLength(3);
+    await sendMemberNotices(transition);
+    await sendMemberNotices(transition);
+    expect(bodies()).toHaveLength(4);
+    expect(bodies().at(-1)).toContain("Here's to the next chapter");
   });
 
-  it("reminds once in the last week, and announces again if the date moves", async () => {
-    const { sendMemberNotices } = await notices();
-    await sendMemberNotices(ANNOUNCE_DAY);
-    await sendMemberNotices(REMINDER_DAY);
-    await sendMemberNotices(at("2027-01-08T05:00:00+01:00"));
-    const texts = dmsTo(990001).map((c) => String(c.params.text));
-    expect(texts).toHaveLength(2);
-    expect(texts[1]).toMatch(/Reminder: paid publishing starts in 7 days, on 11 Jan 2027/);
-
-    vi.stubEnv("CHARGING_STARTS", "2027-02-01");
-    await sendMemberNotices(at("2027-01-09T05:00:00+01:00"));
-    expect(String(dmsTo(990001).at(-1)!.params.text)).toMatch(/starts on 1 Feb 2027/);
+  it("keeps an ambiguous send claimed, and marks a blocked bot", async () => {
+    configureLaunch();
+    await activateFounder();
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    bot.script(() => "timeout");
+    await sendMemberNotices(dayBefore);
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(1);
+    expect(await db`select outcome from bot_notices where user_id=${member}`).toEqual([{ outcome: "sending" }]);
+    bot.script(() => ({ ok: false, description: "Forbidden: bot was blocked by the user", error_code: 403 }));
+    await sendMemberNotices(transition);
+    expect(await db`select bot_dm_status from users where id=${member}`).toEqual([{ bot_dm_status: "blocked" }]);
   });
 
-  it("sends nothing once charging has started, without a date, or without the bot", async () => {
-    const { sendMemberNotices } = await notices();
-    expect(await sendMemberNotices(at("2027-01-11T05:00:00+01:00"))).toEqual({ sent: 0, blocked: 0, retry: 0 });
-    vi.stubEnv("CHARGING_STARTS", "");
-    await sendMemberNotices(ANNOUNCE_DAY);
-    vi.stubEnv("CHARGING_STARTS", CHARGING);
-    vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
-    await sendMemberNotices(ANNOUNCE_DAY);
-    expect(tg.sends()).toHaveLength(0);
-    expect(await sql`SELECT * FROM bot_notices WHERE user_id = 'itest_anna'`).toHaveLength(0);
+  it("announces the actual expiry and hidden paid posts once, while protected listings stay live", async () => {
+    const end = shift(now, 1);
+    await addPeriod(end);
+    const paid = await paidOffer(false);
+    const protectedOffer = await paidOffer(true);
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    const { reconcileListingVisibility } = await import("@/lib/membership-visibility");
+    await sendMemberNotices(now);
+    await sendMemberNotices(shift(end, 1));
+    await sendMemberNotices(shift(end, 3));
+    expect(bodies()).toHaveLength(2);
+    expect(bodies()[0]).toContain("A little heads-up.");
+    expect(bodies()[1]).toContain("Your membership has ended.");
+    const hiddenAt = shift(end, 7);
+    await reconcileListingVisibility(hiddenAt);
+    await sendMemberNotices(hiddenAt);
+    await sendMemberNotices(hiddenAt);
+    expect(bodies()).toHaveLength(3);
+    expect(bodies()[2]).toContain("We've paused 1");
+    expect(await db`select id, status from listings where id in (${paid}, ${protectedOffer}) order by id`).toEqual([
+      { id: paid, status: "paused" }, { id: protectedOffer, status: "published" },
+    ]);
   });
 
-  it("someone who blocked the bot is marked and not tried again", async () => {
-    tg.script(() => ({ ok: false, description: "Forbidden: bot was blocked by the user", error_code: 403 }));
-    const { sendMemberNotices } = await notices();
-    expect(await sendMemberNotices(ANNOUNCE_DAY)).toEqual({ sent: 0, blocked: 1, retry: 0 });
-    const [u] = await sql`SELECT bot_dm_status FROM users WHERE id = 'itest_anna'`;
-    expect(u.bot_dm_status).toBe("blocked");
-    tg.script(() => undefined);
-    await sendMemberNotices(REMINDER_DAY);
-    expect(tg.sends()).toHaveLength(1); // only the blocked attempt
+  it("skips expiry reminders for protected posts and renewed memberships", async () => {
+    const end = shift(now, 1);
+    await addPeriod(end);
+    await paidOffer(true);
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    await sendMemberNotices(now);
+    await paidOffer(false);
+    await addPeriod(shift(end, 30), end);
+    await sendMemberNotices(now);
+    await sendMemberNotices(shift(end, 2));
+    expect(bodies()).toHaveLength(0);
   });
 
-  it("a send Telegram didn't answer is retried the next day", async () => {
-    tg.script(() => "timeout");
-    const { sendMemberNotices } = await notices();
-    expect(await sendMemberNotices(ANNOUNCE_DAY)).toEqual({ sent: 0, blocked: 0, retry: 1 });
-    expect(await sql`SELECT * FROM bot_notices WHERE user_id = 'itest_anna'`).toHaveLength(0);
-    tg.script(() => undefined);
-    expect(await sendMemberNotices(at("2026-12-11T05:00:00+01:00"))).toEqual({ sent: 1, blocked: 0, retry: 0 });
+  it("selects German from Telegram until an explicit site preference supersedes it", async () => {
+    const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    await db`update users set telegram_language='de' where id=${member}`;
+    await enqueueMembershipNotice(getDb(), member, "test-activated", { notice: "paid" });
+    await dispatchMembershipNotices(member);
+    await db`update users set website_language='en' where id=${member}`;
+    await enqueueMembershipNotice(getDb(), member, "test-cancel", { notice: "cancelled", end: shift(now, 5).toISOString() });
+    await dispatchMembershipNotices(member);
+    await db`update users set website_language='de' where id=${member}`;
+    await enqueueMembershipNotice(getDb(), member, "test-failed", { notice: "failed" });
+    await dispatchMembershipNotices(member);
+    expect(bodies()).toEqual([expect.stringContaining("Danke für deinen Beitrag"), expect.stringContaining("See you around"),
+      expect.stringContaining("Ein kleiner Schluckauf")]);
   });
 
-  describe("membership ending", () => {
-    // Paid membership ending at the start of 1 Mar 2027 (Berlin): last day 28 Feb.
-    const ENDS = "2027-03-01T00:00:00+01:00";
-    beforeEach(async () => {
-      await membership("itest_anna", "2026-03-01T00:00:00+01:00", ENDS);
-    });
-    const membershipDms = () => dmsTo(990001).map((c) => String(c.params.text)).filter((t) => /publishing access (runs|ended)/.test(t));
-
-    it("tells them two weeks before and after it ended, once each", async () => {
-      const { sendMemberNotices } = await notices();
-      await sendMemberNotices(at("2027-02-10T05:00:00+01:00")); // too early
-      expect(membershipDms()).toHaveLength(0);
-      await sendMemberNotices(at("2027-02-16T05:00:00+01:00"));
-      await sendMemberNotices(at("2027-02-20T05:00:00+01:00"));
-      expect(membershipDms()).toEqual([expect.stringMatching(/runs until <b>28 Feb 2027<\/b>/)]);
-      await sendMemberNotices(at("2027-03-01T05:00:00+01:00"));
-      await sendMemberNotices(at("2027-03-03T05:00:00+01:00"));
-      expect(membershipDms()).toHaveLength(2);
-      expect(membershipDms()[1]).toMatch(/ended on <b>28 Feb 2027<\/b>/);
-    });
-
-    it("says nothing if they already renewed", async () => {
-      await membership("itest_anna", ENDS, "2028-03-01T00:00:00+01:00");
-      const { sendMemberNotices } = await notices();
-      await sendMemberNotices(at("2027-02-20T05:00:00+01:00"));
-      await sendMemberNotices(at("2027-03-03T05:00:00+01:00"));
-      expect(membershipDms()).toHaveLength(0);
-    });
-
-    it("doesn't announce an end long past", async () => {
-      const { sendMemberNotices } = await notices();
-      await sendMemberNotices(at("2027-03-20T05:00:00+01:00"));
-      expect(membershipDms()).toHaveLength(0);
-    });
-
-    it("says nothing about a membership that ends while posting is still free", async () => {
-      vi.stubEnv("CHARGING_STARTS", "2027-06-01");
-      const { sendMemberNotices } = await notices();
-      await sendMemberNotices(at("2027-02-20T05:00:00+01:00"));
-      await sendMemberNotices(at("2027-03-03T05:00:00+01:00"));
-      expect(membershipDms()).toHaveLength(0);
-    });
+  it.each([true, false])("combines only if publication is already confirmed at the dispatch decision (%s)", async alreadyPublished => {
+    const { enqueueMembershipNotice, dispatchMembershipNotices, notifyNewPublication } = await import("@/lib/telegram-membership");
+    const journey = { attempt: "2eb1e041-031e-465f-9717-c7c88ceb2002", kind: "offer" as const };
+    const id = await createListing(db, member, "published", "A test room");
+    const publish = () => db`insert into publication_attempts (user_id, attempt_id, kind, post_id)
+      values (${member}, ${journey.attempt}, 'offer', ${id})`;
+    await enqueueMembershipNotice(getDb(), member, "test-paid", { notice: "paid", journey });
+    if (alreadyPublished) await publish();
+    await Promise.all([dispatchMembershipNotices(member), dispatchMembershipNotices(member)]);
+    expect(bodies()).toHaveLength(1);
+    if (!alreadyPublished) {
+      expect(bodies()[0]).toContain("You're ready to share");
+      await publish();
+    }
+    await Promise.all([notifyNewPublication(member, "offer", id, "A test room", journey.attempt),
+      notifyNewPublication(member, "offer", id, "A test room", journey.attempt)]);
+    expect(bodies()).toHaveLength(alreadyPublished ? 1 : 2);
+    expect(bodies().at(-1)).toContain(alreadyPublished ? "Your membership is active and your home" : "Your home is on the Noticeboard");
   });
+  it.each(["paid", "reactivated"] as const)("sends Happy Roar only for a first paid activation (%s)", async notice => {
+    const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    vi.stubEnv("TELEGRAM_MEMBERSHIP_STICKER_ID", "test-roar");
+    const id = await createListing(db, member, "published", "A test room");
+    const journey = { attempt: "2eb1e041-031e-465f-9717-c7c88ceb2002", kind: "offer" as const };
+    await db`insert into publication_attempts (user_id, attempt_id, kind, post_id)
+      values (${member}, ${journey.attempt}, 'offer', ${id})`;
+    await enqueueMembershipNotice(getDb(), member, "test-combined-sticker", { notice, journey });
+    await Promise.all([dispatchMembershipNotices(member), dispatchMembershipNotices(member)]);
+    expect(bodies()).toEqual([expect.stringContaining("Your membership is active and your home")]);
+    expect(bot.calls.map(call => call.method)).toEqual(notice === "paid" ? ["sendMessage", "sendSticker"] : ["sendMessage"]);
+    if (notice === "paid") expect(bot.calls[1].params).toEqual({ chat_id: 990001, sticker: "test-roar" });
+  });
+
+  it.each([true, false])("sends the welcome sticker only after verified activation (waived: %s)", async waived => {
+    const { onMemberApproved, onCommunityActivated } = await import("@/lib/bot");
+    vi.stubEnv("TELEGRAM_WELCOME_STICKER_ID", "test-welcome");
+    await db`update users set community_activation_required=true, community_entry_source='telegram',
+      community_launch_waived_at=case when ${waived} then now() else null end
+      where id=${member}`;
+    await onMemberApproved(member);
+    expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([]);
+    await db`update users set community_activated_at=now() where id=${member}`;
+    bot.script(call => call.method === "sendSticker" ? "timeout" : undefined);
+    await onCommunityActivated(member);
+    await onCommunityActivated(member);
+    expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([
+      { method: "sendSticker", params: { chat_id: 990001, sticker: "test-welcome" } },
+    ]);
+    const milestone = bot.calls.findIndex(call => call.method === "sendSticker");
+    expect(bot.calls[milestone - 1]).toMatchObject({ method: "sendMessage", params: { text: expect.stringContaining("Welcome to the pride") } });
+  });
+
+  it("reports restored listings once and leaves ordinary publication confirmations out of restoration", async () => {
+    const id = await paidOffer(false);
+    await db`update listings set status='paused', paused_reason='membership_expiry' where id=${id}`;
+    await addPeriod(shift(now, 30), shift(now, -1));
+    const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    await enqueueMembershipNotice(getDb(), member, "test-recovered", { notice: "reactivated" });
+    await dispatchMembershipNotices(member);
+    await dispatchMembershipNotices(member);
+    expect(await db`select status from listings where id=${id}`).toEqual([{ status: "published" }]);
+    expect(bodies()).toEqual([expect.stringContaining("one of your posts is back online")]);
+  });
+
+  it("uses the combined search copy only for the corresponding published search", async () => {
+    const { enqueueMembershipNotice, notifyNewPublication, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    const journey = { attempt: "2eb1e041-031e-465f-9717-c7c88ceb2002", kind: "search" as const };
+    const [post] = await db`insert into housing_requests
+      (seeker_id, check_in, check_out, room_type, status, created_at, updated_at)
+      values (${member}, ${todayInBerlin(now) + 10}, ${todayInBerlin(now) + 20}, 'either', 'open',
+      ${now.getTime()}, ${now.getTime()}) returning id`;
+    await db`insert into publication_attempts (user_id, kind, attempt_id, post_id)
+      values (${member}, 'search', ${journey.attempt}, ${post.id})`;
+    await enqueueMembershipNotice(getDb(), member, "test-paid-search", { notice: "paid", journey });
+    await Promise.all([notifyNewPublication(member, "search", post.id, undefined, journey.attempt), dispatchMembershipNotices(member)]);
+    expect(bodies()).toEqual([expect.stringContaining("Your membership is active and your search is out there!")]);
+    expect(JSON.stringify(bot.sends()[0].params.reply_markup)).toContain(`/requests/${post.id}`);
+  });
+
+  it("does not hold the confirmation or claim publication when a draft fails to publish", async () => {
+    const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    const journey = { attempt: "2eb1e041-031e-465f-9717-c7c88ceb2002", kind: "search" as const };
+    await enqueueMembershipNotice(getDb(), member, "test-failed-publication", { notice: "paid", journey });
+    await dispatchMembershipNotices(member);
+    await dispatchMembershipNotices(member);
+    expect(bodies()).toEqual([expect.stringContaining("You're ready to share")]);
+    expect(bodies()[0]).not.toContain("your search is out there");
+  });
+
 });

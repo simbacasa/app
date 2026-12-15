@@ -2,8 +2,10 @@
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, type ProfileAnswers } from "@/lib/profile-prompts";
+import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
+import { lionAvatarId, lionAvatarsEnabled, type ProfilePortraitChange } from "@/lib/lion-avatars";
 import { AvatarPicker } from "./avatar-picker";
+import { UnsavedChanges } from "./unsaved-changes";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 
@@ -17,15 +19,19 @@ export type EditableProfile = {
 
 const tabs = ["About you", "Little things"] as const;
 
-export function ProfileForm({ profile, onClose }: { profile: EditableProfile; onClose: () => void }) {
+export function ProfileForm({ profile, onClose, de = false }: { profile: EditableProfile; onClose: () => void; de?: boolean }) {
   const router = useRouter();
   const id = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const saveLock = useRef(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [tab, setTab] = useState(0);
   const [name, setName] = useState(profile.name ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [socialUrl, setSocialUrl] = useState(profile.socialUrl ?? "");
-  const [avatarKey, setAvatarKey] = useState<string | null | undefined>();
+  const [portrait, setPortrait] = useState<ProfilePortraitChange>();
+  const [photo, setPhoto] = useState<File | null>(null);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -33,8 +39,8 @@ export function ProfileForm({ profile, onClose }: { profile: EditableProfile; on
   const [error, setError] = useState<string | null>(null);
   const changedAnswers = Object.fromEntries(profilePromptKeys.flatMap(key =>
     answers[key] !== undefined && answers[key] !== (profile.profileAnswers[key] ?? "") ? [[key, answers[key]]] : []));
-  const dirty = name !== (profile.name ?? "") || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
-    || avatarKey !== undefined || Object.keys(changedAnswers).length > 0;
+  const dirty = Boolean(photo) || name !== (profile.name ?? "") || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
+    || (portrait?.avatarId ? portrait.avatarId !== lionAvatarId(profile.image) : portrait?.avatarKey === null ? Boolean(profile.image) : Boolean(portrait?.avatarKey)) || Object.keys(changedAnswers).length > 0;
   const busy = saving || uploading;
 
   function close() {
@@ -54,14 +60,25 @@ export function ProfileForm({ profile, onClose }: { profile: EditableProfile; on
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || confirming) return;
+    if (busy || saveLock.current) return;
+    if (!name.trim()) {
+      setTab(0);
+      setError(de ? "Gib einen Anzeigenamen ein." : "Enter a display name.");
+      requestAnimationFrame(() => nameInput.current?.focus());
+      return;
+    }
+    saveLock.current = true;
     setSaving(true);
     setError(null);
     try {
+      const details = JSON.stringify({ name, bio, socialUrl, profileAnswers: changedAnswers, ...(photo ? {} : portrait) });
+      const body = photo ? new FormData() : null;
+      body?.set("profile", details);
+      if (body && photo) body.set("photo", photo);
       const response = await fetch("/api/profile", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, bio, socialUrl, profileAnswers: changedAnswers, ...(avatarKey !== undefined ? { avatarKey } : {}) }),
+        headers: body ? undefined : { "Content-Type": "application/json" },
+        body: body ?? details,
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
@@ -72,11 +89,12 @@ export function ProfileForm({ profile, onClose }: { profile: EditableProfile; on
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t save your changes. Please try again.");
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   }
 
-  return <RetroDialog title="Edit your profile" lockScroll onClose={close} busy={busy}
+  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} lockScroll onClose={close} busy={busy}
     subheader={<div role="tablist" aria-label="Profile sections" className="flex flex-wrap gap-2">
       {tabs.map((label, index) => <button key={label} type="button" role="tab"
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={tab === index}
@@ -84,27 +102,23 @@ export function ProfileForm({ profile, onClose }: { profile: EditableProfile; on
         className={`btn ${tab === index ? "btn-primary" : "btn-secondary"}`}
         onClick={() => setTab(index)} onKeyDown={navigateTabs}>{label}</button>)}
     </div>}
-    footer={confirming ? <div role="group" aria-label="Discard unsaved changes">
-      <p className="mb-2 text-sm">Discard your unsaved changes?</p>
-      <div className="flex flex-wrap justify-between gap-2">
-        <button type="button" autoFocus className="btn btn-secondary" onClick={() => setConfirming(false)}>Keep editing</button>
-        <button type="button" className="btn btn-danger" onClick={onClose}>Discard changes</button>
-      </div>
-    </div> : <div className="flex flex-wrap justify-between gap-2">
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>
-      <button type="submit" form={id} className="btn btn-primary" disabled={busy}>{saving ? "Saving…" : "Save changes"}</button>
+    footer={<div className="flex flex-wrap justify-between gap-2">
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{de ? "Abbrechen" : "Cancel"}</button>
+      <button type="submit" form={id} className="btn btn-primary" disabled={busy}>
+        {saving ? de ? "Wird gespeichert…" : "Saving…" : de ? "Änderungen speichern" : "Save changes"}
+      </button>
     </div>}
   >
-    <form id={id} onSubmit={submit}>
+    <form ref={form} id={id} onSubmit={submit}>
       {error && <div className="mb-3"><RetroError>{error}</RetroError></div>}
-      <fieldset disabled={saving || confirming}>
+      <fieldset disabled={saving}>
         <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} hidden={tab !== 0}>
           <div className="space-y-4">
-            <div><span className="label">Profile photograph</span>
-              <AvatarPicker name={name || profile.name} initialImage={profile.image} onChange={setAvatarKey} onError={setError} onUploading={setUploading} />
+            <div><span className="label">{lionAvatarsEnabled() ? "Profile picture" : "Profile photograph"}</span>
+              <AvatarPicker de={de} name={name || profile.name} initialImage={profile.image} onChange={setPortrait} onPhoto={setPhoto} onError={setError} onUploading={setUploading} />
             </div>
             <label className="block"><span className="label">Display name</span>
-              <input className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+              <input ref={nameInput} className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
             </label>
             <label className="block"><span className="label">Personal introduction</span>
               <textarea className="field min-h-24" value={bio} maxLength={600} onChange={e => setBio(e.target.value)} />
@@ -121,7 +135,7 @@ export function ProfileForm({ profile, onClose }: { profile: EditableProfile; on
           <div className="space-y-3">
             <p className="text-sm text-ink-muted">Answer whichever questions you like. It&apos;s a little way for others to get to know you.</p>
             {profilePromptKeys.map(key => <label key={key} className="block">
-              <span className="label">{profilePrompts[key]}</span>
+              <span className="label">{(de ? profilePromptsDe : profilePrompts)[key]}</span>
               <textarea rows={2} className="field resize-y [field-sizing:content]" maxLength={PROFILE_ANSWER_MAX}
                 value={answers[key] ?? profile.profileAnswers[key] ?? ""} onChange={e => setAnswers(edits => ({ ...edits, [key]: e.target.value }))} />
             </label>)}
@@ -129,5 +143,11 @@ export function ProfileForm({ profile, onClose }: { profile: EditableProfile; on
         </div>
       </fieldset>
     </form>
-  </RetroDialog>;
+  </RetroDialog>
+  {confirming && <UnsavedChanges kind="profile" de={de} onKeep={() => setConfirming(false)} onDiscard={onClose}
+    onSave={() => {
+      setConfirming(false);
+      requestAnimationFrame(() => form.current?.requestSubmit());
+    }} />}
+  </>;
 }

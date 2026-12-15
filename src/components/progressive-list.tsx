@@ -8,15 +8,15 @@ import { Children, useState, type ReactNode } from "react";
  * the page (searches are capped server-side); this only paces the reading.
  */
 export function ProgressiveList({
-  children, initial = 8, step = 8, noun = "places",
-}: { children: ReactNode; initial?: number; step?: number; noun?: string }) {
+  children, initial = 8, step = 8, noun = "places", grid = false,
+}: { children: ReactNode; initial?: number; step?: number; noun?: string; grid?: boolean }) {
   const items = Children.toArray(children);
   const [shown, setShown] = useState(initial);
   const rest = items.length - shown;
 
   return (
     <>
-      <div className="divide-y divide-[#E8E1D6] border-b border-[#E8E1D6]">{items.slice(0, shown)}</div>
+      <div className={grid ? "grid gap-4 pt-3 md:grid-cols-3 md:gap-x-8 md:gap-y-6" : "divide-y divide-[#E8E1D6] border-b border-[#E8E1D6]"}>{items.slice(0, shown)}</div>
       {rest > 0 && (
         <div className="mt-5 flex justify-center">
           <button type="button" onClick={() => setShown((n) => n + step)}

@@ -51,9 +51,9 @@ describe("posting a place", () => {
     expect(listingSchema.safeParse({ ...ok, summary: "x".repeat(161) }).success).toBe(false);
   });
 
-  it("needs the Fair Rent Pledge", () => {
-    expect(listingSchema.safeParse(base).success).toBe(false);
-    expect(listingSchema.safeParse({ ...base, fairRentPledge: false }).success).toBe(false);
+  it("accepts new posts and old drafts without requiring a personal pledge", () => {
+    expect(listingSchema.safeParse(base).success).toBe(true);
+    expect(listingSchema.safeParse({ ...base, fairRentPledge: false }).success).toBe(true);
     expect(listingSchema.safeParse({ ...base, fairRentPledge: true }).success).toBe(true);
   });
 });

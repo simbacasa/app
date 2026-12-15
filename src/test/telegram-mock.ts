@@ -10,7 +10,14 @@ type Script = (call: FakeCall) => "timeout" | { ok: false; description: string; 
 export function fakeTelegram() {
   const calls: FakeCall[] = [];
   const messages = new Map<number, string>();
+  const chats = new Map<number, string>();
   let nextId = 1000;
+  function addMessage(params: Record<string, unknown>) {
+    const id = nextId++;
+    messages.set(id, String(params.text));
+    chats.set(id, String(params.chat_id));
+    return id;
+  }
   let script: Script = () => undefined;
   const r2Deletes: string[] = [];
   let r2Fails = false;
@@ -30,19 +37,19 @@ export function fakeTelegram() {
     const scripted = script(call);
     if (scripted === "timeout") {
       // Telegram may well have acted on it: model the worst case for sends.
-      if (method === "sendMessage") messages.set(nextId++, params.text);
+      if (method === "sendMessage") addMessage(params);
       throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
     }
     if (scripted) return Response.json(scripted, { status: scripted.error_code ?? 400 });
     switch (method) {
-      case "sendMessage": { const id = nextId++; messages.set(id, params.text); return Response.json({ ok: true, result: { message_id: id } }); }
+      case "sendMessage": { const id = addMessage(params); return Response.json({ ok: true, result: { message_id: id } }); }
       case "editMessageText": {
-        if (!messages.has(params.message_id)) return Response.json({ ok: false, description: "Bad Request: message to edit not found" }, { status: 400 });
+        if (chats.get(params.message_id) !== String(params.chat_id) || !messages.has(params.message_id)) return Response.json({ ok: false, description: "Bad Request: message to edit not found" }, { status: 400 });
         if (messages.get(params.message_id) === params.text) return Response.json({ ok: false, description: "Bad Request: message is not modified" }, { status: 400 });
         messages.set(params.message_id, params.text); return Response.json({ ok: true, result: true });
       }
       case "deleteMessage": {
-        if (!messages.delete(params.message_id)) return Response.json({ ok: false, description: "Bad Request: message to delete not found" }, { status: 400 });
+        if (chats.get(params.message_id) !== String(params.chat_id) || !messages.delete(params.message_id)) return Response.json({ ok: false, description: "Bad Request: message to delete not found" }, { status: 400 });
         return Response.json({ ok: true, result: true });
       }
       default: return Response.json({ ok: true, result: true });

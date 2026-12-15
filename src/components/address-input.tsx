@@ -111,7 +111,7 @@ export function AddressInput({
         id="address"
         required
         maxLength={200}
-        className="field !rounded-none !border-petrol !bg-background !pl-9"
+        className="field !pl-9"
         value={value}
         autoComplete="off"
         placeholder="Start typing the street and city, e.g. Sonnenallee 100 Berlin"

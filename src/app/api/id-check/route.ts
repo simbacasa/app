@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { onApplicationSubmitted } from "@/lib/bot";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable, IdStorageUnavailableError } from "@/lib/id-photo-storage";
 import { z } from "zod";
 import { submitIdCheck } from "@/lib/id-check";
@@ -14,6 +16,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return Response.json({ error: "Upload both photos." }, { status: 400 });
     const outcome = await submitIdCheck(user, parsed.data.docKey, parsed.data.selfieKey, parsed.data.next);
     if (!outcome.ok) return Response.json({ error: outcome.message }, { status: 409 });
+    if (user.memberStatus === "pending") after(() => onApplicationSubmitted(user.id));
     return Response.json({ ok: true });
   } catch (error) {
     if (error instanceof IdStorageUnavailableError) {

@@ -9,13 +9,13 @@ function locationKey() {
   return `${pathname}?${new URLSearchParams(search)}`;
 }
 
-/** Next handles forward navigation and fragment links. Save the shell's
- * scroll offset on each history entry for browser Back and Forward. */
+/** Start new pages at the shell masthead and restore saved history entries. */
 export function AppScrollRestoration() {
   const pathname = usePathname();
   const search = useSearchParams();
   const key = `${pathname}?${search}`;
-  const committedKey = useRef(key);
+  const committedKey = useRef<string | null>(null);
+  const poppedKey = useRef<string | null>(null);
   const pending = useRef<{ key: string; top: number } | null>(null);
   const observer = useRef<ResizeObserver | null>(null);
   const settle = useRef(0);
@@ -32,8 +32,6 @@ export function AppScrollRestoration() {
   function restore() {
     if (!pending.current || pending.current.key !== committedKey.current) return;
     const region = pageScrollRegion();
-    if (region === document.documentElement) return cancelRestore();
-
     const { top } = pending.current;
     region.scrollTop = top;
     if (Math.abs(region.scrollTop - top) <= 1) {
@@ -61,12 +59,32 @@ export function AppScrollRestoration() {
   }
 
   useLayoutEffect(() => {
+    const previous = committedKey.current;
     committedKey.current = key;
     if (pending.current && pending.current.key !== key && pending.current.key !== locationKey()) cancelRestore();
-    // Let the browser and the router finish their own history scroll first.
-    const frame = requestAnimationFrame(restore);
+
+    const popped = poppedKey.current === key;
+    if (popped) poppedKey.current = null;
+    const previousPath = previous?.split("?")[0];
+    const newPage = previousPath !== pathname && (previous !== null || pathname === "/explore");
+    const detailFromExplore = previousPath === "/explore" && /^\/(listing|requests)\/\d+$/.test(pathname);
+
+    if (newPage && !popped && !window.location.hash) {
+      // The router scrolls to the Page element. The masthead lives above it
+      // in the shell, so reset the actual scrolling region.
+      pageScrollRegion().scrollTop = 0;
+      pending.current = { key, top: 0 };
+    }
+
+    const frame = requestAnimationFrame(() => {
+      if (detailFromExplore && !popped && locationKey() === key) {
+        const state = window.history.state;
+        window.history.replaceState({ ...state, simbaExploreOrigin: previous }, "");
+      }
+      restore();
+    });
     return () => cancelAnimationFrame(frame);
-  }, [key]);
+  }, [key, pathname]);
 
   useEffect(() => {
     const scroller = document.getElementById("app-scroll");
@@ -95,6 +113,7 @@ export function AppScrollRestoration() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(popFrame);
       cancelRestore();
+      poppedKey.current = locationKey();
       const id: unknown = event.state?.simbaScrollEntry;
       const top = typeof id === "string" ? positions.current.get(id) : undefined;
       if (typeof top !== "number") return;

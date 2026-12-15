@@ -1,0 +1,22 @@
+export const analyticsOrigin = "https://simbacasa.com";
+export const analyticsConsentKey = "simbacasa:analytics-consent:v1";
+export const analyticsClientKey = "simbacasa:analytics-client:v1";
+
+const publicPages: Record<string, string> = {
+  "/": "Home", "/about": "About", "/house-rules": "House Rules",
+  "/membership": "Membership", "/privacy": "Privacy", "/terms": "Terms",
+  "/impressum": "Legal Notice", "/withdrawal-information": "Withdrawal information",
+};
+
+export function eligiblePage(path: string, search: URLSearchParams) {
+  if (!Object.hasOwn(publicPages, path)) return null;
+  if (path === "/membership" && (search.has("paid") || search.has("checkout") || search.has("session_id"))) return null;
+  return { path, title: publicPages[path] };
+}
+
+export function productionAnalyticsId(host: string) {
+  const id = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  if (host !== "simbacasa.com" || process.env.NODE_ENV !== "production"
+    || process.env.NEXT_PUBLIC_VERCEL_ENV !== "production" || !id || !/^G-[A-Z0-9]+$/.test(id)) return null;
+  return id;
+}

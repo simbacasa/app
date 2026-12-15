@@ -3,10 +3,11 @@
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
+import { applicationNotice, ApplicationNotice } from "@/components/application-notice";
 import { HomeBanner } from "./home-banner";
 import { HouseRulesDialog } from "@/components/house-rules-dialog";
 import { InviteDialog } from "@/components/invite-link";
@@ -14,12 +15,13 @@ import { InviteDialog } from "@/components/invite-link";
 /** Shared masthead with a distinct homepage layout. */
 export type HeaderViewer = {
   signedIn: boolean; isMember: boolean;
-  notice: "rejected" | "application-review" | null;
+  notice: ReturnType<typeof applicationNotice>;
 };
 
 export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const path = usePathname() ?? "/";
   const home = path === "/";
+  const locale = useSearchParams().get("lang") === "de" ? "de" : "en";
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -65,19 +67,20 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     <>
     {home && <HomeBanner />}
     <header className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
-      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "h-12 max-w-6xl px-4 sm:h-14 md:px-5 lg:px-6"}`}>
+      <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : "relative h-[86px] max-w-6xl px-4 pt-[26px] sm:h-[102px] sm:pt-[18px] md:px-5 lg:px-6"}`}>
         {!home && (
           <Link href="/" aria-label="SimbaCasa"
-                onNavigate={closeMenu} className="flex min-h-11 min-w-0 items-center gap-2 sm:gap-3">
-            <Image src="/brand/simbacasa-golden-wordmark.webp" alt="" width={720} height={240}
-                   unoptimized className="h-auto w-32 min-w-0 object-contain sm:w-48" />
+                onNavigate={closeMenu} className="absolute left-1/2 top-[56px] sm:top-[60px] flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center">
+            <Image src="/brand/simbacasa-golden-brush.webp" alt="" width={2172} height={724}
+                   sizes="(max-width: 22rem) 128px, (max-width: 39.99rem) 160px, 240px"
+                   className="h-auto w-40 min-w-0 object-contain max-[22rem]:w-32 sm:w-60" />
           </Link>
         )}
 
-        <div className={`flex shrink-0 items-center gap-1 ${home ? "ml-auto" : ""}`}>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {!viewer.signedIn && path !== "/sign-in" && (
             <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
-                  className="btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2">Sign in</Link>
+                  className={`btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2 ${home ? "" : "max-[29rem]:absolute max-[29rem]:left-4"}`}>Sign in</Link>
           )}
 
           {/* Every screen size: a native <details> menu, works before JS. */}
@@ -115,6 +118,10 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   <CommunityMenuIcon kind="house-rules" />
                   House Rules
                 </button>
+                <Link href={locale === "de" ? "/membership?lang=de" : "/membership"} aria-current={current("/membership")}
+                      onNavigate={closeMenu} className={menuLink}>
+                  {locale === "de" ? "Mitgliedschaft" : "Membership"}
+                </Link>
                 {viewer.isMember && (
                   <button type="button" aria-haspopup="dialog" className={`${menuLink} gap-2 text-sm`}
                           onClick={() => {
@@ -142,12 +149,9 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </div>
       </div>
 
-      {viewer.notice && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
-        <div className="bg-petrol-tint text-sm text-petrol-deep">
-          <p className="mx-auto max-w-6xl px-5 py-2.5 lg:px-6">
-            {viewer.notice === "rejected" ? "Your request to join wasn't approved."
-              : <>We’re reviewing your application. <Link href="/join" className="link font-medium">View status</Link></>}
-          </p>
+      {!home && viewer.notice && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
+        <div className="mx-auto max-w-6xl px-4 pb-3 md:px-5 lg:px-6">
+          <ApplicationNotice notice={viewer.notice} locale={locale} />
         </div>
       )}
     </header>

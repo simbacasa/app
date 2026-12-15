@@ -1,0 +1,84 @@
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+import type Stripe from "stripe";
+import { getDb } from "@/db";
+import { communityJoiningPayments, users } from "@/db/schema";
+import { siteUrl } from "./bot";
+import { eligibleForActivation } from "./community-activation-policy";
+import type { MembershipLocale } from "./membership-contract";
+import { stripe } from "./stripe-membership";
+
+export const JOINING_CENTS = 700;
+export const JOINING_PURPOSE = "community-joining";
+
+export function joiningCheckoutEnabled(env = process.env) {
+  return env.VERCEL_ENV !== "production" && env.APP_ENV !== "production"
+    && env.COMMUNITY_JOINING_TEST === "1" && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "")
+    && Boolean(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_COMMUNITY_JOINING_PRICE);
+}
+
+export class JoiningCheckoutError extends Error {}
+
+export async function beginJoiningCheckout(userId: string, locale: MembershipLocale) {
+  if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
+  return getDb().transaction(async tx => {
+    const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+    if (!person || !eligibleForActivation(person) || person.communityLaunchWaivedAt) throw new JoiningCheckoutError("ineligible");
+    const approvalAt = person.communityApprovedAt!;
+    const [previous] = await tx.select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
+    if (previous?.paidAt) throw new JoiningCheckoutError("already-paid");
+    const client = stripe();
+    if (previous) {
+      const session = await client.checkout.sessions.retrieve(previous.checkoutId);
+      if (session.status === "complete") {
+        if (session.payment_status === "paid") throw new JoiningCheckoutError("pending");
+        const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+        const intent = intentId ? await client.paymentIntents.retrieve(intentId) : null;
+        if (!intent || !["canceled", "requires_payment_method"].includes(intent.status)) throw new JoiningCheckoutError("pending");
+      }
+      if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()) return session.url;
+      if (session.status === "open") await client.checkout.sessions.expire(session.id);
+    }
+    const price = await client.prices.retrieve(process.env.STRIPE_COMMUNITY_JOINING_PRICE!);
+    if (!price.active || price.livemode || price.type !== "one_time" || price.currency !== "eur"
+      || price.unit_amount !== JOINING_CENTS || price.tax_behavior !== "inclusive") throw new JoiningCheckoutError("unavailable");
+    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id])).digest("hex");
+    const session = await client.checkout.sessions.create({
+      mode: "payment",
+      invoice_creation: { enabled: true },
+      locale,
+      client_reference_id: userId,
+      customer_email: person.accountEmail ?? undefined,
+      metadata: { purpose: JOINING_PURPOSE, approval: approvalAt.toISOString() },
+      line_items: [{ price: price.id, quantity: 1 }],
+      success_url: siteUrl(`/join/activate?status=return&lang=${locale}`),
+      cancel_url: siteUrl(`/join/activate?status=cancelled&lang=${locale}`),
+    }, { idempotencyKey: `community-joining:${key}` });
+    if (!session.url) throw new JoiningCheckoutError("unavailable");
+    const row = { userId, checkoutId: session.id, approvalAt };
+    await tx.insert(communityJoiningPayments).values(row)
+      .onConflictDoUpdate({ target: communityJoiningPayments.userId, set: row });
+    return session.url;
+  });
+}
+
+/** Only signed Stripe checkout events should call this function. */
+export async function recordJoiningPayment(session: Stripe.Checkout.Session, paidAt: Date) {
+  const userId = session.client_reference_id;
+  const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (!userId || !paymentIntentId || session.livemode || session.metadata?.purpose !== JOINING_PURPOSE
+    || session.mode !== "payment" || session.payment_status !== "paid" || session.currency !== "eur"
+    || session.amount_total !== JOINING_CENTS) return null;
+  return getDb().transaction(async tx => {
+    const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+    const [attempt] = await tx.select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
+    if (!person || !attempt || attempt.checkoutId !== session.id || attempt.paidAt
+      || attempt.approvalAt.toISOString() !== session.metadata?.approval) return null;
+    await tx.update(communityJoiningPayments).set({ paidAt, paymentIntentId }).where(eq(communityJoiningPayments.userId, userId));
+    if (!eligibleForActivation(person) || person.communityLaunchWaivedAt
+      || person.communityApprovedAt?.getTime() !== attempt.approvalAt.getTime()) return null;
+    await tx.update(users).set({ communityActivatedAt: paidAt, onboardingCompletedAt: paidAt, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+    return userId;
+  });
+}

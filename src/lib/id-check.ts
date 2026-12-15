@@ -12,13 +12,14 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { idCheckViews, users, type User } from "@/db/schema";
-import { isOwnIdCheckKey } from "./photos";
+import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
 import { onboardingReturnPath } from "./onboarding-return";
-import { canSubmitIdentity } from "./onboarding-progress";
+import { inFreeLaunch } from "./community-activation-policy";
+import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 export async function submitIdCheck(
   user: User, docKey: string, selfieKey: string, next?: string,
@@ -29,7 +30,7 @@ export async function submitIdCheck(
   }
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
-    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified") {
+    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified" || (person.communityActivationRequired && accountEmailNeeded(person))) {
       return { ok: false, message: "This account cannot submit another ID check." };
     }
     // A retry of the same submission keeps its original retention deadline.
@@ -54,6 +55,8 @@ export async function submitIdCheck(
       idCheckStatus: "submitted", idDocKey: docKey, idSelfieKey: selfieKey,
       onboardingReturnPath: onboardingReturnPath(next) ?? person.onboardingReturnPath,
       ...(person.memberStatus === "pending" ? { joinRequestedAt: person.joinRequestedAt ?? now } : {}),
+      ...(person.communityActivationRequired && !person.joinRequestedAt && inFreeLaunch(now, "joining")
+        ? { communityLaunchWaivedAt: now } : {}),
       idSubmittedAt: now, updatedAt: now,
     }).where(eq(users.id, user.id));
     return { ok: true };
@@ -62,20 +65,30 @@ export async function submitIdCheck(
 
 /** Mark someone checked (or not), and delete their photos either way. */
 export async function reviewIdCheck(
-  userId: string, decision: "verified" | "rejected", adminId: string,
+  userId: string, decision: "verified" | "rejected", adminId: string, expectedCommunityStatus?: "member" | "pending", localPhotosOnly = false,
 ): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users)
       .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("update");
-    if (!person || !canSubmitIdentity(person)) return false;
-    await deleteIdPhotos(person);
+    if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return false;
+    if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return false;
     const now = new Date();
+    const newApproval = decision === "verified" && person.communityActivationRequired;
+    if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return false;
+    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource || accountEmailNeeded(person))) return false;
+    await deleteIdPhotos(person);
+    const activate = decision === "verified" && (!person.communityActivationRequired || Boolean(person.communityLaunchWaivedAt));
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
       idCheckedAt: now, idCheckedById: adminId, updatedAt: now,
       ...(decision === "verified" ? {
-        onboardingCompletedAt: person.onboardingCompletedAt ?? now,
+        idVerificationMethod: "manual" as const,
+        ...(newApproval ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
+        ...(activate && !accountEmailNeeded(person) ? {
+          onboardingCompletedAt: person.onboardingCompletedAt ?? now,
+          ...(newApproval ? { communityActivatedAt: person.communityActivatedAt ?? now } : {}),
+        } : {}),
         ...(person.memberStatus === "pending" ? {
           memberStatus: "member" as const, reviewedById: adminId, reviewedAt: now,
         } : {}),
@@ -107,12 +120,12 @@ export async function pendingIdChecks() {
 }
 
 /** The route verifies admin access before calling this. */
-export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie") {
+export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie", localOnly = false) {
   return getDb().transaction(async (tx) => {
     const [submission] = await tx.select({ key: slot === "doc" ? users.idDocKey : users.idSelfieKey })
       .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("share");
-    if (!submission?.key) return null;
+    if (!submission?.key || (localOnly && !isLocalIdPhotoKey(submission.key))) return null;
     const contentType = idPhotoContentType(submission.key);
     if (!contentType) return null;
     const body = await openIdPhoto(submission.key);

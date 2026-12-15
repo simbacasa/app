@@ -66,6 +66,13 @@ describe("dates", () => {
 /* ------------------------------------------------------------ exact match */
 
 describe("exact match", () => {
+  it("only enforces occupancy when both people and capacity are specified", () => {
+    const requested = search("2026-03-05", "2026-03-25", { guests: 2 });
+    expect(isExactMatch(host({ maxGuests: null }), requested)).toBe(true);
+    expect(isExactMatch(host({ maxGuests: 1 }), { ...requested, guests: null })).toBe(true);
+    expect(isExactMatch(host({ maxGuests: 1 }), requested)).toBe(false);
+  });
+
   it("matches a stay exactly filling a block", () => {
     const h = host({ blocks: [{ startDay: d("2026-03-01"), endDay: d("2026-03-21") }] });
     expect(isExactMatch(h, search("2026-03-01", "2026-03-21"))).toBe(true);

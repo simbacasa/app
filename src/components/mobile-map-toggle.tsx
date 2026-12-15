@@ -151,7 +151,7 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
               {formatAllRates(listing, listing.currency)}
             </p>
             <p className="text-xs text-ink-faint">
-              Sleeps {listing.maxGuests} · {homeTypeCopy.en.options[listing.roomType]}
+              {listing.maxGuests !== null && `Suitable for up to ${listing.maxGuests} · `}{homeTypeCopy.en.options[listing.roomType]}
               {listing.roomType === "shared" && listing.flatmateCount ? ` · shared with ${listing.flatmateCount}` : ""}
             </p>
           </div>

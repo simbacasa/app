@@ -1,5 +1,5 @@
 import type { UtilityStatus } from "@/lib/utilities";
-import type { PropertyDetails } from "@/lib/property-details";
+import type { HomeAmenity, PropertyDetails } from "@/lib/property-details";
 import { sql } from "drizzle-orm";
 import type { ApplicationProfile } from "@/lib/application-profile";
 import type { ProfileAnswers } from "@/lib/profile-prompts";
@@ -37,6 +37,9 @@ export const users = pgTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
+  accountEmail: text("account_email").unique("users_account_email_unique"),
+  accountEmailVerifiedAt: timestamp("account_email_verified_at", { withTimezone: true }),
+  accountEmailRequired: boolean("account_email_required").notNull().default(true),
   name: text("name"),
   image: text("image"),
 
@@ -75,6 +78,15 @@ export const users = pgTable("users", {
   invitationNoticeClaimedAt: timestamp("invitation_notice_claimed_at", { withTimezone: true }),
   /** Whose invite link they joined through. Null for founding group members. */
   invitedById: text("invited_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  communityActivationRequired: boolean("community_activation_required").notNull().default(true),
+  communityEntrySource: text("community_entry_source", { enum: ["telegram", "invitation"] }),
+  applicationFollowupQuestion: text("application_followup_question"),
+  applicationFollowupRequestedAt: timestamp("application_followup_requested_at", { withTimezone: true }),
+  applicationFollowupAnswer: text("application_followup_answer"),
+  applicationFollowupAnsweredAt: timestamp("application_followup_answered_at", { withTimezone: true }),
+  communityApprovedAt: timestamp("community_approved_at", { withTimezone: true }),
+  communityLaunchWaivedAt: timestamp("community_launch_waived_at", { withTimezone: true }),
+  communityActivatedAt: timestamp("community_activated_at", { withTimezone: true }),
   joinRequestedAt: timestamp("join_requested_at", { withTimezone: true }),
   /** Onboarding answers visible only to the applicant and admin reviewers. */
   applicationProfile: jsonb("application_profile").$type<ApplicationProfile>(),
@@ -95,11 +107,14 @@ export const users = pgTable("users", {
   idDocKey: text("id_doc_key"),
   idSelfieKey: text("id_selfie_key"),
   idSubmittedAt: timestamp("id_submitted_at", { withTimezone: true }),
+  idVerificationMethod: text("id_verification_method", { enum: ["manual"] }),
   idCheckedAt: timestamp("id_checked_at", { withTimezone: true }),
   idCheckedById: text("id_checked_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
 
   isAdmin: boolean("is_admin").notNull().default(false),
   /** Whether the bot can send them notifications: unknown, ok (pressed Start), or blocked (Telegram said no). */
+  websiteLanguage: text("website_language", { enum: ["en", "de"] }),
+  telegramLanguage: text("telegram_language", { enum: ["en", "de"] }),
   botDmStatus: text("bot_dm_status", { enum: ["unknown", "ok", "blocked"] }).notNull().default("unknown"),
   isBanned: boolean("is_banned").notNull().default(false),
 
@@ -229,7 +244,7 @@ export const listings = pgTable("listings", {
 
   roomType: text("room_type", { enum: ["whole_flat", "shared"] }).notNull(),
   flatmateCount: integer("flatmate_count"),
-  maxGuests: integer("max_guests").notNull().default(1),
+  maxGuests: integer("max_guests"),
 
   flintaOnly: boolean("flinta_only").notNull().default(false),
   furnishing: text("furnishing").$type<PropertyDetails["furnishing"]>(),
@@ -237,6 +252,13 @@ export const listings = pgTable("listings", {
   workspace: boolean("workspace"),
   elevator: boolean("elevator"),
   stepFreeEntrance: boolean("step_free_entrance"),
+  balcony: boolean("balcony"),
+  bathtub: boolean("bathtub"),
+  washer: boolean("washer"),
+  dishwasher: boolean("dishwasher"),
+  terrace: boolean("terrace"),
+  garden: boolean("garden"),
+  smokingIndoors: boolean("smoking_indoors"),
   propertyDetails: jsonb("property_details").$type<PropertyDetails>(),
   utilitiesIncluded: boolean("utilities_included"),
   utilityStatus: text("utility_status").$type<UtilityStatus>(),
@@ -259,7 +281,7 @@ export const listings = pgTable("listings", {
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
   correctionBaseline: jsonb("correction_baseline").$type<{ title: string; description: string | null; summary: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
-  pausedReason: text("paused_reason", { enum: ["confirmation", "pricing_review"] }),
+  pausedReason: text("paused_reason", { enum: ["confirmation", "pricing_review", "membership_expiry"] }),
 
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
@@ -366,10 +388,11 @@ export const contactReveals = pgTable("contact_reveals", {
   listingId: integer("listing_id")
     .references(() => listings.id, { onDelete: "cascade" }),
   requestId: integer("request_id").references(() => housingRequests.id, { onDelete: "cascade" }),
+  memberId: text("member_id").references(() => users.id, { onDelete: "cascade" }),
   revealedAt: bigint("revealed_at", { mode: "number" }).notNull(),
 }, (t) => [
   index("idx_reveals_viewer_time").on(t.viewerId, t.revealedAt),
-  check("contact_reveal_one_post", sql`num_nonnulls(${t.listingId}, ${t.requestId}) = 1`),
+  check("contact_reveal_one_target", sql`num_nonnulls(${t.listingId}, ${t.requestId}, ${t.memberId}) = 1`),
   index("idx_reveals_request").on(t.requestId),
   index("idx_reveals_listing").on(t.listingId),
 ]);
@@ -438,6 +461,7 @@ export const housingRequests = pgTable("housing_requests", {
   budgetEndDay: integer("budget_end_day"),
 
   needsAnmeldung: boolean("needs_anmeldung").notNull().default(false),
+  preferredAmenities: text("preferred_amenities").array().$type<HomeAmenity[]>().notNull().default(sql`'{}'::text[]`),
   flintaOnly: boolean("flinta_only").notNull().default(false),
 
   /** An optional published home the seeker offers as a swap. */
@@ -448,7 +472,7 @@ export const housingRequests = pgTable("housing_requests", {
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
   correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
-  pausedReason: text("paused_reason", { enum: ["confirmation"] }),
+  pausedReason: text("paused_reason", { enum: ["confirmation", "membership_expiry"] }),
 
   /** The bot's post about it in the group, so it can be taken down. */
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
@@ -516,9 +540,11 @@ export const stays = pgTable("stays", {
   /** The move-out day, as a day number. Reviews open on it; the bot asks the day after. */
   startsOn: integer("starts_on"),
   endsOn: integer("ends_on"),
+  arrangementId: uuid("arrangement_id"),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index("idx_stays_host").on(t.hostId), index("idx_stays_guest").on(t.guestId)]);
+}, (t) => [index("idx_stays_host").on(t.hostId), index("idx_stays_guest").on(t.guestId), index("idx_stays_arrangement").on(t.arrangementId).where(sql`${t.arrangementId} IS NOT NULL`)]);
 
 /** Written only: with so few stays per person, a star rating says little. */
 export const reviews = pgTable("reviews", {
@@ -527,9 +553,16 @@ export const reviews = pgTable("reviews", {
   authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   subjectId: text("subject_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
+  arrangementId: uuid("arrangement_id"),
+  answers: jsonb("answers").$type<("yes" | "partly" | "no")[]>(),
+  recommendation: text("recommendation", { enum: ["absolutely", "maybe", "no"] }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("uq_reviews_stay_author").on(t.stayId, t.authorId),
+  uniqueIndex("uq_reviews_arrangement_author").on(t.arrangementId, t.authorId),
+  check("reviews_arrangement_payload", sql`${t.arrangementId} IS NULL OR (${t.answers} IS NOT NULL AND jsonb_typeof(${t.answers}) = 'array' AND jsonb_array_length(${t.answers}) = 4 AND ${t.recommendation} IS NOT NULL AND ${t.recommendation} IN ('absolutely', 'maybe', 'no'))`),
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
@@ -546,11 +579,12 @@ export const stayFeedback = pgTable("stay_feedback", {
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  concernOnly: boolean("concern_only").notNull().default(false),
   flagOpen: boolean("flag_open").notNull().default(false),
   handledBy: text("handled_by").references(() => users.id, { onDelete: "set null" }),
   handledAt: timestamp("handled_at", { withTimezone: true }),
 }, (t) => [
-  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId),
+  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId, t.concernOnly),
   index("idx_stay_feedback_created").on(t.createdAt),
   check("stay_feedback_role", sql`${t.role} IN ('host', 'guest')`),
   check("stay_feedback_mood", sql`${t.mood} IN ('great', 'fine', 'not_right')`),
@@ -661,21 +695,40 @@ export const membershipBillingEvents = pgTable("membership_billing_events", {
 export const membershipBillingMail = pgTable("membership_billing_mail", {
   key: text("key").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled"] }).notNull(),
+  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date"] }).notNull(),
   periodAt: timestamp("period_at", { withTimezone: true }).notNull(),
+  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string }>(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
+});
+
+export const accountEmailChallenges = pgTable("account_email_challenges", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const billingEmailDispatches = pgTable("billing_email_dispatches", {
+  key: text("key").primaryKey(),
+  state: text("state", { enum: ["sending", "retry", "review", "accepted"] }).notNull(),
+  attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
+  retryAt: timestamp("retry_at", { withTimezone: true }),
+  providerReference: text("provider_reference"),
 });
 
 export const membershipDeclarations = pgTable("membership_declarations", {
   id: text("id").primaryKey(),
   kind: text("kind", { enum: ["cancel", "extraordinary", "withdraw"] }).notNull(),
   name: text("name").notNull(),
+  accountUserId: text("account_user_id").references(() => users.id, { onDelete: "set null" }),
   contractRef: text("contract_ref").notNull(),
   email: text("email").notNull(),
   locale: text("locale", { enum: ["en", "de"] }).notNull(),
   desiredDate: text("desired_date"),
   reason: text("reason"),
   submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+  expectedEndAt: timestamp("expected_end_at", { withTimezone: true }),
   effectiveAt: timestamp("effective_at", { withTimezone: true }),
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
@@ -718,3 +771,22 @@ export const publishingExtractions = pgTable("publishing_extractions", {
   index("idx_publishing_extractions_publisher").on(table.publisherId),
   index("idx_publishing_extractions_expiry").on(table.expiresAt),
 ]);
+
+
+export const communityJoiningPayments = pgTable("community_joining_payments", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  checkoutId: text("checkout_id").notNull().unique(),
+  approvalAt: timestamp("approval_at", { withTimezone: true }).notNull(),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  paymentIntentId: text("payment_intent_id").unique(),
+});
+
+export const membershipScheduledChanges = pgTable("membership_scheduled_changes", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  subscriptionId: text("subscription_id").notNull(),
+  scheduleId: text("schedule_id").notNull().unique(),
+  priceId: text("price_id").notNull(),
+  billingInterval: text("billing_interval", { enum: ["month", "year"] }).notNull(),
+  contributionCents: integer("contribution_cents").notNull(),
+  effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
+});

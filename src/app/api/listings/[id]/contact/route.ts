@@ -21,7 +21,7 @@ export async function POST(
                    : outcome.reason === "not_found" ? 404 : 409;
       return Response.json({ error: outcome.message }, { status });
     }
-    return Response.json(outcome.contact);
+    return Response.json(outcome.contact, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json(
       { error: "Something went wrong." }, { status: 500 },

@@ -1,7 +1,13 @@
+import { coverPosition } from "@/lib/property-details";
+import { Notification } from "@/components/v6/notification";
+import { listMemberArrangements } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
+import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { inArray } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, getSql } from "@/db";
+import { LISTING_GRACE_DAYS } from "@/lib/listing-visibility-policy";
 import { listingPhotos } from "@/db/schema";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { Icon } from "@/components/v3/kit";
@@ -14,7 +20,6 @@ import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { ManageMatchNotifications } from "@/components/match-notification-preference";
 import { notificationConnection } from "@/lib/bot-messages";
-import { confirmationStage } from "@/lib/listing-reconfirmation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { ReconfirmAvailability } from "@/components/reconfirm-availability";
 import Link from "next/link";
@@ -41,6 +46,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const from = myPostsOrigin(query.from);
   if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin("/my-listings", from) })}`);
 
+  requireMarketplaceAdmission(user, withMyPostsOrigin("/my-listings", from));
+
   const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
     feedbackToGive(user.id), query,
@@ -53,8 +60,10 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const matchConnection = requests.length ? await notificationConnection(user, withMyPostsOrigin("/my-listings", from)) : { connected: false };
   const now = new Date();
   const today = todayInBerlin(now);
-  const due = (confirmedAt: Date | null) => confirmedAt && confirmationStage(confirmedAt, now) !== "current";
+  const arrangements = experiencesEnabled() && user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
+
   const language = lang === "de" ? "de" : "en";
+  const graceLabel = listings.length || requests.length ? await listingGraceLabel(user.id, language, now) : null;
   const suggestedGuests = new Map(await Promise.all(
     listings.filter((listing) => listing.status === "published" && !listing.expired)
       .map(async (listing) => {
@@ -68,9 +77,21 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}
       <h1 className="v6-h1 mb-6 text-petrol">My Posts.</h1>
       {feedbackSent === "sent" && (
-        <p className="mb-8 text-[0.9375rem] text-ink" role="status">Thank you. The SimbaCasa team will read it.</p>
+        <Notification tone="success" className="mb-8">Thank you. The SimbaCasa team will read it.</Notification>
       )}
 
+      {arrangements.length > 0 && <details className="group mb-6">
+        <summary className="btn btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 [&::-webkit-details-marker]:hidden">
+          <Image src="/landing/community-together.png" width={20} height={20} alt="" unoptimized className="[image-rendering:pixelated]" />
+          Home sharing experiences
+          <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span>
+        </summary>
+        <ul className="space-y-2">{arrangements.map(arrangement => <li key={arrangement.id}>
+          <Link className="v6-link inline-flex min-h-11 items-center" href={`/experiences/${arrangement.id}`}>{arrangement.title}</Link>
+          <span className="ml-2 text-sm text-ink-muted">{arrangement.cancelled === arrangement.periods ? "Cancelled"
+            : arrangement.cancelled ? "Some dates cancelled" : arrangement.end_day !== null && arrangement.end_day <= today ? "Stay ended" : "Confirmed"}</span>
+        </li>)}</ul>
+      </details>}
       {/* Private check-in after a stay: only the team sees the answers (docs/STAY_FEEDBACK.md). */}
       {feedback.length > 0 && (
         <section aria-label="After your stays" className="mb-12 space-y-3">
@@ -123,15 +144,16 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
             {listings.map(l => {
               const href = withMyPostsOrigin(`/listing/${l.id}`, from);
               const visible = l.status !== "hidden" && l.status !== "draft";
-              const confirmationDue = !l.expired && ((l.status === "published" && due(l.availabilityConfirmedAt))
-                || (l.status === "paused" && l.pausedReason === "confirmation"));
+              const confirmationDue = !l.expired && l.status === "paused" && l.pausedReason === "confirmation";
+              const grace = l.status === "published" && !l.expired && !l.launchEntitled ? graceLabel?.("offer", l.id) : null;
               const status = l.status === "hidden" ? "Hidden by an admin" : l.status === "draft" ? "Draft"
                 : l.status === "taken" ? "Taken" : l.expired ? "Expired" : l.status === "archived" ? "Archived"
-                  : l.status === "paused" ? "Paused" : confirmationDue ? "Confirmation due" : "Active";
+                  : l.pausedReason === "membership_expiry" && l.status === "paused" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
+                  : l.status === "paused" ? "Paused" : l.launchEntitled ? (language === "de" ? "Geschützter Startbeitrag" : "Protected launch post") : "Active";
               const dates = l.blocks.filter(block => block.endDay > today)
                 .map(block => listingDateRange(block.startDay, block.endDay - 1, language)).join(" · ");
               return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
-                cover={coverFor.get(l.id)} status={status} attention={Boolean(confirmationDue || l.status === "paused" && !l.expired)}
+                cover={coverFor.get(l.id)} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || confirmationDue || l.status === "paused" && !l.expired)}
                 details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                 price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAllRates(l, l.currency)}
                 dates={dates}
@@ -153,15 +175,16 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
             {requests.map(r => {
               const live = isActiveRequest(r);
               const status = effectiveStatus(r, today);
-              const confirmationDue = status !== "expired" && ((live && due(r.availabilityConfirmedAt))
-                || (status === "paused" && r.pausedReason === "confirmation"));
-              const label = status === "open" ? confirmationDue ? "Confirmation due" : "Active"
+              const confirmationDue = status !== "expired" && status === "paused" && r.pausedReason === "confirmation";
+              const grace = status === "open" && !r.launchEntitled ? graceLabel?.("search", r.id) : null;
+              const label = status === "paused" && r.pausedReason === "membership_expiry" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
+                : status === "open" ? r.launchEntitled ? (language === "de" ? "Geschützter Startbeitrag" : "Protected launch post") : "Active"
                 : ({ paused: "Paused", expired: "Expired", found: "Found", closed: "Closed" })[status];
               const budget = r.maxBudgetCents !== null && r.budgetPeriod
                 ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null;
               return <ManagedPost key={r.id} kind="search" title={`Looking for a home in ${r.city}`}
-                href={withMyPostsOrigin(`/requests/${r.id}`, from)} status={label}
-                attention={Boolean(confirmationDue || status === "paused")} price={budget} dates={formatRequestedPeriods(r)}
+                href={withMyPostsOrigin(`/requests/${r.id}`, from)} status={grace ?? label}
+                attention={Boolean(grace || confirmationDue || status === "paused")} price={budget} dates={formatRequestedPeriods(r)}
                 details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                 notice={confirmationDue && <ReconfirmAvailability kind="search" id={r.id} language={language} />}
                 extra={<>
@@ -208,15 +231,15 @@ function PostIcon({ kind }: { kind: "offer" | "search" }) {
     className="size-8 shrink-0 object-contain [image-rendering:pixelated]" />;
 }
 
-function ManagedPost({ kind, title, href, cover, status, attention, details, price, dates, notice, extra, children }: {
-  kind: "offer" | "search"; title: string; href?: string; cover?: string; status: string; attention: boolean;
+function ManagedPost({ kind, title, href, cover, position, status, attention, details, price, dates, notice, extra, children }: {
+  kind: "offer" | "search"; title: string; href?: string; cover?: string; position?: string; status: string; attention: boolean;
   details: string[]; price: string | null; dates: string; notice?: ReactNode; extra?: ReactNode; children: ReactNode;
 }) {
   const visual = cover ? <span className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
-    <ListingPhotograph src={photoUrl(cover, 400)} className="block aspect-[4/3] w-full object-cover" />
+    <ListingPhotograph src={photoUrl(cover, 400)} position={position} className="block aspect-[4/3] w-full object-cover" />
   </span> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>;
-  return <article className="border border-petrol/30 bg-paper p-3 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
-    <div className="grid grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)] items-start gap-3 sm:gap-4">
+  return <article className="pinned-listing border border-petrol/55 bg-paper p-3 pt-5 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
+    <div className={`grid items-start gap-3 sm:gap-4 ${cover ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
       {href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status === "Active" ? "text-petrol" : "text-ink-muted"}`}>
@@ -239,4 +262,27 @@ function ManagedPost({ kind, title, href, cover, status, attention, details, pri
     </div>
     {extra && <div className="mt-2">{extra}</div>}
   </article>;
+}
+
+async function listingGraceLabel(userId: string, language: "en" | "de", now: Date) {
+  const cutoff = new Date(now.getTime() - LISTING_GRACE_DAYS * 86_400_000);
+  const rows = await getSql()<{ kind: "offer" | "search"; post_id: number; ends_at: Date }[]>`
+    SELECT DISTINCT e.kind, e.post_id, paid.ends_at
+    FROM listing_publication_entitlements e
+    CROSS JOIN LATERAL (
+      SELECT max(p.ends_at) AS ends_at FROM publishing_memberships p
+      WHERE p.user_id = e.user_id AND p.starts_at <= ${now}
+    ) paid
+    WHERE e.user_id = ${userId} AND e.source IN ('paid', 'grace')
+      AND paid.ends_at <= ${now} AND paid.ends_at > ${cutoff}
+  `;
+  const format = new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", {
+    dateStyle: "medium", timeZone: "Europe/Berlin",
+  });
+  const ends = new Map(rows.map(row => [`${row.kind}:${row.post_id}`, new Date(row.ends_at.getTime() + LISTING_GRACE_DAYS * 86_400_000)]));
+  return (kind: "offer" | "search", id: number) => {
+    const end = ends.get(`${kind}:${id}`);
+    if (!end) return null;
+    return language === "de" ? `Wird am ${format.format(end)} ausgeblendet` : `Will be hidden on ${format.format(end)}`;
+  };
 }

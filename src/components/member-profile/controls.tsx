@@ -8,9 +8,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { InviteTrigger } from "@/components/invite-link";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
+import { MembershipWindowTitle } from "@/components/membership-management";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { Avatar } from "@/components/avatar";
 import { LionSeal } from "@/components/v6/lion-seal";
+import { AccountEmailForm } from "@/components/account-email-form";
+import { NotificationLanguage } from "@/components/notification-language";
+import type { User } from "@/db/schema";
 import { RetroError } from "@/components/v6/retro-error";
 import { signOut } from "@/lib/auth-client";
 import type { MatchNotificationConnection } from "@/lib/match-notification-preference";
@@ -19,8 +23,8 @@ function Icon({ name }: { name: string }) {
   return <Image alt="" src={`/icons/navigation/${name}.png`} width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />;
 }
 
-export function EditProfileTrigger({ profile, next, photograph = false }: {
-  profile: EditableProfile; next?: string | null; photograph?: boolean;
+export function EditProfileTrigger({ profile, next, photograph = false, de = false }: {
+  profile: EditableProfile; next?: string | null; photograph?: boolean; de?: boolean;
 }) {
   const [open, setOpen] = useState(!photograph && Boolean(next));
   const trigger = useRef<HTMLButtonElement>(null);
@@ -29,27 +33,27 @@ export function EditProfileTrigger({ profile, next, photograph = false }: {
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
   return <>
-    <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? "Add a profile photograph" : undefined}
+    <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? (de ? "Profilfoto hinzufügen" : "Add a profile photograph") : undefined}
       className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : "btn btn-primary mt-3"}
       onClick={() => setOpen(true)}>
-      {photograph ? <Avatar name={profile.name} image={null} size="profile" /> : "Edit profile"}
+      {photograph ? <Avatar name={profile.name} image={null} size="profile" /> : (de ? "Profil bearbeiten" : "Edit profile")}
     </button>
-    {open && <ProfileForm profile={profile} onClose={close} />}
+    {open && <ProfileForm profile={profile} onClose={close} de={de} />}
   </>;
 }
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, membershipStatus, membershipContent, membershipTitle, notifications, invitationHidden }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, language, de, membershipContent, membershipTitle, notifications, invitationHidden }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
-  membershipStatus: string; membershipContent?: ReactNode; membershipTitle: string; notifications?: MatchNotificationConnection; invitationHidden?: boolean;
+  accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; language: User["websiteLanguage"]; de: boolean;
+  membershipContent?: ReactNode; membershipTitle: string; notifications?: MatchNotificationConnection; invitationHidden?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [declarationTitle, setDeclarationTitle] = useState<string>();
   const [membershipOpen, setMembershipOpen] = useState(false);
   const membershipTrigger = useRef<HTMLButtonElement>(null);
-  const messagingTrigger = useRef<HTMLButtonElement>(null);
-  const accountReturn = useRef<HTMLButtonElement | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +62,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     setOpen(false);
     setConfirming(false);
     setError("");
-    requestAnimationFrame(() => accountReturn.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
   async function accountAction(action: "sign-out" | "delete") {
     setBusy(true);
@@ -79,71 +83,95 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     }
   }
 
-  return <aside aria-label="Profile actions" className="w-full max-w-[24rem] text-sm md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-[18rem]">
-    <div className="grid auto-rows-fr grid-cols-2 gap-2 md:grid-cols-1">
+  const settingsTitle = de ? "Kontoeinstellungen" : "Account settings";
+  const verificationLabel = {
+    verified: de ? "Identität bestätigt" : "Identity verified",
+    submitted: de ? "Prüfung läuft" : "Verification pending",
+    rejected: de ? "Erneute Prüfung nötig" : "Verification needs attention",
+    none: de ? "Identität noch nicht bestätigt" : "Identity not verified",
+  }[verificationStatus];
+
+  return <aside aria-label={de ? "Profilmenü" : "Profile actions"} className="mt-3 w-full text-sm sm:mt-4">
+    <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-4">
       {!isBanned && <>
-        <MyPostsLink className={actionClass}><Icon name="my-posts" /> My Posts</MyPostsLink>
+        <MyPostsLink className={actionClass}><Icon name="my-posts" /> {de ? "Meine Beiträge" : "My Posts"}</MyPostsLink>
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
-          onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> Membership</button>
+          onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</button>
         {canInvite && <InviteTrigger className={actionClass}>
           <Image alt="" src="/landing/community-together.png" width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />
-          Invite a friend
+          {de ? "Freunde einladen" : "Invite a friend"}
         </InviteTrigger>}
       </>}
       <button type="button" ref={trigger} aria-haspopup="dialog" className={actionClass}
-        onClick={() => { accountReturn.current = trigger.current; setOpen(true); }}><Icon name="settings" /> Account settings</button>
+        onClick={() => setOpen(true)}><Icon name="settings" /> {settingsTitle}</button>
     </div>
-    {!isBanned && <p className="mt-2 text-ink-muted">{membershipStatus}</p>}
-    {!telegramHandle && !isBanned && <button type="button" ref={messagingTrigger} aria-haspopup="dialog" className="v6-link min-h-11 text-left"
-      onClick={() => { accountReturn.current = messagingTrigger.current; setOpen(true); }}>Set up direct messaging</button>}
 
-    {membershipOpen && membershipContent && <RetroDialog title={membershipTitle} lockScroll onClose={() => {
+    {membershipOpen && membershipContent && <RetroDialog title={declarationTitle ?? membershipTitle} lockScroll seafoam onClose={() => {
       setMembershipOpen(false);
+      setDeclarationTitle(undefined);
       requestAnimationFrame(() => membershipTrigger.current?.focus({ preventScroll: true }));
-    }}>{membershipContent}</RetroDialog>}
+    }}><MembershipWindowTitle.Provider value={setDeclarationTitle}>{membershipContent}</MembershipWindowTitle.Provider></RetroDialog>}
 
-    {open && <RetroDialog title="Account settings" lockScroll onClose={close} busy={busy} footer={
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Close</button>
+    {open && <RetroDialog title={settingsTitle} lockScroll onClose={close} busy={busy} footer={
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{de ? "Schließen" : "Close"}</button>
     }>
       <div className="space-y-5">
         {!isBanned && <>
+          <section aria-labelledby="account-email">
+            <h3 id="account-email" className="v6-h2">{de ? "Konto-E-Mail" : "Account email"}</h3>
+            <p className="mt-1 break-words text-sm text-ink-muted">{accountEmail ?? (de ? "Keine E-Mail-Adresse hinterlegt." : "No account email set.")}</p>
+            <details>
+              <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Konto-E-Mail verwalten" : "Manage account email"}</summary>
+              <AccountEmailForm address={accountEmail ?? undefined} pending={pendingEmail} initialAddress={suggestedEmail} de={de} />
+            </details>
+          </section>
+          <section aria-labelledby="account-verification">
+            <h3 id="account-verification" className="v6-h2">{de ? "Identitätsprüfung" : "Identity verification"}</h3>
+            <p className="mt-1 text-sm text-ink-muted">{verificationLabel}</p>
+            {(verificationStatus === "none" || verificationStatus === "rejected") && (
+              <Link href={de ? "/verify?lang=de" : "/verify"} className="v6-link inline-flex min-h-11 items-center">
+                {de ? "Identität bestätigen" : "Verify your identity"}
+              </Link>
+            )}
+          </section>
           <section aria-labelledby="account-telegram">
             <h3 id="account-telegram" className="v6-h2">Telegram</h3>
-            <p className="mt-1 text-sm">{telegramLinked ? "Telegram account connected." : "Telegram account not connected."}</p>
-            <p className="mt-1 text-sm text-ink-muted">{telegramHandle ? `Contact username: ${telegramHandle}` : "A Telegram username is optional. Without one, members can’t message you directly through Telegram."}</p>
-            <p className="mt-1 text-sm text-ink-muted">Add or change your username in Telegram under Settings, then sign in with Telegram to sync it here.</p>
-            <Link href="/sign-in?next=%2Fprofile" className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? "Sync Telegram details" : "Connect Telegram"}</Link>
+            <p className="mt-1 text-sm">{telegramLinked ? (de ? "Telegram-Konto verbunden." : "Telegram account connected.") : (de ? "Telegram-Konto nicht verbunden." : "Telegram account not connected.")}</p>
+            <p className="mt-1 text-sm text-ink-muted">{telegramHandle ? `${de ? "Kontaktname" : "Contact username"}: ${telegramHandle}` : (de ? "Ein Telegram-Nutzername ist optional. Ohne ihn können dir Mitglieder dort keine Direktnachrichten senden." : "A Telegram username is optional. Without one, members can’t message you directly through Telegram.")}</p>
+            <p className="mt-1 text-sm text-ink-muted">{de ? "Ändere deinen Nutzernamen in den Telegram-Einstellungen und melde dich erneut mit Telegram an, um ihn hier zu übernehmen." : "Add or change your username in Telegram under Settings, then sign in with Telegram to sync it here."}</p>
+            <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
+            <NotificationLanguage language={language} german={de} />
           </section>
           {notifications && <section aria-labelledby="account-notifications">
-            <h3 id="account-notifications" className="v6-h2">Match notifications</h3>
-            <p className="mt-1 text-sm text-ink-muted">{notifications.connected ? "The Telegram bot can send your match notifications." : "The Telegram bot isn’t connected for notifications."}</p>
+            <h3 id="account-notifications" className="v6-h2">{de ? "Benachrichtigungen zu passenden Angeboten" : "Match notifications"}</h3>
+            <p className="mt-1 text-sm text-ink-muted">{notifications.connected ? (de ? "Der Telegram-Bot kann dir passende Angebote melden." : "The Telegram bot can send your match notifications.") : (de ? "Der Telegram-Bot ist für diese Benachrichtigungen nicht verbunden." : "The Telegram bot isn’t connected for notifications.")}</p>
             <div className="flex flex-wrap gap-x-4">
               {notifications.href && <a className="v6-link inline-flex min-h-11 items-center" href={notifications.href} target="_blank" rel="noopener noreferrer">{notifications.label}</a>}
-              <MyPostsLink className="v6-link inline-flex min-h-11 items-center">Manage preferences in My Posts</MyPostsLink>
+              <MyPostsLink className="v6-link inline-flex min-h-11 items-center">{de ? "Einstellungen in Meine Beiträge verwalten" : "Manage preferences in My Posts"}</MyPostsLink>
             </div>
           </section>}
         </>}
         {invitationHidden !== undefined && (
           <section aria-labelledby="account-invitation-privacy">
-            <h3 id="account-invitation-privacy" className="v6-h2">Invitation privacy</h3>
-            {invitationHidden ? <p className="mt-1 text-sm text-ink-muted">Your join is hidden from invitation history and join notifications.</p> : (
+            <h3 id="account-invitation-privacy" className="v6-h2">{de ? "Datenschutz für Einladungen" : "Invitation privacy"}</h3>
+            {invitationHidden ? <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Beitritt ist im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "Your join is hidden from invitation history and join notifications."}</p> : (
               <form action={objectToInvitationVisibility}>
-                <p className="mt-1 text-sm text-ink-muted">You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications.</p>
-                <button className="v6-link min-h-11">Hide my join</button>
+                <p className="mt-1 text-sm text-ink-muted">{de ? "Du kannst der Mitteilung deines Beitritts an die Person widersprechen, die dich eingeladen hat. Dein Beitritt wird dann im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications."}</p>
+                <button className="v6-link min-h-11">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</button>
               </form>
             )}
           </section>
         )}
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => accountAction("sign-out")}>Sign out</button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => accountAction("sign-out")}>{de ? "Abmelden" : "Sign out"}</button>
         {!isBanned && <section className="border-t border-line pt-3">
           {confirming ? <>
-            <h3 className="v6-h2">Delete your account permanently?</h3>
-            <p className="mt-1 text-sm text-ink-muted">Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reports you sent about others are kept without your name.</p>
+            <h3 className="v6-h2">{de ? "Konto endgültig löschen?" : "Delete your account permanently?"}</h3>
+            <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reports you sent about others are kept without your name."}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep account</button>
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => accountAction("delete")}>Yes, delete</button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirming(false)}>{de ? "Konto behalten" : "Keep account"}</button>
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => accountAction("delete")}>{de ? "Ja, löschen" : "Yes, delete"}</button>
             </div>
-          </> : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Delete account</button>}
+          </> : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>{de ? "Konto löschen" : "Delete account"}</button>}
         </section>}
         {error && <RetroError>{error}</RetroError>}
       </div>

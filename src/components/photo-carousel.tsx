@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroDialog } from "./v6/retro-dialog";
 import { ListingPhotograph } from "./listing-photograph";
+import { cardPhotoFrame } from "./v6/polaroid";
 import { DateStamp } from "./brand/snapshot";
 
 const galleryCopy = {
@@ -25,6 +26,7 @@ type GalleryProps = {
   fullUrls?: string[];
   variant?: "detail" | "card" | "fullscreen";
   aspectClass?: string;
+  coverPosition?: string;
   className?: string;
   href?: string;
   listingTitle?: string;
@@ -37,7 +39,7 @@ type GalleryProps = {
 };
 
 export function PhotoCarousel({
-  urls, fullUrls, variant = "detail", aspectClass, className = "", href, listingTitle,
+  urls, fullUrls, variant = "detail", aspectClass, coverPosition, className = "", href, listingTitle,
   locale = "en", sharedAt, alignGridToolbar = false, preserveProportions = false, startIndex = 0, onPhotoChange,
 }: GalleryProps) {
   const count = urls.length;
@@ -54,7 +56,7 @@ export function PhotoCarousel({
   const expanded = variant === "fullscreen";
   const formatIndex = (number: number) => String(number).padStart(2, "0");
   const counter = `${formatIndex(index + 1)} / ${formatIndex(count)}`;
-  const ratio = aspectClass ?? "aspect-[3/2] sm:aspect-[16/9]";
+  const ratio = aspectClass ?? (variant === "card" ? "aspect-[4/3]" : "aspect-[3/2] sm:aspect-[16/9]");
 
   useEffect(() => {
     if (!startIndex) return;
@@ -93,7 +95,7 @@ export function PhotoCarousel({
 
   if (!count) return null;
   return (
-    <section data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} className={`min-w-0 ${compact ? "border border-line bg-paper p-1 sm:p-[7px] shadow-sm" : ""} ${className}`} onKeyDown={handleKeys}>
+    <section data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} className={`min-w-0 ${compact ? cardPhotoFrame : ""} ${className}`} onKeyDown={handleKeys}>
       {!compact && !expanded && (
         <WindowTitleBar
           label={<span className="text-lg">{copy.title}</span>}
@@ -147,7 +149,7 @@ export function PhotoCarousel({
             const slide = `block w-full shrink-0 snap-center ${expanded ? "h-full" : ratio}`;
             const label = copy.photo(i + 1, count);
             const photo = (
-              <ListingPhotograph src={url} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
+              <ListingPhotograph src={url} position={!expanded && !preserveProportions && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
                 className={expanded ? "block h-[calc(100dvh-7rem)] w-full object-contain" : preserveProportions ? "block size-full object-contain" : "block size-full object-cover"} />
             );
 

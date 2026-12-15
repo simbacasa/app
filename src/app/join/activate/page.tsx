@@ -1,0 +1,31 @@
+import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
+import { joiningCheckoutEnabled } from "@/lib/community-joining";
+import { currentUser } from "@/lib/session";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
+
+export default async function ActivateCommunity({ searchParams }: { searchParams: Promise<{ lang?: string; status?: string }> }) {
+  const [user, query] = await Promise.all([currentUser(), searchParams]);
+  const de = query.lang === "de";
+  if (!user) redirect(de ? "/sign-in?lang=de" : "/sign-in");
+  if (!communityActivationPending(user) && !user.isBanned && user.memberStatus === "member") redirect(de ? "/verify?lang=de" : "/verify");
+  const eligible = eligibleForActivation(user) && !user.communityLaunchWaivedAt;
+  if (!eligible) redirect(de ? "/join?lang=de" : "/join");
+  const pending = query.status === "return" || query.status === "pending";
+  return <section data-focused-screen className="special-window mx-auto my-8 max-w-lg border border-petrol bg-paper">
+    <WindowTitleBar label={de ? "Profil aktivieren" : "Activate your profile"} />
+    <div className="space-y-4 p-5 sm:p-8">
+      <h1 className="v6-h1">{de ? "Dein Antrag wurde angenommen!" : "Your application was approved!"}</h1>
+      <p>{de ? "Mit dem einmaligen Beitrittsbeitrag von 7 € aktivierst du dein verifiziertes Profil und kannst andere Mitglieder kontaktieren."
+        : "Your one-time €7 joining contribution activates your verified profile so you can connect with other members."}</p>
+      <p className="text-sm">{de ? "Eine laufende Mitgliedschaft ist freiwillig." : "A recurring membership is optional."}</p>
+      {pending && <p role="status">{de ? "Die Zahlungsbestätigung steht noch aus. Lade diese Seite später erneut."
+        : "The payment confirmation is still pending. Check this page again in a moment."}</p>}
+      {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
+      {joiningCheckoutEnabled() && !pending ? <JoiningCheckoutForm de={de} /> : !pending && <p role="status">{de ? "Die Zahlung ist vorübergehend nicht verfügbar." : "Checkout is temporarily unavailable."}</p>}
+      <Link href={de ? "/explore?lang=de" : "/explore"} className="v6-link">{de ? "Weiter stöbern" : "Keep browsing"}</Link>
+    </div>
+  </section>;
+}

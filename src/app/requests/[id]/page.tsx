@@ -1,3 +1,7 @@
+import { completedExperienceCount } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
+import { amenityLabels } from "@/lib/property-details";
+import { requireMarketplaceAdmission } from "@/lib/access";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
@@ -14,13 +18,14 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { ListingContactSection } from "@/components/listing-contact-section";
+import { contactAvailableSql } from "@/lib/contact";
 import { ContactReveal } from "@/components/contact-reveal";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { currentUser, isMember } from "@/lib/session";
-import { getRequest, getActiveMemberSearch, effectiveStatus, requestToSearch } from "@/lib/requests";
+import { getRequest, getActiveMemberSearch, getActiveSearchForDetail, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { isOwnPublishedListing } from "@/lib/swap";
 import { hostsForListings, runSearch } from "@/lib/search";
 import { todayInBerlin } from "@/lib/dates";
@@ -49,20 +54,21 @@ export default async function RequestPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/requests/${id}`, from) })}`);
+  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/requests/${id}`, from));
   const existing = await getRequest(id);
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
   // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
   const showMemberDetails = Boolean(viewer);
-  const request = isOwner ? existing : await getActiveMemberSearch(id);
+  const request = isOwner ? existing : await getActiveSearchForDetail(id);
   if (!request) notFound();
 
   // How well they fit the filters you came from, or else one of your homes that's up.
   let fit: { fit: DetailFit; against: string } | null = null;
-  if (!isOwner) {
+  if (!isOwner && await getActiveMemberSearch(id)) {
     if (fromPeople) {
       const f = personDetailFit(request, peopleCriteria(Object.fromEntries(new URLSearchParams(fromPeople.slice("/search/people?".length)))));
       if (f) fit = { fit: f, against: "with your filters" };
-    } else if (viewer) {
+    } else if (viewer.idCheckStatus === "verified") {
       const homes = (await getListingsByHost(viewer.id).catch(() => []))
         .filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0);
       const best = bestPersonFit(request, homes, criteriaForListing);
@@ -71,13 +77,17 @@ export default async function RequestPage({ params, searchParams }: {
   }
 
   const [seeker] = isOwner ? [viewer] : !canSeeNames(viewer) ? [] : await getDb()
-    .select({ name: users.name, image: users.image, idCheckStatus: users.idCheckStatus }).from(users)
+    .select({ name: users.name, image: users.image, idCheckStatus: users.idCheckStatus, availableOnTelegram: contactAvailableSql() }).from(users)
     .where(eq(users.id, request.seekerId)).limit(1);
   const seekerIdentity = seeker ? { id: request.seekerId, name: seeker.name, image: seeker.image, idChecked: seeker.idCheckStatus === "verified" } : null;
+  const experienceCount = seekerIdentity && !isOwner && viewer.memberStatus === "member" && experiencesEnabled()
+    ? await completedExperienceCount(seekerIdentity.id) : 0;
   const contactProps = {
     listingId: request.id,
     kind: "search" as const,
     contactName: seeker?.name,
+    supportingText: "A shared home starts with a hello.",
+    available: seeker && "availableOnTelegram" in seeker ? seeker.availableOnTelegram : true,
     signedIn: Boolean(viewer),
     member: viewer ? isMember(viewer) : false,
     onboardingAccepted: viewer ? hasAcceptedOnboarding(viewer) : false,
@@ -91,7 +101,7 @@ export default async function RequestPage({ params, searchParams }: {
     periods.length !== 1 || totalBudgetForStay(request, {
       checkIn: periods[0].startDay, checkOut: periods[0].endDay,
     }) === undefined);
-  const results = isOwner && status === "open" && !budgetNeedsReview
+  const results = isOwner && viewer.idCheckStatus === "verified" && status === "open" && !budgetNeedsReview
     ? await Promise.all(periods.filter(period => period.endDay > todayInBerlin()).map(({ startDay, endDay }) =>
       runSearch({ ...requestToSearch({ ...request, checkIn: startDay, checkOut: endDay }), includeGallery: true })))
     : [];
@@ -114,10 +124,8 @@ export default async function RequestPage({ params, searchParams }: {
     { icon: "room", label: copy.homeType, text: copy.roomTypes[request.roomType] },
     { icon: "people", text: copy.people(request.guests) },
   ];
-  if (budget) facts.push({ icon: "euro", label: copy.budget, text: `${copy.upTo} ${budget}` });
   if (showMemberDetails) {
     if (request.datesFlexible) facts.push({ icon: "calendar", text: copy.flexibleDates });
-    if (request.withChildren) facts.push({ icon: "people", text: copy.children });
     if (request.withPets) facts.push({ icon: "heart", text: copy.withPets });
     if (request.needsAnmeldung) facts.push({ icon: "pin", text: copy.needsRegistration });
     if (request.flintaOnly) facts.push({ icon: "verified", text: copy.flinta });
@@ -127,13 +135,13 @@ export default async function RequestPage({ params, searchParams }: {
     <div className={`mx-auto max-w-3xl px-5 py-5 sm:py-8 ${isOwner ? "" : "lg:max-w-6xl lg:px-6 lg:pt-10"}`}>
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink href={isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore?tab=people"}>
+        <BackLink exploreReturn href={isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore?tab=people"}>
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>
       {isOwner && justPosted && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
-          Your search is on Explore → People. Signed-in people see it; only approved members see your name, and verified members can get in touch. The homes that fit are below.
+          Your search is on Explore → People. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
         </Moment>
       )}
       <div className={isOwner ? "" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12"}>
@@ -146,17 +154,15 @@ export default async function RequestPage({ params, searchParams }: {
             </div>
             <RequestStatusBadge status={status} />
           </header>
-          <div className={isOwner ? "mt-3" : "mt-3 lg:hidden"}>
-            <MemberContactRow kind="search" locale={locale}
-              member={seekerIdentity}>
-              {!isOwner && <ContactReveal {...contactProps} compact />}
-            </MemberContactRow>
-          </div>
+          {isOwner && <div className="mt-3"><MemberContactRow kind="search" locale={locale} member={seekerIdentity} /></div>}
 
           <ListingOverview kind="search" facts={facts} locale={locale}>
             {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
           </ListingOverview>
 
+          {showMemberDetails && request.preferredAmenities?.length > 0 && (
+            <p className="mt-3 text-sm text-ink-muted">{locale === "de" ? "Gewünschte Ausstattung" : "Amenities wanted"} · {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
+          )}
           {showMemberDetails && request.note && (
             <ListingStory kind="search" locale={locale}>{request.note}</ListingStory>
           )}
@@ -171,8 +177,8 @@ export default async function RequestPage({ params, searchParams }: {
           )}
         </div>
         {!isOwner && (
-          <ListingContactSection kind="search" member={seekerIdentity} locale={locale}
-            contact={<ContactReveal {...contactProps} fullWidth />} />
+          <ListingContactSection kind="search" member={seekerIdentity} locale={locale} experienceCount={experienceCount}
+            contact={status === "open" ? <ContactReveal {...contactProps} fullWidth /> : undefined} />
         )}
       </div>
 

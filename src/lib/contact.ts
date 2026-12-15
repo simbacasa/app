@@ -7,7 +7,7 @@
  *
  * Members reach each other on Telegram, by @username.
  */
-import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
+import { approvedPostOwner, liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contactReveals, users, listings, housingRequests } from "@/db/schema";
@@ -33,62 +33,57 @@ export type RevealOutcome =
   | { ok: true; contact: RevealedContact }
   | { ok: false; reason: "rate_limited" | "no_contact" | "not_found"; message: string };
 
-export async function revealContact(
-  listingId: number,
-  viewerId: string,
-  kind: "listing" | "search" = "listing",
-): Promise<RevealOutcome> {
-  const db = getDb();
+type ContactTarget = { kind: "listing" | "search"; id: number } | { kind: "profile"; id: string };
 
-  const since = Date.now() - DAY_MS;
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(contactReveals)
-    .where(and(eq(contactReveals.viewerId, viewerId), gte(contactReveals.revealedAt, since)));
+export function revealContact(listingId: number, viewerId: string, kind: "listing" | "search" = "listing") {
+  return revealMemberContact({ kind, id: listingId }, viewerId);
+}
 
-  if (count >= REVEALS_PER_DAY) {
-    return {
-      ok: false,
-      reason: "rate_limited",
-      message: "You've looked up a lot of contacts today. Try again tomorrow.",
-    };
-  }
+export async function revealMemberContact(target: ContactTarget, viewerId: string): Promise<RevealOutcome> {
+  return getDb().transaction(async db => {
+    await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${viewerId}`}, 0))`);
+    const since = Date.now() - DAY_MS;
+    const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(contactReveals)
+      .where(and(eq(contactReveals.viewerId, viewerId), gte(contactReveals.revealedAt, since)));
+    if (count >= REVEALS_PER_DAY) {
+      return { ok: false, reason: "rate_limited", message: "You've looked up a lot of contacts today. Try again tomorrow." };
+    }
 
-  const member = { telegram: users.telegramHandle, name: users.name };
-  const rows = kind === "search"
-    ? await db.select(member).from(housingRequests)
-      .innerJoin(users, eq(housingRequests.seekerId, users.id))
-      .where(and(eq(housingRequests.id, listingId), liveSearchFilter())).limit(1)
-    : await db.select(member).from(listings).innerJoin(users, eq(listings.hostId, users.id))
-      .where(and(eq(listings.id, listingId), liveOfferFilter())).limit(1);
+    const member = { id: users.id, telegram: users.telegramHandle, name: users.name };
+    const [recipient] = target.kind === "profile"
+      ? await db.select(member).from(users).where(and(eq(users.id, target.id), approvedPostOwner())).limit(1)
+      : target.kind === "search"
+        ? await db.select(member).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+          .where(and(eq(housingRequests.id, target.id), liveSearchFilter(undefined, approvedPostOwner()))).limit(1)
+        : await db.select(member).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+          .where(and(eq(listings.id, target.id), liveOfferFilter(undefined, approvedPostOwner()))).limit(1);
 
-  if (!rows.length) return {
-    ok: false, reason: "not_found", message: kind === "search" ? "That search isn’t available." : "That listing isn’t available.",
-  };
+    if (!recipient || recipient.id === viewerId) {
+      return { ok: false, reason: "not_found", message: "This contact isn’t available." };
+    }
 
-  const { telegram, name } = rows[0];
-  const channels = contactChannels({ telegramHandle: telegram });
-  if (channels.length === 0) {
-    return {
-      ok: false,
-      reason: "no_contact",
-      message: "This member hasn’t added a Telegram username yet.",
-    };
-  }
+    const channels = contactChannels({ telegramHandle: recipient.telegram });
+    if (!channels.length) {
+      return { ok: false, reason: "no_contact", message: "This member hasn’t added a Telegram username yet." };
+    }
 
-  // Log before returning, so a reveal always counts even if the client drops.
-  await db.insert(contactReveals).values({
-    viewerId, ...(kind === "search" ? { requestId: listingId } : { listingId }), revealedAt: Date.now(),
+    await db.insert(contactReveals).values({
+      viewerId, revealedAt: Date.now(),
+      ...(target.kind === "profile" ? { memberId: target.id }
+        : target.kind === "search" ? { requestId: target.id } : { listingId: target.id }),
+    });
+    return { ok: true, contact: { channels, hostName: recipient.name } };
   });
+}
 
-  return { ok: true, contact: { channels, hostName: name } };
+export function contactAvailableSql() {
+  return sql<boolean>`nullif(btrim(ltrim(btrim(${users.telegramHandle}), '@')), '') is not null`;
 }
 
 /** How this person can be reached: their Telegram, if they have a username. */
 export function contactChannels(u: { telegramHandle: string | null }): ContactChannel[] {
-  return u.telegramHandle
-    ? [{ method: "telegram", handle: u.telegramHandle, url: telegramUrl(u.telegramHandle) }]
-    : [];
+  const handle = u.telegramHandle?.trim().replace(/^@+/, "").trim();
+  return handle ? [{ method: "telegram", handle: `@${handle}`, url: telegramUrl(handle) }] : [];
 }
 
 export function telegramUrl(handle: string): string {

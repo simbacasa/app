@@ -5,7 +5,8 @@ import { findInviter } from "./invites";
 import type { ProfilePromptKey } from "./profile-prompts";
 import type { ApplicationProfile } from "./application-profile";
 import { normaliseApplicationSocialLink } from "./social-link";
-import { photoUrl } from "./photos";
+import { profilePortraitImage } from "./profile-portrait-image";
+import { lionAvatarsEnabled, lionAvatarUrl, type ProfilePortraitChange } from "./lion-avatars";
 import { hasAcceptedOnboarding, onboardingReady } from "./onboarding-progress";
 import { telegramCommunityStatus } from "./telegram-community";
 
@@ -17,9 +18,8 @@ export async function saveOnboardingProfile(
   profile: {
     name: string;
     application: Omit<ApplicationProfile, "referralSource">;
-    avatarKey?: string | null;
     profileAnswer?: { prompt: ProfilePromptKey; answer: string };
-  },
+  } & ProfilePortraitChange,
 ): Promise<Outcome> {
   if (user.memberStatus === "rejected") return { ok: false, message: "Your request to join wasn’t approved." };
 
@@ -34,6 +34,7 @@ export async function saveOnboardingProfile(
     invitedById = inviter.id;
   }
 
+  const image = profilePortraitImage(profile);
   const now = new Date();
   const [saved] = await getDb().update(users).set({
     name: profile.name,
@@ -45,7 +46,8 @@ export async function saveOnboardingProfile(
     ...(profile.profileAnswer ? {
       profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify({ [profile.profileAnswer.prompt]: profile.profileAnswer.answer })}::jsonb`,
     } : {}),
-    ...(profile.avatarKey !== undefined ? { image: profile.avatarKey ? photoUrl(profile.avatarKey) : null } : {}),
+    ...(image !== undefined ? { image } : lionAvatarsEnabled()
+      ? { image: sql`coalesce(${users.image}, ${lionAvatarUrl("classic")})` } : {}),
     ...(invitedById ? { invitedById: sql`coalesce(${users.invitedById}, ${invitedById})` } : {}),
     onboardingProfileAt: sql`coalesce(${users.onboardingProfileAt}, ${now.toISOString()}::timestamptz)`,
     updatedAt: now,
@@ -78,23 +80,22 @@ export async function acceptHouseRules(user: User, code: string | null): Promise
   return checkCommunityAccess(saved);
 }
 
-export async function checkCommunityAccess(user: User): Promise<Outcome> {
-  if (user.isBanned || user.memberStatus === "rejected" || !hasAcceptedOnboarding(user)) {
-    return { ok: false, message: "You can’t continue right now." };
-  }
-  if (user.memberStatus === "member") return { ok: true };
-
-  const status = await telegramCommunityStatus(user);
-  const scope = and(eq(users.id, user.id), eq(users.memberStatus, "pending"), eq(users.isBanned, false));
-  const now = new Date();
+export async function checkCommunityAccess(user: User, code: string | null = null): Promise<Outcome> {
+  if (user.isBanned || user.memberStatus === "rejected") return { ok: false, message: "You can’t continue right now." };
+  if (user.communityEntrySource || (user.memberStatus === "member" && !user.communityActivationRequired)) return { ok: true };
+  const invitedById = user.invitedById ?? (code ? (await findInviter(code))?.id : null);
+  if (code && (!invitedById || invitedById === user.id)) return { ok: false, message: "This invite link doesn’t work any more." };
+  const status = invitedById ? "member" : await telegramCommunityStatus(user);
   if (status === "member") {
-    const [approved] = await getDb().update(users).set({ memberStatus: "member", updatedAt: now })
-      .where(scope).returning({ id: users.id });
-    if (approved) return { ok: true };
+    const [eligible] = await getDb().update(users).set({
+      communityEntrySource: invitedById ? "invitation" : "telegram",
+      ...(invitedById ? { invitedById: sql`coalesce(${users.invitedById}, ${invitedById})` } : {}),
+      updatedAt: new Date(),
+    }).where(and(eq(users.id, user.id), ne(users.memberStatus, "rejected"), eq(users.isBanned, false)))
+      .returning({ id: users.id });
+    if (eligible) return { ok: true };
     return { ok: false, message: "Your account status changed. Reload the page to continue." };
   }
-  if (user.invitedById) return { ok: true };
-  if (user.joinRequestedAt) return { ok: true };
   return status === "outside"
     ? { ok: false, message: "We couldn’t find you in the SimbaCasa Telegram group. If a member invited you, open their link to continue." }
     : { ok: false, message: "We couldn’t check your Telegram membership right now. Please try again shortly." };

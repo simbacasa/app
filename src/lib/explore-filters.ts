@@ -12,7 +12,7 @@ export type Amenity = typeof filterableAmenities[number];
 
 export const additionalFilterKeys = [
   "maxPrice", "budgetUnit", "guests", "roomType", "furnished",
-  "utilities", "anmeldung", "pets", "flintaOnly", "amenities", "swap",
+  "utilities", "smokeFree", "anmeldung", "pets", "flintaOnly", "amenities", "swap",
 ] as const;
 
 export function readHomeTypes(raw?: string | null): HomeType[] {
@@ -23,13 +23,14 @@ export function readAmenities(raw?: string | null): Amenity[] {
   return filterableAmenities.filter(key => raw?.split("|").includes(key));
 }
 
-export type HomePreferences = { furnished: boolean; utilities: boolean; amenities: Amenity[] };
+export type HomePreferences = { furnished: boolean; utilities: boolean; smokeFree?: boolean; amenities: Amenity[] };
 
 export function matchesHomePreferences(home: {
   propertyDetails: PropertyDetails | null;
   utilitiesIncluded: boolean | null;
 }, preferences: HomePreferences) {
   return (!preferences.furnished || home.propertyDetails?.furnishing === "Furnished")
+    && (!preferences.smokeFree || home.propertyDetails?.smoking === "Not allowed")
     && (!preferences.utilities || home.utilitiesIncluded === true)
     && preferences.amenities.every(amenity => home.propertyDetails?.amenities.includes(amenity));
 }
@@ -38,6 +39,7 @@ export function readHomePreferences(raw: Record<string, unknown>): HomePreferenc
   return {
     furnished: raw.furnished === "1",
     utilities: raw.utilities === "1",
+    ...(raw.smokeFree === "1" ? { smokeFree: true } : {}),
     amenities: readAmenities(typeof raw.amenities === "string" ? raw.amenities : null),
   };
 }

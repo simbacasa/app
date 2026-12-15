@@ -1,3 +1,4 @@
+import { requireMarketplaceAdmission } from "@/lib/access";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { requestPeriods } from "@/lib/request-periods";
 import { MemberListingRow } from "@/components/member-listing-row";
@@ -10,24 +11,27 @@ import { HistoryBack } from "@/components/v6/history-back";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
-import { currentUser } from "@/lib/session";
+import { ContactReveal } from "@/components/contact-reveal";
+import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { currentUser, isMember } from "@/lib/session";
 import { getPublicProfile } from "@/lib/members";
 import { getDb } from "@/db";
 import { availabilityBlocks, housingRequests, listingPhotos, listings, users } from "@/db/schema";
 import { AvatarZoom } from "@/components/avatar-zoom";
-import { Avatar } from "@/components/avatar";
-import { reviewsAbout } from "@/lib/stays";
-import { reviewsEnabled } from "@/lib/pilot-flags";
-import { MemberVerification } from "@/components/member-verification";
-import { profilePromptKeys, profilePrompts } from "@/lib/profile-prompts";
+import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
+import { ExperienceStories } from "@/components/experience-stories";
+import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
+import { experiencesEnabled } from "@/lib/pilot-flags";
+import { profilePromptKeys, profilePrompts, profilePromptsDe } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
 
 import { notificationConnection } from "@/lib/bot-messages";
 import type { User } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
+import { pendingAccountEmail } from "@/lib/account-email";
 import { PersonalMembership } from "@/components/personal-membership";
-import { loadPersonalMembership, personalMembership, personalMembershipLabel } from "@/lib/personal-membership";
+import { loadPersonalMembership } from "@/lib/personal-membership";
 import { EditProfileTrigger, ProfileAccountActions } from "./controls";
 
 export async function MemberProfile({ id, lang, owner, next }: {
@@ -38,13 +42,15 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const viewer = owner ?? await currentUser();
   if (!viewer) redirect(`/sign-in?next=/members/${id}`);
 
+  if (!owner) requireMarketplaceAdmission(viewer, `/members/${encodeURIComponent(id)}`);
+
   const isSelf = viewer.id === id;
   // Profiles are for approved members, like the rest of the full details.
-  if (!isSelf && !viewer.isAdmin && viewer.memberStatus !== "member") redirect("/join");
+  if (!isSelf && viewer.memberStatus !== "member") redirect("/join");
 
   if (isSelf && !owner) redirect(`/profile${de ? "?lang=de" : ""}`);
   const person = await getPublicProfile(id);
-  if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf && !viewer.isAdmin)) {
+  if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf)) {
     notFound();
   }
 
@@ -55,8 +61,11 @@ export async function MemberProfile({ id, lang, owner, next }: {
   });
   const db = getDb();
   const today = todayInBerlin();
-  const [reviews, places, searches, billingInformation] = await Promise.all([
-    reviewsEnabled() ? reviewsAbout(id) : Promise.resolve([]),
+  const showExperiences = experiencesEnabled() && viewer.memberStatus === "member" && !viewer.isBanned
+    && person.memberStatus === "member" && !person.isBanned;
+  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail] = await Promise.all([
+    showExperiences ? publishedExperiences(id) : [],
+    showExperiences ? completedExperienceCount(id) : 0,
     db.select({
       id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
       currency: listings.currency, fixedStayCents: listings.fixedStayCents,
@@ -69,6 +78,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
       .where(and(eq(housingRequests.seekerId, id), liveSearchFilter(today)))
       .orderBy(desc(housingRequests.createdAt), desc(housingRequests.id)),
     owner && !owner.isBanned ? loadPersonalMembership(id) : null,
+    owner && !owner.isBanned ? pendingAccountEmail(id).catch(() => undefined) : undefined,
   ]);
   const ids = places.map((place) => place.id);
   const [photos, periods] = ids.length ? await Promise.all([
@@ -84,48 +94,76 @@ export async function MemberProfile({ id, lang, owner, next }: {
 
   const billing = billingInformation?.billing ?? null;
   const membershipPayments = billingInformation?.payments ?? [];
-  const membership = personalMembership(billing, membershipPayments, new Date());
   const editableProfile = owner && !owner.isBanned ? {
     name: owner.name, bio: owner.bio, socialUrl: owner.socialUrl, profileAnswers: owner.profileAnswers, image: owner.image,
   } : null;
   const returnTo = owner && onboardingReturnPath(owner.onboardingReturnPath);
+  const displayName = isSelf ? person.name?.trim() || firstName : firstName;
+  const headings = de ? {
+    about: isSelf ? "Ein bisschen über mich." : `Ein bisschen über ${firstName}.`,
+    prompts: isSelf ? "Kleine Dinge über mich." : `Kleine Dinge über ${firstName}.`,
+    offers: isSelf ? "Wohnraum, den ich teile." : `Wohnraum, den ${firstName} teilt.`,
+    searches: isSelf ? "Wohnraum, den ich suche." : `Wohnraum, den ${firstName} sucht.`,
+  } : {
+    about: isSelf ? "A little about me." : `A little about ${firstName}.`,
+    prompts: isSelf ? "Little things about me." : `Little things about ${firstName}.`,
+    offers: isSelf ? "Homes I’m sharing." : `Homes ${firstName} is sharing.`,
+    searches: isSelf ? "Homes I’m looking for." : `Homes ${firstName} is looking for.`,
+  };
 
   return (
-    <div className={`mx-auto px-5 pb-8 pt-4 sm:pt-8 ${owner ? "max-w-5xl" : "max-w-2xl"}`}>
-      {owner ? <h1 className="v6-h1 mb-5 text-petrol">Your profile.</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
+    <div className="mx-auto max-w-3xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6" lang={locale}>
+      {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
       {/* One profile for everyone: host today, seeker tomorrow, same page. */}
-      <header className="grid grid-cols-[clamp(8.75rem,38vw,10rem)_minmax(0,1fr)] items-center gap-3 pb-2 sm:grid-cols-[clamp(10rem,27vw,16.25rem)_minmax(0,1fr)] sm:gap-6 sm:pb-3 lg:gap-8">
-        {!person.image && editableProfile ? <EditProfileTrigger profile={editableProfile} photograph />
+      <header className="grid grid-cols-[clamp(6.75rem,32vw,9rem)_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
+        {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
           : <AvatarZoom name={firstName} image={person.image} size="profile" locale={locale} />}
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          {owner ? <h2 className="v6-h1">{person.name?.trim() || firstName}</h2> : <h1 className="v6-h1">{firstName}</h1>}
-          {person.memberStatus === "member" && person.idCheckStatus === "verified" && (
-            <MemberVerification locale={locale} />
-          )}
-          {owner && person.idCheckStatus !== "verified" && <p className="text-sm text-ink-muted">
-            {person.idCheckStatus === "submitted" ? "Verification pending"
-              : person.idCheckStatus === "rejected" ? "Verification needs attention" : "Identity not verified"}
-          </p>}
+          {owner ? <h2 className="v6-h1">{displayName}</h2> : <h1 className="v6-h1">{displayName}</h1>}
           <p className="text-sm text-ink-muted">
             {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
           </p>
-          {editableProfile && <EditProfileTrigger profile={editableProfile} next={next} />}
+          {editableProfile && <EditProfileTrigger de={de} profile={editableProfile} next={next} />}
+          {!isSelf && person.memberStatus === "member" && !person.isBanned && (
+            <div className="mt-3">
+              <ContactReveal kind="profile" memberId={id} contactName={firstName} locale={locale}
+                available={person.availableOnTelegram} signedIn member={isMember(viewer)}
+                onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />
+            </div>
+          )}
         </div>
       </header>
+      {owner && <ProfileAccountActions
+        telegramHandle={owner.telegramHandle}
+        telegramLinked={Boolean(owner.telegramId)}
+        isBanned={owner.isBanned}
+        canInvite={owner.memberStatus === "member" && !owner.isBanned}
+        accountEmail={owner.accountEmail}
+        pendingEmail={pendingEmail}
+        suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
+        verificationStatus={owner.idCheckStatus}
+        language={owner.websiteLanguage}
+        de={de}
+        membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
+        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
+        invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
+        notifications={owner.memberStatus === "member" && !owner.isBanned ? await notificationConnection(owner, "/profile") : undefined}
+      />}
       {owner && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
         <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link mt-3 inline-flex min-h-11 items-center">
-          {onboardingReady(owner) ? "Pick up where you left off" : "Application status"}
+          {onboardingReady(owner) ? (de ? "Dort weitermachen, wo du aufgehört hast" : "Pick up where you left off") : (de ? "Stand deiner Bewerbung" : "Application status")}
         </Link>
       )}
-      <div className={owner ? "mt-5 grid items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-x-8 md:gap-y-2" : undefined}>
 
-      <section className="mt-4 max-w-prose sm:mt-6">
-        <h2 className="v6-h2">{de ? "Ein bisschen über mich." : "A little about me."}</h2>
+      <section className="mt-5 sm:mt-6">
+        <h2 className="v6-h2">{headings.about}</h2>
         {person.bio ? (
-          <p className="mt-2 whitespace-pre-wrap text-[1rem] leading-relaxed text-ink">{person.bio}</p>
+          <p className="mt-2 max-w-prose whitespace-pre-wrap text-[1rem] leading-relaxed text-ink">{person.bio}</p>
         ) : (
           <p className="mt-2 text-sm text-ink-muted">
-            {isSelf ? "You haven't introduced yourself yet. A few lines go a long way." : "No introduction yet."}
+            {isSelf
+              ? (de ? "Du hast dich noch nicht vorgestellt. Ein paar Zeilen genügen." : "You haven't introduced yourself yet. A few lines go a long way.")
+              : (de ? "Noch keine Vorstellung." : "No introduction yet.")}
           </p>
         )}
         {socialLabel(person.socialUrl) && (
@@ -136,12 +174,12 @@ export async function MemberProfile({ id, lang, owner, next }: {
           </p>
         )}
         {sharedAnswers.length > 0 && (
-          <div className="mt-6">
-          <h2 className="v6-h2">{de ? "Kleine Dinge über mich." : "Little things about me."}</h2>
-          <dl aria-label="Profile questions" className="mt-2 space-y-3">
+          <div className="mt-5">
+          <h2 className="v6-h2">{headings.prompts}</h2>
+          <dl aria-label={de ? "Profilfragen" : "Profile questions"} className="mt-2 max-w-prose divide-y divide-line">
             {sharedAnswers.map(({ key, answer }) => (
-              <div key={key} className="bg-paper px-3 py-2.5 sm:px-4">
-                <dt className="text-sm font-medium text-petrol">{profilePrompts[key]}</dt>
+              <div key={key} className="py-2">
+                <dt className="text-sm font-medium text-petrol">{(de ? profilePromptsDe : profilePrompts)[key]}</dt>
                 <dd className="mt-1 whitespace-pre-wrap break-words font-serif text-lg leading-relaxed text-ink-soft">{answer}</dd>
               </div>
             ))}
@@ -150,22 +188,9 @@ export async function MemberProfile({ id, lang, owner, next }: {
         )}
       </section>
 
-      {owner && <ProfileAccountActions
-        telegramHandle={owner.telegramHandle}
-        telegramLinked={Boolean(owner.telegramId)}
-        isBanned={owner.isBanned}
-        canInvite={owner.memberStatus === "member" && !owner.isBanned}
-        membershipStatus={billingInformation?.available ? personalMembershipLabel(membership, billing, owner.memberStatus === "member", locale)
-          : de ? "Beitrag nicht verfügbar" : "Contribution unavailable"}
-        membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
-        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
-        invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
-        notifications={owner.memberStatus === "member" && !owner.isBanned ? await notificationConnection(owner, "/profile") : undefined}
-      />}
-      <div>
       {places.length > 0 && (
-        <section className="mt-7 sm:mt-9">
-          <h2 className="v6-h2">Homes on offer.</h2>
+        <section className="mt-5 sm:mt-7">
+          <h2 className="v6-h2">{headings.offers}</h2>
           <ul className="mt-1 divide-y divide-line">
             {places.map((place) => {
               const fixed = readFixedStayPrice(place);
@@ -186,8 +211,8 @@ export async function MemberProfile({ id, lang, owner, next }: {
       )}
 
       {searches.length > 0 && (
-        <section className="mt-7 sm:mt-9">
-          <h2 className="v6-h2">Home searches.</h2>
+        <section className="mt-5 sm:mt-7">
+          <h2 className="v6-h2">{headings.searches}</h2>
           <ul className="mt-1 divide-y divide-line">
             {searches.map(({ request }) => (
               <MemberListingRow key={request.id} href={`/requests/${request.id}${localeQuery}`}
@@ -207,38 +232,16 @@ export async function MemberProfile({ id, lang, owner, next }: {
         </section>
       )}
 
-      {/* Written reviews: hidden during the pilot (P0-F, REVIEWS_ENABLED). Data is kept. */}
-      {reviewsEnabled() && <section className="mt-7">
-        <h2 className="v6-h2">
-          Reviews.{reviews.length > 0 && <span className="text-ink-muted font-normal"> · {reviews.length}</span>}
-        </h2>
-        {reviews.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-muted">No reviews yet.</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {reviews.map((r) => (
-              <article key={r.id} className="py-3">
-                <div className="flex items-center gap-2.5">
-                  <Avatar name={r.author.name} image={r.author.image} size={28} />
-                  <div className="min-w-0 text-sm">
-                    <Link href={`/members/${r.author.id}`} className="font-medium hover:underline">
-                      {r.author.name ?? "A member"}
-                    </Link>
-                    <span className="text-ink-faint">
-                      {" "}· {r.byHost ? "hosted them" : "stayed at their place"} ·{" "}
-                      {r.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
-                    </span>
-                  </div>
-                </div>
-                <p className="mt-2.5 whitespace-pre-wrap leading-relaxed">{r.body}</p>
-                <p className="mt-2 text-xs text-ink-faint">{r.listingTitle}</p>
-              </article>
-            ))}
-          </div>
-        )}
+      {showExperiences && <section id="home-sharing-experiences" className="mt-5 scroll-mt-6 sm:mt-7">
+        <h2 className="v6-h2">Home sharing experiences.</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
+          {" · "}{reviews.length} published {reviews.length === 1 ? "review" : "reviews"}
+        </p>
+        {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
+        {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
+        <ExperienceStories reviews={reviews} ownProfile={isSelf} />
       </section>}
-      </div>
-      </div>
     </div>
   );
 }

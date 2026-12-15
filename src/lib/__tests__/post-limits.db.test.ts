@@ -4,11 +4,18 @@
  * handlers against a disposable database; only the session is stubbed.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
-import { fromDayNumber } from "@/lib/dates";
+import { fromDayNumber, todayInBerlin } from "@/lib/dates";
 import { hasTestDatabase, testSql, createUser, createListing, createRequest, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("@/lib/hq-session", () => ({
+  requireHqWrite: async () => ({ id: "itest_hq", role: "owner", lane: "local" }),
+  hqCanWrite: () => true,
+  requireHqIdentityAccess: () => {},
+  recordHqAudit: async () => {},
+  recordHqOutcome: async () => {},
+}));
 vi.mock("@/lib/session", async (orig) => {
   const real = await orig<typeof import("@/lib/session")>();
   const user = async () => {
@@ -34,11 +41,15 @@ const jsonReq = (method: string, body: unknown) =>
 describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
   const sql = hasTestDatabase ? testSql() : null!;
   beforeAll(() => cleanup(sql));
-  afterAll(async () => { await cleanup(sql); await sql.end(); });
+  afterAll(async () => { vi.unstubAllEnvs(); await cleanup(sql); await sql.end(); });
   beforeEach(async () => {
     await cleanup(sql);
     currentUserId = "itest_limits";
     await createUser(sql, currentUserId);
+    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", fromDayNumber(todayInBerlin() - 10));
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", fromDayNumber(todayInBerlin() + 32));
+    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
   });
 
   const activeOffers = async () => Number((await sql`SELECT count(*) AS n FROM listings
@@ -46,9 +57,27 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
   const activeSearches = async () => Number((await sql`SELECT count(*) AS n FROM housing_requests
     WHERE seeker_id = ${currentUserId} AND status = 'open'`)[0].n);
 
+  it("excludes unverified posts from discovery and preserves their records", async () => {
+    const offer = await createListing(sql, currentUserId, "published");
+    const search = await createRequest(sql, currentUserId, "open");
+    const { getActiveMemberSearch } = await import("@/lib/requests");
+    const { listingPostText } = await import("@/lib/bot");
+    const { getDb } = await import("@/db");
+    await sql`UPDATE users SET id_check_status = 'none' WHERE id = ${currentUserId}`;
+    expect(await getActiveMemberSearch(search)).toBeNull();
+    expect(await listingPostText(offer, getDb())).toBeNull();
+    const { publishWithinLimit } = await import("@/lib/post-limits");
+    await expect(publishWithinLimit("offer", currentUserId, { postId: offer }, async () => true))
+      .rejects.toThrow("We need to check your ID before you can publish.");
+    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = ${currentUserId}`;
+    expect(await getActiveMemberSearch(search)).toMatchObject({ id: search });
+    expect(await listingPostText(offer, getDb())).toContain("Test room");
+  });
+
   it("10 concurrent reactivations of offers leave at most 2 live", async () => {
     const { PATCH } = await import("@/app/api/listings/[id]/route");
-    const ids = await Promise.all(Array.from({ length: 10 }, () => createListing(sql, currentUserId)));
+    const ids = [];
+    for (let index = 0; index < 10; index++) ids.push(await createListing(sql, currentUserId));
     const results = await Promise.all(ids.map((id) =>
       PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })));
     expect(await activeOffers()).toBe(2);
@@ -83,7 +112,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     await createListing(sql, currentUserId, "published");
     const hidden = await createListing(sql, currentUserId, "hidden");
     const { POST } = await import("@/app/api/admin/route");
-    expect((await POST(jsonReq("POST", { action: "unhide", listingId: hidden }))).status).toBe(409);
+    expect((await POST(jsonReq("POST", { action: "unhide", listingId: hidden, reason: "Moderation test" }))).status).toBe(409);
     expect((await sql`SELECT status FROM listings WHERE id = ${hidden}`)[0].status).toBe("hidden");
   });
 

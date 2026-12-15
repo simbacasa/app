@@ -5,22 +5,40 @@ export const amenityLabels = {
   washer: "Washing machine",
   workspace: "Workspace",
   balcony: "Balcony",
-  garden: "Garden",
+  garden: "Garden access",
+  bathtub: "Bathtub",
+  terrace: "Terrace",
   elevator: "Elevator",
   dishwasher: "Dishwasher",
   accessibleEntrance: "Accessible entrance",
   stepFreeEntrance: "Step-free entrance",
 } as const;
 
+export const retainedHomeFeatures = ["wifi", "workspace", "elevator", "stepFreeEntrance", "balcony", "bathtub", "washer", "dishwasher", "terrace", "garden"] as const;
+export type HomeAmenity = typeof retainedHomeFeatures[number];
+export const homeAmenitySchema = z.enum(retainedHomeFeatures);
+
+export const indoorSmokingOptions = ["Allowed", "Not allowed"] as const;
+export const petPolicies = ["welcome", "by_agreement", "not_allowed"] as const;
+
+export type CoverFraming = { x: number; y: number };
+
+export function coverPosition(framing?: CoverFraming | null) {
+  return framing ? `${framing.x}% ${framing.y}%` : undefined;
+}
+
 export const propertyDetailsSchema = z.object({
   sizeSqm: z.number().positive().max(10_000).nullable(),
   bedrooms: z.number().int().min(0).max(100).nullable(),
   furnishing: z.enum(["Furnished", "Partly furnished", "Unfurnished"]).nullable(),
   smoking: z.enum(["Allowed", "Not allowed", "Ask me"]).nullable(),
+  registrationPossible: z.boolean().nullable().optional(),
+  petPolicy: z.enum(petPolicies).nullable().optional(),
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),
-  amenities: z.array(z.enum(["wifi", "washer", "workspace", "balcony", "garden", "elevator", "dishwasher", "accessibleEntrance", "stepFreeEntrance"])).max(9),
-  featureFlags: z.partialRecord(z.enum(["wifi", "workspace", "elevator", "stepFreeEntrance"]), z.boolean().nullable()).optional(),
+  amenities: z.array(z.enum([...retainedHomeFeatures, "accessibleEntrance"])).max(retainedHomeFeatures.length + 1),
+  coverFraming: z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) }).nullish(),
+  featureFlags: z.partialRecord(homeAmenitySchema, z.boolean().nullable()).optional(),
 });
 
 export type PropertyDetails = z.infer<typeof propertyDetailsSchema>;
@@ -41,19 +59,17 @@ export function describeProperty(details: PropertyDetails | null) {
   ].filter((value): value is string => value !== null);
 }
 
-export const retainedHomeFeatures = ["wifi", "workspace", "elevator", "stepFreeEntrance"] as const;
-type Feature = typeof retainedHomeFeatures[number];
-
 export function mergeTypedHomeFeatures(
   legacy: PropertyDetails | null,
-  row: Record<Feature, boolean | null> & { furnishing: PropertyDetails["furnishing"] },
+  row: Record<HomeAmenity, boolean | null> & { furnishing: PropertyDetails["furnishing"] },
 ): PropertyDetails | null {
   if (!legacy && !row.furnishing && retainedHomeFeatures.every(key => row[key] === null)) return null;
   const featureFlags: PropertyDetails["featureFlags"] = {};
   const amenities = (legacy?.amenities ?? []).filter(amenity => !retainedHomeFeatures.some(key => key === amenity));
   for (const key of retainedHomeFeatures) {
-    featureFlags[key] = row[key];
-    if (row[key] === true) amenities.push(key);
+    const confirmed = row[key] ?? legacy?.featureFlags?.[key] ?? (legacy?.amenities.includes(key) ? true : null);
+    featureFlags[key] = confirmed;
+    if (confirmed === true) amenities.push(key);
   }
-  return { ...(legacy ?? emptyPropertyDetails), furnishing: row.furnishing, amenities, featureFlags };
+  return { ...(legacy ?? emptyPropertyDetails), furnishing: row.furnishing ?? legacy?.furnishing ?? null, amenities, featureFlags };
 }

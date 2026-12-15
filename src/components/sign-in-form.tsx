@@ -1,5 +1,9 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
+import { TelegramIcon } from "@/components/v6/telegram-icon";
+
+import { BackChevron, backLinkClass } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { useState, type ReactNode } from "react";
 import { signIn } from "@/lib/auth-client";
@@ -79,41 +83,39 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   return (
     <>
       {explaining ? (
-        <div role="region" aria-labelledby="allow-messages-title" className="rounded-xl border border-line bg-paper p-4 text-left">
-          <h2 id="allow-messages-title" className="font-retro text-xl text-petrol">One thing on the next screen</h2>
+        <div role="region" aria-labelledby="allow-messages-title" className="text-left">
+          <h2 id="allow-messages-title" className="v6-h2 text-petrol">Before you continue.</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-            Telegram will ask you to log in to SimbaCasa. Below your name you’ll see <b className="text-ink">Allow messages</b>,
-            and it starts off. Please turn it on: that’s how we tell you when you’re approved and how your ID check went.
+            On the next screen, please enable <strong>Allow messages</strong>. This is how we'll notify you about your community approval, identity verification and important account updates.
           </p>
-          <div aria-hidden="true" className="mt-3 flex items-center justify-between rounded-lg bg-ink/5 px-3 py-2 text-sm">
-            <span>Allow messages</span>
-            <span className="relative inline-block h-5 w-9 rounded-full bg-petrol">
+          <div className="mt-3 flex items-center justify-between gap-2 border border-line bg-paper px-3 py-2 text-sm">
+            <span><span className="text-ink-muted">Example:</span> Allow messages</span>
+            <span aria-hidden="true" className="relative inline-block h-5 w-9 shrink-0 rounded-full bg-petrol">
               <span className="absolute top-0.5 right-0.5 h-4 w-4 rounded-full bg-white" />
             </span>
           </div>
-          <button type="button" onClick={explainedContinue} disabled={busy} className="btn btn-primary mt-4 w-full">
-            Got it, continue to Telegram
+          <button type="button" onClick={explainedContinue} disabled={busy} className="btn btn-primary mt-3 w-full gap-2">
+            <TelegramIcon />
+            Continue to Telegram
           </button>
           <button type="button" onClick={() => setExplaining(false)} disabled={busy}
-                  className="v6-link mt-2 inline-flex min-h-11 w-full items-center justify-center">
-            Back
+                  className={backLinkClass}>
+            <BackChevron /> Back
           </button>
         </div>
       ) : (
         <button type="button" onClick={startTelegram} disabled={!telegram || busy}
                 className="btn btn-primary min-h-11 w-full gap-2">
-          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" shapeRendering="crispEdges">
-            <path d="M13 1h2v3h-1v5h-1v5h-2v-1h-1v-1H8v2H6V9H4V8H1V6h2V5h3V4h3V3h2V2h2zm-2 4H9v1H7v1H5v1h2v1h1v1h2v1h1V8h1V5h1V3h-1v1h-1z" />
-          </svg>
+          <TelegramIcon />
           Continue with Telegram
         </button>
       )}
       {!telegram && (
-        <p role="status" className="mt-2 text-sm text-ink-muted">
+        <Notification tone={testMembers.length > 0 ? "info" : "error"} announce="off" className="mt-2 text-left">
           {testMembers.length > 0
             ? "Telegram sign-in isn’t set up here. Use a test account below."
             : "Telegram sign-in is unavailable right now. Please try again shortly."}
-        </p>
+        </Notification>
       )}
       {error && telegram && <RetroError className="mt-3 text-left">{error}</RetroError>}
 

@@ -1,3 +1,4 @@
+import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
 import { notifyListingMatches } from "@/lib/match-notifications";
 import { readUtilityStatus } from "@/lib/utilities";
@@ -6,7 +7,7 @@ import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
 import { syncListingPost } from "@/lib/bot";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
-import { LISTING_DATE_LIMIT_MESSAGE, validNewListingDates } from "@/lib/listing-rules";
+import { LISTING_PAST_START_MESSAGE, validNewListingDates } from "@/lib/listing-rules";
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
 import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
 import { geocodeAddress, geocodePublicLocation, type GeocodeResult } from "@/lib/geo";
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     const attempt = publicationAttempt(request);
     if (attempt) {
       const existing = await findPublicationAttempt(getDb(), "offer", user.id, attempt);
-      if (existing !== undefined) return Response.json({ id: existing });
+      if (existing !== undefined) return Response.json({ id: existing, created: false });
     }
     // Early answer before geocoding; the binding check is in the transaction below.
     if (!attempt && await activeListingCount(user.id) >= MAX_ACTIVE_LISTINGS) {
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
 
     const now = publishingNow();
     if (!parsed.data.blocks.every((block) => validNewListingDates(block, now))) {
-      return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
+      return Response.json({ error: LISTING_PAST_START_MESSAGE }, { status: 400 });
     }
 
     // Geocoded once, here — never on page view. Anywhere in the world.
@@ -54,9 +55,9 @@ export async function POST(request: Request) {
     const { id, created } = await publishOnce("offer", user.id, attempt,
       (tx) => saveListing({ ...parsed.data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+      await Promise.all([syncListingPost(id), notifyListingMatches(id), notifyNewPublication(user.id, "offer", id, parsed.data.title, attempt)]);
     });
-    return Response.json({ id });
+    return Response.json({ id, created });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },

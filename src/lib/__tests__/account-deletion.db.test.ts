@@ -31,7 +31,7 @@ describe.skipIf(!hasTestDatabase)("account deletion (database, fake Telegram + R
   async function member() {
     await createUser(sql, "itest_del", {
       telegramId: 555001, image: `${BASE}/avatars/abc.jpg`,
-      idCheckStatus: "submitted", idDocKey: "id-checks/doc.jpg", idSelfieKey: "id-checks/selfie.jpg",
+      idCheckStatus: "verified", idDocKey: "id-checks/doc.jpg", idSelfieKey: "id-checks/selfie.jpg",
     });
     await createUser(sql, "itest_other", { isAdmin: true });
     const offer = await createListing(sql, "itest_del", "published", "Room to delete");
@@ -46,6 +46,7 @@ describe.skipIf(!hasTestDatabase)("account deletion (database, fake Telegram + R
     await sql`INSERT INTO sessions (id, user_id, token, expires_at) VALUES ('itest_s', 'itest_del', 'itest_tok', now() + interval '1 day')`;
     const { syncListingPost } = await import("@/lib/bot");
     await syncListingPost(offer);
+    await sql`UPDATE users SET id_check_status='submitted' WHERE id='itest_del'`;
     return { offer, archived, search, others };
   }
 

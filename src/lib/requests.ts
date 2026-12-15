@@ -1,3 +1,4 @@
+import { approvedPostOwner, liveSearchFilter } from "./post-discovery";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 /**
  * Housing requests: reads, writes, and turning a request into a search.
@@ -6,7 +7,7 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, and, desc, getTableColumns, gt, sql } from "drizzle-orm";
+import { eq, and, desc, getTableColumns, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequestPeriods, housingRequests, users } from "@/db/schema";
 import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
@@ -51,6 +52,7 @@ export function requestToSearch(r: HousingRequest): SearchParams {
     roomType: r.roomType === "either" ? null : r.roomType,
     flintaOnly: r.flintaOnly,
     anmeldung: r.needsAnmeldung,
+    preferences: { furnished: false, utilities: false, amenities: r.preferredAmenities ?? [] },
     pets: r.withPets,
     bbox: null,
     // Around the city's centre: near enough to commute, across city limits.
@@ -96,8 +98,7 @@ export function isActiveRequest(r: Pick<HousingRequest, "status" | "checkOut">):
 }
 
 function liveMemberSearch() {
-  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
-    eq(users.memberStatus, "member"), eq(users.isBanned, false));
+  return liveSearchFilter();
 }
 
 export async function listMemberSearchLocations() {
@@ -122,13 +123,20 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
   return recent?.limit === undefined ? query : query.limit(recent.limit);
 }
 
-export async function getActiveMemberSearch(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
+async function readActiveSearch(id: number, db: Executor, eligibility: ReturnType<typeof liveSearchFilter>): Promise<HousingRequest | null> {
   const [row] = await db.select({ request: requestFields }).from(housingRequests)
     .innerJoin(users, eq(users.id, housingRequests.seekerId))
-    .where(and(eq(housingRequests.id, id), eq(housingRequests.status, "open"),
-      gt(housingRequests.checkOut, todayInBerlin()), eq(users.memberStatus, "member"),
-      eq(users.isBanned, false))).limit(1);
+    .where(and(eq(housingRequests.id, id), eligibility)).limit(1);
   return row?.request ?? null;
+}
+
+export function getActiveMemberSearch(id: number, db: Executor = getDb()) {
+  return readActiveSearch(id, db, liveSearchFilter());
+}
+
+/** Preserve existing member-only direct links without distributing the post. */
+export function getActiveSearchForDetail(id: number) {
+  return readActiveSearch(id, getDb(), liveSearchFilter(undefined, approvedPostOwner()));
 }
 
 export const REQUEST_ROOM_LABEL = {
@@ -171,6 +179,7 @@ function requestValues(input: RequestInput) {
     budgetStartDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.startDay : null,
     budgetEndDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.endDay : null,
     needsAnmeldung: input.needsAnmeldung,
+    preferredAmenities: input.preferredAmenities && [...new Set(input.preferredAmenities)],
     flintaOnly: input.flintaOnly,
     swapListingId: input.swapListingId,
   };

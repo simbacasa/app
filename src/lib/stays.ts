@@ -7,6 +7,7 @@
  * sides lets each of them write one review of the other. Reviews are written
  * text only: with so few stays per person a star rating would say little.
  */
+import { randomUUID } from "node:crypto";
 import { reviewsEnabled } from "./pilot-flags";
 import { and, desc, eq, ilike, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -69,7 +70,7 @@ export type GuestChoice =
 /** Record who's staying when a place is marked taken. Returns the stay's id. */
 export async function recordStay(
   listingId: number, hostId: string, guest: GuestChoice, endsOn: number | null,
-  db: Executor = getDb(), startsOn: number | null = null,
+  db: Executor = getDb(), startsOn: number | null = null, arrangementId = randomUUID(),
 ): Promise<number> {
   const [listing] = await db.select({ title: listings.title }).from(listings)
     .where(and(eq(listings.id, listingId), eq(listings.hostId, hostId))).limit(1);
@@ -80,7 +81,7 @@ export async function recordStay(
     hostId,
     guestId: guest.kind === "member" ? guest.id : null,
     guestOutside: guest.kind === "outside",
-    startsOn, endsOn,
+    startsOn, endsOn, arrangementId,
   }).returning({ id: stays.id });
   return row.id;
 }
@@ -92,6 +93,8 @@ export interface StayForReview {
   id: number;
   listingTitle: string;
   endsOn: number | null;
+  arrangementId: string | null;
+  cancelledAt: Date | null;
   /** The person this user would review. */
   other: Person;
   /** This user was the host (and reviews the guest), or the guest. */
@@ -102,7 +105,7 @@ export interface StayForReview {
 export async function stayForReview(stayId: number, userId: string): Promise<StayForReview | null> {
   const [row] = await getDb()
     .select({
-      id: stays.id, listingTitle: stays.listingTitle, endsOn: stays.endsOn,
+      id: stays.id, listingTitle: stays.listingTitle, endsOn: stays.endsOn, arrangementId: stays.arrangementId, cancelledAt: stays.cancelledAt,
       hostId: stays.hostId, guestId: stays.guestId,
       hostName: host.name, hostImage: host.image, hostHandle: host.telegramHandle,
       guestName: guest.name, guestImage: guest.image, guestHandle: guest.telegramHandle,
@@ -116,7 +119,7 @@ export async function stayForReview(stayId: number, userId: string): Promise<Sta
   if (row.hostId !== userId && row.guestId !== userId) return null;
   const asHost = row.hostId === userId;
   return {
-    id: row.id, listingTitle: row.listingTitle, endsOn: row.endsOn, asHost,
+    id: row.id, listingTitle: row.listingTitle, endsOn: row.endsOn, arrangementId: row.arrangementId, cancelledAt: row.cancelledAt, asHost,
     other: asHost
       ? { id: row.guestId, name: row.guestName, image: row.guestImage, telegramHandle: row.guestHandle }
       : { id: row.hostId, name: row.hostName, image: row.hostImage, telegramHandle: row.hostHandle },
@@ -142,6 +145,7 @@ export async function reviewsToWrite(userId: string): Promise<StayForReview[]> {
       or(eq(stays.hostId, userId), eq(stays.guestId, userId)),
       or(isNull(stays.endsOn), lte(stays.endsOn, today)),
       isNull(reviews.id),
+      isNull(stays.arrangementId),
     ))
     .orderBy(desc(stays.createdAt));
   const out: StayForReview[] = [];
@@ -190,7 +194,7 @@ export async function reviewsAbout(userId: string): Promise<ReviewShown[]> {
     .from(reviews)
     .innerJoin(stays, eq(stays.id, reviews.stayId))
     .innerJoin(author, eq(author.id, reviews.authorId))
-    .where(eq(reviews.subjectId, userId))
+    .where(and(eq(reviews.subjectId, userId), isNull(reviews.arrangementId)))
     .orderBy(desc(reviews.createdAt));
   return rows.map((r) => ({
     id: r.id, body: r.body, createdAt: r.createdAt, listingTitle: r.listingTitle,
@@ -203,7 +207,7 @@ export async function reviewsAbout(userId: string): Promise<ReviewShown[]> {
 export async function staysDueForReviewRequest(today = todayInBerlin()) {
   return getDb().select({ id: stays.id, hostId: stays.hostId, guestId: stays.guestId, listingTitle: stays.listingTitle })
     .from(stays)
-    .where(and(sql`${stays.guestId} IS NOT NULL`, isNull(stays.reviewRequestedAt), lte(stays.endsOn, today - 1)));
+    .where(and(sql`${stays.guestId} IS NOT NULL`, isNull(stays.reviewRequestedAt), isNull(stays.arrangementId), lte(stays.endsOn, today - 1)));
 }
 
 export async function markReviewRequested(stayId: number) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackLaunchEvent } from "@/lib/launch-analytics";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { Clipboard } from "./v6/clipboard";
 
 type ActionProps =
   | { step: "rules"; code: string | null; resumeHref?: string }
-  | { step: "check-group"; code: string | null }
+  | { step: "check-group"; code: string | null; de?: boolean }
   | { step: "complete"; next: string };
 
 export function OnboardingAction(props: ActionProps) {
@@ -17,8 +18,8 @@ export function OnboardingAction(props: ActionProps) {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const label = props.step === "rules" ? "Accept and continue"
-    : props.step === "check-group" ? "Check Telegram membership" : "Explore SimbaCasa";
+  const label = props.step === "rules" ? "Continue"
+    : props.step === "check-group" ? (props.code ? (props.de ? "Einladung bestätigen" : "Confirm invitation") : (props.de ? "Telegram-Mitgliedschaft prüfen" : "Check Telegram membership")) : "Explore SimbaCasa";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -38,6 +39,7 @@ export function OnboardingAction(props: ActionProps) {
         window.location.assign(props.next);
         return;
       }
+      if (response.ok && props.step === "check-group") trackLaunchEvent(props.code ? "invitation_personal" : "invitation_telegram");
       router.refresh();
     } catch {
       setError("Couldn’t save that. Try again.");
@@ -47,14 +49,14 @@ export function OnboardingAction(props: ActionProps) {
   }
 
   return (
-    <form className="mt-6" onSubmit={submit}>
+    <form className={props.step === "rules" ? "mt-2" : "mt-6"} onSubmit={submit}>
       {props.step === "rules" && (
         <>
-          <Clipboard><HouseRulesContent keepPlace /></Clipboard>
+          <div className="onboarding-rules"><Clipboard><HouseRulesContent /></Clipboard></div>
           {props.resumeHref ? (
-            <p className="mt-6 text-sm text-ink-muted">You’ve already accepted the House Rules.</p>
+            <p className="mt-3 text-sm text-ink-muted">You’ve already accepted the House Rules.</p>
           ) : (
-            <label className="mt-6 flex min-h-11 cursor-pointer items-center gap-3 border border-petrol bg-background px-3 py-2 text-sm font-medium">
+            <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 border border-petrol bg-background px-3 py-2 text-sm font-medium">
               <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)}
                      className="peer sr-only" />
               <span aria-hidden="true"

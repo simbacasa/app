@@ -18,6 +18,25 @@ describe("pilot settings", () => {
     vi.stubEnv("ID_CHECK_REQUIRED_TO_PUBLISH", "no");
     expect(idCheckRequiredToPublish()).toBe(true); // anything but "false" keeps the rule
   });
+  it("ignores the bypass in production and hosted preview", () => {
+    vi.stubEnv("ID_CHECK_REQUIRED_TO_PUBLISH", "false");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(idCheckRequiredToPublish()).toBe(true);
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(idCheckRequiredToPublish()).toBe(true);
+  });
+
+  it("only allows the development bypass with local auth and database", () => {
+    vi.stubEnv("ID_CHECK_REQUIRED_TO_PUBLISH", "false");
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("BETTER_AUTH_URL", "http://localhost:4021");
+    vi.stubEnv("DATABASE_URL", "postgres://localhost/simbacasa");
+    expect(idCheckRequiredToPublish()).toBe(false);
+    vi.stubEnv("DATABASE_URL", "postgres://shared.invalid/simbacasa");
+    expect(idCheckRequiredToPublish()).toBe(true);
+  });
+
 });
 
 describe("reviews hidden during the pilot (P0-F)", () => {

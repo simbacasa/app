@@ -34,6 +34,7 @@ export function reportPublishingIssue(form: HTMLFormElement, id: string, message
 export type PublishingGateResponse = {
   error?: string;
   id?: number;
+  created?: boolean;
   needsPublishingMembership?: boolean;
   needsMembership?: boolean;
   needsOnboarding?: boolean;

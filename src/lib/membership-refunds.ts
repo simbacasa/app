@@ -1,7 +1,8 @@
 import type Stripe from "stripe";
 import { and, eq, gt, like, lt } from "drizzle-orm";
 import { membershipBillingEvents, publishingMemberships } from "@/db/schema";
-import { renewalTestEnabled, unusedContribution } from "./membership-contract";
+import { renewalTestEnabled, unusedContribution, type MembershipLocale } from "./membership-contract";
+import { queueRefundEmail } from "./membership-contract-email";
 import { stripe } from "./stripe-membership";
 import type { Executor } from "./post-limits";
 
@@ -75,7 +76,7 @@ export async function refundTestPayment(target: { payment_intent: string } | { c
   return stripe().refunds.create({ ...target, amount, metadata: { simbacasa_refund: key } }, { idempotencyKey: key });
 }
 
-export async function refundRemainingMembership(db: Executor, userId: string, subscriptionId: string, ended: Date) {
+export async function refundRemainingMembership(db: Executor, userId: string, subscriptionId: string, ended: Date, locale: MembershipLocale) {
   const [payment] = await db.select().from(publishingMemberships).where(and(
     eq(publishingMemberships.userId, userId), like(publishingMemberships.externalRef, `renewal:${subscriptionId}:%`),
     lt(publishingMemberships.startsAt, ended), gt(publishingMemberships.endsAt, ended),
@@ -86,6 +87,7 @@ export async function refundRemainingMembership(db: Executor, userId: string, su
   const key = `cancellation-refund:${invoiceId}`;
   if (cents > 0) {
     const refund = await refundAnnualInvoice(invoiceId, cents, key);
+    await queueRefundEmail(db, userId, locale, refund, { reference: subscriptionId });
     await db.insert(membershipBillingEvents).values({
       key, userId, kind: "cancellation-refund",
       details: { invoiceId, cents, refundId: refund?.id, status: refund?.status, endedAt: ended.toISOString() },

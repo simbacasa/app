@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import Link from "next/link";
 import { Avatar } from "./avatar";
 import { useEffect, useRef, useState } from "react";
@@ -93,7 +94,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
       )}
       {!invitation && !error && <p role="status" className="text-sm text-ink-muted">Loading invitation link…</p>}
       {invitation && !url && <p className="text-sm text-ink-muted">Your invitation link is disabled.</p>}
-      {status && <p role="status" className="text-sm text-petrol">{status}</p>}
+      {status && <Notification tone="success">{status}</Notification>}
       {error && <RetroError>{error}</RetroError>}
       <details className="text-sm" open={standalone || undefined}>
         <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Your invitations</summary>

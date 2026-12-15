@@ -1,9 +1,9 @@
+import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq, ilike, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, users } from "@/db/schema";
-import { currentUser } from "@/lib/session";
 import { membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution } from "@/lib/membership-contract";
 import { MembershipAdminException } from "@/components/membership-admin-exception";
@@ -12,15 +12,14 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Membership admin · SimbaCasa", robots: { index: false } };
 
 export default async function MembershipAdminPage({ searchParams }: { searchParams: Promise<{ member?: string; q?: string }> }) {
-  const operator = await currentUser();
-  if (!operator) redirect("/sign-in?next=/admin/membership");
-  if (!operator.isAdmin || operator.isBanned) redirect("/");
+  const admin = await hqPageAdmin(true);
   const { member, q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const db = getDb();
   const people = await db.select({
     id: users.id, name: users.name, approval: users.memberStatus, idCheck: users.idCheckStatus,
     billing: membershipBilling.status, amount: membershipBilling.contributionCents,
+    interval: membershipBilling.billingInterval, start: membershipBilling.startsAt, cancel: membershipBilling.cancelAt,
     renewal: membershipBilling.renewalAt, grace: membershipBilling.graceUntil, failedInvoice: membershipBilling.failedInvoiceId,
   }).from(users).leftJoin(membershipBilling, eq(membershipBilling.userId, users.id))
     .where(query ? or(eq(users.id, query), ilike(users.name, `%${query}%`)) : undefined)
@@ -50,7 +49,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       <h2 className="v6-h2">{owner.name ?? owner.id}</h2>
       <h3 className="font-medium">Payment and publishing history</h3>
       <ul className="text-sm">{details[0].map((row) => <li key={row.id}>
-        {row.source} · {row.amountCents === null ? "—" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
+        {row.source} · {row.amountCents === null ? "No payment amount" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
       </li>)}</ul>
       <h3 className="font-medium">Posts and launch protection</h3>
       <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
@@ -64,14 +63,16 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         {entry.createdAt.toISOString()} · {entry.kind} · {entry.key}
         <details><summary>Details</summary><pre className="whitespace-pre-wrap">{JSON.stringify(entry.details, null, 2)}</pre></details>
       </li>)}</ul>
-      <MembershipAdminException userId={owner.id} grants={details[0].filter((row) => row.source === "admin" && row.endsAt > new Date()).map((row) => row.id)} />
+      {hqCanWrite(admin) && <MembershipAdminException userId={owner.id} grants={details[0].filter((row) => row.source === "admin" && row.endsAt > new Date()).map((row) => row.id)} />}
     </section>}
     <ul className="mt-6 divide-y divide-line border-y border-line">
       {people.map((person) => <li key={person.id} className="py-3">
         <Link href={`/admin/membership?${new URLSearchParams({ member: person.id, ...(query ? { q: query } : {}) })}`} className="v6-link">{person.name ?? person.id}</Link>
         <p className="text-sm">Community {person.approval} · ID {person.idCheck} · Billing {person.billing ?? "no recurring subscription"}</p>
         <p className="text-sm">
-          {person.amount !== null && <>Next contribution {contribution(person.amount, "en")} · </>}
+          {person.amount !== null && <>{"Membership contribution"} · {contribution(person.amount, "en")} / {person.interval ?? "period"} incl. VAT · </>}
+          {person.start && <>Started {billingDate(person.start, "en")} · </>}
+          {person.cancel && <>Cancellation takes effect {billingDate(person.cancel, "en")} · </>}
           {person.renewal && <>Renewal {billingDate(person.renewal, "en")} · </>}
           {person.grace && <>Grace through {billingDate(person.grace, "en")} · </>}
           {person.failedInvoice && "Failed renewal on file"}

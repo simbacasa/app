@@ -1,0 +1,37 @@
+import { and, eq, isNull, ne } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { users, type User } from "@/db/schema";
+import { accountEmailInput, prepareAccountEmail } from "./account-email";
+import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
+import { checkCommunityAccess } from "./onboarding";
+
+export const communityApplicationSchema = z.object({
+  motivation: z.string().trim().min(1).max(APPLICATION_MOTIVATION_MAX),
+  email: accountEmailInput,
+  accepted: z.literal(true),
+  code: z.string().trim().min(1).max(64).nullable(),
+  de: z.boolean().optional(),
+});
+
+export async function submitCommunityApplication(user: User, input: z.infer<typeof communityApplicationSchema>) {
+  const access = await checkCommunityAccess(user, input.code);
+  if (!access.ok) return { status: "invalid-invitation" } as const;
+  const result = await getDb().transaction(async tx => {
+    const [current] = await tx.select().from(users).where(and(eq(users.id, user.id), eq(users.isBanned, false),
+      ne(users.memberStatus, "rejected"), isNull(users.onboardingCompletedAt))).for("update");
+    if (!current) return { status: "unavailable" } as const;
+    const delivery = await prepareAccountEmail(tx, current, input.email);
+    if (delivery.status === "unavailable" || delivery.status === "wait") return delivery;
+    const now = new Date();
+    const [saved] = await tx.update(users).set({
+      applicationProfile: { socialUrl: null, ...current.applicationProfile, motivation: input.motivation },
+      accountEmailRequired: true,
+      onboardingProfileAt: current.onboardingProfileAt ?? now,
+      houseRulesAcceptedAt: current.houseRulesAcceptedAt ?? now,
+      updatedAt: now,
+    }).where(eq(users.id, user.id)).returning();
+    return { status: "submitted", saved, delivery } as const;
+  });
+  return result;
+}

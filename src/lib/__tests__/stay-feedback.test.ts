@@ -9,7 +9,7 @@ import {
   cleanNote, feedbackEditable, feedbackWindowOpen, isMood, nextFlagOpen,
   FEEDBACK_NOTE_MAX, FEEDBACK_PROMPT_DAYS,
 } from "@/lib/stay-feedback";
-import { stayFeedbackReminderText } from "@/lib/member-notices";
+import { communityMessagePayload } from "@/lib/telegram-direct";
 
 const DAY = 86_400_000;
 
@@ -70,10 +70,9 @@ describe("flags", () => {
 
 describe("the bot reminder", () => {
   it("links to the stay's feedback page and says it's private", () => {
-    const text = stayFeedbackReminderText({ stayId: 7, listingTitle: "Room <b>", otherName: "Ben & Co" });
-    expect(text).toMatch(/How did the stay with Ben &amp; Co at <b>Room &lt;b&gt;<\/b> go\?/);
-    expect(text).toMatch(/Only the SimbaCasa team reads it/);
-    expect(text).toMatch(/\/stays\/7\/feedback$/);
+    const payload = communityMessagePayload(42, "feedback", false, { id: 7 });
+    expect(payload.text).toContain("Your feedback stays between you and the SimbaCasa team.");
+    expect(payload.reply_markup.inline_keyboard[0][0].url).toMatch(/\/stays\/7\/feedback$/);
   });
 });
 

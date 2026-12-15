@@ -6,8 +6,23 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { hasTestDatabase, testSql, createUser, createListing, createRequest, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
+// Administration only runs on HQ: an HQ staff session, separate from member sign-in.
+let hqStaffId = "";
+vi.mock("@/lib/hq-session", async (orig) => {
+  const real = await orig<typeof import("@/lib/hq-session")>();
+  const { UnauthorizedError } = await import("@/lib/session");
+  return {
+    ...real,
+    requireHqAdmin: async () => {
+      if (!hqStaffId) throw new UnauthorizedError();
+      return { id: hqStaffId, email: "staff@example.invalid", role: "owner", lane: "oidc" };
+    },
+    requireHqIdentityAccess: () => {},
+  };
+});
 vi.mock("next/server", () => ({ after: () => {} }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost" }) }));
 vi.mock("@/lib/auth", () => ({
   getAuth: () => ({ api: { getSession: async () => (currentUserId ? { user: { id: currentUserId } } : null) } }),
 }));
@@ -55,6 +70,8 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
   afterAll(async () => { await cleanup(sql); await sql.end(); });
   beforeEach(async () => {
     await cleanup(sql);
+    vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
+    vi.stubEnv("HQ_SYNTHETIC_TEST", "false");
     vi.stubEnv("R2_ACCOUNT_ID", "acc"); vi.stubEnv("R2_ACCESS_KEY_ID", "k"); vi.stubEnv("R2_SECRET_ACCESS_KEY", "s");
     vi.stubEnv("R2_BUCKET", "photos"); vi.stubEnv("R2_ID_BUCKET", "ids");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:fake");
@@ -62,7 +79,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     await createUser(sql, "itest_id", { idCheckStatus: "none", telegramId: 880001 });
     currentUserId = "itest_id";
   });
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  afterEach(() => { hqStaffId = ""; vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   const uploadKey = async () => {
     const upload = await import("@/app/api/photos/upload-url/route");
@@ -84,6 +101,32 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     r2.sizes.set(doc, MB); r2.sizes.set(selfie, 5 * MB);
     expect((await submit(doc, selfie)).status).toBe(200);
     expect(await status()).toMatchObject({ id_check_status: "submitted", id_doc_key: doc });
+  });
+
+  it.each([
+    ["2027-01-11T22:59:59Z", true],
+    ["2027-01-11T23:00:00Z", false],
+  ])("holds the joining-waiver decision made at submission %s", async (submitted, waived) => {
+    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    await createUser(sql, "itest_waiver_hq", { isAdmin: true });
+    await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
+      account_email_verified_at=now(), community_entry_source='telegram' WHERE id='itest_id'`;
+    const doc = await uploadKey();
+    const selfie = await uploadKey();
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    vi.setSystemTime(new Date(submitted));
+    expect((await submit(doc, selfie)).status).toBe(200);
+    vi.setSystemTime(new Date("2027-01-15T10:00:00Z"));
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    expect(await reviewIdCheck("itest_id", "verified", "itest_waiver_hq", "pending")).toBe(true);
+    const [row] = await sql`SELECT join_requested_at, community_launch_waived_at, community_activated_at FROM users WHERE id='itest_id'`;
+    expect(row.join_requested_at).toEqual(new Date(submitted));
+    expect(Boolean(row.community_launch_waived_at)).toBe(waived);
+    expect(Boolean(row.community_activated_at)).toBe(waived);
   });
 
   it("retains the original action and completes onboarding on approval", async () => {
@@ -194,12 +237,15 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const open = (slot: string) => GET(new Request(`http://localhost/api/admin/id-photos/itest_id/${slot}`), {
       params: Promise.resolve({ userId: "itest_id", slot }),
     });
-    expect((await open("doc")).status).toBe(403);
+    // A member session never opens ID photos, not even with the old admin flag.
+    expect((await open("doc")).status).toBe(401);
+    currentUserId = "itest_admin";
+    expect((await open("doc")).status).toBe(401);
     currentUserId = "";
     expect((await open("doc")).status).toBe(401);
     expect(await sql`SELECT id FROM id_check_views`).toHaveLength(0);
 
-    currentUserId = "itest_admin";
+    hqStaffId = "itest_admin";
     for (const slot of ["doc", "selfie"]) {
       const photo = await open(slot);
       expect(photo.status).toBe(200);
@@ -212,6 +258,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(views.every(({ admin_id }) => admin_id === "itest_admin")).toBe(true);
     await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_id'`;
     expect((await open("doc")).status).toBe(404);
+    hqStaffId = "";
   });
 
   it("contacting a host needs a checked ID", async () => {

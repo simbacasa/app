@@ -1,21 +1,47 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
+import { readContractConfirmation } from "@/lib/membership-contract-email";
+import { syncBillingEmail } from "@/lib/membership-renewal";
 import { loadPersonalMembership } from "@/lib/personal-membership";
 import { membershipLocale } from "@/lib/membership-copy";
 import { BackLink } from "@/components/v6/back-link";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { MembershipCelebration } from "@/components/v6/membership-celebration";
+import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import { PersonalMembership } from "@/components/personal-membership";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 
-export default async function ProfileMembership({ searchParams }: { searchParams: Promise<{ checkout?: string; lang?: string }> }) {
-  const [user, { checkout, lang }] = await Promise.all([currentUser(), searchParams]);
+export default async function ProfileMembership({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; lang?: string }> }) {
+  const [user, { checkout, billing: portal, lang }] = await Promise.all([currentUser(), searchParams]);
   if (!user || user.isBanned) redirect("/sign-in?next=/profile/membership");
-  const { available, billing, payments } = await loadPersonalMembership(user.id);
+  let membership = await loadPersonalMembership(user.id);
+  if (portal === "returned" && membership.billing?.customerId) {
+    await syncBillingEmail(membership.billing.customerId).catch(() => undefined);
+    membership = await loadPersonalMembership(user.id);
+  }
+  const { available, billing, payments } = membership;
   const locale = membershipLocale(lang);
+  const now = new Date();
+  const paidTerm = checkout === "returned" && billing?.status === "active" && billing.subscriptionId
+    ? payments.find(payment => payment.source === "payment" && payment.amountCents && payment.amountCents > 0
+      && payment.externalRef?.startsWith(`renewal:${billing.subscriptionId}:`)
+      && payment.startsAt <= now && payment.endsAt > now)
+    : null;
+  if (paidTerm) {
+    const contract = await readContractConfirmation(user.id, billing?.subscriptionId ?? undefined);
+    return <div data-focused-screen className="mx-auto max-w-xl px-5 py-6 sm:py-10">
+      <MembershipCelebration locale={locale} periodEnd={paidTerm.endsAt} cents={paidTerm.amountCents}
+        renewalAt={!billing?.cancelAt && billing?.renewalAt && billing.renewalAt > now ? billing.renewalAt : null} />
+      {contract && <a className="v6-link mt-3 inline-flex min-h-11 items-center" href="/api/membership/contract">
+        {locale === "de" ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
+      </a>}
+      <ReturnToPublishingDraft german={locale === "de"} ownerId={user.id} paid canResume checkoutReturned />
+    </div>;
+  }
   return (
-    <div className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background shadow-[4px_4px_0_var(--color-petrol-deep)]">
+    <div className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background shadow-[3px_3px_0_color-mix(in_srgb,var(--color-petrol-deep)_26%,transparent)]">
       <WindowTitleBar label={<h1>{locale === "de" ? "Deine Mitgliedschaft" : "Your membership"}</h1>} />
       <div className="space-y-3 p-4 sm:p-5">
         <BackLink href="/profile">{locale === "de" ? "Zurück zum Profil" : "Back to profile"}</BackLink>

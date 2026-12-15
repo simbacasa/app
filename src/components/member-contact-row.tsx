@@ -50,22 +50,25 @@ export function MemberContactRow({ kind, member, locale, extra, children, overvi
   );
 }
 
-export function PreviewContactRow({ kind, listingId, member, viewer, locale = "en", complete = false, actionsOnly = false }: {
+export function PreviewContactRow({ kind, listingId, member, viewer, locale = "en", complete = false, actionsOnly = false, compact = false }: {
   kind: "offer" | "search";
   listingId: number;
-  member?: { id: string; name: string | null; image: string | null; contactable: boolean } | null;
+  member?: { id: string; name: string | null; image: string | null; contactable: boolean; idChecked?: boolean } | null;
   viewer: User | null;
   complete?: boolean;
   actionsOnly?: boolean;
+  compact?: boolean;
   locale?: keyof typeof contactCopy;
 }) {
   if (!member && !complete) return null;
   const visible = canSeeNames(viewer) ? member : null;
   const ownPost = Boolean(member && viewer?.id === member.id);
   const canContactOtherMember = !viewer?.isBanned && !ownPost;
-  const showContact = canContactOtherMember && member?.contactable;
+  const eligible = Boolean(viewer && isMember(viewer) && hasAcceptedOnboarding(viewer) && viewer.idCheckStatus === "verified");
+  const showContact = canContactOtherMember && member?.contactable && (!compact || eligible);
   const showUnavailable = canContactOtherMember && !member?.contactable && Boolean(visible);
   if (!complete && !visible && !showContact) return null;
+  if (compact && actionsOnly && !showContact) return null;
 
   const action = (
     <>
@@ -75,12 +78,23 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
           onboardingAccepted={viewer ? hasAcceptedOnboarding(viewer) : false}
           idCheckStatus={viewer?.idCheckStatus ?? "none"} />
       )}
-      {(showUnavailable || (complete && !showContact)) && (
+      {!compact && (showUnavailable || (complete && !showContact)) && (
         <span className="text-sm text-ink-muted">{ownPost ? (locale === "de" ? "Dein Beitrag" : "Your post") : contactCopy[locale].unavailable}</span>
       )}
     </>
   );
 
+  if (compact && !actionsOnly) {
+    if (!visible) return null;
+    const name = visible.name?.trim().split(/\s+/)[0] || contactCopy[locale].anonymous;
+    return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+      <Link href={`/members/${visible.id}`} className="relative z-10 inline-flex min-h-11 min-w-0 items-center gap-1.5 text-sm text-petrol hover:underline">
+        <Avatar name={visible.name} image={visible.image} size={28} />
+        <span className="truncate">{name}</span>
+      </Link>
+      {showContact && <div className="relative z-10">{action}</div>}
+    </div>;
+  }
   return actionsOnly ? action : (
     <MemberContactRow kind={kind} locale={locale} member={visible} overview>{action}</MemberContactRow>
   );

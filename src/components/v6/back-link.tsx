@@ -1,9 +1,24 @@
+"use client";
+
 import Link from "next/link";
 
 export const backLinkClass = "action-text inline-flex min-h-11 items-center gap-1.5 text-petrol";
 
-export function BackLink({ href, children = "Back" }: { href: string; children?: string }) {
-  return <Link href={href} className={backLinkClass}><BackChevron />{children}</Link>;
+export function BackLink({ href, children = "Back", exploreReturn = false }: {
+  href: string;
+  children?: string;
+  exploreReturn?: boolean;
+}) {
+  return (
+    <Link href={href} className={backLinkClass} onNavigate={event => {
+      const origin: unknown = window.history.state?.simbaExploreOrigin;
+      if (!exploreReturn || typeof origin !== "string" || !origin.startsWith("/explore?")) return;
+      event.preventDefault();
+      window.history.back();
+    }}>
+      <BackChevron />{children}
+    </Link>
+  );
 }
 
 export function BackChevron() {

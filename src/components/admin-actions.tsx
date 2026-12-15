@@ -1,60 +1,84 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { RetroDialog } from "./v6/retro-dialog";
 
-export function AdminActions({
-  reportId, listingId, hostId, hidden,
-}: {
-  reportId: number; listingId: number; hostId: string; hidden: boolean;
+type Choice = { action: string; label: string; danger?: boolean };
+
+export function HqActions({ choices, target }: {
+  choices: readonly Choice[];
+  target: Record<string, string | number | undefined>;
 }) {
   const router = useRouter();
+  const [selected, select] = useState<Choice | null>(null);
+  const [reason, setReason] = useState("");
+  const [question, setQuestion] = useState("");
+  const needsQuestion = selected?.action === "request-application-info";
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  async function act(action: string, body: Record<string, unknown> = {}) {
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !reason.trim() || (needsQuestion && !question.trim()) || busy) return;
     setBusy(true);
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, reportId, listingId, hostId, ...body }),
-    });
-    router.refresh();
-    setBusy(false);
+    setError("");
+    try {
+      const result = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...target, action: selected.action, reason: reason.trim(), ...(needsQuestion ? { question: question.trim() } : {}) }),
+      });
+      if (!result.ok) {
+        const body = await result.json().catch(() => null);
+        throw new Error(body?.error || "Couldn’t save the decision.");
+      }
+      select(null);
+      router.refresh();
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : "Couldn’t save the decision.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return (
-    <div className="btn-row">
-      <button onClick={() => act("dismiss")} disabled={busy} className="btn btn-secondary">
-        Dismiss
-      </button>
-      <button onClick={() => act(hidden ? "unhide" : "hide")} disabled={busy} className="btn btn-secondary">
-        {hidden ? "Unhide" : "Hide"}
-      </button>
-      <button onClick={() => { if (confirm("Ban this host and hide all their listings?")) act("ban"); }}
-              disabled={busy} className="btn btn-danger">
-        Ban host
-      </button>
+  return <>
+    <div className="flex flex-wrap gap-2">
+      {choices.map(choice => <button key={choice.action} type="button" className={choice.danger ? "btn btn-danger" : "btn btn-secondary"}
+        onClick={() => { setReason(""); setQuestion(""); setError(""); select(choice); }}>{choice.label}</button>)}
     </div>
-  );
+    {selected && <RetroDialog title={selected.label} onClose={() => select(null)} busy={busy} lockScroll>
+      <form className="space-y-3" onSubmit={submit}>
+        {selected.action === "approve-and-welcome" && <p className="text-sm">Confirm that you have reviewed the community application and that the ID and selfie show the same person.</p>}
+        {needsQuestion && <label className="block">
+          <span className="label">Question for the applicant</span>
+          <textarea className="field" rows={3} maxLength={500} required value={question} onChange={event => setQuestion(event.target.value)} />
+        </label>}
+        <label className="block">
+          <span className="label">Reason for this decision</span>
+          <textarea className="field" rows={3} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} />
+        </label>
+        <p className="text-sm text-ink-muted">Keep the reason brief. Leave out contact details and information from identity documents.</p>
+        {error && <p role="alert" className="field-validation-message">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => select(null)}>Cancel</button>
+          <button className="btn btn-primary" disabled={busy || !reason.trim() || (needsQuestion && !question.trim())}>Confirm decision</button>
+        </div>
+      </form>
+    </RetroDialog>}
+  </>;
 }
 
-/** "Something wasn't right" after a stay: mark it as looked into. */
+export function AdminActions({ reportId, listingId, hostId, hidden, recentMfa = true }: {
+  reportId: number; listingId: number; hostId: string; hidden: boolean; recentMfa?: boolean;
+}) {
+  return <HqActions target={{ reportId, listingId, hostId }} choices={recentMfa ? [
+    { action: "dismiss", label: "Dismiss report" },
+    { action: hidden ? "unhide" : "hide", label: hidden ? "Restore offer" : "Hide offer" },
+    { action: "ban", label: "Suspend host and hide offers", danger: true },
+  ] : [{ action: "dismiss", label: "Dismiss report" }]} />;
+}
+
 export function FeedbackHandledButton({ feedbackId }: { feedbackId: number }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  return (
-    <button disabled={busy} className="btn btn-secondary"
-            onClick={async () => {
-              setBusy(true);
-              await fetch("/api/admin", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "feedback-handled", feedbackId }),
-              });
-              router.refresh();
-              setBusy(false);
-            }}>
-      Mark as handled
-    </button>
-  );
+  return <HqActions target={{ feedbackId }} choices={[{ action: "feedback-handled", label: "Mark as handled" }]} />;
 }

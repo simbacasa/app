@@ -1,0 +1,82 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cleanup, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
+import { saveFeedback } from "../stay-feedback";
+import { todayInBerlin } from "../dates";
+import { cancelExperiencePeriod, completedExperienceCount, experienceForParticipant, experienceNotices, publishedExperiences, submitExperience } from "../home-sharing-experiences";
+
+describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
+  const db = hasTestDatabase ? testSql() : null!;
+  const today = todayInBerlin();
+  const host = "itest_experience_host";
+  const guest = "itest_experience_guest";
+  const outsider = "itest_experience_outsider";
+  const payload = { answers: ["yes", "partly", "no", "yes"] as const, recommendation: "no" as const, body: "A fair but critical experience." };
+  const draft = { ...payload, answers: [...payload.answers] };
+
+  async function period(arrangement: string, start: number, end: number) {
+    const [row] = await db`INSERT INTO stays (arrangement_id,listing_title,host_id,guest_id,starts_on,ends_on)
+      VALUES (${arrangement},'Synthetic flat',${host},${guest},${start},${end}) RETURNING id`;
+    return Number(row.id);
+  }
+
+  beforeAll(async () => {
+    await cleanup(db);
+    await createUser(db, host, { telegramId: 883201 });
+    await createUser(db, guest, { telegramId: 883202 });
+    await createUser(db, outsider, { telegramId: 883203 });
+  });
+  afterAll(async () => { await cleanup(db); await db.end(); });
+
+  it("counts one arrangement, hides private data and publishes negative feedback when both submit", async () => {
+    const id = randomUUID();
+    await period(id, today - 10, today - 4);
+    await period(id, today - 3, today);
+    expect(await completedExperienceCount(host)).toBe(1);
+    expect(await experienceForParticipant(id, outsider)).toBeNull();
+    expect(await submitExperience(id, host, draft)).toBe("waiting");
+    expect(await publishedExperiences(guest)).toEqual([]);
+    expect((await experienceForParticipant(id, guest))?.own).toBeUndefined();
+    expect(await submitExperience(id, host, { ...draft, body: "Edited" })).toBe("waiting");
+    expect(await submitExperience(id, guest, draft)).toBe("published");
+    expect(await submitExperience(id, guest, draft)).toBe("closed");
+    const [review] = await publishedExperiences(guest);
+    expect(review).toMatchObject({ body: "Edited", recommendation: "no" });
+    expect(review).not.toHaveProperty("answers");
+  });
+
+  it("allows partial cancellation, excludes fully cancelled arrangements and avoids duplicate notices", async () => {
+    const partial = randomUUID();
+    await period(partial, today - 8, today - 2);
+    const future = await period(partial, today + 2, today + 6);
+    expect(await cancelExperiencePeriod(partial, future, outsider)).toBe(false);
+    expect(await cancelExperiencePeriod(partial, future, host)).toBe(true);
+    expect((await experienceForParticipant(partial, guest))?.window?.open).toBe(true);
+    const full = randomUUID();
+    expect(await cancelExperiencePeriod(full, await period(full, today + 3, today + 8), guest)).toBe(true);
+    expect(await submitExperience(full, guest, draft)).toBe("closed");
+    const notices = await experienceNotices(today, 100);
+    expect(notices.filter(row => row.id === partial)).toHaveLength(2);
+    expect(notices.filter(row => row.id === full)).toHaveLength(0);
+    await db`INSERT INTO bot_notices (user_id,notice_key,outcome) VALUES (${host},${`experience:${partial}:invite`},'sent')`;
+    expect((await experienceNotices(today, 100)).filter(row => row.id === partial)).toHaveLength(1);
+    expect((await experienceNotices(today + 9, 100)).filter(row => row.id === partial && row.kind === "reminder")).toHaveLength(1);
+  });
+
+  it("publishes a single submission at expiry without accepting late edits", async () => {
+    const id = randomUUID();
+    await period(id, today - 20, today);
+    expect(await submitExperience(id, host, { ...draft, body: "Single review" })).toBe("waiting");
+    await db`UPDATE stays SET ends_on=${today - 14} WHERE arrangement_id=${id}`;
+    expect((await publishedExperiences(guest)).some(review => review.body === "Single review")).toBe(true);
+    expect(await submitExperience(id, host, draft)).toBe("closed");
+  });
+  it("allows a confidential concern outside the review window without publishing it", async () => {
+    const arrangement = randomUUID();
+    const id = await period(arrangement, today - 60, today - 50);
+    expect(await saveFeedback(id, guest, "not_right", "Private concern")).toEqual({ ok: false, reason: "closed" });
+    expect(await saveFeedback(id, guest, "not_right", "Private concern", new Date(), true)).toMatchObject({ ok: true, flagOpened: true });
+    expect((await publishedExperiences(host)).some(review => review.body === "Private concern")).toBe(false);
+  });
+
+});

@@ -9,10 +9,12 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, initialSuggestions, inlineSuggestions, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
+  inlineSuggestions?: boolean;
+  initialSuggestions?: readonly PlaceSuggestion[];
   onEdit?: () => void;
   onClear?: () => void;
   onSubmitText?: (text: string) => void;
@@ -20,6 +22,7 @@ export function PlaceInput({
   place: PlaceSuggestion | null;
   onChange: (place: PlaceSuggestion | null) => void;
   required?: boolean;
+  localPlaces?: readonly PlaceSuggestion[];
   placeholder?: string;
 }) {
   const [text, setText] = useState(place?.label ?? initialText ?? "");
@@ -33,6 +36,13 @@ export function PlaceInput({
   // Only edits initiate requests. A prefilled or confirmed city should stay closed.
   useEffect(() => {
     if (query.length < 2) return;
+    if (localPlaces) {
+      const matches = localPlaces.filter(candidate => candidate.label.toLowerCase().includes(query.toLowerCase()));
+      setSuggestions(matches);
+      setOpen(matches.length > 0);
+      setHighlighted(-1);
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     const timer = setTimeout(async () => {
@@ -41,7 +51,7 @@ export function PlaceInput({
         const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
-        const places = body.places ?? [];
+        const places = body.places?.length ? body.places : initialSuggestions?.filter(candidate => candidate.label.toLowerCase().includes(query.toLowerCase())) ?? [];
         setSuggestions(places);
         setOpen(places.length > 0);
         setHighlighted(-1);
@@ -53,7 +63,7 @@ export function PlaceInput({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, localPlaces, initialSuggestions]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -82,7 +92,20 @@ export function PlaceInput({
 
   const clear = onClear ?? (place ? () => onChange(null) : undefined);
 
+  function showInitialSuggestions() {
+    if (!initialSuggestions?.length) return;
+    setSuggestions([...initialSuggestions]);
+    setHighlighted(-1);
+    setOpen(true);
+  }
+
   function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "ArrowDown" && !open && !text.trim() && initialSuggestions?.length) {
+      e.preventDefault();
+      showInitialSuggestions();
+      setHighlighted(0);
+      return;
+    }
     if (e.key === "Enter" && onSubmitText && (!open || (highlighted < 0 && suggestions.length !== 1))) {
       e.preventDefault();
       closeSuggestions();
@@ -109,13 +132,13 @@ export function PlaceInput({
   }
 
   return (
-    <div ref={boxRef} className="relative">
+    <div ref={boxRef} data-validation-picker className="relative">
       <Icon name="pin" className="pointer-events-none absolute left-3 top-3.5 size-4 text-petrol" />
       <input suppressHydrationWarning
         id={id}
         required={required}
         maxLength={80}
-        className={`${inputClassName} !min-h-11 w-full !rounded-none !border-petrol !bg-background !pl-9 text-sm ${clear ? "!pr-11" : ""}`}
+        className={`${inputClassName} w-full !pl-9 ${clear ? "!pr-11" : ""}`}
         value={text}
         autoComplete="off"
         placeholder={placeholder}
@@ -128,11 +151,12 @@ export function PlaceInput({
             setSuggestions([]);
             setOpen(false);
           }
+          if (!nextQuery) showInitialSuggestions();
           setText(value);
           onEdit?.();
           if (place) onChange(null);
         }}
-        onFocus={() => suggestions.length > 0 && setOpen(true)}
+        onFocus={() => { if (!text.trim()) showInitialSuggestions(); else if (suggestions.length > 0) setOpen(true); }}
         onKeyDown={onKeyDown}
         role="combobox"
         aria-controls={open ? `${id}-suggestions` : undefined}
@@ -147,7 +171,7 @@ export function PlaceInput({
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       {open && suggestions.length > 0 && (
-        <ul id={`${id}-suggestions`} className="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto overscroll-contain border border-petrol bg-background shadow-[2px_2px_0_var(--color-line-strong)]"
+        <ul id={`${id}-suggestions`} className={`${inlineSuggestions ? "" : "absolute z-40"} mt-1 max-h-56 w-full overflow-y-auto overscroll-contain border border-petrol bg-background shadow-[2px_2px_0_var(--color-line-strong)]`}
             role="listbox">
           {suggestions.map((s, i) => (
             <li key={`${s.label},${i}`} role="presentation">

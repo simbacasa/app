@@ -1,4 +1,5 @@
 "use client";
+import { Notification } from "@/components/v6/notification";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -28,6 +29,6 @@ export function WithdrawalReview({ id }: { id: string }) {
     <button className="btn btn-secondary" disabled={busy} onClick={() => confirm ? approve() : setConfirm(true)}>
       {confirm ? "Approve test withdrawal" : "Review withdrawal"}
     </button>
-    {error && <p role="alert" className="text-delete text-sm">{error}</p>}
+    {error && <Notification tone="error">{error}</Notification>}
   </div>;
 }

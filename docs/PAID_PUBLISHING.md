@@ -1,5 +1,8 @@
 # SimbaCasa paid publishing and monthly membership
 
+> **15 December 2026 update.** [Current launch model and implementation handover](MEMBERSHIP_LAUNCH_2026-12-15.md) supersede earlier pricing, activation, recurring availability and connection payment decisions below. Older contract terms remain historical records.
+
+
 Space Time UG operates SimbaCasa. Exact registered details and the English and
 German draft terms are pending legal review.
 
@@ -91,7 +94,7 @@ support one-time withdrawals.
 
 ## Test setup
 
-Apply the ordered migrations through `0048_publishing_retries.sql` with `scripts/migrate.mjs` to an isolated
+Apply the ordered migrations through `0059_essential_billing_email.sql` with `scripts/migrate.mjs` to an isolated
 database. Set `MEMBERSHIP_RENEWAL_TEST=1`, a test-only Stripe key,
 `STRIPE_MEMBERSHIP_PRODUCT`, the test `STRIPE_WEBHOOK_SECRET` and
 `BETTER_AUTH_URL`. Configure payment methods and receipts in Stripe's test
@@ -99,11 +102,10 @@ customer portal and point the test Checkout terms URL at the monthly draft on a 
 Subscribe the webhook to `checkout.session.completed`,
 `checkout.session.async_payment_succeeded`, `invoice.paid`,
 `invoice.payment_failed`, `customer.subscription.updated` and
-`customer.subscription.deleted`. The test key needs access to Checkout,
-Prices, Subscriptions, Invoices, Invoice Payments, Refunds and Customer Portal.
+`customer.subscription.deleted` and `customer.updated`. The test key needs access to Checkout,
+Prices, Subscriptions, Customers, Invoices, Invoice Payments, Refunds and Customer Portal.
 
-Set `RESEND_API_KEY`, `MEMBERSHIP_EMAIL_FROM` and
-`MEMBERSHIP_TEST_EMAILS` for approved test inboxes. Use a test clock or
+Configure the approved sender and allowlisted inboxes as described in [Email collection and transactional delivery](TRANSACTIONAL_EMAIL.md). Use a test clock or
 equivalent test fixtures for renewal including edge dates. Check the first
 contractual term, final button wording, immediate-performance and withdrawal
 information, refunds, receipt wording, unpaid waiver, outstanding-charge
@@ -112,12 +114,11 @@ handling and retention rules with counsel before production activation.
 ## Membership language
 
 Membership pricing, settings, consent and terms are available in English
-and German. Standard billing messages use English, with bilingual contract
-payment confirmations. The broader marketplace language policy is unchanged.
+and German. Contract confirmations use the membership’s checkout language. Declaration acknowledgements and withdrawal outcomes use the declaration language. The broader marketplace language policy is unchanged.
 
 ## Stripe billing and invoices V1.0
 
-- Stripe subscription invoices cover initial payments and renewals. New one-time test payments enable Checkout invoice creation. In the Stripe test dashboard, enable customer payment/invoice emails and verify which message is sent for each flow. The application also sends its distinct recurring contract confirmation once per invoice when test email is configured.
+- Stripe subscription invoices cover initial payments and renewals. New one-time test payments enable Checkout invoice creation. In the Stripe test dashboard, enable customer payment/invoice emails and verify which message is sent for each flow. The app sends a separate contract confirmation after the first paid invoice of the subscription and retains a private downloadable copy. Stripe handles routine payment documents.
 - The private download endpoint serves only the signed-in owner's payment references and resolves the original PDF through Stripe. Cancellation, withdrawal and expiry do not remove this history. Historic one-time payments without a Stripe invoice require manual handling.
 - Configure `MEMBERSHIP_BILLING_CONTACT` with the confirmed billing inbox. Handle personalised invoices and historic corrections manually. Full and proportional Stripe refunds with invoices attach a credit note to the existing refund, retaining the original invoice.
 - Configure the exact registered name and address, tax number, VAT ID if applicable, registration status and approved rates/exemption wording in Stripe before production. Payment email settings, the billing portal customer details editor and Stripe role permissions also require configuration. `STRIPE_SIMPLIFIED_INVOICES=1` is opt-in only after tax confirmation that the applicable test checkout can omit a full address at €250 or below. Stripe may still collect what it requires. The threshold is based on the invoice total. Higher contributions remain available.

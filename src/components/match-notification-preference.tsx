@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { useId, useState } from "react";
 import type { MatchNotificationConnection, MatchNotificationMode } from "@/lib/match-notification-preference";
 
@@ -40,20 +41,20 @@ export function ManageMatchNotifications({ requestId, initialMode, connection }:
   const [mode, setMode] = useState(initialMode);
   const [saved, setSaved] = useState(initialMode);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [result, setResult] = useState<"saved" | "failed" | null>(null);
 
   async function save() {
     setSaving(true);
-    setMessage("");
+    setResult(null);
     try {
       const response = await fetch(`/api/requests/${requestId}/notifications`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode }),
       });
       if (!response.ok) throw new Error();
       setSaved(mode);
-      setMessage("Notification preference saved.");
+      setResult("saved");
     } catch {
-      setMessage("Couldn’t save your preference. Please try again.");
+      setResult("failed");
     } finally {
       setSaving(false);
     }
@@ -65,6 +66,8 @@ export function ManageMatchNotifications({ requestId, initialMode, connection }:
     <button className="btn btn-secondary mt-2" type="button" disabled={saving || mode === saved} onClick={save}>
       {saving ? "Saving…" : "Save preference"}
     </button>
-    <p className="mt-1 text-sm" role="status">{message}</p>
+    {result && <Notification className="mt-2" tone={result === "saved" ? "success" : "error"}>
+      {result === "saved" ? "Notification preference saved." : "Couldn’t save your preference. Please try again."}
+    </Notification>}
   </details>;
 }

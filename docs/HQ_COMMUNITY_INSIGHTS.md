@@ -1,0 +1,31 @@
+# SimbaCasa HQ Community & Insights
+
+## Local review
+
+- HQ preview at http://127.0.0.1:4037/admin/insights and public homepage at http://127.0.0.1:4021/.
+- The HQ preview uses a separate synthetic PostgreSQL/PostGIS database. The regular local preview now has four approved demo hosts, four untouched applicants and clearly labelled fictional marketplace activity across ten additional destinations.
+- Access follows existing HQ authentication. Owner and reviewer accounts can read the community dashboard. Only owners can query or see financial figures. HQ emits no GA4 tracking.
+
+## Measures and coverage
+
+| Section | Supported data | Limits |
+| --- | --- | --- |
+| Community | Current approved and verified totals, pending applications and outstanding checks, dated submitted, approved, verified and activated milestones | Missing legacy timestamps cannot be reconstructed. Milestone counts are dated events, and pending counts can overlap. An ordered cohort conversion rate is not available. |
+| Marketplace | Current offers and searches use the same verified owner, entitlement and date rules as marketplace discovery. City supply and demand, publication trends, partial fulfilment, retained listing status and confirmed member stays are included. | Hard-deleted records are unavailable. Time to a confirmed connection uses surviving linked offer records with at least three valid examples. Multiple date blocks under one arrangement count once. |
+| GA4 | Aggregate totals, period comparison, active-user trend, new/returning, device, country, channels, sources and allowlisted public pages | Consent-only population. Empty reports, thresholding and provider failures are shown explicitly. GA4 and database populations are not an exact conversion funnel. |
+| Membership | Current active subscriptions, monthly and annual split, standardised gross monthly recurring revenue, first contract confirmations, recorded recurring invoices, failed-invoice identifiers and scheduled cancellations | First contract confirmations and invoice counts do not supply a complete historical renewal breakdown. Reconciled Stripe payouts and taxes are not available. |
+| Cash receipts | Recorded gross membership payments and voluntary contribution amounts grouped by recorded currency, with confirmed cancellation refund counts where status was captured | Joining contribution amounts and complete refund status histories are not available from the dashboard ledger. No net revenue, inferred refund amounts or cross-currency totals are shown. |
+| AI publishing | The extraction cache confirms the feature exists | It has no durable event time, failure, tokens, duration or provider billing ledger. There are no reliable historical totals or costs to report. |
+
+## Configure GA4 reporting
+
+1. Use GA4 property `569671852` for SimbaCasa. Verified on 15 December 2026 in Google Analytics: the **SimbaCasa Web** stream points to `https://simbacasa.com`, stream ID `16547981940`, measurement ID `G-ZF7Z937XZQ`. Property `565677829` is the separate Space Outside Time site and must never be used for SimbaCasa HQ.
+2. In Google Cloud, select the approved project for this environment. In **APIs & Services → Library**, enable **Google Analytics Data API**.
+3. In **IAM & Admin → Service Accounts**, create a dedicated account for HQ reporting. It does not need a broad project IAM role for access to a GA4 property.
+4. In GA4, use **Admin → Property access management → + → Add users**. Enter the service account email and grant **Viewer** on that property only.
+5. Provide the service account private key through the deployment platform’s server-only secret settings. Set `HQ_GA4_PROPERTY_ID` to the verified numeric property ID, `HQ_GA4_SERVICE_ACCOUNT_EMAIL` to the service account email, and `HQ_GA4_SERVICE_ACCOUNT_PRIVATE_KEY` to the private PEM. Both actual newlines and escaped newline sequences are supported. Keep these out of client code and Git, and use separate credentials and a separate property for staging.
+6. Open HQ Community & Insights as an authorised staff member and select a range with consented traffic. Check the totals in GA4 with the same date range and property time zone. The dashboard caches successful report bundles for an hour. Reload after the cache interval to verify the displayed refresh timestamp.
+
+The integration uses the Analytics read-only OAuth scope and Google’s aggregated Data API endpoints. Requests are bounded by timeouts and use two report batches. The synthetic HQ lane never calls Google. Live access has not been granted or tested. Google Cloud Console blocked the available signed-in account pending two-step verification. Resume in the existing company-owned project after an authorised administrator gains access. This check also found Enhanced Measurement enabled on SimbaCasa Web. No stream settings were changed. Review that setting against the approved page-view-only tracking configuration before staging sign-off. The dashboard is independent of the marketplace launch.
+
+Official references [GA4 Data API quickstart](https://developers.google.com/analytics/devguides/reporting/data/v1/quickstart), [GA4 access management](https://support.google.com/analytics/answer/9305587), and [GA4 report format](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport).

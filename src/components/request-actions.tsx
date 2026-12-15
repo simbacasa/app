@@ -1,5 +1,8 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
+import { ConnectionConfirmation } from "./v6/connection-confirmation";
+
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { formatRange, fromDayNumber } from "@/lib/dates";
@@ -10,6 +13,7 @@ import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 
+import { trackLaunchEvent } from "@/lib/launch-analytics";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -29,7 +33,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
-  const [offerContribution, setOfferContribution] = useState(false);
+  const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
   const [error, setError] = useState("");
 
   function closeConfirmation() {
@@ -53,22 +57,16 @@ export function RequestActions({ id, from, management = false, status, datesPass
         return;
       }
       setConfirming(false);
-      setOfferContribution(Boolean(result?.offerVoluntaryContribution));
+      if (result?.connection) {
+        if (result.complete) trackLaunchEvent("successful_home_connection");
+        setConnection({ partial: !result.complete });
+      }
       router.refresh();
     } catch { setError("Couldn’t update your post."); }
     finally { setBusy(false); }
   }
 
-  if (offerContribution) return (
-    <div className="card space-y-3 p-4">
-      <h3 className="v6-h2">You found a home!</h3>
-      <p>If you’d like to help us make more connections like yours possible, you can become an monthly member.</p>
-      <div className="flex flex-wrap gap-3">
-        <Link href="/membership" className="btn btn-primary">Choose your contribution</Link>
-        <button type="button" className="btn btn-secondary" onClick={() => setOfferContribution(false)}>Maybe later</button>
-      </div>
-    </div>
-  );
+  if (connection) return <ConnectionConfirmation host={false} partial={connection.partial} onClose={() => setConnection(null)} />;
 
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.
@@ -84,7 +82,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
         })}>Restore dates</button>
       </div>
     ))}
-    {error && !confirming && <p role="alert">{error}</p>}
+    {error && !confirming && <Notification tone="error">{error}</Notification>}
   </div>;
 
   if (datesPassed && !coveredPeriods.length) {
@@ -101,7 +99,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
         {restore}
         <div className={actionsClass}>
           {editLink}
-          <button type="button" onClick={() => setConfirming(true)} className="btn btn-gold">
+          <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-gold"}>
             {language === "de" ? "Termine als gefunden markieren" : "Mark dates as found"}
           </button>
         </div>
@@ -146,7 +144,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
       <div className={actionsClass}>
         {editLink}
         {!coveredPeriods.length && <>
-          {error && <p role="alert">{error}</p>}
+          {error && <Notification tone="error">{error}</Notification>}
           <button onClick={() => updateStatus({ status: "open" })} disabled={busy} className="btn btn-secondary">
             Still looking
           </button>

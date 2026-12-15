@@ -12,7 +12,8 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
-import { canSubmitIdentity, hasAcceptedOnboarding } from "./onboarding-progress";
+import { accountEmailNeeded, canSubmitIdentity, hasAcceptedOnboarding } from "./onboarding-progress";
+import { communityActivationPending } from "./community-activation-policy";
 import { idCheckRequiredToPublish } from "./pilot-flags";
 
 /** The signed-in user, or null. */
@@ -54,6 +55,7 @@ export async function requirePublisher(): Promise<User> {
 
 export function requirePublishingOnboarding(user: User): void {
   requireOnboarding(user);
+  if (accountEmailNeeded(user) || communityActivationPending(user)) throw new OnboardingRequiredError();
   if (needsIdCheckToPublish(user)) throw new IdCheckRequiredError();
 }
 
@@ -82,14 +84,8 @@ export function isIdVerified(user: Pick<User, "idCheckStatus">): boolean {
 }
 
 /** Approved by an admin (or here before invites existed). */
-export function isMember(user: Pick<User, "memberStatus">): boolean {
-  return user.memberStatus === "member";
-}
-
-export async function requireAdmin(): Promise<User> {
-  const user = await requireUser();
-  if (!user.isAdmin) throw new ForbiddenError();
-  return user;
+export function isMember(user: Pick<User, "memberStatus"> & Parameters<typeof accountEmailNeeded>[0] & Parameters<typeof communityActivationPending>[0]): boolean {
+  return user.memberStatus === "member" && !accountEmailNeeded(user) && !communityActivationPending(user);
 }
 
 export class UnauthorizedError extends Error {

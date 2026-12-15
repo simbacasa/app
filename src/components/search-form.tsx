@@ -4,6 +4,8 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { orderDateInputs } from "@/lib/dates";
 import { StayDateCalendar } from "./date-range-calendar";
+import { SearchFilter } from "@/components/v6/search-filter";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
 import { RetroError } from "@/components/v6/retro-error";
 import { useRouter, useSearchParams } from "next/navigation";
 import { noticeboardNeighbourhood, selectedDistricts } from "@/lib/noticeboard-search";
@@ -64,7 +66,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
     setCheckOut(last);
   }
 
-  const [guests, setGuests] = useState(params.get("guests") ?? "1");
+  const [guests, setGuests] = useState(params.get("guests") ?? (locationInToolbar ? "" : "1"));
   const [maxPrice, setMaxPrice] = useState(params.get("maxPrice") ?? "");
   // Old links without a unit meant a nightly budget.
   const [budgetUnit, setBudgetUnit] = useState<PricePeriod | "total" | null>(() => {
@@ -75,6 +77,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const [types, setTypes] = useState(() => readHomeTypes(params.get("roomType")));
   const [amenities, setAmenities] = useState(() => readAmenities(params.get("amenities")));
   const [furnished, setFurnished] = useState(params.get("furnished") === "1");
+  const [smokeFree, setSmokeFree] = useState(params.get("smokeFree") === "1");
   const [utilities, setUtilities] = useState(params.get("utilities") === "1");
   const [flintaOnly, setFlintaOnly] = useState(params.get("flintaOnly") === "1");
   const [anmeldung, setAnmeldung] = useState(params.get("anmeldung") === "1");
@@ -82,7 +85,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const [pets, setPets] = useState(params.get("pets") === "1");
   // Secondary filters start folded away everywhere; open only if one is on.
   const activeFilters =
-    [flintaOnly, anmeldung && hasAnmeldung(country), pets, canFilterSwaps && swapOnly, furnished, utilities, amenities.length > 0]
+    [flintaOnly, anmeldung && hasAnmeldung(country), pets, canFilterSwaps && swapOnly, furnished, utilities, smokeFree, amenities.length > 0]
       .filter(Boolean).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
@@ -102,7 +105,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
   function resetFilters() {
     const next = new URLSearchParams(params.toString());
-    for (const key of [...additionalFilterKeys, "filters", "n"]) next.delete(key);
+    for (const key of [...additionalFilterKeys, "districts", "boardArea", "filters", "n"]) if (key !== "maxPrice" && key !== "budgetUnit") next.delete(key);
     router.push(exploreHref(people ? "people" : "homes", next), { scroll: false });
     onSearch?.();
   }
@@ -118,11 +121,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     // A date range is optional, but a single endpoint is incomplete.
-    if (invalid || missingCurrency || !checkIn !== !checkOut) return;
+    if (invalid || (!locationInToolbar && missingCurrency) || !checkIn !== !checkOut) return;
 
     const q = new URLSearchParams();
     if (locationInToolbar) {
-      for (const key of ["boardCity", "boardCountry", "boardArea", "districts", "city", "country", "place", "lat", "lng", "bbox", "sort"]) {
+      for (const key of ["boardCity", "boardCountry", "city", "country", "place", "lat", "lng", "bbox", "sort", "when", "length", "lengthUnit", "moveIn", "maxPrice", "budgetUnit"]) {
         const value = params.get(key);
         if (value) q.set(key, value);
       }
@@ -139,18 +142,19 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         q.set("boardCountry", country);
       }
     }
-    if (!locationInToolbar && !publishing && city && districts.length) q.set("districts", districts.join("|"));
+    if (!publishing && city && districts.length) q.set("districts", districts.join("|"));
     const lang = params.get("lang");
     if (lang) q.set("lang", lang);
     const [start, end] = orderDateInputs(checkIn, checkOut);
     if (start) q.set("checkIn", start);
     if (end) q.set("checkOut", end);
-    if (guests) q.set("guests", guests);
+    if (guests && (!locationInToolbar || people)) q.set("guests", guests);
     // Prices are in local currencies, so a budget needs a city to be in one.
-    if (maxPrice && (place || (scopedCity && country))) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
+    if (!locationInToolbar && maxPrice && (place || (scopedCity && country))) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
     if (publishing && roomType) q.set("roomType", roomType);
     if (!publishing && types.length) q.set("roomType", types.join("|"));
     if (filters && furnished) q.set("furnished", "1");
+    if (filters && smokeFree) q.set("smokeFree", "1");
     if (filters && utilities) q.set("utilities", "1");
     if (filters && amenities.length) q.set("amenities", amenities.join("|"));
     if (flintaOnly) q.set("flintaOnly", "1");
@@ -161,24 +165,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
     } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
     if (onQuery) onQuery(q);
-    else router.push(exploreHref(people ? "people" : "homes", q), { scroll: !locationInToolbar });
+    else router.push(exploreHref(people ? "people" : "homes", q), { scroll: false });
     onSearch?.();
   }
 
-  return (
-    <form id={formId} onSubmit={submit} onReset={event => { if (locationInToolbar) { event.preventDefault(); resetFilters(); } }} suppressHydrationWarning className={`v3-search ${compact ? "p-4 lg:p-5" : "p-4 sm:p-6"}`}>
-      {!locationInToolbar && <>
-      {/* The essentials, always visible. On a wide screen with `compact`
-          (the results page) they sit in one row with the button. */}
-      <div className={compact
-        ? "grid gap-3 grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem_auto] lg:items-end"
-        : "grid gap-3 grid-cols-2"}>
-        {!locationInToolbar && <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2"}>
-          <label className="label" htmlFor={`place-${id}`}>Where</label>
-          <PlaceInput id={`place-${id}`} place={place} initialText={scopedCity ?? undefined}
-            onEdit={clearLocation} onClear={city ? clearLocation : undefined}
-            onChange={setPlace} placeholder={publishing ? "Your city or area" : "Any city, or leave empty"} />
-          {districtOptions.length > 0 && (
+  const neighbourhoodPicker = districtOptions.length > 0 && (
             <div className="mt-1">
               <button type="button" className="v6-link inline-flex min-h-11 items-center gap-1.5 text-sm"
                 aria-expanded={showDistricts} aria-controls={`districts-${id}`} onClick={() => setShowDistricts(!showDistricts)}>
@@ -195,7 +186,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
                     const active = districts.some((value) => noticeboardNeighbourhood(value) === noticeboardNeighbourhood(district));
                     return (
                       <button key={district} type="button" aria-pressed={active}
-                        className={`min-h-11 border px-2.5 text-sm ${active ? "border-petrol bg-petrol text-background" : "border-line-strong text-petrol hover:bg-petrol-tint"}`}
+                        className={`retro-choice min-h-11 border px-2.5 text-sm ${active ? "border-petrol bg-petrol text-background" : "border-line-strong text-petrol hover:bg-petrol-tint"}`}
                         onClick={() => setDistricts(active
                           ? districts.filter((value) => noticeboardNeighbourhood(value) !== noticeboardNeighbourhood(district))
                           : [...districts, district])}>
@@ -206,7 +197,23 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
                 </div>
               </div>
             </div>
-          )}
+          );
+
+  return (
+    <form id={formId} onSubmit={submit} onReset={event => { if (locationInToolbar) { event.preventDefault(); resetFilters(); } }} suppressHydrationWarning className={`v3-search ${compact ? "p-4 lg:p-5" : "p-4 sm:p-6"}`}>
+      {locationInToolbar && neighbourhoodPicker}
+      {!locationInToolbar && <>
+      {/* The essentials, always visible. On a wide screen with `compact`
+          (the results page) they sit in one row with the button. */}
+      <div className={compact
+        ? "grid gap-3 grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem_auto] lg:items-end"
+        : "grid gap-3 grid-cols-2"}>
+        {!locationInToolbar && <div className={compact ? "col-span-2 lg:col-span-1" : "col-span-2"}>
+          <label className="label" htmlFor={`place-${id}`}>Where</label>
+          <PlaceInput id={`place-${id}`} place={place} initialText={scopedCity ?? undefined}
+            onEdit={clearLocation} onClear={city ? clearLocation : undefined}
+            onChange={setPlace} placeholder={publishing ? "Your city or area" : "Any city, or leave empty"} />
+          {neighbourhoodPicker}
         </div>}
         <div>
           <label className="label" htmlFor={`checkIn-${id}`}>{people ? "Free from" : publishing ? "Move in" : "Check in"}</label>
@@ -244,34 +251,40 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       </>}
 
       {/* Budget and type of home: two of the first things people decide. */}
-      <fieldset className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem]">
-        <legend className="font-medium">Budget &amp; people</legend>
-        <div className="min-w-0">
+      {(!locationInToolbar || people) && <fieldset className={locationInToolbar ? "mt-3" : "mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem]"}>
+        {!locationInToolbar && <legend className="font-medium">Budget &amp; people</legend>}
+        {!locationInToolbar && <div className="min-w-0">
           <label className="label" htmlFor={`maxPrice-${id}`}>
             {people ? "Your price" : "Budget"}{country ? ` (${currencySymbol(currencyFor(country))})` : ""}
           </label>
           <input suppressHydrationWarning id={`maxPrice-${id}`} type="number" min={0} inputMode="numeric"
                  className="field" placeholder="Any" disabled={!country} aria-describedby={country ? undefined : `budget-hint-${id}`}
                  value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
-          <div role="group" aria-label={people ? "Price unit" : "Budget unit"} className="mt-2 flex flex-wrap gap-1">
+          <div role="group" aria-label={people ? "Price unit" : "Budget unit"} className="mt-2 grid grid-cols-3 gap-1">
             {([
               ["night", "Per night"], ["week", "Per week"], ["month", "Per month"],
               ...(!people && nights > 0 ? [["total", "Total stay"]] as const : []),
             ] as const).map(([value, label]) => (
               <button key={value} type="button" aria-pressed={unit === value}
-                className="btn btn-secondary min-h-11 !px-2 !text-xs aria-pressed:!bg-petrol aria-pressed:!text-background"
+                className={`btn btn-secondary retro-compact-control w-full min-w-0 !px-1 ${value === "total" ? "col-span-full" : ""}`}
                 onClick={() => setBudgetUnit(value)}>{label}</button>
             ))}
           </div>
           {people && country && <p className="mt-1 text-xs text-ink-muted">Compare your rate with each member’s budget.</p>}
           {!people && country && nights === 0 && <p className="mt-1 text-xs text-ink-muted">Without dates, the budget checks advertised rates in this unit.</p>}
           {!country && <p id={`budget-hint-${id}`} className={`mt-1 text-[0.8125rem] ${maxPrice ? "font-medium text-ink" : "text-ink-muted"}`}>{people ? "Choose a city to set a price." : "Choose a city to set a budget."}</p>}
-        </div>
-        <div>
+        </div>}
+        {locationInToolbar ? <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="text-sm font-medium" htmlFor={`guests-${id}`}>{german ? "Anzahl der Personen" : "Number of people"}</label>
+          <select id={`guests-${id}`} className="field w-auto min-w-24" value={guests} onChange={event => setGuests(event.target.value)}>
+            <option value="">{german ? "Beliebig" : "Any"}</option>
+            {Array.from({ length: 20 }, (_, index) => index + 1).map(count => <option key={count} value={count}>{count}</option>)}
+          </select>
+        </div> : <div>
           <label className="label" htmlFor={`guests-${id}`}>{people ? "Room for" : "People"}</label>
           <input id={`guests-${id}`} type="number" min={1} max={20} className="field" value={guests} onChange={(e) => setGuests(e.target.value)} />
-        </div>
-      </fieldset>
+        </div>}
+      </fieldset>}
         {publishing ? <div className="mt-3">
           <label className="label" htmlFor={`roomType-${id}`}>{homeTypeCopy[german ? "de" : "en"].label}</label>
           <select suppressHydrationWarning id={`roomType-${id}`} className="field" value={roomType}
@@ -293,9 +306,9 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       {filters && !locationInToolbar && <div className="mt-2 flex justify-end">
         <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
                 aria-controls={`more-filters-${id}`}
-                className="btn btn-secondary gap-2 !px-3 !text-sm">
-          <span aria-hidden className="grid size-4 shrink-0 place-items-center border border-current text-petrol">
-            <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" shapeRendering="crispEdges">
+                className="btn btn-secondary retro-compact-control gap-2 !px-3">
+          <span aria-hidden className="grid size-5 shrink-0 place-items-center text-petrol">
+            <svg viewBox="0 0 12 12" width="16" height="16" fill="currentColor" shapeRendering="crispEdges">
               <path d="M2 5h8v2H2z" />
               {!showFilters && <path d="M5 2h2v8H5z" />}
             </svg>
@@ -309,8 +322,8 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         </button>
       </div>}
 
-      {filters && (locationInToolbar || showFilters) && (
-        <div id={`more-filters-${id}`} className="mt-4 grid gap-4">
+      {filters && (
+        <div id={`more-filters-${id}`} hidden={!locationInToolbar && !showFilters} className="mt-4 space-y-4">
           <fieldset className="border-t border-line pt-2">
           <legend className="font-medium">Home preferences</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -318,15 +331,16 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
               <SearchFilter checked={anmeldung} onChange={setAnmeldung} label="Anmeldung possible" />
             )}
             <SearchFilter checked={furnished} onChange={setFurnished} label="Furnished" />
+            <SearchFilter checked={smokeFree} onChange={setSmokeFree} label={german ? "Rauchfrei" : "No indoor smoking"} />
             <SearchFilter checked={utilities} onChange={setUtilities} label="Utilities included" />
             <SearchFilter checked={pets} onChange={setPets} label="Pets allowed" />
             {canFilterSwaps && <SearchFilter checked={swapOnly} onChange={setSwapOnly} label="Swap possible" />}
             <SearchFilter checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
           </div>
           </fieldset>
-          <details open={locationInToolbar || amenities.length > 0} className="border-t border-line">
-            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Amenities{amenities.length > 0 ? ` (${amenities.length})` : ""}</summary>
-            <div className="grid grid-cols-2 gap-2">
+          <details>
+            <AccordionSummary count={amenities.length}>Amenities</AccordionSummary>
+            <div className="mt-2 grid grid-cols-2 gap-2">
               {filterableAmenities.map(key => (
                 <SearchFilter key={key} label={amenityLabels[key]} checked={amenities.includes(key)}
                   onChange={checked => setAmenities(values => checked ? [...values, key] : values.filter(value => value !== key))} />
@@ -344,25 +358,5 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       </button>
       </div>}
     </form>
-  );
-}
-
-
-function SearchFilter({ checked, onChange, label }: {
-  checked: boolean; onChange: (checked: boolean) => void; label: string;
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2 border border-petrol px-2.5 py-2 text-sm leading-tight text-petrol shadow-[inset_1px_1px_0_var(--color-surface),inset_-2px_-2px_0_var(--color-line-strong)] hover:bg-petrol-tint has-[:checked]:border-petrol-deep has-[:checked]:bg-petrol has-[:checked]:text-background has-[:checked]:shadow-[inset_1px_1px_0_var(--color-petrol-deep)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-petrol">
-      <input suppressHydrationWarning type="checkbox" className="peer sr-only" checked={checked}
-             onChange={(event) => onChange(event.target.checked)} />
-      <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center border border-current peer-checked:border-gold peer-checked:bg-gold peer-checked:text-petrol-deep">
-        {checked && (
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" shapeRendering="crispEdges">
-            <path d="M2 5h2v2h2V5h2V3h2v3H8v2H6v2H4V8H2z" />
-          </svg>
-        )}
-      </span>
-      {label}
-    </label>
   );
 }

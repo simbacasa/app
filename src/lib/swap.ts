@@ -135,7 +135,7 @@ export async function hostSearchesFor(ids: number[], exceptUserId: string): Prom
      JOIN users u ON u.id = l.host_id
      JOIN housing_requests r ON r.seeker_id = l.host_id AND r.swap_listing_id = l.id
      WHERE l.id = ANY($1) AND l.host_id <> $2 AND l.status = 'published'
-       AND u.member_status = 'member' AND NOT u.is_banned
+       AND u.member_status = 'member' AND NOT u.is_banned AND u.id_check_status = 'verified'
        AND r.status = 'open' AND r.check_out > $3`,
     [ids, exceptUserId, todayInBerlin()] as never[],
   )) as unknown as { listing_id: number; name: string | null; city: string; city_lat: number;

@@ -1,0 +1,69 @@
+export const radians = Math.PI / 180;
+export const globeSize = 216;
+export const baseRadius = 101;
+export type View = { lat: number; lng: number };
+
+export function project(lat: number, lng: number, view: View) {
+  const phi = lat * radians;
+  const delta = (lng - view.lng) * radians;
+  const tilt = view.lat * radians;
+  const x = Math.cos(phi) * Math.sin(delta);
+  const y = Math.cos(tilt) * Math.sin(phi) - Math.sin(tilt) * Math.cos(phi) * Math.cos(delta);
+  const z = Math.sin(tilt) * Math.sin(phi) + Math.cos(tilt) * Math.cos(phi) * Math.cos(delta);
+  const scale = baseRadius / globeSize;
+  return { x: .5 + x * scale, y: .5 - y * scale, z };
+}
+
+const palettes = {
+  current: {
+    ocean: [[35, 98, 110], [75, 146, 164], [112, 176, 194], [143, 196, 211], [165, 211, 223]],
+    land: [[36, 91, 74], [75, 125, 83], [112, 157, 98], [153, 180, 118], [185, 200, 139]],
+  },
+  pastel: {
+    ocean: [[0, 82, 83], [103, 158, 175], [119, 179, 187], [149, 196, 209], [169, 213, 222]],
+    land: [[0, 82, 83], [106, 151, 129], [133, 173, 147], [157, 192, 162], [182, 209, 179]],
+  },
+};
+
+export type GlobePalette = keyof typeof palettes | "flat" | "rim";
+const flatColours = {
+  land: [[182, 209, 179], [174, 202, 172]],
+  ocean: [[169, 213, 222], [161, 206, 216]],
+  grid: [[163, 209, 219], [155, 202, 213]],
+  outline: [0, 82, 83],
+};
+
+export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray, view: View, frame: ImageData, palette: GlobePalette = "rim") {
+  const legacy = palette === "current" || palette === "pastel" ? palettes[palette] : null;
+  const tilt = view.lat * radians;
+  const st = Math.sin(tilt), ct = Math.cos(tilt);
+  const radius = baseRadius;
+  const data = frame.data;
+  for (let y = 0; y < globeSize; y++) {
+    const py = (globeSize / 2 - y - .5) / radius;
+    for (let x = 0; x < globeSize; x++) {
+      const px = (x + .5 - globeSize / 2) / radius;
+      const offset = (y * globeSize + x) * 4;
+      const squared = px * px + py * py;
+      if (squared > 1) { data[offset + 3] = 0; continue; }
+      const z = Math.sqrt(1 - squared);
+      const lat = Math.asin(py * ct + z * st) / radians;
+      const lon = Math.atan2(px, z * ct - py * st) / radians + view.lng;
+      const u = Math.floor((((lon + 180) % 360 + 360) % 360) * 2);
+      const v = Math.max(0, Math.min(359, Math.floor((90 - lat) * 2)));
+      const isLand = mask[(v * 720 + u) * 4] > 128;
+      const coast = squared > .965;
+      const grid = !isLand && (Math.abs(lat - Math.round(lat / 30) * 30) < .24 || Math.abs(lon - Math.round(lon / 30) * 30) < .24);
+      if (legacy) {
+        const lighting = .47 * z - .29 * px + .23 * py + .34;
+        const level = Math.max(1, Math.min(4, Math.floor(lighting * 5 + ((x + y) % 2) * .28) - Number(grid)));
+        data.set((isLand ? legacy.land : legacy.ocean)[coast ? 0 : level], offset);
+      } else {
+        const rim = palette === "rim" && squared > .91 && px - py > -.25 ? 1 : 0;
+        data.set(coast ? flatColours.outline : (isLand ? flatColours.land : grid ? flatColours.grid : flatColours.ocean)[rim], offset);
+      }
+      data[offset + 3] = 255;
+    }
+  }
+  ctx.putImageData(frame, 0, 0);
+}

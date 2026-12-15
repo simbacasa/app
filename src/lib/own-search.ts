@@ -10,7 +10,7 @@ import { boxAround } from "./geo";
 import type { HousingRequest } from "./requests";
 
 type Own = Pick<HousingRequest, "id" | "city" | "country" | "cityLat" | "cityLng" | "checkIn" | "checkOut"
-  | "guests" | "maxBudgetCents" | "budgetPeriod" | "roomType" | "flintaOnly" | "needsAnmeldung" | "withPets"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay">>;
+  | "guests" | "maxBudgetCents" | "budgetPeriod" | "roomType" | "flintaOnly" | "needsAnmeldung" | "withPets"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay" | "preferredAmenities">>;
 
 export function ownSearchQuery(r: Own, period?: Block): URLSearchParams {
   const dates = period ?? requestPeriods(r).find(block => block.endDay > todayInBerlin());
@@ -32,6 +32,7 @@ export function ownSearchQuery(r: Own, period?: Block): URLSearchParams {
   if (r.flintaOnly) q.set("flintaOnly", "1");
   if (r.needsAnmeldung) q.set("anmeldung", "1");
   if (r.withPets) q.set("pets", "1");
+  if (r.preferredAmenities?.length) q.set("amenities", r.preferredAmenities.join("|"));
   q.set("mine", String(r.id));
   return q;
 }

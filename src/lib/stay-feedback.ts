@@ -1,3 +1,4 @@
+import { experiencesEnabled } from "./pilot-flags";
 /**
  * Private feedback after a stay (decided by Boris, 8 Dec 2026: "Only the
  * SimbaCasa team"). See docs/STAY_FEEDBACK.md.
@@ -89,23 +90,23 @@ export interface FeedbackStay {
   canAnswer: boolean;
 }
 
-async function ownFeedback(stayId: number, authorId: string): Promise<OwnFeedback | null> {
+async function ownFeedback(stayId: number, authorId: string, concern = false): Promise<OwnFeedback | null> {
   const [row] = await getDb()
     .select({ mood: stayFeedback.mood, note: stayFeedback.note, createdAt: stayFeedback.createdAt })
     .from(stayFeedback)
-    .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, authorId)))
+    .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, authorId), eq(stayFeedback.concernOnly, concern)))
     .limit(1);
   return row ?? null;
 }
 
 /** A stay this person took part in, with a member guest, for the feedback page. */
-export async function feedbackStay(stayId: number, userId: string, now: Date = new Date()): Promise<FeedbackStay | null> {
+export async function feedbackStay(stayId: number, userId: string, now: Date = new Date(), concern = false): Promise<FeedbackStay | null> {
   const stay = await stayForReview(stayId, userId);
   if (!stay) return null;
-  const mine = await ownFeedback(stayId, userId);
+  const mine = await ownFeedback(stayId, userId, concern);
   const canAnswer = mine
     ? feedbackEditable(mine.createdAt, now)
-    : feedbackWindowOpen(stay.endsOn, todayInBerlin(now));
+    : concern || feedbackWindowOpen(stay.endsOn, todayInBerlin(now));
   return { ...stay, mine, canAnswer };
 }
 
@@ -115,10 +116,12 @@ export async function feedbackToGive(userId: string, now: Date = new Date()): Pr
   const rows = await getDb()
     .select({ id: stays.id })
     .from(stays)
-    .leftJoin(stayFeedback, and(eq(stayFeedback.stayId, stays.id), eq(stayFeedback.authorId, userId)))
+    .leftJoin(stayFeedback, and(eq(stayFeedback.stayId, stays.id), eq(stayFeedback.authorId, userId), eq(stayFeedback.concernOnly, false)))
     .where(and(
       isNotNull(stays.guestId),
       or(eq(stays.hostId, userId), eq(stays.guestId, userId)),
+      isNull(stays.cancelledAt),
+      experiencesEnabled() ? isNull(stays.arrangementId) : undefined,
       lte(stays.endsOn, today),
       gt(stays.endsOn, today - FEEDBACK_PROMPT_DAYS),
       isNull(stayFeedback.id),
@@ -138,7 +141,7 @@ export type SaveResult =
 
 /** Save (or change) this person's answer. */
 export async function saveFeedback(
-  stayId: number, userId: string, mood: Mood, note: string | null, now: Date = new Date(),
+  stayId: number, userId: string, mood: Mood, note: string | null, now: Date = new Date(), concern = false,
 ): Promise<SaveResult> {
   const stay = await stayForReview(stayId, userId);
   if (!stay) return { ok: false, reason: "not_found" };
@@ -146,7 +149,7 @@ export async function saveFeedback(
   const [previous] = await db
     .select({ id: stayFeedback.id, mood: stayFeedback.mood, flagOpen: stayFeedback.flagOpen, createdAt: stayFeedback.createdAt })
     .from(stayFeedback)
-    .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, userId)))
+    .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, userId), eq(stayFeedback.concernOnly, concern)))
     .limit(1);
 
   if (previous) {
@@ -160,14 +163,14 @@ export async function saveFeedback(
     return { ok: true, id: previous.id, flagOpened };
   }
 
-  if (!feedbackWindowOpen(stay.endsOn, todayInBerlin(now))) return { ok: false, reason: "closed" };
+  if (!concern && !feedbackWindowOpen(stay.endsOn, todayInBerlin(now))) return { ok: false, reason: "closed" };
   const flagOpen = nextFlagOpen(mood, null);
   const [row] = await db.insert(stayFeedback).values({
     stayId, authorId: userId, role: stay.asHost ? "host" : "guest",
-    mood, note, createdAt: now, updatedAt: now, flagOpen,
+    mood, note, createdAt: now, updatedAt: now, flagOpen, concernOnly: concern,
   }).onConflictDoNothing().returning({ id: stayFeedback.id });
   // Two submits at once: the first one wins, the second is treated as an edit.
-  if (!row) return saveFeedback(stayId, userId, mood, note, now);
+  if (!row) return saveFeedback(stayId, userId, mood, note, now, concern);
   return { ok: true, id: row.id, flagOpened: flagOpen };
 }
 
@@ -267,6 +270,8 @@ export async function feedbackRemindersDue(today: number): Promise<FeedbackRemin
     .innerJoin(host, eq(host.id, stays.hostId))
     .innerJoin(guest, eq(guest.id, stays.guestId))
     .where(and(
+      isNull(stays.cancelledAt),
+      experiencesEnabled() ? isNull(stays.arrangementId) : undefined,
       lte(stays.endsOn, today - 1),
       gt(stays.endsOn, today - 1 - FEEDBACK_REMINDER_WINDOW_DAYS),
     ))
@@ -274,7 +279,8 @@ export async function feedbackRemindersDue(today: number): Promise<FeedbackRemin
   if (rows.length === 0) return [];
   const answered = await getDb().select({ stayId: stayFeedback.stayId, authorId: stayFeedback.authorId })
     .from(stayFeedback)
-    .where(sql`${stayFeedback.stayId} IN (${sql.join(rows.map((r) => sql`${r.stayId}`), sql`, `)})`);
+    .where(and(eq(stayFeedback.concernOnly, false),
+      sql`${stayFeedback.stayId} IN (${sql.join(rows.map((r) => sql`${r.stayId}`), sql`, `)})`));
   const done = new Set(answered.map((a) => `${a.stayId} ${a.authorId}`));
   const out: FeedbackReminder[] = [];
   for (const r of rows) {

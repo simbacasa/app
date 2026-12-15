@@ -26,18 +26,18 @@ export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
   const override = useNavTabOverride();
   return (
     <nav aria-label="Quick" className="v6-bottom-nav relative bg-background">
-      <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[520px] grid-cols-[minmax(44px,0.8fr)_repeat(4,minmax(0,1fr))] px-2 lg:h-[calc(var(--v6-nav-row)+2px)] lg:grid-cols-4 lg:border lg:border-petrol-deep lg:shadow-[3px_3px_0_var(--color-line-strong)]">
+      <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[520px] grid-cols-[minmax(44px,0.8fr)_repeat(4,minmax(0,1fr))] px-2 lg:h-[calc(var(--v6-nav-row)+2px)] lg:grid-cols-4 lg:border lg:border-petrol-deep lg:shadow-[2px_2px_0_color-mix(in_srgb,var(--color-petrol)_28%,transparent)]">
         <li className="border-r border-line lg:absolute lg:inset-y-0 lg:left-0 lg:w-16">
           <Link href="/" aria-label="Home" title="Home" aria-current={path === "/" ? "page" : undefined}
-                className="flex h-full min-h-11 items-center justify-center hover:bg-petrol-tint focus-visible:bg-petrol-tint active:shadow-[inset_2px_2px_var(--color-line-strong)] aria-[current=page]:bg-petrol-tint">
-            <LionSeal size={38} />
+                className="taskbar-shortcut flex h-full min-h-11 items-center justify-center">
+            <LionSeal size={38} className="taskbar-seal" />
           </Link>
         </li>
         {NAV_ITEMS.map((it) => {
           const on = override ? it.icon === override : it.match(path);
-          const className = `flex h-full w-full min-h-12 flex-col items-center justify-center gap-0.5 action-meta ${on ? "text-petrol" : "text-ink-muted"}`;
+          const className = "taskbar-shortcut action-meta flex h-full w-full min-h-12 flex-col items-center justify-center gap-0.5";
           const content = <>
-            <Image src={`/icons/navigation/${it.icon}.png`} alt="" width={32} height={32} unoptimized className="[image-rendering:pixelated]" />
+            <Image src={`/icons/navigation/${it.icon}.png`} alt="" width={32} height={32} unoptimized className="taskbar-icon [image-rendering:pixelated]" />
             {it.label}
             <span aria-hidden className={`mt-0.5 h-0.5 w-5 ${on ? "bg-petrol" : "bg-transparent"}`} />
           </>;

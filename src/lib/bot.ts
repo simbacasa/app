@@ -1,8 +1,10 @@
+import { communityMessagePayload, sendCommunityMessage } from "./telegram-direct";
+import { eligibleForActivation } from "./community-activation-policy";
+import { onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 import { liveOfferFilter } from "./post-discovery";
-import { hasActiveMembership } from "./publishing-rights";
 /**
  * The SimbaCasa bot, over the Telegram Bot API.
  *
@@ -32,12 +34,11 @@ import { isOwnPublishedListing } from "./swap";
 import { getActiveMemberSearch, REQUEST_ROOM_LABEL } from "./requests";
 import { formatAllRates, formatRate } from "./pricing";
 import { formatRange, todayInBerlin } from "./dates";
-import { areaOf } from "./visibility";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget,
-  inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
+  inactiveOfferPosts, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
 } from "./telegram-posts";
 import { longestStay, swapTopicId, topicFor, topicId, type Place } from "./telegram-topics";
 
@@ -45,6 +46,12 @@ export { botCall, isBotConfigured };
 
 export function siteUrl(path = ""): string {
   return (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "") + path;
+}
+
+/** Administration lives only on HQ. Staff alerts link there, or carry no link if HQ isn't configured. */
+function hqLink(path: string): string {
+  const origin = process.env.HQ_ORIGIN?.replace(/\/$/, "");
+  return origin ? `: ${origin}${path}` : " in SimbaCasa HQ.";
 }
 
 /** The group: its numeric chat id, e.g. -1001234567890. */
@@ -86,16 +93,30 @@ async function dm(userId: string, html: string) {
 
 /* ---------------------------------------------------------------- joining */
 
-/** After an admin approves someone: welcome them, and let them into the group. */
 export async function onMemberApproved(userId: string) {
-  const invite = process.env.TELEGRAM_GROUP_INVITE_LINK;
-  await quietly("send the welcome", () => dm(userId, [
-    "<b>Welcome to SimbaCasa!</b> An admin approved you.",
-    "",
-    `Continue setting up your SimbaCasa account: ${siteUrl("/join")}`,
-    ...(invite ? ["", `Join the group here: ${invite}`, "The bot will let you in."] : []),
-  ].join("\n")));
-  await approveWaitingGroupRequest(userId);
+  await quietly("send the onboarding update", async () => {
+    const [person] = await getDb().select().from(users).where(eq(users.id, userId));
+    if (!person) return;
+    if (onboardingReady(person)) {
+      await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
+      await approveWaitingGroupRequest(userId);
+    } else if (eligibleForActivation(person) && !person.communityLaunchWaivedAt) {
+      await sendCommunityMessage(userId, "community-joining-request", "joining");
+    }
+  });
+}
+
+export async function onApplicationSubmitted(userId: string) {
+  await sendCommunityMessage(userId, "community-application-submitted", "submitted");
+}
+
+export async function onApplicationFollowup(userId: string) {
+  await quietly("send the application follow-up", async () => {
+    const [person] = await getDb().select().from(users).where(eq(users.id, userId));
+    if (person?.memberStatus !== "pending" || !person.applicationFollowupRequestedAt
+      || person.applicationFollowupAnsweredAt) return;
+    await sendCommunityMessage(userId, `community-followup:${person.applicationFollowupRequestedAt.toISOString()}`, "followup");
+  });
 }
 
 async function approveWaitingGroupRequest(userId: string) {
@@ -108,6 +129,7 @@ async function approveWaitingGroupRequest(userId: string) {
 }
 
 export async function onMemberRejected(userId: string) {
+  await sendCommunityMessage(userId, "community-application-rejected", "rejected");
   await quietly("decline a waiting group join request", async () => {
     const chatId = await telegramIdOf(userId);
     const group = groupId();
@@ -116,20 +138,19 @@ export async function onMemberRejected(userId: string) {
 }
 
 export async function onIdChecked(userId: string, decision: "verified" | "rejected") {
-  const message = decision === "verified"
-    ? ["<b>You’re in! Welcome to SimbaCasa.</b>", "You can now message other members.",
-      "", `Pick up where you left off: ${siteUrl("/verify")}`]
-    : ["<b>Could you try those photos again?</b>", "We couldn’t confirm your identity from the photos you sent.",
-      "", `Send new photos: ${siteUrl("/verify")}`];
-  await quietly("send the ID check result", () => dm(userId, message.join("\n")));
-  if (decision === "verified") await approveWaitingGroupRequest(userId);
+  if (decision === "verified") return onMemberApproved(userId);
+  await quietly("send the identity retry", async () => {
+    const [person] = await getDb().select().from(users).where(eq(users.id, userId));
+    if (person?.idCheckStatus !== "rejected" || !person.idCheckedAt) return;
+    await sendCommunityMessage(userId, `identity-retry:${person.idCheckedAt.toISOString()}`, "identity");
+  });
+}
+
+export async function onCommunityActivated(userId: string) {
+  await onMemberApproved(userId);
 }
 
 /* ---------------------------------------------------------- stays, reviews */
-
-async function needsMembershipInvite(userId: string): Promise<boolean> {
-  return !(await hasActiveMembership(getDb(), userId, new Date()));
-}
 
 async function nameOf(userId: string): Promise<string> {
   const [row] = await getDb().select({ name: users.name, handle: users.telegramHandle })
@@ -137,23 +158,15 @@ async function nameOf(userId: string): Promise<string> {
   return row?.name ?? row?.handle ?? "Your host"; // handles are stored with their @
 }
 
-/** A host marked a place taken with a member staying: tell the guest. */
-export async function onStayRecorded(stayId: number, periods?: readonly { startDay: number; endDay: number }[]) {
-  await quietly("tell the guest about their stay", async () => {
+/** Notify both people once a successful stay is recorded. */
+export async function onStayRecorded(stayId: number) {
+  await quietly("share the successful connection", async () => {
     const [stay] = await getDb().select().from(stays).where(eq(stays.id, stayId)).limit(1);
     if (!stay?.guestId) return;
-    const dates = periods?.map(({ startDay, endDay }) => formatRange(startDay, endDay)).join(" · ")
-      ?? (stay.startsOn !== null && stay.endsOn !== null ? formatRange(stay.startsOn, stay.endsOn) : null);
-    const lines = [
-      dates
-        ? `${escapeHtml(await nameOf(stay.hostId))} marked ${escapeHtml(dates)} as taken at <b>${escapeHtml(stay.listingTitle)}</b>, with you staying.`
-        : `${escapeHtml(await nameOf(stay.hostId))} marked <b>${escapeHtml(stay.listingTitle)}</b> as taken, with you staying.`,
-      ...(reviewsEnabled() ? ["After your stay, you'll be asked to write a short review of each other."] : []),
-    ];
-    if (await needsMembershipInvite(stay.guestId)) {
-      lines.push("", "You found a home! Help us make more connections like yours possible.", `Choose your contribution: ${siteUrl("/membership")}`);
-    }
-    await dm(stay.guestId, lines.join("\n"));
+    await Promise.all([
+      sendCommunityMessage(stay.guestId, `stay-guest:${stayId}`, "connectedGuest"),
+      sendCommunityMessage(stay.hostId, `stay-host:${stayId}`, "connectedHost"),
+    ]);
   });
 }
 
@@ -191,7 +204,7 @@ export async function onReviewWritten(reviewId: number) {
     if (subject && subject.memberStatus !== "member") {
       const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
       for (const a of admins) {
-        await dm(a.id, `A non-member received a review: ${siteUrl(`/members/${review.subjectId}`)}`);
+        await dm(a.id, `A non-member received a review. Have a look${hqLink(`/admin?member=${encodeURIComponent(review.subjectId)}`)}`);
       }
     }
   });
@@ -199,7 +212,7 @@ export async function onReviewWritten(reviewId: number) {
 
 /**
  * Someone answered "Something wasn't right" after a stay: tell the admins,
- * privately. The note itself stays on the site (/admin), not in Telegram.
+ * privately. The note itself stays in SimbaCasa HQ, not in Telegram.
  */
 export async function onStayFeedbackFlagged(feedbackId: number) {
   await quietly("tell the admins about stay feedback", async () => {
@@ -208,7 +221,7 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
       .from(stayFeedback).innerJoin(stays, eq(stays.id, stayFeedback.stayId))
       .where(eq(stayFeedback.id, feedbackId)).limit(1);
     if (!row) return;
-    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look: ${siteUrl(`/admin#feedback-${feedbackId}`)}`;
+    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
   });
@@ -218,7 +231,7 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
 
 export interface TelegramUpdate {
   update_id: number;
-  message?: { chat: { id: number; type: string }; text?: string; from?: { id: number } };
+  message?: { chat: { id: number; type: string }; text?: string; from?: { id: number; language_code?: string } };
   chat_join_request?: { chat: { id: number }; from: { id: number }; user_chat_id: number };
 }
 
@@ -228,9 +241,9 @@ export async function handleUpdate(update: TelegramUpdate) {
   if (request) {
     if (String(request.chat.id) !== groupId()) return;
     const [person] = await getDb()
-      .select({ memberStatus: users.memberStatus, isBanned: users.isBanned })
+      .select()
       .from(users).where(eq(users.telegramId, request.from.id)).limit(1);
-    if (person && person.memberStatus === "member" && !person.isBanned) {
+    if (person && onboardingReady(person)) {
       await botCall("approveChatJoinRequest", { chat_id: request.chat.id, user_id: request.from.id });
       return;
     }
@@ -253,13 +266,13 @@ export async function handleUpdate(update: TelegramUpdate) {
   if (message && message.chat.type === "private") {
     // Pressing Start means the bot may write to them: remember it.
     if (message.from && message.text?.startsWith("/start")) {
-      await getDb().update(users).set({ botDmStatus: "ok" }).where(eq(users.telegramId, message.from.id));
+      const code = message.from.language_code?.split("-")[0]?.toLowerCase();
+      await getDb().update(users).set({ botDmStatus: "ok",
+        ...(code === "en" || code === "de" ? { telegramLanguage: code } : {}),
+      }).where(eq(users.telegramId, message.from.id));
     }
-    await botCall("sendMessage", {
-      chat_id: message.chat.id,
-      link_preview_options: { is_disabled: true },
-      text: `Hi from SimbaCasa! We’ll use this chat for updates about your application and account.\n\nOpen SimbaCasa: ${siteUrl()}`,
-    });
+    await botCall("sendMessage",
+      communityMessagePayload(message.chat.id, "connected", message.from?.language_code?.split("-")[0] === "de"));
   }
 }
 
@@ -279,11 +292,21 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
     : null;
   const costs = telegramMandatoryCosts(listing.mandatoryCosts);
-  const tags = [listing.flintaOnly && "FLINTA only", listing.anmeldung && "Anmeldung", listing.petsAllowed && "Pets OK"]
+  const details = listing.propertyDetails;
+  const tags = [
+    listing.flintaOnly && "FLINTA only",
+    listing.anmeldung ? "Anmeldung possible"
+      : listing.country === "DE" && details?.registrationPossible === false && "Anmeldung not possible",
+    details?.petPolicy === "by_agreement" ? "Pets by agreement"
+      : details?.petPolicy === "not_allowed" ? "Pets not allowed"
+      : listing.petsAllowed && "Pets welcome",
+    details?.smoking === "Allowed" ? "Smoking indoors allowed"
+      : details?.smoking === "Not allowed" && "No smoking indoors",
+  ]
     .filter(Boolean).join(" · ");
   return [
     `🏠 <b>${escapeHtml(listing.title)}</b>`,
-    `${escapeHtml(areaOf(listing.address, listing.city, listing.neighbourhood))} · ${ROOM[listing.roomType]}`,
+    `${escapeHtml([listing.neighbourhood, listing.city].filter(Boolean).join(", "))} · ${ROOM[listing.roomType]}`,
     escapeHtml(formatAllRates(listing, listing.currency)),
     ...(listing.utilityStatus === "included" ? ["Utilities included in rent"] : []),
     ...(listing.utilityStatus === "partly_included" ? ["Utilities partly included in rent"] : []),
@@ -292,8 +315,6 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
     ...(when ? [`Free: ${escapeHtml(when)}`] : []),
     ...(tags ? [tags] : []),
     ...(listing.swapDestination ? [`🔁 Swap possible: ${escapeHtml(listing.swapDestination)}`] : []),
-    "",
-    siteUrl(`/listing/${listing.id}`),
   ].join("\n");
 }
 
@@ -308,11 +329,12 @@ export async function syncListingPost(listingId: number) {
     const text = (tx: Executor) => listingPostText(listingId, tx);
     const today = todayInBerlin();
     const nights = listing ? longestStay(listing.blocks.filter((block) => block.endDay > today)) : 0;
-    const outcome = await syncTelegramPost(offerKey(listingId), text, placeTarget(listing, nights));
+    const button = { text: "View home", url: siteUrl(`/listing/${listingId}`) };
+    const outcome = await syncTelegramPost(offerKey(listingId), text, placeTarget(listing, nights), button);
     if (outcome === "send_unknown" || outcome === "held_unknown" || outcome === "send_failed" || outcome === "edit_deferred") {
       console.warn(`Bot: group post for listing ${listingId}: ${outcome}`);
     }
-    await syncSwapCopy(offerKey(listingId), Boolean(listing?.swapDestination), text);
+    await syncSwapCopy(offerKey(listingId), Boolean(listing?.swapDestination), text, button);
   });
 }
 
@@ -326,12 +348,13 @@ function placeTarget(place: Place | null, nights: number): PostTarget | null {
 /** A home swap's second post, in Home Swapping (decided 9 Dec 2026). Taken down when it's no longer a swap. */
 async function syncSwapCopy(
   key: `offer:${number}` | `search:${number}`, isSwap: boolean, text: (tx: Executor) => Promise<string | null>,
+  button: { text: string; url: string },
 ) {
   const group = offerTarget();
   const topic = swapTopicId();
   if (!group) return;
   const swapping = isSwap && topic !== null;
-  await syncTelegramPost(swapKey(key), swapping ? text : null, swapping ? { chatId: group.chatId, topicId: topic } : group);
+  await syncTelegramPost(swapKey(key), swapping ? text : null, swapping ? { chatId: group.chatId, topicId: topic } : group, button);
 }
 
 /** Share only structured search details. The member-only page holds the note. */
@@ -339,7 +362,7 @@ export async function syncSearchPost(id: number) {
   await quietly(`update the group post for home search ${id}`, async () => {
     const found = await getActiveMemberSearch(id);
     const place = found && { country: found.country, city: found.city, lat: found.cityLat, lng: found.cityLng };
-    const target = searchTarget() && placeTarget(place, found ? longestStay(requestPeriods(found).filter(period => period.endDay > todayInBerlin())) : 0);
+    const target = found ? searchTarget() && placeTarget(place, longestStay(requestPeriods(found).filter(period => period.endDay > todayInBerlin()))) : offerTarget();
     const text = async (tx: Executor) => {
       const search = await getActiveMemberSearch(id, tx);
       if (!search || !target) return null;
@@ -356,13 +379,12 @@ export async function syncSearchPost(id: number) {
         `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
         ...(budgetNeedsReview ? ["Total budget to be confirmed for these dates"] : budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
         ...(swap ? ["Swap possible"] : []),
-        "",
-        siteUrl(`/requests/${id}`),
       ].join("\n");
     };
-    await syncTelegramPost(searchKey(id), text, target);
+    const button = { text: "View search", url: siteUrl(`/requests/${id}`) };
+    await syncTelegramPost(searchKey(id), text, target, button);
     const swap = found?.swapListingId != null && await isOwnPublishedListing(found.swapListingId, found.seekerId, getDb());
-    await syncSwapCopy(searchKey(id), swap, text);
+    await syncSwapCopy(searchKey(id), swap, text, button);
   });
 }
 
@@ -383,15 +405,15 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
   const attention = await postsNeedingAttention();
   const deferred = await postsWithDeferredEdits();
-  const inactive = searchTarget() ? await inactiveSearchPosts() : [];
+  const [inactiveOffers, inactiveSearches] = await Promise.all([inactiveOfferPosts(), inactiveSearchPosts()]);
   const expiredPeriods = searchTarget() ? await offersWithExpiredPeriods() : [];
-  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactive, ...expiredPeriods]
+  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactiveOffers, ...inactiveSearches, ...expiredPeriods]
     .map((post) => post.postKey));
   let retried = 0;
   for (const key of keys) {
     const [kind, id] = key.split(":");
     if (kind === "offer") await syncListingPost(Number(id));
-    else if (kind === "search" && searchTarget()) await syncSearchPost(Number(id));
+    else if (kind === "search") await syncSearchPost(Number(id));
     else continue;
     retried++;
   }

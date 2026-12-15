@@ -1,7 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { notifyListingMatches } from "@/lib/match-notifications";
-import { listingDateLimit, LISTING_DATE_LIMIT_MESSAGE } from "@/lib/listing-rules";
 import { offerCorrection } from "@/lib/listing-edit-entitlement";
-import { and, eq, gt, lt, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
@@ -73,9 +73,6 @@ export async function PUT(
     const photoError = listingPhotoError(parsed.data.photoKeys, user.id, existing.photoKeys);
     if (photoError) return Response.json({ error: photoError }, { status: 400 });
 
-    if (parsed.data.blocks.some((block) => block.end > listingDateLimit(new Date(existing.createdAt)))) {
-      return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
-    }
     if (!parsed.data.blocks.some((block) => toDayNumber(block.end) > todayInBerlin())) {
       return Response.json({ error: "Add availability that has not passed." }, { status: 400 });
     }
@@ -185,7 +182,6 @@ export async function PATCH(
     }
 
     let stayId: number | null = null;
-    let fullPeriods: { startDay: number; endDay: number }[] | undefined;
     if (status === "published") {
       requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
@@ -222,7 +218,7 @@ export async function PATCH(
           if (coverage === "partial" && !open.some((block) =>
             block.startDay < endDay! && startDay! < block.endDay)) return false;
           const [overlappingStay] = await tx.select({ id: stays.id }).from(stays)
-            .where(and(eq(stays.listingId, id), or(...periods.map((period) =>
+            .where(and(eq(stays.listingId, id), isNull(stays.cancelledAt), or(...periods.map((period) =>
               and(lt(stays.startsOn, period.endDay), gt(stays.endsOn, period.startDay)))))).limit(1);
           if (overlappingStay) return "overlap" as const;
           const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), mergeBlocks(previous));
@@ -247,8 +243,9 @@ export async function PATCH(
           }
           if (guest && coverage === "full") {
             let firstStayId: number | null = null;
+            const arrangementId = randomUUID();
             for (const period of periods) {
-              const recorded = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay);
+              const recorded = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay, arrangementId);
               firstStayId ??= recorded;
             }
             return { firstStayId, periods };
@@ -263,16 +260,15 @@ export async function PATCH(
       if (result === false) return Response.json({ error: "Those dates are no longer available. Reload to see the remaining dates." }, { status: 409 });
       if (result !== null && typeof result === "object") {
         stayId = result.firstStayId;
-        fullPeriods = result.periods;
       } else {
         stayId = result;
       }
     }
     after(async () => {
       await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
-      if (stayId !== null) await onStayRecorded(stayId, fullPeriods);
+      if (stayId !== null) await onStayRecorded(stayId);
     });
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },

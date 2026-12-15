@@ -13,7 +13,7 @@ export interface DetailFit { percent: number; reasons: string[]; unknown?: boole
 
 /** What a seeker wants, for comparing with one home. */
 export interface SeekerWants {
-  checkIn: number; checkOut: number; guests: number;
+  checkIn: number; checkOut: number; guests: number | null;
   /** Budget for one `budgetPeriod`, in the home's currency; null for any. */
   budgetCents: number | null; budgetPeriod: BudgetPeriod;
   roomType?: "whole_flat" | "shared" | "either";
@@ -39,7 +39,7 @@ export function wantsFromSearchUrl(url: string | null): SeekerWants | null {
   const unit = p.get("budgetUnit");
   return {
     checkIn, checkOut,
-    guests: Number.isInteger(guests) && guests >= 1 ? guests : 1,
+    guests: Number.isInteger(guests) && guests >= 1 ? guests : null,
     budgetCents: Number.isFinite(budget) && budget >= 0 ? Math.round(budget * 100) : null,
     budgetPeriod: unit === "total" || isPricePeriod(unit) ? unit : "night",
     roomTypes: readHomeTypes(p.get("roomType")),
@@ -55,10 +55,10 @@ export function wantsFromSearchUrl(url: string | null): SeekerWants | null {
  */
 export function homeFit(home: Prices & {
   propertyDetails?: PropertyDetails | null; utilitiesIncluded?: boolean | null;
-  blocks: Block[]; minNights: number | null; maxNights: number | null; maxGuests: number; currency: string; roomType?: "whole_flat" | "shared";
+  blocks: Block[]; minNights: number | null; maxNights: number | null; maxGuests: number | null; currency: string; roomType?: "whole_flat" | "shared";
 } & AccommodationCapabilities, w: SeekerWants): DetailFit | null {
   const nights = w.checkOut - w.checkIn;
-  if (nights <= 0 || home.maxGuests < w.guests || (home.minNights !== null && nights < home.minNights) ||
+  if (nights <= 0 || (home.maxGuests !== null && w.guests !== null && home.maxGuests < w.guests) || (home.minNights !== null && nights < home.minNights) ||
     (home.maxNights !== null && nights > home.maxNights)) return null;
   if (w.roomType && w.roomType !== "either" && home.roomType !== w.roomType) return null;
   if (w.roomTypes?.length && (!home.roomType || !w.roomTypes.includes(home.roomType))) return null;

@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { onStayFeedbackFlagged } from "@/lib/bot";
 import { cleanNote, isMood, saveFeedback, FEEDBACK_NOTE_MAX } from "@/lib/stay-feedback";
-import { requireUser, authErrorResponse } from "@/lib/session";
+import { requireUser, requireApprovedMember, authErrorResponse } from "@/lib/session";
 
 /**
  * Private feedback after a stay: host or guest says how it went. Only the
@@ -17,7 +17,7 @@ export async function POST(
     const stayId = Number((await params).id);
     if (!Number.isInteger(stayId)) return Response.json({ error: "Not found." }, { status: 404 });
 
-    const body = (await request.json().catch(() => null)) as { mood?: unknown; note?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { mood?: unknown; note?: unknown; concern?: unknown } | null;
     if (!body || !isMood(body.mood)) {
       return Response.json({ error: "Choose how it went." }, { status: 400 });
     }
@@ -26,7 +26,14 @@ export async function POST(
       return Response.json({ error: `Keep the note under ${FEEDBACK_NOTE_MAX} characters.` }, { status: 400 });
     }
 
-    const result = await saveFeedback(stayId, user.id, body.mood, note);
+    const concern = body.concern === true;
+    if (concern) {
+      await requireApprovedMember();
+      if (body.mood !== "not_right" || !note) {
+        return Response.json({ error: "Tell us what happened." }, { status: 400 });
+      }
+    }
+    const result = await saveFeedback(stayId, user.id, body.mood, note, new Date(), concern);
     if (!result.ok) {
       return result.reason === "not_found"
         ? Response.json({ error: "Not found." }, { status: 404 })

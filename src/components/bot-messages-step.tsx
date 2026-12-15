@@ -12,7 +12,7 @@ export function BotMessagesStep({ bot, retryHref, retried }: {
       <OnboardingStage>Messages</OnboardingStage>
       <h1 className="v6-h1">Let SimbaCasa message you.</h1>
       <p className="mt-3 text-body text-ink-muted">
-        We tell you on Telegram when you’re approved, how your ID check went, and anything about your posts.
+        We’ll use Telegram for your approval, identity check and important updates about your posts.
         Right now our bot can’t write to you.
       </p>
       <ol className="mt-5 list-decimal space-y-2 pl-5 text-body">

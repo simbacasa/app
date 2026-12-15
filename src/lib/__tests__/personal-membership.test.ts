@@ -16,7 +16,7 @@ const payment = {
   startsAt: start, endsAt: next, createdAt: start,
 };
 
-it.each([[500, "Happy Roar · €5/month"], [1000, "Mighty Roar · €10/month"], [1200, "Roar Your Way · €12/month"]])(
+it.each([[500, "SimbaCasa Membership · €5/month"], [1000, "SimbaCasa Membership · €10/month"], [1200, "SimbaCasa Membership · €12/month"]])(
   "shows the paid amount for this period before a scheduled contribution change", (amount, label) => {
     const row = { ...billing, contributionCents: 2500 };
     const state = personalMembership(row, [{ ...payment, amountCents: amount }], now);

@@ -1,14 +1,15 @@
 import { beginPublishingExtraction, extractionFingerprint, finishPublishingExtraction } from "@/lib/publishing-extraction-limit";
 import Anthropic from "@anthropic-ai/sdk";
 import { draftFromPost, searchDraftFromPost, redactListingContactDetails, isAiConfigured, MAX_POST_CHARS } from "@/lib/listing-draft";
-import { requirePublisher, authErrorResponse } from "@/lib/session";
+import { requireApprovedMember, requireOnboarding, authErrorResponse } from "@/lib/session";
 
 const privateDraftHeaders = { "Cache-Control": "private, no-store" };
 
 /** Create with AI: read a pasted Telegram post into the listing form's fields. */
 export async function POST(request: Request) {
   try {
-    const publisher = await requirePublisher();
+    const publisher = await requireApprovedMember();
+    requireOnboarding(publisher);
     if (!isAiConfigured()) {
       return Response.json({ error: "Create with AI isn't set up yet." }, { status: 503 });
     }

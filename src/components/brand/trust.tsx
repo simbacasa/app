@@ -35,15 +35,15 @@ export function VerifiedMark({
 }
 
 /** A fact the host committed to, shown as a commitment (not a certificate). */
-export function PledgeMark({ className = "" }: { className?: string }) {
+export function PledgeMark({ className = "", prominent = false, gold = false }: { className?: string; prominent?: boolean; gold?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-1.5 text-ink ${className}`}
           title="The host signed SimbaCasa's Fair Rent Pledge when posting. It's their promise, not a price check by us.">
-      <svg viewBox="0 0 16 16" width={14} height={14} aria-hidden className="text-petrol">
+      <svg viewBox="0 0 16 16" width={prominent ? 20 : 14} height={prominent ? 20 : 14} aria-hidden className={gold ? "text-[#936415]" : "text-petrol"}>
         <path d="M8 1.5v13M3 4.5h10M3 4.5l-2 5h4zM13 4.5l-2 5h4z" fill="none" stroke="currentColor"
               strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
       </svg>
-      <span className="text-xs font-medium">Fair Rent Pledge</span>
+      <span className={prominent ? "text-sm font-semibold text-petrol" : "text-xs font-medium"}>Fair Rent Pledge</span>
     </span>
   );
 }

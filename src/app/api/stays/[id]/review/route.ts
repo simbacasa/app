@@ -14,7 +14,7 @@ export async function POST(
   try {
     const user = await requireContactableUser();
     const stay = await stayForReview(Number((await params).id), user.id);
-    if (!stay) return Response.json({ error: "Not found." }, { status: 404 });
+    if (!stay || stay.arrangementId) return Response.json({ error: "Not found." }, { status: 404 });
     if (!reviewOpen(stay)) {
       return Response.json({ error: "You can write a review once the stay has ended." }, { status: 400 });
     }

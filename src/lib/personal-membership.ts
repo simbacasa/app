@@ -4,8 +4,8 @@ import { billingFor, membershipHistory } from "./membership-renewal";
 type Billing = Awaited<ReturnType<typeof billingFor>>;
 type Payments = Awaited<ReturnType<typeof membershipHistory>>;
 
-export function contributionName(cents: number) {
-  return cents === 500 ? "Happy Roar" : cents === 1000 ? "Mighty Roar" : "Roar Your Way";
+export function contributionName(_cents: number) {
+  return "SimbaCasa Membership";
 }
 
 export function personalMembership(billing: Billing, payments: Payments, now: Date) {

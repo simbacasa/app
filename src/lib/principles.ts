@@ -14,7 +14,7 @@ export const PRINCIPLES: [string, string][] = [
   ],
   [
     "Keep it fair.",
-    "Ask for a fair rent. Sharing a home should benefit both sides. If something feels overpriced, speak up.",
+    "Keeping rent fair is everyone’s responsibility. Be clear about utilities and any required extra costs. If something feels overpriced, speak up.",
   ],
   [
     "Build trust together.",

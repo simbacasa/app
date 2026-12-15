@@ -1,3 +1,4 @@
+import { listingGraceExists, paidListingVisibility } from "./listing-visibility-policy";
 /**
  * Active-post limits: at most two live offers and two live searches per
  * member (spec ch. 07, D10). Drafts, taken, archived, hidden, found, closed
@@ -12,12 +13,13 @@
  */
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { availabilityBlocks, housingRequests, listings, publicationAttempts } from "@/db/schema";
+import { availabilityBlocks, housingRequests, listings, publicationAttempts, users } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
 import { clearPause, publishingNow } from "./publishing-rights";
 
+import { IdCheckRequiredError, needsIdCheckToPublish } from "./session";
 import { publicationEntitlement, recordPublication } from "./publication-entitlement";
 
 export type Db = ReturnType<typeof getDb>;
@@ -126,15 +128,22 @@ async function publishLocked<T>(
   tx: Tx, kind: PostKind, userId: string, opts: PublishOptions,
   write: (tx: Tx, freeCorrection: boolean) => Promise<T>,
 ): Promise<T> {
+  const [owner] = await tx.select({ idCheckStatus: users.idCheckStatus, communityActivationRequired: users.communityActivationRequired, communityActivatedAt: users.communityActivatedAt }).from(users).where(eq(users.id, userId));
+  if (!owner || (owner.communityActivationRequired && !owner.communityActivatedAt) || needsIdCheckToPublish(owner)) throw new IdCheckRequiredError();
   const already = opts.isAlreadyActive ? await opts.isAlreadyActive(tx) : false;
   if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
     throw new PostLimitError(kind);
   }
   const now = publishingNow();
   const table = kind === "offer" ? listings : housingRequests;
-  const [current] = opts.postId ? await tx.select({ pausedReason: table.pausedReason }).from(table)
+  const [current] = opts.postId ? await tx.select({ pausedReason: table.pausedReason, launchEntitled: table.launchEntitled }).from(table)
     .where(eq(table.id, opts.postId)) : [];
-  const correction = already && await opts.isFreeCorrection?.(tx);
+  const [visible] = already && opts.postId ? await tx.select({
+    inGrace: listingGraceExists(sql`${userId}`, now),
+    allowed: paidListingVisibility(kind, table.id, kind === "offer" ? listings.hostId : housingRequests.seekerId, table.launchEntitled, now),
+  }).from(table).where(eq(table.id, opts.postId)) : [];
+  const correction = already && visible?.allowed && (current?.launchEntitled || Boolean(await opts.isFreeCorrection?.(tx))
+    || visible.inGrace);
   const entitlement = correction ? null : await publicationEntitlement(tx, userId, now);
   const result = await write(tx, Boolean(correction));
   const id = opts.postId ?? (typeof result === "number" ? result : null);

@@ -1,8 +1,13 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
+
 import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { RetroError } from "@/components/v6/retro-error";
+
+import { TelevisionLoading, useDelayedPending } from "@/components/v6/television-loading";
 
 export type ClarificationItem = { label: string; target: string; step: 0 | 1 };
 
@@ -47,6 +52,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
   const [review, setReview] = useState<{ excerpts: string[]; overflow: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const showTuning = useDelayedPending(busy && entryVisible);
 
   async function run() {
     if (pending.current || !post.trim()) return;
@@ -80,19 +86,19 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
   }
 
   if (entryVisible) return (
-    <section className="space-y-3" aria-busy={busy}>
+    <section className="relative">
+      <div className={`space-y-2 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
       <>
         <EntryHeading icon="post">Write or paste a text.</EntryHeading>
         <p id={`${id}-hint`} className="text-sm text-ink-muted">{copy[kind].description}</p>
         <label className="sr-only" htmlFor={id}>Post text</label>
-        <textarea id={id} rows={4} maxLength={6000} aria-describedby={`${id}-hint ${id}-privacy`}
-          className="field min-h-26 resize-y sm:min-h-36" value={post} disabled={busy}
+        <textarea id={id} rows={3} maxLength={6000} aria-describedby={`${id}-hint ${id}-privacy`}
+          className="field min-h-21 resize-y sm:min-h-29" value={post} disabled={busy}
           onChange={event => onTextChange(event.target.value)} placeholder={copy[kind].placeholder} />
         <p id={`${id}-privacy`} className="text-xs text-ink-muted">
           You’ll be able to review and edit everything before publishing. Claude processes your text. Leave out exact addresses, contact details, identity documents and bank details.
         </p>
-        {!enabled && <p role="status" className="text-sm text-ink-muted">Text assistance is unavailable. You can still enter the details manually.</p>}
-        {busy && <p role="status" className="font-retro text-petrol">Organising your details…</p>}
+        {!enabled && <Notification announce="off">Text assistance is unavailable. You can still enter the details manually.</Notification>}
         {error && <RetroError>{error}</RetroError>}
         <button type="button" onClick={run} disabled={!enabled || busy || !post.trim()} className="btn btn-primary w-full">Continue with text ›</button>
         <div className="flex items-center gap-3 text-xs text-ink-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</div>
@@ -104,6 +110,8 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
         onReview?.(false);
         onManual?.();
       }}>Enter details manually ›</button>
+      </div>
+      {showTuning && <TelevisionLoading className="absolute inset-0 grid content-center" />}
     </section>
   );
   if (!review) return null;
@@ -113,7 +121,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
       <p className="text-sm text-ink-muted">We’ve filled in what we could. Review your details and complete the highlighted fields.</p>
       <div className="flex flex-wrap items-start gap-x-4 text-sm">
         {missing.length ? <details>
-          <summary className="v6-link min-h-11 cursor-pointer py-3">{missing.length} {missing.length === 1 ? "detail" : "details"} to complete</summary>
+          <AccordionSummary>{missing.length} {missing.length === 1 ? "detail" : "details"} to complete</AccordionSummary>
           <ul className="ml-4 list-disc">
             {missing.map(item => <li key={item.target}>
               <button type="button" className="v6-link min-h-9 text-left" onClick={() => onClarify ? onClarify(item) : focusPublishingField(item.target)}>{item.label}</button>
@@ -123,7 +131,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
         <button type="button" className="v6-link min-h-11" onClick={onEditText}>Edit original text</button>
       </div>
       {(review.excerpts.length > 0 || review.overflow) && <details className="text-sm text-ink-muted">
-        <summary className="v6-link min-h-9 cursor-pointer py-2">Review notes from your text</summary>
+        <AccordionSummary>Review notes from your text</AccordionSummary>
         {review.excerpts.length > 0 && <ul className="ml-4 list-disc space-y-1 break-words">
           {review.excerpts.map(excerpt => <li key={excerpt}>{excerpt}</li>)}
         </ul>}

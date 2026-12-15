@@ -1,6 +1,9 @@
 "use client";
 
+import { lionPortraitSource } from "@/lib/lion-avatars";
+
 import { useState } from "react";
+import { lionAvatarId } from "@/lib/lion-avatars";
 import { Avatar } from "./avatar";
 import { RetroDialog } from "./v6/retro-dialog";
 
@@ -17,7 +20,7 @@ export function AvatarZoom({
 
   const de = locale === "de";
 
-  if (!image) return <Avatar name={name} image={null} size={size} />;
+  if (!image || lionAvatarId(image)) return <Avatar name={name} image={image} size={size} />;
 
   return (
     <>
@@ -29,7 +32,7 @@ export function AvatarZoom({
       {open && (
         <RetroDialog title={name || (de ? "Profilfoto" : "Member photo")} closeLabel={de ? "Foto schließen" : "Close photo"} onClose={() => setOpen(false)} bodyClassName="">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt={name ?? ""} className="block w-full max-h-[75dvh] object-contain" />
+          <img src={lionPortraitSource(image)} alt={name ?? ""} className="block w-full max-h-[75dvh] object-contain" />
         </RetroDialog>
       )}
     </>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
+import { awaitingMarketplaceAdmission, hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
 import { telegramCommunityStatus } from "../telegram-community";
 
 afterEach(() => {
@@ -21,6 +21,15 @@ describe("onboarding progress", () => {
     expect(onboardingReady({ ...accepted, ...member, isBanned: true })).toBe(false);
   });
 
+  it("keeps applicants outside the private marketplace until admitted", () => {
+    const accepted = { ...fresh, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, idCheckStatus: "submitted" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, idCheckStatus: "rejected" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, memberStatus: "pending" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member, isBanned: true })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...accepted, ...member })).toBe(false);
+  });
+
   it("recognises previously completed accounts without fabricating a rules acceptance", () => {
     expect(onboardingReady({ ...fresh, ...member, onboardingCompletedAt: at })).toBe(true);
   });
@@ -40,7 +49,10 @@ describe("Telegram community membership", () => {
   ])("interprets the Bot API response %o as %s", async (result, expected) => {
     vi.stubEnv("TELEGRAM_GROUP_ID", "-1001");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
-    const fetch = vi.fn(async () => Response.json({ ok: true, result }));
+    const fetch = vi.fn(async (url: string, init: RequestInit) => Response.json({ ok: true,
+      result: url.endsWith("/getMe") ? { id: 456 }
+        : JSON.parse(String(init.body)).user_id === 456 ? { status: "administrator" } : result,
+    }));
     vi.stubGlobal("fetch", fetch);
     await expect(telegramCommunityStatus(user)).resolves.toBe(expected);
     expect(fetch).toHaveBeenCalledWith(
