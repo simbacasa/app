@@ -1,6 +1,6 @@
 import { requestApplicationInformation } from "@/lib/application-followup";
 import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
-import { countActiveOffers, LIMITS, PostLimitError, postLimitResponse, withPostOwnerLock } from "@/lib/post-limits";
+import { countActiveOffers, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, postLimitResponse, withPostOwnerLock } from "@/lib/post-limits";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
@@ -74,6 +74,7 @@ export async function POST(request: Request) {
           if (owner.isBanned) throw new BannedError();
           requirePublishingOnboarding(owner);
           if (await countActiveOffers(tx, listing.hostId) >= LIMITS.offer) throw new PostLimitError("offer");
+          if (await listingCityConflicts(tx, listing.hostId, listingId)) throw new OfferCityLimitError();
           await tx.update(listings).set({ status: "published", updatedAt: now })
             .where(and(eq(listings.id, listingId), eq(listings.status, "hidden")));
           return true;

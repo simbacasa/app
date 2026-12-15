@@ -80,7 +80,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     const archived = await createListing(db, member, "archived");
     const search = await createRequest(db, member, "open");
     const protectedSearch = await createRequest(db, member, "open");
-    await db`UPDATE listings SET launch_entitled=true WHERE id=${launch}`;
+    await db`UPDATE listings SET launch_entitled=true, city='Hamburg' WHERE id=${launch}`;
     await db`UPDATE housing_requests SET launch_entitled=true WHERE id=${protectedSearch}`;
     await db`INSERT INTO listing_publication_entitlements (user_id, kind, post_id, source) VALUES (${member}, 'search', ${search}, 'paid')`;
     for (const id of [post, archived]) await db`INSERT INTO listing_publication_entitlements (user_id, kind, post_id, source)

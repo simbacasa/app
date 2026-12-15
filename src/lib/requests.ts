@@ -24,11 +24,7 @@ import { isOwnPublishedListing, SwapListingError } from "./swap";
 export type HousingRequest = typeof housingRequests.$inferSelect;
 export type RequestStatus = "open" | "paused" | "found" | "closed" | "expired";
 
-/**
- * The status to show and act on. "expired" is never stored: a request lapses
- * on its own once check-out has passed, with no job to run and nothing to
- * clean up.
- */
+/** Treat elapsed searches as expired even before the daily cleanup. */
 export function effectiveStatus(r: Pick<HousingRequest, "status" | "checkOut">,
   today: number = todayInBerlin()): RequestStatus {
   if ((r.status === "open" || r.status === "paused") && r.checkOut <= today) return "expired";
@@ -72,11 +68,12 @@ export function budgetPerNightCents(cents: number | null, period: BudgetPeriod |
   return budgetPerNight(cents, period, stay);
 }
 
-function readPeriods(kind: "requested" | "covered") {
+function readPeriods(kind: "requested" | "covered", today?: number) {
   return sql<Block[]>`(
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'startDay', p.start_day, 'endDay', p.end_day) ORDER BY p.ordinal), '[]'::jsonb)
     FROM ${housingRequestPeriods} p WHERE p.request_id = ${housingRequests.id} AND p.kind = ${kind}
+    ${today === undefined ? sql`` : sql`AND p.end_day > ${today}`}
   )`;
 }
 
@@ -85,6 +82,10 @@ export const requestFields = {
   requestedPeriods: readPeriods("requested").as("requested_periods"),
   coveredPeriods: readPeriods("covered").as("covered_periods"),
 };
+
+function discoveryRequestFields() {
+  return { ...requestFields, requestedPeriods: readPeriods("requested", todayInBerlin()).as("requested_periods") };
+}
 
 export async function getRequest(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
   const rows = await db.select(requestFields).from(housingRequests)
@@ -113,7 +114,7 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
   const filter = location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
   const query = getDb().select({
-    request: requestFields,
+    request: discoveryRequestFields(),
     member: { id: users.id, name: users.name, image: users.image,
       idChecked: sql<boolean>`(${users.idCheckStatus} = 'verified')`,
       contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
@@ -124,7 +125,7 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
 }
 
 async function readActiveSearch(id: number, db: Executor, eligibility: ReturnType<typeof liveSearchFilter>): Promise<HousingRequest | null> {
-  const [row] = await db.select({ request: requestFields }).from(housingRequests)
+  const [row] = await db.select({ request: discoveryRequestFields() }).from(housingRequests)
     .innerJoin(users, eq(users.id, housingRequests.seekerId))
     .where(and(eq(housingRequests.id, id), eligibility)).limit(1);
   return row?.request ?? null;
@@ -260,9 +261,9 @@ export async function changeSearchPeriod(
 ) {
   const request = await getRequest(id, db);
   if (!request || request.seekerId !== seekerId) throw new SearchPeriodError("Search not found.");
-  const open = requestPeriods(request);
-  const covered = request.coveredPeriods ?? [];
   const today = todayInBerlin();
+  const open = requestPeriods(request).filter(block => block.endDay > today);
+  const covered = request.coveredPeriods ?? [];
   if (operation !== "restore" && !isActiveRequest(request)) {
     throw new SearchPeriodError("This search has no active dates to cover.");
   }

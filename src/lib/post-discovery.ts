@@ -1,6 +1,6 @@
 import { paidListingVisibility, paidListingVisibilitySql } from "./listing-visibility-policy";
 import { and, eq, gt, isNotNull, or, sql } from "drizzle-orm";
-import { availabilityBlocks, housingRequests, listings, users } from "@/db/schema";
+import { availabilityBlocks, housingRequestPeriods, housingRequests, listings, users } from "@/db/schema";
 import { todayInBerlin } from "./dates";
 
 export const approvedPostOwner = () => and(eq(users.memberStatus, "member"), eq(users.isBanned, false),
@@ -17,7 +17,11 @@ export function liveOfferFilter(today = todayInBerlin(), owner = verifiedPostOwn
 }
 
 export function liveSearchFilter(today = todayInBerlin(), owner = verifiedPostOwner()) {
-  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, today),
+  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, today), sql`exists (
+    select 1 from ${housingRequestPeriods}
+    where ${housingRequestPeriods.requestId} = ${housingRequests.id}
+      and ${housingRequestPeriods.kind} = 'requested' and ${housingRequestPeriods.endDay} > ${today}
+  )`,
     paidListingVisibility("search", housingRequests.id, housingRequests.seekerId, housingRequests.launchEntitled), owner);
 }
 

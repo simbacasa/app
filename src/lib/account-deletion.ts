@@ -121,14 +121,14 @@ export async function processDeletionCleanup(onlyIds?: number[]): Promise<{ done
       } else {
         await deletePhoto(task.ref, requireEnv("R2_BUCKET"));
       }
-      await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1 })
+      await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1, ...(task.bucket === "id" ? { ref: "" } : {}) })
         .where(eq(deletionCleanup.id, task.id));
       done++;
     } catch (error) {
       failed++;
       await db.update(deletionCleanup).set({
         attempts: task.attempts + 1,
-        lastError: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+        lastError: task.bucket === "id" ? "Identity photo deletion failed." : (error instanceof Error ? error.message : String(error)).slice(0, 500),
       }).where(eq(deletionCleanup.id, task.id));
       console.warn(`Deletion cleanup #${task.id} (${task.kind}) failed; will retry.`);
     }

@@ -1,10 +1,13 @@
+import { NOTICEGLOBE_PREVIEW_LIMIT, noticeGlobePreviewIds } from "@/lib/noticeglobe-preview-policy";
+import { previewPhotoGrant } from "@/lib/noticeglobe-preview-photo";
+import { isListingPhotoKey, photoUrl } from "@/lib/photos";
 import { RefinedNoticeGlobe } from "./brand-lab/noticeglobe/refined/refined-noticeglobe";
 import { Suspense } from "react";
 import { NoticeGlobe, NoticeGlobeMarketplace } from "./brand-lab/noticeglobe/noticeglobe";
 import { boxAround } from "@/lib/geo";
 import { noticeGlobeCities, type GlobeFilter } from "@/lib/noticeglobe";
 import { applicationNotice, ApplicationNotice } from "@/components/application-notice";
-import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import type { User } from "@/db/schema";
 import { hostsForListings } from "@/lib/search";
 import { LionSeal } from "@/components/v6/lion-seal";
@@ -18,6 +21,7 @@ import { TelegramEntry } from "@/components/telegram-entry";
 import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
+import { PreviewContactRow } from "@/components/member-contact-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { listMemberSearches } from "@/lib/requests";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
@@ -42,14 +46,14 @@ export default async function HomePage({ searchParams }: {
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
   const signedIn = viewer !== null && !viewer.isBanned;
-  const admitted = signedIn && !awaitingMarketplaceAdmission(viewer);
+  const admitted = signedIn && onboardingReady(viewer);
   const notice = applicationNotice(viewer);
   const finalGlobeReview = admitted && process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
 
 
   return (
     <div className="landing-page">
-      <Front signedIn={signedIn} action={action} locale={locale} compositionPreview={!previousLayout} />
+      <Front signedIn={signedIn} restricted={signedIn && !admitted} action={action} locale={locale} compositionPreview={!previousLayout} />
       {notice && (
         <div className="landing-account-notice">
           <ApplicationNotice notice={notice} locale={locale}
@@ -58,19 +62,19 @@ export default async function HomePage({ searchParams }: {
       )}
       {signedIn ? (
         finalGlobeReview ? <section className="landing-noticeboard"><RefinedNoticeGlobe inHomepage searchParams={Promise.resolve({ lang, city: globeCity, state: globeState, globePalette, offerLayout, imageCase, marker: globeMarker })} /></section> :
-        admitted && noticeboardPreview !== "classic" ? <Suspense fallback={<section className="landing-noticeboard py-4">
+        (!admitted || noticeboardPreview !== "classic") ? <Suspense fallback={<section className="landing-noticeboard py-4">
           <NoticeGlobeMarketplace de={locale === "de"} />
         </section>}>
           <MemberNoticeGlobe viewer={viewer} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng} />
         </Suspense> :
-          admitted ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} /> : null
+          <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} />
       ) : <Community locale={locale} visitor={!viewer} />}
     </div>
   );
 }
 
-function Front({ signedIn, action, compositionPreview, locale }: {
-  signedIn: boolean; action?: string; compositionPreview: boolean; locale: "en" | "de";
+function Front({ signedIn, restricted, action, compositionPreview, locale }: {
+  signedIn: boolean; restricted: boolean; action?: string; compositionPreview: boolean; locale: "en" | "de";
 }) {
   return (
     <section className="landing-hero" aria-labelledby="landing-title">
@@ -79,6 +83,9 @@ function Front({ signedIn, action, compositionPreview, locale }: {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/landing/brushy-peak-wide.webp" alt="" fetchPriority="high" />
       </picture>
+      <div className="landing-atmosphere-tints" aria-hidden="true">
+        <span data-sky="morning" /><span data-sky="evening" /><span data-sky="night" />
+      </div>
 
       <div className={`landing-welcome ${compositionPreview ? signedIn ? "-top-2 sm:-top-5" : "-top-2 sm:-top-4" : ""}`}>
         <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title"
@@ -92,7 +99,7 @@ function Front({ signedIn, action, compositionPreview, locale }: {
               <span>Feeling Home,</span>{" "}
               <span>Wherever You Are!</span>
             </h1>
-            <HomeDoors className="landing-actions" resume={action} locale={locale}
+            <HomeDoors restricted={restricted} className="landing-actions" resume={action} locale={locale}
               shareAuth={signedIn ? undefined : (
                 <TelegramEntry embedded next="/join?next=%2Fnew" errorReturn="/sign-in?next=%2Fnew" failed={false} />
               )} />
@@ -165,6 +172,8 @@ async function MemberNoticeboard({ artwork, viewer, locale }: {
 async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng }: {
   viewer: User; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string;
 }) {
+  const restricted = !onboardingReady(viewer);
+  const de = locale === "de";
   const cities = await noticeGlobeCities().catch(() => null);
   const requested = Boolean(city && country);
   const localBerlin = !requested ? cities?.find(place => place.name.toLowerCase() === "berlin" && place.country === "DE"
@@ -189,17 +198,43 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng }: {
     ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
   ) > .36);
   const cards = location ? distinctCity ? { home: [], search: [] } : await (async () => {
-    const [homes, people] = await Promise.all([
-      recentHomes(12, undefined, false, { ...location, requireAvailableData: true }),
-      listMemberSearches({ location: `city:${location.name}`, country: location.country, limit: 12 }),
+    const limit = restricted ? NOTICEGLOBE_PREVIEW_LIMIT : 12;
+    const [foundHomes, foundPeople] = await Promise.all([
+      recentHomes(limit, undefined, false, { ...location, requireAvailableData: true }),
+      listMemberSearches({ location: `city:${location.name}`, country: location.country, limit }),
     ]);
-    const hosts = canSeeNames(viewer)
+    const previews = [
+      ...foundHomes.map(post => ({ kind: "home" as const, id: post.id, at: post.createdAt })),
+      ...foundPeople.map(({ request }) => ({ kind: "search" as const, id: request.id, at: request.createdAt })),
+    ];
+    const allowed = restricted ? noticeGlobePreviewIds(previews) : null;
+    const homes = foundHomes.filter(post => !allowed || allowed.has(`home:${post.id}`));
+    const people = foundPeople.filter(({ request }) => !allowed || allowed.has(`search:${request.id}`));
+    const hosts = !restricted && canSeeNames(viewer)
       ? await hostsForListings(homes.map(home => home.id)).catch(() => new Map())
       : new Map();
+    const gatedContact = (path: string) => <Link className="relative z-10 inline-flex min-h-11 items-center v6-link"
+      href={de ? `${path}?lang=de` : path}>{de ? "Kontakt aufnehmen" : "Contact"}</Link>;
+    const detailHref = (path: string) => {
+      const localized = de ? `${path}?lang=de` : path;
+      return localized;
+    };
     return {
-      home: homes.map(home => <HomeRow key={home.id} home={home} locale={locale} discovery homepageHost={hosts.get(home.id) ?? null} />),
-      search: people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} viewer={viewer}
-        locale={locale} discovery homepage />),
+      home: homes.map(home => {
+        const path = `/listing/${home.id}`;
+        const host = hosts.get(home.id) ?? null;
+        const cover = home.coverPhotoKey;
+        const previewPhoto = restricted && isListingPhotoKey(cover)
+          ? `${photoUrl(cover)}?preview=${previewPhotoGrant(viewer.id, cover)}` : undefined;
+        return <HomeRow key={home.id} home={home} previewPhoto={previewPhoto} locale={locale} discovery homepageHost={host} href={detailHref(path)}
+          footer={restricted ? gatedContact(path) : <PreviewContactRow actionsOnly compact kind="offer" listingId={home.id} member={host} viewer={viewer} locale={locale} />} />;
+      }),
+      search: people.map(({ request, member }) => {
+        const path = `/requests/${request.id}`;
+        return <PersonRow key={request.id} request={request} member={member} viewer={restricted ? null : viewer}
+          locale={locale} discovery homepage href={detailHref(path)}
+          discoveryContact={restricted ? gatedContact(path) : <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />} />;
+      }),
     };
   })().catch(() => null) : null;
 

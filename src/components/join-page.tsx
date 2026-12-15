@@ -60,7 +60,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     return <ApplicationFollowupForm question={viewer.applicationFollowupQuestion}
       requestedAt={viewer.applicationFollowupRequestedAt} de={de} retry={followup === "retry"} returnTo="join" />;
   }
-  if (eligibleForActivation(viewer)) redirect(de ? "/join/activate?lang=de" : "/join/activate");
+  if (eligibleForActivation(viewer)) redirect(`/join/activate?${new URLSearchParams({ next: returnTo, ...language })}`);
   if (viewer.communityActivationRequired && !viewer.communityEntrySource && !viewer.isBanned && viewer.memberStatus !== "rejected") {
     return <div className="mx-auto max-w-md px-5 py-10">
       <h1 className="v6-h1">{de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa."}</h1>
@@ -128,7 +128,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     </div>;
   }
   if (!blocked && viewer.memberStatus === "member" && viewer.idCheckStatus === "verified" && accountEmailNeeded(viewer)
-      && viewer.houseRulesAcceptedAt && !revisitProfile) redirect(de ? "/account-email?lang=de" : "/account-email");
+      && viewer.houseRulesAcceptedAt && !revisitProfile) redirect(`/account-email?${new URLSearchParams({ next: returnTo, ...language })}`);
   const showRules = !blocked && Boolean(viewer.onboardingProfileAt) && !revisitProfile
     && (!viewer.houseRulesAcceptedAt || revisitRules);
   return (

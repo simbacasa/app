@@ -47,6 +47,12 @@ export function ContactReveal(props: ContactSource & {
     </div>
   ) : <p className="text-sm text-ink-muted">{copy.missingUsername}</p>;
 
+  if (gate && signedIn) {
+    const localized = locale === "de" ? `${destination}?lang=de` : destination;
+    return <Link href={`/join?${new URLSearchParams({ next: localized, ...(locale === "de" ? { lang: "de" } : {}) })}`}
+      data-verification-contact={localized} prefetch={false} className={buttonClass}>{buttonLabel}</Link>;
+  }
+
   if (gate) {
     const message = !signedIn ? "Members say hello on Telegram."
       : !member || !onboardingAccepted ? "Finish setting up your account to message other members."

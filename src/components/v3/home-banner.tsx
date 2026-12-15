@@ -7,7 +7,7 @@ import { matchMastheadSky } from "./masthead-sky";
 import { Mascot } from "@/components/brand/mascot";
 import { paintMastheadWater, MASTHEAD_SUN_X, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
-import { isMastheadAtmosphere, type MastheadAtmosphere } from "@/lib/masthead-atmosphere";
+import { isMastheadAtmosphere, localMastheadAtmosphere, mastheadAtmospheres, type MastheadAtmosphere } from "@/lib/masthead-atmosphere";
 
 const wordmarkAssets = {
   original: "/landing/simbacasa-masthead-pixels.png",
@@ -23,11 +23,12 @@ const wordmarkClasses = {
 } as const;
 
 export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: MastheadAtmosphere }) {
-  const [localPreview, setLocalPreview] = useState<MastheadAtmosphere>("daytime");
+  const [manual, setManual] = useState<MastheadAtmosphere | "auto">("auto");
+  const [showSelector, setShowSelector] = useState(false);
   const [lettering, setLettering] = useState<keyof typeof wordmarkAssets>("original");
   const [homepage, setHomepage] = useState<keyof typeof wordmarkClasses>(previewAtmosphere ? "current" : "composition");
   const finalPreview = homepage === "final" || homepage === "composition";
-  const atmosphere = previewAtmosphere ?? localPreview;
+  const atmosphere = previewAtmosphere ?? "daytime";
 
   useEffect(() => {
     // Banner experiments are available only in the local design review.
@@ -41,8 +42,26 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
     if (requestedLettering === "cinematic" || requestedLettering === "cinematic-first") {
       setLettering(requestedLettering);
     }
-    if (isMastheadAtmosphere(requested)) setLocalPreview(requested);
+    setShowSelector(requested === "review" || isMastheadAtmosphere(requested));
+    if (isMastheadAtmosphere(requested)) setManual(requested);
   }, [previewAtmosphere]);
+
+  useEffect(() => {
+    if (previewAtmosphere) return;
+    const sync = () => {
+      document.documentElement.dataset.homeAtmosphere = manual === "auto"
+        ? localMastheadAtmosphere(new Date().getHours()) : manual;
+    };
+    sync();
+    const timer = window.setInterval(sync, 15_000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [manual, previewAtmosphere]);
 
   const banner = useRef<HTMLDivElement>(null);
   const water = useRef<HTMLCanvasElement>(null);
@@ -94,18 +113,40 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
   }, [running, atmosphere, homepage]);
 
   return (
-    <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-running={running}>
+    <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-local-atmosphere={!previewAtmosphere || undefined} data-running={running}>
+      {!previewAtmosphere && <div className="home-banner-sky-tints" aria-hidden="true">
+        <span data-sky="morning" /><span data-sky="evening" /><span data-sky="night" />
+      </div>}
       {atmosphere === "daytime" && <SignatureSun enlarged={finalPreview} />}
+      {!previewAtmosphere && <span className="home-banner-stars" aria-hidden="true" />}
       <canvas ref={water} className="home-banner-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
       {atmosphere !== "daytime" && <MastheadScenery atmosphere={atmosphere} />}
+      {!previewAtmosphere && (
+        <span className="home-banner-local-celestial"
+          style={{ insetInlineStart: `${MASTHEAD_SUN_X * 100}%` }} aria-hidden="true">
+          <MastheadScenery atmosphere="morning" local />
+          <MastheadScenery atmosphere="evening" local />
+          <MastheadScenery atmosphere="night" local />
+        </span>
+      )}
       <div className="home-banner-track" aria-hidden="true">
         {Array.from({ length: 10 }, (_, index) => (
           <span className="home-banner-pair" key={index}>
             <Image className={wordmarkClasses[homepage]} src={wordmarkAssets[lettering]} width={207} height={48} alt="" unoptimized />
-            <Mascot className="home-banner-lion" pose="run" facing="left" rays={atmosphere === "night" ? "stars" : atmosphere === "daytime" ? "full" : "soft"} />
+            <Mascot className="home-banner-lion" pose="run" facing="left" rays={atmosphere === "night" ? undefined : atmosphere === "daytime" ? "full" : "soft"} />
           </span>
         ))}
       </div>
+      {showSelector && <label className="home-atmosphere-selector">
+        <span className="sr-only">Homepage atmosphere</span>
+        <select value={manual} onChange={(event) => {
+          const value = event.currentTarget.value;
+          setManual(isMastheadAtmosphere(value) ? value : "auto");
+        }}>
+          <option value="auto">Local time</option>
+          {mastheadAtmospheres.map(scene => <option key={scene} value={scene}>{scene[0].toUpperCase() + scene.slice(1)}</option>)}
+        </select>
+      </label>}
       <button type="button" className="home-banner-toggle" onClick={() => setPaused(!paused)}
         aria-label={paused ? "Play banner animation" : "Pause banner animation"}>
         <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>
@@ -123,7 +164,7 @@ function SignatureSun({ enlarged }: { enlarged: boolean }) {
   );
 }
 
-function MastheadScenery({ atmosphere }: { atmosphere: Exclude<MastheadAtmosphere, "daytime"> }) {
+function MastheadScenery({ atmosphere, local = false }: { atmosphere: Exclude<MastheadAtmosphere, "daytime">; local?: boolean }) {
   const scene = {
     morning: <>
       <path fill="#f4dfa1" d="M29 5h10v2h4v3h3v3h2v5H20v-5h2v-3h3V7h4z" />
@@ -132,15 +173,15 @@ function MastheadScenery({ atmosphere }: { atmosphere: Exclude<MastheadAtmospher
     evening: <>
       <path fill="#e9bd89" d="M39 10h10v2h4v3h3v3h2v4H30v-4h2v-3h3v-3h4z" />
       <path className="home-banner-celestial-reflection" fill="#e9bd89" d="M23 23h37v1H23zm13 2h17v1H36z" />
-      <path fill="#174d55" d="M2 22v-4h5v-2h3v6h4v-7h-2v-3h2v-2h2V3h1v7h2v2h2v3h-2v7h5v-4h5v4h5v-2h4v2z" />
+      {!local && <path fill="#174d55" d="M2 22v-4h5v-2h3v6h4v-7h-2v-3h2v-2h2V3h1v7h2v2h2v3h-2v7h5v-4h5v4h5v-2h4v2z" />}
     </>,
     night: <>
-      <path fill="#fff0d2" d="M50 4h6v2h-4v3h-2v5h2v2h5v-2h2v4h-3v2h-7v-2h-3v-3h-2V9h2V6h4z" />
+      <path fill="#f7d983" d="M50 4h6v2h-4v3h-2v5h2v2h5v-2h2v4h-3v2h-7v-2h-3v-3h-2V9h2V6h4z" />
       <path fill="#f4dfa1" opacity=".73" d="M12 5h1v2h2v1h-2v2h-1V8h-2V7h2zm17 3h2v2h-2zM5 16h1v2H5zm33-3h2v2h-2z" />
-      <path className="home-banner-celestial-reflection" fill="#86c8c3" d="M37 21h25v1H37zm8 3h12v1H45z" />
+      {!local && <path className="home-banner-celestial-reflection" fill="#86c8c3" d="M37 21h25v1H37zm8 3h12v1H45z" />}
     </>,
   };
-  return <svg className="home-banner-scenery" aria-hidden="true" viewBox="0 0 64 26" shapeRendering="crispEdges">
+  return <svg className="home-banner-scenery" data-celestial={atmosphere} aria-hidden="true" viewBox={local ? atmosphere === "morning" ? "13 0 42 27" : atmosphere === "evening" ? "20 3 43 26" : "34 0 30 26" : "0 0 64 26"} shapeRendering="crispEdges">
     {scene[atmosphere]}
   </svg>;
 }

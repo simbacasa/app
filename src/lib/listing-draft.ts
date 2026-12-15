@@ -1,10 +1,11 @@
+import { redactPropertyAddress } from "./property-address";
 import { utilityStatuses } from "./utilities";
 /**
  * "Create with AI": turn an old Telegram post into a filled-in listing form.
  *
  * Most hosts already have their place written up as a group post. Instead of
  * retyping it, they paste it and Claude fills the form's fields; they check
- * everything and pick the address from the suggestions before posting.
+ * everything and pick the city from the suggestions before posting.
  * The result pre-fills the form. The API can cache validated drafts briefly.
  */
 import Anthropic from "@anthropic-ai/sdk";
@@ -22,7 +23,6 @@ const Draft = z.object({
   description: z.string(),
   reviewExcerpts,
   city: z.string().nullable(),
-  address: z.string().nullable(),
   neighbourhood: z.string().nullable().optional(),
   fixedStayEuros: z.number().nullable(),
   priceNightEuros: z.number().nullable(),
@@ -47,7 +47,7 @@ const Draft = z.object({
 export type ListingDraft = z.infer<typeof Draft>;
 
 // Anthropic limits the number of union fields in a structured output schema.
-const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, address: true, flatmateCount: true }).extend({
+const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, flatmateCount: true }).extend({
   utilityStatus: z.enum(utilityStatuses).nullable(),
   neighbourhood: z.string().optional(),
   propertyDetails: z.object({
@@ -108,7 +108,7 @@ Rules:
 - city: the city explicitly stated, or null if unclear. Never guess which same-named city is meant.
 - neighbourhood: the explicitly stated neighbourhood. Omit street addresses, building numbers and precise landmarks.
 - fixedStayEuros: only extract an explicit total for one continuous stated period. Never convert it to other rates.
-- Prices are whole numbers as the post gives them, in the local currency (£ in the UK, $ in the US, € in the euro area); the form uses the currency of the address. Don't convert between currencies. "Warm" rent is the price; ignore "kalt" rent if a warm one is given. Put a monthly price in priceMonthEuros, a weekly one in priceWeekEuros, a nightly one in priceNightEuros.
+- Prices are whole numbers as the post gives them, in the local currency (£ in the UK, $ in the US, € in the euro area); the form uses the currency of the selected city. Don't convert between currencies. "Warm" rent is the price; ignore "kalt" rent if a warm one is given. Put a monthly price in priceMonthEuros, a weekly one in priceWeekEuros, a nightly one in priceNightEuros.
 - Omit neighbourhood and individual optional propertyDetails keys if missing or ambiguous. Do not write null for those optional fields.
 - propertyDetails: extract explicitly stated furnishing and available Wi-Fi, workspace, elevator, step-free entrance, balcony, bathtub, washing machine, dishwasher, terrace and garden access. Only list clearly available amenities. Missing or unclear information stays unknown. Set stepFreeEntrance only if the post explicitly describes step-free access at the entrance. Leave other amenities and home details in the personal description. Omit other occupants’ personal information.
 - utilityStatus: included, partly_included or not_included, only when explicitly stated. mandatoryCosts: describe mandatory costs outside rent in the original language, including any stated amount and billing frequency. Set it to null if unknown.
@@ -122,7 +122,7 @@ ${REVIEW_INSTRUCTIONS}`;
 
 /** Remove common contact details before sending text to the provider. */
 export function redactListingContactDetails(post: string): string {
-  return post
+  return redactPropertyAddress(post)
     .replace(/https?:\/\/[^\s]+/gi, "[link removed]")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email removed]")
     .replace(/(?<![\w@])@[a-z\d_]{3,}/gi, "[handle removed]")
@@ -139,16 +139,26 @@ export async function draftFromPost(post: string, reportUsage?: ReportUsage): Pr
   const draft = await extractDraft(post, ProviderOfferDraft, SYSTEM, reportUsage);
   return draft ? {
     ...draft,
+    title: redactPropertyAddress(draft.title),
+    city: scrubLocationHint(draft.city),
+    neighbourhood: scrubLocationHint(draft.neighbourhood),
+    mandatoryCosts: draft.mandatoryCosts ? redactPropertyAddress(draft.mandatoryCosts) : null,
     utilitiesIncluded: draft.utilityStatus === null ? null : draft.utilityStatus === "included",
-    address: null,
     flatmateCount: null,
-    propertyDetails: { ...emptyPropertyDetails, ...draft.propertyDetails, registrationPossible: draft.anmeldung },
+    propertyDetails: {
+      ...emptyPropertyDetails, ...draft.propertyDetails,
+      registrationPossible: draft.anmeldung,
+    },
   } : null;
 }
 
 export async function searchDraftFromPost(post: string, reportUsage?: ReportUsage): Promise<SearchListingDraft | null> {
   const draft = await extractDraft(post, ProviderSearchDraft, SEARCH_SYSTEM, reportUsage);
-  return draft ? { ...draft, withChildren: null } : null;
+  return draft ? { ...draft, city: scrubLocationHint(draft.city), withChildren: null } : null;
+}
+
+function scrubLocationHint(text: string | null | undefined): string | null {
+  return text && redactPropertyAddress(text) === text ? text : null;
 }
 
 async function extractDraft<T extends { description: string; reviewExcerpts: string[]; periods: { start: string; end: string }[] }>(

@@ -11,8 +11,9 @@ let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/geo", async (orig) => ({
   ...(await orig<typeof import("@/lib/geo")>()),
-  geocodeAddress: async () => ({ ok: true, result: {
-    lat: 52.48, lng: 13.43, displayName: "Teststraße 1, Berlin", city: "Berlin", country: "DE",
+  geocodePublicLocation: async () => ({ ok: true, result: {
+    lat: 52.48, lng: 13.43, displayName: "Berlin", city: "Berlin", country: "DE",
+    publicLocation: { neighbourhood: null, cityLat: 52.52, cityLng: 13.405 },
   } }),
 }));
 vi.mock("@/lib/session", async (orig) => {
@@ -45,7 +46,7 @@ const jsonReq = (method: string, body: unknown) =>
 const params = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
 
 const offerBody = (title = "Room in Neukölln") => ({
-  title, description: "Bright room", address: "Teststraße 1, 12043 Berlin", lat: 52.48, lng: 13.43,
+  title, description: "Bright room", publicLocation: { city: "Berlin", country: "DE", neighbourhood: null },
   priceNightCents: null, priceWeekCents: null, priceMonthCents: 60000,
   utilitiesIncluded: true, mandatoryCosts: "None",
   roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,

@@ -467,7 +467,7 @@ export const housingRequests = pgTable("housing_requests", {
   /** An optional published home the seeker offers as a swap. */
   swapListingId: integer("swap_listing_id").references(() => listings.id, { onDelete: "set null" }),
 
-  status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
+  status: text("status", { enum: ["open", "paused", "found", "closed", "expired"] }).notNull().default("open"),
   launchEntitled: boolean("launch_entitled").notNull().default(false),
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
   correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null }>(),

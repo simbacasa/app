@@ -11,7 +11,7 @@
  */
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { idCheckViews, users, type User } from "@/db/schema";
+import { deletionCleanup, idCheckViews, users, type User } from "@/db/schema";
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
@@ -67,17 +67,20 @@ export async function submitIdCheck(
 export async function reviewIdCheck(
   userId: string, decision: "verified" | "rejected", adminId: string, expectedCommunityStatus?: "member" | "pending", localPhotosOnly = false,
 ): Promise<boolean> {
-  return getDb().transaction(async (tx) => {
+  const queued = await getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users)
       .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("update");
-    if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return false;
-    if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return false;
+    if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return null;
+    if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return null;
     const now = new Date();
     const newApproval = decision === "verified" && person.communityActivationRequired;
-    if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return false;
-    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource || accountEmailNeeded(person))) return false;
-    await deleteIdPhotos(person);
+    if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
+    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource || accountEmailNeeded(person))) return null;
+    const keys = [person.idDocKey, person.idSelfieKey].filter((key): key is string => Boolean(key));
+    const tasks = keys.length ? await tx.insert(deletionCleanup).values(keys.map(ref => ({
+      kind: "r2_object" as const, bucket: "id" as const, ref,
+    }))).returning({ id: deletionCleanup.id }) : [];
     const activate = decision === "verified" && (!person.communityActivationRequired || Boolean(person.communityLaunchWaivedAt));
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
@@ -94,8 +97,18 @@ export async function reviewIdCheck(
         } : {}),
       } : {}),
     }).where(eq(users.id, userId));
-    return true;
+    return tasks.map(task => task.id);
   });
+  if (!queued) return false;
+  if (queued.length) {
+    try {
+      const { processDeletionCleanup } = await import("./account-deletion");
+      await processDeletionCleanup(queued);
+    } catch {
+      console.warn("Verification photo cleanup remains queued for retry.");
+    }
+  }
+  return true;
 }
 
 async function deleteIdPhotos(person: Pick<User, "idDocKey" | "idSelfieKey">) {

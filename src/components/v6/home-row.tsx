@@ -14,7 +14,7 @@ import { Icon } from "@/components/v3/kit";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, discovery = false }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, previewPhoto, discovery = false }: {
   home: CardHome;
   locale?: "en" | "de";
   footer?: React.ReactNode;
@@ -23,6 +23,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   discovery?: boolean;
   /** Null is a homepage preview with no visible host identity. */
   homepageHost?: ResultHost | null;
+  previewPhoto?: string;
 }) {
   const de = locale === "de";
   const rate = quotedRates(home).at(-1);
@@ -41,7 +42,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       {photos.length > 0 ? (homepage ? (
         <div className={cardPhotoFrame}>
           <div className={cardPhotoAspect}>
-            <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
+            <ListingPhotograph src={previewPhoto ?? photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
               className="block size-full object-cover" loading="lazy" />
           </div>
         </div>
@@ -53,7 +54,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
         </div>}
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined}>
         <div className="min-w-0 pt-2">
-          <Link href={destination} className="public-card-title line-clamp-2 text-petrol-deep underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:underline">
+          <Link prefetch={false} href={destination} className="public-card-title line-clamp-2 text-petrol-deep underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:underline">
             {home.title}
           </Link>
           <p className="mt-1 truncate text-sm text-ink-muted" title={home.area}>{home.area} · {homeTypeCopy[locale].options[home.roomType]}</p>
@@ -72,9 +73,10 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             <Avatar name={hostName} image={homepageHost?.image ?? null} size={24} />
             <span>{hostName}</span>
           </div>}
-          {discovery && <Link href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
+          {discovery && <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
             {de ? "Zuhause ansehen ›" : "View home ›"}
           </Link>}
+          {discovery && homepage && footer}
         </div>}
       </div>
       {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}

@@ -1,3 +1,4 @@
+import { redactPropertyAddress } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, lionAvatarsEnabled, type ProfilePortraitChange } from "./lion-avatars";
 import { matchNotificationModes } from "./match-notification-preference";
@@ -65,21 +66,17 @@ export const availabilityBlockSchema = z
 
 export const listingSchema = z
   .object({
-    title: z.string().trim().min(4, "Give it a title").max(120, "Keep the title under 120 characters"),
-    description: z.string().trim().max(4000, "Keep the description under 4000 characters").optional(),
+    title: z.string().trim().min(4, "Give it a title").max(120, "Keep the title under 120 characters").transform(redactPropertyAddress),
+    description: z.string().trim().max(4000, "Keep the description under 4000 characters").transform(redactPropertyAddress).optional(),
     /** Shown to everyone, members or not. */
-    summary: z.string().trim().max(160, "Keep the short description under 160 characters").optional(),
-    swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").nullable().optional(),
-    address: z.string().trim().max(200),
+    summary: z.string().trim().max(160, "Keep the short description under 160 characters").transform(redactPropertyAddress).optional(),
+    swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").transform(redactPropertyAddress).nullable().optional(),
     publicLocation: z.object({
       city: z.string().trim().min(1).max(100),
       country: z.string().regex(/^[A-Z]{2}$/),
       providerId: z.string().regex(/^osm:[A-Z]:[0-9]+$/i).optional(),
       neighbourhood: z.string().trim().min(1).max(100).nullable(),
-    }).optional(),
-    // Captured when the host picks a suggestion, so the pin matches the text.
-    lat: z.number().min(-90).max(90).nullable(),
-    lng: z.number().min(-180).max(180).nullable(),
+    }, { error: "Choose your city from the suggestions." }),
 
     // Any combination; at least one is required (checked below).
     fixedStayCents: z.number().int().min(0).max(100_000_00).nullable().optional(),
@@ -92,10 +89,14 @@ export const listingSchema = z
     maxGuests: z.number().int().min(1, "At least one").max(20).nullable().default(null),
 
     flintaOnly: z.boolean(),
-    propertyDetails: propertyDetailsSchema.nullable().optional(),
+    propertyDetails: propertyDetailsSchema.transform(details => ({
+      ...details,
+      floor: details.floor ? redactPropertyAddress(details.floor) : null,
+      sharedLiving: details.sharedLiving ? redactPropertyAddress(details.sharedLiving) : null,
+    })).nullable().optional(),
     utilitiesIncluded: z.boolean().nullable().optional(),
     utilityStatus: z.enum(utilityStatuses).nullable().optional(),
-    mandatoryCosts: z.string().trim().max(500).nullable().optional(),
+    mandatoryCosts: z.string().trim().max(500).transform(redactPropertyAddress).nullable().optional(),
     depositCents: z.number().int().min(0).max(100_000_00),
     anmeldung: z.boolean().default(false),
     petsAllowed: z.boolean().default(false),
@@ -106,10 +107,6 @@ export const listingSchema = z
     blocks: z.array(availabilityBlockSchema).min(1, "Add at least one period of availability"),
     flexibleDays: z.array(isoDate).max(366),
     photoKeys: z.array(z.string()),
-  })
-  .refine((listing) => listing.publicLocation || listing.address.length > 0, {
-    message: "Choose your city or confirm an existing address.",
-    path: ["address"],
   })
   .refine((listing) => (readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) !== null) === Boolean(listing.mandatoryCosts), {
     message: "Confirm whether utilities are included and describe any mandatory costs.",
@@ -167,7 +164,7 @@ export const requestSchema = z
     cityLat: z.number().min(-90).max(90),
     cityLng: z.number().min(-180).max(180),
     areas: z.array(z.string().max(60)).max(30),
-    note: z.string().trim().max(REQUEST_NOTE_MAX).nullable().transform((n) => n || null),
+    note: z.string().trim().max(REQUEST_NOTE_MAX).nullable().transform((n) => n ? redactPropertyAddress(n) : null),
     roomType: z.enum(["whole_flat", "shared", "either"]),
     guests: z.number().int().min(1, "At least one").max(20),
     withChildren: z.boolean(),

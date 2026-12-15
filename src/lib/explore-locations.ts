@@ -31,8 +31,8 @@ export function continentOf(country: string): string {
   return CONTINENT_OF[country.toUpperCase()] ?? "XX";
 }
 
-export function countryName(code: string): string {
-  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code.toUpperCase()) ?? code; } catch { return code; }
+export function countryName(code: string, locale = "en"): string {
+  try { return new Intl.DisplayNames([locale], { type: "region" }).of(code.toUpperCase()) ?? code; } catch { return code; }
 }
 
 export interface Place { country: string; city: string }

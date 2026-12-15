@@ -175,13 +175,24 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <Table columns={["Notification", "Outcome", "Recorded"]} rows={notices.map(row => [row.notice_key,row.outcome,date(row.created_at)])} />
       <p className="mt-4 text-sm">Unknown delivery outcomes need investigation before a retry. This view does not send messages.</p></>;
   } else {
-    const audit = await db`SELECT a.action,a.target,a.reason,a.created_at,h.email FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id ORDER BY a.id DESC LIMIT 100`;
+    const [audit, failedIdentityCleanup] = await Promise.all([
+      db`SELECT a.action,a.target,a.reason,a.created_at,h.email FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id ORDER BY a.id DESC LIMIT 100`,
+      db`SELECT id, attempts, created_at FROM deletion_cleanup
+        WHERE bucket = 'id' AND done_at IS NULL AND last_error IS NOT NULL ORDER BY created_at LIMIT 100`,
+    ]);
     body = <><dl className="space-y-2 border border-line bg-paper p-4">
       <div><dt className="font-medium">Environment</dt><dd>Synthetic local test. Password-only HQ access is disabled in production.</dd></div>
       <div><dt className="font-medium">Launch posting entitlement</dt><dd>{inFreeLaunch(new Date(), "publishing") ? "Active" : "Inactive"}</dd></div>
       <div><dt className="font-medium">Sessions</dt><dd>Four-hour expiry. Sign out revokes the current session.</dd></div>
       <div><dt className="font-medium">Team access</dt><dd>Owners manage operations. Reviewers review applications and identity checks.</dd></div>
-    </dl><h2 className="v6-h2 mt-5">Audit history</h2>
+    </dl>
+      {failedIdentityCleanup.length > 0 && <section className="mt-5">
+        <h2 className="v6-h2">Identity photo deletion needs follow-up</h2>
+        <Table columns={["Cleanup ID", "Attempts", "Queued", "Status"]} rows={failedIdentityCleanup.map(row => [
+          row.id, row.attempts, date(row.created_at), row.attempts >= 50 ? "Manual follow-up required" : "Queued for retry",
+        ])} />
+      </section>}
+      <h2 className="v6-h2 mt-5">Audit history</h2>
       <Table columns={["Administrator", "Action", "Record", "Reason", "Recorded"]} rows={audit.map(row => [
         row.email ?? "Former administrator",row.action,row.target ?? "None",row.reason ?? "None",date(row.created_at),
       ])} /></>;

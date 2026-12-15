@@ -1,3 +1,7 @@
+import { mastheadBootstrap } from "@/lib/masthead-atmosphere";
+import { MarketplaceVerificationDialog } from "@/components/marketplace-verification-dialog";
+import { currentUser } from "@/lib/session";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { LocalizedSiteFooter } from "@/components/site-footer";
 import { renewalTestEnabled } from "@/lib/membership-contract";
@@ -59,6 +63,15 @@ function SiteFooter() {
   return <LocalizedSiteFooter membershipActions={renewalTestEnabled()} />;
 }
 
+async function VerificationPrompt() {
+  const viewer = await currentUser().catch(() => null);
+  if (!viewer || viewer.isBanned || onboardingReady(viewer)) return null;
+  const step = viewer.memberStatus === "member" ? "activate"
+    : viewer.joinRequestedAt || viewer.idCheckStatus === "submitted" ? "review"
+    : viewer.onboardingProfileAt || viewer.houseRulesAcceptedAt || viewer.communityEntrySource ? "continue" : "apply";
+  return <MarketplaceVerificationDialog step={step} />;
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // Chrome on iPhone adds its own attributes to <html> (and to every form
@@ -68,9 +81,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // on that one element, never on anything inside it.
     <html lang="en" suppressHydrationWarning
           className={`${fraunces.variable} ${inter.variable} ${vt323.variable}`}>
+      <head>
+        {/* Set the visitor’s local atmosphere before the first homepage paint. */}
+        <script dangerouslySetInnerHTML={{ __html: mastheadBootstrap }} />
+      </head>
       <body className="app-shell min-h-screen flex flex-col" suppressHydrationWarning>
         <PastelPreview>
           <AppViewport />
+          <Suspense fallback={null}><VerificationPrompt /></Suspense>
           <Suspense fallback={null}><AnalyticsConsent /></Suspense>
           <Suspense fallback={null}><AppScrollRestoration /></Suspense>
           <div className="app-page-viewport">

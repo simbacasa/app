@@ -931,3 +931,47 @@
     margin-top: 0;
   }
 }
+
+.stage > canvas.thread {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: none;
+  color: var(--color-gold);
+}
+
+.nightLights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nightLights span {
+  position: absolute;
+  translate: -50% -50%;
+  width: 1.5px;
+  height: 1.5px;
+  color: #fff0cf;
+}
+
+.nightLights span[data-gold="true"] { color: #f9d883; }
+
+.nightLights span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: .8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nightLights span::before {
+    animation: night-light var(--shimmer-time) ease-in-out var(--shimmer-delay) infinite alternate paused;
+  }
+  .nightLights[data-shimmering="true"] span::before { animation-play-state: running; }
+}
+
+@keyframes night-light {
+  from { opacity: .64; }
+  to { opacity: .95; }
+}

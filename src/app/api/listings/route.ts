@@ -9,9 +9,27 @@ import { syncListingPost } from "@/lib/bot";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
 import { LISTING_PAST_START_MESSAGE, validNewListingDates } from "@/lib/listing-rules";
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
-import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
-import { geocodeAddress, geocodePublicLocation, type GeocodeResult } from "@/lib/geo";
-import { requirePublisher, authErrorResponse } from "@/lib/session";
+import { activeOfferInCity, findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
+import { geocodePublicLocation } from "@/lib/geo";
+import { requireUser, requirePublisher, authErrorResponse } from "@/lib/session";
+
+export async function GET(request: Request) {
+  try {
+    const user = await requireUser();
+    const params = new URL(request.url).searchParams;
+    const city = params.get("city")?.trim() ?? "";
+    const country = params.get("country") ?? "";
+    const id = Number(params.get("except"));
+    if (!city || city.length > 100 || !/^[A-Z]{2}$/.test(country)) {
+      return Response.json({ error: "Choose a city." }, { status: 400 });
+    }
+    const conflict = await activeOfferInCity(getDb(), user.id, city, country,
+      Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : undefined);
+    return Response.json({ conflict }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    return authErrorResponse(error) ?? Response.json({ error: "Couldn’t check city availability." }, { status: 500 });
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -47,7 +65,7 @@ export async function POST(request: Request) {
     }
 
     // Geocoded once, here — never on page view. Anywhere in the world.
-    const geo = await (parsed.data.publicLocation ? geocodePublicLocation(parsed.data.publicLocation) : geocodeAddress(parsed.data.address));
+    const geo = await geocodePublicLocation(parsed.data.publicLocation);
     if (!geo.ok) {
       return Response.json({ error: geo.message }, { status: 400 });
     }

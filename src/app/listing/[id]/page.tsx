@@ -1,3 +1,4 @@
+import { countryName } from "@/lib/explore-locations";
 import { experienceCounts } from "@/components/experience-breakdown";
 import { OfferExperiences } from "@/components/offer-experiences";
 import { ExperienceStories } from "@/components/experience-stories";
@@ -11,7 +12,7 @@ import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
-import { requireMarketplaceAdmission, canSeeNames, withoutIdentity } from "@/lib/access";
+import { requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
@@ -54,7 +55,7 @@ export default async function ListingPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/listing/${id}`, from) })}`);
   if (viewer.isBanned) notFound();
-  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/listing/${id}`, from));
+  requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/listing/${id}`, from), locale === "de");
   const listing = await getListing(id);
   if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
 
@@ -65,7 +66,7 @@ export default async function ListingPage({ params, searchParams }: {
   const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
     .innerJoin(users, eq(listings.hostId, users.id)).where(and(eq(listings.id, id), liveOfferFilter())).limit(1) : [];
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
-  if (!isOwner && (listing.status === "paused" || (listing.status === "published" && !live))) notFound();
+  if (!isOwner && !live) notFound();
   // Signed-in people see the whole post (never the street address); who's
   // hosting, contacting them and their member page are for members.
   const member = isOwner || canSeeNames(viewer);
@@ -184,8 +185,8 @@ export default async function ListingPage({ params, searchParams }: {
     && !normalized(description).includes(normalized(summary)));
   const distinctSummary = summary && (!description || !normalized(description).includes(normalized(summary))) ? listing.summary : null;
   const neighbourhood = listing.neighbourhood?.trim();
-  const titleMentionsArea = neighbourhood && listing.title.toLocaleLowerCase().includes(neighbourhood.toLocaleLowerCase());
-  const place = [listing.city, titleMentionsArea || neighbourhood?.toLocaleLowerCase() === listing.city.toLocaleLowerCase() ? null : neighbourhood].filter(Boolean).join(", ");
+  const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
+    ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const infoFrame = "border border-petrol/45 bg-paper px-4 py-4 sm:px-5";
 
   return (

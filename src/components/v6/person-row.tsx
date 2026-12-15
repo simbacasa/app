@@ -17,13 +17,14 @@ const descriptions = {
   de: { shared: "Sucht ein Zimmer", whole_flat: "Sucht eine ganze Unterkunft", either: "Sucht ein Zimmer oder eine ganze Unterkunft" },
 };
 
-export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false }: {
+export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, discoveryContact }: {
   request: Pick<HousingRequest, "id" | "city" | "areas" | "checkIn" | "checkOut" | "requestedPeriods" | "coveredPeriods" | "datesFlexible" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency">;
   member: SearchMember;
   href?: string;
   locale?: "en" | "de";
   match?: React.ReactNode;
   discovery?: boolean;
+  discoveryContact?: React.ReactNode;
 } & ({ homepage: true; viewer: Parameters<typeof canSeeNames>[0] } | { homepage?: false; viewer: User | null })) {
   const de = locale === "de";
   const identity = canSeeNames(viewer) ? member : null;
@@ -54,12 +55,12 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         : <div className={cardPhotoFrame}>{portrait}</div>}
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined}>
         <div className="pt-2">
-          {homepage ? <Link href={destination} className={`${headingClass} after:absolute after:inset-0 hover:underline focus-visible:underline`}>{name}
+          {homepage ? <Link prefetch={false} href={destination} className={`${headingClass} after:absolute after:inset-0 hover:underline focus-visible:underline`}>{name}
             <span className="sr-only"> · {description}{where ? ` · ${where}` : ""}</span>
           </Link> : <p className={headingClass}>{name}</p>}
         </div>
         {homepage ? <p className="mt-2 text-sm font-semibold text-petrol">{description}</p> : (
-          <Link href={destination} className="mt-2 line-clamp-2 text-sm font-semibold text-petrol after:absolute after:inset-0 hover:underline focus-visible:underline">
+          <Link prefetch={false} href={destination} className="mt-2 line-clamp-2 text-sm font-semibold text-petrol after:absolute after:inset-0 hover:underline focus-visible:underline">
             {description}
           </Link>
         )}
@@ -74,9 +75,10 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         </p>}
         {budget && <p className="mt-1 text-sm font-semibold text-ink">{de ? "Bis" : "Up to"} {budget}</p>}
         {discovery && <div data-postcard-meta className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Link href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
+          <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
             {de ? "Mehr lesen ›" : "Read more ›"}
           </Link>
+          {discoveryContact}
         </div>}
       </div>
       {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}

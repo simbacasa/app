@@ -22,6 +22,7 @@ const MB = 1024 * 1024;
 function fakeStorage() {
   const sizes = new Map<string, number>();
   const deleted: string[] = [];
+  const failDeletion = new Set<string>();
   const dms: { chatId: unknown; text: string }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const request = url instanceof Request ? url : new Request(url, init);
@@ -43,10 +44,14 @@ function fakeStorage() {
         ? new Response("mock image", { headers: { "content-type": "image/jpeg" } })
         : new Response(null, { status: 404 });
     }
-    if (request.method === "DELETE") { deleted.push(key); sizes.delete(key); return new Response(null, { status: 204 }); }
+    if (request.method === "DELETE") {
+      if (failDeletion.has(key)) return new Response(null, { status: 403 });
+      deleted.push(key); sizes.delete(key);
+      return new Response(null, { status: 204 });
+    }
     throw new Error(`unexpected ${request.method} ${href}`);
   }));
-  return { sizes, deleted, dms };
+  return { sizes, deleted, dms, failDeletion };
 }
 
 describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
@@ -193,6 +198,25 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(r2.deleted).toEqual([]);
     expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(true);
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
+  });
+
+  it("keeps a saved verification decision and retries only the image that failed to delete", async () => {
+    const [doc, selfie] = [await uploadKey(), await uploadKey()];
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    r2.failDeletion.add(doc);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    await createUser(sql, "itest_admin", { isAdmin: true });
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    expect(await reviewIdCheck("itest_id", "rejected", "itest_admin")).toBe(true);
+    expect(await status()).toMatchObject({ id_check_status: "rejected", id_doc_key: null });
+    expect(r2.deleted).toEqual([selfie]);
+    const [pending] = await sql`SELECT id, last_error FROM deletion_cleanup WHERE ref = ${doc} AND done_at IS NULL`;
+    expect(pending.last_error).toBe("Identity photo deletion failed.");
+    r2.failDeletion.clear();
+    const { processDeletionCleanup } = await import("@/lib/account-deletion");
+    expect(await processDeletionCleanup([pending.id])).toEqual({ done: 1, failed: 0 });
+    expect(await sql`SELECT ref FROM deletion_cleanup WHERE id = ${pending.id}`).toEqual([{ ref: "" }]);
   });
 
   it("rejects uploads and submissions when the private bucket is absent or points to listing photos", async () => {

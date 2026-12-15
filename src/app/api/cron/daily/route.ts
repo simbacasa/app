@@ -9,7 +9,7 @@ import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import { billingEmailDeliveryCounts } from "@/lib/billing-email";
 import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
-import { expireStaleListings } from "@/lib/listings";
+import { expireListingPeriods } from "@/lib/listing-lifecycle";
 import { syncListingPost, syncSearchPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { sendMemberNotices } from "@/lib/member-notices";
@@ -27,8 +27,11 @@ export async function GET(request: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   await prunePublishingExtractions();
-  const expired = await expireStaleListings();
-  for (const id of expired) await syncListingPost(id);
+  const expired = await expireListingPeriods();
+  for (const post of expired) {
+    if (post.kind === "offer") await syncListingPost(post.id);
+    else await syncSearchPost(post.id);
+  }
   const billingReconciliation = await reconcileRecurringMemberships();
   await dispatchMembershipNotices();
   const listingVisibility = await reconcileListingVisibility();

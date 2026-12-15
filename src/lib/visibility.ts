@@ -1,3 +1,5 @@
+import { redactPropertyAddress } from "./property-address";
+
 /**
  * What someone without an approved account may see of a listing.
  *
@@ -30,10 +32,10 @@ export function approximatePin<T extends { lat: number; lng: number }>(listing: 
  * city"; older Berlin ones have no city at the end.
  */
 export function areaOf(address: string, city: string, neighbourhood?: string | null): string {
-  if (neighbourhood) return `${neighbourhood}, ${city}`;
+  if (neighbourhood && redactPropertyAddress(neighbourhood) === neighbourhood) return `${neighbourhood}, ${city}`;
   const parts = address.split(",").map((p) => p.trim()).filter(Boolean);
   // Drop the street, and anything that's just a postcode.
-  const rest = parts.slice(1).filter((p) => !/^[\d\s-]+$/.test(p));
+  const rest = parts.slice(1).filter((p) => !/^[\d\s-]+$/.test(p) && redactPropertyAddress(p) === p);
   if (!rest.some((p) => p.toLowerCase() === city.toLowerCase())) rest.push(city);
   return rest.slice(-2).join(", ");
 }

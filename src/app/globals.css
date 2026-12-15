@@ -1309,7 +1309,7 @@
   --banner-foreground-inset: 9px;
   block-size: calc(var(--banner-height) + 4px + var(--banner-foreground-inset));
   background:
-    linear-gradient(to bottom, rgb(208 234 245 / .8), transparent calc(100% - 10px)),
+    linear-gradient(to bottom, rgb(235 248 255 / .45), transparent 84%),
     var(--masthead-photo-sky, var(--masthead-fallback-sky));
 }
 
@@ -1323,13 +1323,15 @@
   mask-image: linear-gradient(to bottom, black 62%, transparent calc(100% - 10px));
 }
 
-.home-banner-sun {
+.home-banner-sun, .home-banner-local-celestial {
   position: absolute;
   inset-block-start: calc((var(--banner-height) + 4px) * .15);
-  inline-size: calc(var(--banner-height) * .74);
-  block-size: auto;
   translate: -50% 0;
   pointer-events: none;
+}
+.home-banner-sun {
+  inline-size: calc(var(--banner-height) * .74);
+  block-size: auto;
 }
 
 .home-banner[data-atmosphere="morning"] { background: #87c5bc; }
@@ -2115,3 +2117,141 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-toolbar button[aria-haspopup="dialog"] { min-height: 44px; }
 .explore-toolbar .v3-retro-btn { border: 1px solid var(--color-petrol); }
 .explore-toolbar .explore-budget-active { background: var(--special-turquoise); }
+
+/* The shared local clock grades only the landscape and the homepage masthead. */
+:root[data-home-atmosphere="morning"] {
+  --home-landscape-grade: saturate(.72) sepia(.13) brightness(1.02);
+  --home-cloud-grade: saturate(.62) sepia(.19);
+}
+:root[data-home-atmosphere="evening"] {
+  --home-landscape-grade: saturate(.68) sepia(.26) brightness(.84);
+  --home-cloud-grade: saturate(.35) sepia(.3) hue-rotate(300deg) brightness(.88);
+}
+:root[data-home-atmosphere="night"] {
+  --home-landscape-grade: saturate(.62) brightness(.49) contrast(.93);
+  --home-cloud-grade: saturate(.58) brightness(.53);
+}
+
+.landing-landscape img {
+  filter: var(--home-landscape-grade, saturate(.78));
+  transition: filter 4s ease;
+}
+
+.landing-atmosphere-tints {
+  position: absolute;
+  inset: calc(-1 * var(--landing-masthead)) 0 0;
+  pointer-events: none;
+  --sky-plateau: max(17%, calc(var(--home-sky-edge, var(--landing-masthead)) + 2px));
+}
+
+/* The same sampled daytime row is underneath both sky stacks at the join,
+   including while the photo's terrain filter is changing. */
+.landing-atmosphere-tints::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--masthead-photo-sky, transparent);
+  mask-image: linear-gradient(black calc(var(--home-sky-edge, var(--landing-masthead)) + 2px),
+    transparent calc(var(--home-sky-edge, var(--landing-masthead)) + 52px));
+}
+.home-banner-sky-tints, :is(.home-banner-sky-tints, .landing-atmosphere-tints) span {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+:is(.home-banner-sky-tints, .landing-atmosphere-tints) span {
+  opacity: 0;
+  transition: opacity 4s ease;
+}
+
+/* Each layer has the same edge colour and opacity on both sides. */
+[data-sky="morning"] { --sky-join: #a4c5dc; --sky-top-light: .25; }
+[data-sky="evening"] { --sky-join: #a99bb5; --sky-top-light: .18; }
+[data-sky="night"] { --sky-join: #244b70; --sky-top-light: .06; }
+.home-banner-sky-tints span {
+  background: linear-gradient(rgb(255 255 255 / var(--sky-top-light)), transparent 84%), var(--sky-join);
+}
+.landing-atmosphere-tints [data-sky="morning"] {
+  background: linear-gradient(var(--sky-join) var(--sky-plateau), #b8d2e0 31%, #f6dbac 52%, rgb(245 201 138 / .22) 70%, transparent 90%);
+}
+.landing-atmosphere-tints [data-sky="evening"] {
+  background: linear-gradient(var(--sky-join) var(--sky-plateau), #c3a9ba 29%, #e6b6ac 43%, #f1bd92 52%, rgb(225 151 105 / .19) 70%, transparent 91%);
+}
+.landing-atmosphere-tints [data-sky="night"] {
+  background: linear-gradient(var(--sky-join) var(--sky-plateau), #2d557b 39%, #375f83 46%, rgb(26 63 108 / .34) 64%, rgb(17 42 79 / .17));
+}
+[data-home-atmosphere="morning"] :is(.home-banner-sky-tints, .landing-atmosphere-tints) [data-sky="morning"],
+[data-home-atmosphere="evening"] :is(.home-banner-sky-tints, .landing-atmosphere-tints) [data-sky="evening"],
+[data-home-atmosphere="night"] :is(.home-banner-sky-tints, .landing-atmosphere-tints) [data-sky="night"] { opacity: 1; }
+
+.home-banner[data-local-atmosphere] .home-banner-water {
+  filter: var(--home-cloud-grade, none);
+  transition: filter 4s ease, opacity 4s ease;
+}
+[data-home-atmosphere="night"] .home-banner[data-local-atmosphere] .home-banner-water { opacity: .43; }
+
+.home-banner[data-local-atmosphere] .home-banner-sun,
+.home-banner-local-celestial .home-banner-scenery,
+.home-banner-stars { transition: opacity 1.5s ease; }
+.home-banner-local-celestial {
+  inline-size: calc(var(--banner-height) * .62);
+  block-size: calc(var(--banner-height) * .62);
+}
+.home-banner-local-celestial .home-banner-scenery {
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+[data-home-atmosphere="night"] .home-banner[data-local-atmosphere] .simba-rays { visibility: hidden; }
+[data-home-atmosphere="morning"] .home-banner-local-celestial [data-celestial="morning"],
+[data-home-atmosphere="evening"] .home-banner-local-celestial [data-celestial="evening"],
+[data-home-atmosphere="night"] .home-banner-local-celestial [data-celestial="night"] { opacity: 1; }
+[data-home-atmosphere="morning"] .home-banner[data-local-atmosphere] .home-banner-sun,
+[data-home-atmosphere="evening"] .home-banner[data-local-atmosphere] .home-banner-sun,
+[data-home-atmosphere="night"] .home-banner[data-local-atmosphere] .home-banner-sun { opacity: 0; }
+
+.home-banner-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(#edd6a6 0 0) 7% 18% / 2px 2px,
+    linear-gradient(#a9bacb 0 0) 29% 42% / 2px 2px,
+    linear-gradient(#ead5a9 0 0) 53% 19% / 2px 2px,
+    linear-gradient(#a9bacb 0 0) 64% 49% / 1px 2px,
+    linear-gradient(#edd6a6 0 0) 92% 23% / 2px 2px;
+  background-repeat: no-repeat;
+}
+[data-home-atmosphere="night"] .home-banner-stars { opacity: .75; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-home-atmosphere="night"] .home-banner[data-running="true"] .home-banner-stars {
+    animation: home-starlight 8s steps(3, end) infinite alternate;
+  }
+}
+@keyframes home-starlight { 0%, 74% { opacity: .75; } 90%, 100% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-landscape img, :is(.landing-atmosphere-tints, .home-banner-sky-tints) span,
+  .home-banner[data-local-atmosphere] :is(.home-banner-water, .home-banner-sun, .home-banner-scenery, .home-banner-stars) {
+    transition: none;
+  }
+}
+.home-atmosphere-selector {
+  position: absolute;
+  z-index: 2;
+  inset: 4px auto auto 6px;
+  background: var(--color-background);
+  color: var(--color-petrol);
+  font-size: .85rem;
+}
+.home-atmosphere-selector select { min-height: 28px; border: 1px solid; padding-inline: .35rem; }
+
+.landing-atmosphere-tints {
+  mask: url("/landing/brushy-peak-wide-sky.png") center 58% / cover no-repeat;
+}
+@media (max-width: 639px) {
+  .landing-atmosphere-tints {
+    mask-image: url("/landing/brushy-peak-mobile-sky.png");
+  }
+}

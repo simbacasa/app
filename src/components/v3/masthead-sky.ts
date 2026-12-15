@@ -8,6 +8,7 @@ export function matchMastheadSky(banner: HTMLElement) {
   if (!context) return;
 
   let photo: HTMLImageElement | null = null;
+  let hero: HTMLElement | null = null;
   const resize = new ResizeObserver(sample);
   const added = new MutationObserver(connect);
 
@@ -27,17 +28,23 @@ export function matchMastheadSky(banner: HTMLElement) {
     const width = Math.min(photo.naturalWidth - x, bannerBox.width / scale);
     if (width <= 0 || y >= photo.naturalHeight) return;
 
-    context.filter = style.filter;
+    // Use the original daytime grade as the common base of both crossfades.
+    context.filter = "saturate(0.78)";
     context.drawImage(photo, x, y, width, Math.min(1 / scale, photo.naturalHeight - y), 0, 0, count, 1);
     const pixels = context.getImageData(0, 0, count, 1).data;
     const stops = Array.from({ length: count }, (_, i) =>
       `rgb(${pixels[i * 4]} ${pixels[i * 4 + 1]} ${pixels[i * 4 + 2]}) ${i / (count - 1) * 100}%`);
-    banner.style.setProperty("--masthead-photo-sky", `linear-gradient(to right, ${stops.join(", ")})`);
+    const sky = `linear-gradient(to right, ${stops.join(", ")})`;
+    const edge = `${Math.max(0, bannerBox.bottom - imageBox.top)}px`;
+    banner.style.setProperty("--masthead-photo-sky", sky);
+    hero?.style.setProperty("--masthead-photo-sky", sky);
+    hero?.style.setProperty("--home-sky-edge", edge);
   }
 
   function connect() {
     photo = document.querySelector(".landing-landscape img");
     if (!photo) return;
+    hero = photo.closest(".landing-hero");
     added.disconnect();
     photo.addEventListener("load", sample);
     resize.observe(photo);
@@ -52,5 +59,7 @@ export function matchMastheadSky(banner: HTMLElement) {
     added.disconnect();
     photo?.removeEventListener("load", sample);
     banner.style.removeProperty("--masthead-photo-sky");
+    hero?.style.removeProperty("--masthead-photo-sky");
+    hero?.style.removeProperty("--home-sky-edge");
   };
 }

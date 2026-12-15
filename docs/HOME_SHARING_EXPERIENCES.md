@@ -64,3 +64,25 @@ reviews, confidential reports and audit records. Decide whether any content
 may be retained after account deletion and under what circumstances. Confirm
 the dispute contact and process and obtain approval for both languages before
 changing the live legal documents.
+
+## Listing lifecycle and property location
+
+- Each posting leaves discovery as soon as its final open period is covered. Partial confirmations take only the covered dates out of availability. Preserve the recorded stay or covered-period record so Shared experiences, connection reporting and eligible restoration still work.
+- An offer and a search have independent availability. A confirmation updates the posting and periods the member actually selected. A name or overlapping dates alone are insufficient to identify a specific counterpart posting.
+- Discovery and distribution exclude elapsed dates using the Berlin calendar and exclusive move-out dates. Daily maintenance removes elapsed availability and expires posts with no remaining dates. Future open-ended periods keep their existing reconfirmation rules.
+- Collect a city and offer an optional known neighbourhood. Resolve coordinates on the server to the neighbourhood centre or city centre. Exact addresses can be exchanged privately when members arrange a stay. Remove common street-address and coordinate patterns from text before AI extraction and publication. Keep the existing instruction to leave private details out of free text and photographs.
+- Keep the post and minimally necessary connection records for existing restoration and Shared experiences. Expired availability and obsolete location identifiers have no ongoing use. Apply the existing account deletion workflow to archived posts as well.
+
+### Legacy location review and rollout
+
+Start with aggregate counts by city and country in an authorised environment. Count `private_address IS NOT NULL`, `NOT location_is_coarse`, and rows missing a reliable city centre. Do not export street addresses or coordinates for review.
+
+Stage a mapping from the existing city and country, using reliable city or neighbourhood records already held or a lookup of those coarse labels. Review ambiguous names with authorised staff. Do not send legacy street addresses to a geocoder. Replace the old display address with the public label and replace latitude, longitude and the spatial index value in the same transaction. Clear `private_address` and set `location_is_coarse`. Retain the posting ID, owner, dates and connection references. Have the member reselect the city where the existing city cannot be resolved reliably.
+
+Dry-run the mapping and affected row counts first. Verify Explore, NoticeGlobe, matching, Telegram text and owner editing on a staging copy. Separately review archived free text, correction baselines, drafts, location lookups, backups and existing Telegram copies for residual addresses. Use the existing retention schedule for backups and follow the approved legal hold process for any exceptional records. Billing and identity verification records are outside this property-location cleanup. Run a production scrub only after the mapping, retention decisions and rollout have been approved.
+
+## Location interface review
+
+Confirm the city using the country-labelled autocomplete. The recognised neighbourhood list is optional and appears only when supported. An extracted city and neighbourhood are hints until the member confirms the city. Listings show neighbourhood and city, or city and country for city-only offers. Maps use an area overlay. Existing currency and Telegram routing continue to use the resolved country and public city location.
+
+The local Brand Lab offer-location page compares the real form with a known neighbourhood, a city-only choice and a labelled synthetic extraction result. The refined NoticeGlobe comparison supports original, daylight and daylight-with-thread modes with a fixed UTC time and orientation. The symbolic thread uses no member data and stops during discovery or direct globe interaction.

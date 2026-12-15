@@ -1,5 +1,7 @@
 "use client";
 
+import { redactPropertyAddress } from "@/lib/property-address";
+
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { SearchFilter } from "@/components/v6/search-filter";
@@ -179,7 +181,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     showEntry(false);
     const { values } = draft;
-    if (typeof values.sourceText === "string") setSourceText(values.sourceText);
+    if (typeof values.sourceText === "string") setSourceText(redactPropertyAddress(values.sourceText));
     if ("extraPeriods" in values) setExtraPeriods(values.extraPeriods as typeof extraPeriods);
     if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
     if ("checkOut" in values) setCheckOut(values.checkOut as typeof checkOut);
@@ -253,7 +255,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
       const payload = JSON.stringify({
         city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
-        checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: note.trim() || null, roomType,
+        checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: redactPropertyAddress(note.trim()) || null, roomType,
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
         budgetPeriod, preferredAmenities, matchNotificationMode: !existing ? matchNotificationMode ?? undefined : undefined, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
@@ -269,7 +271,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ sourceText, checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note: redactPropertyAddress(note), roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);

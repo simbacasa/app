@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { availabilityBlocks, housingRequests, listings, users } from "@/db/schema";
 import { todayInBerlin } from "./dates";
 import { activePublishingPeriod } from "./publishing-rights";
-import { countActive, LIMITS, withPostOwnerLock, type PostKind } from "./post-limits";
+import { countActive, LIMITS, listingCityConflicts, withPostOwnerLock, type PostKind } from "./post-limits";
 
 export async function reconcileListingVisibility(now = new Date(), restoreFor?: string) {
   const db = getDb();
@@ -34,6 +34,7 @@ export async function reconcileListingVisibility(now = new Date(), restoreFor?: 
         }
         const changes = { pausedReason: restoring ? null : "membership_expiry" as const, updatedAt: now.getTime() };
         if (kind === "offer") {
+          if (restoring && await listingCityConflicts(tx, post.userId, post.id)) return false;
           const [row] = await tx.update(listings).set({ ...changes, status: restoring ? "published" : "paused" })
             .where(and(eq(listings.id, post.id), eq(listings.status, restoring ? "paused" : "published"),
               restoring ? and(eq(listings.pausedReason, "membership_expiry"), sql`EXISTS (

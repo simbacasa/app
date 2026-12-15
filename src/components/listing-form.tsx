@@ -1,5 +1,7 @@
 "use client";
 
+import { redactPropertyAddress } from "@/lib/property-address";
+
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { AccordionSummary } from "@/components/v6/accordion-summary";
@@ -18,7 +20,7 @@ import { publishingGateFailed, publishingStep, reportPublishingIssue, type Publi
 import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PropertyDetailsFields } from "./property-details-fields";
@@ -29,12 +31,13 @@ import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availabili
 import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
-import { boxAround, type PlaceSuggestion } from "@/lib/geo";
+import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import { usePublishingExtraction } from "./use-publishing-extraction";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
+import { countryName } from "@/lib/explore-locations";
 import type { ListingDraft } from "@/lib/listing-draft";
 import type { FullListing } from "@/lib/listings";
 import { stayLengthLabel } from "@/lib/listing-rules";
@@ -44,13 +47,14 @@ import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
 import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
 
-export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill, wizard, onAdvance }: {
-  existing?: FullListing; aiEnabled?: boolean;
+export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill, wizard, onAdvance, locationReview }: {
+  existing?: Omit<FullListing, "address" | "lat" | "lng" | "correctionBaseline">; aiEnabled?: boolean;
   /** Share a home's quick start, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   onAdvance?: () => void;
   fromMyPosts?: string | null;
+  locationReview?: { place?: PlaceSuggestion; draft?: ListingDraft; neighbourhood?: string };
 }) {
   const start = existing ? undefined : prefill;
   const startPrice = (period: "night" | "week" | "month") =>
@@ -63,21 +67,19 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const [summary, setSummary] = useState(existing?.summary ?? "");
   const [offerSwap, setOfferSwap] = useState(Boolean(existing?.swapDestination));
   const [swapDestination, setSwapDestination] = useState(existing?.swapDestination ?? "");
-  // The pop-up only knows the city: the street still has to be picked.
-  const [addressCity, setAddressCity] = useState<PlaceSuggestion | null>(null);
-  const [neighbourhood, setNeighbourhood] = useState(existing?.neighbourhood ?? "");
-  const availableAreas = addressCity ? areasFor(addressCity.name, addressCity.country) : [];
-  const publicLocation = addressCity ? {
-    city: addressCity.name, country: addressCity.country, providerId: addressCity.providerId,
-    neighbourhood: neighbourhood.trim() || null,
+  const [addressCity, setAddressCity] = useState<PlaceSuggestion | null>(locationReview?.place ?? null);
+  const [neighbourhood, setNeighbourhood] = useState(existing?.neighbourhood ?? locationReview?.neighbourhood ?? "");
+  const [useExistingCity, setUseExistingCity] = useState(Boolean(existing));
+  const selectedCity = addressCity ?? (useExistingCity && existing
+    ? { name: existing.city, country: existing.country, providerId: undefined } : null);
+  const availableAreas = selectedCity ? areasFor(selectedCity.name, selectedCity.country) : [];
+  const publicLocation = selectedCity ? {
+    city: selectedCity.name, country: selectedCity.country, providerId: selectedCity.providerId,
+    neighbourhood: availableAreas.includes(neighbourhood) ? neighbourhood : null,
   } : undefined;
 
-  const [cityHint, setCityHint] = useState(existing?.city ?? start?.city ?? "");
-  const [address, setAddress] = useState(existing?.address ?? start?.place ?? "");
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
-    existing ? { lat: existing.lat, lng: existing.lng } : null,
-  );
-  const validLocation = Boolean(publicLocation || (existing && coords));
+  const [cityHint, setCityHint] = useState(existing?.city ?? start?.city ?? locationReview?.place?.name ?? "");
+  const validLocation = Boolean(publicLocation);
   const euros = (cents: number | null) => (cents === null ? "" : String(cents / 100));
   const [fixedStay, setFixedStay] = useState(existing?.fixedStayPrice ? euros(existing.fixedStayPrice.cents) : "");
   const [priceNight, setPriceNight] = useState(existing ? euros(existing.priceNightCents) : startPrice("night"));
@@ -89,8 +91,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const [maxGuests, setMaxGuests] = useState(existing?.maxGuests == null ? "" : String(existing.maxGuests));
   const [flintaOnly, setFlintaOnly] = useState(existing?.flintaOnly ?? false);
   const [anmeldung, setAnmeldung] = useState(existing?.anmeldung ?? false);
-  // Null until an address is picked: Anmeldung is only offered in Germany.
-  const [country, setCountry] = useState<string | null>(existing?.country ?? start?.country ?? null);
+  // Null until a city is picked: Anmeldung is only offered in Germany.
+  const [country, setCountry] = useState<string | null>(existing?.country ?? start?.country ?? locationReview?.place?.country ?? null);
   // Prices are in the currency of the place's country; euros until one is picked.
   const currency = currencyFor(country);
   const symbol = currencySymbol(currency);
@@ -123,6 +125,10 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     if (d.description) apply("description", d.description.slice(0, 4000), setDescription);
     if (d.city || d.neighbourhood) {
       apply("location", [d.city ?? cityHint, d.neighbourhood ?? neighbourhood, addressCity], () => {
+        if (d.city && d.city.toLowerCase() !== selectedCity?.name.toLowerCase()) {
+          setAddressCity(null);
+          setUseExistingCity(false);
+        }
         if (d.city) setCityHint(d.city);
         if (d.neighbourhood) setNeighbourhood(d.neighbourhood);
       });
@@ -179,7 +185,13 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const [showOtherRates, setShowOtherRates] = useState(false);
   const [methodChosen, setMethodChosen] = useState(false);
   const [sourceText, setSourceText] = useState("");
-  const [reviewExtraction, setReviewExtraction] = useState(false);
+  const [reviewExtraction, setReviewExtraction] = useState(Boolean(locationReview?.draft));
+  const loadedReview = useRef(false);
+  useEffect(() => {
+    if (!locationReview?.draft || loadedReview.current) return;
+    loadedReview.current = true;
+    applyDraft(locationReview.draft);
+  }, [locationReview]);
   const choosingMethod = !existing && (wizard ? wizard.entryVisible : aiEnabled && !methodChosen);
   function showEntry(visible: boolean) {
     if (wizard) wizard.setEntryVisible(visible);
@@ -193,16 +205,14 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     showEntry(false);
     const { values } = draft;
-    if (typeof values.sourceText === "string") setSourceText(values.sourceText);
-    if ("title" in values) setTitle(values.title as typeof title);
-    if ("description" in values) setDescription(values.description as typeof description);
-    if ("summary" in values) setSummary(values.summary as typeof summary);
+    if (typeof values.sourceText === "string") setSourceText(redactPropertyAddress(values.sourceText));
+    if ("title" in values) setTitle(redactPropertyAddress(values.title as string));
+    if ("description" in values) setDescription(redactPropertyAddress(values.description as string));
+    if ("summary" in values) setSummary(redactPropertyAddress(values.summary as string));
     if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
     if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
-    if ("address" in values) setAddress(values.address as typeof address);
     if ("addressCity" in values) setAddressCity(values.addressCity as typeof addressCity);
     if ("neighbourhood" in values) setNeighbourhood(values.neighbourhood as typeof neighbourhood);
-    if ("coords" in values) setCoords(values.coords as typeof coords);
     if ("fixedStay" in values) setFixedStay(values.fixedStay as string);
     if ("priceNight" in values) setPriceNight(values.priceNight as typeof priceNight);
     if ("priceWeek" in values) setPriceWeek(values.priceWeek as typeof priceWeek);
@@ -233,6 +243,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (locationReview) return;
     const issue = (id: string, message: string) => {
       const section = e.currentTarget.querySelector<HTMLElement>(`[id="${id}"]`)?.closest("details");
       if (section) section.open = true;
@@ -288,7 +299,30 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       return;
     }
 
-    if (flow && !preview) { if (wizard) onAdvance?.(); else showStep(true); return; }
+    if (flow && !preview) {
+      const city = addressCity?.name;
+      const country = addressCity?.country;
+      if (city && country) {
+        const query = new URLSearchParams({ city, country });
+        setSaving(true);
+        wizard?.setBusy(true);
+        try {
+          const response = await fetch(`/api/listings?${query}`, { cache: "no-store" });
+          if (response.ok && (await response.json()).conflict === true) {
+            issue("offer-city", de ? "Du hast bereits ein aktives Angebot in dieser Stadt." : "You already have an active home offer in this city.");
+            return;
+          }
+        } catch {
+          // The publish request enforces the same rule if the early check is unavailable.
+        } finally {
+          setSaving(false);
+          wizard?.setBusy(false);
+        }
+      }
+      if (wizard) onAdvance?.();
+      else showStep(true);
+      return;
+    }
 
 
     setSaving(true);
@@ -298,15 +332,18 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       const path = wizard?.draftPath ?? location.pathname + location.search;
       const previous = readPublishingDraft(wizard?.ownerId);
       const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
+      const publicDetails = {
+        ...propertyDetails,
+        floor: propertyDetails.floor ? redactPropertyAddress(propertyDetails.floor) : null,
+        sharedLiving: roomType === "shared" && propertyDetails.sharedLiving ? redactPropertyAddress(propertyDetails.sharedLiving) : null,
+      };
+      const publicCosts = redactPropertyAddress(mandatoryCosts.trim());
       const payload = JSON.stringify({
-        title,
-        description: description || undefined,
-        summary: summary || undefined,
-        swapDestination: offerSwap ? swapDestination.trim() : null,
-        address,
+        title: redactPropertyAddress(title),
+        description: redactPropertyAddress(description) || undefined,
+        summary: redactPropertyAddress(summary) || undefined,
+        swapDestination: offerSwap ? redactPropertyAddress(swapDestination.trim()) : null,
         publicLocation,
-        lat: coords?.lat ?? null,
-        lng: coords?.lng ?? null,
         fixedStayCents: fixedStay ? Math.round(Number(fixedStay) * 100) : null,
         priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
         priceWeekCents: priceWeek ? Math.round(Number(priceWeek) * 100) : null,
@@ -317,9 +354,9 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
         flintaOnly,
         anmeldung: anmeldung && hasAnmeldung(country),
         petsAllowed,
-        propertyDetails: { ...propertyDetails, sharedLiving: roomType === "shared" ? propertyDetails.sharedLiving : null },
+        propertyDetails: publicDetails,
         utilityStatus,
-        mandatoryCosts: mandatoryCosts.trim() || null,
+        mandatoryCosts: publicCosts || null,
         depositCents: Math.round(Number(deposit) * 100),
         minNights: showStayLimits && minNights ? Number(minNights) : null,
         maxNights: showStayLimits && maxNights ? Number(maxNights) : null,
@@ -337,7 +374,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ sourceText, title, description, summary, offerSwap, swapDestination, address, coords, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ title: redactPropertyAddress(title), description: redactPropertyAddress(description), summary: redactPropertyAddress(summary), offerSwap, swapDestination: redactPropertyAddress(swapDestination), addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, mandatoryCosts: publicCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -384,12 +421,12 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   }
 
   return (
-    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([title, description, summary, swapDestination, offerSwap, address, coords, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, availabilityPeriods, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, mandatoryCosts, deposit, minNights, maxNights, availabilityPeriods, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
           <h1 className="v6-h1">Ready to share?</h1>
-          <p className="mt-2 text-[0.9375rem] text-ink-muted">Visitors see the area, dates, rates, short description and first photo. Approved members can also see your name, full description and photo gallery. Your street address stays off the post.</p>
+          <p className="mt-2 text-[0.9375rem] text-ink-muted">Visitors see the area, dates, rates, short description and first photo. Approved members can also see your name, full description and photo gallery. Share an exact address privately when arranging a stay.</p>
           {photoKeys.length > 0 && (
             <PhotoCarousel className="mt-5" variant="card" coverPosition={coverPosition(propertyDetails.coverFraming)} urls={photoKeys.map((key) => photoUrl(key, 800))} />
           )}
@@ -405,7 +442,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
             onBusyChange={setPhotosBusy} />
         </div>)}
           <p className="mt-5 text-[1.25rem] font-medium leading-snug">{title}</p>
-          <p className="mt-1 text-sm text-ink-muted">{[neighbourhood, addressCity?.name ?? cityHint].filter(Boolean).join(", ")}</p>
+          <p className="mt-1 text-sm text-ink-muted">{selectedCity ? [publicLocation?.neighbourhood, selectedCity.name, !publicLocation?.neighbourhood && countryName(selectedCity.country, de ? "de" : "en")].filter(Boolean).join(", ") : cityHint}</p>
           <dl className="mt-4 border-t border-[#E8E1D6]">
             <PreviewRow label={homeTypeCopy.en.label}>
               {homeTypeCopy.en.options[roomType]}{maxGuests && (de ? ` · Für bis zu ${maxGuests} Personen` : ` · Suitable for up to ${maxGuests}`)}
@@ -487,11 +524,15 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
           </p>
         </div>
 
+      </Section>
+      <Section title={de ? "Wo ist dein Zuhause?" : "Where is your home?"}>
         <div data-validation-anchor>
-          <label className="label" htmlFor="offer-city">City</label>
+          <label className="label" htmlFor="offer-city">{de ? "Stadt" : "City"}</label>
           {hint("offer-city")}
-          <PlaceInput key={cityHint} id="offer-city" place={addressCity} initialText={cityHint}
+          <PlaceInput key={cityHint} id="offer-city" place={addressCity} initialText={useExistingCity && existing ? `${existing.city}, ${countryName(existing.country, de ? "de" : "en")}` : cityHint}
+            required
             placeholder={de ? "Stadt eingeben…" : "Enter a city…"}
+            onEdit={() => setUseExistingCity(false)}
             onChange={city => {
               const previousName = addressCity?.name ?? cityHint;
               const previousCountry = addressCity?.country ?? existing?.country ?? start?.country;
@@ -502,18 +543,17 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
               setCountry(city?.country ?? existing?.country ?? null);
             }} />
         </div>
-        {(addressCity || existing) && <OfferNeighbourhood
-          key={`${addressCity?.name ?? existing?.city}|${addressCity?.country ?? existing?.country}`}
-          options={addressCity ? availableAreas : areasFor(existing!.city, existing!.country)}
-          value={neighbourhood} de={de} onChange={value => {
-            if (!addressCity && existing) setAddressCity({
-              name: existing.city, label: existing.city, country: existing.country,
-              lat: existing.lat, lng: existing.lng, bbox: boxAround(existing.lat, existing.lng),
-            });
-            setNeighbourhood(value);
-          }} />}
-
-        {!wizard && (<div id="publishing-photos">
+        {selectedCity && availableAreas.length > 0 && <OfferNeighbourhood
+          key={`${selectedCity.name}|${selectedCity.country}`}
+          options={availableAreas} value={availableAreas.includes(neighbourhood) ? neighbourhood : ""} de={de}
+          onChange={setNeighbourhood} />}
+        {reviewExtraction && !selectedCity && neighbourhood && <p className="text-sm text-ink-muted">
+          {de ? `Vorgeschlagener Stadtteil: ${neighbourhood}. Bitte bestätige zuerst die Stadt.`
+            : `Suggested neighbourhood: ${neighbourhood}. Confirm the city first.`}
+        </p>}
+        <p className="text-xs italic text-ink-muted">{de ? "Deine genaue Adresse bleibt privat." : "Your exact address stays private."}</p>
+      </Section>
+        {!wizard && <Section title={de ? "Fotos" : "Photographs"}><div id="publishing-photos">
           <h2 className="v6-h2">Show us your home.</h2>
           <p className="my-2 text-sm text-ink-muted">Give others a feeling for your home. A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
           <PhotoUploader keys={photoKeys} framing={propertyDetails.coverFraming}
@@ -523,8 +563,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
             }}
             onFramingChange={coverFraming => setPropertyDetails(details => ({ ...details, coverFraming }))}
             onBusyChange={setPhotosBusy} />
-        </div>)}
-      </Section>
+        </div></Section>}
 
       </div>
       </div>

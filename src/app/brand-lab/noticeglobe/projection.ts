@@ -1,3 +1,5 @@
+import type { GlobeNight } from "./atmosphere";
+
 export const radians = Math.PI / 180;
 export const globeSize = 216;
 export const baseRadius = 101;
@@ -33,12 +35,17 @@ const flatColours = {
   outline: [0, 82, 83],
 };
 
-export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray, view: View, frame: ImageData, palette: GlobePalette = "rim") {
+export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray, view: View, frame: ImageData, palette: GlobePalette = "rim", sun?: View, nightStyle: GlobeNight = "refined") {
   const legacy = palette === "current" || palette === "pastel" ? palettes[palette] : null;
   const tilt = view.lat * radians;
   const st = Math.sin(tilt), ct = Math.cos(tilt);
   const radius = baseRadius;
   const data = frame.data;
+  const oceanNight = nightStyle === "previous" ? [26, 24, 16] : [45, 37, 26];
+  const landNight = nightStyle === "previous" ? [30, 25, 14] : [45, 34, 24];
+  const light = sun ? project(sun.lat, sun.lng, view) : null;
+  const sx = light ? (light.x - .5) * globeSize / radius : 0;
+  const sy = light ? (.5 - light.y) * globeSize / radius : 0;
   for (let y = 0; y < globeSize; y++) {
     const py = (globeSize / 2 - y - .5) / radius;
     for (let x = 0; x < globeSize; x++) {
@@ -61,6 +68,15 @@ export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray
       } else {
         const rim = palette === "rim" && squared > .91 && px - py > -.25 ? 1 : 0;
         data.set(coast ? flatColours.outline : (isLand ? flatColours.land : grid ? flatColours.grid : flatColours.ocean)[rim], offset);
+      }
+      if (light && !coast) {
+        const elevation = px * sx + py * sy + z * light.z;
+        const twilight = Math.max(0, Math.min(1, (.045 - elevation) / .15));
+        const night = twilight * twilight * (3 - 2 * twilight);
+        const tint = isLand ? landNight : oceanNight;
+        data[offset] -= night * tint[0];
+        data[offset + 1] -= night * tint[1];
+        data[offset + 2] -= night * tint[2];
       }
       data[offset + 3] = 255;
     }

@@ -200,15 +200,13 @@ export function ListingsMap({
       if (cancelled) return;
 
     if (publicArea) {
-      if (publicArea.neighbourhood) {
-        const element = document.createElement("div");
-        element.className = "size-24 rounded-full border border-petrol/45 bg-petrol/20";
-        element.setAttribute("aria-label", "Approximate neighbourhood");
-        element.setAttribute("role", "img");
-        element.style.pointerEvents = "none";
-        markers.current.push(new maplibre.Marker({ element })
-          .setLngLat([publicArea.lng, publicArea.lat]).addTo(m));
-      }
+      const element = document.createElement("div");
+      element.className = `${publicArea.neighbourhood ? "size-24" : "size-36"} rounded-full border border-petrol/45 bg-petrol/20`;
+      element.setAttribute("aria-label", publicArea.neighbourhood ? "Approximate neighbourhood" : "Approximate city area");
+      element.setAttribute("role", "img");
+      element.style.pointerEvents = "none";
+      markers.current.push(new maplibre.Marker({ element })
+        .setLngLat([publicArea.lng, publicArea.lat]).addTo(m));
       m.jumpTo({ center: [publicArea.lng, publicArea.lat], zoom: publicArea.neighbourhood ? 12 : 10.5 });
       return;
     }

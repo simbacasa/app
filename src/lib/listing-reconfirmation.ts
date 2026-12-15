@@ -4,7 +4,7 @@ import { and, eq, gt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { availabilityBlocks, botNotices, housingRequests, listings, membershipBillingEvents, users } from "@/db/schema";
 import { todayInBerlin } from "./dates";
-import { countActive, LIMITS, PostLimitError, withPostOwnerLock, type Executor, type PostKind } from "./post-limits";
+import { countActive, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type Executor, type PostKind } from "./post-limits";
 import { syncListingPost, syncSearchPost } from "./bot";
 
 export const CONFIRMATION_DAYS = 28;
@@ -58,6 +58,7 @@ export async function reconfirmAvailability(kind: PostKind, id: number, userId: 
         eq(housingRequests.pausedReason, "confirmation"), gt(housingRequests.checkOut, today)));
     if (!paused) return false;
     if (await countActive(tx, kind, userId, id) >= LIMITS[kind]) throw new PostLimitError(kind);
+    if (kind === "offer" && await listingCityConflicts(tx, userId, id)) throw new OfferCityLimitError();
     const restore = { availabilityConfirmedAt: now, pausedReason: null, updatedAt: now.getTime() };
     if (kind === "offer") await tx.update(listings).set({ ...restore, status: "published" }).where(eq(listings.id, id));
     else await tx.update(housingRequests).set({ ...restore, status: "open" }).where(eq(housingRequests.id, id));

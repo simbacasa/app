@@ -5,10 +5,11 @@ import Link from "next/link";
 import { RetroDialog } from "./v6/retro-dialog";
 import { PublishingQuickStart } from "./publishing-quick-start";
 
-export function HomeDoors({ className, shareAuth, resume, locale }: {
+export function HomeDoors({ className, shareAuth, resume, locale, restricted }: {
   className: string;
   shareAuth?: ReactNode;
   resume?: string;
+  restricted?: boolean;
   locale: "en" | "de";
 }) {
   const de = locale === "de";
@@ -16,12 +17,15 @@ export function HomeDoors({ className, shareAuth, resume, locale }: {
   const shareLabel = de ? "Ein Zuhause teilen" : "Share a home";
   const actionClass = "btn btn-primary home-welcome-action !min-h-12 w-full";
   const choiceClass = "btn btn-secondary !flex !min-h-11 w-full !justify-start !px-4 !text-left";
-  const [dialog, setDialog] = useState<"find" | "share" | null>(resume === "find" ? "find" : null);
+  const [dialog, setDialog] = useState<"find" | "share" | null>(resume === "find" && !restricted ? "find" : null);
 
   return (
     <div className={className}>
-      <button type="button" className={actionClass}
-        aria-haspopup="dialog" onClick={() => setDialog("find")}>{findLabel}</button>
+      {restricted ? (
+        <Link prefetch={false} href={de ? "/explore?lang=de" : "/explore"} className={actionClass}
+          aria-haspopup="dialog">{findLabel}</Link>
+      ) : <button type="button" className={actionClass}
+        aria-haspopup="dialog" onClick={() => setDialog("find")}>{findLabel}</button>}
       {shareAuth ? (
         <button type="button" className={actionClass} aria-haspopup="dialog"
           onClick={() => setDialog("share")}>{shareLabel}</button>

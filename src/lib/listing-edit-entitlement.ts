@@ -1,3 +1,4 @@
+import { redactPropertyAddress } from "./property-address";
 import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
 import { mergeBlocks, pruneFlexibleDays } from "./blocks";
 import { toDayNumber } from "./dates";
@@ -31,7 +32,10 @@ export function offerCorrection(before: FullListing, after: ListingInput): boole
   const blocks = mergeBlocks(after.blocks.map((block) => ({ startDay: toDayNumber(block.start), endDay: toDayNumber(block.end) })));
   const flex = pruneFlexibleDays(after.flexibleDays.map(toDayNumber), blocks).sort((a, b) => a - b);
   const copy = before.correctionBaseline ?? before;
-  return before.address === after.address
+  const publicCopy = (value: string | null) => value === null ? null : redactPropertyAddress(value);
+  return before.city.toLowerCase() === after.publicLocation.city.toLowerCase()
+    && before.country === after.publicLocation.country
+    && (before.neighbourhood ?? "").toLowerCase() === (after.publicLocation.neighbourhood ?? "").toLowerCase()
     && before.roomType === after.roomType && before.flatmateCount === after.flatmateCount
     && before.maxGuests === after.maxGuests && before.flintaOnly === after.flintaOnly
     && before.depositCents === after.depositCents && before.anmeldung === (after.anmeldung && before.country === "DE")
@@ -41,9 +45,9 @@ export function offerCorrection(before: FullListing, after: ListingInput): boole
     && priceIsUnchangedOrLower(before.priceNightCents, after.priceNightCents)
     && priceIsUnchangedOrLower(before.priceWeekCents, after.priceWeekCents)
     && priceIsUnchangedOrLower(before.priceMonthCents, after.priceMonthCents)
-    && limitedTextCorrection(copy.title, after.title)
-    && limitedTextCorrection(copy.description, after.description ?? null)
-    && limitedTextCorrection(copy.summary, after.summary ?? null);
+    && limitedTextCorrection(publicCopy(copy.title), after.title)
+    && limitedTextCorrection(publicCopy(copy.description), after.description ?? null)
+    && limitedTextCorrection(publicCopy(copy.summary), after.summary ?? null);
 }
 
 export function searchCorrection(before: HousingRequest, after: RequestInput): boolean {

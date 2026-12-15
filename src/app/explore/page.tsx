@@ -1,4 +1,4 @@
-import { requireMarketplaceAdmission } from "@/lib/access";
+import { requireVerifiedMarketplace } from "@/lib/access";
 import { notFound, redirect } from "next/navigation";
 import { exploreHref } from "@/lib/explore-href";
 import { ExploreDateFilter } from "@/components/explore/date-filter";
@@ -63,7 +63,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const viewer = await currentUser().catch(() => null);
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
   if (viewer.isBanned) notFound();
-  requireMarketplaceAdmission(viewer, exploreHref(tab, raw));
+  requireVerifiedMarketplace(viewer, exploreHref(tab, raw), locale === "de");
   const canFilterSwaps = Boolean(viewer && isMember(viewer) && !viewer.isBanned);
   const scalar = (key: string) => typeof raw[key] === "string" ? raw[key] as string : undefined;
   const roomTypes = readHomeTypes(scalar("roomType"));

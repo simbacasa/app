@@ -5,13 +5,15 @@ processing before submission. Only an authenticated publisher can call the
 extraction route. The model receives the submitted text and a structured
 extraction prompt. It has no tools for publishing or reading member records.
 
-The server strips common emails, international phone numbers, labelled local numbers, possible IBANs, links and handles
-before sending the text. This is pattern-based and can miss personal data,
-including names, exact addresses, and locally formatted phone numbers. The
-form asks users to leave out private data. New offers use a confirmed city
-and, where available, a neighbourhood. An existing street address stays in
-the legacy member-owned record, or in the private address field if the owner
-changes the listing to coarse location.
+Before sending text to the provider, the server strips patterns for common
+emails, phone numbers, possible IBANs, links, handles, street addresses and
+precise coordinates. Pattern-based redaction can miss unusual formats and
+names. The form asks members to leave private information out of pasted text.
+An offer uses a confirmed city and, when available, a known neighbourhood.
+Saving an existing offer replaces its address and coordinates with a coarse
+location and clears the private address field. See the [legacy rollout
+plan](HOME_SHARING_EXPERIENCES.md#legacy-location-review-and-rollout) for offers
+that have yet to be edited.
 
 The pasted text stays in the mounted form. The AI endpoint does not store raw
 input or log the text, extracted output or credentials. The extraction cache
@@ -65,3 +67,7 @@ workspace retention are separate. The application allows reuse for one minute.
 Physical removal after expiration depends on the next extraction by the
 member or on the scheduled daily cleanup. The code review and isolated tests
 do not establish the deployment's retention, legal or data-processing status.
+
+## Local location review
+
+Use `/brand-lab/offer-location?mode=ai` to review the city confirmation and recognised neighbourhood hint with a synthetic extraction. The local preview has no Claude credentials. Production extraction and delivery have to be verified in an authorised staging environment before enabling text assistance. City-only offers display city and country and a broad city-area highlight. A recognised, resolved neighbourhood uses a smaller area highlight. No historical address backfill was run.

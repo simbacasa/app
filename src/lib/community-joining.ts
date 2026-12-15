@@ -6,6 +6,7 @@ import { communityJoiningPayments, users } from "@/db/schema";
 import { siteUrl } from "./bot";
 import { eligibleForActivation } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
+import { onboardingReturnPath } from "./onboarding-return";
 import { stripe } from "./stripe-membership";
 
 export const JOINING_CENTS = 700;
@@ -19,11 +20,15 @@ export function joiningCheckoutEnabled(env = process.env) {
 
 export class JoiningCheckoutError extends Error {}
 
-export async function beginJoiningCheckout(userId: string, locale: MembershipLocale) {
+export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null) {
   if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
   return getDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
     if (!person || !eligibleForActivation(person) || person.communityLaunchWaivedAt) throw new JoiningCheckoutError("ineligible");
+    const next = onboardingReturnPath(returnTo);
+    if (next && next !== person.onboardingReturnPath) {
+      await tx.update(users).set({ onboardingReturnPath: next }).where(eq(users.id, userId));
+    }
     const approvalAt = person.communityApprovedAt!;
     const [previous] = await tx.select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
     if (previous?.paidAt) throw new JoiningCheckoutError("already-paid");

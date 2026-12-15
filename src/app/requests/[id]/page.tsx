@@ -1,7 +1,7 @@
 import { completedExperienceCount } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
 import { amenityLabels } from "@/lib/property-details";
-import { requireMarketplaceAdmission } from "@/lib/access";
+import { requireVerifiedMarketplace } from "@/lib/access";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
@@ -54,10 +54,9 @@ export default async function RequestPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/requests/${id}`, from) })}`);
-  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/requests/${id}`, from));
+  requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/requests/${id}`, from), locale === "de");
   const existing = await getRequest(id);
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
-  // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
   const showMemberDetails = Boolean(viewer);
   const request = isOwner ? existing : await getActiveSearchForDetail(id);
   if (!request) notFound();

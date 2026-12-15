@@ -30,12 +30,12 @@ export default async function VerifyPage({ searchParams }: {
     const statusPath = verifyParams.size ? `/verify?${verifyParams}` : "/verify";
     redirect(`/sign-in?${new URLSearchParams({ next: statusPath, ...language })}`);
   }
-  if (eligibleForActivation(user)) redirect(de ? "/join/activate?lang=de" : "/join/activate");
   const next = requested ?? onboardingReturnPath(user.onboardingReturnPath) ?? "/";
+  if (eligibleForActivation(user)) redirect(`/join/activate?${new URLSearchParams({ next, ...language })}`);
   const join = `/join?${new URLSearchParams({ next, ...language })}`;
   if (!canSubmitIdentity(user)) redirect(join);
   const verified = user.idCheckStatus === "verified";
-  const verificationLink = de ? "/account-email?lang=de" : "/account-email";
+  const verificationLink = `/account-email?${new URLSearchParams({ next, ...language })}`;
   const verifyEmail = accountEmailNeeded(user);
   if (verified && verifyEmail && user.memberStatus === "member") redirect(verificationLink);
   if (verified && (!user.onboardingCompletedAt || user.memberStatus !== "member" || user.isBanned)) redirect(join);
