@@ -17,7 +17,9 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
       <p>Welcome to the SimbaCasa admin area.</p>
       {lane?.kind === "local" && <HqLoginForm />}
       {lane?.kind === "oidc" && <form method="post" action="/admin/login/start" className="space-y-3">
-        {error && <p role="alert">We couldn't verify your staff sign-in. Please try again or contact your HQ administrator.</p>}
+        {error && <p role="alert" className="border border-petrol bg-petrol/10 p-3 font-medium text-petrol">
+          That sign-in didn't let you in. Use your simbacasa.com Google account with two-step verification turned on. Still stuck? Ask the team to check your access.
+        </p>}
         <button className="btn btn-primary" type="submit">{process.env.HQ_OIDC_PROVIDER === "google" ? "Continue with Google" : "Continue with staff sign-in"}</button>
       </form>}
       {!lane && <p role="status">HQ sign-in is unavailable in this environment.</p>}

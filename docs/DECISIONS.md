@@ -173,3 +173,7 @@ See [account email, declarations and analytics review](ACCOUNT_EMAIL_ANALYTICS_R
 ## Administration only on HQ (Ezequiel, 15 Dec 2026)
 
 Staff who can see ID photos must sign in with two-step verification. So all administration lives on HQ (`hq.simbacasa.com`): Google staff accounts with enforced two-step verification, roles and an audit log. The member site has no admin pages or endpoints any more. `/admin` and `/api/admin` answer 404 there, and a Telegram sign-in with the `is_admin` flag opens nothing. The flag now only decides who receives staff alerts on Telegram, and those alerts link to HQ. The password login stays for isolated local testing only. See [HQ production readiness](HQ_PRODUCTION_READINESS.md).
+
+### HQ staff are the Google organisation (Ezequiel, 15 Dec 2026)
+
+Anyone with a simbacasa.com Google account who signs in with two-step verification gets into HQ as an owner. Their first sign-in enrols them, so the Google Admin console is the staff list: add a person there to give access, suspend them there to take it away. `scripts/manage-hq-staff.mjs disable` still shuts an address out for good, and an address or Google ID that was disabled, or that later belongs to someone else, is never re-enrolled automatically.
