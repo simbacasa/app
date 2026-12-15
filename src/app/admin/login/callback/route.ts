@@ -1,5 +1,6 @@
 import { allowedLane, issueFederatedHqSession } from "@/lib/hq-session";
 import { exchangeHqCode } from "@/lib/hq-oidc";
+import { hasTwoStepVerification } from "@/lib/hq-directory";
 import { consumeChallenge, hqCallback, hqLoginRedirect } from "@/lib/hq-oidc-flow";
 
 export async function GET(request: Request) {
@@ -14,6 +15,9 @@ export async function GET(request: Request) {
     const challenge = await consumeChallenge(states[0]);
     if (!challenge) throw new Error("Invalid HQ challenge");
     const identity = await exchangeHqCode({ ...challenge, code: codes[0], redirectUri: hqCallback(lane.origin) });
+    if (process.env.HQ_OIDC_PROVIDER === "google" && !await hasTwoStepVerification(identity.subject)) {
+      throw new Error("Two-step verification is not turned on for this account");
+    }
     await issueFederatedHqSession(identity);
     return hqLoginRedirect(new URL("/admin", lane.origin).href);
   } catch (error) {
