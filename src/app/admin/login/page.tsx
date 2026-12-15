@@ -8,7 +8,6 @@ export const metadata = { title: "SimbaCasa Administration", robots: { index: fa
 
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const lane = await allowedLane().catch(() => null);
-  if (lane?.kind === "legacy") redirect("/sign-in?next=/admin");
   const { error } = await searchParams;
   if (lane && !error && await currentHqAdmin()) redirect("/admin");
   return <section className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-md border border-petrol bg-background shadow-[4px_4px_0_var(--color-petrol-deep)] sm:my-12">

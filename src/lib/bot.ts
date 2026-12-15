@@ -48,6 +48,12 @@ export function siteUrl(path = ""): string {
   return (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "") + path;
 }
 
+/** Administration lives only on HQ. Staff alerts link there, or carry no link if HQ isn't configured. */
+function hqLink(path: string): string {
+  const origin = process.env.HQ_ORIGIN?.replace(/\/$/, "");
+  return origin ? `: ${origin}${path}` : " in SimbaCasa HQ.";
+}
+
 /** The group: its numeric chat id, e.g. -1001234567890. */
 function groupId(): string | null {
   return process.env.TELEGRAM_GROUP_ID || null;
@@ -198,7 +204,7 @@ export async function onReviewWritten(reviewId: number) {
     if (subject && subject.memberStatus !== "member") {
       const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
       for (const a of admins) {
-        await dm(a.id, `A non-member received a review: ${siteUrl(`/members/${review.subjectId}`)}`);
+        await dm(a.id, `A non-member received a review. Have a look${hqLink(`/admin?member=${encodeURIComponent(review.subjectId)}`)}`);
       }
     }
   });
@@ -206,7 +212,7 @@ export async function onReviewWritten(reviewId: number) {
 
 /**
  * Someone answered "Something wasn't right" after a stay: tell the admins,
- * privately. The note itself stays on the site (/admin), not in Telegram.
+ * privately. The note itself stays in SimbaCasa HQ, not in Telegram.
  */
 export async function onStayFeedbackFlagged(feedbackId: number) {
   await quietly("tell the admins about stay feedback", async () => {
@@ -215,7 +221,7 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
       .from(stayFeedback).innerJoin(stays, eq(stays.id, stayFeedback.stayId))
       .where(eq(stayFeedback.id, feedbackId)).limit(1);
     if (!row) return;
-    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look: ${siteUrl(`/admin#feedback-${feedbackId}`)}`;
+    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
   });

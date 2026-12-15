@@ -3,21 +3,21 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSql } from "@/db";
-import { currentUser, ForbiddenError, UnauthorizedError } from "./session";
+import { ForbiddenError, UnauthorizedError } from "./session";
 import { hqDatabase, verifyHqPassword } from "./hq-policy.mjs";
 
 import { adminLane, hqDatabaseTarget } from "./hq-routing";
 
 const localCookie = "simbacasa.hq.session";
 const staffCookie = "__Host-simbacasa-hq";
-type Admin = { id: string; email: string; role: "owner" | "reviewer"; lane: "legacy" | "local" | "oidc"; mfaAt?: Date };
+type Admin = { id: string; email: string; role: "owner" | "reviewer"; lane: "local" | "oidc"; mfaAt?: Date };
 export const requestAdminLane = async () => adminLane((await headers()).get("host"));
 const sessionSeconds = 4 * 60 * 60;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function allowedLane() {
   const lane = await requestAdminLane();
-  if (!lane || lane.kind === "legacy") return lane;
+  if (!lane) return lane;
   const expected = lane.kind === "local" ? hqDatabase : hqDatabaseTarget();
   if (!expected) return null;
   const [row] = await getSql()`SELECT current_database() as name`;
@@ -30,15 +30,9 @@ export async function requireHqOrigin() {
   return lane;
 }
 
-export async function currentHqAdmin(rejectNonAdmin = false): Promise<Admin | null> {
+export async function currentHqAdmin(): Promise<Admin | null> {
   const lane = await allowedLane();
   if (!lane) return null;
-  if (lane.kind === "legacy") {
-    const user = await currentUser();
-    if (user?.isAdmin && !user.isBanned) return { id: user.id, email: user.email, role: "owner", lane: "legacy" };
-    if (user && rejectNonAdmin) throw new ForbiddenError();
-    return null;
-  }
   const token = (await cookies()).get(lane.kind === "local" ? localCookie : staffCookie)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const db = getSql();
@@ -58,7 +52,7 @@ export async function currentHqAdmin(rejectNonAdmin = false): Promise<Admin | nu
 }
 
 export async function requireHqAdmin(ownerOnly = false) {
-  const admin = await currentHqAdmin(true);
+  const admin = await currentHqAdmin();
   if (!admin) throw new UnauthorizedError();
   if (ownerOnly && admin.role !== "owner") throw new ForbiddenError();
   return admin;
@@ -88,17 +82,10 @@ export async function requireHqWrite(ownerOnly = false, sensitive = true) {
   return admin;
 }
 
-export async function hqPageAdmin(ownerOnly = false, hqOnly = false) {
+export async function hqPageAdmin(ownerOnly = false) {
   const admin = await currentHqAdmin();
-  const lane = await requestAdminLane();
-  if (!admin) {
-    if (lane?.kind === "legacy") {
-      if (await currentUser()) redirect("/");
-      redirect("/sign-in?next=/admin");
-    }
-    redirect("/admin/login");
-  }
-  if ((ownerOnly && admin.role !== "owner") || (hqOnly && admin.lane === "legacy")) redirect("/admin");
+  if (!admin) redirect("/admin/login");
+  if (ownerOnly && admin.role !== "owner") redirect("/admin");
   return admin;
 }
 
@@ -183,7 +170,6 @@ export async function issueFederatedHqSession(identity: { issuer: string; subjec
 
 export async function hqSignOut() {
   const lane = await requireHqOrigin();
-  if (lane.kind === "legacy") throw new ForbiddenError();
   const cookie = lane.kind === "oidc" ? staffCookie : localCookie;
   const jar = await cookies();
   const token = jar.get(cookie)?.value;

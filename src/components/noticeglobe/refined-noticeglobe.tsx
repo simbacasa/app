@@ -28,7 +28,7 @@ export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
             ? [{ startDay: endDay + 4, endDay: endDay + 14 }, { startDay: endDay + 20, endDay: endDay + 28 }] : [])], tentativeDays: [], currency: "EUR", roomType: index % 2 ? "whole_flat" : "shared", createdAt: 0,
         }} />
       : <PersonRow key={item.id} locale={locale} discovery homepage href={href}
-          viewer={{ memberStatus: "member", isBanned: false, isAdmin: false }}
+          viewer={{ memberStatus: "member", isBanned: false }}
           member={{ id: item.id, name: item.title, image: imageCase === "missing" ? null : item.image, idChecked: true, contactable: false }}
           request={{
             id: index, city: place.name, areas: [], checkIn: startDay, checkOut: endDay, requestedPeriods: null, coveredPeriods: null,

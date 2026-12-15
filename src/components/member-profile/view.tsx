@@ -46,11 +46,11 @@ export async function MemberProfile({ id, lang, owner, next }: {
 
   const isSelf = viewer.id === id;
   // Profiles are for approved members, like the rest of the full details.
-  if (!isSelf && !viewer.isAdmin && viewer.memberStatus !== "member") redirect("/join");
+  if (!isSelf && viewer.memberStatus !== "member") redirect("/join");
 
   if (isSelf && !owner) redirect(`/profile${de ? "?lang=de" : ""}`);
   const person = await getPublicProfile(id);
-  if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf && !viewer.isAdmin)) {
+  if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf)) {
     notFound();
   }
 

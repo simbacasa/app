@@ -11,7 +11,7 @@ export async function changeInvitationAccess(form: FormData) {
   if (typeof id !== "string" || (mode !== "enable" && mode !== "disable")) return;
   const reason = form.get("reason");
   if (typeof reason !== "string" || !reason.trim() || reason.length > 500) return;
-  if (admin.lane !== "legacy") await recordHqAudit(admin.id, "invitation-" + mode, id, reason.trim());
+  await recordHqAudit(admin.id, "invitation-" + mode, id, reason.trim());
   await setPersonalInvitationsDisabled(id, mode === "disable");
   revalidatePath("/admin");
 }

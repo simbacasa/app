@@ -29,8 +29,8 @@ export async function POST(request: Request) {
     if (action === "verify-id" || action === "reject-id" || action === "approve-and-welcome") requireHqIdentityAccess(admin);
     const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
     if (typeof target !== "string" && !Number.isInteger(target)) return Response.json({ error: "Choose a record." }, { status: 400 });
-    if (admin.lane !== "legacy" && (typeof reason !== "string" || !reason.trim() || reason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
-    if (admin.lane !== "legacy") await recordHqAudit(admin.id, action + ":requested", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target), typeof reason === "string" ? reason.trim() : null);
+    if ((typeof reason !== "string" || !reason.trim() || reason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
+    await recordHqAudit(admin.id, action + ":requested", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target), typeof reason === "string" ? reason.trim() : null);
 
     const db = getDb();
     const now = Date.now();
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       case "reject-id": {
         const decision = action === "reject-id" ? "rejected" : "verified";
         if (!userId || !(await reviewIdCheck(userId, decision, admin.id,
-          action === "approve-and-welcome" ? "pending" : action === "verify-id" && admin.lane !== "legacy" ? "member" : undefined, admin.lane === "local"))) {
+          action === "approve-and-welcome" ? "pending" : action === "verify-id" ? "member" : undefined, admin.lane === "local"))) {
           return Response.json({ error: "That ID check was already handled." }, { status: 409 });
         }
         after(async () => {
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
         return Response.json({ error: "Unknown action." }, { status: 400 });
     }
 
-    if (admin.lane !== "legacy") await recordHqOutcome(admin.id, action + ":completed", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target));
+    await recordHqOutcome(admin.id, action + ":completed", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target));
     return Response.json({ ok: true });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
