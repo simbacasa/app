@@ -1,21 +1,18 @@
 import { eq } from "drizzle-orm";
 import { listingPublicationEntitlements, listings, housingRequests } from "@/db/schema";
-import { activePublishingGrace, activePublishingPeriod, chargingStartDay, launchPublicationSource, PublishingMembershipRequiredError } from "./publishing-rights";
-import { todayInBerlin } from "./dates";
+import { activePublishingPeriod, PublishingMembershipRequiredError } from "./publishing-rights";
+import { inFreeLaunch } from "./community-activation-policy";
 import type { Executor, PostKind } from "./post-limits";
 
-export async function publicationEntitlement(db: Executor, userId: string, now: Date, startDay = chargingStartDay()) {
-  const day = todayInBerlin(now);
-  if (startDay === null || day < startDay) {
-    return { source: launchPublicationSource(day), paymentId: null, subscriptionId: null };
+export async function publicationEntitlement(db: Executor, userId: string, now: Date) {
+  if (inFreeLaunch(now, "publishing")) {
+    return { source: "launch" as const, paymentId: null, subscriptionId: null };
   }
   const payment = await activePublishingPeriod(db, userId, now);
   if (payment) {
     return { source: "paid" as const, paymentId: payment.id,
       subscriptionId: payment.externalRef?.startsWith("renewal:") ? payment.externalRef.split(":")[1] : null };
   }
-  const grace = await activePublishingGrace(db, userId, now);
-  if (grace) return { source: "grace" as const, paymentId: null, subscriptionId: grace.subscriptionId };
   throw new PublishingMembershipRequiredError();
 }
 

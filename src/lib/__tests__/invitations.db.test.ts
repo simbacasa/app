@@ -27,7 +27,7 @@ beforeAll(async () => {
     id, email: id + "@test.invalid", name: id,
     memberStatus: id === owner ? "member" as const : "pending" as const,
     inviteCode: id === owner ? "itestLegacy1" : null,
-    ...(id === owner ? { telegramId: 987123456, botDmStatus: "ok" as const } : {}),
+    ...(id === owner ? { telegramId: 987123456, idCheckStatus: "verified" as const, communityActivationRequired: false, accountEmailRequired: false, botDmStatus: "ok" as const } : {}),
   })));
 });
 
@@ -61,9 +61,9 @@ it.skipIf(!enabled)("attributes two registrations to the same personal link and 
 
   const earlier = new Date(Date.now() - 3000);
   const later = new Date(Date.now() - 1000);
-  await getDb().update(users).set({ memberStatus: "member", idCheckStatus: "verified", onboardingCompletedAt: earlier })
+  await getDb().update(users).set({ memberStatus: "member", idCheckStatus: "verified", onboardingCompletedAt: earlier, communityActivatedAt: earlier, accountEmailVerifiedAt: earlier })
     .where(eq(users.id, a));
-  await getDb().update(users).set({ memberStatus: "member", idCheckStatus: "verified", onboardingCompletedAt: later })
+  await getDb().update(users).set({ memberStatus: "member", idCheckStatus: "verified", onboardingCompletedAt: later, communityActivatedAt: later, accountEmailVerifiedAt: later })
     .where(eq(users.id, b));
   expect((await invitationHistory(owner)).map(member => member.id)).toEqual([b, a]);
   const [visible] = await invitationHistory(owner);
@@ -73,7 +73,7 @@ it.skipIf(!enabled)("attributes two registrations to the same personal link and 
   expect(await sendInvitationNotices()).toMatchObject({ sent: 0 });
   expect(botCall).toHaveBeenCalledTimes(2);
   expect(botCall).toHaveBeenCalledWith("sendMessage", expect.objectContaining({
-    chat_id: 987123456, text: "You have a new invitation update on SimbaCasa.",
+    chat_id: 987123456, text: "<b>A little news from your pride! 🦁</b>\n\nThere's an update on one of your invitations.",
   }));
   expect(JSON.stringify(vi.mocked(botCall).mock.calls)).not.toContain("Test member");
 

@@ -47,7 +47,7 @@ describe("Telegram home searches", () => {
 
     await syncSearchPost(12);
 
-    const [[key, content, target]] = vi.mocked(syncTelegramPost).mock.calls;
+    const [[key, content, target, button]] = vi.mocked(syncTelegramPost).mock.calls;
     expect(key).toBe("search:12");
     expect(target).toEqual({ chatId: "-10099", topicId: 42 });
     if (typeof content !== "function") throw new Error("Expected content to load under the post lock.");
@@ -56,7 +56,8 @@ describe("Telegram home searches", () => {
     expect(text).toContain("Berlin &amp; surroundings");
     expect(text).toContain("5 Jan to 25 Jan 2027");
     expect(text).toContain("Swap possible");
-    expect(text).toContain("https://example.test/requests/12");
+    expect(text).not.toContain("https://example.test/requests/12");
+    expect(button).toEqual({ text: "View search", url: "https://example.test/requests/12" });
     expect(text).not.toContain(request.note);
     expect(isOwnPublishedListing).toHaveBeenCalledWith(7, "test-seeker", tx);
 
@@ -68,6 +69,6 @@ describe("Telegram home searches", () => {
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
     vi.stubEnv("TELEGRAM_GROUP_ID", "");
     await syncSearchPost(12);
-    expect(syncTelegramPost).toHaveBeenCalledWith("search:12", expect.any(Function), null);
+    expect(syncTelegramPost).toHaveBeenCalledWith("search:12", expect.any(Function), null, expect.objectContaining({ text: "View search" }));
   });
 });

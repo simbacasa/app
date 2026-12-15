@@ -9,7 +9,7 @@ import { listingPhotoGroups } from "./listing-photo-groups";
  * Brand pages fall back to placeholders without a database. Discovery can
  * request a strict read so it can distinguish a failed query from an empty city.
  */
-import { liveOfferFilter, verifiedPostOwner } from "./post-discovery";
+import { liveOfferFilter } from "./post-discovery";
 import { and, asc, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { availabilityBlocks, flexibleDays, listings, listingPhotos, users } from "@/db/schema";
@@ -23,7 +23,7 @@ export interface ShowcaseHome {
   id: number;
   title: string;
   summary?: string | null;
-  maxGuests?: number;
+  maxGuests?: number | null;
   area: string;
   coverPhotoKey: string;
   photoKeys?: string[];
@@ -33,7 +33,7 @@ export interface ShowcaseHome {
   priceNightCents: number | null;
   priceWeekCents: number | null;
   blocks: Block[];
-  tentativeDays?: number[];
+  tentativeDays: number[];
   priceMonthCents: number | null;
   currency: string;
   roomType: "whole_flat" | "shared";
@@ -76,7 +76,7 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
         coverFraming: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'`, currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
-      .where(and(liveOfferFilter(undefined, city ? verifiedPostOwner() : undefined), ids ? inArray(listings.id, ids) : undefined, city ? and(
+      .where(and(liveOfferFilter(), ids ? inArray(listings.id, ids) : undefined, city ? and(
         sql`lower(${listings.city}) = lower(${city.name})`, eq(listings.country, city.country),
         sql`exists (select 1 from ${listingPhotos} where ${listingPhotos.listingId} = ${listings.id} and ${listingPhotos.sortOrder} = 0)`,
       ) : undefined))

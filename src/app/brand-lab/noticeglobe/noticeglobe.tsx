@@ -33,7 +33,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 type Filter = GlobeFilter;
 type Review = { cards: Record<string, ReactNode>; selected: number; markerSize: 24 | 28 | 32; previousMarkers?: boolean; automatic?: boolean; inHomepage?: boolean; state?: string; palette?: GlobePalette };
 type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean };
-type LiveGlobe = { cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "search"; unavailable: boolean };
+type LiveGlobe = { cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean };
 
 function GlobeCanvas({ view, palette, onFailure }: { view: View; palette?: GlobePalette; onFailure: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -299,9 +299,11 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     home: recent.filter(item => item.city === city && item.kind === "home").map(item => review.cards[item.id]),
     search: recent.filter(item => item.city === city && item.kind === "search").map(item => review.cards[item.id]),
   } : null;
-  const hasHomes = Boolean(cards?.home.length);
-  const hasSearches = Boolean(cards?.search.length);
-  const activeTab = tab ?? (hasHomes ? "home" : "search");
+  const markerCity = city === null ? undefined : live?.cities[city];
+  const searchOnly = cards
+    ? !cards.home.length && cards.search.length > 0
+    : markerCity?.searches && !markerCity.homes;
+  const activeTab = tab ?? (searchOnly ? "search" : "home");
   const postcards = cards?.[activeTab] ?? [];
   const cityLink = new URLSearchParams({ tab: activeTab === "home" ? "homes" : "people" });
   if (place) {
@@ -482,29 +484,22 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           ? place.label.split(",").length > 2 ? place.label : `${place.name}, ${countryName(place.country)}` : cluster ? `${nearbyLabel}.` : browseLabel}</h3>}
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Vorschau schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
         {place ? <div className={styles.postcardBody}>
-          {hasHomes && hasSearches && <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
+          <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
             {(["home", "search"] as const).map(kind => <button key={kind} type="button"
               className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind}
               onClick={() => { setTab(kind); setSlide(0); }}>{latestLabels[kind]}</button>)}
-          </div>}
-          {postcards.length ? <>
-            {(!hasHomes || !hasSearches) && <h4 className={styles.postcardCategory}>{latestLabels[activeTab]}</h4>}
+          </div>
+          {postcards.length ? (
             <div className={styles.postcardCard} aria-live="polite">
               {postcards[Math.min(slide, postcards.length - 1)]}
             </div>
-            <div className={styles.postcardFooter}>
-            {postcards.length > 1 && <div className={styles.postcardArrows}>
-              <button type="button" className="btn btn-secondary" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
-                disabled={slide === 0} onClick={() => setSlide(slide - 1)}>‹</button>
-              <button type="button" className="btn btn-secondary" aria-label={de ? "Nächster Beitrag" : "Next listing"}
-                disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}>›</button>
-            </div>}
-            <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{activeTab === "home"
-                ? de ? `Alle Angebote in ${place.name} ›` : `See all homes in ${place.name} ›`
-                : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>
-            </div>
-          </> : live && !loaded ? <p role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</p>
+          ) : live && !loaded ? <p role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</p>
           : !cards ? <p role="status">{de ? "Beiträge sind gerade nicht verfügbar." : "Listings are temporarily unavailable."}</p>
+          : cards.home.length || cards.search.length ? <p className={styles.emptyPostcard} role="status">
+            {activeTab === "home"
+              ? de ? "Hier gibt es gerade keine Wohnangebote." : "No homes on offer here just yet."
+              : de ? "Hier gibt es gerade keine Wohnsuchen." : "No one is looking for a home here just yet."}
+          </p>
           : <div className={styles.emptyPostcard}>
             <Mascot pose="sit" />
             <h4>{de ? "Hier hat noch niemand gebrüllt." : "Not a roar here yet."}</h4>
@@ -515,6 +510,20 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               {de ? `Wie wäre es mit ${nearby.name}?` : `How about ${nearby.name}?`}
             </button>}
           </div>}
+
+          {cards && (
+            <div className={styles.postcardFooter}>
+              {postcards.length > 1 && <div className={styles.postcardArrows}>
+                <button type="button" className="btn btn-secondary" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
+                  disabled={slide === 0} onClick={() => setSlide(slide - 1)}>‹</button>
+                <button type="button" className="btn btn-secondary" aria-label={de ? "Nächster Beitrag" : "Next listing"}
+                  disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}>›</button>
+              </div>}
+              <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{activeTab === "home"
+                ? de ? `Alle Angebote in ${place.name} ›` : `See all homes in ${place.name} ›`
+                : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>
+            </div>
+          )}
 
         </div> : <ul className={styles.postcardChoices}>{cityChoices.map(index =>
           <li key={cities[index].label}><button type="button" className="v6-link" onClick={() => selectCityFromPicker(index)}>

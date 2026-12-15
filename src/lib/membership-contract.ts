@@ -1,6 +1,6 @@
 import { todayInBerlin } from "./dates";
 
-export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.6-monthly-draft";
+export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.7-launch-test-draft";
 export type MembershipLocale = "en" | "de";
 
 export function renewalTestEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -9,8 +9,12 @@ export function renewalTestEnabled(env: Record<string, string | undefined> = pro
     && Boolean(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_MEMBERSHIP_PRODUCT);
 }
 
+export function membershipTestEmails(env: Record<string, string | undefined> = process.env): string[] {
+  return (env.MEMBERSHIP_TEST_EMAILS ?? "").split(",").map(entry => entry.trim().toLowerCase()).filter(Boolean);
+}
+
 export function membershipTestInbox(email: string, env: Record<string, string | undefined> = process.env): boolean {
-  return (env.MEMBERSHIP_TEST_EMAILS ?? "").split(",").some((entry) => entry.trim().toLowerCase() === email.toLowerCase());
+  return membershipTestEmails(env).includes(email.trim().toLowerCase());
 }
 
 export function billingDate(date: Date, locale: MembershipLocale): string {

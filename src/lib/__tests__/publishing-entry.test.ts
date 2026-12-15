@@ -41,12 +41,17 @@ describe.each([["offer", "/new"], ["search", "/requests/new"]] as const)("%s pub
     [{ idCheckStatus: "none" }, "Verify your identity", "/verify"],
   ] as const)("returns an actionable requirement and preserves the publish destination", async (changes, title, actionPath) => {
     currentUser.mockResolvedValue(changes ? { ...eligible, ...changes } : null);
-    const entry = await publishingEntry(kind, { city: "Berlin" });
+    const entry = await publishingEntry(kind, { city: "Berlin" }, true);
     expect(entry).toMatchObject({ requirement: { title } });
     if (!("requirement" in entry)) throw new Error("Missing publishing requirement");
     const action = new URL(entry.requirement.action!.href, "https://simbacasa.invalid");
     expect(action.pathname).toBe(actionPath);
     expect(action.searchParams.get("next")).toBe(`${path}?city=Berlin`);
+  });
+
+  it("allows an approved but unverified member to prepare a draft", async () => {
+    currentUser.mockResolvedValue({ ...eligible, idCheckStatus: "none" });
+    expect(await publishingEntry(kind, {})).toMatchObject({ ready: { ownerId: eligible.id } });
   });
 
   it.each(["fixture_publisher", null])("opens the form for an approved member with handle %s", async (telegramHandle) => {

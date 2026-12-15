@@ -1,3 +1,5 @@
+import { periodsOverlap } from "./availability";
+import { lionAvatarIds, lionAvatarsEnabled, type ProfilePortraitChange } from "./lion-avatars";
 import { matchNotificationModes } from "./match-notification-preference";
 import { readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
@@ -7,7 +9,7 @@ import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "
  */
 import { z } from "zod";
 import { toDayNumber } from "./dates";
-import { areasFor } from "./areas";
+import { areasFor, normaliseNeighbourhoods } from "./areas";
 import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
 import { normaliseApplicationSocialLink, SOCIAL_LINK_ERROR } from "./social-link";
@@ -19,16 +21,23 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
 /** A photo uploaded through /api/photos/upload-url with purpose "avatar". */
 const avatarKey = z.string().regex(/^avatars\/[0-9a-f-]{36}\.(jpg|png|webp)$/, "Upload the photo again");
 
+const avatarId = z.enum(lionAvatarIds).optional();
+
+function validPortraitChange({ avatarKey, avatarId }: ProfilePortraitChange) {
+  return avatarId === undefined || (lionAvatarsEnabled() && avatarKey === undefined);
+}
+
 /** The editable part of a profile. The Telegram @username comes from Telegram. */
 export const profileSchema = z.object({
   name: z.string().trim().max(80).optional(),
   bio: z.string().trim().max(600, "Keep it under 600 characters").optional(),
   /** Omitted: keep the current photo. Null: remove it. */
   avatarKey: avatarKey.nullable().optional(),
+  avatarId,
   /** Omitted: keep the current link. Empty: remove it. Checked by normaliseSocialLink(). */
   socialUrl: z.string().max(300).nullable().optional(),
   profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX)).optional(),
-});
+}).refine(validPortraitChange, "Choose either a photo or an available lion avatar.");
 
 /** Private introduction collected before House Rules. */
 export const joinSchema = z.object({
@@ -44,7 +53,8 @@ export const joinSchema = z.object({
     answer: z.string().trim().min(1).max(PROFILE_ANSWER_MAX),
   }).optional(),
   avatarKey: avatarKey.nullable().optional(),
-});
+  avatarId,
+}).refine(validPortraitChange, "Choose either a photo or an available lion avatar.");
 
 export const availabilityBlockSchema = z
   .object({ start: isoDate, end: isoDate })
@@ -79,7 +89,7 @@ export const listingSchema = z
 
     roomType: z.enum(["whole_flat", "shared"]),
     flatmateCount: z.number().int().min(0).max(20).nullable(),
-    maxGuests: z.number().int().min(1, "At least one").max(20),
+    maxGuests: z.number().int().min(1, "At least one").max(20).nullable().default(null),
 
     flintaOnly: z.boolean(),
     propertyDetails: propertyDetailsSchema.nullable().optional(),
@@ -90,13 +100,12 @@ export const listingSchema = z
     anmeldung: z.boolean().default(false),
     petsAllowed: z.boolean().default(false),
 
-    minNights: z.number().int().min(1).max(365).nullable(),
-    maxNights: z.number().int().min(1).max(365).nullable(),
+    minNights: z.number().int().min(1).max(2147483647).nullable(),
+    maxNights: z.number().int().min(1).max(2147483647).nullable(),
 
     blocks: z.array(availabilityBlockSchema).min(1, "Add at least one period of availability"),
     flexibleDays: z.array(isoDate).max(366),
     photoKeys: z.array(z.string()),
-    fairRentPledge: z.literal(true, { error: "Tick the Fair Rent Pledge to post" }),
   })
   .refine((listing) => listing.publicLocation || listing.address.length > 0, {
     message: "Choose your city or confirm an existing address.",
@@ -109,6 +118,10 @@ export const listingSchema = z
   .refine((l) => l.roomType === "shared" || l.flatmateCount === null, {
     message: "Only rooms in shared homes can include the number of people sharing",
     path: ["flatmateCount"],
+  })
+  .refine((l) => !periodsOverlap(l.blocks), {
+    message: "Availability periods can’t overlap.",
+    path: ["blocks"],
   })
   .refine((l) => l.minNights === null || l.maxNights === null || l.minNights <= l.maxNights, {
     message: "The shortest stay can't be longer than the longest",
@@ -129,7 +142,7 @@ export type ListingInput = z.infer<typeof listingSchema>;
 export const searchSchema = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
-  guests: z.coerce.number().int().min(1).max(20).default(1),
+  guests: z.coerce.number().int().min(1).max(20).nullable().default(null),
   maxPrice: z.coerce.number().min(0).nullable().default(null),
   /** What maxPrice is per. Old links without it meant per night. */
   budgetUnit: z.enum(["night", "week", "month"]).nullable().default(null),
@@ -172,6 +185,10 @@ export const requestSchema = z
     message: "The move-out date must be after the move-in date",
     path: ["checkOut"],
   })
+  .refine((r) => !r.requestedPeriods || !periodsOverlap(r.requestedPeriods), {
+    message: "Requested periods can’t overlap.",
+    path: ["requestedPeriods"],
+  })
   .refine((r) => r.budgetPeriod !== "total" || r.maxBudgetCents === null ||
     !r.requestedPeriods || mergeBlocks(r.requestedPeriods.map(({ start, end }) => ({
       startDay: toDayNumber(start), endDay: toDayNumber(end),
@@ -179,11 +196,9 @@ export const requestSchema = z
     message: "A total budget applies to one continuous period. Choose a recurring budget for separate periods.",
     path: ["budgetPeriod"],
   })
-  // Only the neighbourhoods we offer for that city, and none elsewhere.
-  .refine((r) => r.areas.every((a) => areasFor(r.city, r.country).includes(a)), {
-    message: "Pick neighbourhoods from the list",
-    path: ["areas"],
-  });
+  .transform(request => ({
+    ...request, areas: normaliseNeighbourhoods(request.areas, areasFor(request.city, request.country)),
+  }));
 
 export type RequestInput = z.infer<typeof requestSchema>;
 

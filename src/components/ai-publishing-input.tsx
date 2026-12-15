@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 
 import Image from "next/image";
@@ -86,18 +87,18 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
 
   if (entryVisible) return (
     <section className="relative">
-      <div className={`space-y-3 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
+      <div className={`space-y-2 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
       <>
         <EntryHeading icon="post">Write or paste a text.</EntryHeading>
         <p id={`${id}-hint`} className="text-sm text-ink-muted">{copy[kind].description}</p>
         <label className="sr-only" htmlFor={id}>Post text</label>
-        <textarea id={id} rows={4} maxLength={6000} aria-describedby={`${id}-hint ${id}-privacy`}
-          className="field min-h-26 resize-y sm:min-h-36" value={post} disabled={busy}
+        <textarea id={id} rows={3} maxLength={6000} aria-describedby={`${id}-hint ${id}-privacy`}
+          className="field min-h-21 resize-y sm:min-h-29" value={post} disabled={busy}
           onChange={event => onTextChange(event.target.value)} placeholder={copy[kind].placeholder} />
         <p id={`${id}-privacy`} className="text-xs text-ink-muted">
           You’ll be able to review and edit everything before publishing. Claude processes your text. Leave out exact addresses, contact details, identity documents and bank details.
         </p>
-        {!enabled && <p role="status" className="text-sm text-ink-muted">Text assistance is unavailable. You can still enter the details manually.</p>}
+        {!enabled && <Notification announce="off">Text assistance is unavailable. You can still enter the details manually.</Notification>}
         {error && <RetroError>{error}</RetroError>}
         <button type="button" onClick={run} disabled={!enabled || busy || !post.trim()} className="btn btn-primary w-full">Continue with text ›</button>
         <div className="flex items-center gap-3 text-xs text-ink-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</div>

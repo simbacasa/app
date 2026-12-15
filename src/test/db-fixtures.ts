@@ -7,20 +7,20 @@ import postgres from "postgres";
 export const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
 export function testSql() {
-  return postgres(process.env.DATABASE_URL!, { prepare: false, max: 4, onnotice: () => {} });
+  return postgres(process.env.DATABASE_URL!, { prepare: false, max: Number(process.env.DATABASE_POOL_MAX) || 4, onnotice: () => {} });
 }
 
 export async function createUser(
   sql: postgres.Sql, id: string,
   extra: Partial<{ telegramId: number; handle: string | null; isAdmin: boolean; image: string | null;
-    idDocKey: string | null; idSelfieKey: string | null; idCheckStatus: string }> = {},
+    idDocKey: string | null; idSelfieKey: string | null; idCheckStatus: string; accountEmailRequired: boolean }> = {},
 ) {
   await sql`INSERT INTO users (id, email, name, telegram_id, telegram_handle, member_status, is_admin,
-      image, id_doc_key, id_selfie_key, id_check_status, onboarding_profile_at, house_rules_accepted_at)
+      image, id_doc_key, id_selfie_key, id_check_status, onboarding_profile_at, house_rules_accepted_at, account_email_required, community_activation_required)
     VALUES (${id}, ${id + "@test.invalid"}, ${"Test " + id}, ${extra.telegramId ?? null},
       ${extra.handle === undefined ? "@" + id : extra.handle}, 'member', ${extra.isAdmin ?? false},
       ${extra.image ?? null}, ${extra.idDocKey ?? null}, ${extra.idSelfieKey ?? null},
-      ${extra.idCheckStatus ?? "verified"}, now(), now())`;
+      ${extra.idCheckStatus ?? "verified"}, now(), now(), ${extra.accountEmailRequired ?? false}, false)`;
 }
 
 export async function createListing(sql: postgres.Sql, hostId: string, status = "archived", title = "Test room") {

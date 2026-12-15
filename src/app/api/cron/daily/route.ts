@@ -1,14 +1,16 @@
+import { dispatchMembershipNotices } from "@/lib/telegram-membership";
+import { reconcileListingVisibility } from "@/lib/membership-visibility";
 import { sendInvitationNotices } from "@/lib/invitation-notices";
 import { sendDailyMatchNotifications } from "@/lib/match-notifications";
 import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
-import { pauseUnconfirmedPosts } from "@/lib/listing-reconfirmation";
-import { closeUnpaidRenewals } from "@/lib/membership-renewal";
+import { closeUnpaidRenewals, reconcileRecurringMemberships } from "@/lib/membership-renewal";
 import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
 import { renewalTestEnabled } from "@/lib/membership-contract";
+import { billingEmailDeliveryCounts } from "@/lib/billing-email";
 import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
 import { expireStaleListings } from "@/lib/listings";
-import { syncListingPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
+import { syncListingPost, syncSearchPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { sendMemberNotices } from "@/lib/member-notices";
 
@@ -27,16 +29,24 @@ export async function GET(request: Request) {
   await prunePublishingExtractions();
   const expired = await expireStaleListings();
   for (const id of expired) await syncListingPost(id);
+  const billingReconciliation = await reconcileRecurringMemberships();
+  await dispatchMembershipNotices();
+  const listingVisibility = await reconcileListingVisibility();
+  for (const post of listingVisibility) {
+    if (post.kind === "offer") await syncListingPost(post.id);
+    else await syncSearchPost(post.id);
+  }
   const telegram = await retryTelegramPosts();
   const deletionCleanup = await processDeletionCleanup();
   const reviewRequests = await sendReviewRequests();
   const notices = await sendMemberNotices();
   const invitationNotices = await sendInvitationNotices();
-  const unconfirmedPostsPaused = await pauseUnconfirmedPosts();
   const unpaidRenewalsEnded = await closeUnpaidRenewals();
   const matchNotifications = await sendDailyMatchNotifications();
+  const billingTestEnabled = renewalTestEnabled();
+  const declarations = billingTestEnabled ? await retryDeclarationConfirmations() : 0;
   const membershipEmails = await sendMembershipMail();
-  const declarations = renewalTestEnabled() ? await retryDeclarationConfirmations() : 0;
+  const membershipEmailDelivery = billingTestEnabled ? await billingEmailDeliveryCounts() : {};
   const taxInbox = process.env.MEMBERSHIP_TAX_REPORT_INBOX;
   const report = turnoverReview();
   const taxAlert = Boolean(taxInbox && (report.missing || report.stale || report.level !== "none") && await sendBillingEmail(
@@ -47,6 +57,6 @@ export async function GET(request: Request) {
       report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
   ));
   return Response.json({
-    expired: expired.length, reviewRequests, notices, unconfirmedPostsPaused, unpaidRenewalsEnded, membershipEmails, taxAlert, declarations, telegram, deletionCleanup, matchNotifications, invitationNotices,
+    expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, matchNotifications, invitationNotices,
   });
 }

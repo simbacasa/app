@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
-import { VerifiedMark } from "@/components/brand/trust";
 import { contactCopy } from "@/lib/contact-copy";
 
 export function ListingContactSection({ kind, member, locale, experienceCount = 0, experiences, contact, supporting, children, className = "" }: {
@@ -31,7 +30,6 @@ export function ListingContactSection({ kind, member, locale, experienceCount = 
               <div className="min-w-0 [overflow-wrap:anywhere]">
                 <p className="text-sm text-ink-muted">{kind === "offer" ? copy.sharedBy : copy.postedBy}</p>
                 <h2 className="v6-h2 text-petrol"><Link href={href}>{firstName || copy.anonymous}</Link></h2>
-                {member.idChecked && <VerifiedMark label={locale === "de" ? "Verifiziertes Mitglied" : "Verified member"} />}
                 <div className="flex flex-wrap gap-x-3">
                   <Link href={href} className="v6-link inline-flex min-h-7 items-center py-1 text-sm">View profile ›</Link>
                   {experienceCount > 0 && (

@@ -23,7 +23,7 @@ export function LoadingScreen({ opening = false, hq = false }: { opening?: boole
               {hq && <div className="site-loading-hq-segments" />}
             </div>
           </div>
-          <p role="status" className="site-loading-caption mt-3 text-sm text-ink-muted">On our way home...</p>
+          <p role="status" className="site-loading-caption mt-3 text-sm text-ink-muted">On your way home...</p>
         </div>
       </div>
     </div>

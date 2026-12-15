@@ -8,10 +8,9 @@ import { amenityLabels, type HomeAmenity, type PropertyDetails } from "@/lib/pro
 
 import { filterableAmenities } from "@/lib/explore-filters";
 
-export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
+export function PropertyDetailsFields({ details, onChange, legacy }: {
   details: PropertyDetails;
   onChange: (details: PropertyDetails) => void;
-  shared: boolean;
   legacy: boolean;
 }) {
   const previousFurnishing = useRef<Exclude<PropertyDetails["furnishing"], "Furnished">>(null);
@@ -27,7 +26,7 @@ export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
 
   return (
     <details>
-      <AccordionSummary count={details.amenities.length + Number(details.furnishing === "Furnished")}>What you’ll find here.</AccordionSummary>
+      <AccordionSummary count={details.amenities.length + Number(details.furnishing === "Furnished")}>Home details</AccordionSummary>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {legacy && <>
         <label>
@@ -43,27 +42,14 @@ export function PropertyDetailsFields({ details, onChange, shared, legacy }: {
         </>}
         {legacy && <>
         <label>
-          <span className="label">Smoking</span>
-          <select className="field" value={details.smoking ?? ""}
-            onChange={(event) => onChange({ ...details, smoking: (event.target.value || null) as PropertyDetails["smoking"] })}>
-            <option value="">Unspecified</option>
-            <option>Allowed</option><option>Not allowed</option><option>Ask me</option>
-          </select>
-        </label>
-        <label>
           <span className="label">Floor</span>
           <input className="field" maxLength={40} value={details.floor ?? ""}
             onChange={(event) => onChange({ ...details, floor: event.target.value || null })} />
         </label>
-        {shared && <label className="sm:col-span-2">
-          <span className="label">Who else lives here?</span>
-          <textarea className="field" rows={3} maxLength={500} value={details.sharedLiving ?? ""}
-            onChange={(event) => onChange({ ...details, sharedLiving: event.target.value || null })} />
-        </label>}
         </>}
       </div>
       <fieldset className="mt-3">
-        <legend className="sr-only">What you’ll find here.</legend>
+        <legend className="sr-only">Home details</legend>
         <p className="text-sm text-ink-muted">Select everything your home offers.</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <SearchFilter label="Furnished" checked={details.furnishing === "Furnished"} onChange={checked => {

@@ -1,7 +1,7 @@
 import { and, countDistinct, eq, max } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listingCities, listingPhotos, listings, users } from "@/db/schema";
-import { liveOfferFilter, liveSearchFilter, verifiedPostOwner } from "./post-discovery";
+import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import type { PlaceSuggestion } from "./geo";
 
 export type GlobeCity = PlaceSuggestion & { homes: number; searches: number; latestHomeAt: number | null; latestSearchAt: number | null };
@@ -18,10 +18,10 @@ export async function noticeGlobeCities(): Promise<GlobeCity[]> {
     db.select({ name: listings.city, country: listings.country, total: countDistinct(listings.id), latest: max(listings.createdAt) })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .innerJoin(listingPhotos, and(eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0)))
-      .where(liveOfferFilter(undefined, verifiedPostOwner())).groupBy(listings.city, listings.country),
+      .where(liveOfferFilter()).groupBy(listings.city, listings.country),
     db.select({ name: housingRequests.city, country: housingRequests.country, total: countDistinct(housingRequests.id), latest: max(housingRequests.createdAt) })
       .from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
-      .where(liveSearchFilter(undefined, verifiedPostOwner())).groupBy(housingRequests.city, housingRequests.country),
+      .where(liveSearchFilter()).groupBy(housingRequests.city, housingRequests.country),
     db.select({ name: listingCities.name, country: listingCities.country, lat: listingCities.lat, lng: listingCities.lng })
       .from(listingCities).orderBy(listingCities.id),
   ]);

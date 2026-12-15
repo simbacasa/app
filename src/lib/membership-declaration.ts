@@ -1,9 +1,10 @@
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { membershipBilling, membershipDeclarations } from "@/db/schema";
-import { billingDate } from "./membership-contract";
+import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipDeclarations } from "@/db/schema";
+import { billingDate, membershipTestEmails } from "./membership-contract";
 import { manageRecurringMembership } from "./membership-renewal";
-import { sendBillingEmail } from "./membership-mail";
+import { billingDispatchReady, sendBillingEmail } from "./billing-email";
 
 type Declaration = typeof membershipDeclarations.$inferSelect;
 
@@ -14,16 +15,21 @@ export function declarationReceipt(row: Declaration): string {
     : (de ? "Ordentliche Kündigung" : "Ordinary cancellation");
   return [
     kind,
+    de ? "Über die Online-Bestätigungsfunktion abgegeben." : "Submitted through the online confirmation button.",
     `${de ? "Vorgang" : "Reference"}: ${row.id}`,
     `${de ? "Name" : "Name"}: ${row.name}`,
-    `${de ? "Vertrag" : "Contract"}: ${row.contractRef}`,
-    `${de ? "E-Mail" : "Email"}: ${row.email}`,
+    row.contractRef && `${de ? "Vertrag" : "Contract"}: ${row.contractRef}`,
+    row.email && `${de ? "E-Mail" : "Email"}: ${row.email}`,
     `${de ? "Eingang" : "Received"}: ${row.submittedAt.toISOString()}`,
     row.desiredDate && `${de ? "Gewünschtes Ende" : "Requested end"}: ${row.desiredDate}`,
     row.reason && `${de ? "Begründung" : "Reason"}: ${row.reason}`,
     row.effectiveAt
       ? `${de ? "Vertragsende" : "Contract ends"}: ${billingDate(row.effectiveAt, row.locale)}`
-      : (de ? "Wir prüfen die Zuordnung und das Vertragsende." : "We’ll check the contract details and effective date."),
+      : row.expectedEndAt
+        ? `${de ? "Voraussichtliches Vertragsende" : "Expected end date"}: ${billingDate(row.expectedEndAt, row.locale)}`
+        : row.kind === "withdraw"
+          ? (de ? "Wir haben deinen Widerruf erhalten. Eine gegebenenfalls fällige Erstattung bearbeiten wir nach den gesetzlichen Vorgaben." : "We received your withdrawal. We’ll process any refund due under statutory rules.")
+          : (de ? "Wir prüfen die Zuordnung und das Vertragsende." : "We’ll check the contract details and effective date."),
   ].filter(Boolean).join("\n");
 }
 
@@ -32,29 +38,63 @@ export async function processDeclaration(row: Declaration) {
   if (row.kind === "cancel" && !row.effectiveAt && !row.desiredDate && /^sub_[A-Za-z0-9]+$/.test(row.contractRef)) {
     const [member] = await db.select().from(membershipBilling)
       .where(eq(membershipBilling.subscriptionId, row.contractRef));
-    if (member && member.email === row.email) {
+    if (member && (row.accountUserId === member.userId || (row.email && member.email.toLowerCase() === row.email))) {
       try {
-        await manageRecurringMembership(member.userId, { kind: "cancel" });
+        await manageRecurringMembership(member.userId, { kind: "cancel", declaration: true });
         const [updated] = await db.select().from(membershipBilling).where(eq(membershipBilling.userId, member.userId));
         if (updated?.cancelAt) {
-          row = { ...row, effectiveAt: updated.cancelAt };
-          await db.update(membershipDeclarations).set({ effectiveAt: updated.cancelAt }).where(eq(membershipDeclarations.id, row.id));
+          const effectiveAt = updated.cancelAt;
+          const revised = { ...row, effectiveAt };
+          await db.transaction(async (tx) => {
+            await tx.update(membershipDeclarations).set({ effectiveAt }).where(eq(membershipDeclarations.id, row.id));
+            if (row.confirmedAt && row.expectedEndAt?.getTime() !== effectiveAt.getTime()) {
+              await tx.insert(membershipBillingMail).values({
+                key: `cancellation-date:${row.id}`, userId: member.userId,
+                kind: "cancellation-date", periodAt: new Date(), payload: {
+                  subject: row.locale === "de" ? "Bestätigung deiner Kündigung" : "Your cancellation confirmation",
+                  text: declarationReceipt(revised),
+                  recipient: row.email || undefined,
+                },
+              }).onConflictDoNothing();
+            }
+          });
+          row = revised;
         }
       } catch {
         // Keep the original declaration for review even if Stripe is unavailable.
       }
     }
   }
-  if (!row.confirmedAt && await sendBillingEmail(`declaration:${row.id}`, row.email,
-    row.locale === "de" ? "Eingangsbestätigung von SimbaCasa" : "SimbaCasa confirmation of receipt", declarationReceipt(row))) {
-    await db.update(membershipDeclarations).set({ confirmedAt: new Date() }).where(eq(membershipDeclarations.id, row.id));
+  return row;
+}
+
+export async function confirmDeclaration(row: Declaration) {
+  if (row.email && !row.confirmedAt && await sendBillingEmail(`declaration:${row.id}`, row.email,
+    row.kind === "withdraw" ? (row.locale === "de" ? "Eingangsbestätigung deines Widerrufs" : "We received your withdrawal")
+      : (row.locale === "de" ? "Eingangsbestätigung deiner Kündigung" : "We received your cancellation"), declarationReceipt(row))) {
+    row = { ...row, confirmedAt: new Date() };
+    await getDb().update(membershipDeclarations).set({ confirmedAt: row.confirmedAt }).where(eq(membershipDeclarations.id, row.id));
   }
   return row;
 }
 
 export async function retryDeclarationConfirmations() {
-  const pending = await getDb().select().from(membershipDeclarations).where(isNull(membershipDeclarations.confirmedAt))
+  const db = getDb();
+  const dispatch = alias(billingEmailDispatches, "declaration_mail_dispatch");
+  const confirmations = await db.select({ declaration: membershipDeclarations }).from(membershipDeclarations)
+    .leftJoin(dispatch, eq(dispatch.key, sql`'declaration:' || ${membershipDeclarations.id}`))
+    .where(and(isNull(membershipDeclarations.confirmedAt), inArray(membershipDeclarations.email, membershipTestEmails()),
+      or(isNull(dispatch.key), billingDispatchReady(dispatch, new Date()))))
     .orderBy(membershipDeclarations.submittedAt).limit(10);
-  for (const row of pending) await processDeclaration(row);
-  return pending.length;
+  const cancellations = await db.select({ declaration: membershipDeclarations }).from(membershipDeclarations)
+    .innerJoin(membershipBilling, eq(membershipBilling.subscriptionId, membershipDeclarations.contractRef))
+    .where(and(eq(membershipDeclarations.kind, "cancel"), isNull(membershipDeclarations.effectiveAt),
+      isNull(membershipDeclarations.desiredDate),
+      or(eq(membershipDeclarations.accountUserId, membershipBilling.userId),
+        and(ne(membershipDeclarations.email, ""), sql`lower(${membershipBilling.email}) = ${membershipDeclarations.email}`))))
+    .orderBy(membershipDeclarations.submittedAt).limit(10);
+
+  for (const { declaration: row } of confirmations) await confirmDeclaration(row).catch(() => undefined);
+  for (const { declaration } of cancellations) await processDeclaration(declaration);
+  return new Set([...confirmations.map(row => row.declaration.id), ...cancellations.map(row => row.declaration.id)]).size;
 }

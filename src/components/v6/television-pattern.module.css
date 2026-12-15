@@ -1,0 +1,4 @@
+.caption {
+  font-size: clamp(.92rem, 3.7vw, 1.15rem);
+  font-synthesis: none;
+}

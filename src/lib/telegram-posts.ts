@@ -22,6 +22,7 @@ import { housingRequests, listings, telegramPosts, users } from "@/db/schema";
 import {
   botCall, isBotConfigured, isMessageGone, isNotModified, TelegramError, TelegramUnreachableError,
 } from "./telegram-api";
+import { liveOfferSql } from "./post-discovery";
 import { todayInBerlin } from "./dates";
 import type { Executor, Tx } from "./post-limits";
 
@@ -69,6 +70,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).s
 export async function syncTelegramPost(
   key: PostKey, content: string | null | ((tx: Tx) => Promise<string | null>),
   target: PostTarget | null = offerTarget(),
+  button?: { text: string; url: string },
 ): Promise<SyncOutcome> {
   if (!target) return "skipped";
   return getDb().transaction(async (tx) => {
@@ -96,14 +98,15 @@ export async function syncTelegramPost(
     if (moved) await deleteOrStrike(chatId, row!.messageId!, key);
     const messageId = moved ? null : row?.messageId;
 
-    const hash = contentHash(text);
+    const replyMarkup = button ? { inline_keyboard: [[button]] } : undefined;
+    const hash = contentHash(button ? JSON.stringify([text, button]) : text);
     if (messageId && row!.state === "sent" && row!.contentHash === hash) return "unchanged";
 
     if (row && messageId) {
       try {
         await botCall("editMessageText", {
           chat_id: chatId, message_id: messageId, text, parse_mode: "HTML",
-          link_preview_options: { is_disabled: true },
+          link_preview_options: { is_disabled: true }, reply_markup: replyMarkup,
         });
         await save(tx, key, { state: "sent", contentHash: hash, lastError: null });
         return "edited";
@@ -134,7 +137,7 @@ export async function syncTelegramPost(
       const sent = await botCall<{ message_id: number }>("sendMessage", {
         chat_id: target.chatId, text, parse_mode: "HTML",
         ...(target.topicId ? { message_thread_id: target.topicId } : {}),
-        link_preview_options: { is_disabled: true },
+        link_preview_options: { is_disabled: true }, reply_markup: replyMarkup,
       });
       await save(tx, key, {
         state: "sent", messageId: sent.message_id, contentHash: hash, lastError: null,
@@ -191,6 +194,16 @@ export async function offersWithExpiredPeriods() {
       )`);
 }
 
+export async function inactiveOfferPosts() {
+  const today = todayInBerlin();
+  return getDb().select({ postKey: telegramPosts.postKey }).from(telegramPosts)
+    .where(sql`${telegramPosts.postKey} LIKE 'offer:%' AND ${telegramPosts.messageId} IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM listings l WHERE l.id::text = split_part(${telegramPosts.postKey}, ':', 2)
+          AND ${sql.raw(liveOfferSql(String(today)))}
+      )`);
+}
+
 export async function inactiveSearchPosts() {
   const today = todayInBerlin();
   return getDb().select({ postKey: telegramPosts.postKey }).from(telegramPosts)
@@ -199,7 +212,7 @@ export async function inactiveSearchPosts() {
         SELECT 1 FROM ${housingRequests} AS r JOIN ${users} AS u ON u.id = r.seeker_id
         WHERE split_part(${telegramPosts.postKey}, ':', 2) = r.id::text
           AND r.status = 'open' AND r.check_out > ${today}
-          AND u.member_status = 'member' AND NOT u.is_banned
+          AND u.member_status = 'member' AND NOT u.is_banned AND u.id_check_status = 'verified'
       )`);
 }
 
@@ -243,7 +256,8 @@ async function deleteOrStrike(chatId: string, messageId: number, key: PostKey) {
     if (isMessageGone(error)) return;
     await botCall("editMessageText", {
       chat_id: chatId, message_id: messageId,
-      text: key.startsWith("search:") ? "This home search is closed." : "This place is no longer available.",
+      reply_markup: { inline_keyboard: [] },
+      text: key.includes("search:") ? "This home search is closed." : "This place is no longer available.",
     }).catch((e) => { if (!isMessageGone(e)) throw e; });
   }
 }

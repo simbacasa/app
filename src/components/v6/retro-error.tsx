@@ -1,20 +1,13 @@
 import type { ReactNode } from "react";
-import { WindowTitleBar } from "./window-title-bar";
+import { Notification } from "./notification";
 
 export function RetroError({
-  children, title = "Something needs your attention", action, className = "",
+  children, title, action, className,
 }: {
   children: ReactNode;
   title?: string;
   action?: ReactNode;
   className?: string;
 }) {
-  return (
-    <div className={`border border-delete bg-surface shadow-[2px_2px_0_var(--color-line)] ${className}`}>
-      <WindowTitleBar label={title} action={action} tone="error" />
-      <div role="alert" className="px-3 py-2.5 text-sm text-ink">
-        {children}
-      </div>
-    </div>
-  );
+  return <Notification tone="error" title={title} action={action} className={className}>{children}</Notification>;
 }

@@ -1,0 +1,88 @@
+/* Shared member colour roles. The Brand Lab can override the title role. */
+.app-shell {
+  --member-title: var(--special-turquoise);
+  --member-title-ink: var(--member-ink);
+  --member-interaction: var(--special-seafoam);
+  --member-interaction-hover: color-mix(in srgb, var(--special-seafoam) 78%, var(--special-turquoise));
+  --member-ivory: var(--special-ivory);
+  --member-cream: #f5ecdd;
+  --member-sand: var(--color-page);
+  --member-ink: var(--color-petrol-deep);
+  --member-edge: var(--special-petrol);
+  --member-reminder: var(--special-butter);
+  --member-error: #eac1ae;
+  --member-error-ink: #723a2a;
+  background-color: var(--member-sand);
+}
+
+[data-member-palette="title-b"] {
+  --member-title: var(--special-seafoam);
+  --member-title-ink: var(--member-ink);
+}
+
+[data-member-palette="title-a"] {
+  --member-title: var(--color-petrol);
+  --member-title-ink: var(--member-cream);
+}
+
+.app-shell:not([data-member-palette="pastel"], :has(nav[aria-label="HQ"])) {
+  &.app-shell .window-title-bar[data-tone="default"]:not([hidden], :where(:is(section, dialog):has(.television-pattern) *)) {
+    background-color: var(--member-title);
+    color: var(--member-title-ink);
+    border-color: var(--member-edge);
+  }
+
+  & .window-title-bar[data-tone="default"] :focus-visible {
+    outline-color: var(--member-title-ink);
+  }
+
+  & :is(.member-window, .member-window-interior, :has(> .window-title-bar)):not(.television-pattern, :where(:has(.television-pattern))) {
+    background-color: var(--member-cream);
+  }
+
+  & .btn-primary:not(.btn-delete, .btn-danger, .btn-butter),
+  & :is(.retro-tab[aria-current="page"], .retro-choice:has(> input:checked), .retro-choice[aria-pressed="true"], .retro-compact-control[aria-pressed="true"], .v6-bottom-nav .taskbar-shortcut[aria-current="page"]) {
+    background-color: var(--member-interaction);
+    border-color: var(--member-edge);
+    color: var(--member-ink);
+    --button-highlight: #ffffffa6;
+    --button-shadow: #00525340;
+  }
+
+  & .btn-primary:not(.btn-delete, .btn-danger, .btn-butter):hover:not(:disabled) {
+    background-color: var(--member-interaction-hover);
+  }
+
+  & :is(.btn-secondary:not([aria-pressed="true"]), .field:not([aria-invalid="true"], [data-validation-error])) {
+    background-color: var(--member-ivory);
+    border-color: var(--member-edge);
+    color: var(--member-ink);
+  }
+
+  & .btn-secondary:not([aria-pressed="true"]):hover:not(:disabled) {
+    background-color: var(--color-petrol-tint);
+  }
+
+  & .status-notice--action {
+    --notice-bg: color-mix(in srgb, var(--member-reminder) 48%, var(--member-ivory));
+  }
+
+  & :is(.status-notice--error, .field-validation-message) {
+    --notice-bg: color-mix(in srgb, var(--member-error) 58%, var(--member-ivory));
+    --notice-border: var(--member-error-ink);
+  }
+
+  & .btn-butter {
+    background-color: var(--member-reminder);
+  }
+
+  & :is(.window-title-bar[data-tone="error"], .btn-delete, .btn-danger) {
+    background-color: var(--member-error);
+    border-color: var(--member-error-ink);
+    color: var(--member-error-ink);
+  }
+
+  & :is(.btn-delete, .btn-danger):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--member-error) 87%, var(--member-error-ink));
+  }
+}

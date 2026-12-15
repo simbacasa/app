@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -288,9 +289,9 @@ export function ListingsMap({
       {/* Plain paper ground under the map, so a missing background never reads as broken white. */}
       <div ref={container} className="size-full rounded-xl overflow-hidden border border-line bg-[#EFEBE3]" />
       {tilesFailed && (
-        <p role="status" className="pointer-events-none absolute inset-x-3 bottom-3 rounded-md bg-background/95 px-3 py-2 text-xs text-ink-muted shadow-sm">
+        <Notification tone="error" announce="polite" className="pointer-events-none absolute inset-x-3 bottom-3">
           The map background couldn&apos;t load. {!publicArea && "The pins are still in the right places."}
-        </p>
+        </Notification>
       )}
       {onSearchArea && (
         <button

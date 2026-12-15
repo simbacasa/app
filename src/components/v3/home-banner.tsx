@@ -3,19 +3,44 @@
 import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
+import { matchMastheadSky } from "./masthead-sky";
 import { Mascot } from "@/components/brand/mascot";
 import { paintMastheadWater, MASTHEAD_SUN_X, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
 import { isMastheadAtmosphere, type MastheadAtmosphere } from "@/lib/masthead-atmosphere";
 
+const wordmarkAssets = {
+  original: "/landing/simbacasa-masthead-pixels.png",
+  "cinematic-first": "/landing/simbacasa-masthead-cinematic.png",
+  cinematic: "/landing/simbacasa-masthead-cinematic-bold.png",
+} as const;
+
+const wordmarkClasses = {
+  current: "home-banner-word",
+  refined: "home-banner-word scale-110",
+  final: "home-banner-word scale-[1.23]",
+  composition: "home-banner-word",
+} as const;
+
 export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: MastheadAtmosphere }) {
   const [localPreview, setLocalPreview] = useState<MastheadAtmosphere>("daytime");
+  const [lettering, setLettering] = useState<keyof typeof wordmarkAssets>("original");
+  const [homepage, setHomepage] = useState<keyof typeof wordmarkClasses>(previewAtmosphere ? "current" : "composition");
+  const finalPreview = homepage === "final" || homepage === "composition";
   const atmosphere = previewAtmosphere ?? localPreview;
 
   useEffect(() => {
-    // Alternative atmospheres are available only in the local design review.
+    // Banner experiments are available only in the local design review.
     if (process.env.NODE_ENV !== "development" || previewAtmosphere) return;
-    const requested = new URLSearchParams(location.search).get("masthead");
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("masthead");
+    const requestedHomepage = params.get("homepage");
+    const refinementPreview = requestedHomepage === "refined" || requestedHomepage === "final" || requestedHomepage === "composition";
+    if (refinementPreview) setHomepage(requestedHomepage);
+    const requestedLettering = requestedHomepage === "refined" || requestedHomepage === "final" ? "cinematic" : params.get("lettering");
+    if (requestedLettering === "cinematic" || requestedLettering === "cinematic-first") {
+      setLettering(requestedLettering);
+    }
     if (isMastheadAtmosphere(requested)) setLocalPreview(requested);
   }, [previewAtmosphere]);
 
@@ -41,16 +66,20 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
     };
   }, []);
 
+  useEffect(() => {
+    if (atmosphere === "daytime" && !previewAtmosphere && banner.current) return matchMastheadSky(banner.current);
+  }, [atmosphere, previewAtmosphere]);
+
   const running = motion && visible && !paused;
   useEffect(() => {
-    const surface = water.current?.getContext("2d", { alpha: false });
+    const surface = water.current?.getContext("2d");
     if (!surface) return;
     const frame = surface.createImageData(WATER_WIDTH, WATER_HEIGHT);
     let last = performance.now();
 
     function draw(delta: number) {
       elapsed.current = (elapsed.current + delta / (atmosphere === "daytime" ? 26_000 : 30_000)) % 1;
-      paintMastheadWater(frame, elapsed.current, atmosphere);
+      paintMastheadWater(frame, elapsed.current, atmosphere, homepage);
       surface?.putImageData(frame, 0, 0);
     }
 
@@ -62,16 +91,17 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
       last = now;
     }, 84);
     return () => window.clearInterval(timer);
-  }, [running, atmosphere]);
+  }, [running, atmosphere, homepage]);
 
   return (
     <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-running={running}>
+      {atmosphere === "daytime" && <SignatureSun enlarged={finalPreview} />}
       <canvas ref={water} className="home-banner-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
-      {atmosphere === "daytime" ? <SignatureSun /> : <MastheadScenery atmosphere={atmosphere} />}
+      {atmosphere !== "daytime" && <MastheadScenery atmosphere={atmosphere} />}
       <div className="home-banner-track" aria-hidden="true">
         {Array.from({ length: 10 }, (_, index) => (
           <span className="home-banner-pair" key={index}>
-            <Image className="home-banner-word" src="/landing/simbacasa-masthead-pixels.png" width={207} height={48} alt="" unoptimized />
+            <Image className={wordmarkClasses[homepage]} src={wordmarkAssets[lettering]} width={207} height={48} alt="" unoptimized />
             <Mascot className="home-banner-lion" pose="run" facing="left" rays={atmosphere === "night" ? "stars" : atmosphere === "daytime" ? "full" : "soft"} />
           </span>
         ))}
@@ -84,11 +114,11 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
   );
 }
 
-function SignatureSun() {
+function SignatureSun({ enlarged }: { enlarged: boolean }) {
   return (
-    <svg className="home-banner-sun" style={{ insetInlineStart: `${MASTHEAD_SUN_X * 100}%` }} aria-hidden="true" viewBox="0 0 32 32" shapeRendering="crispEdges">
-      <path fill="#ffcf63" d="M12 5h8v2h3v3h2v3h2v5h-2v3h-2v2h-3v2h-8v-2H9v-2H7v-3H5v-5h2v-3h2V7h3z" />
-      <path fill="#f4dfa1" d="M15 0h2v3h-2zM4 4h3v3H4zm21 0h3v3h-3zM0 14h3v2H0zm29 0h3v2h-3zM4 24h3v3H4zm21 0h3v3h-3zM15 28h2v3h-2z" />
+    <svg className={enlarged ? "home-banner-sun origin-top scale-115" : "home-banner-sun"} style={{ insetInlineStart: `${MASTHEAD_SUN_X * 100}%` }} aria-hidden="true" viewBox="0 0 32 32" shapeRendering="crispEdges">
+      <path fill="#ffc055" d="M12 5h8v2h3v3h2v3h2v5h-2v3h-2v2h-3v2h-8v-2H9v-2H7v-3H5v-5h2v-3h2V7h3z" />
+      <path fill="#ffcc5e" d="M15 0h2v4h-2zM3 3h3v2h2v2H6V5H3zm23 0h3v2h-3v2h-2V5h2zM0 14h4v2H0zm28 0h4v2h-4zM6 24h2v2H6v2H3v-2h3zm18 0h2v2h3v2h-3v-2h-2zM15 28h2v4h-2z" />
     </svg>
   );
 }

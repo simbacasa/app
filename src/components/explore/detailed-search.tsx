@@ -5,16 +5,17 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 import { SearchForm } from "@/components/search-form";
 
 /** For when browsing isn't enough: the full search, with dates and budget, in a pop-up. */
-export function DetailedSearch({ tab, label = "Detailed search", quiet = false, initialOpen = false, scopedCountry, activeCount = 0, homepage, canFilterSwaps = false, triggerClassName, showIcon = true }: {
+export function DetailedSearch({ tab, label = "Detailed search", quiet = false, initialOpen = false, scopedCountry, activeCount = 0, homepage, canFilterSwaps = false, triggerClassName, showIcon = true, locale = "en" }: {
   tab: "homes" | "people"; label?: string; quiet?: boolean; initialOpen?: boolean; scopedCountry?: string; activeCount?: number;
   canFilterSwaps?: boolean;
   homepage?: { city?: string; country?: string };
   triggerClassName?: string;
   showIcon?: boolean;
+  locale?: "en" | "de";
 }) {
   const [open, setOpen] = useState(initialOpen);
   const formId = useId();
-  const submitLabel = homepage
+  const submitLabel = locale === "de" ? (tab === "homes" ? "Angebote ansehen" : "Gesuche ansehen") : homepage
     ? (tab === "homes" ? "Search homes" : "Search for guests")
     : (tab === "homes" ? "Show homes" : "Show searches");
   const defaultTriggerClass = homepage
@@ -40,10 +41,10 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
         )}
       </button>
       {open && (
-        <RetroDialog title={homepage ? (tab === "homes" ? "Find a home" : "Find a guest") : "Filters"} onClose={() => setOpen(false)}
+        <RetroDialog title={homepage ? (tab === "homes" ? "Find a home" : "Find a guest") : label} onClose={() => setOpen(false)}
                      framed compactFrame lockScroll bodyClassName="px-0 text-left"
                      footer={<div className="flex flex-wrap justify-end gap-2">
-                       {!homepage && <button type="reset" form={formId} className="btn btn-secondary retro-compact-control">Reset filters</button>}
+                       {!homepage && <button type="reset" form={formId} className="btn btn-secondary retro-compact-control">{locale === "de" ? "Filter zurücksetzen" : "Reset filters"}</button>}
                        <button type="submit" form={formId} className="btn btn-primary min-h-11">{submitLabel}</button>
                      </div>}>
           <SearchForm formId={formId} canFilterSwaps={canFilterSwaps} locationInToolbar={!homepage} initialCity={homepage?.city} scopedCountry={homepage?.country ?? scopedCountry} mode={tab === "homes" ? "homes" : "people"} onSearch={() => setOpen(false)} />

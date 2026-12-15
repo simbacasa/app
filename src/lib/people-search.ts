@@ -136,7 +136,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
         otherFails++;
       }
     }
-    if (c.requireKnownBudget && c.priceCents != null && (r.maxBudgetCents === null || !r.budgetPeriod)) {
+    if (c.requireKnownBudget && comparesPrice && (r.maxBudgetCents === null || !r.budgetPeriod)) {
       reasons.push("Budget not specified");
       otherFails++;
     }
@@ -151,7 +151,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
  * stretch, its size and type, and its first quoted rate.
  */
 export function criteriaForListing(l: {
-  lat: number; lng: number; currency: string; maxGuests: number; roomType: "whole_flat" | "shared";
+  lat: number; lng: number; currency: string; maxGuests: number | null; roomType: "whole_flat" | "shared";
   blocks: { startDay: number; endDay: number }[];
   fixedStayPrice?: FixedStayPrice | null;
   propertyDetails?: PropertyDetails | null;

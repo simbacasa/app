@@ -118,8 +118,8 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
     await sendMemberNotices(dayAfter(1));
     expect(dmsTo(880001)).toHaveLength(0); // the host already answered
     expect(dmsTo(880002)).toHaveLength(1);
-    expect(String(dmsTo(880002)[0].params.text)).toMatch(new RegExp(`/stays/${id}/feedback`));
-    expect(String(dmsTo(880002)[0].params.text)).not.toMatch(new RegExp(`/stays/${old}/`));
+    expect(JSON.stringify(dmsTo(880002)[0].params.reply_markup)).toContain(`/stays/${id}/feedback`);
+    expect(JSON.stringify(dmsTo(880002)[0].params.reply_markup)).not.toContain(`/stays/${old}/`);
     await sendMemberNotices(dayAfter(2));
     expect(tg.sends()).toHaveLength(1);
   });

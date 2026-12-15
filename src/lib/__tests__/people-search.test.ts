@@ -46,6 +46,12 @@ describe("matchPeople (Explore → People)", () => {
     expect(matchPeople([req()], { ...criteria, priceCents: null }).exact).toHaveLength(1);
   });
 
+  it("includes one and two people under a limit of two, and any size without a limit", () => {
+    const requests = [1, 2, 3].map(guests => req({ guests }));
+    expect(matchPeople(requests, { guests: 2 }).exact.map(({ request }) => request.guests)).toEqual([1, 2]);
+    expect(matchPeople(requests, { guests: null }).exact).toHaveLength(3);
+  });
+
   it("excludes incompatible type and party size", () => {
     const shared = req({ roomType: "shared" });
     expect(matchPeople([shared], { roomType: "whole_flat" }).exact).toHaveLength(0);

@@ -1,0 +1,64 @@
+import { and, desc, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { membershipBillingMail } from "@/db/schema";
+import type { Executor } from "./post-limits";
+import { billingDate, contribution, type MembershipLocale } from "./membership-contract";
+import { siteUrl } from "./bot";
+
+export function membershipContractEmail({ locale, reference, version, terms, amountCents, startsAt, renewsAt }: {
+  locale: MembershipLocale; reference: string; version: string; terms: string;
+  amountCents: number; startsAt: Date; renewsAt: Date;
+}) {
+  const de = locale === "de";
+  const amount = contribution(amountCents, locale);
+  return {
+    subject: de ? "Bestätigung deiner SimbaCasa-Mitgliedschaft" : "Your SimbaCasa membership contract",
+    text: [
+      de ? "Bestätigung deiner monatlichen Mitgliedschaft" : "Confirmation of your monthly membership",
+      `${de ? "Vertragsreferenz" : "Contract reference"}: ${reference}`,
+      `${de ? "Bedingungen" : "Terms version"}: ${version}`,
+      `${de ? "Monatsbeitrag inklusive Steuern" : "Monthly contribution including tax"}: ${amount}`,
+      `${de ? "Beginn" : "Membership starts"}: ${billingDate(startsAt, locale)}`,
+      `${de ? "Erste Verlängerung" : "First renewal"}: ${billingDate(renewsAt, locale)}`,
+      "",
+      terms,
+      "",
+      `${de ? "Mitgliedschaft verwalten" : "Manage your membership"}: ${siteUrl("/profile/membership")}`,
+      `${de ? "Vertrag kündigen" : "Cancel your contract"}: ${siteUrl(de ? "/membership/cancel?lang=de" : "/membership/cancel")}`,
+      `${de ? "Vertrag widerrufen" : "Withdraw from your contract"}: ${siteUrl(de ? "/membership/withdraw?lang=de" : "/membership/withdraw")}`,
+      `${de ? "Kontakt" : "Contact"}: hello@simbacasa.com`,
+    ].join("\n"),
+  };
+}
+
+export async function queueRefundEmail(db: Executor, userId: string, locale: MembershipLocale,
+  refund: { id: string; status: string | null; amount: number } | null,
+  details: { reference: string; recipient?: string; withdrawal?: boolean }) {
+  if (refund?.status !== "succeeded" || process.env.STRIPE_MEMBERSHIP_REFUND_EMAILS === "1") return;
+  const de = locale === "de";
+  const amount = contribution(refund.amount, locale);
+  const subject = de ? "Bestätigung deiner SimbaCasa-Erstattung" : "Your SimbaCasa refund";
+  const text = [
+    details.withdrawal
+      ? (de ? "Dein Widerruf wurde bearbeitet. Die betroffene Mitgliedschaft wurde beendet."
+        : "Your withdrawal has been processed and the relevant membership has ended.")
+      : (de ? "Deine Erstattung nach Vertragsende wurde bearbeitet." : "Your refund after cancellation has been processed."),
+    `${de ? "Erstattungsbetrag" : "Refund amount"}: ${amount}`,
+    `${de ? "Referenz" : "Reference"}: ${details.reference}`,
+    `${de ? "Erstattungsnummer" : "Refund reference"}: ${refund.id}`,
+    de ? "Die Erstattung geht an das ursprünglich verwendete Zahlungsmittel. Die Gutschrift kann einige Tage dauern."
+      : "The refund goes to the original payment method. It may take a few days to appear.",
+  ].join("\n");
+  await db.insert(membershipBillingMail).values({
+    key: `refund:${refund.id}`, userId, kind: "refund", periodAt: new Date(),
+    payload: { subject, text, recipient: details.recipient || undefined },
+  }).onConflictDoNothing();
+}
+
+export async function readContractConfirmation(userId: string, reference?: string) {
+  const [record] = await getDb().select({ payload: membershipBillingMail.payload }).from(membershipBillingMail)
+    .where(and(eq(membershipBillingMail.userId, userId), eq(membershipBillingMail.kind, "contract"),
+      reference ? eq(membershipBillingMail.key, `contract:${reference}`) : undefined))
+    .orderBy(desc(membershipBillingMail.periodAt)).limit(1);
+  return record?.payload ?? null;
+}

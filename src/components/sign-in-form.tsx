@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { TelegramIcon } from "@/components/v6/telegram-icon";
 
 import { BackChevron, backLinkClass } from "@/components/v6/back-link";
@@ -110,11 +111,11 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
         </button>
       )}
       {!telegram && (
-        <p role="status" className="mt-2 text-sm text-ink-muted">
+        <Notification tone={testMembers.length > 0 ? "info" : "error"} announce="off" className="mt-2 text-left">
           {testMembers.length > 0
             ? "Telegram sign-in isn’t set up here. Use a test account below."
             : "Telegram sign-in is unavailable right now. Please try again shortly."}
-        </p>
+        </Notification>
       )}
       {error && telegram && <RetroError className="mt-3 text-left">{error}</RetroError>}
 

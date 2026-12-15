@@ -10,7 +10,7 @@ import { utilityStatuses } from "./utilities";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { emptyPropertyDetails, homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
+import { indoorSmokingOptions, petPolicies, emptyPropertyDetails, homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
 import { toDayNumber, todayInBerlin, fromDayNumber } from "./dates";
 
 export const MAX_POST_CHARS = 6000;
@@ -52,6 +52,8 @@ const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, address: true, 
   neighbourhood: z.string().optional(),
   propertyDetails: z.object({
     furnishing: propertyDetailsSchema.shape.furnishing.unwrap().optional(),
+    smoking: z.enum(indoorSmokingOptions).optional(),
+    petPolicy: z.enum(petPolicies).optional(),
     amenities: z.array(homeAmenitySchema).max(retainedHomeFeatures.length),
   }),
 });
@@ -111,8 +113,10 @@ Rules:
 - propertyDetails: extract explicitly stated furnishing and available Wi-Fi, workspace, elevator, step-free entrance, balcony, bathtub, washing machine, dishwasher, terrace and garden access. Only list clearly available amenities. Missing or unclear information stays unknown. Set stepFreeEntrance only if the post explicitly describes step-free access at the entrance. Leave other amenities and home details in the personal description. Omit other occupants’ personal information.
 - utilityStatus: included, partly_included or not_included, only when explicitly stated. mandatoryCosts: describe mandatory costs outside rent in the original language, including any stated amount and billing frequency. Set it to null if unknown.
 - roomType: "whole_flat" for an entire private home (apartment, house, studio, or another self-contained living space), "shared" for a room in a shared home (including a shared house or WG). Use null if the post does not establish whether the home is shared or private.
-- flintaOnly: true only if the post says FLINTA, women only, or similar. anmeldung: true only if it says registration (Anmeldung) is possible; this only exists in Germany. petsAllowed: true only if it says pets are welcome.
-- periods: when the place is free, as dates in YYYY-MM-DD; end is the move-out day. Understand English and German wording for availability, prices and dates. If the year is ambiguous, leave the period out. Never guess a price unit or convert a total-stay price into a recurring rate. "From 1 December" with no end: leave periods empty unless a length is given.
+- flintaOnly: true only for an explicitly stated FLINTA-only requirement. FLINTA household and FLINTA-friendly describe the household and must stay in the original description. Never infer anyone’s identity.
+- anmeldung: true for explicit registration permission, false for explicit refusal, null when unstated. petsAllowed: true only for confirmed welcome. propertyDetails.petPolicy is welcome, by_agreement (including Haustiere nach Absprache), or not_allowed. Omit unknown policies.
+- propertyDetails.smoking concerns indoors only. Nichtraucherwohnung or smoking permitted only on a balcony means Not allowed indoors. Omit the field when the policy is unclear.
+- periods: when the place is free, as dates in YYYY-MM-DD; end is the move-out day. Understand English and German wording for availability, prices and dates. If the year is ambiguous, leave the period out. Never guess a price unit or convert a total-stay price into a recurring rate. "From 1 December" with no end: leave periods empty unless a length is given. Treat weeks as seven days. Add months and years by calendar date, clamping to the last day of the destination month if necessary.
 - minNights/maxNights: only if the post states a minimum or maximum stay; convert weeks and months to nights (a month is 30 nights).
 ${REVIEW_INSTRUCTIONS}`;
 
@@ -138,7 +142,7 @@ export async function draftFromPost(post: string, reportUsage?: ReportUsage): Pr
     utilitiesIncluded: draft.utilityStatus === null ? null : draft.utilityStatus === "included",
     address: null,
     flatmateCount: null,
-    propertyDetails: { ...emptyPropertyDetails, ...draft.propertyDetails },
+    propertyDetails: { ...emptyPropertyDetails, ...draft.propertyDetails, registrationPossible: draft.anmeldung },
   } : null;
 }
 

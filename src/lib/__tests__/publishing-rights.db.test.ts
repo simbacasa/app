@@ -101,7 +101,10 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
   afterAll(async () => { await cleanup(sql); await sql.end(); });
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.stubEnv("CHARGING_STARTS", CHARGING);
+    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-11-30");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", CHARGING);
+    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
     await cleanup(sql);
     currentUserId = "itest_paid";
     await createUser(sql, currentUserId);
@@ -121,12 +124,12 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       await refused(await api.create(kind));
     });
 
-    it("keeps a post that went up free, but editing it needs a membership", async () => {
+    it("keeps a protected launch post live and editable after launch", async () => {
       setClock(BEFORE);
       const id = await createdId(await api.create(kind));
       setClock(LATER);
       expect(await status(kind, id)).toBe(liveStatus(kind));
-      await refused(await api.edit(kind, id, "edited"));
+      expect((await api.edit(kind, id, "edited")).status).toBe(200);
       expect(await status(kind, id)).toBe(liveStatus(kind));
     });
 
@@ -171,12 +174,12 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     });
   });
 
-  it("requires new offers to end within a year", async () => {
+  it("rejects new offers whose availability starts in the past", async () => {
     setClock(BEFORE);
     const { POST } = await import("@/app/api/listings/route");
-    const make = (end: string) => POST(jsonReq("POST", { ...offerBody(), blocks: [{ start: checkIn, end }] }));
-    expect((await make("2028-01-06")).status).toBe(400);
-    expect((await make("2028-01-05")).status).toBe(200);
+    const make = (start: string) => POST(jsonReq("POST", { ...offerBody(), blocks: [{ start, end: checkOut }] }));
+    expect((await make("2027-01-04")).status).toBe(400);
+    expect((await make("2027-01-05")).status).toBe(200);
   });
 
   it("records a partial stay once and keeps both remaining ranges available", async () => {
@@ -204,10 +207,9 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     expect((await api.set("offer", id, "live")).status).toBe(409);
   });
 
-  it("is free indefinitely while CHARGING_STARTS is unset", async () => {
-    vi.stubEnv("CHARGING_STARTS", "");
-    setClock(LATER);
-    const id = await createdId(await api.create("offer"));
-    expect((await api.edit("offer", id, "edited")).status).toBe(200);
+  it("requires paid publishing when the launch period is unconfigured", async () => {
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "");
+    setClock(BEFORE);
+    await refused(await api.create("offer"));
   });
 });

@@ -151,3 +151,13 @@
 [data-member-palette="pastel"] .experience-breakdown > li:nth-child(3) {
   background: var(--pastel-warm-peach);
 }
+
+[data-member-palette="pastel"] .explore-paper,
+.explore-paper {
+  background-image: radial-gradient(circle at 1px 1px, #765c3815 .45px, transparent .65px);
+  background-size: 4px 4px;
+}
+
+[data-member-palette="pastel"] .explore-paper .retro-tab:not([aria-current="page"]) {
+  background: var(--color-paper);
+}

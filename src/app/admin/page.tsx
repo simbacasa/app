@@ -60,12 +60,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [metrics] = owner && admin.lane !== "legacy" ? await getSql()`
     SELECT
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
-      (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned) AS verified,
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
+        AND (NOT community_activation_required OR community_activated_at IS NOT NULL)) AS verified,
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
+        AND community_activation_required AND community_activated_at IS NULL AND community_approved_at IS NOT NULL
+        AND account_email_verified_at IS NOT NULL AND community_launch_waived_at IS NULL) AS awaiting_joining,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND
         onboarding_completed_at >= date_trunc('month', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin') AS joined,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND invited_by_id IS NOT NULL) AS invited,
       (SELECT count(*)::int FROM membership_billing WHERE status='active' AND subscription_id IS NOT NULL) AS paid,
       (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='month' AND subscription_id IS NOT NULL) AS gross,
+      (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='year' AND subscription_id IS NOT NULL) AS annual_gross,
       (SELECT count(*)::int FROM membership_billing WHERE failed_invoice_id IS NOT NULL) AS payments,
       (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram,
       (SELECT count(*)::int FROM listings l JOIN users u ON u.id=l.host_id
@@ -73,6 +78,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
            AND EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${todayInBerlin()})) AS offers,
       (SELECT count(*)::int FROM housing_requests r JOIN users u ON u.id=r.seeker_id
          WHERE r.status='open' AND r.check_out > ${todayInBerlin()} AND u.member_status='member' AND NOT u.is_banned) AS searches
+  ` : [];
+  const funnel = owner && admin.lane !== "legacy" ? await getSql()<{ metric: string; total: number }[]>`
+    WITH report_period AS (SELECT now() - interval '30 days' AS cutoff)
+    SELECT 'Applications submitted' AS metric, count(*)::int AS total FROM users, report_period WHERE join_requested_at >= cutoff
+    UNION ALL SELECT 'Identity checks verified', count(*)::int FROM users, report_period WHERE id_check_status = 'verified' AND id_checked_at >= cutoff
+    UNION ALL SELECT 'Applications approved', count(*)::int FROM users, report_period WHERE community_approved_at >= cutoff
+    UNION ALL SELECT 'Joining payments recorded', count(*)::int FROM community_joining_payments, report_period WHERE paid_at >= cutoff
+    UNION ALL SELECT 'Launch waivers activated', count(*)::int FROM users, report_period WHERE community_activated_at >= cutoff AND community_launch_waived_at IS NOT NULL
+    UNION ALL SELECT 'Verified profiles activated', count(*)::int FROM users, report_period WHERE community_activated_at >= cutoff
+    UNION ALL SELECT 'Paid memberships started', count(*)::int FROM membership_billing, report_period WHERE starts_at >= cutoff
+    UNION ALL SELECT 'Renewal invoices with a payment failure', count(DISTINCT details->>'invoiceId')::int FROM membership_billing_events, report_period
+      WHERE kind = 'invoice.payment_failed' AND created_at >= cutoff
+    UNION ALL SELECT 'Posts currently hidden after expiry',
+      ((SELECT count(*) FROM listings WHERE status='paused' AND paused_reason='membership_expiry') +
+       (SELECT count(*) FROM housing_requests WHERE status='paused' AND paused_reason='membership_expiry'))::int
   ` : [];
   const declarations = owner && renewalTestEnabled() ? await getDb().select().from(membershipDeclarations)
     .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
@@ -119,14 +139,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </dl>
       {metrics && <dl className="mb-5 grid grid-cols-2 gap-3 border border-line bg-paper p-4 text-sm sm:grid-cols-3">
         <div><dt>Approved members</dt><dd>{metrics.approved}</dd></div>
-        <div><dt>Verified members</dt><dd>{metrics.verified}</dd></div>
+        <div><dt>Activated verified members</dt><dd>{metrics.verified}</dd></div>
+        <div><dt>Approved, awaiting joining contribution</dt><dd>{metrics.awaiting_joining}</dd></div>
         <div><dt>Joined this month</dt><dd>{metrics.joined}</dd></div>
         <div><dt>Joined through an invitation</dt><dd>{metrics.invited}</dd></div>
         <div><dt>Active paid subscriptions</dt><dd>{metrics.paid}</dd></div>
         <div><dt>Active home offers</dt><dd><Link href="/admin/operations?tab=offers&status=published" className="v6-link">{metrics.offers}</Link></dd></div>
         <div><dt>Active home searches</dt><dd><Link href="/admin/operations?tab=searches&status=open" className="v6-link">{metrics.searches}</Link></dd></div>
         <div><dt>Gross monthly contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.gross) / 100)}</dd></div>
+        <div><dt>Gross annual contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.annual_gross) / 100)}</dd></div>
       </dl>}
+
+      {funnel.length > 0 && <details className="my-4 border border-line bg-paper p-4">
+        <summary className="cursor-pointer">Launch activity in the last 30 days</summary>
+        <dl className="mt-3 grid gap-2 sm:grid-cols-2">{funnel.map(({ metric, total }) =>
+          <div key={metric}><dt>{metric}</dt><dd className="font-retro">{total}</dd></div>)}</dl>
+      </details>}
 
       <section id="applications">
         <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
@@ -151,9 +179,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </div>
               <ApplicationDetails application={person.applicationProfile} />
               {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
+              {person.applicationFollowupRequestedAt && <div className="mt-3 space-y-1 text-sm">
+                <p className="font-medium">{person.applicationFollowupAnsweredAt ? "Additional information received" : "Waiting for additional information"}</p>
+                <p className="whitespace-pre-wrap">{person.applicationFollowupQuestion}</p>
+                {person.applicationFollowupAnswer && <p className="whitespace-pre-wrap">{person.applicationFollowupAnswer}</p>}
+              </div>}
               <div className="mt-3 space-y-2">
+                {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
+                  <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} />}
-                {idCheck && canReadIdentity && canWrite && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
+                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
               {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}
             </article>

@@ -4,8 +4,9 @@ import {
   housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents,
   membershipDeclarations, publishingMemberships,
 } from "@/db/schema";
+import { queueRefundEmail } from "./membership-contract-email";
 import { renewalTestEnabled } from "./membership-contract";
-import { billingFor, billingLock } from "./membership-renewal";
+import { clearMembershipSchedule, billingFor, billingLock } from "./membership-renewal";
 import { documentInvoiceRefund, refundAnnualInvoice, refundTestPayment } from "./membership-refunds";
 import { stripe } from "./stripe-membership";
 import type { Executor } from "./post-limits";
@@ -57,7 +58,7 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
   const subId = invoiceReference ? invoicePayment?.externalRef?.split(":")[1] : reference;
   if (!subId || !/^sub_[A-Za-z0-9_]+$/.test(subId)) return null;
   const [owner] = await db.select().from(membershipBilling).where(eq(membershipBilling.subscriptionId, subId));
-  if (!owner || owner.email !== declaration.email) return null;
+  if (!owner || (owner.userId !== declaration.accountUserId && owner.email.toLowerCase() !== declaration.email)) return null;
 
   const pendingKey = `withdrawal-pending:${subId}`;
   const claimed = await db.transaction(async (tx) => {
@@ -86,7 +87,10 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
     const invoiceId = payment.externalRef.split(":")[2];
     const current = await stripe().subscriptions.retrieve(subId);
     if (current.livemode) throw new Error("Cannot withdraw a live Stripe subscription");
-    if (current.status !== "canceled") await stripe().subscriptions.cancel(subId, { invoice_now: false, prorate: false });
+    if (current.status !== "canceled") {
+      await clearMembershipSchedule(tx, owner.userId, current);
+      await stripe().subscriptions.cancel(subId, { invoice_now: false, prorate: false });
+    }
     if (status.failedInvoiceId) {
       const open = await stripe().invoices.retrieve(status.failedInvoiceId);
       if (open.status === "open" || open.status === "uncollectible") {
@@ -94,6 +98,10 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
       }
     }
     const refund = await refundAnnualInvoice(invoiceId, payment.amountCents, `withdrawal-refund:${invoiceId}`, true);
+    if (refund && refund.status !== "succeeded") throw new Error("Refund is awaiting provider confirmation");
+    await queueRefundEmail(tx, owner.userId, declaration.locale, refund, {
+      reference, recipient: declaration.email, withdrawal: true,
+    });
     const now = new Date();
     const removed = await withdrawPublishedPosts(tx, owner.userId, payment.id, subId, payment.startsAt);
     // Keep payment history for the receipt; end access without affecting other memberships.
@@ -108,7 +116,7 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
       key: `withdrawal:${invoiceId}`, userId: owner.userId, kind: "withdrawal",
       details: { declarationId: id, approvedBy, refundId: refund?.id, cents: payment.amountCents, ...removed },
     }).onConflictDoNothing();
-    return removed;
+    return { ...removed, userId: owner.userId };
   });
 }
 
@@ -121,7 +129,8 @@ async function approveOneTimeWithdrawal(declaration: typeof membershipDeclaratio
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
   if (session.livemode || session.mode !== "payment" || session.payment_status !== "paid" || !intent
     || session.client_reference_id !== payment.userId
-    || (session.customer_details?.email ?? session.customer_email)?.toLowerCase() !== declaration.email) return null;
+    || (payment.userId !== declaration.accountUserId
+      && (session.customer_details?.email ?? session.customer_email)?.toLowerCase() !== declaration.email)) return null;
   return db.transaction(async (tx) => {
     await billingLock(tx, payment.userId);
     await tx.execute(sql`SELECT id FROM users WHERE id = ${payment.userId} FOR UPDATE`);
@@ -132,6 +141,10 @@ async function approveOneTimeWithdrawal(declaration: typeof membershipDeclaratio
     const refund = await refundTestPayment({ payment_intent: intent }, payment.amountCents!, `withdrawal-refund:${declaration.contractRef}`, true);
     const invoiceId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
     if (invoiceId && refund) await documentInvoiceRefund(invoiceId, refund);
+    if (refund && refund.status !== "succeeded") throw new Error("Refund is awaiting provider confirmation");
+    await queueRefundEmail(tx, payment.userId, declaration.locale, refund, {
+      reference: declaration.contractRef, recipient: declaration.email, withdrawal: true,
+    });
     const now = new Date();
     const removed = await withdrawPublishedPosts(tx, payment.userId, payment.id, null, payment.startsAt);
     await tx.update(publishingMemberships)
@@ -142,6 +155,6 @@ async function approveOneTimeWithdrawal(declaration: typeof membershipDeclaratio
       key, userId: payment.userId, kind: "withdrawal",
       details: { declarationId: declaration.id, approvedBy, refundId: refund?.id, cents: payment.amountCents, ...removed },
     });
-    return removed;
+    return { ...removed, userId: payment.userId };
   });
 }

@@ -1,6 +1,9 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { RetroError } from "@/components/v6/retro-error";
+import { useSearchParams } from "next/navigation";
+import { coverPosition, type CoverFraming } from "@/lib/property-details";
 import { useRef, useState } from "react";
 import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_LISTING_PHOTO_DIMENSION, photoUrl } from "@/lib/photos";
 
@@ -13,12 +16,17 @@ const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.hei
 
 export function PhotoUploader({
   keys,
-  onChange, onBusyChange,
+  onChange, onBusyChange, framing, onFramingChange,
 }: {
   keys: string[];
+  framing?: CoverFraming | null;
+  onFramingChange: (framing: CoverFraming | null) => void;
   onChange: (keys: string[]) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const de = useSearchParams()?.get("lang") === "de";
+  const [framingOpen, setFramingOpen] = useState(false);
+  const position = framing ?? { x: 50, y: 50 };
   const inFlight = useRef(false);
   const dragged = useRef<number | null>(null);
   const [progress, setProgress] = useState("");
@@ -110,6 +118,8 @@ export function PhotoUploader({
       event.preventDefault();
       void addFiles(event.dataTransfer.files);
     }}>
+      <p className="mb-2 text-sm text-petrol">{de ? "Fotos im Querformat eignen sich am besten. Wähle ein paar Bilder, die einen Eindruck von deinem Zuhause vermitteln." : "Landscape photographs work best. Choose a few pictures that give people a feeling for your space."}</p>
+      <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: 1600 × 1200 Pixel oder größer." : "Recommended: 1600 × 1200 pixels or larger."}</p>
       <p className="retro text-lg text-petrol" aria-live="polite">
         {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photographs
       </p>
@@ -127,7 +137,7 @@ export function PhotoUploader({
               }} className="relative min-w-0 border border-line bg-paper p-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {/* Just uploaded: the local preview. Already saved: the stored photo. */}
-              <img src={previews[key] ?? photoUrl(key, 400)} alt="" draggable={false} className="aspect-square w-full object-cover bg-paper" />
+              <img src={previews[key] ?? photoUrl(key, 400)} alt="" draggable={false} style={i === 0 ? { objectPosition: coverPosition(framing) } : undefined} className="aspect-[4/3] w-full object-cover bg-paper" />
               {i === 0 && (
                 <span className="absolute left-1 top-1 bg-paper px-1 text-[10px] text-ink">
                   Cover
@@ -151,6 +161,22 @@ export function PhotoUploader({
         </div>
       )}
 
+      {keys[0] && <div className="mb-3">
+        <button type="button" className="v6-link min-h-11" aria-expanded={framingOpen} onClick={() => setFramingOpen(!framingOpen)}>
+          {de ? "Ausschnitt des Titelbilds" : "Adjust cover framing"}
+        </button>
+        {framingOpen && <div className="grid max-w-xs gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={previews[keys[0]] ?? photoUrl(keys[0], 800)} alt={de ? "Titelbildvorschau" : "Cover photograph preview"}
+            className="aspect-[4/3] w-full border border-petrol object-cover" style={{ objectPosition: coverPosition(position) }} />
+          {(["x", "y"] as const).map(axis => <label key={axis} className="flex min-h-9 items-center justify-between gap-2 text-sm">
+            {axis === "x" ? "Horizontal" : (de ? "Vertikal" : "Vertical")}
+            <input type="range" min="0" max="100" value={position[axis]} onChange={event => onFramingChange({ ...position, [axis]: Number(event.target.value) })} />
+          </label>)}
+          <button type="button" className="v6-link min-h-11 justify-self-start" onClick={() => onFramingChange(null)}>{de ? "Zurücksetzen" : "Reset framing"}</button>
+        </div>}
+      </div>}
+
       <label className="btn btn-secondary cursor-pointer">
         <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} multiple hidden
                disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
@@ -163,7 +189,7 @@ export function PhotoUploader({
           onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
         Take a photograph
       </label>
-      {progress && <p role="status" className="retro mt-2 text-petrol">{progress}</p>}
+      {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
       {failed.length > 0 && <div className="mt-2 flex gap-3">
         <button type="button" className="v6-link min-h-11" onClick={() => void addFiles(failed)}>Retry failed uploads</button>
         <button type="button" className="v6-link min-h-11" onClick={() => { setFailed([]); setError(null); }}>Dismiss</button>

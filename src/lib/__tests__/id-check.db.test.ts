@@ -65,7 +65,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     await createUser(sql, "itest_id", { idCheckStatus: "none", telegramId: 880001 });
     currentUserId = "itest_id";
   });
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   const uploadKey = async () => {
     const upload = await import("@/app/api/photos/upload-url/route");
@@ -87,6 +87,32 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     r2.sizes.set(doc, MB); r2.sizes.set(selfie, 5 * MB);
     expect((await submit(doc, selfie)).status).toBe(200);
     expect(await status()).toMatchObject({ id_check_status: "submitted", id_doc_key: doc });
+  });
+
+  it.each([
+    ["2027-01-11T22:59:59Z", true],
+    ["2027-01-11T23:00:00Z", false],
+  ])("holds the joining-waiver decision made at submission %s", async (submitted, waived) => {
+    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    await createUser(sql, "itest_waiver_hq", { isAdmin: true });
+    await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
+      account_email_verified_at=now(), community_entry_source='telegram' WHERE id='itest_id'`;
+    const doc = await uploadKey();
+    const selfie = await uploadKey();
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    vi.setSystemTime(new Date(submitted));
+    expect((await submit(doc, selfie)).status).toBe(200);
+    vi.setSystemTime(new Date("2027-01-15T10:00:00Z"));
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    expect(await reviewIdCheck("itest_id", "verified", "itest_waiver_hq", "pending")).toBe(true);
+    const [row] = await sql`SELECT join_requested_at, community_launch_waived_at, community_activated_at FROM users WHERE id='itest_id'`;
+    expect(row.join_requested_at).toEqual(new Date(submitted));
+    expect(Boolean(row.community_launch_waived_at)).toBe(waived);
+    expect(Boolean(row.community_activated_at)).toBe(waived);
   });
 
   it("retains the original action and completes onboarding on approval", async () => {

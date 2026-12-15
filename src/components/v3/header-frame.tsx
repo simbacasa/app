@@ -3,10 +3,11 @@
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
 import { RetroError } from "@/components/v6/retro-error";
+import { applicationNotice, ApplicationNotice } from "@/components/application-notice";
 import { HomeBanner } from "./home-banner";
 import { HouseRulesDialog } from "@/components/house-rules-dialog";
 import { InviteDialog } from "@/components/invite-link";
@@ -14,12 +15,13 @@ import { InviteDialog } from "@/components/invite-link";
 /** Shared masthead with a distinct homepage layout. */
 export type HeaderViewer = {
   signedIn: boolean; isMember: boolean;
-  notice: "rejected" | "application-review" | null;
+  notice: ReturnType<typeof applicationNotice>;
 };
 
 export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const path = usePathname() ?? "/";
   const home = path === "/";
+  const locale = useSearchParams().get("lang") === "de" ? "de" : "en";
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -116,6 +118,10 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   <CommunityMenuIcon kind="house-rules" />
                   House Rules
                 </button>
+                <Link href={locale === "de" ? "/membership?lang=de" : "/membership"} aria-current={current("/membership")}
+                      onNavigate={closeMenu} className={menuLink}>
+                  {locale === "de" ? "Mitgliedschaft" : "Membership"}
+                </Link>
                 {viewer.isMember && (
                   <button type="button" aria-haspopup="dialog" className={`${menuLink} gap-2 text-sm`}
                           onClick={() => {
@@ -143,12 +149,9 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </div>
       </div>
 
-      {viewer.notice && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
-        <div className="bg-petrol-tint text-sm text-petrol-deep">
-          <p className="mx-auto max-w-6xl px-5 py-2.5 lg:px-6">
-            {viewer.notice === "rejected" ? "Your request to join wasn't approved."
-              : <>We’re reviewing your application. <Link href="/join" className="link font-medium">View status</Link></>}
-          </p>
+      {!home && viewer.notice && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
+        <div className="mx-auto max-w-6xl px-4 pb-3 md:px-5 lg:px-6">
+          <ApplicationNotice notice={viewer.notice} locale={locale} />
         </div>
       )}
     </header>

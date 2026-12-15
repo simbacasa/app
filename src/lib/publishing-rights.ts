@@ -64,7 +64,7 @@ export async function activePublishingGrace(db: Executor, userId: string, now: D
 }
 
 export async function hasActiveMembership(db: Executor, userId: string, now: Date): Promise<boolean> {
-  return Boolean(await activePublishingPeriod(db, userId, now) ?? await activePublishingGrace(db, userId, now));
+  return Boolean(await activePublishingPeriod(db, userId, now));
 }
 
 /** After a post goes live again, it's no longer paused for anything. */

@@ -4,7 +4,7 @@ import { currentHqAdmin, hqCanWrite } from "@/lib/hq-session";
 import { signOutHq } from "./login/actions";
 
 const sections = [
-  ["Community", [["Overview", "/admin"], ["Applications", "/admin#applications"], ["Verification", "/admin#verification"], ["Members", "/admin#members"]]],
+  ["Community", [["Overview", "/admin"], ["Community & Insights", "/admin/insights"], ["Applications", "/admin#applications"], ["Verification", "/admin#verification"], ["Members", "/admin#members"]]],
   ["Marketplace", [["Home offers", "/admin/operations?tab=offers"], ["Home searches", "/admin/operations?tab=searches"], ["Connections", "/admin/operations?tab=connections"], ["Reports", "/admin#reports"]]],
   ["Operations", [["Memberships", "/admin/membership"], ["Telegram", "/admin/operations?tab=telegram"], ["Settings", "/admin/operations?tab=settings"]]],
 ] as const;
@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     {sections.filter(([name]) => admin.role === "owner" || name === "Community").map(([name, pages]) => (
       <div key={name} className="mb-4">
         <p className="px-3 text-xs font-medium text-background/80">{name}</p>
-        {pages.filter(([label, href]) => (admin.role === "owner" || label !== "Members") && (admin.lane !== "legacy" || !href.includes("/operations"))).map(([label, href]) =>
+        {pages.filter(([label, href]) => (admin.role === "owner" || label !== "Members") && (admin.lane !== "legacy" || !href.includes("/operations") && href !== "/admin/insights")).map(([label, href]) =>
           <Link className="block min-h-10 px-3 py-1.5 font-retro text-lg hover:bg-background/15 focus-visible:outline-offset-[-3px]" key={href} href={href}>{label}</Link>
         )}
       </div>

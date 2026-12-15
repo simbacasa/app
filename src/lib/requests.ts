@@ -1,3 +1,4 @@
+import { approvedPostOwner, liveSearchFilter } from "./post-discovery";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 /**
  * Housing requests: reads, writes, and turning a request into a search.
@@ -6,7 +7,7 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, and, desc, getTableColumns, gt, sql } from "drizzle-orm";
+import { eq, and, desc, getTableColumns, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequestPeriods, housingRequests, users } from "@/db/schema";
 import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
@@ -97,8 +98,7 @@ export function isActiveRequest(r: Pick<HousingRequest, "status" | "checkOut">):
 }
 
 function liveMemberSearch() {
-  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
-    eq(users.memberStatus, "member"), eq(users.isBanned, false));
+  return liveSearchFilter();
 }
 
 export async function listMemberSearchLocations() {
@@ -108,7 +108,7 @@ export async function listMemberSearchLocations() {
 }
 
 /** Open searches shared by active members, newest first. */
-export async function listMemberSearches(recent?: { location: string; limit?: number; country?: string; verifiedOnly?: boolean }) {
+export async function listMemberSearches(recent?: { location: string; limit?: number; country?: string }) {
   const location = recent?.location ?? "";
   const filter = location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
@@ -118,18 +118,25 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
       idChecked: sql<boolean>`(${users.idCheckStatus} = 'verified')`,
       contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
-    .where(and(liveMemberSearch(), filter, recent?.verifiedOnly ? eq(users.idCheckStatus, "verified") : undefined, recent?.country ? eq(housingRequests.country, recent.country) : undefined))
+    .where(and(liveMemberSearch(), filter, recent?.country ? eq(housingRequests.country, recent.country) : undefined))
     .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));
   return recent?.limit === undefined ? query : query.limit(recent.limit);
 }
 
-export async function getActiveMemberSearch(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
+async function readActiveSearch(id: number, db: Executor, eligibility: ReturnType<typeof liveSearchFilter>): Promise<HousingRequest | null> {
   const [row] = await db.select({ request: requestFields }).from(housingRequests)
     .innerJoin(users, eq(users.id, housingRequests.seekerId))
-    .where(and(eq(housingRequests.id, id), eq(housingRequests.status, "open"),
-      gt(housingRequests.checkOut, todayInBerlin()), eq(users.memberStatus, "member"),
-      eq(users.isBanned, false))).limit(1);
+    .where(and(eq(housingRequests.id, id), eligibility)).limit(1);
   return row?.request ?? null;
+}
+
+export function getActiveMemberSearch(id: number, db: Executor = getDb()) {
+  return readActiveSearch(id, db, liveSearchFilter());
+}
+
+/** Preserve existing member-only direct links without distributing the post. */
+export function getActiveSearchForDetail(id: number) {
+  return readActiveSearch(id, getDb(), liveSearchFilter(undefined, approvedPostOwner()));
 }
 
 export const REQUEST_ROOM_LABEL = {

@@ -54,9 +54,9 @@ export async function revealMemberContact(target: ContactTarget, viewerId: strin
       ? await db.select(member).from(users).where(and(eq(users.id, target.id), approvedPostOwner())).limit(1)
       : target.kind === "search"
         ? await db.select(member).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
-          .where(and(eq(housingRequests.id, target.id), liveSearchFilter())).limit(1)
+          .where(and(eq(housingRequests.id, target.id), liveSearchFilter(undefined, approvedPostOwner()))).limit(1)
         : await db.select(member).from(listings).innerJoin(users, eq(listings.hostId, users.id))
-          .where(and(eq(listings.id, target.id), liveOfferFilter())).limit(1);
+          .where(and(eq(listings.id, target.id), liveOfferFilter(undefined, approvedPostOwner()))).limit(1);
 
     if (!recipient || recipient.id === viewerId) {
       return { ok: false, reason: "not_found", message: "This contact isn’t available." };

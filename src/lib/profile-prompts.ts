@@ -7,6 +7,14 @@ export const profilePrompts = {
 } as const;
 
 export type ProfilePromptKey = keyof typeof profilePrompts;
+export const profilePromptsDe: Record<ProfilePromptKey, string> = {
+  perfectSunday: "Wie sieht für dich ein perfekter Sonntag aus?",
+  essentialItem: "Was darf in deinem Zuhause auf keinen Fall fehlen?",
+  homeSuperpower: "Was ist deine Superkraft zu Hause?",
+  homeName: "Welchen Namen hat oder hätte dein Zuhause?",
+  littleJoy: "Welche Kleinigkeit macht deinen Tag viel schöner?",
+};
+
 export type ProfileAnswers = Partial<Record<ProfilePromptKey, string>>;
 export const profilePromptKeys = Object.keys(profilePrompts) as ProfilePromptKey[];
 export const PROFILE_ANSWER_MAX = 300;

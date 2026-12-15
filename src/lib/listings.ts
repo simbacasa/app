@@ -1,4 +1,4 @@
-import { mergeTypedHomeFeatures } from "./property-details";
+import { emptyPropertyDetails, mergeTypedHomeFeatures, retainedHomeFeatures, type HomeAmenity } from "./property-details";
 import type { GeocodeResult } from "./geo";
 import { readFixedStayPrice } from "./pricing";
 import { readUtilityStatus, type UtilityStatus } from "./utilities";
@@ -19,9 +19,9 @@ import { cheapestPerNightCents } from "./pricing";
 import { toDayNumber, todayInBerlin } from "./dates";
 import { currencyFor } from "./currency";
 import type { ListingInput } from "./validation";
-import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE } from "./listing-rules";
+import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 
-export { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS, FAIR_RENT_PLEDGE };
+export { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS };
 import type { Block } from "./matching";
 import { countActiveOffers, type Executor } from "./post-limits";
 
@@ -56,7 +56,7 @@ export interface FullListing {
   pricePerNightCents: number;
   roomType: "whole_flat" | "shared";
   flatmateCount: number | null;
-  maxGuests: number;
+  maxGuests: number | null;
   flintaOnly: boolean;
   depositCents: number;
   propertyDetails: Listing["propertyDetails"];
@@ -69,7 +69,6 @@ export interface FullListing {
   maxNights: number | null;
   status: string;
   pausedReason: Listing["pausedReason"];
-  fairRentPledged: boolean;
   telegramMessageId: number | null;
   blocks: Block[];
   flexibleDays: number[];
@@ -114,12 +113,14 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
     priceMonthCents: l.priceMonthCents, pricePerNightCents: l.pricePerNightCents,
     roomType: l.roomType, flatmateCount: l.flatmateCount, maxGuests: l.maxGuests,
     flintaOnly: l.flintaOnly, depositCents: l.depositCents,
-    propertyDetails: mergeTypedHomeFeatures(l.propertyDetails, l),
+    propertyDetails: mergeTypedHomeFeatures(l.smokingIndoors === null ? l.propertyDetails : {
+      ...(l.propertyDetails ?? emptyPropertyDetails), smoking: l.smokingIndoors ? "Allowed" : "Not allowed",
+    }, l),
     utilitiesIncluded: l.utilitiesIncluded, utilityStatus: readUtilityStatus(l.utilityStatus, l.utilitiesIncluded), mandatoryCosts: l.mandatoryCosts,
     anmeldung: l.anmeldung, petsAllowed: l.petsAllowed,
     minNights: l.minNights, maxNights: l.maxNights, status: l.status,
     pausedReason: l.pausedReason,
-    fairRentPledged: l.fairRentPledgedAt !== null, telegramMessageId: l.telegramMessageId,
+    telegramMessageId: l.telegramMessageId,
     blocks: blocks.map((b) => ({ startDay: b.startDay, endDay: b.endDay })),
     flexibleDays: flex.map((f) => f.day).sort((a, b) => a - b),
     photoKeys: photos.map((p) => p.r2Key),
@@ -178,6 +179,14 @@ export async function saveListing(
     }
   }
 
+  const properties = input.propertyDetails;
+  const featureColumns = Object.fromEntries(retainedHomeFeatures.map(key => [
+    key, properties === undefined ? undefined
+      : properties?.featureFlags && key in properties.featureFlags
+        ? properties.featureFlags[key] ?? null
+        : properties?.amenities.includes(key) ? true : null,
+  ])) as Record<HomeAmenity, boolean | null | undefined>;
+
   const values = {
     hostId,
     title: input.title,
@@ -194,6 +203,7 @@ export async function saveListing(
     currency: currencyFor(geo.country),
     // Kept in step with lat/lng; this is the column distance queries use.
     location: { lat: geo.lat, lng: geo.lng },
+    fixedStayPrice,
     fixedStayCents: fixedStayPrice?.cents ?? null,
     fixedStayStartDay: fixedStayPrice?.startDay ?? null,
     fixedStayEndDay: fixedStayPrice?.endDay ?? null,
@@ -207,7 +217,10 @@ export async function saveListing(
     maxGuests: input.maxGuests,
     flintaOnly: input.flintaOnly,
     depositCents: input.depositCents,
-    propertyDetails: input.propertyDetails,
+    propertyDetails: properties,
+    smokingIndoors: properties === undefined ? undefined : properties?.smoking === "Allowed" ? true : properties?.smoking === "Not allowed" ? false : null,
+    furnishing: properties === undefined ? undefined : properties?.furnishing ?? null,
+    ...featureColumns,
     utilityStatus: input.utilityStatus,
     utilitiesIncluded: input.utilityStatus === undefined ? input.utilitiesIncluded : input.utilityStatus === null ? null : input.utilityStatus === "included",
     mandatoryCosts: input.mandatoryCosts,
@@ -218,8 +231,6 @@ export async function saveListing(
     maxNights: input.maxNights,
     status: "published" as const,
     pausedReason: null,
-    // Kept from the first time they ticked it; the form requires it every save.
-    fairRentPledgedAt: sql`coalesce(${listings.fairRentPledgedAt}, now())`,
     updatedAt: now,
   };
 
@@ -242,7 +253,7 @@ export async function saveListing(
     id = existingId;
   } else {
     const inserted = await db.insert(listings)
-      .values({ ...values, fairRentPledgedAt: new Date(), createdAt: now })
+      .values({ ...values, createdAt: now })
       .returning({ id: listings.id });
     id = inserted[0].id;
   }

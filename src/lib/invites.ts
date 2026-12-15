@@ -10,14 +10,14 @@
  * Confirmed Telegram group members join through onboarding without an invitation.
  */
 import { randomInt } from "node:crypto";
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 
 /** Unambiguous characters: no 0/O, 1/l/I. */
 const ALPHABET = "23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
-const CODE_LENGTH = 12;
+const CODE_LENGTH = 24;
 
 /** Random and long enough that links can't be guessed or forged. */
 export function newInviteCode(): string {
@@ -33,7 +33,9 @@ export function inviteUrl(code: string): string {
 export async function personalInviteCode(userId: string, replace = false): Promise<string | null> {
   const db = getDb();
   const eligible = and(eq(users.id, userId), eq(users.memberStatus, "member"),
-    eq(users.isBanned, false), eq(users.invitationsDisabled, false));
+    eq(users.isBanned, false), eq(users.invitationsDisabled, false),
+    eq(users.idCheckStatus, "verified"), or(eq(users.communityActivationRequired, false), isNotNull(users.communityActivatedAt)),
+    or(eq(users.accountEmailRequired, false), isNotNull(users.accountEmailVerifiedAt)));
   for (let attempt = 0; attempt < 3; attempt++) {
     if (!replace) {
       const [current] = await db.select({ code: users.inviteCode }).from(users).where(eligible);
@@ -116,7 +118,9 @@ export async function findInviter(code: string) {
   const [row] = await getDb()
     .select({ id: users.id, name: users.name, image: users.image, isBanned: users.isBanned,
       memberStatus: users.memberStatus })
-    .from(users).where(and(eq(users.inviteCode, code), eq(users.invitationsDisabled, false))).limit(1);
+    .from(users).where(and(eq(users.inviteCode, code), eq(users.invitationsDisabled, false), eq(users.idCheckStatus, "verified"),
+      or(eq(users.communityActivationRequired, false), isNotNull(users.communityActivatedAt)),
+      or(eq(users.accountEmailRequired, false), isNotNull(users.accountEmailVerifiedAt)))).limit(1);
   // A banned or removed member's link stops working.
   if (!row || row.isBanned || row.memberStatus !== "member") return null;
   return row;
@@ -128,7 +132,9 @@ export async function reviewJoinRequest(
 ): Promise<boolean> {
   const rows = await getDb().update(users).set({
     memberStatus: decision, reviewedById: adminId, reviewedAt: new Date(), updatedAt: new Date(),
-  }).where(and(eq(users.id, userId), eq(users.memberStatus, "pending"), isNull(users.invitedById)))
+  }).where(and(eq(users.id, userId), eq(users.memberStatus, "pending"), decision === "rejected" ? isNotNull(users.joinRequestedAt)
+      : and(isNull(users.invitedById), eq(users.communityActivationRequired, false),
+        sql`(${users.applicationFollowupRequestedAt} IS NULL OR ${users.applicationFollowupAnsweredAt} IS NOT NULL)`)))
     .returning({ id: users.id });
   return rows.length > 0;
 }

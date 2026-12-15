@@ -44,6 +44,28 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
     expect(Number(l.telegram_message_id)).toBe(Number(r.message_id)); // mirrored for the old app version
   });
 
+  it("queues tracked posts for removal when verification is lost and permits distribution after verification", async () => {
+    const { listingPostText } = await bot();
+    const { getDb } = await import("@/db");
+    const { inactiveOfferPosts } = await import("@/lib/telegram-posts");
+    const key = `offer:${listingId}`;
+    const swap = `${key}:swap`;
+    await sql`INSERT INTO telegram_posts (post_key, chat_id, message_id, state)
+      VALUES (${key}, ${GROUP}, 123, 'sent'), (${swap}, ${GROUP}, 456, 'sent')`;
+    try {
+      expect(await inactiveOfferPosts()).not.toContainEqual({ postKey: key });
+      await sql`UPDATE users SET id_check_status = 'rejected' WHERE id = 'itest_tg'`;
+      expect(await inactiveOfferPosts()).toEqual(expect.arrayContaining([{ postKey: key }, { postKey: swap }]));
+      expect(await listingPostText(listingId, getDb())).toBeNull();
+      await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_tg'`;
+      expect(await inactiveOfferPosts()).not.toContainEqual({ postKey: key });
+      expect(await listingPostText(listingId, getDb())).toContain("Sunny room");
+      expect(tg.sends()).toHaveLength(0);
+    } finally {
+      await sql`DELETE FROM telegram_posts WHERE post_key IN (${key}, ${swap})`;
+    }
+  });
+
   it("an edit updates the same message, never a new one", async () => {
     const { syncListingPost } = await bot();
     await syncListingPost(listingId);

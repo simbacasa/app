@@ -1,3 +1,8 @@
+import { ApplicationFollowupForm } from "./application-followup-form";
+import { eligibleForActivation } from "@/lib/community-activation-policy";
+import { accountEmailNeeded } from "@/lib/onboarding-progress";
+import { pendingAccountEmail } from "@/lib/account-email";
+import { TelegramInterruption } from "./telegram-interruption";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { canSubmitIdentity, hasAcceptedOnboarding } from "@/lib/onboarding-progress";
@@ -13,37 +18,62 @@ import { TelegramEntry } from "./telegram-entry";
 import { OnboardingStage } from "./onboarding-steps";
 import { BackLink } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
+import { ApplicationTransmission } from "./v6/application-transmission";
+import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { LionSeal } from "./v6/lion-seal";
 
-export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
+export async function JoinPage({ viewer, code, inviter, next, step, failed, followup, de = false }: {
   viewer: User | null;
   code: string | null;
-  inviter: { name: string | null; image: string | null } | null;
+  inviter: { id: string; name: string | null; image: string | null } | null;
   next?: string;
   step?: string;
   failed: boolean;
+  followup?: string;
+  de?: boolean;
 }) {
+  const referred = Boolean(code && inviter && (!viewer || (viewer.memberStatus === "pending" && (!viewer.invitedById || viewer.invitedById === inviter.id))));
+  const language: Record<string, string> = de ? { lang: "de" } : {};
   const returnTo = safeReturnPath(next);
   const here = code ? `/join/${encodeURIComponent(code)}` : "/join";
-  const entry = returnTo === "/" ? here : `${here}?${new URLSearchParams({ next: returnTo })}`;
+  const query = new URLSearchParams({
+    ...(returnTo !== "/" ? { next: returnTo } : {}),
+    ...(step ? { step } : {}), ...(de ? { lang: "de" } : {}),
+  });
+  const entry = query.size ? `${here}?${query}` : here;
 
   if (!viewer) {
+    if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
     return (
       <TelegramEntry next={entry} errorReturn={entry} failed={failed}>
-        {inviter ? <><Invitation inviter={inviter} /><InvitationPrivacyNotice /></> : (
+        {inviter ? <><Invitation inviter={inviter} de={de} /><InvitationPrivacyNotice de={de} /></> : (
           <p className="mt-4 text-sm text-ink-muted">
-            Already in our Telegram group? Continue with Telegram. New to SimbaCasa? Ask a member for an invite link.
+            {de ? "Schon in unserer Telegram-Gruppe? Fahre mit Telegram fort. Wenn du neu bei SimbaCasa bist, bitte ein Mitglied um einen Einladungslink."
+              : "Already in our Telegram group? Continue with Telegram. New to SimbaCasa? Ask a member for an invite link."}{" "}
+            <Link href={de ? "/privacy#deutsch" : "/privacy"} className="v6-link">{de ? "Datenschutzerklärung" : "Privacy policy"}</Link>
           </p>
         )}
       </TelegramEntry>
     );
   }
+  if (!viewer.isBanned && viewer.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt) {
+    return <ApplicationFollowupForm question={viewer.applicationFollowupQuestion}
+      requestedAt={viewer.applicationFollowupRequestedAt} de={de} retry={followup === "retry"} returnTo="join" />;
+  }
+  if (eligibleForActivation(viewer)) redirect(de ? "/join/activate?lang=de" : "/join/activate");
+  if (viewer.communityActivationRequired && !viewer.communityEntrySource && !viewer.isBanned && viewer.memberStatus !== "rejected") {
+    return <div className="mx-auto max-w-md px-5 py-10">
+      <h1 className="v6-h1">{de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa."}</h1>
+      <p className="mt-2 text-sm text-ink-muted">{de ? "Bestätige deinen Zugang, um Angebote und Gesuche anzusehen." : "Confirm your invitation to browse homes and searches."}</p>
+      <OnboardingAction step="check-group" code={code} de={de} />
+    </div>;
+  }
   const publishing = publishingReturnPath(returnTo);
   if (publishing && !viewer.isBanned && viewer.memberStatus === "member"
-    && hasAcceptedOnboarding(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
+    && (!viewer.communityActivationRequired || viewer.communityActivatedAt) && hasAcceptedOnboarding(viewer) && !accountEmailNeeded(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
 
   if (canSubmitIdentity(viewer) && viewer.idCheckStatus === "submitted") {
-    redirect(`/verify?${new URLSearchParams({ next: returnTo })}`);
+    redirect(`/verify?${new URLSearchParams({ next: returnTo, ...language })}`);
   }
 
   if (!viewer.isBanned && viewer.memberStatus === "member"
@@ -51,46 +81,54 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
 
   // New applicants must let the bot reach them before submitting.
   if (!viewer.isBanned && viewer.memberStatus !== "rejected" && await botCanMessage(viewer) === "off") {
-    const retry = new URLSearchParams({ ...(returnTo === "/" ? {} : { next: returnTo }), step: "messages" });
+    const retry = new URLSearchParams({ ...(returnTo === "/" ? {} : { next: returnTo }), step: "messages", ...language });
     return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} />;
   }
 
-  const profileHref = `${here}?${new URLSearchParams({ next: returnTo, step: "profile" })}`;
-  const rulesHref = `${here}?${new URLSearchParams({ next: returnTo, step: "rules" })}`;
+  const profileHref = `${here}?${new URLSearchParams({ next: returnTo, step: "profile", ...language })}`;
+  const rulesHref = `${here}?${new URLSearchParams({ next: returnTo, step: "rules", ...language })}`;
   const revisitProfile = !viewer.onboardingCompletedAt && step === "profile" && Boolean(viewer.onboardingProfileAt);
   const revisitRules = !viewer.onboardingCompletedAt && step === "rules" && Boolean(viewer.onboardingProfileAt && viewer.houseRulesAcceptedAt);
 
   if (!revisitProfile && !revisitRules && canSubmitIdentity(viewer)
       && viewer.idCheckStatus !== "verified") {
-    const verify = new URLSearchParams({ next: returnTo });
+    const verify = new URLSearchParams({ next: returnTo, ...language });
     redirect(`/verify?${verify}`);
   }
   if (!viewer.isBanned && viewer.memberStatus === "member"
       && viewer.onboardingCompletedAt && viewer.idCheckStatus !== "verified") {
-    redirect(`/verify?${new URLSearchParams({ next: returnTo })}`);
+    redirect(`/verify?${new URLSearchParams({ next: returnTo, ...language })}`);
   }
 
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
   if (!blocked && viewer.memberStatus === "pending" && !viewer.onboardingProfileAt
       && !viewer.invitedById && !inviter) {
     const status = await telegramCommunityStatus(viewer);
-    if (status !== "member") {
+    if (status === "unavailable") return <TelegramInterruption retry={entry} reason="membership" de={de} />;
+    if (status === "outside") {
       return (
         <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
-          <h1 className="v6-h1">{status === "outside" ? "You’ll need an invitation." : "We couldn’t check your Telegram membership."}</h1>
+          <h1 className="v6-h1">{de ? "Du brauchst eine Einladung." : "You’ll need an invitation."}</h1>
           <p className="mt-3 text-body text-ink-muted">
-            {status === "outside"
-              ? "If you’re already in our Telegram group, try again. Otherwise, ask a SimbaCasa member for an invite link."
-              : "Please try again in a moment."}
+            {de ? "Wenn du schon in unserer Telegram-Gruppe bist, versuch es erneut. Ansonsten bitte ein Mitglied um einen Einladungslink."
+              : "If you’re already in our Telegram group, try again. Otherwise, ask a SimbaCasa member for an invite link."}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <a href={entry} className="btn btn-primary">Try again</a>
-            <Link href="/" className="btn btn-secondary">Back to homepage</Link>
+            <a href={entry} className="btn btn-primary">{de ? "Erneut versuchen" : "Try again"}</a>
+            <Link href="/" className="btn btn-secondary">{de ? "Zur Startseite" : "Take me home"}</Link>
           </div>
         </div>
       );
     }
   }
+  if (!blocked && viewer.memberStatus === "pending" && viewer.houseRulesAcceptedAt && viewer.joinRequestedAt && !revisitProfile && !revisitRules) {
+    return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
+      <div className="mb-2"><BackLink href={rulesHref}>{de ? "Zurück zu den Hausregeln" : "Back to House Rules"}</BackLink></div>
+      <ApplicationTransmission de={de} />
+    </div>;
+  }
+  if (!blocked && viewer.memberStatus === "member" && viewer.idCheckStatus === "verified" && accountEmailNeeded(viewer)
+      && viewer.houseRulesAcceptedAt && !revisitProfile) redirect(de ? "/account-email?lang=de" : "/account-email");
   const showRules = !blocked && Boolean(viewer.onboardingProfileAt) && !revisitProfile
     && (!viewer.houseRulesAcceptedAt || revisitRules);
   return (
@@ -100,11 +138,13 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
           <h1 className="v6-h1">You can’t continue right now.</h1>
           <p className="mt-3 text-body text-ink-muted">If you think this is a mistake, please get in touch with the SimbaCasa team.</p>
         </>
-      ) : !viewer.onboardingProfileAt || revisitProfile ? (
+      ) : !viewer.onboardingProfileAt || revisitProfile || (accountEmailNeeded(viewer) && !viewer.houseRulesAcceptedAt) ? (
         <>
-          {(inviter || viewer.invitedById) && <InvitationPrivacyNotice />}
-          <JoinForm code={code} defaultName={viewer.name}
-                    defaultApplication={viewer.applicationProfile} resumeHref={revisitProfile ? rulesHref : undefined} />
+          {viewer.communityEntrySource && <Link href={de ? "/explore?lang=de" : "/explore"} className="v6-link mb-3 inline-flex min-h-11 items-center">
+            {de ? "Angebote und Gesuche ansehen" : "Browse homes and searches"}
+          </Link>}
+          <JoinForm de={de} referred={referred} code={code} defaultApplication={viewer.applicationProfile}
+            defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (
         <>
@@ -126,7 +166,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed }: {
               : "We’ll check your Telegram group membership before you continue."}
           </p>
           {!viewer.joinRequestedAt && <OnboardingAction step="check-group" code={code} />}
-          <Link href="/" className="v6-link mt-3 inline-flex min-h-11 items-center">Back to homepage</Link>
+          <Link href="/" className="v6-link mt-3 inline-flex min-h-11 items-center">Take me home</Link>
         </>
       ) : (
         <>
@@ -151,25 +191,11 @@ function safeReturnPath(next: string | undefined): string {
   return "/";
 }
 
-function InvitationPrivacyNotice() {
-  return (
-    <aside className="my-4 space-y-2 text-sm text-ink-muted" aria-label="Invitation privacy">
-      <p>If you join through a personal invitation link, the member who invited you will be able to see that you have joined SimbaCasa and receive a notification.</p>
-      <Link href="/privacy" className="v6-link" target="_blank" rel="noopener">Privacy policy</Link>
-      <details lang="de">
-        <summary className="cursor-pointer">Hinweis auf Deutsch</summary>
-        <p className="mt-1">Wenn du über einen persönlichen Einladungslink beitrittst, kann das einladende Mitglied sehen, dass du SimbaCasa beigetreten bist, und erhält eine Benachrichtigung.</p>
-        <Link href="/privacy#deutsch" className="v6-link" target="_blank" rel="noopener">Datenschutzerklärung</Link>
-      </details>
-    </aside>
-  );
-}
-
-function Invitation({ inviter }: { inviter: { name: string | null; image: string | null } }) {
+function Invitation({ inviter, de }: { inviter: { name: string | null; image: string | null }; de: boolean }) {
   return (
     <div className="mt-4 flex items-center justify-center gap-3 text-sm text-ink-muted">
       <AvatarZoom name={inviter.name} image={inviter.image} size={36} />
-      <p>{inviter.name ?? "A member"} invited you to SimbaCasa.</p>
+      <p>{de ? `${inviter.name ?? "Ein Mitglied"} hat dich zu SimbaCasa eingeladen.` : `${inviter.name ?? "A member"} invited you to SimbaCasa.`}</p>
     </div>
   );
 }

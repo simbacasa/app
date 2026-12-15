@@ -1,11 +1,14 @@
-/** A member photograph with a print edge, or an initial in the same frame. */
+import { lionAvatarId, lionAvatarsEnabled, lionAvatarUrl, lionPortraitSource } from "@/lib/lion-avatars";
+
+/** A member portrait in the existing Polaroid frame. */
 export function Avatar({
-  name, image, size = 40,
+  name, image, size = 40, fit = "cover",
 }: {
   name: string | null;
   image: string | null;
   /** Use fill inside an existing Polaroid, or portrait for a standalone card photo. */
   size?: number | "fill" | "portrait" | "profile";
+  fit?: "cover" | "contain";
 }) {
   const initial = name?.trim().charAt(0).toUpperCase() || "?";
   const fill = size === "fill";
@@ -20,17 +23,21 @@ export function Avatar({
       ? "border border-line bg-[#FFFCF6] px-1 pt-1 pb-2.5 shadow-sm"
       : "border border-line bg-[#FFFCF6] px-[2px] pt-[2px] pb-[6px] shadow-sm";
 
+  const source = image || (lionAvatarsEnabled() ? lionAvatarUrl("classic") : null);
+  const lion = lionAvatarId(source);
+  const photographClass = fit === "contain" ? "size-full object-contain" : "aspect-square w-full object-cover";
   return (
     <span aria-hidden="true"
           className={`block shrink-0 align-middle ${frame} ${portrait ? "w-full sm:w-44" : ""}`}
           style={typeof size === "number" ? { width: size, fontSize: Math.round(size * 0.39) } : undefined}>
-      {image ? (
+      {source ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="block aspect-square w-full bg-paper object-cover" loading={typeof size === "string" ? "lazy" : undefined} />
-      ) : profile ? (
-        <span className="grid aspect-square w-full place-items-center bg-[#f3e8d0]">
+        <img src={lionPortraitSource(source)} alt="" className={`block ${photographClass} ${lion ? "bg-[#A8CDC0] [image-rendering:pixelated]" : fit === "cover" ? "bg-paper" : ""}`}
+             loading={typeof size === "string" ? "lazy" : undefined} />
+      ) : profile || fit === "contain" ? (
+        <span className={`grid w-full place-items-center ${profile ? "aspect-square bg-[#f3e8d0]" : "h-full"}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" src="/icons/profile-placeholder.png" className="w-[78%] [image-rendering:pixelated]" />
+          <img alt="" src="/icons/profile-placeholder.png" className={`[image-rendering:pixelated] ${profile ? "w-[78%]" : "h-full w-[72%] object-contain p-4"}`} />
         </span>
       ) : (
         <span className={`grid aspect-square w-full place-items-center bg-accent-soft font-medium text-accent-ink ${typeof size === "string" ? "text-4xl" : ""}`}>

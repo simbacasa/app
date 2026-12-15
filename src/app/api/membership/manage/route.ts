@@ -1,3 +1,4 @@
+import { dispatchMembershipNotices } from "@/lib/telegram-membership";
 import { after } from "next/server";
 import { sendMembershipMail } from "@/lib/membership-mail";
 import { authErrorResponse, requireUser } from "@/lib/session";
@@ -10,15 +11,18 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
     const kind = body?.kind;
     if (kind === "amount") {
+      const { interval } = body;
+      if (interval !== undefined && interval !== "month" && interval !== "year") return Response.json({ code: "amountError" }, { status: 400 });
       const cents = monthlyContributionCents(body.amount);
       if (cents === null) return Response.json({ code: "amountError" }, { status: 400 });
-      return Response.json(await manageRecurringMembership(user.id, { kind, cents }));
+      return Response.json(await manageRecurringMembership(user.id, { kind, cents, interval }));
     }
     if (kind !== "portal" && kind !== "cancel" && kind !== "reactivate") {
       return Response.json({ code: "invalid" }, { status: 400 });
     }
     const result = await manageRecurringMembership(user.id, { kind });
-    if (kind === "cancel") after(() => sendMembershipMail(new Date(), user.id));
+    if (kind !== "portal") after(() => Promise.all([dispatchMembershipNotices(user.id),
+      kind === "cancel" ? sendMembershipMail(new Date(), user.id) : undefined]));
     return Response.json(result);
   } catch (error) {
     if (error instanceof BillingConflict) return Response.json({ code: error.message }, { status: 409 });

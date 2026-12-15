@@ -1,5 +1,6 @@
 "use client";
 
+import { trackLaunchEvent } from "@/lib/launch-analytics";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { Clipboard } from "./v6/clipboard";
 
 type ActionProps =
   | { step: "rules"; code: string | null; resumeHref?: string }
-  | { step: "check-group"; code: string | null }
+  | { step: "check-group"; code: string | null; de?: boolean }
   | { step: "complete"; next: string };
 
 export function OnboardingAction(props: ActionProps) {
@@ -18,7 +19,7 @@ export function OnboardingAction(props: ActionProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = props.step === "rules" ? "Continue"
-    : props.step === "check-group" ? "Check Telegram membership" : "Explore SimbaCasa";
+    : props.step === "check-group" ? (props.code ? (props.de ? "Einladung bestätigen" : "Confirm invitation") : (props.de ? "Telegram-Mitgliedschaft prüfen" : "Check Telegram membership")) : "Explore SimbaCasa";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -38,6 +39,7 @@ export function OnboardingAction(props: ActionProps) {
         window.location.assign(props.next);
         return;
       }
+      if (response.ok && props.step === "check-group") trackLaunchEvent(props.code ? "invitation_personal" : "invitation_telegram");
       router.refresh();
     } catch {
       setError("Couldn’t save that. Try again.");

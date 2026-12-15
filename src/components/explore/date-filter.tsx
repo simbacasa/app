@@ -5,66 +5,131 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { Icon } from "@/components/v3/kit";
 import { StayDateCalendar } from "@/components/date-range-calendar";
-import { fromDayNumber, orderDateInputs, todayInBerlin } from "@/lib/dates";
+import { compactDateRange, fromDayNumber, orderDateInputs, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { exploreHref } from "@/lib/explore-href";
+import { readStayLength, type StayLength } from "@/lib/explore-stay";
 
-const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const fullDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+type Mode = "flexible" | "dates" | "length";
+const presets = ["1:week", "2:week", "1:month", "2:month", "3:month", "6:month"];
 
-export function ExploreDateFilter({ tab, start, end }: { tab: "homes" | "people"; start: string; end: string }) {
+export function ExploreDateFilter({ tab, start, end, length, locale }: {
+  tab: "homes" | "people";
+  start: string;
+  end: string;
+  length: StayLength | null;
+  locale: "en" | "de";
+}) {
+  const de = locale === "de";
+  const title = de ? "Wann?" : "When?";
   const params = useSearchParams();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const hasRange = Boolean(start && end);
+  const activeMode = length ? "length" : hasRange ? "dates" : "flexible";
+  const [mode, setMode] = useState<Mode>(activeMode);
   const [first, setFirst] = useState(start);
   const [last, setLast] = useState(end);
+  const [preset, setPreset] = useState("1:month");
+  const [nights, setNights] = useState("");
+  const [moveIn, setMoveIn] = useState("");
   const today = fromDayNumber(todayInBerlin());
-  const hasRange = Boolean(start && end);
-  const format = start.slice(0, 4) === end.slice(0, 4) ? shortDate : fullDate;
+  const lengthLabel = (n: number, unit: StayLength["unit"]) => {
+    const names = de ? { night: ["Nacht", "Nächte"], week: ["Woche", "Wochen"], month: ["Monat", "Monate"] }
+      : { night: ["night", "nights"], week: ["week", "weeks"], month: ["month", "months"] };
+    return `${n} ${names[unit][n === 1 ? 0 : 1]}`;
+  };
 
-  function apply(from: string, to: string) {
+  function show() {
+    setMode(activeMode);
+    setFirst(start);
+    setLast(end);
+    const selected = length ? `${length.amount}:${length.unit}` : "1:month";
+    setPreset(presets.includes(selected) ? selected : "custom");
+    setNights(length?.unit === "night" ? String(length.amount) : "");
+    setMoveIn(length?.moveIn != null ? fromDayNumber(length.moveIn) : "");
+    setOpen(true);
+  }
+
+  function apply(selected: Mode) {
     const next = new URLSearchParams(params.toString());
-    for (const key of ["checkIn", "checkOut", "n", "filters", "mine", "offer", "posted"]) next.delete(key);
-    if (from && to) {
+    for (const key of ["checkIn", "checkOut", "when", "length", "lengthUnit", "moveIn", "n", "filters", "mine", "offer", "posted"]) next.delete(key);
+    if (selected === "dates") {
+      const [from, to] = orderDateInputs(first, last);
       next.set("checkIn", from);
       next.set("checkOut", to);
-    } else if (next.get("budgetUnit") === "total") {
-      next.delete("budgetUnit");
-      next.delete("maxPrice");
+    } else {
+      if (next.get("budgetUnit") === "total") {
+        next.delete("budgetUnit");
+        next.delete("maxPrice");
+      }
+      if (selected === "length") {
+        const [amount, unit] = preset === "custom" ? [nights, "night"] : preset.split(":");
+        next.set("when", "length");
+        next.set("length", amount);
+        next.set("lengthUnit", unit);
+        if (moveIn) next.set("moveIn", moveIn);
+        if (!readStayLength(Object.fromEntries(next))) return;
+      }
     }
     setOpen(false);
     router.push(exploreHref(tab, next), { scroll: false });
   }
 
+  const invalid = mode === "dates" ? !first || !last || first === last || first < today || last < today
+    : mode === "length" && (Boolean(moveIn && moveIn < today)
+      || (preset === "custom" && (!/^\d+$/.test(nights) || Number(nights) < 1 || Number(nights) > 366)));
+
   return (
     <div className="flex min-w-0 items-center border border-petrol bg-background">
-      <button type="button" aria-haspopup="dialog"
-        className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm text-petrol ${hasRange ? "" : "action-text"}`}
-        onClick={() => { setFirst(start); setLast(end); setOpen(true); }}>
+      <button type="button" aria-haspopup="dialog" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm text-petrol" onClick={show}>
         <Icon name="calendar" className="size-4 shrink-0" />
-        {hasRange ? `${format.format(new Date(start))} – ${format.format(new Date(end))}` : "Select dates"}
+        {length ? lengthLabel(length.amount, length.unit) : hasRange ? compactDateRange(toDayNumber(start), toDayNumber(end), locale) : <span className="whitespace-nowrap">{title}</span>}
       </button>
-      {hasRange && <button type="button" aria-label="Clear dates" onClick={() => apply("", "")}
+      {activeMode !== "flexible" && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply("flexible")}
         className="min-h-11 min-w-11 border-l border-petrol text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {open && <RetroDialog title="Select dates" onClose={() => setOpen(false)} lockScroll>
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          <label className="min-w-0 text-sm">Start date
-            <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={first}
-              onInput={event => {
-                const value = event.currentTarget.value;
-                setFirst(value);
-                if (value >= today && last >= today && value !== last) apply(...orderDateInputs(value, last));
-              }} />
+      {open && <RetroDialog title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} lockScroll footer={
+        <button type="button" disabled={invalid} onClick={() => apply(mode)} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
+      }>
+        <fieldset className="mb-4 grid gap-2">
+          <legend className="label">{de ? "Zeitraum wählen" : "Choose when you’d like to stay"}</legend>
+          {([
+            ["flexible", de ? "Flexibel" : "Flexible"],
+            ["dates", de ? "Feste Reisedaten" : "Specific dates"],
+            ["length", de ? "Bestimmte Aufenthaltsdauer" : "A certain length of stay"],
+          ] as const).map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2 border border-line bg-paper px-3 text-sm has-checked:bg-petrol-tint">
+            <input type="radio" name="stay-filter-mode" checked={mode === value} onChange={() => setMode(value)} />{label}
+          </label>)}
+        </fieldset>
+        {mode === "dates" && <>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <label className="min-w-0 text-sm">{de ? "Anreise" : "Start date"}
+              <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={first} onChange={event => setFirst(event.currentTarget.value)} />
+            </label>
+            <label className="min-w-0 text-sm">{de ? "Abreise" : "End date"}
+              <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={last} onChange={event => setLast(event.currentTarget.value)} />
+            </label>
+          </div>
+          <StayDateCalendar inline today={today} checkIn={first} checkOut={last} locale={locale}
+            onSelect={(from, to) => { setFirst(from); setLast(to); }} />
+        </>}
+        {mode === "length" && <div className="grid gap-3">
+          <label className="text-sm">{de ? "Aufenthaltsdauer" : "Length of stay"}
+            <select className="field" value={preset} onChange={event => setPreset(event.target.value)}>
+              {presets.map(value => {
+                const [n, unit] = value.split(":");
+                return <option key={value} value={value}>{lengthLabel(Number(n), unit === "week" ? "week" : "month")}</option>;
+              })}
+              <option value="custom">{de ? "Eigene Dauer" : "Custom length"}</option>
+            </select>
           </label>
-          <label className="min-w-0 text-sm">End date
-            <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={last}
-              onInput={event => {
-                const value = event.currentTarget.value;
-                setLast(value);
-                if (value >= today && first >= today && value !== first) apply(...orderDateInputs(first, value));
-              }} />
+          {preset === "custom" && <label className="text-sm">{de ? "Anzahl der Nächte" : "Number of nights"}
+            <input className="field" type="number" min={1} max={366} step={1} value={nights} onChange={event => setNights(event.target.value)} />
+          </label>}
+          <label className="text-sm">{de ? "Gewünschter Einzug (optional)" : "Preferred move-in date (optional)"}
+            <input type="date" className="field" min={today} max="9999-12-31" value={moveIn} onChange={event => setMoveIn(event.target.value)} />
           </label>
-        </div>
-        <StayDateCalendar inline today={today} checkIn={first} checkOut={last} onSelect={apply} />
+          {moveIn && <p className="text-sm text-ink-muted">{de ? "Die Ergebnisse beginnen an diesem Datum." : "Results will start on this date."}</p>}
+        </div>}
       </RetroDialog>}
     </div>
   );

@@ -22,7 +22,7 @@ open to change. **Explore** = needs a decision or more work before it's real.
 | Stickers | Trust / Recognition / Editorial families | "Fair is fair" never on a listing: nothing certifies prices | Proposal |
 | Happy pop-up | Petrol title bar, printed offset edge, no bevels; only for good news | Retro as a reward, never in errors | Proposal |
 | Cards | Listing card and new home-search card share frame, slot, sizes, marks | Equal status for hosts and seekers | Proposal |
-| Trust marks | "ID checked" (host's real `id_check_status`), "Approved member", "Fair Rent Pledge" | Small, factual, never implies reliability | Proposal |
+| Trust marks | "ID checked" (host's real `id_check_status`), "Approved member", "Fair Rent Pledge" | Small, factual, never implies reliability | Historical proposal |
 | Homepage | Petrol hero, two equal doors, real recent homes as prints, promises, 17,000 origin, First Pride | Brief §13 | Proposal |
 | Voice | Say hello, Introduce yourself, Nothing here just yet, Wrong door. It happens. | Brief §18 | Proposal |
 

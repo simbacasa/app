@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,8 +43,8 @@ export function ReturnToPublishingDraft({ german, ownerId, paid, canResume, chec
   }, [checkoutReturned, ownerId, paid, router]);
 
   return <>
-    {status === "publishing" && <p role="status">{german ? "Dein Beitrag wird veröffentlicht …" : "Publishing your post…"}</p>}
-    {status === "failed" && <p role="status">{german ? "Dein Entwurf ist gespeichert. Öffne ihn, um es erneut zu versuchen." : "Your draft is saved. Open it to try publishing again."}</p>}
+    {status === "publishing" && <Notification>{german ? "Dein Beitrag wird veröffentlicht …" : "Publishing your post…"}</Notification>}
+    {status === "failed" && <Notification tone="error">{german ? "Dein Entwurf ist gespeichert. Öffne ihn, um es erneut zu versuchen." : "Your draft is saved. Open it to try publishing again."}</Notification>}
     {path && canResume && status !== "publishing" && <Link href={path} className="btn btn-primary mt-4">
       {german ? "Zurück zu deinem Entwurf" : "Return to your draft"}
     </Link>}

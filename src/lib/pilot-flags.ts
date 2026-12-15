@@ -6,15 +6,27 @@
  * possible silently, except where the audit found an unsafe default:
  *
  *  ID_CHECK_REQUIRED_TO_PUBLISH default: required (the current production rule
- *                               is NOT silently removed). Set "false" for the
- *                               pilot only once DEC-2 is decided.
+ *                               is NOT silently removed). A bypass is available
+ *                               only in isolated development or tests.
  *  REVIEWS_ENABLED              default: off. Reputation is TBD (P0-F); review
  *                               data is kept, just not shown or requested.
  */
 const flag = (name: string) => (process.env[name] ?? "").trim().toLowerCase();
 
 export function idCheckRequiredToPublish(): boolean {
-  return flag("ID_CHECK_REQUIRED_TO_PUBLISH") !== "false";
+  if (flag("ID_CHECK_REQUIRED_TO_PUBLISH") !== "false") return true;
+  if (process.env.VERCEL_ENV || ["production", "preview", "staging"].includes(flag("APP_ENV"))) return true;
+  if (process.env.NODE_ENV === "test") return false;
+  if (process.env.NODE_ENV !== "development") return true;
+
+  const loopback = (url: string | undefined) => {
+    try {
+      return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url ?? "").hostname);
+    } catch {
+      return false;
+    }
+  };
+  return !(loopback(process.env.BETTER_AUTH_URL) && loopback(process.env.DATABASE_URL));
 }
 
 export function reviewsEnabled(): boolean {

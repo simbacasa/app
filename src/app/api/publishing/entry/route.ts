@@ -16,5 +16,5 @@ export async function GET(request: Request) {
       return authErrorResponse(error) ?? Response.json({ error: "Couldn’t load notification settings." }, { status: 500, headers });
     }
   }
-  return Response.json(await publishingEntry(kind, query), { headers });
+  return Response.json(await publishingEntry(kind, query, query.get("intent") === "publish"), { headers });
 }

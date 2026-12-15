@@ -10,20 +10,17 @@ import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { cardPhotoAspect, cardPhotoFrame, polaroidGridCard } from "./polaroid";
 import { formatMoney, quotedRates } from "@/lib/pricing";
-import { VerifiedMark } from "@/components/brand/trust";
 import { Icon } from "@/components/v3/kit";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, polaroid, discovery = false, verified = false }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, discovery = false }: {
   home: CardHome;
   locale?: "en" | "de";
   footer?: React.ReactNode;
   href?: string;
   match?: React.ReactNode;
-  verified?: boolean;
   discovery?: boolean;
-  polaroid?: boolean;
   /** Null is a homepage preview with no visible host identity. */
   homepageHost?: ResultHost | null;
 }) {
@@ -37,10 +34,10 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const hostName = homepageHost?.name?.trim().split(/\s+/)[0];
   const photos = home.photoKeys?.length ? home.photoKeys : home.coverPhotoKey ? [home.coverPhotoKey] : [];
   const [next, ...later] = home.blocks;
-  const tentative = next && home.tentativeDays?.some(day => day >= next.startDay && day < next.endDay);
+  const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 
   return (
-    <article data-discovery-card="offer" className={`${polaroid === false ? "group block py-5" : polaroidGridCard} relative !pb-2 sm:!pb-2`}>
+    <article data-discovery-card="offer" className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
       {photos.length > 0 ? (homepage ? (
         <div className={cardPhotoFrame}>
           <div className={cardPhotoAspect}>
@@ -69,13 +66,12 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           </p>}
           {price && <p className="mt-1 text-sm font-semibold tabular-nums text-ink">{price}</p>}
         </div>
-        {(hostName || verified || discovery) && <div data-postcard-meta={discovery || undefined}
+        {(hostName || discovery) && <div data-postcard-meta={discovery || undefined}
           className={discovery ? "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" : "mt-auto"}>
           {homepage && hostName && <div className={`flex items-center gap-2 text-sm text-petrol ${discovery ? "" : "pt-2"}`}>
             <Avatar name={hostName} image={homepageHost?.image ?? null} size={24} />
             <span>{hostName}</span>
           </div>}
-          {verified && <VerifiedMark className={discovery ? "" : "mt-2"} label={de ? "Verifiziert" : "Verified member"} />}
           {discovery && <Link href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
             {de ? "Zuhause ansehen ›" : "View home ›"}
           </Link>}

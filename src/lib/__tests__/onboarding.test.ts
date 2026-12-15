@@ -49,7 +49,10 @@ describe("Telegram community membership", () => {
   ])("interprets the Bot API response %o as %s", async (result, expected) => {
     vi.stubEnv("TELEGRAM_GROUP_ID", "-1001");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
-    const fetch = vi.fn(async () => Response.json({ ok: true, result }));
+    const fetch = vi.fn(async (url: string, init: RequestInit) => Response.json({ ok: true,
+      result: url.endsWith("/getMe") ? { id: 456 }
+        : JSON.parse(String(init.body)).user_id === 456 ? { status: "administrator" } : result,
+    }));
     vi.stubGlobal("fetch", fetch);
     await expect(telegramCommunityStatus(user)).resolves.toBe(expected);
     expect(fetch).toHaveBeenCalledWith(

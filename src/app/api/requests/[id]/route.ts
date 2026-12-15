@@ -4,7 +4,7 @@ import { syncSearchPost } from "@/lib/bot";
 import { notifySearchMatches } from "@/lib/match-notifications";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
-import { hasActiveMembership, publishingRightsResponse } from "@/lib/publishing-rights";
+import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { getDb } from "@/db";
 import { housingRequests } from "@/db/schema";
@@ -43,9 +43,7 @@ export async function PATCH(
         ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) }, change)
         : await withPostOwnerLock(user.id, change);
       after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
-      return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete,
-        offerVoluntaryContribution: operation !== "restore" && result.complete
-        && !await hasActiveMembership(getDb(), user.id, new Date()) });
+      return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete });
     }
 
     if (status !== "open" && status !== "found" && status !== "closed") {
@@ -76,8 +74,7 @@ export async function PATCH(
       await withPostOwnerLock(user.id, (tx) => setRequestStatus(id, user.id, status, tx));
     }
     after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
-    return Response.json({ ok: true, offerVoluntaryContribution: status === "found" && existing.status !== "found"
-      && !await hasActiveMembership(getDb(), user.id, new Date()) });
+    return Response.json({ ok: true, connection: status === "found" && existing.status !== "found", complete: status === "found" });
   } catch (error) {
     if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(

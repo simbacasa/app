@@ -4,6 +4,18 @@ import { isDevSignInEnabled } from "./dev-sign-in";
 
 type CommunityStatus = "member" | "outside" | "unavailable";
 
+const checkedBotGroups = new Map<string, number>();
+
+async function botCanVerifyGroup(group: string): Promise<boolean> {
+  const cachedUntil = checkedBotGroups.get(group);
+  if (cachedUntil && cachedUntil > Date.now()) return true;
+  const bot = await botCall<{ id: number }>("getMe", {});
+  const membership = await botCall<{ status: string }>("getChatMember", { chat_id: group, user_id: bot.id });
+  if (membership.status !== "administrator" && membership.status !== "creator") return false;
+  checkedBotGroups.set(group, Date.now() + 5 * 60_000);
+  return true;
+}
+
 export async function telegramCommunityStatus(user: Pick<User, "id" | "email" | "telegramId">): Promise<CommunityStatus> {
   // Seeded Gil lets both protected testing environments exercise the launch path.
   if (isDevSignInEnabled() && user.id === "u_gil" && user.email === "u_gil@users.telegram.invalid") return "member";
@@ -11,6 +23,7 @@ export async function telegramCommunityStatus(user: Pick<User, "id" | "email" | 
   if (!group || !isBotConfigured() || !user.telegramId) return "unavailable";
 
   try {
+    if (!await botCanVerifyGroup(group)) return "unavailable";
     const result = await botCall<{ status: string; is_member?: boolean }>("getChatMember", {
       chat_id: group, user_id: user.telegramId,
     });

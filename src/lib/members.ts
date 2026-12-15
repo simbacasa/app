@@ -26,6 +26,10 @@ const personFields = {
   isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt,
   idCheckedBy: sql<string | null>`(SELECT c.name FROM users c WHERE c.id = ${users.idCheckedById})`,
   joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt,
+  applicationFollowupRequestedAt: users.applicationFollowupRequestedAt,
+  applicationFollowupQuestion: users.applicationFollowupQuestion,
+  applicationFollowupAnsweredAt: users.applicationFollowupAnsweredAt,
+  applicationFollowupAnswer: users.applicationFollowupAnswer,
   houseRulesAcceptedAt: users.houseRulesAcceptedAt, reviewedAt: users.reviewedAt,
 };
 
@@ -35,7 +39,7 @@ export async function pendingJoinRequests() {
     .select({ person: { ...personFields, applicationProfile: users.applicationProfile }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
-    .where(and(eq(users.memberStatus, "pending"), isNotNull(users.joinRequestedAt), isNull(users.invitedById)))
+    .where(and(eq(users.memberStatus, "pending"), isNotNull(users.joinRequestedAt), sql`(${users.invitedById} IS NULL OR ${users.communityActivationRequired})`))
     .orderBy(users.joinRequestedAt);
   return rows.map((r) => ({ ...r, inviter: r.inviter?.id ? r.inviter : null }));
 }

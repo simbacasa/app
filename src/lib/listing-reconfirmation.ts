@@ -1,4 +1,4 @@
-import { approvedPostOwner } from "./post-discovery";
+import { verifiedPostOwner } from "./post-discovery";
 import { pauseForConfirmation } from "./publishing-rights";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -39,7 +39,7 @@ async function liveForConfirmation(db: Executor, kind: PostKind, id: number, use
 export async function reconfirmAvailability(kind: PostKind, id: number, userId: string, now = new Date()) {
   return withPostOwnerLock(userId, async (tx) => {
     const [owner] = await tx.select({ id: users.id }).from(users)
-      .where(and(eq(users.id, userId), approvedPostOwner()));
+      .where(and(eq(users.id, userId), verifiedPostOwner()));
     if (!owner) return false;
     const today = todayInBerlin(now);
     const post = await liveForConfirmation(tx, kind, id, userId, today);
@@ -81,11 +81,11 @@ export async function dueConfirmationNotices(now: Date, limit: number) {
   const [offers, searches] = await Promise.all([
     db.select({ id: listings.id, userId: listings.hostId, confirmedAt: listings.availabilityConfirmedAt, telegramId: users.telegramId, title: listings.title })
       .from(listings).innerJoin(users, eq(users.id, listings.hostId))
-      .where(and(eq(listings.status, "published"), lte(listings.availabilityConfirmedAt, cutoff), futureOffer(today), approvedPostOwner()))
+      .where(and(eq(listings.status, "published"), lte(listings.availabilityConfirmedAt, cutoff), futureOffer(today), verifiedPostOwner()))
       .orderBy(listings.availabilityConfirmedAt).limit(limit),
     db.select({ id: housingRequests.id, userId: housingRequests.seekerId, confirmedAt: housingRequests.availabilityConfirmedAt, telegramId: users.telegramId, city: housingRequests.city, startDay: housingRequests.checkIn, endDay: housingRequests.checkOut })
       .from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
-      .where(and(eq(housingRequests.status, "open"), lte(housingRequests.availabilityConfirmedAt, cutoff), gt(housingRequests.checkOut, today), approvedPostOwner()))
+      .where(and(eq(housingRequests.status, "open"), lte(housingRequests.availabilityConfirmedAt, cutoff), gt(housingRequests.checkOut, today), verifiedPostOwner()))
       .orderBy(housingRequests.availabilityConfirmedAt).limit(limit),
   ]);
   const due = [

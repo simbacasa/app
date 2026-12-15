@@ -25,7 +25,7 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { currentUser, isMember } from "@/lib/session";
-import { getRequest, getActiveMemberSearch, effectiveStatus, requestToSearch } from "@/lib/requests";
+import { getRequest, getActiveMemberSearch, getActiveSearchForDetail, effectiveStatus, requestToSearch } from "@/lib/requests";
 import { isOwnPublishedListing } from "@/lib/swap";
 import { hostsForListings, runSearch } from "@/lib/search";
 import { todayInBerlin } from "@/lib/dates";
@@ -59,16 +59,16 @@ export default async function RequestPage({ params, searchParams }: {
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
   // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
   const showMemberDetails = Boolean(viewer);
-  const request = isOwner ? existing : await getActiveMemberSearch(id);
+  const request = isOwner ? existing : await getActiveSearchForDetail(id);
   if (!request) notFound();
 
   // How well they fit the filters you came from, or else one of your homes that's up.
   let fit: { fit: DetailFit; against: string } | null = null;
-  if (!isOwner) {
+  if (!isOwner && await getActiveMemberSearch(id)) {
     if (fromPeople) {
       const f = personDetailFit(request, peopleCriteria(Object.fromEntries(new URLSearchParams(fromPeople.slice("/search/people?".length)))));
       if (f) fit = { fit: f, against: "with your filters" };
-    } else if (viewer) {
+    } else if (viewer.idCheckStatus === "verified") {
       const homes = (await getListingsByHost(viewer.id).catch(() => []))
         .filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0);
       const best = bestPersonFit(request, homes, criteriaForListing);
@@ -101,7 +101,7 @@ export default async function RequestPage({ params, searchParams }: {
     periods.length !== 1 || totalBudgetForStay(request, {
       checkIn: periods[0].startDay, checkOut: periods[0].endDay,
     }) === undefined);
-  const results = isOwner && status === "open" && !budgetNeedsReview
+  const results = isOwner && viewer.idCheckStatus === "verified" && status === "open" && !budgetNeedsReview
     ? await Promise.all(periods.filter(period => period.endDay > todayInBerlin()).map(({ startDay, endDay }) =>
       runSearch({ ...requestToSearch({ ...request, checkIn: startDay, checkOut: endDay }), includeGallery: true })))
     : [];
@@ -124,10 +124,8 @@ export default async function RequestPage({ params, searchParams }: {
     { icon: "room", label: copy.homeType, text: copy.roomTypes[request.roomType] },
     { icon: "people", text: copy.people(request.guests) },
   ];
-  if (budget) facts.push({ icon: "euro", label: copy.budget, text: `${copy.upTo} ${budget}` });
   if (showMemberDetails) {
     if (request.datesFlexible) facts.push({ icon: "calendar", text: copy.flexibleDates });
-    if (request.withChildren) facts.push({ icon: "people", text: copy.children });
     if (request.withPets) facts.push({ icon: "heart", text: copy.withPets });
     if (request.needsAnmeldung) facts.push({ icon: "pin", text: copy.needsRegistration });
     if (request.flintaOnly) facts.push({ icon: "verified", text: copy.flinta });
@@ -163,7 +161,7 @@ export default async function RequestPage({ params, searchParams }: {
           </ListingOverview>
 
           {showMemberDetails && request.preferredAmenities?.length > 0 && (
-            <p className="mt-3 text-sm text-ink-muted">Amenities wanted · {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
+            <p className="mt-3 text-sm text-ink-muted">{locale === "de" ? "Gewünschte Ausstattung" : "Amenities wanted"} · {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
           )}
           {showMemberDetails && request.note && (
             <ListingStory kind="search" locale={locale}>{request.note}</ListingStory>

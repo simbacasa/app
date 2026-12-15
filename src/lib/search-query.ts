@@ -22,7 +22,7 @@ import { NEAR_MISS_BUDGET_FACTOR, NEAR_MISS_WINDOW_PAD } from "./matching";
 export interface SearchParams {
   checkIn: number;
   checkOut: number;
-  guests: number;
+  guests: number | null;
   maxPricePerNightCents: number | null;
   /** The unit the budget was given in (only for wording near misses). */
   budgetPeriod?: import("./pricing").PricePeriod;
@@ -55,7 +55,7 @@ const LISTING_COLUMNS = `
   l.price_per_night_cents, l.currency,
   l.room_type, l.flatmate_count, l.max_guests,
   l.flinta_only, l.deposit_cents, l.anmeldung, l.pets_allowed, l.min_nights, l.max_nights,
-  l.status, l.created_at, l.updated_at, l.match_changed_at
+  l.property_details->'coverFraming' AS cover_framing, l.status, l.created_at, l.updated_at, l.match_changed_at
 `;
 
 /** Builds a numbered-placeholder query ($1, $2, ...) the way Postgres wants. */
@@ -75,7 +75,7 @@ class QueryBuilder {
 export function swapAvailableFilter(todayPlaceholder: string): string {
   return `EXISTS (
     SELECT 1 FROM users u
-    WHERE u.id = l.host_id AND u.member_status = 'member' AND NOT u.is_banned
+    WHERE u.id = l.host_id AND u.member_status = 'member' AND NOT u.is_banned AND u.id_check_status = 'verified'
   ) AND (l.swap_destination IS NOT NULL OR EXISTS (
     SELECT 1 FROM housing_requests r
     WHERE r.swap_listing_id = l.id AND r.seeker_id = l.host_id
@@ -88,7 +88,7 @@ function commonFilters(
   q: QueryBuilder,
   p: SearchParams,
   budgetCents: number | null,
-  guests: number,
+  guests: number | null,
 ): string[] {
   const clauses: string[] = [liveOfferSql(q.bind(todayInBerlin()))];
   if (p.excludeHostId) clauses.push(`l.host_id <> ${q.bind(p.excludeHostId)}`);
@@ -110,7 +110,7 @@ function commonFilters(
   }
 
   if (p.budgetCurrency) clauses.push(`l.currency = ${q.bind(p.budgetCurrency)}`);
-  clauses.push(`l.max_guests >= ${q.bind(guests)}`);
+  if (guests !== null) clauses.push(`(l.max_guests IS NULL OR l.max_guests >= ${q.bind(guests)})`);
 
   if (budgetCents !== null) {
     clauses.push(`l.price_per_night_cents <= ${q.bind(budgetCents)}`);
@@ -120,6 +120,7 @@ function commonFilters(
   } else if (p.roomType !== null) {
     clauses.push(`l.room_type = ${q.bind(p.roomType)}`);
   }
+  if (p.preferences?.smokeFree) clauses.push("l.property_details->>'smoking' = 'Not allowed'");
   if (p.preferences?.furnished) clauses.push("l.furnishing = 'Furnished'");
   if (p.preferences?.utilities) clauses.push("coalesce(l.utility_status = 'included', l.utilities_included) IS TRUE");
   if (p.preferences?.amenities.length) {
@@ -270,8 +271,7 @@ export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unkn
   return {
     sql: `SELECT l.id AS listing_id, u.id AS host_id, u.name, u.image,
                  u.id_check_status = 'verified' AS id_checked,
-                 coalesce(u.telegram_handle, '') <> '' AS contactable,
-                 l.fair_rent_pledged_at IS NOT NULL AS pledged
+                 coalesce(u.telegram_handle, '') <> '' AS contactable
           FROM listings l JOIN users u ON u.id = l.host_id
           WHERE l.id = ANY($1)`,
     binds: [ids],

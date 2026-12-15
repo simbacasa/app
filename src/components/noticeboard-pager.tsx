@@ -2,9 +2,10 @@
 
 import { Children, useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 
-export function NoticeboardPager({ children, browse, label }: {
+export function NoticeboardPager({ children, browse, label, locale = "en" }: {
   children: ReactNode;
-  browse: ReactNode;
+  browse?: ReactNode;
+  locale?: "en" | "de";
   label: string;
 }) {
   const cards = Children.toArray(children);
@@ -55,20 +56,28 @@ export function NoticeboardPager({ children, browse, label }: {
         onTouchStart={startSwipe} onTouchEnd={endSwipe} onTouchCancel={() => { touch.current = null; }}>
         {cards.slice(page * perPage, (page + 1) * perPage)}
       </div>}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
+      {(pages > 1 || browse) && <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
         {pages > 1 && (
-          <div className="flex items-center gap-2" role="group" aria-label="Pagination">
-            <button type="button" className="btn btn-secondary btn-everyday min-h-11 min-w-11 !px-2"
-              aria-label="Previous page" disabled={page === 0} onClick={() => move(-1)}>‹</button>
+          <div className="flex items-center gap-2" role="group" aria-label={locale === "de" ? "Seitennavigation" : "Pagination"}>
+            <PageArrow locale={locale} previous disabled={page === 0} onClick={() => move(-1)} />
             <span className="retro action-meta tabular-nums text-petrol" aria-live="polite">
               {String(page + 1).padStart(2, "0")} / {String(pages).padStart(2, "0")}
             </span>
-            <button type="button" className="btn btn-secondary btn-everyday min-h-11 min-w-11 !px-2"
-              aria-label="Next page" disabled={page + 1 === pages} onClick={() => move(1)}>›</button>
+            <PageArrow locale={locale} disabled={page + 1 === pages} onClick={() => move(1)} />
           </div>
         )}
         {browse}
-      </div>
+      </div>}
     </div>
   );
+}
+
+function PageArrow({ previous = false, disabled, onClick, locale }: { previous?: boolean; locale: "en" | "de"; disabled: boolean; onClick: () => void }) {
+  return <button type="button" className="group grid size-11 shrink-0 place-items-center text-petrol"
+    aria-label={locale === "de" ? (previous ? "Vorherige Seite" : "Nächste Seite") : (previous ? "Previous page" : "Next page")} disabled={disabled} onClick={onClick}>
+    <span aria-hidden="true"
+      className="btn btn-secondary btn-everyday btn-welcome-share !min-h-0 !min-w-0 size-9 !rounded-none !p-0 group-disabled:opacity-40 group-disabled:shadow-none">
+      {previous ? "‹" : "›"}
+    </span>
+  </button>;
 }

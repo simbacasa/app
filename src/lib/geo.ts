@@ -1,4 +1,4 @@
-import { areasFor } from "./areas";
+import { areasFor, normaliseNeighbourhoods } from "./areas";
 /**
  * Geocoding: address suggestions while a host types, city suggestions for
  * searches, and a check of the address when a listing is saved. Worldwide.
@@ -149,19 +149,25 @@ export function boxAround(lat: number, lng: number, km = 15): Bbox {
 export async function suggestPlaces(query: string, limit = 6): Promise<PlaceSuggestion[]> {
   if (query.trim().length < 2) return [];
   const features = await photon({ q: query, limit: String(limit), layer: "city" });
+  const candidates = (features ?? []).filter(({ geometry, properties }) =>
+    Number.isFinite(geometry?.coordinates?.[0]) && Number.isFinite(geometry?.coordinates?.[1])
+    && properties.name && properties.countrycode);
   const out: PlaceSuggestion[] = [];
   const seen = new Set<string>();
-  for (const f of features ?? []) {
-    const [lng, lat] = f.geometry?.coordinates ?? [];
-    const name = f.properties.name;
-    const country = f.properties.countrycode?.toUpperCase();
-    if (lat === undefined || !name || !country) continue;
-    const label = [name, f.properties.country].filter(Boolean).join(", ");
+  for (const { geometry, properties } of candidates) {
+    const [lng, lat] = geometry.coordinates;
+    const name = properties.name!;
+    const country = properties.countrycode!.toUpperCase();
+    const region = properties.state;
+    const ambiguous = region && candidates.some(other =>
+      other.properties.name === name && other.properties.countrycode?.toUpperCase() === country
+      && other.properties.state && other.properties.state !== region);
+    const label = [name, ambiguous ? region : null, properties.country ?? country].filter(Boolean).join(", ");
     if (seen.has(label)) continue;
     seen.add(label);
-    const e = f.properties.extent;
+    const e = properties.extent;
     const bbox = e ? { west: e[0], north: e[1], east: e[2], south: e[3] } : boxAround(lat, lng);
-    const { osm_type, osm_id } = f.properties;
+    const { osm_type, osm_id } = properties;
     const providerId = osm_type && osm_id ? `osm:${osm_type}:${osm_id}` : undefined;
     out.push({ name, label, country, lat, lng, bbox, providerId });
   }
@@ -197,11 +203,11 @@ export async function geocodePublicLocation(input: {
     city.country === input.country && (!input.providerId || city.providerId === input.providerId));
   const city = candidates.length === 1 ? candidates[0] : null;
   const areas = city ? areasFor(city.name, city.country) : [];
-  if (!city || (areas.length > 0 ? !input.neighbourhood || !areas.includes(input.neighbourhood) : input.neighbourhood !== null)) {
-    return { ok: false, reason: "not_found", message: "Choose a city and, where available, a neighbourhood from the suggestions." };
+  if (!city) {
+    return { ok: false, reason: "not_found", message: "Choose a city from the suggestions." };
   }
-  const district = input.neighbourhood;
-  const features = district ? await photon({ q: `${district}, ${city.name}`, limit: "10" }) : [];
+  const district = input.neighbourhood ? normaliseNeighbourhoods([input.neighbourhood], areas)[0] ?? null : null;
+  const features = district && areas.includes(district) ? await photon({ q: `${district}, ${city.name}`, limit: "10" }) : [];
   const locality = features?.find(({ properties: p, geometry }) =>
     p.countrycode === city.country && p.name?.toLowerCase() === district?.toLowerCase() &&
     !p.street && !p.housenumber &&

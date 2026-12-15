@@ -19,7 +19,10 @@ import { toDayNumber, todayInBerlin } from "@/lib/dates";
 import { budgetPerNight, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
 import { readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
 import { RetroError } from "@/components/v6/retro-error";
-import { ListingCard, NearMissCard } from "@/components/listing-card";
+import { HomeRow } from "@/components/v6/home-row";
+import { MatchSummary } from "./match-summary";
+import { explainShortfall, type NearMiss } from "@/lib/matching";
+import type { ResultListing } from "@/lib/search";
 import { SearchResultsMap } from "@/components/search-results-map";
 import { MobileMapToggle } from "@/components/mobile-map-toggle";
 import { ProgressiveList } from "@/components/progressive-list";
@@ -42,7 +45,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
 
   // A member with a search post up: homes ranked by fit with it, unless they
   // asked for the plain form ("Search something else").
-  const ownSearches = viewer
+  const ownSearches = viewer?.idCheckStatus === "verified"
     ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter((r) => isActiveRequest(r))
     : [];
   if (!raw.checkIn && !raw.checkOut && typeof raw.mine === "string" && ownSearches.length > 0) {
@@ -57,11 +60,11 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   // No dates yet: Explore shows the board.
   if (!raw.checkIn && !raw.checkOut) return null;
   const scope = noticeboardScope(raw);
-  const prefill = postPrefillQuery({ ...raw, city: raw.city ?? (scope.city || undefined) });
+  const prefill = postPrefillQuery({ ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined) });
   const parsed = searchSchema.safeParse({
-    checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests,
+    checkIn: raw.checkIn, checkOut: raw.checkOut,
     // A budget is in the searched city's currency, so it needs a city.
-    maxPrice: raw.city || scope.city ? raw.maxPrice ?? null : null,
+    maxPrice: (raw.city || scope.city) && (scope.country || raw.country) ? raw.maxPrice ?? null : null,
     budgetUnit: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
     flintaOnly: raw.flintaOnly === "1",
     anmeldung: raw.anmeldung === "1", pets: raw.pets === "1",
@@ -117,7 +120,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   // Who's hosting is members-only, like on the listing page.
   const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
   const contactRow = (id: number) => (
-    <PreviewContactRow kind="offer" listingId={id} member={hosts.get(id)} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"} />
+    <PreviewContactRow compact kind="offer" listingId={id} member={hosts.get(id)} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"} />
   );
   const nights = checkOut - checkIn;
 
@@ -125,14 +128,14 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   const resultIds = [...exact, ...nearMisses].map((l) => l.id);
   const swapIds = swapOnly ? new Set(resultIds)
     : await swapListingIds(resultIds).catch(() => new Set<number>());
-  const offers = full && viewer ? await swapOffersOf(viewer.id).catch(() => []) : [];
+  const offers = full && viewer?.idCheckStatus === "verified" ? await swapOffersOf(viewer.id).catch(() => []) : [];
   const bothWays = new Map(
     (offers.length > 0 && viewer
       ? findBothWays(offers, await hostSearchesFor(resultIds, viewer.id).catch(() => []), { checkIn, checkOut })
       : []).map((b) => [b.listingId, b.reason]));
   const returnParams = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === "string") returnParams.set(key, value);
+    if (key !== "guests" && typeof value === "string") returnParams.set(key, value);
   }
   const searchUrl = `/search?${returnParams}`;
   const twoWayExact = exact.filter((l) => bothWays.has(l.id));
@@ -143,7 +146,19 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   if (raw.sort !== "newest") restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
   const place = typeof raw.city === "string" ? raw.city : scope.area || scope.city;
-  const copy = explorePublishingCopy[raw.lang === "de" ? "de" : "en"];
+  const locale = raw.lang === "de" ? "de" : "en";
+  const copy = explorePublishingCopy[locale];
+  const renderCard = (listing: ResultListing & { near?: NearMiss }) => {
+    const params = new URLSearchParams({ fromSearch: searchUrl });
+    if (locale === "de") params.set("lang", locale);
+    const reasons = listing.near?.shortfalls.map(reason => explainShortfall(reason, listing.currency)) ?? [];
+    if (listing.flexibleNights > 0) reasons.push(locale === "de" ? "Einige Tage nach Absprache." : "Some dates are by agreement.");
+    const label = bothWays.get(listing.id) ?? (swapIds.has(listing.id) ? (locale === "de" ? "Tausch möglich" : "Swap possible") : null);
+    return <HomeRow key={listing.id} home={{ ...listing, tentativeDays: [] }} locale={locale}
+      href={`/listing/${listing.id}?${params}`} footer={contactRow(listing.id)}
+      match={<MatchSummary locale={locale} fit={listing.near ? fitPercent(listing.near) : 100} unknown={listing.flexibleNights > 0}
+        reasons={reasons} label={label} />} />;
+  };
   return (
     <>
     {renderCount?.(exact.length + nearMisses.length)}
@@ -183,8 +198,11 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                )}
              </div>
            }>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-6">
-        <div className="min-w-0">
+      <div className="min-w-0">
+        {!nothing && <details className="mb-4 hidden lg:block">
+          <summary className="v6-link min-h-11 cursor-pointer content-center">{locale === "de" ? "Auf der Karte ansehen" : "Show on map"}</summary>
+          <div className="h-[min(60vh,32rem)]"><SearchResultsMap exact={exact} nearMisses={nearMisses} /></div>
+        </details>}
           {/* Phones: the map is a view you open from here, not a floating button. */}
           <MobileMapToggle exact={exact} nearMisses={nearMisses} />
           {nothing ? (
@@ -198,16 +216,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                 <section aria-labelledby="both-ways" className="mb-12">
                   <SectionHead id="both-ways" title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
                     note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
-                  <div className="mt-2">
-                    {twoWayExact.map((l) => (
-                      <ListingCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                   footer={contactRow(l.id)} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
-                    ))}
-                    {twoWayNear.map((l) => (
-                      <NearMissCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                    footer={contactRow(l.id)} swap={swapIds.has(l.id)} bothWays={bothWays.get(l.id)} />
-                    ))}
-                  </div>
+                  <ProgressiveList grid noun="homes">{[...twoWayExact, ...twoWayNear].map(renderCard)}</ProgressiveList>
                 </section>
               )}
 
@@ -220,12 +229,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                     : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
                 {restExact.length > 0 && (
                   <div className="mt-2">
-                    <ProgressiveList noun="homes">
-                      {restExact.map((l) => (
-                        <ListingCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                     footer={contactRow(l.id)} swap={swapIds.has(l.id)} />
-                      ))}
-                    </ProgressiveList>
+                    <ProgressiveList grid noun="homes">{restExact.map(renderCard)}</ProgressiveList>
                   </div>
                 )}
               </section>
@@ -237,25 +241,13 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
                     Best fit first. Each one says what doesn&apos;t fit; hosts are sometimes flexible, so it can be worth asking.
                   </p>
                   <div className="mt-2">
-                    <ProgressiveList initial={5} step={5} noun="near matches">
-                      {restNear.map((l) => (
-                        <NearMissCard pinned key={l.id} listing={l} searchUrl={searchUrl} locale={raw.lang === "de" ? "de" : "en"} checkIn={checkIn} checkOut={checkOut}
-                                      footer={contactRow(l.id)} swap={swapIds.has(l.id)} />
-                      ))}
-                    </ProgressiveList>
+                    <ProgressiveList grid initial={6} step={6} noun="near matches">{restNear.map(renderCard)}</ProgressiveList>
                   </div>
                 </section>
               )}
               {exact.length === 0 && !mine && <PublishInvitation kind="search" prefill={prefill} locale={raw.lang === "de" ? "de" : "en"} />}
             </>
           )}
-        </div>
-
-        <div className="hidden lg:block">
-          <div className="sticky top-4 h-[calc(100vh-8rem)]">
-            <SearchResultsMap exact={exact} nearMisses={nearMisses} />
-          </div>
-        </div>
       </div>
     </Shell>
     </>

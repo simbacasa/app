@@ -130,7 +130,7 @@ const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
  */
 export async function recordPayment(session: Stripe.Checkout.Session, now = new Date()): Promise<Date | null> {
   const userId = session.client_reference_id;
-  if (!userId || session.payment_status !== "paid" || session.mode !== "payment") return null;
+  if (!userId || session.metadata?.purpose === "community-joining" || session.payment_status !== "paid" || session.mode !== "payment") return null;
   const db = getDb();
   return db.transaction(async (tx) => {
     const [already] = await tx.select({ endsAt: publishingMemberships.endsAt }).from(publishingMemberships)

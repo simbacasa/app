@@ -20,14 +20,14 @@ export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
     const cents = Number(item.price.match(/\d+/)?.[0]) * 100;
     const href = `/brand-lab/noticeglobe/listing/${item.id}?review=1&lang=${locale}`;
     return [item.id, item.kind === "home"
-      ? <HomeRow key={item.id} locale={locale} discovery href={href} homepageHost={{ name: ["Mira", "Jonah", "Ari"][index % 3], image: "/samples/portrait-street.jpg", id: item.id, idChecked: true, pledged: false, contactable: false }} verified home={{
+      ? <HomeRow key={item.id} locale={locale} discovery href={href} homepageHost={{ name: ["Mira", "Jonah", "Ari"][index % 3], image: "/samples/portrait-street.jpg", id: item.id, idChecked: true, contactable: false }} home={{
           id: index, title: imageCase === "long" ? "A quiet room in a sunny shared flat with a reading nook, balcony and space to work" : item.title,
           area: place.name, coverPhotoKey: imageCase === "missing" ? null : item.image.slice(1),
           pricePerNightCents: cents, priceNightCents: cents, priceWeekCents: null, priceMonthCents: null,
           blocks: [{ startDay, endDay }, ...(imageCase === "long"
             ? [{ startDay: endDay + 4, endDay: endDay + 14 }, { startDay: endDay + 20, endDay: endDay + 28 }] : [])], tentativeDays: [], currency: "EUR", roomType: index % 2 ? "whole_flat" : "shared", createdAt: 0,
         }} />
-      : <PersonRow key={item.id} locale={locale} discovery homepage href={href} verified
+      : <PersonRow key={item.id} locale={locale} discovery homepage href={href}
           viewer={{ memberStatus: "member", isBanned: false, isAdmin: false }}
           member={{ id: item.id, name: item.title, image: imageCase === "missing" ? null : item.image, idChecked: true, contactable: false }}
           request={{

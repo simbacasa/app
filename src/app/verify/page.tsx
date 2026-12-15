@@ -1,3 +1,6 @@
+import { ApplicationFollowupForm } from "@/components/application-followup-form";
+import { eligibleForActivation } from "@/lib/community-activation-policy";
+import { accountEmailNeeded } from "@/lib/onboarding-progress";
 import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationTransmission } from "@/components/v6/application-transmission";
 import { BackLink } from "@/components/v6/back-link";
@@ -15,18 +18,26 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Identification · SimbaCasa" };
 
 export default async function VerifyPage({ searchParams }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; lang?: string; followup?: string }>;
 }) {
-  const requested = onboardingReturnPath((await searchParams).next);
+  const query = await searchParams;
+  const requested = onboardingReturnPath(query.next);
+  const de = query.lang === "de";
+  const language: Record<string, string> = de ? { lang: "de" } : {};
   const user = await currentUser();
   if (!user) {
-    const statusPath = requested ? `/verify?${new URLSearchParams({ next: requested })}` : "/verify";
-    redirect(`/sign-in?${new URLSearchParams({ next: statusPath })}`);
+    const verifyParams = new URLSearchParams({ ...(requested ? { next: requested } : {}), ...language });
+    const statusPath = verifyParams.size ? `/verify?${verifyParams}` : "/verify";
+    redirect(`/sign-in?${new URLSearchParams({ next: statusPath, ...language })}`);
   }
+  if (eligibleForActivation(user)) redirect(de ? "/join/activate?lang=de" : "/join/activate");
   const next = requested ?? onboardingReturnPath(user.onboardingReturnPath) ?? "/";
-  const join = `/join?${new URLSearchParams({ next })}`;
+  const join = `/join?${new URLSearchParams({ next, ...language })}`;
   if (!canSubmitIdentity(user)) redirect(join);
   const verified = user.idCheckStatus === "verified";
+  const verificationLink = de ? "/account-email?lang=de" : "/account-email";
+  const verifyEmail = accountEmailNeeded(user);
+  if (verified && verifyEmail && user.memberStatus === "member") redirect(verificationLink);
   if (verified && (!user.onboardingCompletedAt || user.memberStatus !== "member" || user.isBanned)) redirect(join);
   if (verified) {
     const destination = next === "/" ? "/explore" : next;
@@ -36,13 +47,13 @@ export default async function VerifyPage({ searchParams }: {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
         <section className="special-window v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-approved">
-          <WindowTitleBar label="Application approved" />
+          <WindowTitleBar label={de ? "Bewerbung angenommen" : "Application approved"} />
           <CompletionBanner key={user.idCheckedAt?.getTime()} scene="welcome" approvalStamp={user.idCheckedAt?.getTime()} />
           <div className="px-5 py-6 sm:p-8">
-            <h1 id="application-approved" className="v6-h1">You’re in!</h1>
-            <p className="mt-3 text-body text-ink-muted">Welcome to SimbaCasa. You can now message other members.</p>
-            <Link href={destination} className="btn btn-primary mt-5">{label}</Link>
-            <Link href="/membership" className="v6-link mt-3 block">Explore monthly membership</Link>
+            <h1 id="application-approved" className="v6-h1">{de ? "Du bist dabei!" : "You’re in!"}</h1>
+            <p className="mt-3 text-body text-ink-muted">{de ? "Willkommen bei SimbaCasa. Du kannst jetzt andere Mitglieder kontaktieren." : "Welcome to SimbaCasa. You can now message other members."}</p>
+            <Link href={destination} className="btn btn-primary mt-5">{de ? (next === "/" ? "SimbaCasa entdecken" : "Weiter") : label}</Link>
+            <Link href={de ? "/membership?lang=de" : "/membership"} className="v6-link mt-3 block">{de ? "Mitgliedschaft entdecken" : "Explore Membership"}</Link>
           </div>
         </section>
       </div>
@@ -50,18 +61,28 @@ export default async function VerifyPage({ searchParams }: {
   }
   const rulesHref = !user.onboardingCompletedAt && user.houseRulesAcceptedAt ? `${join}&step=rules` : null;
   const pending = user.idCheckStatus === "submitted";
+  if (pending && user.memberStatus === "pending" && user.applicationFollowupRequestedAt && !user.applicationFollowupAnsweredAt) {
+    return <ApplicationFollowupForm question={user.applicationFollowupQuestion}
+      requestedAt={user.applicationFollowupRequestedAt} de={de} retry={query.followup === "retry"} returnTo="verify" />;
+  }
   if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <ApplicationTransmission />
+        <ApplicationTransmission de={de} />
+        {verifyEmail && <Link className="v6-link mt-2 inline-flex min-h-11 items-center text-sm" href={verificationLink}>
+          {de ? "Konto-E-Mail bestätigen" : "Confirm your account email"}
+        </Link>}
       </div>
     );
   }
-  const showUpload = idPhotoUploadsAvailable();
+  const showUpload = idPhotoUploadsAvailable() && !(user.communityActivationRequired && verifyEmail);
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/explore"} /></div>}
-      <h1 className="v6-h1">Identification</h1>
+      <h1 className="v6-h1">{de ? "Identitätsprüfung" : "Identification"}</h1>
+      {verifyEmail && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={verificationLink}>
+        {de ? "Konto-E-Mail bestätigen" : "Confirm your account email"}
+      </Link>}
       <p className="mt-3 max-w-prose text-body text-ink-muted">
         Your ID photo and selfie stay private. Only SimbaCasa admins can see them to check your identity.
         We don’t share them with other members or publish them on your profile.

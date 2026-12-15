@@ -25,7 +25,7 @@ export default function ErrorBoundary({ retry }: { retry: () => void }) {
       headline={offline ? "A little disconnected." : memberScreen ? "Temporarily off air." : "A little hiccup."}
       actions={<>
         <button type="button" className="btn btn-primary" onClick={retry}>Try again</button>
-        {!offline && <Link href="/" className="v6-link inline-flex min-h-11 items-center">Back to homepage</Link>}
+        {!offline && <Link href="/" className="v6-link inline-flex min-h-11 items-center">Take me home</Link>}
       </>}>
       {offline ? "Check your internet connection and give it another try."
         : "Something didn't quite go to plan. Give it another try."}

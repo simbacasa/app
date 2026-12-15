@@ -55,3 +55,15 @@ export function areasFor(city: string, country: string): readonly string[] {
 export function hasAnmeldung(country: string | null | undefined): boolean {
   return !country || country.toUpperCase() === "DE";
 }
+
+/** Preserve curated spellings and keep manually entered neighbourhoods city-scoped. */
+export function normaliseNeighbourhoods(values: readonly string[], options: readonly string[]): string[] {
+  const names = new Map<string, string>();
+  for (const value of values) {
+    const name = value.trim().replace(/ +/g, " ");
+    if (name.length > 60 || !/^[\p{L}\p{M}\p{N} &.'’()\/-]+$/u.test(name)) continue;
+    const key = name.toLowerCase();
+    if (!names.has(key)) names.set(key, options.find(option => option.toLowerCase() === key) ?? name);
+  }
+  return [...names.values()];
+}

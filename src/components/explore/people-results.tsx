@@ -7,11 +7,13 @@ import { PersonRow } from "@/components/v6/person-row";
 import { readHomeTypes } from "@/lib/explore-filters";
 import { ProgressiveList } from "@/components/progressive-list";
 import { currencyFor } from "@/lib/currency";
-import { formatRange, toDayNumber } from "@/lib/dates";
+import { formatRange, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { byFit, criteriaForListing, matchPeople, type PeopleCriteria, type PeopleMatch } from "@/lib/people-search";
-import { FitMeter, FitReasons } from "@/components/listing-card";
+import { MatchSummary } from "./match-summary";
+import { readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
+import { requestPeriods } from "@/lib/request-periods";
+import type { User } from "@/db/schema";
 import { getListingsByHost } from "@/lib/listings";
-import { currentUser } from "@/lib/session";
 import { isPricePeriod } from "@/lib/pricing";
 import { listMemberSearches, type HousingRequest } from "@/lib/requests";
 
@@ -38,18 +40,23 @@ export function peopleCriteria(raw: Raw): PeopleCriteria {
   const city = str(raw.city);
   const price = Number(raw.maxPrice);
   const unit = str(raw.budgetUnit);
+  const country = str(raw.country);
+  const hasPrice = Boolean(city && country && Number.isFinite(price) && price >= 0);
+  const fixedStayPrice = hasPrice && unit === "total" && checkIn !== null && checkOut !== null && dates
+    ? { cents: Math.round(price * 100), startDay: checkIn, endDay: checkOut } : null;
   const roomType = str(raw.roomType);
   const guests = Number(raw.guests);
   return {
     checkIn: dates ? checkIn : null,
     checkOut: dates ? checkOut : null,
-    guests: Number.isInteger(guests) && guests >= 1 ? guests : null,
+    guests: Number.isInteger(guests) && guests >= 1 && guests <= 20 ? guests : null,
     near: city && Number.isFinite(lat) && Number.isFinite(lng) && raw.lat && raw.lng ? { lat, lng } : null,
     // A price is in the place's currency, so it needs a place, as on Places.
-    priceCents: city && Number.isFinite(price) && price >= 0 ? Math.round(price * 100) : null,
+    fixedStayPrice,
+    priceCents: hasPrice && unit !== "total" ? Math.round(price * 100) : null,
     requireKnownBudget: true,
     pricePeriod: isPricePeriod(unit) ? unit : "night",
-    currency: city ? currencyFor(str(raw.country)) : null,
+    currency: city && country ? currencyFor(country) : null,
     roomTypes: readHomeTypes(roomType),
   };
 }
@@ -65,21 +72,28 @@ async function ownOffers(userId: string) {
  * with it, with the meter; "Newest" or their own filters switch that off.
  * Signed-in people see the whole search; names and getting in touch are for members.
  */
-export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCount?: (count: number) => React.ReactNode }) {
-  const viewer = await currentUser().catch(() => null);
+export async function PeopleResults({ raw, renderCount, viewer, searches }: {
+  raw: Raw;
+  renderCount?: (count: number) => React.ReactNode;
+  viewer: User | null;
+  searches: Row[];
+}) {
+  const length = readStayLength(raw);
+  const today = todayInBerlin();
   const scope = noticeboardScope(raw);
   const urlCriteria = peopleCriteria({ ...raw, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scope.country });
-  const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null
-    || urlCriteria.roomTypes?.length || (urlCriteria.guests && urlCriteria.guests > 1));
+  const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null || urlCriteria.fixedStayPrice
+    || urlCriteria.roomTypes?.length || urlCriteria.guests != null);
 
   // Ranked by fit with the member's own home, unless they filter or ask for newest.
-  const offers = viewer && !filtered && (raw.sort === "fit" || typeof raw.offer === "string") ? await ownOffers(viewer.id).catch(() => []) : [];
+  const offers = viewer?.idCheckStatus === "verified" && !filtered && (raw.sort === "fit" || typeof raw.offer === "string") ? await ownOffers(viewer.id).catch(() => []) : [];
   const offer = offers.find((l) => String(l.id) === str(raw.offer)) ?? offers[0] ?? null;
   const c = offer ? criteriaForListing(offer) : urlCriteria;
 
-  const rows: Flat[] = (await listMemberSearches()).map(({ request, member }) => ({ ...request, member }));
+  const rows: Flat[] = searches.map(({ request, member }) => ({ ...request, member }));
   const selectedAreas = new Set(scope.districts.map(noticeboardNeighbourhood));
   const candidates = rows.filter((r) => r.seekerId !== viewer?.id
+    && (!length || searchRequestsStayLength(requestPeriods(r), length, today))
     && (!scope.city || r.city.toLowerCase() === scope.city.toLowerCase())
     && (!scope.country || r.country === scope.country)
     && (!selectedAreas.size || r.areas.some((area) => selectedAreas.has(noticeboardNeighbourhood(area)))));
@@ -92,26 +106,18 @@ export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCoun
   if (!filtered && !offer) return null;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
+  const locale = raw.lang === "de" ? "de" : "en";
   const card = ({ request: r, reasons, fit, unknown }: PeopleMatch<Flat>, meter: boolean) => (
-    <div key={r.id} className="pt-4">
-      {(meter || reasons.length > 0) && (
-        <div className="mb-2">
-          {meter && <FitMeter percent={fit} unknown={unknown} compact />}
-          <FitReasons reasons={reasons} />
-        </div>
-      )}
-      <div className="pt-2">
-        <PersonRow request={r} member={r.member} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"}
-          href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
-      </div>
-    </div>
+    <PersonRow key={r.id} request={r} member={r.member} viewer={viewer} locale={locale}
+      match={(meter || reasons.length > 0) && <MatchSummary fit={fit} unknown={unknown} reasons={reasons} locale={locale} />}
+      href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ ...(locale === "de" ? { lang: locale } : {}), fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
   );
 
   const copy = explorePublishingCopy[raw.lang === "de" ? "de" : "en"];
   return (
     <>
     {renderCount?.(offer ? ranked.length : exact.length + near.length)}
-    <div className="max-w-3xl pb-10">
+    <div className="pb-10">
       <section aria-labelledby="people-fit" className="mt-8">
         {offer ? (
           <div className="mb-4 border-y border-dashed border-line-strong py-3 text-sm">
@@ -151,7 +157,7 @@ export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCoun
             locale={raw.lang === "de" ? "de" : "en"} />
         )}
         {ranked.length > 0 && (
-          <div className="mt-4 space-y-5"><ProgressiveList noun="people">{ranked.map((m) => card(m, Boolean(offer)))}</ProgressiveList></div>
+          <div className="mt-4"><ProgressiveList noun="people" grid>{ranked.map((m) => card(m, Boolean(offer)))}</ProgressiveList></div>
         )}
       </section>
 
@@ -161,8 +167,8 @@ export async function PeopleResults({ raw, renderCount }: { raw: Raw; renderCoun
           <p className="mt-1 max-w-prose text-sm text-ink-muted">
             {raw.sort === "newest" ? "Newest first. " : "Best fit first. "}Each one says what doesn&apos;t fit; plans are sometimes flexible, so it can be worth asking.
           </p>
-          <div className="mt-4 space-y-5">
-            <ProgressiveList initial={5} step={5} noun="near matches">{(raw.sort === "newest" ? near : byFit(near)).map((m) => card(m, true))}</ProgressiveList>
+          <div className="mt-4">
+            <ProgressiveList initial={5} step={5} noun="near matches" grid>{(raw.sort === "newest" ? near : byFit(near)).map((m) => card(m, true))}</ProgressiveList>
           </div>
         </section>
       )}

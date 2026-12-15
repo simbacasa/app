@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { WindowTitleBar } from "./window-title-bar";
 import { TelevisionPattern } from "./television-pattern";
-import { CompletionBody } from "./completion-banner";
+import { Mascot } from "@/components/brand/mascot";
 
 export const applicationSavedKey = "simbacasa:onboarding-submitted";
 
-export function ApplicationTransmission({ previewPlay = false }: { previewPlay?: boolean }) {
+export function ApplicationTransmission({ previewPlay = false, de = false }: { previewPlay?: boolean; de?: boolean }) {
   const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
@@ -20,17 +20,26 @@ export function ApplicationTransmission({ previewPlay = false }: { previewPlay?:
   }, []);
 
   return (
-    <section className="special-window v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-label="Application submitted">
+    <section lang={de ? "de" : "en"} className="special-window v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-transmission-heading">
       <WindowTitleBar label="SimbaCasa" />
       <TelevisionPattern message="TRANSMISSION" code="RECEIVED" received play={fresh || previewPlay} />
-      <CompletionBody headline="Over to us!" actions={<>
-        <Link href="/" className="btn btn-primary">Back home</Link>
-        <Link href="/privacy#id-photos" className="v6-link inline-flex min-h-11 items-center text-sm">How we handle your ID photos</Link>
-      </>}>
-        <p>Your application has reached us. We&apos;ll be in touch once we&apos;ve reviewed it.</p>
-        <p role="status">Awaiting review. We&apos;ll send you an update on Telegram.</p>
-        <p className="text-sm italic">Stay tuned...</p>
-      </CompletionBody>
+      <div className="space-y-3 px-4 py-4 text-center sm:px-6">
+        <h1 id="application-transmission-heading" className="v6-h2 text-petrol">{de ? "Jetzt sind wir dran!" : "Over to us!"}</h1>
+        <div className="mx-auto max-w-[42ch] space-y-2 text-sm text-ink-muted">
+          <p role="status">{de ? "Deine Bewerbung ist bei uns angekommen. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
+            : "Your application has reached us. We'll send you an update on Telegram once we've reviewed it."}</p>
+          <div className="application-lion-runway mx-auto" aria-hidden="true">
+            <div className="application-lion-runner"><Mascot pose="trot" rays="soft" /></div>
+          </div>
+          <p className="italic">{de ? "Bleib dran..." : "Stay tuned..."}</p>
+        </div>
+        <div className="flex flex-col items-center">
+          <Link href={de ? "/?lang=de" : "/"} className="btn btn-primary">{de ? "Zur Startseite" : "Take me home"}</Link>
+          <Link href={de ? "/privacy#de-ausweisfotos" : "/privacy#id-photos"} className="v6-link inline-flex min-h-11 items-center text-sm">
+            {de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}
+          </Link>
+        </div>
+      </div>
     </section>
   );
 }

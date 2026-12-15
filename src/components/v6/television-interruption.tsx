@@ -11,7 +11,7 @@ export function TelevisionInterruption({ message, code, headline, children, acti
   special?: boolean;
 }) {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-8 sm:py-14">
+    <div data-focused-screen className="mx-auto w-full max-w-xl px-4 py-8 sm:py-14">
       <section aria-labelledby="interruption-heading" className={`border border-petrol-deep bg-surface shadow-[3px_3px_0_var(--color-line-strong)] ${special ? "special-window" : ""}`}>
         <WindowTitleBar label="SimbaCasa" />
         <TelevisionPattern message={message} code={code} soft={special} />

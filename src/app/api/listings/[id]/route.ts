@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { notifyListingMatches } from "@/lib/match-notifications";
-import { listingDateLimit, LISTING_DATE_LIMIT_MESSAGE } from "@/lib/listing-rules";
 import { offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
@@ -74,9 +73,6 @@ export async function PUT(
     const photoError = listingPhotoError(parsed.data.photoKeys, user.id, existing.photoKeys);
     if (photoError) return Response.json({ error: photoError }, { status: 400 });
 
-    if (parsed.data.blocks.some((block) => block.end > listingDateLimit(new Date(existing.createdAt)))) {
-      return Response.json({ error: LISTING_DATE_LIMIT_MESSAGE }, { status: 400 });
-    }
     if (!parsed.data.blocks.some((block) => toDayNumber(block.end) > todayInBerlin())) {
       return Response.json({ error: "Add availability that has not passed." }, { status: 400 });
     }
@@ -186,7 +182,6 @@ export async function PATCH(
     }
 
     let stayId: number | null = null;
-    let fullPeriods: { startDay: number; endDay: number }[] | undefined;
     if (status === "published") {
       requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
@@ -265,14 +260,13 @@ export async function PATCH(
       if (result === false) return Response.json({ error: "Those dates are no longer available. Reload to see the remaining dates." }, { status: 409 });
       if (result !== null && typeof result === "object") {
         stayId = result.firstStayId;
-        fullPeriods = result.periods;
       } else {
         stayId = result;
       }
     }
     after(async () => {
       await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
-      if (stayId !== null) await onStayRecorded(stayId, fullPeriods);
+      if (stayId !== null) await onStayRecorded(stayId);
     });
     return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });
   } catch (error) {

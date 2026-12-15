@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { siteUrl } from "./bot";
+import { communityMessagePayload, telegramPrefersGerman } from "./telegram-direct";
 import { claimInvitationNotice, currentInvitationNotice, pendingInvitationNotices, releaseInvitationNotice } from "./invites";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
@@ -23,12 +23,9 @@ export async function sendInvitationNotices(limit = 100) {
     }
 
     try {
-      await botCall("sendMessage", {
-        chat_id: invitation.telegramId,
-        text: "You have a new invitation update on SimbaCasa.",
-        link_preview_options: { is_disabled: true },
-        reply_markup: { inline_keyboard: [[{ text: "Open invitations", url: siteUrl("/invite") }]] },
-      });
+      await botCall("sendMessage", communityMessagePayload(
+        invitation.telegramId, "invitation", await telegramPrefersGerman(invitation.inviterId),
+      ));
       result.sent++;
     } catch (error) {
       if (isBlockedByUser(error)) {

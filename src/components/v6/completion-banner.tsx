@@ -4,16 +4,25 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Mascot } from "@/components/brand/mascot";
 import { paintBannerWater, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
-export type CompletionScene = "offer" | "search" | "connection" | "welcome";
+export type CompletionScene = "offer" | "search" | "connection" | "welcome" | "membership";
 
 const wording = {
   offer: "Out into the world!",
   search: "Out into the world!",
   connection: "Mi casa, su casa!",
   welcome: "Make yourself at home!",
+  membership: "A little louder together!",
 };
 
-export function CompletionBanner({ scene, play = false, approvalStamp }: { scene: CompletionScene; play?: boolean; approvalStamp?: number }) {
+export function CompletionBanner({ scene, play = false, approvalStamp, previewTitle, locale = "en" }: {
+  scene: CompletionScene;
+  play?: boolean;
+  approvalStamp?: number;
+  previewTitle?: ReactNode;
+  locale?: "en" | "de";
+}) {
+  const headline = scene === "membership" && locale === "de" ? "Zusammen ein bisschen lauter!" : wording[scene];
+  const titleArtwork = process.env.NODE_ENV === "development" ? previewTitle : null;
   const water = useRef<HTMLCanvasElement>(null);
   const [freshSubmission, setFreshSubmission] = useState(false);
 
@@ -54,11 +63,13 @@ export function CompletionBanner({ scene, play = false, approvalStamp }: { scene
   const notice = scene === "offer" || scene === "search";
   return (
     <div className="completion-banner" data-scene={scene} data-play={animate}>
-      <p className="completion-banner-title">{wording[scene]}</p>
+      <p className="completion-banner-title">
+        {titleArtwork ? <><span className="sr-only">{headline}</span>{titleArtwork}</> : headline}
+      </p>
       <canvas ref={water} className="completion-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
       <div className="completion-hills" aria-hidden="true" />
       <div className="completion-stage" aria-hidden="true">
-        {scene === "connection" ? <>
+        {scene === "membership" ? <Mascot className="completion-sitting completion-celebrate" pose="stand" rays="full" /> : scene === "connection" ? <>
           <House side="left" /><span className="completion-path" /><House side="right" />
           <Mascot className="completion-sitting" pose="sit" rays="soft" />
         </> : <>

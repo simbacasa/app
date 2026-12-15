@@ -6,7 +6,7 @@ import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, subheader, framed = false, compactFrame = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false,
+  title, onClose, children, footer, subheader, framed = false, compactFrame = false, centerCompact = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, seafoam = false, titleIcon,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
@@ -15,6 +15,8 @@ export function RetroDialog({
   fullscreen?: boolean;
   closeLabel?: string;
   clipboard?: boolean;
+  seafoam?: boolean;
+  titleIcon?: ReactNode;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -23,6 +25,8 @@ export function RetroDialog({
   /** A stable, viewport-constrained window for multi-step forms. */
   framed?: boolean;
   compactFrame?: boolean;
+  centerCompact?: boolean;
+  compactFooter?: boolean;
   bodyHeight?: string;
   busy?: boolean;
   bodyClassName?: string;
@@ -73,7 +77,7 @@ export function RetroDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
-      className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window fixed inset-0 m-auto ${framed ? compactFrame ? "retro-dialog-framed retro-dialog-content-sized" : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
+      className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
     >
       {clipboard ? (
         <Clipboard close={<button type="button" aria-label={closeLabel} autoFocus onClick={onClose}
@@ -81,7 +85,7 @@ export function RetroDialog({
           {children}
         </Clipboard>
       ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
-        <WindowTitleBar className="shrink-0"
+        <WindowTitleBar className="shrink-0" icon={titleIcon}
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={
             <button type="button" aria-label={closeLabel} autoFocus disabled={busy} onClick={onClose}
@@ -94,7 +98,7 @@ export function RetroDialog({
         <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>
           <div className={bodyHeight ? undefined : "contents"} style={bodyHeight ? { blockSize: bodyHeight } : undefined}>{children}</div>
         </div>
-        {footer && <div className="shrink-0 border-t border-line-strong bg-paper px-4 py-3 sm:px-5">{footer}</div>}
+        {footer && <div className={`shrink-0 border-t border-line-strong bg-paper px-4 sm:px-5 ${compactFooter ? "py-2" : "py-3"}`}>{footer}</div>}
       </div>}
     </dialog>
   );

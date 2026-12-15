@@ -869,12 +869,6 @@
   font-size: .9rem;
 }
 
-.postcardCategory {
-  margin-bottom: 6px;
-  color: var(--member-ink, #013836);
-  font: 1.1rem/1.2 var(--font-retro);
-}
-
 .postcardFooter {
   display: flex;
   align-items: center;

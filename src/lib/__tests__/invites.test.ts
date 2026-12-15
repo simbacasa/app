@@ -1,12 +1,14 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { newInviteCode, inviteUrl } from "../invites";
 import { contactChannels } from "../contact";
 import { joinSchema, profileSchema } from "../validation";
+import { lionAvatarIds, lionAvatarUrl } from "../lion-avatars";
+import { profilePortraitImage } from "../profile-portrait-image";
 
 describe("invite codes", () => {
-  it("are 12 unambiguous characters", () => {
+  it("are 24 unambiguous characters", () => {
     const code = newInviteCode();
-    expect(code).toMatch(/^[2-9a-km-zA-HJ-NP-Z]{12}$/);
+    expect(code).toMatch(/^[2-9a-km-zA-HJ-NP-Z]{24}$/);
   });
 
   it("don't repeat", () => {
@@ -61,6 +63,23 @@ describe("profile", () => {
     expect(profileSchema.safeParse({ avatarKey: null }).success).toBe(true);
     expect(profileSchema.safeParse({ avatarKey: "https://evil.example/x.jpg" }).success).toBe(false);
     expect(profileSchema.safeParse({ avatarKey: "uploads/0b6e7c1e-3f4a-4c55-9a6d-2b1f0c9e8d7a.jpg" }).success).toBe(false);
+  });
+
+  it("accepts only known local lion portraits and leaves an omitted choice untouched", () => {
+    expect(profileSchema.safeParse({ avatarId: "classic" }).success).toBe(false);
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      for (const avatarId of lionAvatarIds) {
+        expect(profileSchema.safeParse({ avatarId }).success).toBe(true);
+        expect(profilePortraitImage({ avatarId })).toBe(lionAvatarUrl(avatarId));
+      }
+      expect(profileSchema.safeParse({ avatarId: "../private/id" }).success).toBe(false);
+      expect(profileSchema.safeParse({ avatarId: "classic", avatarKey: null }).success).toBe(false);
+      expect(profilePortraitImage({})).toBeUndefined();
+      expect(profilePortraitImage({ avatarKey: null })).toBe(lionAvatarUrl("classic"));
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("caps the description", () => {

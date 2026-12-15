@@ -1,5 +1,7 @@
 "use client";
 
+import { trackLaunchEvent } from "@/lib/launch-analytics";
+
 import { applicationSavedKey } from "@/components/v6/application-transmission";
 import { IdPhotoPrivacy } from "@/components/id-photo-privacy";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
@@ -185,7 +187,8 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
       }
       try { sessionStorage.setItem(applicationSavedKey, String(Date.now())); } catch { /* The confirmation still works. */ }
       setBusy("sent");
-      router.refresh();
+      trackLaunchEvent("application_submitted");
+    router.refresh();
     } catch (error) {
       setError(error instanceof Error ? error.message : "We couldn’t send your photos. Try again.");
       setBusy(null);

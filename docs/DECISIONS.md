@@ -1,5 +1,8 @@
 # Decisions
 
+> **15 December 2026 update.** [Current launch model and implementation handover](MEMBERSHIP_LAUNCH_2026-12-15.md) supersede earlier pricing, activation, recurring availability and connection payment decisions below. Older contract terms remain historical records.
+
+
 Product decisions that code must follow, and why. Read this before adding a
 rule, a limit, an expiry, a safeguard or a new level of access. If a change
 would contradict an entry here, ask Ezequiel or Boris first instead of
@@ -157,11 +160,12 @@ sites can't turn it on. So:
 - The Telegram delivery worker uses the existing daily job and sends at most one digest per member per Berlin calendar day. It skips uncertain previous sends to avoid duplicates and retries explicit Telegram failures.
 - AI-assisted matching and a dedicated personal matching dashboard remain post-launch work.
 
-### Monthly membership contributions
+### Launch membership contributions
 
-New memberships renew monthly from €5. Happy Roar (€5), Mighty Roar (€10)
-and Roar Your Way (whole euros from €5) are prices for the same membership
-and carry identical access. Changes apply at renewal and ordinary
-cancellation ends at the end of the current paid period. Historical annual
-agreements keep their original terms. See [paid publishing](PAID_PUBLISHING.md)
-for Stripe configuration and accounting.
+New recurring memberships start at €5 monthly or €30 annually. Whole-euro contributions above either minimum carry the same publishing rights. The one-time €7 community joining contribution is collected only after application approval and verification, unless the launch waiver applies. The recurring plan remains optional for browsing and community contact. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
+
+## Essential email and Telegram
+
+Telegram remains the sign-in and community communication channel. Ask for email in paid Stripe Checkout and use that private billing address for contractual communication. Keep the public declaration paths usable for people who cannot sign in. Stripe owns payment documents. SimbaCasa owns the contract and declaration confirmations. See [Email collection and transactional delivery](TRANSACTIONAL_EMAIL.md).
+
+See [account email, declarations and analytics review](ACCOUNT_EMAIL_ANALYTICS_REVIEW.md) for the updated account email decision, implementation and launch checks.

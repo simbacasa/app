@@ -1,6 +1,7 @@
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import Link from "next/link";
+import { coverPosition } from "@/lib/property-details";
 import type { ResultListing, ResultHost } from "@/lib/search";
 import type { NearMiss } from "@/lib/matching";
 import { explainShortfall } from "@/lib/matching";
@@ -244,7 +245,7 @@ function StayPrice({ listing, stay, partial = false, locale }:
 function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap?: boolean; locale: "en" | "de" }) {
   const facts = [
     homeTypeCopy[locale].options[listing.roomType],
-    `sleeps ${listing.maxGuests}`,
+    listing.maxGuests !== null && `suitable for up to ${listing.maxGuests}`,
   ];
   if (listing.roomType === "shared" && listing.flatmateCount) facts.push(listingDetailCopy[locale].flatmates(listing.flatmateCount));
   if (listing.flintaOnly) facts.push("FLINTA only");
@@ -293,7 +294,7 @@ function HostLine({ host }: { host: ResultHost }) {
 function Cover({ listing, href, locale, muted = false }: {
   listing: ResultListing; href: string; locale: "en" | "de"; muted?: boolean;
 }) {
-  const ratio = "aspect-[16/10] sm:aspect-[4/3]";
+  const ratio = "aspect-[4/3]";
   const frame = `w-full shrink-0 self-start sm:w-[43%] ${muted ? "sm:opacity-95" : ""}`;
 
   if (!listing.coverPhotoKey) {
@@ -306,7 +307,7 @@ function Cover({ listing, href, locale, muted = false }: {
 
   return (
     <PhotoCarousel variant="card" className={frame} aspectClass={ratio} href={href} listingTitle={listing.title}
-      locale={locale} urls={(listing.photoKeys ?? [listing.coverPhotoKey]).map((key) => photoUrl(key, 800))} />
+      locale={locale} coverPosition={coverPosition(listing.coverFraming)} urls={(listing.photoKeys ?? [listing.coverPhotoKey]).map((key) => photoUrl(key, 800))} />
   );
 }
 

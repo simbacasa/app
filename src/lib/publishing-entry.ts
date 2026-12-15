@@ -1,3 +1,4 @@
+import { eligibleForActivation } from "./community-activation-policy";
 import { knownNotificationConnection } from "@/lib/bot-messages";
 import { getDb } from "@/db";
 import { hasContact } from "@/lib/contact";
@@ -11,7 +12,7 @@ import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { ownPublishedPlaces } from "@/lib/swap";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
-export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams | Record<string, string | string[] | undefined>): Promise<PublishingEntry> {
+export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams | Record<string, string | string[] | undefined>, publishing = false): Promise<PublishingEntry> {
   const offer = kind === "offer";
   const path = offer ? postFormHref(raw) : searchPostHref(raw);
   const next = new URLSearchParams({ next: path });
@@ -31,12 +32,18 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
     message: "Complete your introduction and accept the House Rules before you publish.",
     action: { href: `/join?${next}`, label: "Continue account setup" },
   } };
+  if (eligibleForActivation(user)) return { requirement: {
+    title: "Activate your verified profile",
+    message: "Your application was approved. Complete the one-time €7 joining contribution to activate your profile.",
+    action: { href: "/join/activate", label: "Activate your profile" },
+  } };
   if (!isMember(user)) return { requirement: {
     title: "Membership approval needed",
     message: "An admin needs to approve your membership before you can publish.",
     action: { href: `/join?${next}`, label: "Check application status" },
   } };
-  if (needsIdCheckToPublish(user)) return { requirement: {
+  const needsVerification = needsIdCheckToPublish(user);
+  if (publishing && needsVerification) return { requirement: {
     title: user.idCheckStatus === "submitted" ? "ID verification in review" : "Verify your identity",
     message: user.idCheckStatus === "submitted"
       ? "We’re reviewing your ID. Check your verification status before continuing with this post."
@@ -45,12 +52,12 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
   } };
 
   if (offer) {
-    if (await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
+    if (!needsVerification && await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
       return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
     return { ready: { ownerId: user.id, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
-  if (await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
+  if (!needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
   return { ready: { ownerId: user.id, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path) } };

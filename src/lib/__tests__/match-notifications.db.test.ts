@@ -8,13 +8,13 @@ import { TelegramError, TelegramUnreachableError } from "@/lib/telegram-api";
 import { withPostOwnerLock } from "@/lib/post-limits";
 
 const { deliveries, failures } = vi.hoisted(() => ({
-  deliveries: [] as { chat_id: number; text: string }[],
+  deliveries: [] as { chat_id: number; text: string; reply_markup?: unknown }[],
   failures: new Map<number, Error>(),
 }));
 vi.mock("@/lib/telegram-api", async (original) => ({
   ...await original<typeof import("@/lib/telegram-api")>(),
   isBotConfigured: () => true,
-  botCall: async (method: string, params: { chat_id: number; text: string }) => {
+  botCall: async (method: string, params: { chat_id: number; text: string; reply_markup?: unknown }) => {
     if (method !== "sendMessage") throw new Error(`Unexpected Telegram method: ${method}`);
     deliveries.push(params);
     const failure = failures.get(params.chat_id);
@@ -52,6 +52,12 @@ function messages(chatId: number) {
   return deliveries.filter(params => params.chat_id === chatId).map(params => params.text);
 }
 
+function actionUrl(chatId: number, index = 0) {
+  const params = deliveries.filter(delivery => delivery.chat_id === chatId)[index];
+  const markup = params.reply_markup as { inline_keyboard: { url: string }[][] };
+  return markup.inline_keyboard[0][0].url;
+}
+
 it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches and ignores unchanged offers", async () => {
   const subscribed = await member("instant", 891001);
   const off = await member("off", 891002);
@@ -61,7 +67,7 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   const offer = await createListing(db!, host, "published", "One instant offer");
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(messages(891001)).toHaveLength(1);
-  expect(messages(891001)[0]).toContain(`/listing/${offer}`);
+  expect(actionUrl(891001)).toContain(`/listing/${offer}`);
   expect(messages(891001)[0]).toContain("Fits your search");
   expect(messages(891002)).toEqual([]);
   await db!`UPDATE housing_requests SET match_notification_mode = 'daily' WHERE id IN (${first}, ${second})`;
@@ -74,7 +80,7 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
 
 it.skipIf(!hasTestDatabase)("combines the daily search and instant near-match searches without duplicate listings", async () => {
   const owner = await member("digest", 891003);
-  await search(owner, "daily");
+  const daily = await search(owner, "daily");
   await search(owner, "instant", { start: 14, end: 34 });
   const offer = await createListing(db!, host, "published", "One near offer");
   await db!`UPDATE availability_blocks SET end_day = ${today + 30} WHERE listing_id = ${offer}`;
@@ -86,7 +92,8 @@ it.skipIf(!hasTestDatabase)("combines the daily search and instant near-match se
   expect(messages(891003)).toHaveLength(1);
   expect(digest).toContain("Almost a match");
   expect(digest).toMatch(/18 of your 20 nights/);
-  expect(digest.split(`/listing/${offer}`)).toHaveLength(2);
+  expect(digest.split("One near offer")).toHaveLength(2);
+  expect(actionUrl(891003)).toContain(`/explore?mine=${daily}`);
   expect(digest.split("Berlin,")).toHaveLength(3);
 });
 
@@ -130,7 +137,7 @@ it.skipIf(!hasTestDatabase)("matches remaining requested dates and stops after t
   await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", { startDay: today + 22, endDay: today + 32 }, tx));
   await notifySearchMatches(id);
   expect(messages(891009)).toHaveLength(2);
-  expect(messages(891009)[1]).toContain(`/listing/${later}`);
+  expect(actionUrl(891009, 1)).toContain(`/listing/${later}`);
 });
 
 it.skipIf(!hasTestDatabase)("retries explicit delivery failures and holds ambiguous sends", async () => {

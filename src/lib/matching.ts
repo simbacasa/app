@@ -70,7 +70,7 @@ export interface HostTerms {
   blocks: Block[];
   minNights: number | null;
   maxNights: number | null;
-  maxGuests: number;
+  maxGuests: number | null;
   /**
    * What the place costs per night: for a search, the price for this stay as
    * it would be billed (pricing.ts stayPricePerNight), not the cheapest rate.
@@ -80,7 +80,7 @@ export interface HostTerms {
 
 export interface SearchCriteria {
   stay: Stay;
-  guests: number;
+  guests: number | null;
   maxPricePerNightCents: number | null;
   /** The unit the seeker gave their budget in, so "over budget" speaks it too. */
   budgetPeriod?: BudgetPeriod;
@@ -147,7 +147,7 @@ export function hostAcceptsLength(host: Pick<HostTerms, "minNights" | "maxNights
 export function isExactMatch(host: HostTerms, criteria: SearchCriteria): boolean {
   const nights = stayNights(criteria.stay);
   if (nights < 1) return false;
-  if (host.maxGuests < criteria.guests) return false;
+  if (host.maxGuests !== null && criteria.guests !== null && host.maxGuests < criteria.guests) return false;
   if (criteria.maxPricePerNightCents !== null &&
       host.pricePerNightCents > criteria.maxPricePerNightCents) return false;
   if (!hostAcceptsLength(host, nights)) return false;
@@ -227,7 +227,7 @@ export function scoreNearMiss(host: HostTerms, criteria: SearchCriteria): NearMi
       ...(criteria.budgetPeriodNights ? { periodNights: criteria.budgetPeriodNights } : {}),
     });
   }
-  if (host.maxGuests < guests) {
+  if (host.maxGuests !== null && guests !== null && host.maxGuests < guests) {
     shortfalls.push({ kind: "tooSmall", sleeps: host.maxGuests, needed: guests });
   }
 

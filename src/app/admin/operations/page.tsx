@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getSql } from "@/db";
 import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import { formatRange, todayInBerlin } from "@/lib/dates";
-import { launchPublicationSource } from "@/lib/publishing-rights";
+import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { HqActions } from "@/components/admin-actions";
 
 export const dynamic = "force-dynamic";
@@ -178,7 +178,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     const audit = await db`SELECT a.action,a.target,a.reason,a.created_at,h.email FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id ORDER BY a.id DESC LIMIT 100`;
     body = <><dl className="space-y-2 border border-line bg-paper p-4">
       <div><dt className="font-medium">Environment</dt><dd>Synthetic local test. Password-only HQ access is disabled in production.</dd></div>
-      <div><dt className="font-medium">Launch posting entitlement</dt><dd>{launchPublicationSource(today) ? "Active" : "Inactive"}</dd></div>
+      <div><dt className="font-medium">Launch posting entitlement</dt><dd>{inFreeLaunch(new Date(), "publishing") ? "Active" : "Inactive"}</dd></div>
       <div><dt className="font-medium">Sessions</dt><dd>Four-hour expiry. Sign out revokes the current session.</dd></div>
       <div><dt className="font-medium">Team access</dt><dd>Owners manage operations. Reviewers review applications and identity checks.</dd></div>
     </dl><h2 className="v6-h2 mt-5">Audit history</h2>

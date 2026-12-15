@@ -1,0 +1,60 @@
+type Copy = readonly [heading: string, body: string, button: string, path: string];
+
+const messages = {
+  connected: [
+    ["Hey, welcome to SimbaCasa! 🦁", "We'll keep you posted here.", "Open SimbaCasa", "/"],
+    ["Hey, willkommen bei SimbaCasa! 🦁", "Hier halten wir dich auf dem Laufenden.", "SimbaCasa öffnen", "/"],
+  ],
+  submitted: [
+    ["Thanks for applying! 🦁", "We'll have a look at your application and be in touch soon.", "My application", "/join"],
+    ["Danke für deine Bewerbung! 🦁", "Wir schauen sie uns an und melden uns bald bei dir.", "Meine Bewerbung", "/join"],
+  ],
+  followup: [
+    ["Almost there!", "We just need a little more information.", "My application", "/join"],
+    ["Fast geschafft!", "Wir brauchen noch ein paar Informationen von dir.", "Meine Bewerbung", "/join"],
+  ],
+  identity: [
+    ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
+    ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
+  ],
+  joining: [
+    ["You're almost in! 🦁", "Your application has been approved. One last step: your €7 joining contribution, including your ID check.", "Join the pride", "/join/activate"],
+    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 7 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
+  ],
+  welcome: [
+    ["Welcome to the pride! 🦁", "You're all set. Make yourself at home.", "Come on in", "/"],
+    ["Willkommen in unserer Runde! 🦁", "Alles bereit. Fühl dich wie zu Hause.", "Komm rein", "/"],
+  ],
+  rejected: [
+    ["Thanks for your interest in SimbaCasa.", "Unfortunately, we can't welcome you into the community at this time.", "My application", "/join"],
+    ["Danke für dein Interesse an SimbaCasa.", "Leider können wir dich zurzeit nicht in die Community aufnehmen.", "Meine Bewerbung", "/join"],
+  ],
+  invitation: [
+    ["A little news from your pride! 🦁", "There's an update on one of your invitations.", "My invitations", "/invite"],
+    ["Kleine Neuigkeiten aus deiner Runde! 🦁", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
+  ],
+  connectedGuest: [
+    ["You found a home! ☀️", "Happy for you. Make yourself at home.", "My connections", "/profile"],
+    ["Du hast ein Zuhause gefunden! ☀️", "Wir freuen uns für dich. Fühl dich wie zu Hause.", "Meine Kontakte", "/profile"],
+  ],
+  connectedHost: [
+    ["Your home found someone! 🦁", "Thanks for sharing a little part of your world.", "My posts", "/my-listings"],
+    ["Jemand hat dein Zuhause gefunden! 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],
+  ],
+  offer: [
+    ["Your home is on the Noticeboard! 🏠", "", "View my post", "/listing/"],
+    ["Dein Zuhause ist am Schwarzen Brett! 🏠", "", "Meinen Beitrag ansehen", "/listing/"],
+  ],
+  search: [
+    ["Your search is out there! ☀️", "", "View my search", "/requests/"],
+    ["Deine Suche ist online! ☀️", "", "Meine Suche ansehen", "/requests/"],
+  ],
+} satisfies Record<string, readonly [Copy, Copy]>;
+
+export type CommunityMessage = keyof typeof messages;
+export const communityMessageKinds = Object.keys(messages) as CommunityMessage[];
+
+export function telegramCommunityCopy(kind: CommunityMessage, de: boolean, details?: { id: number; title?: string }) {
+  const [heading, body, button, path] = messages[kind][de ? 1 : 0];
+  return { heading, body: details?.title ?? body, button, path: path + (details?.id ?? "") };
+}

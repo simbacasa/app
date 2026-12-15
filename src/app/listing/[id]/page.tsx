@@ -1,12 +1,11 @@
 import { experienceCounts } from "@/components/experience-breakdown";
 import { OfferExperiences } from "@/components/offer-experiences";
-import { PledgeMark } from "@/components/brand/trust";
 import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
 import { Suspense } from "react";
 import { utilityLabels } from "@/lib/utilities";
-import { amenityLabels, describeProperty } from "@/lib/property-details";
+import { amenityLabels, retainedHomeFeatures, type HomeAmenity } from "@/lib/property-details";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
@@ -66,7 +65,7 @@ export default async function ListingPage({ params, searchParams }: {
   const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
     .innerJoin(users, eq(listings.hostId, users.id)).where(and(eq(listings.id, id), liveOfferFilter())).limit(1) : [];
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
-  if ((listing.status === "paused" && !isOwner) || (!viewer && !live)) notFound();
+  if (!isOwner && (listing.status === "paused" || (listing.status === "published" && !live))) notFound();
   // Signed-in people see the whole post (never the street address); who's
   // hosting, contacting them and their member page are for members.
   const member = isOwner || canSeeNames(viewer);
@@ -86,12 +85,12 @@ export default async function ListingPage({ params, searchParams }: {
 
   // How well it fits the search you came from, or else your own search post here.
   let fit: { fit: DetailFit; against: string } | null = null;
-  if (!isOwner) {
+  if (!isOwner && live) {
     const fromUrl = wantsFromSearchUrl(searchUrl);
     if (fromUrl) {
       const f = homeFit(listing, fromUrl);
       if (f) fit = { fit: f, against: `with the search you came from, ${formatRange(fromUrl.checkIn, fromUrl.checkOut)}` };
-    } else if (viewer) {
+    } else if (viewer.idCheckStatus === "verified") {
       const best = bestHomeFit(listing, (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest));
       if (best) fit = { fit: best.fit, against: best.label };
     }
@@ -100,17 +99,49 @@ export default async function ListingPage({ params, searchParams }: {
   const rates = quotedRates(listing);
   const copy = listingDetailCopy[locale];
   const homeType = copy.roomTypes[listing.roomType];
+  const de = locale === "de";
+  const details = listing.propertyDetails;
+  const amenityNames: Record<HomeAmenity, string> = de ? {
+    wifi: "WLAN", workspace: "Arbeitsplatz", elevator: "Aufzug", stepFreeEntrance: "Stufenloser Eingang",
+    balcony: "Balkon", bathtub: "Badewanne", washer: "Waschmaschine", dishwasher: "Geschirrspüler", terrace: "Terrasse", garden: "Gartenzugang",
+  } : amenityLabels;
+  const amenityIcons: Partial<Record<HomeAmenity, OverviewFact["icon"]>> = {
+    wifi: "room", workspace: "room", garden: "heart",
+  };
   const facts: OverviewFact[] = [
     ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
-    { icon: "people", text: copy.sleeps(listing.maxGuests) },
-    ...(listing.minNights || listing.maxNights ? [{ icon: "calendar" as const, text: listingStayLength(listing.minNights, listing.maxNights, locale) }] : []),
-    ...(listing.depositCents > 0 ? [{ icon: "euro" as const, text: copy.deposit(formatMoney(listing.depositCents, listing.currency)) }] : []),
+    ...(listing.maxGuests !== null ? [{ icon: "people" as const, text: copy.sleeps(listing.maxGuests) }] : []),
     ...(listing.anmeldung ? [{ icon: "pin" as const, text: copy.registration }] : []),
   ];
-  if (listing.petsAllowed) facts.push({ icon: "heart", text: copy.pets });
+  if (listing.country === "DE" && details?.registrationPossible === false) {
+    facts.push({ icon: "pin", text: de ? "Anmeldung nicht möglich" : "Anmeldung not possible" });
+  }
+  if (details?.petPolicy === "by_agreement") {
+    facts.push({ icon: "heart", text: de ? "Haustiere nach Absprache" : "Pets by agreement" });
+  } else if (details?.petPolicy === "not_allowed") {
+    facts.push({ icon: "heart", text: de ? "Keine Haustiere erlaubt" : "Pets not allowed" });
+  } else if (listing.petsAllowed || details?.petPolicy === "welcome") {
+    facts.push({ icon: "heart", text: copy.pets });
+  }
   if (listing.flintaOnly) facts.push({ icon: "verified", text: copy.flinta });
 
-  for (const text of describeProperty(listing.propertyDetails)) facts.push({ icon: "room", text });
+  if (details) {
+    if (details.sizeSqm != null) facts.push({ icon: "room", text: `${details.sizeSqm} m²` });
+    if (details.bedrooms != null) facts.push({ icon: "room", text: `${details.bedrooms} ${de ? "Schlafzimmer" : details.bedrooms === 1 ? "bedroom" : "bedrooms"}` });
+    if (details.furnishing) facts.push({ icon: "room", text: de ? {
+      Furnished: "Möbliert", "Partly furnished": "Teilmöbliert", Unfurnished: "Unmöbliert",
+    }[details.furnishing] : details.furnishing });
+    if (details.smoking) facts.push({ icon: "room", label: de ? "Rauchen in Innenräumen" : "Smoking indoors", text: de ? {
+      Allowed: "Erlaubt", "Not allowed": "Nicht erlaubt", "Ask me": "Bitte nachfragen",
+    }[details.smoking] : details.smoking });
+    if (details.floor) facts.push({ icon: "room", label: de ? "Etage" : "Floor", text: details.floor });
+    for (const key of retainedHomeFeatures) {
+      const known = details.featureFlags?.[key];
+      if (known === true || details.amenities.includes(key)) facts.push({ icon: amenityIcons[key] ?? "room", text: amenityNames[key] });
+      else if (known === false) facts.push({ icon: amenityIcons[key] ?? "room", label: amenityNames[key], text: de ? "Nicht vorhanden" : "Not available" });
+    }
+    if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: "room", text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
+  }
 
   const contactProps = {
     listingId: listing.id,
@@ -135,10 +166,12 @@ export default async function ListingPage({ params, searchParams }: {
         ))}
       </ul>
       {listing.utilityStatus !== null && <p className="mt-2 text-sm text-ink-soft">
-        Utilities: {utilityLabels[listing.utilityStatus]}
+        {de ? "Nebenkosten" : "Utilities"} · {de ? {
+          included: "Inklusive", partly_included: "Teilweise inklusive", not_included: "Nicht inklusive",
+        }[listing.utilityStatus] : utilityLabels[listing.utilityStatus]}
       </p>}
       {listing.mandatoryCosts && <p className="mt-1 break-words text-sm text-ink-soft">
-        Mandatory costs outside rent · {listing.mandatoryCosts}
+        {de ? "Verpflichtende Zusatzkosten" : "Mandatory costs outside rent"} · {listing.mandatoryCosts}
       </p>}
     </>
   );
@@ -169,13 +202,13 @@ export default async function ListingPage({ params, searchParams }: {
         </p>
       )}
 
-      {isOwner && justPosted && listing.status === "published" && (
+      {isOwner && viewer.idCheckStatus === "verified" && justPosted && listing.status === "published" && (
         <Moment title="Your home is up." className="mb-6 max-w-md">
           It&apos;s on the board now. People searching your dates will find it
           and can say hello on Telegram.
         </Moment>
       )}
-      {isOwner && justPosted && listing.status === "published" && <WhosLooking listing={listing} />}
+      {isOwner && viewer.idCheckStatus === "verified" && justPosted && listing.status === "published" && <WhosLooking listing={listing} />}
 
       <div className="grid items-start gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:gap-y-0">
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
@@ -192,21 +225,15 @@ export default async function ListingPage({ params, searchParams }: {
             <h1 id="listing-title" className="v6-h1 text-balance [overflow-wrap:anywhere]">{listing.title}</h1>
             <p className="mt-1.5 text-sm text-ink-muted">{place} · {homeType}</p>
           </header>
-          <section aria-label="Price and availability" className={infoFrame + " space-y-4"}>
+          <section aria-label="Price and availability" className={infoFrame + " space-y-3"}>
             <div>
               <h2 className="mb-1 font-retro text-lg text-petrol">{locale === "de" ? "Miete" : "Rent"}</h2>
               {price}
-              {listing.fairRentPledged && (
-                <details className="mt-2">
-                  <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-                    <PledgeMark prominent gold />
-                    <span className="grid size-4 place-items-center rounded-full border border-petrol text-[10px] leading-none text-petrol" aria-hidden="true">i</span>
-                    <span className="sr-only">About the pledge</span>
-                  </summary>
-                  <p className="text-sm text-ink-muted">The Fair Rent Pledge is the host's own promise. SimbaCasa does not check the price.</p>
-                </details>
-              )}
             </div>
+            {listing.depositCents > 0 && <p className="text-sm text-ink-soft">{copy.deposit(formatMoney(listing.depositCents, listing.currency))}</p>}
+            {(listing.minNights !== null || listing.maxNights !== null) && <p className="text-sm text-ink-soft">
+              {listingStayLength(listing.minNights, listing.maxNights, locale)}
+            </p>}
             <AvailabilityCalendar blocks={listing.blocks} flexibleDays={listing.flexibleDays} locale={locale} popup />
             {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
           </section>
@@ -232,11 +259,6 @@ export default async function ListingPage({ params, searchParams }: {
             <ListingFacts facts={facts} />
             {listing.roomType === "shared" && listing.propertyDetails?.sharedLiving && (
               <p className="mt-3 whitespace-pre-wrap break-words text-sm text-ink-soft">{listing.propertyDetails.sharedLiving}</p>
-            )}
-            {!!listing.propertyDetails?.amenities.length && (
-              <ul aria-label="What you’ll find here" className="mt-3 grid grid-cols-2 gap-2 text-sm sm:gap-x-5">
-                {listing.propertyDetails.amenities.map(amenity => <li key={amenity}>{amenityLabels[amenity]}</li>)}
-              </ul>
             )}
           </section>
           {(distinctSummary || listing.description?.trim()) && (

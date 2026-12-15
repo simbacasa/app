@@ -27,6 +27,10 @@ export const LOCAL_OFFER_TEST_MEMBERS = [
   { id: "demo_host_jules", label: "Jules", note: "Approved demo host" },
   { id: "demo_host_lina", label: "Lina", note: "Approved demo host" },
   { id: "demo_host_noah", label: "Noah", note: "Approved demo host" },
+  { id: "demo_fresh_applicant_alex", label: "Alex", note: "Start a new application" },
+  { id: "demo_fresh_applicant_sam", label: "Sam", note: "Start a new application" },
+  { id: "demo_fresh_applicant_ines", label: "Ines", note: "Start a new application" },
+  { id: "demo_fresh_applicant_remy", label: "Remy", note: "Start a new application" },
 ] as const;
 
 export function getDevTestMembers() {

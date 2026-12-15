@@ -7,7 +7,6 @@ import { requestPeriods } from "@/lib/request-periods";
 import { type HousingRequest, type listMemberSearches } from "@/lib/requests";
 import { Avatar } from "@/components/avatar";
 import { PreviewContactRow } from "@/components/member-contact-row";
-import { VerifiedMark } from "@/components/brand/trust";
 import { Icon } from "@/components/v3/kit";
 import { cardPhotoFrame, polaroidGridCard } from "./polaroid";
 
@@ -18,13 +17,12 @@ const descriptions = {
   de: { shared: "Sucht ein Zimmer", whole_flat: "Sucht eine ganze Unterkunft", either: "Sucht ein Zimmer oder eine ganze Unterkunft" },
 };
 
-export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, verified = false }: {
+export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false }: {
   request: Pick<HousingRequest, "id" | "city" | "areas" | "checkIn" | "checkOut" | "requestedPeriods" | "coveredPeriods" | "datesFlexible" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency">;
   member: SearchMember;
   href?: string;
   locale?: "en" | "de";
   match?: React.ReactNode;
-  verified?: boolean;
   discovery?: boolean;
 } & ({ homepage: true; viewer: Parameters<typeof canSeeNames>[0] } | { homepage?: false; viewer: User | null })) {
   const de = locale === "de";
@@ -75,17 +73,15 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           </span>
         </p>}
         {budget && <p className="mt-1 text-sm font-semibold text-ink">{de ? "Bis" : "Up to"} {budget}</p>}
-        {(discovery || (verified && identity?.idChecked)) && <div data-postcard-meta={discovery || undefined}
-          className={discovery ? "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" : undefined}>
-          {verified && identity?.idChecked && <VerifiedMark className={discovery ? "" : "mt-2"} label={de ? "Verifiziert" : "Verified member"} />}
-          {discovery && <Link href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
-            {de ? "Gesuch ansehen ›" : "View search ›"}
-          </Link>}
+        {discovery && <div data-postcard-meta className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
+            {de ? "Mehr lesen ›" : "Read more ›"}
+          </Link>
         </div>}
       </div>
       {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}
       {!homepage && <div className="relative z-10 mt-auto self-start empty:hidden [&:not(:empty)]:pt-1">
-        <PreviewContactRow actionsOnly kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
+        <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
       </div>}
     </article>
   );

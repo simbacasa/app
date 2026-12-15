@@ -1,5 +1,6 @@
 "use client";
 
+import { Notification } from "@/components/v6/notification";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 
@@ -57,7 +58,7 @@ export function StayFeedbackForm({
   }
 
   if (saved && !onSavedHref) {
-    return <p className="text-[0.9375rem] text-ink" role="status">Thank you. The SimbaCasa team will read it.</p>;
+    return <Notification tone="success">Thank you. The SimbaCasa team will read it.</Notification>;
   }
 
   return (
@@ -84,7 +85,7 @@ export function StayFeedbackForm({
                 className="field mt-1.5 min-h-24" />
       <p id={`${id}-private`} className="mt-1.5 text-sm text-ink-muted">Only the SimbaCasa team reads this.</p>
 
-      {error && <p className="mt-3 text-[0.9375rem] text-delete" role="alert">{error}</p>}
+      {error && <Notification tone="error" className="mt-3">{error}</Notification>}
 
       <button type="button" className="btn btn-primary mt-4 w-full sm:w-auto" disabled={!mood || busy || (concern && !note.trim())} onClick={submit}>
         {busy ? "Sending…" : initial ? "Save changes" : "Send to the team"}

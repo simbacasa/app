@@ -70,7 +70,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         <Link href={`/admin/membership?${new URLSearchParams({ member: person.id, ...(query ? { q: query } : {}) })}`} className="v6-link">{person.name ?? person.id}</Link>
         <p className="text-sm">Community {person.approval} · ID {person.idCheck} · Billing {person.billing ?? "no recurring subscription"}</p>
         <p className="text-sm">
-          {person.amount !== null && <>{person.interval === "month" ? (person.amount === 500 ? "Happy Roar" : person.amount === 1000 ? "Mighty Roar" : "Roar Your Way") : "Legacy contribution"} · {contribution(person.amount, "en")} / {person.interval ?? "period"} incl. VAT · </>}
+          {person.amount !== null && <>{"Membership contribution"} · {contribution(person.amount, "en")} / {person.interval ?? "period"} incl. VAT · </>}
           {person.start && <>Started {billingDate(person.start, "en")} · </>}
           {person.cancel && <>Cancellation takes effect {billingDate(person.cancel, "en")} · </>}
           {person.renewal && <>Renewal {billingDate(person.renewal, "en")} · </>}

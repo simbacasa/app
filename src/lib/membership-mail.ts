@@ -1,26 +1,13 @@
-import { and, eq, gt, isNotNull, isNull, like, lte } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { membershipBilling, membershipBillingMail, publishingMemberships } from "@/db/schema";
-import { billingDate, contribution, membershipTestInbox, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt } from "./membership-contract";
+import { billingEmailDispatches, membershipBilling, membershipBillingMail } from "@/db/schema";
+import { billingDate, contribution, membershipTestEmails, renewalGraceEnd, unpaidEndsAt } from "./membership-contract";
 import { todayInBerlin } from "./dates";
 import { siteUrl } from "./bot";
+import { billingDispatchReady, billingEmailConfigured, sendBillingEmail } from "./billing-email";
 
-export async function sendBillingEmail(key: string, to: string, subject: string, text: string) {
-  const token = process.env.RESEND_API_KEY;
-  const from = process.env.MEMBERSHIP_EMAIL_FROM;
-  if (!renewalTestEnabled() || !token || !from || !membershipTestInbox(to)) return false;
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "content-type": "application/json", "Idempotency-Key": key },
-      body: JSON.stringify({ from, to: [to], subject, text }),
-      signal: AbortSignal.timeout(8000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
+export { sendBillingEmail } from "./billing-email";
 
 export function reminderKind(now: Date, renewal: Date): "30" | "7" | null {
   const days = todayInBerlin(renewal) - todayInBerlin(now);
@@ -28,9 +15,12 @@ export function reminderKind(now: Date, renewal: Date): "30" | "7" | null {
 }
 
 export async function sendMembershipMail(now = new Date(), onlyUserId?: string) {
-  if (!renewalTestEnabled() || !process.env.RESEND_API_KEY || !process.env.MEMBERSHIP_EMAIL_FROM) return 0;
+  if (!billingEmailConfigured()) return 0;
   const db = getDb();
-  if (!onlyUserId) {
+  // Existing membership terms promise specific renewal and grace-period notices.
+  // Delegate them only after the Stripe configuration has been confirmed to cover them.
+  const stripePaymentNotices = process.env.STRIPE_MEMBERSHIP_PAYMENT_NOTICES === "1";
+  if (!onlyUserId && !stripePaymentNotices) {
     const failed = await db.select().from(membershipBilling).where(and(
       isNotNull(membershipBilling.failedInvoiceId),
       lte(membershipBilling.failedPeriodAt, new Date(now.getTime() - 7 * 86_400_000)),
@@ -54,13 +44,29 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     }
   }
 
+  const dispatch = alias(billingEmailDispatches, "membership_mail_dispatch");
+  const kinds: (typeof membershipBillingMail.$inferSelect)["kind"][] = ["contract", "refund", "cancelled", "cancellation-date", "ended-unpaid"];
+  if (!stripePaymentNotices) kinds.push("30", "7", "failed", "failed-7");
   const queue = await db.select({ message: membershipBillingMail, member: membershipBilling })
-    .from(membershipBillingMail).innerJoin(membershipBilling, eq(membershipBillingMail.userId, membershipBilling.userId))
-    .where(and(isNull(membershipBillingMail.sentAt), onlyUserId ? eq(membershipBillingMail.userId, onlyUserId) : undefined))
+    .from(membershipBillingMail).leftJoin(membershipBilling, eq(membershipBillingMail.userId, membershipBilling.userId))
+    .leftJoin(dispatch, eq(dispatch.key, membershipBillingMail.key))
+    .where(and(isNull(membershipBillingMail.sentAt), inArray(membershipBillingMail.kind, kinds),
+      onlyUserId ? eq(membershipBillingMail.userId, onlyUserId) : undefined,
+      inArray(sql`lower(coalesce(${membershipBillingMail.payload}->>'recipient', ${membershipBilling.email}))`, membershipTestEmails()),
+      or(isNull(dispatch.key), billingDispatchReady(dispatch, now))))
     .orderBy(membershipBillingMail.periodAt).limit(onlyUserId ? 5 : 50);
   let sent = 0;
   for (const { message, member } of queue) {
-    const { kind, periodAt, key } = message;
+    const { kind, periodAt, key, payload } = message;
+    if (payload) {
+      const recipient = payload.recipient || member?.email;
+      if (recipient && await sendBillingEmail(key, recipient, payload.subject, payload.text)) {
+        await db.update(membershipBillingMail).set({ sentAt: now }).where(eq(membershipBillingMail.key, key));
+        sent++;
+      }
+      continue;
+    }
+    if (!member) continue;
     const isReminder = kind === "30" || kind === "7";
     if ((isReminder && (member.cancelAt || member.status !== "active" || member.renewalAt?.getTime() !== periodAt.getTime()
       || periodAt <= now || (kind === "30" && todayInBerlin(periodAt) - todayInBerlin(now) <= 7)))
@@ -73,29 +79,19 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     const amount = contribution(member.contributionCents, "en");
     const manage = siteUrl("/profile/membership");
     const cancel = siteUrl("/membership/cancel");
-    const monthly = member.billingInterval === "month";
-    const germanTerms = siteUrl(monthly ? "/terms#mitgliedschaft" : "/terms#jahresmitgliedschaft");
     let subject: string;
     let body: string;
     if (isReminder) {
       subject = "Your SimbaCasa membership renews soon";
       body = `Your membership renews on ${date} at a total of ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
-    } else if (kind === "paid") {
-      subject = "Thank you for supporting SimbaCasa";
-      const invoiceId = key.slice("paid:".length);
-      const [payment] = await db.select({ cents: publishingMemberships.amountCents }).from(publishingMemberships)
-        .where(and(eq(publishingMemberships.userId, member.userId), like(publishingMemberships.externalRef, `renewal:%:${invoiceId}`)));
-      const paid = contribution(payment?.cents ?? member.contributionCents, "en");
-      const terms = siteUrl(monthly ? "/terms#membership" : "/terms#annual-membership");
-      body = `Your ${monthly ? "monthly" : "annual"} contribution of ${paid} from ${date} has been paid. Your membership renews automatically until cancelled. Terms (${member.consentVersion}): ${terms}\n\nDein ${monthly ? "Monatsbeitrag" : "Jahresbeitrag"} von ${contribution(payment?.cents ?? member.contributionCents, "de")} ab dem ${billingDate(periodAt, "de")} wurde bezahlt. Deine Mitgliedschaft verlängert sich automatisch bis zur Kündigung. AGB (${member.consentVersion}): ${germanTerms}`;
     } else if (kind === "failed" || kind === "failed-7") {
       subject = "Please check your payment method";
-      const grace = billingDate(renewalGraceEnd(periodAt), "en");
+      const grace = billingDate(new Date(periodAt.getTime() + 7 * 86_400_000), "en");
       const end = billingDate(unpaidEndsAt(periodAt), "en");
-      body = `Your renewal payment didn’t go through. Update your payment method from your profile. Publishing access continues until ${grace}. Without payment, the membership ends on ${end}. Your eligible live posts stay visible.`;
+      body = `Your renewal payment didn’t go through. Update your payment method from your profile. New posts require a confirmed payment. Existing eligible paid posts remain visible until ${grace}. If the renewal remains unpaid, the pending charge is closed on ${end}. Your verified community access stays active.`;
     } else if (kind === "ended-unpaid") {
       subject = "Your membership has ended";
-      body = "The unpaid contribution has been waived. Your community account and eligible live posts remain active.";
+      body = "The unpaid contribution has been waived. Your community account remains active. Protected free-launch posts stay eligible for discovery.";
     } else {
       subject = "Membership cancellation confirmation";
       body = `Your membership ends on ${date}. Your community account stays active.\n\nDeine Mitgliedschaft endet am ${billingDate(periodAt, "de")}. Dein Konto bleibt bestehen.`;

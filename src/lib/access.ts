@@ -1,3 +1,4 @@
+import { communityActivationPending } from "./community-activation-policy";
 /**
  * Who sees what (Ezequiel, 9 Dec 2026). Three levels, nothing more:
  *
@@ -14,11 +15,11 @@ import { redirect } from "next/navigation";
 import { awaitingMarketplaceAdmission } from "./onboarding-progress";
 import type { User } from "@/db/schema";
 
-type Viewer = Pick<User, "memberStatus" | "isAdmin" | "isBanned"> | null;
+type Viewer = Pick<User, "memberStatus" | "isAdmin" | "isBanned"> & Parameters<typeof communityActivationPending>[0] | null;
 
 /** Approved members and admins see who posted what. */
 export function canSeeNames(viewer: Viewer): boolean {
-  return Boolean(viewer && !viewer.isBanned && (viewer.memberStatus === "member" || viewer.isAdmin));
+  return Boolean(viewer && !viewer.isBanned && !communityActivationPending(viewer) && (viewer.memberStatus === "member" || viewer.isAdmin));
 }
 
 /** A person shown on a post, minus who they are, for viewers who can't see names. */

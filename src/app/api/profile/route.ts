@@ -3,14 +3,22 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { profileSchema } from "@/lib/validation";
 import { requireUser, authErrorResponse } from "@/lib/session";
-import { photoUrl } from "@/lib/photos";
+import { profilePortraitImage } from "@/lib/profile-portrait-image";
 import { deleteAccount } from "@/lib/account-deletion";
 import { normaliseSocialLink } from "@/lib/social-link";
+import { createUploadUrl, deletePhoto, photoKey } from "@/lib/photos";
 
 export async function PUT(request: Request) {
+  let uploadedKey: string | undefined;
+  let pendingProfile: { userId: string; image: string } | undefined;
   try {
     const user = await requireUser();
-    const parsed = profileSchema.safeParse(await request.json());
+    const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
+    if (multipart && Number(request.headers.get("content-length")) > 550 * 1024) {
+      return Response.json({ error: "That profile photograph is too large." }, { status: 413 });
+    }
+    const form = multipart ? await request.formData() : null;
+    const parsed = profileSchema.safeParse(form ? JSON.parse(String(form.get("profile"))) : await request.json());
     if (!parsed.success) {
       return Response.json(
         { error: parsed.error.issues[0]?.message ?? "Check that and try again." },
@@ -18,22 +26,52 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { name, bio, avatarKey, socialUrl, profileAnswers } = parsed.data;
+    const { name, bio, socialUrl, profileAnswers } = parsed.data;
+    let image = profilePortraitImage(parsed.data);
     const social = socialUrl === undefined ? undefined : normaliseSocialLink(socialUrl);
     if (social && "error" in social) return Response.json({ error: social.error }, { status: 400 });
-    await getDb().update(users).set({
+    if (form) {
+      const photo = form.get("photo");
+      if (!(photo instanceof File) || photo.type !== "image/jpeg" || photo.size < 4 || photo.size > 512 * 1024) {
+        return Response.json({ error: "Choose a valid profile photograph." }, { status: 400 });
+      }
+      const signature = new Uint8Array(await photo.slice(0, 3).arrayBuffer());
+      if (signature[0] !== 255 || signature[1] !== 216 || signature[2] !== 255) {
+        return Response.json({ error: "Choose a valid profile photograph." }, { status: 400 });
+      }
+      const key = photoKey(0, "image/jpeg").replace("listings/0/", "avatars/");
+      const signed = await createUploadUrl(key, "image/jpeg");
+      uploadedKey = key;
+      const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: photo });
+      if (!response.ok) throw new Error("Avatar upload failed");
+      image = profilePortraitImage({ avatarKey: key });
+    }
+    if (uploadedKey && image) pendingProfile = { userId: user.id, image };
+    const [saved] = await getDb().update(users).set({
       ...(name !== undefined ? { name: name || null } : {}),
       ...(bio !== undefined ? { bio: bio || null } : {}),
-      ...(avatarKey !== undefined ? { image: avatarKey ? photoUrl(avatarKey) : null } : {}),
+      ...(image !== undefined ? { image } : {}),
       ...(social ? { socialUrl: social.url } : {}),
       ...(profileAnswers ? {
         profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify(profileAnswers)}::jsonb`,
       } : {}),
       updatedAt: new Date(),
-    }).where(eq(users.id, user.id));
+    }).where(eq(users.id, user.id)).returning({ id: users.id });
+    if (!saved) throw new Error("Profile could not be updated");
 
     return Response.json({ ok: true });
   } catch (error) {
+    if (uploadedKey) {
+      try {
+        // A lost database response can still mean the update committed.
+        const [profile] = pendingProfile
+          ? await getDb().select({ image: users.image }).from(users).where(eq(users.id, pendingProfile.userId))
+          : [];
+        if (!pendingProfile || profile?.image !== pendingProfile.image) await deletePhoto(uploadedKey);
+      } catch {
+        console.error("Could not verify or remove an incomplete profile photo upload.");
+      }
+    }
     return authErrorResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );

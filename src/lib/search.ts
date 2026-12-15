@@ -19,6 +19,8 @@ import { todayInBerlin } from "./dates";
 import { quoteForStay, stayPricePerNight, type FixedStayPrice } from "./pricing";
 import { areaOf } from "./visibility";
 
+import type { CoverFraming } from "./property-details";
+
 interface ListingRow {
   id: number;
   host_id: string;
@@ -36,7 +38,7 @@ interface ListingRow {
   price_per_night_cents: number;
   room_type: "whole_flat" | "shared";
   flatmate_count: number | null;
-  max_guests: number;
+  max_guests: number | null;
   flinta_only: boolean;
   anmeldung: boolean;
   pets_allowed: boolean;
@@ -45,6 +47,7 @@ interface ListingRow {
   min_nights: number | null;
   max_nights: number | null;
   status: string;
+  cover_framing?: CoverFraming | null;
   created_at: number;
   updated_at: number;
   match_changed_at: number;
@@ -67,7 +70,7 @@ export interface ResultListing {
   currency: string;
   roomType: "whole_flat" | "shared";
   flatmateCount: number | null;
-  maxGuests: number;
+  maxGuests: number | null;
   flintaOnly: boolean;
   depositCents: number;
   anmeldung: boolean;
@@ -77,6 +80,7 @@ export interface ResultListing {
   blocks: Block[];
   coverPhotoKey: string | null;
   photoKeys?: string[];
+  coverFraming?: CoverFraming | null;
   /** Nights of the requested stay the host marked "maybe". Exact matches only. */
   flexibleNights: number;
   /** When it was posted (ms since epoch): the date stamp on its photo. */
@@ -151,6 +155,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     maxNights: row.max_nights,
     blocks: blocksByListing.get(row.id) ?? [],
     coverPhotoKey: photoByListing.get(row.id)?.[0] ?? null,
+    coverFraming: row.cover_framing,
     photoKeys: photoByListing.get(row.id),
     flexibleNights: countFlexibleNights(flexByListing.get(row.id) ?? [], stay),
     // int8 arrives from the driver as a string.
@@ -241,7 +246,6 @@ export interface ResultHost {
   name: string | null;
   image: string | null;
   idChecked: boolean;
-  pledged: boolean;
   contactable: boolean;
 }
 
@@ -254,9 +258,9 @@ export async function hostsForListings(ids: number[]): Promise<Map<number, Resul
   const q = hostsForListingsQuery(ids);
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; host_id: string; name: string | null; image: string | null;
-      id_checked: boolean; pledged: boolean; contactable: boolean }[];
+      id_checked: boolean; contactable: boolean }[];
   return new Map(rows.map((r) => [r.listing_id, {
-    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, pledged: r.pledged, contactable: r.contactable,
+    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, contactable: r.contactable,
   }]));
 }
 

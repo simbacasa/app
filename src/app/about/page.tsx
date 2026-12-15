@@ -110,6 +110,20 @@ export default function AboutPage() {
           </p>
         </section>
 
+        <section aria-labelledby="about-how-it-works">
+          <h2 id="about-how-it-works" className="v6-h1 text-petrol">How it works.</h2>
+          <ol className="mt-4 grid gap-4 md:grid-cols-3">
+            {[
+              ["Join the community", "Create a free account and get to know SimbaCasa."],
+              ["Find or share a home", "Browse offers, post a search or share your own place."],
+              ["Connect directly", "Get verified to contact members and arrange your stay together."],
+            ].map(([title, detail]) => <li key={title}>
+              <h3 className="display text-xl text-petrol">{title}</h3>
+              <p className="mt-1 text-sm text-ink-muted">{detail}</p>
+            </li>)}
+          </ol>
+        </section>
+
         <section aria-labelledby="about-membership" className="text-center">
           <h2 id="about-membership" className="v6-h1 mx-auto max-w-[26ch] text-balance text-petrol">A little from everyone, a better place for all.</h2>
           <p className="mx-auto mt-3 max-w-[55ch] text-pretty leading-relaxed text-ink-muted">

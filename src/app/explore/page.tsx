@@ -4,9 +4,8 @@ import { exploreHref } from "@/lib/explore-href";
 import { ExploreDateFilter } from "@/components/explore/date-filter";
 import { matchesHomePreferences, readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
 import { quotedRates, isPricePeriod } from "@/lib/pricing";
-import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { swapListingIds } from "@/lib/swap";
-import { areasFor } from "@/lib/areas";
 import { PreviewContactRow } from "@/components/member-contact-row";
 import { hostsForListings } from "@/lib/search";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
@@ -16,15 +15,21 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listings } from "@/db/schema";
 import Link from "next/link";
+import Image from "next/image";
 import { Suspense } from "react";
 import { currentUser, isMember } from "@/lib/session";
 import { BackLink } from "@/components/v6/back-link";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
-import { FitMeter } from "@/components/listing-card";
+import { MatchSummary } from "@/components/explore/match-summary";
+import { ExploreSort } from "@/components/explore/sort-selector";
+import { acceptsStayLength, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
+import { requestPeriods } from "@/lib/request-periods";
 import { LocationFilter } from "@/components/explore/location-filter";
 import { Moment } from "@/components/v6/moment";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { currencyFor } from "@/lib/currency";
+import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
 import { HomesResults } from "@/components/explore/homes-results";
 import { PeopleResults } from "@/components/explore/people-results";
@@ -72,6 +77,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const dateStart = date("checkIn");
   const dateEnd = date("checkOut");
   const dateSelected = Boolean(dateStart && dateEnd && dateStart < dateEnd);
+  const length = !dateSelected ? readStayLength(raw) : null;
+  const today = todayInBerlin();
+  const de = locale === "de";
   let launchPost = false;
   if (viewer && typeof raw.posted === "string" && /^\d+$/.test(raw.posted)) {
     const id = Number(raw.posted);
@@ -86,8 +94,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   }
 
   const [homes, searches] = await Promise.all([
-    exploreHomes(Boolean(viewer)).catch(() => [] as ExploreHome[]),
-    listMemberSearches().catch(() => []),
+    tab === "homes" ? exploreHomes(true).catch(() => [] as ExploreHome[]) : [],
+    tab === "people" ? listMemberSearches().catch(() => []) : [],
   ]);
   // Names are for approved members; everything else for anyone signed in.
   const people = searches.filter(({ request }) => request.seekerId !== viewer?.id)
@@ -106,41 +114,44 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const scopeCountry = scope.country || places.find(({ city, country }) => scope.city && cityMatches(city, country))?.country;
   const selectedCity = scope.city || picked.city || (typeof raw.city === "string" ? raw.city : "");
   const selectedCountry = scopeCountry || picked.country || undefined;
-  const neighbourhoods = [...new Set([...(selectedCity && selectedCountry ? areasFor(selectedCity, selectedCountry) : []), ...scope.districts])];
-  const prefill = postPrefillQuery({ ...raw, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scopeCountry });
+  const prefill = postPrefillQuery({ ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scopeCountry });
 
   // The fit meter: with your own search post (homes) or your own home that's up (people).
   // A Newest / Best fit switch for members with a post to compare with.
   let hasOwn = false;
-  let cards: { key: number; fit: number | null; label: string | null; reason: string | undefined; unknown?: boolean; node: React.ReactNode }[];
+  let cards: { key: number; fit: number | null; node: React.ReactNode }[];
   if (tab === "homes") {
-    const own = viewer ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
+    const own = viewer?.idCheckStatus === "verified" ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
     hasOwn = own.length > 0;
     const swapIds = canFilterSwaps && raw.swap === "1" ? await swapListingIds(homes.map(home => home.id)) : null;
     const scopedHomes = homes.filter(h => inPicked(h, picked) && inHomeScope(h)
       && (!roomTypes.length || roomTypes.includes(h.roomType))
-      && (!(guests > 1) || h.maxGuests >= guests)
       && (raw.anmeldung !== "1" || h.anmeldung)
       && (raw.pets !== "1" || h.petsAllowed)
       && (raw.flintaOnly !== "1" || h.flintaOnly)
       && (!swapIds || swapIds.has(h.id))
       && matchesHomePreferences(h, preferences)
+      && (!length || acceptsStayLength(h, length, today))
       && (!selectedCountry || !selectedCity || !Number.isFinite(price) || price < 0
-        || quotedRates(h).some(([unit, cents]) => unit === (isPricePeriod(budgetUnit) ? budgetUnit : "night") && cents <= price * 100)));
+        || (h.currency === currencyFor(selectedCountry) && quotedRates(h).some(([unit, cents]) => unit === (isPricePeriod(budgetUnit) ? budgetUnit : "night") && cents <= price * 100))));
     const hosts = await hostsForListings(scopedHomes.map((home) => home.id)).catch(() => new Map());
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
       const best = bestHomeFit(h, own);
-      return { key: h.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, reason: best?.fit.reasons[0], unknown: best?.fit.unknown, node: <HomeRow home={h} polaroid locale={locale} footer={<PreviewContactRow complete kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} /> };
+      return { key: h.id, fit: best?.fit.percent ?? null, node: <HomeRow home={h} locale={locale}
+        match={best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />}
+        footer={<PreviewContactRow compact kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} /> };
     });
   } else {
-    const offers = viewer
+    const offers = viewer?.idCheckStatus === "verified"
       ? (await getListingsByHost(viewer.id).catch(() => [])).filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0)
       : [];
     hasOwn = offers.length > 0;
-    cards = people.filter((item) => inPicked(item.request, picked) && inPeopleScope(item)).map(({ request, member }) => {
+    cards = people.filter((item) => inPicked(item.request, picked) && inPeopleScope(item)
+      && (!length || searchRequestsStayLength(requestPeriods(item.request), length, today))).map(({ request, member }) => {
       const best = bestPersonFit(request, offers, criteriaForListing);
-      return { key: request.id, fit: best?.fit.percent ?? null, label: best?.label ?? null, reason: best?.fit.reasons[0], unknown: best?.fit.unknown, node: <PersonRow request={request} member={member} viewer={viewer} locale={locale} /> };
+      return { key: request.id, fit: best?.fit.percent ?? null, node: <PersonRow request={request} member={member} viewer={viewer} locale={locale}
+        match={best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />} /> };
     });
   }
   if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
@@ -148,7 +159,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const href = (change: Record<string, string | null>) => {
     const next = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...raw, tab, n: null, filters: null, ...change })) {
-      if (typeof v === "string" && v) next.set(k, v);
+      if (typeof v === "string" && v && (k !== "guests" || (change.tab ?? tab) === "people")) next.set(k, v);
     }
     if (next.get("tab") === "homes") next.delete("tab");
     const q = next.toString();
@@ -157,34 +168,26 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   const selectedLocation = scope.area || selectedCity;
   const filterCount = [
-    guests > 1, selectedCity && selectedCountry && Number.isFinite(price) && price >= 0, roomTypes.length > 0,
+    tab === "people" && Number.isInteger(guests) && guests >= 1 && guests <= 20, scope.districts.length > 0, roomTypes.length > 0,
     tab === "homes" && raw.anmeldung === "1", tab === "homes" && raw.pets === "1",
     tab === "homes" && raw.flintaOnly === "1", tab === "homes" && canFilterSwaps && raw.swap === "1",
-    tab === "homes" && preferences.furnished, tab === "homes" && preferences.utilities,
+    tab === "homes" && preferences.furnished, tab === "homes" && preferences.utilities, tab === "homes" && preferences.smokeFree,
   ].filter(Boolean).length + (tab === "homes" ? preferences.amenities.length : 0);
 
-  const sortSwitch = (fit: boolean, className = "") => (
-    <div role="group" aria-label="Order" className={`retro-switch min-w-0 max-md:shadow-none ${className}`}>
-      {([["newest", copy.newestSort], ["fit", copy.bestMatch]] as const).map(([v, label]) => (
-        <Link key={v} href={v === "newest" ? href({ sort: "newest" }) : href({ sort: "fit" })} scroll={false}
-              aria-current={(v === "fit") === fit ? "true" : undefined} className="retro-key min-h-11 justify-center whitespace-nowrap max-md:px-2.5">
-          {label}
-        </Link>
-      ))}
-    </div>
-  );
-
+  const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit !== null));
+  const sortByFit = byFit || (tab === "homes" && dateSelected && raw.sort !== "newest");
   const renderCount = (count: number) => (
-    <div className="mt-2 flex items-center justify-between gap-2" aria-live="polite">
-      <p className="text-sm text-ink-muted">{copy.resultsCount(tab, count)}</p>
-      <div className="hidden md:block">{sortSwitch(byFit || (tab === "homes" && dateSelected && raw.sort !== "newest"))}</div>
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm text-ink-muted" aria-live="polite">{copy.resultsCount(tab, count)}</p>
+      <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}
+        fit={canSortByFit && count > 0 ? href({ sort: "fit" }) : undefined} />
     </div>
   );
 
   // The detailed result views keep exact and near matches grouped by their existing rules.
   const results = tab === "homes"
     ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, renderCount }) : null)
-    : await PeopleResults({ raw, renderCount });
+    : await PeopleResults({ raw, renderCount, viewer, searches });
 
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
@@ -207,9 +210,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-2 md:px-5 md:pt-4 pb-10 lg:px-6 lg:pt-10">
-      <div className="mb-2"><BackLink href="/" /></div>
-      <h1 className="v6-h1 mt-1 max-md:text-[2rem] md:mt-2">Explore.</h1>
+    <div className="explore-paper min-h-full">
+    <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
+      <BackLink href="/">{de ? "Zurück" : "Back"}</BackLink>
+      <h1 className="mb-2 flex min-w-0 items-center gap-[10px]">
+        <span className="sr-only">Explore</span>
+        <Image src="/landing/explore-heading-icon.png" alt="" width={32} height={32} unoptimized
+          className="size-[46px] shrink-0 [image-rendering:pixelated] sm:size-[54px]" />
+        <Image src="/landing/explore-outlined.webp" alt="" width={279} height={70} unoptimized
+          className="h-[30px] w-auto min-w-0 object-contain [image-rendering:pixelated] sm:h-[36px]" />
+      </h1>
 
       {/* Just posted: say so, then the ranked list does the rest. */}
       {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
@@ -227,43 +237,37 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </Moment>
       )}
 
-      <div className="retro-tabs mt-3 flex-wrap items-end gap-y-1 md:mt-5">
-        <nav aria-label="What to explore" className="grid w-full min-w-0 grid-cols-2 items-end gap-1.5 md:flex md:w-auto">
+      <div className="mb-2 flex flex-wrap items-end justify-between gap-x-2 gap-y-2">
+        <nav aria-label="What to explore" className="retro-tabs flex min-w-0 flex-wrap items-end gap-1.5">
           {(["homes", "people"] as const).map((t) => (
-            <Link key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t === "people" && budgetUnit === "total" ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} scroll={false}
+            <Link key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} scroll={false}
                   className="retro-tab justify-center whitespace-nowrap max-md:px-2 max-md:text-sm max-md:aria-[current=page]:min-h-11 max-md:aria-[current=page]:pt-0">
-              {t === "homes" ? "Homes" : "People looking"}
+              {t === "homes" ? (de ? "Wohnungen" : "Homes") : (de ? "Wohnungssuchende" : "People looking")}
             </Link>
           ))}
         </nav>
         <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill}
-          className="btn btn-primary max-md:hidden mb-1 ml-auto min-h-11 max-w-full gap-1.5 whitespace-normal px-2.5 text-center sm:px-3">
-          <span aria-hidden="true" className="shrink-0">+</span>
-          {publishLabel}
-        </PublishingQuickStart>
-      </div>
-
-      <div className="flex justify-end md:hidden">
-        <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill}
-          className="v6-link inline-flex min-h-11 items-center gap-1.5 text-sm">
+          className="btn btn-primary btn-everyday btn-welcome-share ml-auto min-h-11 gap-1 max-sm:px-2">
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>
       </div>
-
-      <div className="mt-1 flex flex-wrap items-start gap-2 md:mt-3">
-        <div className="w-full min-w-0 md:w-auto">
+      <div className="explore-toolbar grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[auto_minmax(0,14rem)_minmax(0,10rem)_auto] md:justify-start">
+        <div className="col-span-full min-w-0 md:col-span-1">
           <Suspense fallback={<div className="h-11" />}>
             <LocationFilter city={selectedCity}
-              cityLabel={selectedCity && selectedCountry ? `${selectedCity}, ${countryName(selectedCountry)}` : selectedCity}
-              neighbourhoods={neighbourhoods} selected={scope.districts} />
+              cityLabel={selectedCity && selectedCountry ? `${selectedCity}, ${countryName(selectedCountry)}` : selectedCity} />
           </Suspense>
         </div>
-        <div className="w-full md:w-48 lg:w-56">
-          <ExploreDateFilter tab={tab} start={dateSelected ? dateStart : ""} end={dateSelected ? dateEnd : ""} />
+        <div className="min-w-0">
+          <ExploreDateFilter tab={tab} start={dateSelected ? dateStart : ""} end={dateSelected ? dateEnd : ""} length={length} locale={locale} />
         </div>
-        <DetailedSearch key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters}
+        <Suspense fallback={<div className="h-11" />}>
+          <ExploreBudgetFilter tab={tab} locale={locale}
+            currency={selectedCity && selectedCountry ? currencyFor(selectedCountry) : undefined}
+            nights={dateSelected ? toDayNumber(dateEnd) - toDayNumber(dateStart) : 0} />
+        </Suspense>
+        <DetailedSearch key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters} locale={locale}
           initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount} canFilterSwaps={canFilterSwaps} />
-        {sortSwitch(byFit || (tab === "homes" && dateSelected && raw.sort !== "newest"), "ml-auto md:hidden")}
       </div>
       {results ? (
         <>
@@ -277,24 +281,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {cards.length > 0 ? (
         <>
-          <div className="mt-2 grid gap-4 pt-3 md:mt-3 md:grid-cols-3 md:gap-x-8 md:gap-y-6">
+          <div className="mt-2 grid gap-4 pt-2 md:grid-cols-3 md:gap-x-8 md:gap-y-6">
             {cards.slice(0, shown).map((c) => (
-              <div key={c.key} className={`flex min-w-0 flex-col ${hasOwn ? "md:row-span-2 md:grid md:grid-rows-subgrid md:gap-y-0" : ""}`}>
-                {hasOwn && (
-                  <div className="max-md:border max-md:border-b-0 max-md:border-line max-md:bg-[#FFFCF6] max-md:px-3 max-md:pt-2 pb-2 md:min-h-12">
-                    {c.fit !== null ? (
-                      <FitMeter percent={c.fit} unknown={c.unknown} compact />
-                    ) : (
-                      <p className="text-sm text-ink-muted">
-                        {tab === "homes" ? "No close fit with your searches" : "No close fit with your homes"}
-                      </p>
-                    )}
-                    {c.reason && <p className="mt-1 text-xs text-ink-muted">{c.reason}</p>}
-                    {c.label && <p className="mt-1 break-words text-xs text-ink-muted" title={c.label}>{c.label}</p>}
-                  </div>
-                )}
-                <div className={`flex flex-1 flex-col ${hasOwn ? "pt-[8px]" : ""}`}>{c.node}</div>
-              </div>
+              <div key={c.key} className="flex min-w-0 flex-col">{c.node}</div>
             ))}
           </div>
           {cards.length > shown && (
@@ -309,7 +298,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="mt-3 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
           <WindowTitleBar label={copy.emptyTitleBar} />
           <div className="px-4 py-3">
-            <p className="text-[1.0625rem] font-medium [overflow-wrap:anywhere]">{copy.emptyTitle(tab, selectedLocation)}</p>
+            <p className="text-[1.0625rem] font-medium [overflow-wrap:anywhere]">{length ? (de ? "Keine passenden Ergebnisse für diese Aufenthaltsdauer." : "Nothing fits that length of stay yet.") : copy.emptyTitle(tab, selectedLocation)}</p>
             {noFitPost ? (
               <p className="mt-1 text-sm text-ink-muted">{tab === "homes" ? copy.noHomeBody : copy.noGuestBody}</p>
             ) : (
@@ -322,6 +311,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       )}
       </>
       )}
+    </div>
     </div>
   );
 }

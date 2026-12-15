@@ -1,3 +1,8 @@
+import localFont from "next/font/local";
+import styles from "./television-pattern.module.css";
+
+const signalFont = localFont({ src: "./fonts/signal.woff", preload: false });
+
 export function TelevisionPattern({ message, code, tuning = false, soft = true, received = false, play = false }: {
   message: string;
   code?: string;
@@ -14,7 +19,7 @@ export function TelevisionPattern({ message, code, tuning = false, soft = true, 
           <span key={colour} style={{ backgroundColor: colour }} />
         )}
       </div>
-      <div className="television-caption relative bg-[#1f2225] px-4 py-2 text-center font-retro text-xl leading-tight text-[#fff1d2] sm:text-2xl">
+      <div className={`television-caption relative bg-[#1f2225] px-4 py-2 text-center leading-tight text-[#fff1d2] ${signalFont.className} ${styles.caption}`}>
         <p>{message}</p>
         {code && <p className={received ? "" : "mt-1 text-base"}>{code}</p>}
       </div>

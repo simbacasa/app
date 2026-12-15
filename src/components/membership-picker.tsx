@@ -1,103 +1,54 @@
 "use client";
 
-import { RetroError } from "@/components/v6/retro-error";
+import { useId, useState, type ReactNode } from "react";
 import { contribution, type MembershipLocale } from "@/lib/membership-contract";
-import { membershipCopy } from "@/lib/membership-copy";
-import { useId, useState } from "react";
-import { DEFAULT_MONTHLY_CENTS, MIN_MONTHLY_EUROS, monthlyContributionCents } from "@/lib/membership-contribution";
+import { MINIMUM_CONTRIBUTION_EUROS, recurringContributionCents, type MembershipInterval } from "@/lib/membership-contribution";
 
-const OPTIONS = [
-  { amount: MIN_MONTHLY_EUROS, label: "Happy Roar", en: "Happy to be part of it.", de: "Schön, dabei zu sein." },
-  { amount: 10, label: "Mighty Roar", en: "A little extra for the community.", de: "Ein bisschen mehr für die Community." },
-] as const;
-
-const amountText = "text-2xl font-medium leading-none tabular-nums";
-const amountRow = "grid w-24 content-start gap-1";
-const optionLabel = "font-retro text-lg leading-none";
-
-function amountTile(selected: boolean) {
-  return `retro-choice contribution-option relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 sm:row-span-3 sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-y-2 sm:p-4
-    focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-petrol ${
-      selected
-        ? "border-petrol-deep bg-petrol text-background shadow-[inset_1px_1px_0_var(--color-petrol-deep)]"
-        : "border-line-strong bg-surface text-petrol shadow-[inset_1px_1px_0_white] hover:bg-petrol-tint"
-    }`;
-}
-
-/** The contribution button becomes available when a checkout handler is connected. */
-export function MembershipPicker({ onContinue, locale = "en", initial = DEFAULT_MONTHLY_CENTS / 100, action, beforeAction, taxNote }: {
-  onContinue?: (amount: number) => void;
+export function MembershipPicker({ onContinue, locale = "en", initial, initialInterval = "month", fixedInterval, action, beforeAction, taxNote }: {
+  onContinue?: (amount: number, interval: MembershipInterval) => void;
   locale?: MembershipLocale;
   initial?: number;
+  initialInterval?: MembershipInterval;
+  fixedInterval?: MembershipInterval;
   action?: string;
-  beforeAction?: (amount: number) => React.ReactNode;
+  beforeAction?: (amount: number, interval: MembershipInterval) => ReactNode;
   taxNote?: string | null;
 }) {
-  const copy = membershipCopy[locale];
+  const de = locale === "de";
   const id = useId();
-  const [choice, setChoice] = useState<number | "custom">(OPTIONS.some((option) => option.amount === initial) ? initial : "custom");
-  const [custom, setCustom] = useState(OPTIONS.some((option) => option.amount === initial) ? "" : String(initial));
-  const cents = monthlyContributionCents(choice === "custom" ? custom : choice);
-  const valid = cents !== null;
-  const amount = (cents ?? 0) / 100;
-  const period = locale === "de" ? "Monat" : "month";
-  const periodLabel = locale === "de" ? "pro Monat" : "per month";
-  const invalidCustom = choice === "custom" && custom !== "" && !valid;
+  const [interval, setInterval] = useState(fixedInterval ?? initialInterval);
+  const minimum = MINIMUM_CONTRIBUTION_EUROS[interval];
+  const [custom, setCustom] = useState(Boolean(initial && initial > minimum));
+  const [value, setValue] = useState(initial && initial > minimum ? String(initial) : "");
+  const cents = recurringContributionCents(custom ? value : minimum, interval);
+  const period = (term: MembershipInterval) => term === "month" ? (de ? "Monat" : "month") : (de ? "Jahr" : "year");
 
-  return (
-    <div>
-      <fieldset className="min-w-0">
-        <legend className="mb-3 font-retro text-xl leading-none text-petrol">
-          {copy.choose}
-        </legend>
-        <div className="grid auto-rows-fr gap-2.5 sm:auto-rows-auto sm:grid-cols-3 sm:gap-y-2">
-          {OPTIONS.map(({ amount: option, label, en, de }) => (
-            <label key={option} className={`${amountTile(choice === option)} cursor-pointer`}>
-              <input type="radio" name={`${id}-amount`} className="sr-only" checked={choice === option}
-                     onChange={() => setChoice(option)} />
-              <span className={optionLabel}>{label}</span>
-              <span className={amountRow}>
-                <span className={`${amountText} flex min-h-11 items-center`}>{contribution(option * 100, locale)}</span>
-                <span className="text-xs leading-none">{periodLabel}</span>
-              </span>
-              <span className="col-span-full self-start text-sm">{locale === "de" ? de : en}</span>
-            </label>
-          ))}
-          <div className={amountTile(choice === "custom")}>
-            <input id={`${id}-custom`} type="radio" name={`${id}-amount`} className="sr-only"
-                   checked={choice === "custom"} onChange={() => setChoice("custom")} />
-            <label htmlFor={`${id}-custom`} className={`${optionLabel} after:absolute after:inset-0 after:cursor-pointer`}>
-              Roar Your Way
-            </label>
-            <span className={amountRow}>
-              <span className={`${amountText} relative z-10 flex min-h-11 items-stretch gap-1 border border-line-strong bg-surface px-1.5 text-ink shadow-[inset_1px_1px_0_var(--color-line)]`}>
-                <span aria-hidden="true" className="self-center">€</span>
-                <input inputMode="numeric" aria-label={copy.amount} placeholder={`${MIN_MONTHLY_EUROS}+`}
-                       aria-invalid={invalidCustom} aria-describedby={invalidCustom ? `${id}-amount-error` : `${id}-amount-minimum`}
-                       value={custom} onFocus={() => setChoice("custom")}
-                       onChange={(e) => { setCustom(e.target.value); setChoice("custom"); }}
-                       className={`${amountText} w-full min-w-0 bg-transparent outline-none placeholder:text-ink-muted`} />
-              </span>
-              <span className="text-xs leading-none">{periodLabel}</span>
-              <span id={`${id}-amount-minimum`} className="sr-only">{copy.minimum}</span>
-            </span>
-            <span className="col-span-full self-start text-sm">{locale === "de" ? "Wähle deinen eigenen Beitrag." : "Choose what feels right for you."}</span>
-          </div>
-        </div>
-      </fieldset>
-      {taxNote && <p className="mt-2 text-sm text-ink-muted">{taxNote}</p>}
-
-      {invalidCustom && (
-        <div id={`${id}-amount-error`}>
-          <RetroError title={locale === "de" ? "Prüfe den Betrag" : "Check the amount"} className="mt-4">{copy.minimum}</RetroError>
-        </div>
-      )}
-
-      {valid && beforeAction?.(amount)}
-      <button type="button" className="btn btn-primary mt-4 w-full sm:w-auto" disabled={!valid || !onContinue}
-              onClick={() => valid && onContinue?.(amount)}>
-        {action ?? (valid ? `${copy.contribute} · ${contribution(cents, locale)}/${period}` : copy.contribute)}
-      </button>
-    </div>
-  );
+  return <div className="space-y-4">
+    {!fixedInterval && <fieldset className="grid gap-2 sm:grid-cols-2">
+      <legend className="mb-2 v6-h2 text-petrol">{de ? "Eine Mitgliedschaft für alle." : "Different roars. One pride."}</legend>
+      {(["month", "year"] as const).map(term => <label key={term} className={`cursor-pointer border border-petrol p-3 focus-within:outline-2 focus-within:outline-offset-2 ${term === interval ? "bg-petrol-tint" : "bg-paper"}`}>
+        <input type="radio" name={id} checked={term === interval} onChange={() => { setInterval(term); setValue(""); }} className="mr-2 accent-petrol" />
+        <span className="font-retro text-xl">{term === "month" ? (de ? "Flexibel bleiben" : "Stay flexible") : (de ? "Mach es dir gemütlich" : "Make yourself at home")}</span>
+        <span className="mt-1 block font-semibold">{contribution(MINIMUM_CONTRIBUTION_EUROS[term] * 100, locale)} / {period(term)}</span>
+        {term === "year" && !custom && <span className="block text-sm">{de ? "50 % weniger als zwölf reguläre Monatsbeiträge." : "Save 50% compared with twelve standard monthly payments."}</span>}
+      </label>)}
+    </fieldset>}
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={custom} onChange={event => setCustom(event.target.checked)} className="accent-petrol" />
+      {de ? "Ich möchte etwas mehr beitragen." : "I’d love to contribute a little more."}
+    </label>
+    {custom && <div>
+      <label htmlFor={`${id}-amount`} className="block text-sm">{de ? "Gesamtbeitrag pro" : "Total contribution per"} {period(interval)}</label>
+      <input id={`${id}-amount`} className="field mt-1 w-32" inputMode="numeric" value={value}
+        onChange={event => setValue(event.target.value)} aria-invalid={Boolean(value && cents === null)} />
+      <p className="mt-1 text-sm text-ink-muted">{de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.</p>
+    </div>}
+    {!fixedInterval && <p className="text-sm">{de ? "Eine Community. Eine Mitgliedschaft. Dieselben Möglichkeiten." : "One community. One membership. Same possibilities."}</p>}
+    {taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}
+    {cents !== null && beforeAction?.(cents / 100, interval)}
+    <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={cents === null || !onContinue}
+      onClick={() => cents !== null && onContinue?.(cents / 100, interval)}>
+      {action ?? (cents === null ? (de ? "Weiter" : "Continue") : `${de ? "Weiter" : "Continue"} · ${contribution(cents, locale)} / ${period(interval)}`)}
+    </button>
+  </div>;
 }

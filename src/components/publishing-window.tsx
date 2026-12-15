@@ -1,5 +1,8 @@
 "use client";
 
+import { UnsavedChanges } from "./unsaved-changes";
+
+import { Notification } from "@/components/v6/notification";
 import { CompletionBanner, CompletionBody } from "./v6/completion-banner";
 import { TelevisionLoading, useDelayedPending } from "./v6/television-loading";
 import { StepProgress } from "./v6/step-progress";
@@ -75,6 +78,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     if (!ready || !kind) return;
     const query = new URL(ready.path, "https://simbacasa.invalid").searchParams;
     query.set("kind", kind);
+    query.set("intent", "publish");
     try {
       const response = await fetch(`/api/publishing/entry?${query}`, { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) return;
@@ -93,14 +97,14 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const publish = (id: number) => { setPublished(id); setBusy(false); setDirty(false); };
   const offer = kind === "offer";
 
-  const showForm = Boolean(ready && !entryVisible && !published && !closing && !requirement);
+  const showForm = Boolean(ready && !entryVisible && !published && !requirement);
   const showFooter = Boolean(kind && (closing || showForm || requirement || limit || error || published));
   if (pending && !showTuning && !choices) return null;
 
   const showChoices = !kind || (pending && !showTuning);
-  const sizeEntry = showTuning || Boolean(ready && entryVisible && !closing && !published && !requirement);
+  const sizeEntry = showTuning && !ready;
   return (
-    <RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} lockScroll bodyClassName={published ? "p-0" : "p-4 sm:p-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} centerCompact compactFooter lockScroll bodyClassName={published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "p-4 sm:p-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
         <StepProgress focusRef={stepLabel} publishing step={step}
@@ -109,7 +113,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       footer={showFooter ? <div ref={setFooter} className="flex flex-wrap items-center justify-between gap-2" /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
-        <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={closing || Boolean(requirement)}>
+        <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={Boolean(requirement)}>
           <ScrollStep key={entryVisible ? "entry" : step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
@@ -121,16 +125,12 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
           </p>}
         </div>
       )}
-      {closing && <div role="alert" className="space-y-2 py-3">
-        <h3 className="v6-h2">Discard this draft?</h3>
-        <p>Your current entries will be cleared when you close this window.</p>
-      </div>}
-      {requirement && !closing && <RetroError title={requirement.title}>
+      {requirement && !closing && <Notification tone="action" title={requirement.title}>
         <p>{requirement.message}</p>
         {requirement.action && <Link className="btn btn-primary mt-3" href={requirement.action.href} prefetch={false} onNavigate={onNavigate}>
           {requirement.action.label}
         </Link>}
-      </RetroError>}
+      </Notification>}
       {limit && <RetroError title={limit.title}>
         <p>{limit.message}</p><MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center" onNavigate={onNavigate}>Manage my posts</MyPostsLink>
       </RetroError>}
@@ -145,10 +145,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
           <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."}</p>
         </CompletionBody>
       </>}
-      {footer && createPortal(closing ? <>
-        <button type="button" className="btn btn-secondary" onClick={() => setClosing(false)}>Keep editing</button>
-        <button type="button" className="btn btn-primary" onClick={onClose}>Discard and close</button>
-      </> : showForm ? <>
+      {footer && createPortal(showForm ? <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => step === 0 ? setEntryVisible(true) : setStep(0)}>
           ‹ Back
         </button>
@@ -157,6 +154,8 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         </button>
       </> : <button type="button" className="btn btn-secondary ml-auto" onClick={close}>Close</button>, footer)}
     </RetroDialog>
+    {closing && <UnsavedChanges kind="post" onKeep={() => setClosing(false)} onDiscard={onClose} />}
+    </>
   );
 }
 
