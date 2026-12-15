@@ -26,9 +26,6 @@ export function adminLane(host: string | null, env: Record<string, string | unde
         || env.HQ_ACCESS_MODE !== "oidc") return null;
     return { kind: "oidc" as const, origin: hq.origin };
   }
-  if (env.HQ_SYNTHETIC_TEST !== "true" && primary && host === primary.host && ["https:", "http:"].includes(primary.protocol)) {
-    return { kind: "legacy" as const, origin: primary.origin };
-  }
   return null;
 }
 

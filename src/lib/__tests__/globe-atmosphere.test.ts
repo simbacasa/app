@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { nightLights, subsolarPoint, threadPoints } from "@/app/brand-lab/noticeglobe/atmosphere";
-import { previewScrollDelta } from "@/app/brand-lab/noticeglobe/preview-scroll";
-import { project } from "@/app/brand-lab/noticeglobe/projection";
+import { nightLights, subsolarPoint, threadPoints } from "@/components/noticeglobe/atmosphere";
+import { previewScrollDelta } from "@/components/noticeglobe/preview-scroll";
+import { project } from "@/components/noticeglobe/projection";
 
 it("tracks the seasons and opposite solar longitudes twelve hours apart", () => {
   const june = subsolarPoint(Date.UTC(2026, 5, 21, 12));

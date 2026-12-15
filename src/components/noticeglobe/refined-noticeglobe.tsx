@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
-import { NoticeGlobe } from "../noticeglobe";
-import type { View } from "../projection";
-import { cities, reviewDates, sampleActivity } from "../data";
+import { NoticeGlobe } from "./noticeglobe";
+import { cities, reviewDates, sampleActivity } from "./fixtures";
+import type { View } from "./projection";
 
 type SearchParams = { lang?: string; city?: string; state?: string; marker?: string; globePalette?: string; offerLayout?: string; imageCase?: string; atmosphere?: string; utc?: string; orientation?: string; night?: string };
 export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
@@ -38,7 +38,7 @@ export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
             ? [{ startDay: endDay + 4, endDay: endDay + 14 }, { startDay: endDay + 20, endDay: endDay + 28 }] : [])], tentativeDays: [], currency: "EUR", roomType: index % 2 ? "whole_flat" : "shared", createdAt: 0,
         }} />
       : <PersonRow key={item.id} locale={locale} discovery homepage href={href}
-          viewer={{ memberStatus: "member", isBanned: false, isAdmin: false }}
+          viewer={{ memberStatus: "member", isBanned: false }}
           member={{ id: item.id, name: item.title, image: imageCase === "missing" ? null : item.image, idChecked: true, contactable: false }}
           request={{
             id: index, city: place.name, areas: [], checkIn: startDay, checkOut: endDay, requestedPeriods: null, coveredPeriods: null,

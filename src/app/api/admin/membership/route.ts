@@ -15,11 +15,11 @@ export async function POST(request: Request) {
         ? { kind: "revoke" as const, paymentId: data.paymentId } : null;
     if (!exception) return Response.json({ error: "Check the exception details." }, { status: 409 });
     const action = "membership-" + exception.kind;
-    if (admin.lane !== "legacy") await recordHqAudit(admin.id, action + ":requested", data.userId, data.reason.trim().slice(0, 500));
+    await recordHqAudit(admin.id, action + ":requested", data.userId, data.reason.trim().slice(0, 500));
     if (!await administerMembershipException(admin.id, data.userId, data.reason, exception)) {
       return Response.json({ error: "Check the exception details." }, { status: 409 });
     }
-    if (admin.lane !== "legacy") await recordHqOutcome(admin.id, action + ":completed", data.userId);
+    await recordHqOutcome(admin.id, action + ":completed", data.userId);
     return Response.json({ ok: true });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ error: "Couldn’t save the exception." }, { status: 500 });

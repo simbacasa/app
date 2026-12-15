@@ -44,11 +44,11 @@ describe("HQ host lanes", () => {
     BETTER_AUTH_URL: "https://simbacasa.com", HQ_ORIGIN: "https://hq.simbacasa.com", HQ_ACCESS_MODE: "oidc",
   };
 
-  it("preserves canonical legacy access independently of the HQ switch", () => {
-    expect(adminLane("simbacasa.com", { ...env, HQ_ACCESS_MODE: "off" })?.kind).toBe("legacy");
+  it("serves administration only on HQ, never on the member site", () => {
+    expect(adminLane("simbacasa.com", { ...env, HQ_ACCESS_MODE: "off" })).toBeNull();
     expect(adminLane("hq.simbacasa.com", { ...env, HQ_ACCESS_MODE: "off" })).toBeNull();
     expect(adminLane("hq.simbacasa.com", env)?.kind).toBe("oidc");
-    expect(adminLane("simbacasa.com", env)?.kind).toBe("legacy");
+    expect(adminLane("simbacasa.com", env)).toBeNull();
   });
 
   it("rejects unrecognised hosts and collisions with the member origin", () => {

@@ -48,7 +48,7 @@ function Trend({ title, rows }: { title: string; rows: { label: string; count: n
 }
 
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<InsightsQuery> }) {
-  const admin = await hqPageAdmin(false, true);
+  const admin = await hqPageAdmin();
   const period = insightsPeriod(await searchParams);
   const [data, traffic, finance] = await Promise.all([
     communityInsights(period),

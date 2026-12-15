@@ -169,3 +169,7 @@ New recurring memberships start at €5 monthly or €30 annually. Whole-euro co
 Telegram remains the sign-in and community communication channel. Ask for email in paid Stripe Checkout and use that private billing address for contractual communication. Keep the public declaration paths usable for people who cannot sign in. Stripe owns payment documents. SimbaCasa owns the contract and declaration confirmations. See [Email collection and transactional delivery](TRANSACTIONAL_EMAIL.md).
 
 See [account email, declarations and analytics review](ACCOUNT_EMAIL_ANALYTICS_REVIEW.md) for the updated account email decision, implementation and launch checks.
+
+## Administration only on HQ (Ezequiel, 15 Dec 2026)
+
+Staff who can see ID photos must sign in with two-step verification. So all administration lives on HQ (`hq.simbacasa.com`): Google staff accounts with enforced two-step verification, roles and an audit log. The member site has no admin pages or endpoints any more. `/admin` and `/api/admin` answer 404 there, and a Telegram sign-in with the `is_admin` flag opens nothing. The flag now only decides who receives staff alerts on Telegram, and those alerts link to HQ. The password login stays for isolated local testing only. See [HQ production readiness](HQ_PRODUCTION_READINESS.md).

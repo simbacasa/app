@@ -2,6 +2,8 @@
 
 **Audit date:** 13 December 2026
 
+> **Update 15 December 2026:** the legacy Telegram admin path on the member host has been removed. Administration is HQ-only, so the release needs HQ staff sign-in working first. Notes below about keeping or staffing the legacy path are superseded. See [DECISIONS](DECISIONS.md#administration-only-on-hq-ezequiel-15-dec-2026).
+
 **Release status:** The integration is implemented locally. Production promotion remains subject to staging verification and explicit approval.
 
 ## Implementation and remaining release work

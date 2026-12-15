@@ -21,7 +21,7 @@ const money = (cents: number, currency = "EUR") => new Intl.NumberFormat("en-GB"
 const date = (value: string | Date | number) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" });
 
 export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string }> }) {
-  const admin = await hqPageAdmin(true, true);
+  const admin = await hqPageAdmin(true);
   const { tab, q, status, offer } = await searchParams;
   const section = tab && Object.hasOwn(labels, tab) ? tab as keyof typeof labels : "offers";
   const term = `%${(q ?? "").trim().slice(0, 100)}%`;

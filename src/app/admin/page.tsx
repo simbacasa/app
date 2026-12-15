@@ -39,7 +39,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [requests, idChecks, members, rows, feedback] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
-    allMembers(admin.lane !== "legacy"),
+    allMembers(true),
     owner ? getDb()
       .select({
         report: reports,
@@ -57,7 +57,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .limit(100) : Promise.resolve([]),
     owner ? feedbackForAdmin() : Promise.resolve([]),
   ]);
-  const [metrics] = owner && admin.lane !== "legacy" ? await getSql()`
+  const [metrics] = owner ? await getSql()`
     SELECT
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
@@ -79,7 +79,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT count(*)::int FROM housing_requests r JOIN users u ON u.id=r.seeker_id
          WHERE r.status='open' AND r.check_out > ${todayInBerlin()} AND u.member_status='member' AND NOT u.is_banned) AS searches
   ` : [];
-  const funnel = owner && admin.lane !== "legacy" ? await getSql()<{ metric: string; total: number }[]>`
+  const funnel = owner ? await getSql()<{ metric: string; total: number }[]>`
     WITH report_period AS (SELECT now() - interval '30 days' AS cutoff)
     SELECT 'Applications submitted' AS metric, count(*)::int AS total FROM users, report_period WHERE join_requested_at >= cutoff
     UNION ALL SELECT 'Identity checks verified', count(*)::int FROM users, report_period WHERE id_check_status = 'verified' AND id_checked_at >= cutoff
@@ -106,7 +106,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT id,title,status FROM listings WHERE host_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT id,city,status FROM housing_requests WHERE seeker_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT listing_title, starts_on, ends_on FROM stays WHERE host_id=${selectedMember.person.id} OR guest_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
-    admin.lane === "legacy" ? Promise.resolve([]) : getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
+    getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
   const checks = new Map(idChecks.map(check => [check.id, check]));
@@ -206,7 +206,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <article key={report.id} className="card p-4">
               <div>
                 <div className="min-w-0">
-                  <Link href={admin.lane === "legacy" ? `/listing/${listing.id}` : `/admin/operations?tab=offers&offer=${listing.id}`} className="font-medium hover:underline">
+                  <Link href={`/admin/operations?tab=offers&offer=${listing.id}`} className="font-medium hover:underline">
                     {listing.title}
                   </Link>
                   <p className="mt-0.5 text-xs text-ink-soft">
@@ -313,7 +313,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
         <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>
         <h4 className="font-medium">Posts</h4>
-        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={admin.lane === "legacy" ? `/listing/${row.id}` : `/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {row.status}</li>)}
+        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {row.status}</li>)}
           {memberDetails[1].map(row => <li key={`search-${row.id}`}>Search in {row.city} · {row.status}</li>)}</ul>
         <h4 className="font-medium">Recorded stays</h4>
         <ul className="text-sm">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}

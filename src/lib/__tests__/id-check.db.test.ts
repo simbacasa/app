@@ -6,6 +6,20 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { hasTestDatabase, testSql, createUser, createListing, createRequest, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
+// Administration only runs on HQ: an HQ staff session, separate from member sign-in.
+let hqStaffId = "";
+vi.mock("@/lib/hq-session", async (orig) => {
+  const real = await orig<typeof import("@/lib/hq-session")>();
+  const { UnauthorizedError } = await import("@/lib/session");
+  return {
+    ...real,
+    requireHqAdmin: async () => {
+      if (!hqStaffId) throw new UnauthorizedError();
+      return { id: hqStaffId, email: "staff@example.invalid", role: "owner", lane: "oidc" };
+    },
+    requireHqIdentityAccess: () => {},
+  };
+});
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost" }) }));
@@ -70,7 +84,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     await createUser(sql, "itest_id", { idCheckStatus: "none", telegramId: 880001 });
     currentUserId = "itest_id";
   });
-  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  afterEach(() => { hqStaffId = ""; vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   const uploadKey = async () => {
     const upload = await import("@/app/api/photos/upload-url/route");
@@ -247,12 +261,15 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const open = (slot: string) => GET(new Request(`http://localhost/api/admin/id-photos/itest_id/${slot}`), {
       params: Promise.resolve({ userId: "itest_id", slot }),
     });
-    expect((await open("doc")).status).toBe(403);
+    // A member session never opens ID photos, not even with the old admin flag.
+    expect((await open("doc")).status).toBe(401);
+    currentUserId = "itest_admin";
+    expect((await open("doc")).status).toBe(401);
     currentUserId = "";
     expect((await open("doc")).status).toBe(401);
     expect(await sql`SELECT id FROM id_check_views`).toHaveLength(0);
 
-    currentUserId = "itest_admin";
+    hqStaffId = "itest_admin";
     for (const slot of ["doc", "selfie"]) {
       const photo = await open(slot);
       expect(photo.status).toBe(200);
@@ -265,6 +282,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(views.every(({ admin_id }) => admin_id === "itest_admin")).toBe(true);
     await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_id'`;
     expect((await open("doc")).status).toBe(404);
+    hqStaffId = "";
   });
 
   it("contacting a host needs a checked ID", async () => {

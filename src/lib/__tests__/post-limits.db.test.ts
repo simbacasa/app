@@ -10,8 +10,11 @@ import { hasTestDatabase, testSql, createUser, createListing, createRequest, cle
 let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/hq-session", () => ({
-  requireHqWrite: async () => ({ id: "itest_hq", role: "owner", lane: "legacy" }),
+  requireHqWrite: async () => ({ id: "itest_hq", role: "owner", lane: "local" }),
   hqCanWrite: () => true,
+  requireHqIdentityAccess: () => {},
+  recordHqAudit: async () => {},
+  recordHqOutcome: async () => {},
 }));
 vi.mock("@/lib/session", async (orig) => {
   const real = await orig<typeof import("@/lib/session")>();
@@ -112,7 +115,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     await createListing(sql, currentUserId, "published");
     const hidden = await createListing(sql, currentUserId, "hidden");
     const { POST } = await import("@/app/api/admin/route");
-    expect((await POST(jsonReq("POST", { action: "unhide", listingId: hidden }))).status).toBe(409);
+    expect((await POST(jsonReq("POST", { action: "unhide", listingId: hidden, reason: "Moderation test" }))).status).toBe(409);
     expect((await sql`SELECT status FROM listings WHERE id = ${hidden}`)[0].status).toBe("hidden");
   });
 

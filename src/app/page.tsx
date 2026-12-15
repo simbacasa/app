@@ -1,9 +1,9 @@
 import { NOTICEGLOBE_PREVIEW_LIMIT, noticeGlobePreviewIds } from "@/lib/noticeglobe-preview-policy";
 import { previewPhotoGrant } from "@/lib/noticeglobe-preview-photo";
 import { isListingPhotoKey, photoUrl } from "@/lib/photos";
-import { RefinedNoticeGlobe } from "./brand-lab/noticeglobe/refined/refined-noticeglobe";
+import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
-import { NoticeGlobe, NoticeGlobeMarketplace } from "./brand-lab/noticeglobe/noticeglobe";
+import { NoticeGlobe, NoticeGlobeMarketplace } from "@/components/noticeglobe/noticeglobe";
 import { boxAround } from "@/lib/geo";
 import { noticeGlobeCities, type GlobeFilter } from "@/lib/noticeglobe";
 import { applicationNotice, ApplicationNotice } from "@/components/application-notice";

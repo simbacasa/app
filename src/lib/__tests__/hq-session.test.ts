@@ -42,18 +42,14 @@ function staffSession(role = "owner", mfaAt = new Date()) {
 }
 
 describe("HQ authorization boundaries", () => {
-  it("allows an existing legacy admin without querying HQ tables", async () => {
+  it("gives a Telegram admin no access on the member site", async () => {
     request(memberHost);
     vi.stubEnv("HQ_ACCESS_MODE", "off");
-    mocks.currentUser.mockResolvedValue({ id: "legacy", isAdmin: true, isBanned: false });
-    await expect(requireHqWrite(true)).resolves.toMatchObject({ id: "legacy", lane: "legacy" });
-    expect(mocks.sql).not.toHaveBeenCalled();
-  });
-
-  it("does not grant legacy access to a banned admin", async () => {
-    request(memberHost);
-    mocks.currentUser.mockResolvedValue({ id: "legacy", isAdmin: true, isBanned: true });
+    mocks.currentUser.mockResolvedValue({ id: "telegram-admin", isAdmin: true, isBanned: false });
     await expect(currentHqAdmin()).resolves.toBeNull();
+    await expect(requireHqWrite(true)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(mocks.currentUser).not.toHaveBeenCalled();
+    expect(mocks.sql).not.toHaveBeenCalled();
   });
 
   it("never tries the member session on the dedicated host", async () => {

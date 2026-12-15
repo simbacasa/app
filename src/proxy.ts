@@ -1,16 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { adminLane, isDedicatedHqHost } from "@/lib/hq-routing";
 
+const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/") || path === "/api/admin"
+  || path.startsWith("/api/admin/") || path === "/api/membership/withdrawal-review";
+
 export function proxy(request: NextRequest) {
   const host = request.headers.get("host");
-  if (!isDedicatedHqHost(host)) return NextResponse.next();
+  if (!isDedicatedHqHost(host)) {
+    // Administration lives only on HQ (staff sign-in with two-step verification).
+    // The member site has no admin pages; only the isolated local HQ test may serve them.
+    if (isAdminPath(request.nextUrl.pathname) && adminLane(host)?.kind !== "local") return new Response(null, { status: 404 });
+    return NextResponse.next();
+  }
 
   const lane = adminLane(host);
   if (lane?.kind !== "oidc") return new Response(null, { status: 404 });
   const path = request.nextUrl.pathname;
   if (path === "/") return NextResponse.redirect(new URL("/admin", lane.origin));
-  if (path === "/admin" || path.startsWith("/admin/") || path === "/api/admin"
-      || path.startsWith("/api/admin/") || path === "/api/membership/withdrawal-review") {
+  if (isAdminPath(path)) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("X-Robots-Tag", "noindex, nofollow");

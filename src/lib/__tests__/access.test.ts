@@ -9,12 +9,12 @@ const viewer = (memberStatus: "pending" | "member" | "rejected", extra: Partial<
   ({ memberStatus, isAdmin: false, isBanned: false, ...extra });
 
 describe("who sees what", () => {
-  it("only approved members and admins see who posted", () => {
+  it("only approved members see who posted; the admin flag grants nothing on the member site", () => {
     expect(canSeeNames(null)).toBe(false);
     expect(canSeeNames(viewer("pending"))).toBe(false);
     expect(canSeeNames(viewer("rejected"))).toBe(false);
     expect(canSeeNames(viewer("member"))).toBe(true);
-    expect(canSeeNames(viewer("pending", { isAdmin: true }))).toBe(true);
+    expect(canSeeNames(viewer("pending", { isAdmin: true }))).toBe(false);
     expect(canSeeNames(viewer("member", { isBanned: true }))).toBe(false);
   });
 

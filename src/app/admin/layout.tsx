@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     {sections.filter(([name]) => admin.role === "owner" || name === "Community").map(([name, pages]) => (
       <div key={name} className="mb-4">
         <p className="px-3 text-xs font-medium text-background/80">{name}</p>
-        {pages.filter(([label, href]) => (admin.role === "owner" || label !== "Members") && (admin.lane !== "legacy" || !href.includes("/operations") && href !== "/admin/insights")).map(([label, href]) =>
+        {pages.filter(([label, href]) => (admin.role === "owner" || label !== "Members")).map(([label, href]) =>
           <Link className="block min-h-10 px-3 py-1.5 font-retro text-lg hover:bg-background/15 focus-visible:outline-offset-[-3px]" key={href} href={href}>{label}</Link>
         )}
       </div>
@@ -36,7 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             : "Verify again to use sensitive actions."}
         </span>}
         <span className="break-all">{admin.email} · {admin.role}</span>
-        {admin.lane === "legacy" ? <Link className="btn btn-secondary" href="/">Back to site</Link> : <form action={signOutHq}><button className="btn btn-secondary">Sign out</button></form>}
+        <form action={signOutHq}><button className="btn btn-secondary">Sign out</button></form>
       </div>
     </header>
     <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">

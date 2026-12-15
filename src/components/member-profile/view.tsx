@@ -48,7 +48,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
 
   if (isSelf && !owner) redirect(`/profile${de ? "?lang=de" : ""}`);
   const person = await getPublicProfile(id);
-  if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf && !viewer.isAdmin)) {
+  if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf)) {
     notFound();
   }
 
