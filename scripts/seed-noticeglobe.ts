@@ -1,6 +1,6 @@
 /** Add clearly labelled international examples to an existing local demo database. */
 import postgres from "postgres";
-import { cities } from "../src/app/brand-lab/noticeglobe/data";
+import { cities } from "../src/components/noticeglobe/fixtures";
 import { todayInBerlin } from "../src/lib/dates";
 
 async function main() {

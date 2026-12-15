@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
-import { NoticeGlobe } from "../noticeglobe";
-import { cities, reviewDates, sampleActivity } from "../data";
+import { NoticeGlobe } from "./noticeglobe";
+import { cities, reviewDates, sampleActivity } from "./fixtures";
 
 type SearchParams = { lang?: string; city?: string; state?: string; marker?: string; globePalette?: string; offerLayout?: string; imageCase?: string };
 export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {

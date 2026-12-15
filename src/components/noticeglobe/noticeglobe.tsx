@@ -10,7 +10,7 @@ import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeToParams } from "@/components/place-input";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
-import { cities as fixtureCities, sampleActivity, type Activity } from "./data";
+import { cities as fixtureCities, sampleActivity, type Activity } from "./fixtures";
 import { drawGlobe, globeSize, project, type View, type GlobePalette } from "./projection";
 import { ReviewIcon } from "./review-icons";
 import styles from "./noticeglobe.module.css";

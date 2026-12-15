@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { NoticeGlobe } from "./noticeglobe";
+import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
 
 export default async function NoticeGlobePage({ searchParams }: { searchParams: Promise<{lang?: string; layout?: string; activity?: string; view?: string}> }) {
   if (process.env.NODE_ENV !== "development") notFound();

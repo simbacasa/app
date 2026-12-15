@@ -1,4 +1,4 @@
-import { and, countDistinct, eq, max } from "drizzle-orm";
+import { and, avg, countDistinct, eq, max } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listingCities, listingPhotos, listings, users } from "@/db/schema";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
@@ -12,21 +12,37 @@ export const globeCityKey = ({ name, country }: Pick<PlaceSuggestion, "name" | "
 // A public city centre for older Berlin records created before canonical locations.
 const berlin = { name: "Berlin", country: "DE", lat: 52.52, lng: 13.405 };
 
+// Older homes store the home's own point, so their fallback centre is coarsened
+// to half a degree: enough for a pin on the globe, never a street.
+const coarse = (value: number) => Math.round(value * 2) / 2;
+
 export async function noticeGlobeCities(): Promise<GlobeCity[]> {
   const db = getDb();
   const [offers, searches, canonical] = await Promise.all([
-    db.select({ name: listings.city, country: listings.country, total: countDistinct(listings.id), latest: max(listings.createdAt) })
+    db.select({ name: listings.city, country: listings.country, total: countDistinct(listings.id), latest: max(listings.createdAt),
+      lat: avg(listings.lat), lng: avg(listings.lng) })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .innerJoin(listingPhotos, and(eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0)))
       .where(liveOfferFilter()).groupBy(listings.city, listings.country),
-    db.select({ name: housingRequests.city, country: housingRequests.country, total: countDistinct(housingRequests.id), latest: max(housingRequests.createdAt) })
+    db.select({ name: housingRequests.city, country: housingRequests.country, total: countDistinct(housingRequests.id), latest: max(housingRequests.createdAt),
+      lat: avg(housingRequests.cityLat), lng: avg(housingRequests.cityLng) })
       .from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
       .where(liveSearchFilter()).groupBy(housingRequests.city, housingRequests.country),
     db.select({ name: listingCities.name, country: listingCities.country, lat: listingCities.lat, lng: listingCities.lng })
       .from(listingCities).orderBy(listingCities.id),
   ]);
-  const helsinki = { name: "Helsinki", country: "FI", lat: 60.17, lng: 24.94 };
-  const centres = new Map([helsinki, ...canonical.reverse(), berlin].map(place => [globeCityKey(place), place]));
+  const centres = new Map<string, { name: string; country: string; lat: number; lng: number }>(
+    [...canonical.reverse(), berlin].map(place => [globeCityKey(place), place]));
+  // Cities from before the canonical list: searches carry a public city centre,
+  // homes only their own point, so prefer the search centre and coarsen the rest.
+  for (const [rows, exact] of [[searches, true], [offers, false]] as const) {
+    for (const row of rows) {
+      const key = globeCityKey(row);
+      const lat = Number(row.lat), lng = Number(row.lng);
+      if (centres.has(key) || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      centres.set(key, { name: row.name, country: row.country, lat: exact ? lat : coarse(lat), lng: exact ? lng : coarse(lng) });
+    }
+  }
   const activity = new Map<string, GlobeCity>();
   for (const [kind, counts] of [["homes", offers], ["searches", searches]] as const) {
     for (const row of counts) {
@@ -43,7 +59,7 @@ export async function noticeGlobeCities(): Promise<GlobeCity[]> {
       activity.set(key, place);
     }
   }
-  for (const centre of [berlin, helsinki]) {
+  for (const centre of [berlin]) {
     const key = globeCityKey(centre);
     if (!activity.has(key)) activity.set(key, {
       ...centre, label: `${centre.name}, ${centre.country}`, homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null,

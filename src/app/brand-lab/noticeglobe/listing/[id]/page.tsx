@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
-import { cities, reviewDates, sampleActivity } from "../../data";
+import { cities, reviewDates, sampleActivity } from "@/components/noticeglobe/fixtures";
 import { compactDateRange } from "@/lib/dates";
-import styles from "../../noticeglobe.module.css";
+import styles from "@/components/noticeglobe/noticeglobe.module.css";
 
 export default async function FictionalListing({ params, searchParams }: { params: Promise<{id:string}>; searchParams: Promise<{review?:string; lang?:string}> }) {
   if (process.env.NODE_ENV !== "development") notFound();
