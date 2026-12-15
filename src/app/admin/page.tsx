@@ -31,7 +31,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
   const canWrite = hqCanWrite(admin);
-  const canDoRoutineWork = hqCanWrite(admin, false);
+  const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
   const { q, application, member } = await searchParams;
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";

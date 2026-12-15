@@ -26,15 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-petrol bg-background px-3 py-2 sm:px-5">
       <Link href="/admin" className="flex items-center gap-2 font-retro text-2xl text-petrol"><LionSeal size={32} /> SimbaCasa HQ</Link>
       <div className="flex flex-wrap items-center gap-x-3 text-sm">
-        {admin.lane === "oidc" && <form method="post" action="/admin/login/start">
-          <button className="btn btn-secondary" type="submit">Verify again</button>
-        </form>}
-        {!hqCanWrite(admin, false) && <span>Read-only access</span>}
-        {hqCanWrite(admin, false) && !hqCanWrite(admin) && <span>
-          {process.env.HQ_OIDC_PROVIDER === "google"
-            ? "Sensitive actions need a fresh Google sign-in with two steps."
-            : "Verify again to use sensitive actions."}
-        </span>}
+        {!hqCanWrite(admin) && <span>Read-only access</span>}
         <span className="break-all">{admin.email} · {admin.role}</span>
         <form action={signOutHq}><button className="btn btn-secondary">Sign out</button></form>
       </div>

@@ -179,3 +179,5 @@ Staff who can see ID photos must sign in with two-step verification. So all admi
 Anyone with a simbacasa.com Google account who signs in with two-step verification gets into HQ as an owner. Their first sign-in enrols them, so the Google Admin console is the staff list: add a person there to give access, suspend them there to take it away. `scripts/manage-hq-staff.mjs disable` still shuts an address out for good, and an address or Google ID that was disabled, or that later belongs to someone else, is never re-enrolled automatically.
 
 Google does not reliably say in its sign-in token whether two-step verification was used. So the Google organisation enforces two-step verification for every account (with a one-week setup period for new people), and HQ treats a simbacasa.com account as proof of it. If Google does report the method, HQ still requires two-step. Refused HQ sign-ins log the reason, never the token.
+
+HQ has no 15-minute fresh sign-in window for sensitive actions: staff who signed in with two steps can act for their whole four-hour session.

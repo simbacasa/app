@@ -58,27 +58,23 @@ export async function requireHqAdmin(ownerOnly = false) {
   return admin;
 }
 
-function hasFreshMfa(admin: Admin) {
-  const age = admin.mfaAt ? Date.now() - new Date(admin.mfaAt).getTime() : NaN;
-  return age >= -30_000 && age <= 15 * 60_000;
-}
-
 export function hqCanReadIdentity(admin: Admin) {
-  return admin.lane !== "oidc" || (process.env.HQ_ID_PHOTOS_ENABLED === "true" && hasFreshMfa(admin));
+  return admin.lane !== "oidc" || process.env.HQ_ID_PHOTOS_ENABLED === "true";
 }
 
 export function requireHqIdentityAccess(admin: Admin) {
   if (!hqCanReadIdentity(admin)) throw new ForbiddenError();
 }
 
-export function hqCanWrite(admin: Admin, sensitive = true) {
-  return admin.lane !== "oidc" || (process.env.HQ_WRITE_ENABLED === "true" && (!sensitive || hasFreshMfa(admin)));
+/** Staff signed in with two steps can act for their whole session; no extra re-check. */
+export function hqCanWrite(admin: Admin) {
+  return admin.lane !== "oidc" || process.env.HQ_WRITE_ENABLED === "true";
 }
 
-export async function requireHqWrite(ownerOnly = false, sensitive = true) {
+export async function requireHqWrite(ownerOnly = false) {
   await requireHqOrigin();
   const admin = await requireHqAdmin(ownerOnly);
-  if (!hqCanWrite(admin, sensitive)) throw new ForbiddenError();
+  if (!hqCanWrite(admin)) throw new ForbiddenError();
   return admin;
 }
 
