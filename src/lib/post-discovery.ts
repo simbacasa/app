@@ -4,16 +4,18 @@ import { todayInBerlin } from "./dates";
 
 export const approvedPostOwner = () => and(eq(users.memberStatus, "member"), eq(users.isBanned, false));
 
-export function liveOfferFilter(today = todayInBerlin()) {
+export const verifiedPostOwner = () => and(approvedPostOwner(), eq(users.idCheckStatus, "verified"));
+
+export function liveOfferFilter(today = todayInBerlin(), owner = approvedPostOwner()) {
   return and(eq(listings.status, "published"), sql`${listings.pausedReason} is distinct from 'pricing_review'`, sql`exists (
     select 1 from ${availabilityBlocks}
     where ${availabilityBlocks.listingId} = ${listings.id}
       and ${availabilityBlocks.endDay} > ${today}
-  )`, approvedPostOwner());
+  )`, owner);
 }
 
-export function liveSearchFilter(today = todayInBerlin()) {
-  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, today), approvedPostOwner());
+export function liveSearchFilter(today = todayInBerlin(), owner = approvedPostOwner()) {
+  return and(eq(housingRequests.status, "open"), gt(housingRequests.checkOut, today), owner);
 }
 
 /** Raw search SQL uses the same visibility gates as Drizzle and Telegram. */

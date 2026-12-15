@@ -1,3 +1,10 @@
+import { RefinedNoticeGlobe } from "./brand-lab/noticeglobe/refined/refined-noticeglobe";
+import { Suspense } from "react";
+import { NoticeGlobe, NoticeGlobeMarketplace } from "./brand-lab/noticeglobe/noticeglobe";
+import { boxAround } from "@/lib/geo";
+import { noticeGlobeCities } from "@/lib/noticeglobe";
+import { recentHomes } from "@/lib/showcase";
+import { canSeeNames } from "@/lib/access";
 import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
 import { countryName } from "@/lib/explore-locations";
 import type { User } from "@/db/schema";
@@ -35,9 +42,9 @@ export const metadata = {
  * three promises. Search itself lives on Explore (/search).
  */
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ location?: string | string[]; searchLocation?: string | string[]; locationCountry?: string | string[]; lang?: string | string[]; action?: string }>;
+  searchParams: Promise<{ location?: string | string[]; searchLocation?: string | string[]; locationCountry?: string | string[]; lang?: string | string[]; action?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; noticeboard?: string }>;
 }) {
-  const { location, searchLocation, locationCountry, lang, action } = await searchParams;
+  const { location, searchLocation, locationCountry, lang, action, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, noticeboard: noticeboardMode } = await searchParams;
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
   if (!viewer || viewer.isBanned || awaitingMarketplaceAdmission(viewer)) return (
@@ -51,6 +58,22 @@ export default async function HomePage({ searchParams }: {
       <Community />
     </div>
   );
+  if (noticeboardMode !== "classic") {
+    const review = process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
+    return <div className="landing-page">
+      <Front signedIn action={action} />
+      {review ? <section className="landing-noticeboard">
+        <RefinedNoticeGlobe inHomepage searchParams={Promise.resolve({
+          lang: locale, city: globeCity, state: globeState, globePalette, offerLayout, imageCase, marker: globeMarker,
+        })} />
+      </section> : <Suspense fallback={<section className="landing-noticeboard py-4">
+        <NoticeGlobeMarketplace de={locale === "de"} />
+      </section>}>
+        <MemberNoticeGlobe viewer={viewer} locale={locale} city={globeCity} country={globeCountry}
+          lat={globeLat} lng={globeLng} />
+      </Suspense>}
+    </div>;
+  }
   const requested = typeof location === "string" ? location : typeof searchLocation === "string" ? searchLocation : undefined;
   const country = requested === undefined ? "DE" : requested !== "all" && typeof locationCountry === "string" && /^[A-Z]{2}$/.test(locationCountry) ? locationCountry : undefined;
   const noticeboard = await getNoticeboard(requested, Boolean(viewer), country);
@@ -264,4 +287,66 @@ function NoticeboardHeading({ id, title, kind, locale, city, country, children }
       </div>
     </div>
   );
+}
+
+async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng }: {
+  viewer: User; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string;
+}) {
+  const cities = await noticeGlobeCities().catch(() => null);
+  const requested = Boolean(city && country);
+  const localBerlin = !requested ? cities?.find(place => place.name.toLowerCase() === "berlin" && place.country === "DE"
+    && (place.homes || place.searches)) : undefined;
+  const newest = (place: NonNullable<typeof cities>[number]) =>
+    Math.max(place.latestHomeAt ?? -Infinity, place.latestSearchAt ?? -Infinity);
+  const defaultCity = requested ? undefined : localBerlin ?? cities?.filter(place => place.homes || place.searches)
+    .reduce<NonNullable<typeof cities>[number] | undefined>((latest, place) =>
+      !latest || newest(place) > newest(latest) ? place : latest, undefined);
+  const selected = cities?.findIndex(place => requested
+    ? place.name.toLowerCase() === city?.toLowerCase() && place.country === country
+    : place === defaultCity) ?? -1;
+  const latitude = lat ? Number(lat) : NaN;
+  const longitude = lng ? Number(lng) : NaN;
+  const coordinates = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { lat: latitude, lng: longitude } : undefined;
+  const location = city && city.length <= 80 && country && /^[A-Z]{2}$/.test(country)
+    ? { name: city, country, ...coordinates }
+    : defaultCity ? { name: defaultCity.name, country: defaultCity.country, lat: defaultCity.lat, lng: defaultCity.lng } : null;
+  const canonical = cities?.[selected];
+  const distinctCity = Boolean(canonical && coordinates && Math.hypot(
+    canonical.lat - coordinates.lat,
+    ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
+  ) > .36);
+  const cards = location ? distinctCity ? { home: [], search: [] } : await (async () => {
+    const [homes, people] = await Promise.all([
+      recentHomes(12, undefined, false, { ...location, requireAvailableData: true }),
+      listMemberSearches({ location: `city:${location.name}`, country: location.country, limit: 12, verifiedOnly: true }),
+    ]);
+    const hosts = canSeeNames(viewer)
+      ? await hostsForListings(homes.map(home => home.id)).catch(() => new Map())
+      : new Map();
+    return {
+      home: homes.map(home => <HomeRow key={home.id} home={home} locale={locale} discovery homepageHost={hosts.get(home.id) ?? null}
+        verified={Boolean(hosts.get(home.id)?.idChecked)} />),
+      search: people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} viewer={viewer}
+        locale={locale} discovery homepage verified />),
+    };
+  })().catch(() => null) : null;
+
+  const destination = location && coordinates
+    ? { name: location.name, country: location.country, label: location.name, ...coordinates,
+        bbox: boxAround(coordinates.lat, coordinates.lng) }
+    : undefined;
+
+  const automatic = Boolean(defaultCity && cards && (cards.home.length || cards.search.length));
+  const initialTab = automatic && cards?.search.length && (!cards.home.length
+    || (!localBerlin && (defaultCity?.latestSearchAt ?? -Infinity) > (defaultCity?.latestHomeAt ?? -Infinity)))
+    ? "search" : undefined;
+
+  return <section className="landing-noticeboard">
+    <NoticeGlobe de={locale === "de"} live={{
+      cities: (cities ?? []).map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, ...place }) =>
+        ({ ...place, homes: homes > 0, searches: searches > 0 })),
+      selected: selected < 0 || distinctCity || (!requested && !automatic) ? null : selected,
+      loaded: location, destination, cards, automatic, initialTab, unavailable: cities === null,
+    }} />
+  </section>;
 }

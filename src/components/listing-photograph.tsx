@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-export function ListingPhotograph({ src, alt = "", className, loading = "lazy", locale = "en" }: {
+export function ListingPhotograph({ src, alt = "", className, loading = "lazy", locale = "en", position }: {
+  position?: string;
   src: string; alt?: string; className: string; loading?: "eager" | "lazy"; locale?: "en" | "de";
 }) {
   const [loadedSource, setLoadedSource] = useState<string>();
@@ -20,7 +21,7 @@ export function ListingPhotograph({ src, alt = "", className, loading = "lazy", 
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} loading={loading} draggable={false}
+    <img src={src} alt={alt} loading={loading} draggable={false} style={position ? { objectPosition: position } : undefined}
          className={`${className} ${loadedSource === src ? "" : "opacity-0"}`}
          ref={(image) => {
            if (!image?.complete) return;

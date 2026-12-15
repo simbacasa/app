@@ -4,3 +4,6 @@ export const previewHeadline = "mt-3 flex min-w-0 items-start justify-between ga
 export const previewTitle = "public-card-title min-w-0 flex-1 line-clamp-2 h-[2lh] group-hover/listing-link:underline group-focus-visible/listing-link:underline underline-offset-4";
 export const previewPrice = "max-w-[52%] truncate font-semibold tabular-nums";
 export const previewLocation = "block h-[1lh] truncate text-sm text-ink-muted";
+
+export const cardPhotoFrame = "border border-line bg-paper p-1 shadow-sm sm:p-[7px]";
+export const cardPhotoAspect = "aspect-[4/3]";

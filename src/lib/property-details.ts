@@ -18,14 +18,26 @@ export const retainedHomeFeatures = ["wifi", "workspace", "elevator", "stepFreeE
 export type HomeAmenity = typeof retainedHomeFeatures[number];
 export const homeAmenitySchema = z.enum(retainedHomeFeatures);
 
+export const indoorSmokingOptions = ["Allowed", "Not allowed"] as const;
+export const petPolicies = ["welcome", "by_agreement", "not_allowed"] as const;
+
+export type CoverFraming = { x: number; y: number };
+
+export function coverPosition(framing?: CoverFraming | null) {
+  return framing ? `${framing.x}% ${framing.y}%` : undefined;
+}
+
 export const propertyDetailsSchema = z.object({
   sizeSqm: z.number().positive().max(10_000).nullable(),
   bedrooms: z.number().int().min(0).max(100).nullable(),
   furnishing: z.enum(["Furnished", "Partly furnished", "Unfurnished"]).nullable(),
   smoking: z.enum(["Allowed", "Not allowed", "Ask me"]).nullable(),
+  registrationPossible: z.boolean().nullable().optional(),
+  petPolicy: z.enum(petPolicies).nullable().optional(),
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),
   amenities: z.array(z.enum([...retainedHomeFeatures, "accessibleEntrance"])).max(retainedHomeFeatures.length + 1),
+  coverFraming: z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) }).nullish(),
   featureFlags: z.partialRecord(homeAmenitySchema, z.boolean().nullable()).optional(),
 });
 
@@ -55,8 +67,9 @@ export function mergeTypedHomeFeatures(
   const featureFlags: PropertyDetails["featureFlags"] = {};
   const amenities = (legacy?.amenities ?? []).filter(amenity => !retainedHomeFeatures.some(key => key === amenity));
   for (const key of retainedHomeFeatures) {
-    featureFlags[key] = row[key];
-    if (row[key] === true) amenities.push(key);
+    const confirmed = row[key] ?? legacy?.featureFlags?.[key] ?? (legacy?.amenities.includes(key) ? true : null);
+    featureFlags[key] = confirmed;
+    if (confirmed === true) amenities.push(key);
   }
-  return { ...(legacy ?? emptyPropertyDetails), furnishing: row.furnishing, amenities, featureFlags };
+  return { ...(legacy ?? emptyPropertyDetails), furnishing: row.furnishing ?? legacy?.furnishing ?? null, amenities, featureFlags };
 }

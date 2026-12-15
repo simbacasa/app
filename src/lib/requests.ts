@@ -108,7 +108,7 @@ export async function listMemberSearchLocations() {
 }
 
 /** Open searches shared by active members, newest first. */
-export async function listMemberSearches(recent?: { location: string; limit?: number; country?: string }) {
+export async function listMemberSearches(recent?: { location: string; limit?: number; country?: string; verifiedOnly?: boolean }) {
   const location = recent?.location ?? "";
   const filter = location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
@@ -118,7 +118,7 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
       idChecked: sql<boolean>`(${users.idCheckStatus} = 'verified')`,
       contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
-    .where(and(liveMemberSearch(), filter, recent?.country ? eq(housingRequests.country, recent.country) : undefined))
+    .where(and(liveMemberSearch(), filter, recent?.verifiedOnly ? eq(users.idCheckStatus, "verified") : undefined, recent?.country ? eq(housingRequests.country, recent.country) : undefined))
     .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));
   return recent?.limit === undefined ? query : query.limit(recent.limit);
 }
