@@ -16,7 +16,9 @@ export async function GET(request: Request) {
     const identity = await exchangeHqCode({ ...challenge, code: codes[0], redirectUri: hqCallback(lane.origin) });
     await issueFederatedHqSession(identity);
     return hqLoginRedirect(new URL("/admin", lane.origin).href);
-  } catch {
+  } catch (error) {
+    // The reason only, never tokens or codes, so refused staff sign-ins can be diagnosed.
+    console.warn("HQ sign-in refused:", error instanceof Error ? error.message || error.name : "unknown");
     return hqLoginRedirect(new URL("/admin/login?error=1", lane.origin).href);
   }
 }
