@@ -102,12 +102,18 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(bodies()).toHaveLength(2);
     expect(bodies()[0]).toContain("A little heads-up.");
     expect(bodies()[1]).toContain("Your membership has ended.");
-    const hiddenAt = shift(end, 7);
-    await reconcileListingVisibility(hiddenAt);
-    await sendMemberNotices(hiddenAt);
-    await sendMemberNotices(hiddenAt);
+    await sendMemberNotices(shift(end, 4));
+    await sendMemberNotices(shift(end, 4));
     expect(bodies()).toHaveLength(3);
-    expect(bodies()[2]).toContain("We've paused 1");
+    expect(bodies()[2]).toContain("Your posts are still online");
+    const hiddenAt = shift(end, 7);
+    const justBefore = new Date(hiddenAt.getTime() - 1);
+    expect(await reconcileListingVisibility(justBefore)).toEqual([]);
+    expect(await reconcileListingVisibility(hiddenAt)).toEqual([{ kind: "offer", id: paid }]);
+    await sendMemberNotices(hiddenAt);
+    await sendMemberNotices(hiddenAt);
+    expect(bodies()).toHaveLength(4);
+    expect(bodies()[3]).toContain("We've paused 1");
     expect(await db`select id, status from listings where id in (${paid}, ${protectedOffer}) order by id`).toEqual([
       { id: paid, status: "paused" }, { id: protectedOffer, status: "published" },
     ]);
@@ -203,6 +209,67 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await dispatchMembershipNotices(member);
     expect(await db`select status from listings where id=${id}`).toEqual([{ status: "published" }]);
     expect(bodies()).toEqual([expect.stringContaining("one of your posts is back online")]);
+  });
+
+  it("restores eligible posts without Telegram and queues a bilingual email once", async () => {
+    const offer = await paidOffer(false);
+    const suspended = await paidOffer(false);
+    await db`update listings set status='paused', paused_reason='membership_expiry' where id=${offer}`;
+    await db`update listings set status='hidden', paused_reason='membership_expiry' where id=${suspended}`;
+    await addPeriod(shift(now, 365), shift(now, -1));
+    await db`insert into membership_billing (user_id,status,email,locale,consent_version,consent_at,contribution_cents,billing_interval)
+      values (${member},'active','hello@simbacasa.com','de','test',now(),2000,'year')`;
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
+    const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    await enqueueMembershipNotice(getDb(), member, "without-bot", { notice: "reactivated" });
+    await Promise.all([dispatchMembershipNotices(member), dispatchMembershipNotices(member)]);
+    expect(await db`select status from listings where id in (${offer}, ${suspended}) order by id`).toEqual([
+      { status: "published" }, { status: "hidden" },
+    ]);
+    expect(await db`select payload->>'text' as text from membership_billing_mail where user_id=${member}`).toEqual([
+      { text: expect.stringContaining("einer deiner Beiträge ist wieder online") },
+    ]);
+    expect(bodies()).toHaveLength(0);
+  });
+
+  it("keeps a single private support request and grants no publishing entitlement", async () => {
+    const { requestMembershipContact, completeMembershipContact } = await import("@/lib/membership-support");
+    await Promise.all([requestMembershipContact(member), requestMembershipContact(member)]);
+    expect(await db`select user_id, contacted_at from membership_support_contacts`).toEqual([
+      { user_id: member, contacted_at: null },
+    ]);
+    expect(await completeMembershipContact(member)).toBe(true);
+    expect(await completeMembershipContact(member)).toBe(false);
+    await requestMembershipContact(member);
+    expect(await db`select user_id, contacted_at from membership_support_contacts`).toEqual([
+      { user_id: member, contacted_at: null },
+    ]);
+    expect(await db`select id from publishing_memberships where user_id=${member}`).toEqual([]);
+  });
+
+  it("queues German expiry and grace email once without sending any email in the test", async () => {
+    vi.stubEnv("MEMBERSHIP_RENEWAL_TEST", "1");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_mock");
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_mock");
+    vi.stubEnv("STRIPE_MEMBERSHIP_PRODUCT", "prod_mock");
+    vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "test-provider");
+    vi.stubEnv("APP_ENV", "staging");
+    vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
+    await db`insert into membership_billing (user_id,status,email,locale,consent_version,consent_at,contribution_cents,billing_interval)
+      values (${member},'canceled','hello@simbacasa.com','de','test',now(),2000,'year')`;
+    const end = shift(now, 1);
+    await addPeriod(end);
+    await paidOffer(false);
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    await sendMemberNotices(end);
+    await sendMemberNotices(end);
+    await sendMemberNotices(shift(end, 4));
+    await sendMemberNotices(shift(end, 4));
+    expect(await db`select payload->>'subject' as subject from membership_billing_mail where user_id=${member} order by key`).toEqual([
+      { subject: "Deine Mitgliedschaft ist beendet." },
+      { subject: "Deine Beiträge sind noch online." },
+    ]);
   });
 
   it("uses the combined search copy only for the corresponding published search", async () => {

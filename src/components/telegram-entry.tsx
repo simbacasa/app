@@ -13,20 +13,22 @@ type EntryProps = {
   errorReturn: string;
   failed: boolean;
   children?: ReactNode;
+  de?: boolean;
 };
 
-export function TelegramEntry({ next, errorReturn, failed, children, embedded = false }: EntryProps & { embedded?: boolean }) {
+export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
   const Heading = embedded ? "h3" : "h1";
   const content = (
     <>
-      <Heading className="v6-h1 text-balance text-petrol">Make yourself at home.</Heading>
+      <Heading className="v6-h1 text-balance text-petrol">{invited ? (de ? "Du bist zu SimbaCasa eingeladen." : "You’ve been invited to SimbaCasa.") : (de ? "Schön, dass du da bist." : "Make yourself at home.")}</Heading>
       <p className="mt-2 text-pretty leading-relaxed text-ink-muted">
-        Already part of SimbaCasa or joining us for the first time? Come on in.
+        {invited ? (de ? "Verbinde Telegram, um deine Bewerbung zu starten." : "Connect Telegram to start your application.")
+          : (de ? "Melde dich mit deinem Telegram-Konto an." : "Sign in with your Telegram account.")}
       </p>
       {children}
       <div className="mt-5">
-        <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading sign-in options…</p>}>
-          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} />
+        <Suspense fallback={<p role="status" className="text-sm text-ink-muted">{de ? "Anmeldung wird geladen…" : "Loading sign-in options…"}</p>}>
+          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} de={de} />
         </Suspense>
       </div>
     </>
@@ -36,7 +38,7 @@ export function TelegramEntry({ next, errorReturn, failed, children, embedded = 
   return (
     <section className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] sm:my-10">
       <div className="border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong">
-        <WindowTitleBar label={<span className="py-1">Welcome to SimbaCasa</span>} />
+        <WindowTitleBar label={<span className="py-1">{de ? "Willkommen bei SimbaCasa" : "Welcome to SimbaCasa"}</span>} />
         <div className="px-4 py-4 sm:px-5">{content}</div>
       </div>
     </section>
@@ -60,9 +62,9 @@ async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
     <SignInForm {...props} telegram={isTelegramConfigured()} testMembers={testMembers}
                 testCodeRequired={!isLocalDemoSignInEnabled()}>
       <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
-        New here? We&apos;ll guide you through a few simple steps to join the community.
+        {props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : "If you’ve been invited, we’ll guide you through the application."}
       </p>
-      <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">Get to know SimbaCasa</Link>
+      <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">{props.de ? "SimbaCasa kennenlernen" : "Get to know SimbaCasa"}</Link>
     </SignInForm>
   );
 }

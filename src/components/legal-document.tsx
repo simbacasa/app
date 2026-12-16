@@ -68,8 +68,9 @@ function Block({ block, de }: { block: LegalBlock; de: boolean }) {
 
 /** Shows simbacasa.com/… as a link to that page on this site. */
 function Linked({ text, de }: { text: string; de: boolean }) {
-  const parts = text.split(/(simbacasa\.com\/[a-z/-]+|https:\/\/business\.safety\.google\/adsprocessorterms\/|https:\/\/policies\.google\.com\/privacy)/);
+  const parts = text.split(/(hello@simbacasa\.com|simbacasa\.com\/[a-z/-]+|https:\/\/business\.safety\.google\/adsprocessorterms\/|https:\/\/policies\.google\.com\/privacy)/);
   return parts.map((part, i) => {
+    if (part === "hello@simbacasa.com") return <a key={i} className="v6-link break-words" href={`mailto:${part}`}>{part}</a>;
     if (part.startsWith("https://")) return <a key={i} className="v6-link break-words" href={part}>{part}</a>;
     if (!part.startsWith("simbacasa.com/")) return <Fragment key={i}>{part}</Fragment>;
     const href = part.slice("simbacasa.com".length);

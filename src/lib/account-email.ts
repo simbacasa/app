@@ -50,7 +50,8 @@ export async function sendAccountEmailLink(email: string, token: string, de: boo
   return sendAccountVerificationEmail(`verify-account:${hash(token)}`, email,
     de ? "Bestätige deine SimbaCasa-E-Mail-Adresse" : "Confirm your SimbaCasa email address",
     de ? `Bestätige deine E-Mail-Adresse über diesen Link. Er gilt 30 Minuten.\n\n${url}`
-      : `Confirm your email address using this link. It expires in 30 minutes.\n\n${url}`);
+      : `Confirm your email address using this link. It expires in 30 minutes.\n\n${url}`,
+    { scenario: "verify-email", locale: de ? "de" : "en", actionUrl: url });
 }
 
 export async function verifyAccountEmail(token: string, onVerified?: (userId: string) => void) {
@@ -73,7 +74,10 @@ export async function verifyAccountEmail(token: string, onVerified?: (userId: st
       ))).limit(1);
       if (occupied) return false;
       const complete = user.memberStatus === "member" && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user);
+      const activateWaived = complete && user.communityActivationRequired && !user.communityActivatedAt
+        && user.communityLaunchWaivedAt && user.communityApprovedAt && user.joinRequestedAt && user.communityEntrySource;
       await tx.update(users).set({
+        ...(activateWaived ? { communityActivatedAt: now } : {}),
         accountEmail: challenge.email, accountEmailVerifiedAt: now,
         ...(complete && !user.onboardingCompletedAt ? { onboardingCompletedAt: now } : {}),
       }).where(eq(users.id, user.id));

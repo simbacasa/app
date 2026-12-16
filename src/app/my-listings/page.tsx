@@ -60,7 +60,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const arrangements = experiencesEnabled() && user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
 
   const language = lang === "de" ? "de" : "en";
-  const graceLabel = listings.length || requests.length ? await listingGraceLabel(user.id, language, now) : null;
+  const graceLabel = listings.length || requests.length ? await listingMembershipVisibilityLabel(user.id, language, now) : null;
   const suggestedGuests = new Map(await Promise.all(
     listings.filter((listing) => listing.status === "published" && !listing.expired)
       .map(async (listing) => {
@@ -260,9 +260,8 @@ function ManagedPost({ kind, title, href, cover, position, status, attention, de
   </article>;
 }
 
-async function listingGraceLabel(userId: string, language: "en" | "de", now: Date) {
-  const cutoff = new Date(now.getTime() - LISTING_GRACE_DAYS * 86_400_000);
-  const rows = await getSql()<{ kind: "offer" | "search"; post_id: number; ends_at: Date }[]>`
+async function listingMembershipVisibilityLabel(userId: string, language: "en" | "de", now: Date) {
+  const rows = await getSql()<{ kind: "offer" | "search"; post_id: number; ends_at: Date | null }[]>`
     SELECT DISTINCT e.kind, e.post_id, paid.ends_at
     FROM listing_publication_entitlements e
     CROSS JOIN LATERAL (
@@ -270,15 +269,17 @@ async function listingGraceLabel(userId: string, language: "en" | "de", now: Dat
       WHERE p.user_id = e.user_id AND p.starts_at <= ${now}
     ) paid
     WHERE e.user_id = ${userId} AND e.source IN ('paid', 'grace')
-      AND paid.ends_at <= ${now} AND paid.ends_at > ${cutoff}
+      AND (paid.ends_at <= ${now} OR paid.ends_at IS NULL)
   `;
   const format = new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", {
     dateStyle: "medium", timeZone: "Europe/Berlin",
   });
-  const ends = new Map(rows.map(row => [`${row.kind}:${row.post_id}`, new Date(row.ends_at.getTime() + LISTING_GRACE_DAYS * 86_400_000)]));
+  const ends = new Map(rows.map(row => [`${row.kind}:${row.post_id}`, row.ends_at ? new Date(row.ends_at.getTime() + LISTING_GRACE_DAYS * 86_400_000) : null]));
   return (kind: "offer" | "search", id: number) => {
-    const end = ends.get(`${kind}:${id}`);
-    if (!end) return null;
+    const key = `${kind}:${id}`;
+    if (!ends.has(key)) return null;
+    const end = ends.get(key);
+    if (!end || end <= now) return language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended";
     return language === "de" ? `Wird am ${format.format(end)} ausgeblendet` : `Will be hidden on ${format.format(end)}`;
   };
 }

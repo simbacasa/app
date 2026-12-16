@@ -1,7 +1,7 @@
 import { stripe } from "@/lib/stripe-membership";
 import { currentUser } from "@/lib/session";
 import { billingFor, membershipHistory } from "@/lib/membership-renewal";
-import { MEMBERSHIP_TERMS_VERSION, billingDate, contribution, plannedTermination, type MembershipLocale } from "@/lib/membership-contract";
+import { cancelsAtPeriodEnd, billingDate, contribution, plannedTermination, type MembershipLocale } from "@/lib/membership-contract";
 
 export async function membershipDeclarationPrefill(locale: MembershipLocale) {
   const member = await currentUser().catch(() => null);
@@ -36,7 +36,7 @@ export function declarationDetails(
   const de = locale === "de";
   const initialEnd = billing?.startsAt ? new Date(billing.startsAt) : null;
   if (initialEnd) initialEnd.setUTCFullYear(initialEnd.getUTCFullYear() + 1);
-  const end = billing?.cancelAt ?? (annual && billing?.consentVersion !== MEMBERSHIP_TERMS_VERSION && initialEnd
+  const end = billing?.cancelAt ?? (annual && !cancelsAtPeriodEnd(billing?.consentVersion) && initialEnd
     ? plannedTermination(new Date(), billing?.firstTermEndsAt ?? initialEnd) : billing?.renewalAt ?? legacy?.endsAt);
   const contractLabel = billing?.subscriptionId ? annual
     ? de ? "Jahresmitgliedschaft" : "Annual membership"

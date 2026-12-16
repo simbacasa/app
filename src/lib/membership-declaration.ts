@@ -71,7 +71,8 @@ export async function processDeclaration(row: Declaration) {
 export async function confirmDeclaration(row: Declaration) {
   if (row.email && !row.confirmedAt && await sendBillingEmail(`declaration:${row.id}`, row.email,
     row.kind === "withdraw" ? (row.locale === "de" ? "Eingangsbestätigung deines Widerrufs" : "We received your withdrawal")
-      : (row.locale === "de" ? "Eingangsbestätigung deiner Kündigung" : "We received your cancellation"), declarationReceipt(row))) {
+      : (row.locale === "de" ? "Eingangsbestätigung deiner Kündigung" : "We received your cancellation"), declarationReceipt(row),
+    { scenario: row.kind === "withdraw" ? "withdrawal-received" : "cancellation-received", locale: row.locale })) {
     row = { ...row, confirmedAt: new Date() };
     await getDb().update(membershipDeclarations).set({ confirmedAt: row.confirmedAt }).where(eq(membershipDeclarations.id, row.id));
   }

@@ -1288,3 +1288,30 @@ button.clusterFanPin {
   z-index: 4;
   will-change: transform, opacity;
 }
+
+.visitorInvitation {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 3px 4px 5px;
+  color: var(--petrol);
+  text-align: center;
+}
+
+.visitorInvitation p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.visitorInvitation p:first-child {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+}
+
+.visitorInvitation p:nth-child(2) {
+  font-size: 0.9375rem;
+}
+
+.visitorInvitationLion {
+  width: 23px;
+  height: 23px;
+}

@@ -1,3 +1,4 @@
+import type { EmailDesign } from "@/lib/transactional-email/render";
 import type { ReportCategory } from "@/lib/report-categories";
 import type { UtilityStatus } from "@/lib/utilities";
 import type { HomeAmenity, PropertyDetails } from "@/lib/property-details";
@@ -702,12 +703,18 @@ export const membershipBillingEvents = pgTable("membership_billing_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const membershipSupportContacts = pgTable("membership_support_contacts", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  contactedAt: timestamp("contacted_at", { withTimezone: true }),
+});
+
 export const membershipBillingMail = pgTable("membership_billing_mail", {
   key: text("key").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date"] }).notNull(),
+  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date", "publishing-notice"] }).notNull(),
   periodAt: timestamp("period_at", { withTimezone: true }).notNull(),
-  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string }>(),
+  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string; design?: EmailDesign }>(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
 

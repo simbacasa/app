@@ -1,6 +1,5 @@
 "use client";
 
-import { InvitationOnlyMessage } from "@/components/invitation-only-message";
 import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,7 +54,7 @@ type CityActivity = {
   counts?: { homes: number; searches: number } | null;
   application: NoticeGlobeApplicationAction | null;
 };
-type LiveGlobe = { postcardLighting?: PostcardLight; postcardSeason?: PostcardSeason; sceneryPaused?: boolean; reviewOnly?: boolean; activity?: CityActivity; cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean; restricted?: boolean };
+type LiveGlobe = { quietArtwork?: boolean | "balanced" | "architecture"; postcardLighting?: PostcardLight; postcardSeason?: PostcardSeason; sceneryPaused?: boolean; reviewOnly?: boolean; activity?: CityActivity; cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean; restricted?: boolean };
 
 export function GlobeCanvas({ view, palette, sun, night, onFailure }: { view: View; palette?: GlobePalette; sun?: View; night: GlobeNight; onFailure: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -775,7 +774,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Fenster schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
         <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>
           {live && (live.activity || !live.restricted) && <CityPostcard
-            paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={live.activity ? !live.activity.counts || (!live.activity.counts.homes && !live.activity.counts.searches) : Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} />}
+            paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={live.activity ? !live.activity.counts || (!live.activity.counts.homes && !live.activity.counts.searches) : Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />}
           {live?.activity ? (
             <CommunityActivity de={de} activity={live.activity} loaded={Boolean(loaded)} onBrowse={() => openDirectory(true)} />
           ) : <>
@@ -899,7 +898,14 @@ function CommunityActivity({ de, activity, loaded, onBrowse }: {
         </button>
       </>}
     </div>}
-    {!application && !canSeeCounts && <InvitationOnlyMessage de={de} />}
+    {!application && !canSeeCounts && <div className={styles.visitorInvitation}>
+      <p className="display">{de ? "SimbaCasa ist eine ausgewählte Gemeinschaft." : "SimbaCasa is a curated community."}</p>
+      <p className="font-retro">
+        {de ? "Kennst du jemanden aus dem Rudel?" : "Know someone in the pride?"}<br />
+        {de ? "Bitte um eine Einladung." : "Ask them to invite you."}
+      </p>
+      <span aria-hidden="true" className={`${styles.approvedSearchLion} ${styles.visitorInvitationLion}`} />
+    </div>}
     {application && <div className={styles.communityAction}>
       <p>{application.message}</p>
       <Link prefetch={false} href={application.href} className="btn btn-primary">{application.label}</Link>

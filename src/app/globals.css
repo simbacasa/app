@@ -1256,7 +1256,7 @@
   font-family: var(--font-display);
   font-size: var(--welcome-subtitle-size);
   line-height: 1.2;
-  color: #536b60;
+  color: #3d594f;
 }
 
 .landing-welcome-invitation {
@@ -2211,6 +2211,14 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 @media (min-width: 640px) {
   .cookie-consent { --cookie-consent-bottom: 1rem; inset-inline: 1rem auto; margin-inline: 0; }
+  .cookie-consent-description { min-block-size: 51px; }
+}
+@media (width < 640px) {
+  .cookie-consent .cookie-consent-title { padding-block: 3px; }
+  .cookie-consent-body { gap: 2px; padding-block: 5px 2px; }
+  #cookie-consent-heading { font-size: 1.25rem; line-height: 21px; }
+  .cookie-consent-description { line-height: 16px; }
+  .cookie-consent-privacy { font-size: .8125rem; }
 }
 .cookie-consent-title > div { font-size: 1.125rem; }
 .cookie-consent .cookie-consent-choice { min-height: 44px; font-size: 1.125rem; line-height: 1; }

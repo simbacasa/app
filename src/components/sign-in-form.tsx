@@ -12,17 +12,17 @@ interface TestMember { id: string; label: string; note: string }
 
 const MESSAGES_EXPLAINED = "simbacasa:telegram-messages-explained";
 
-const telegramError = "We couldn’t connect to Telegram. Please try again in a moment.";
-
-export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children }: {
+export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false }: {
   telegram: boolean;
   testMembers: readonly TestMember[];
   testCodeRequired: boolean;
   next: string;
   errorReturn: string;
   failed: boolean;
+  de?: boolean;
   children: ReactNode;
 }) {
+  const telegramError = de ? "Die Verbindung zu Telegram hat nicht geklappt. Versuch es bitte noch einmal." : "We couldn’t connect to Telegram. Please try again.";
   const [error, setError] = useState(failed ? telegramError : null);
   const [testError, setTestError] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -84,37 +84,38 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
     <>
       {explaining ? (
         <div role="region" aria-labelledby="allow-messages-title" className="text-left">
-          <h2 id="allow-messages-title" className="v6-h2 text-petrol">Before you continue.</h2>
+          <h2 id="allow-messages-title" className="v6-h2 text-petrol">{de ? "Bevor du weitermachst." : "Before you continue."}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-            On the next screen, please enable <strong>Allow messages</strong>. This is how we'll notify you about your community approval, identity verification and important account updates.
+            {de ? <>Aktiviere auf der nächsten Seite <strong>Nachrichten erlauben</strong>. So können wir dir Neuigkeiten zu deiner Bewerbung und deinem Konto schicken.</>
+              : <>On the next screen, enable <strong>Allow messages</strong>. We’ll use Telegram for updates about your application and account.</>}
           </p>
           <div className="mt-3 flex items-center justify-between gap-2 border border-line bg-paper px-3 py-2 text-sm">
-            <span><span className="text-ink-muted">Example:</span> Allow messages</span>
+            <span><span className="text-ink-muted">{de ? "Beispiel:" : "Example:"}</span> {de ? "Nachrichten erlauben" : "Allow messages"}</span>
             <span aria-hidden="true" className="relative inline-block h-5 w-9 shrink-0 rounded-full bg-petrol">
               <span className="absolute top-0.5 right-0.5 h-4 w-4 rounded-full bg-white" />
             </span>
           </div>
           <button type="button" onClick={explainedContinue} disabled={busy} className="btn btn-primary mt-3 w-full gap-2">
             <TelegramIcon />
-            Continue to Telegram
+            {de ? "Weiter zu Telegram" : "Continue to Telegram"}
           </button>
           <button type="button" onClick={() => setExplaining(false)} disabled={busy}
                   className={backLinkClass}>
-            <BackChevron /> Back
+            <BackChevron /> {de ? "Zurück" : "Back"}
           </button>
         </div>
       ) : (
         <button type="button" onClick={startTelegram} disabled={!telegram || busy}
                 className="btn btn-primary min-h-11 w-full gap-2">
           <TelegramIcon />
-          Continue with Telegram
+          {de ? "Mit Telegram fortfahren" : "Continue with Telegram"}
         </button>
       )}
       {!telegram && (
         <Notification tone={testMembers.length > 0 ? "info" : "error"} announce="off" className="mt-2 text-left">
           {testMembers.length > 0
             ? "Telegram sign-in isn’t set up here. Use a test account below."
-            : "Telegram sign-in is unavailable right now. Please try again shortly."}
+            : (de ? "Die Telegram-Anmeldung ist gerade nicht verfügbar. Versuch es bitte später noch einmal." : "Telegram sign-in is unavailable right now. Please try again shortly.")}
         </Notification>
       )}
       {error && telegram && <RetroError className="mt-3 text-left">{error}</RetroError>}

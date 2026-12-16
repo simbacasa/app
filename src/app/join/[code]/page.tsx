@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
@@ -15,6 +16,10 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
   const [viewer, inviter, { error, step, lang, next }] = await Promise.all([currentUser(), findInviter(code), searchParams]);
 
   if (!inviter) {
+    if (viewer && !viewer.isBanned && (viewer.joinRequestedAt || viewer.communityEntrySource || viewer.memberStatus === "member")) {
+      const query = new URLSearchParams({ ...(next ? { next } : {}), ...(lang === "de" ? { lang } : {}) });
+      redirect(query.size ? `/join?${query}` : "/join");
+    }
     const de = lang === "de";
     return (
       <div className="mx-auto max-w-md px-4 py-16">

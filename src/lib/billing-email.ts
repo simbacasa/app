@@ -1,3 +1,4 @@
+import { renderTransactionalEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
 import { and, eq, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
@@ -23,9 +24,9 @@ export function accountEmailDeliveryAvailable(to: string) {
     : membershipTestInbox(to));
 }
 
-export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string) {
+export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   if (!accountEmailDeliveryAvailable(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, !productionAccountEmail());
+  return sendTransactionalEmail(key, to, subject, text, !productionAccountEmail(), design);
 }
 
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
@@ -33,12 +34,12 @@ export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgCol
   return or(eq(dispatch.state, "accepted"), and(eq(dispatch.state, "retry"), lte(dispatch.retryAt, now)));
 }
 
-export async function sendBillingEmail(key: string, to: string, subject: string, text: string) {
+export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   if (!billingEmailConfigured() || !membershipTestInbox(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, true);
+  return sendTransactionalEmail(key, to, subject, text, true, design);
 }
 
-async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean) {
+async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean, design?: EmailDesign) {
   if ((test || isStagingEmailEnvironment()) && !membershipTestInbox(to)) return false;
   const db = getDb();
   const attemptedAt = new Date();
@@ -59,18 +60,20 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   try {
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
-    const outboundSubject = test ? `[SimbaCasa test] ${subject}` : subject;
+    const rendered = design && renderTransactionalEmail(design, text);
+    const approvedSubject = rendered?.subject ?? subject;
+    const outboundSubject = test ? `[SimbaCasa test] ${approvedSubject}` : approvedSubject;
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
         body: JSON.stringify({ from: { address: from, name: "SimbaCasa" }, to: [{ email_address: { address: to } }],
-          subject: outboundSubject, textbody: text, client_reference: key,
+          subject: outboundSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })
       : await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ from, to: [to], subject: outboundSubject, text }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ from, to: [to], subject: outboundSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
       });
     if (response.ok) {
       state = "accepted";

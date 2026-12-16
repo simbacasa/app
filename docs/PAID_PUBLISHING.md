@@ -16,61 +16,35 @@ Publishing a home offer and publishing a search use the same server gate.
 publishing to the community. The existing public date notice and Telegram
 launch announcements still use the configured date.
 
-Offers and searches remain visible and matchable while normally eligible,
-regardless of cancellation, expiry, non-payment or the launch period ending.
-New publication, intentional relisting, new availability, photographs and
-substantial changes to an existing post require publishing entitlement after
-launch. Confirmation, taking down a post, completion and deletion stay free.
+Eligible protected launch posts remain visible and editable without a paid
+membership. A new publication or deliberate relisting after launch needs a
+current publishing entitlement. Existing paid posts remain visible and editable
+during the seven-day listing grace period. Small corrections, taking down a
+post, completion and deletion remain available under the existing rules.
 
-The free correction path allows an existing published offer to lower existing
-rates without adding or removing a rate. Searches can lower an existing budget
-without changing its billing unit. Text corrections apply to an offer's
-title, summary and description and a search's note. A small contiguous edit
-is measured against the stored baseline (at most 24 characters and roughly
-one fifth of the original text, with room for two characters on short text).
-Repeated corrections cannot cumulatively rewrite the baseline. Location,
-dates, photos, swap, occupancy, deposit and listing policy fields are substantial.
-Address spelling corrections, inserting a missing description and removing a
-rate are ambiguous and follow the paid edit path for now.
+There is no recurring availability confirmation cycle at launch. The existing
+manual confirmation and recovery tools are retained. Intentional deactivation,
+moderation and expired dates are never automatically restored by payment.
 
-My Posts shows a check-in when confirmation is due. The daily job asks on
-day 28, sends a reminder on day 30 and can pause the post on day 31. If the
-first Telegram notice is delivered late, the member still gets three days
-from delivery. Undelivered notices do not automatically pause listings.
-Publishing, confirming, changing dates and recording a partial connection
-restart the cycle. A system
-confirmation pause keeps the publication record and any free launch entitlement.
-After a system pause, an approved owner can restore the same still-relevant
-post by explicitly confirming its current dates. Normal listing limits apply.
-Intentional deactivation, moderation and expired dates are never restored
-by confirmation.
-
-A successful connection contribution is optional, with a way to dismiss it.
-Members with current publishing entitlement are not invited to pay again.
+No payment is required after a successful connection. Voluntary prompts follow
+the existing controls and do not change the member’s access.
 
 ## Subscription lifecycle
 
-Monthly recurring Stripe Checkout uses one product, reusable prices and
-explicit agreement. Verified Stripe events and a paid Stripe invoice activate publishing rights.
-Existing one-time payment periods remain intact and need new consent for
-renewal. Standard billing emails use English. Contract confirmations also include German copy.
-The daily job sends 30- and 7-day reminders from the latest contribution.
-An authorised publishing draft resumes in the same browser session after the
-payment webhook activates publishing access. A transactional attempt ID
-links retries to the original post and avoids duplicate distribution.
+New publishing memberships use annual Stripe Checkout with explicit consent.
+A confirmed paid Stripe invoice activates or renews publishing access. Existing
+monthly subscriptions and one-time paid periods retain their current terms.
+Drafts resume in the initiating browser after the webhook confirms payment.
+An owner-scoped attempt ID deduplicates publication and announcements.
 
-Failed-payment notices are sent when payment fails and after seven days.
-The original renewal period anchors the 14-day publishing grace and the
-30-day waiver. An unpaid invoice is voided before its test subscription is
-terminated. If Stripe settles the invoice first, normal recovery applies.
-Keep Stripe retries and cancellation settings consistent with this schedule.
+The paid period end anchors a fixed seven-day listing visibility grace. Payment
+retries do not extend it. Billing continues its existing separate retry and
+unpaid invoice waiver schedule. Successful payment can restore eligible posts
+without a new-publication announcement.
 
-For new subscriptions, ordinary cancellation stops automatic renewal at the
-end of the current paid month. Members can reverse the cancellation before
-expiry. Contribution changes keep the same billing date and use Stripe's
-`proration_behavior: none`. The current paid amount comes from its invoice.
-The selected new price is shown as the upcoming contribution until the next
-invoice is paid. [Stripe subscription update reference](https://docs.stripe.com/api/subscriptions/update)
+Cancellation stops future renewal at the end of the current paid period.
+Contribution changes take effect at the next renewal without an immediate
+prorated charge. Renewal reminders use the scheduled amount where applicable.
 
 Historical annual agreements retain their original terms. Their cancellation
 and proportional refund logic is kept, and their prices are never converted
@@ -174,45 +148,58 @@ The date bounds are UTC and the end date is exclusive. The export supplies invoi
 
 Before enabling production, confirm the applicable classification separately for each product, the OSS registration and commencement date, non-EU treatment, and domestic invoice requirements. Configure only approved registrations and product tax codes. Reconcile potentially qualifying EU consumer sales, net of applicable corrections, with other qualifying activities of the same taxpayer for both the current and previous calendar year. The €10,000 test applies to qualifying transactions, with limited scope. See the [European Commission place-of-taxation guidance](https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/place-taxation_en). Stripe's [product tax code reference](https://docs.stripe.com/tax/tax-codes) describes the provisional General Services category. Keep live payments disabled until release approval.
 
-## Monthly membership and Stripe accounting handover
+## Annual-only membership and Stripe sandbox handover
 
-New paid memberships start at €5 monthly. Happy Roar is €5, Mighty Roar is €10,
-and Roar Your Way accepts a whole euro amount from €5. All amounts use the
-same entitlements and one Stripe product, **SimbaCasa Monthly Membership**.
+New publishing memberships renew yearly. Happy Roar is €20, Mighty Roar is
+the recommended €30, and Custom Roar accepts whole euros from €20. All amounts
+include applicable VAT and provide the same publishing access. The €7 joining
+contribution and six-week free launch remain separate, with no automatic
+conversion. Existing subscriptions retain their agreed prices and intervals.
 
-- In the Stripe sandbox, configure the active product under
-  `STRIPE_MEMBERSHIP_PRODUCT`. The app checks its name and configured tax code.
-  Set the existing German registration and billing/tax configuration in Stripe
-  Tax. Confirm the standard 19% German VAT on an actual test invoice.
-- Matching active EUR monthly prices are reused. The app searches by a
-  deterministic lookup key (including `simbacasa_monthly_5` and
-  `simbacasa_monthly_10` for the supplied standard prices), then by product and billing configuration before
-  creating a price with the same idempotency key. Amounts are integer cents
-  and prices are tax-inclusive. Keep subscription amount changes in SimbaCasa.
-  The Stripe portal should be configured for billing details, payment methods,
-  and receipts, with subscription switching disabled.
-- Book every monthly contribution to the same membership revenue category.
-  Use the Stripe product ID to classify Stripe accounting exports. Keep
-  invoice IDs for reconciliation and account for refunds and credit notes
-  against their original invoice. Use the actual invoice gross, net and tax
-  fields. The application stores these figures as a membership invoice event
-  when Stripe supplies the net amount. Do not recalculate closed invoices
-  from the current contribution. The existing destination-tax and turnover
-  controls stay in place.
-- Migration `0047` records billing interval and validates the monthly range
-  without rewriting historical payments. Migration `0048` adds owner-scoped
-  publication attempt records. Draft content stays in the initiating browser
-  session. The duplicate-prevention record stores the owner, attempt, post type
-  and resulting ID.
-- Before launch, run an actual Stripe sandbox Checkout and test clock with €5,
-  €10 and a custom amount. Verify invoice gross/net/VAT, cancellation before
-  renewal, a revised contribution, failed-payment recovery, withdrawal credit
-  notes and return to a publishing draft. Obtain sign-off on the bilingual
-  terms, withdrawal, cancellation wording and account mapping.
-- Successful connections currently offer voluntary membership to eligible
-  free members. The new specification also describes an activation trigger.
-  The existing voluntary rules remain in place. Confirm whether a required
-  activation prompt is intended before changing that flow.
+Use the existing test-mode SimbaCasa Membership product and Automatic Tax.
+The application reuses compatible inclusive EUR prices, checking
+`simbacasa_annual_20` and `simbacasa_annual_30` before using its deterministic
+price lookup. It creates a matching test price on demand when needed. Leave
+monthly prices and subscriptions active for existing customers. Configure the
+sandbox customer portal for payment details and receipts, with subscription
+switching disabled. Before release, expire any remaining open old monthly
+Checkout sessions. Already completed sessions must still reconcile.
+
+Run hosted sandbox checkouts at €20, €30 and a custom amount. Confirm the
+invoice, scheduled contribution changes, yearly test-clock renewal, failed
+payment and recovery, cancellation and withdrawal. Confirm the one-time €7
+joining checkout and the free-launch exemption separately.
+
+HQ Membership shows checkout choices, first paid invoices, renewals,
+cancellations and the average paid annual contribution. Custom amounts are
+stored on the existing restricted billing events. Consent-based web analytics
+receives only option names, without billing amounts or identifiers. Review the
+billing event cohorts after three and six months for paid conversion.
+
+### Launch protection, expiry and hardship
+
+An eligible invitation application submitted before the Berlin launch cutoff
+keeps its joining waiver even if approval comes later. Activation stays separate
+from annual publishing membership. Free launch publications retain entitlement
+per post, while new post IDs after the window require current publishing access.
+There is no automatic conversion, successful-rental charge or recurring
+availability confirmation at launch.
+
+Visibility checks use the end of the last paid entitlement plus exactly 168
+hours. The daily reconciliation records the hidden status and keeps the owner’s
+post data. Billing retries have their own schedule and do not move the
+visibility cutoff. Renewal restores only eligible membership-paused posts,
+within the usual active post limits, without announcing a new publication.
+Moderation-hidden, fulfilled and expired posts are excluded. The expiry,
+day-four grace reminder and hidden notices are deduplicated per paid period and
+channel. Grace and hidden warnings require affected posts.
+
+Hardship contact uses a signed-in request with no free text or uploads. The
+owner-only HQ membership queue shows the member and request time. Marking
+contact made does not grant publishing access or affect billing. HQ should agree on a restricted evidence channel before requesting proof, accept
+redacted copies and keep only what is needed. Eligibility, amounts, duration,
+retention and renewal rules require separate approval before implementing an
+evidence intake or entitlement workflow.
 
 ### Development verification
 

@@ -1,3 +1,4 @@
+import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { requireVerifiedMarketplace } from "@/lib/access";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { requestPeriods } from "@/lib/request-periods";
@@ -88,6 +89,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
   ]) : [[], []];
   const localeQuery = de ? "?lang=de" : "";
   const searchTitles = publishedSearchHomeTypes[locale];
+  const application = owner && !onboardingReady(owner) ? noticeGlobeApplicationAction(owner, locale) : null;
 
   const billing = billingInformation?.billing ?? null;
   const membershipPayments = billingInformation?.payments ?? [];
@@ -145,7 +147,11 @@ export async function MemberProfile({ id, lang, owner, next }: {
         membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
         invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
       />}
-      {owner && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
+      {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>
+        <p className="text-sm">{application.message}</p>
+        <Link href={application.href} className="v6-link inline-flex min-h-11 items-center">{application.label}</Link>
+      </section>}
+      {owner && !application && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
         <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link mt-3 inline-flex min-h-11 items-center">
           {onboardingReady(owner) ? (de ? "Dort weitermachen, wo du aufgehört hast" : "Pick up where you left off") : (de ? "Stand deiner Bewerbung" : "Application status")}
         </Link>

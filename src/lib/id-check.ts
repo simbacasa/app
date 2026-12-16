@@ -30,7 +30,7 @@ export async function submitIdCheck(
   }
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
-    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified" || (person.communityActivationRequired && accountEmailNeeded(person))) {
+    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified") {
       return { ok: false, message: "This account cannot submit another ID check." };
     }
     // A retry of the same submission keeps its original retention deadline.
@@ -76,7 +76,7 @@ export async function reviewIdCheck(
     const now = new Date();
     const newApproval = decision === "verified" && person.communityActivationRequired;
     if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
-    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource || accountEmailNeeded(person))) return null;
+    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource)) return null;
     const keys = [person.idDocKey, person.idSelfieKey].filter((key): key is string => Boolean(key));
     const tasks = keys.length ? await tx.insert(deletionCleanup).values(keys.map(ref => ({
       kind: "r2_object" as const, bucket: "id" as const, ref,

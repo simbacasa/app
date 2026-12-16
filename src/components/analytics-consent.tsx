@@ -153,18 +153,18 @@ export function AnalyticsConsent() {
     {(open || choice === null) && <section ref={prompt} tabIndex={-1} aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
       className="cookie-consent special-window fixed z-50 border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
       <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} className="cookie-consent-title" icon={<span className="cookie-consent-pixel" aria-hidden="true" />} />
-      <div className="grid gap-1 px-3 pt-2 pb-1">
+      <div className="cookie-consent-body grid gap-1 px-3 pt-2 pb-1">
         <h2 id="cookie-consent-heading" className="display text-[1.375rem] leading-6 text-petrol">
           {de ? "Hilf uns zu wachsen." : "Help us grow."}
         </h2>
-        <p className="text-sm leading-[17px] text-ink-muted">{de
-          ? "Mit deiner Erlaubnis hilft uns Google Analytics zu verstehen, wie SimbaCasa genutzt wird und was wir verbessern können."
-          : "With your permission, Google Analytics helps us understand how SimbaCasa is used and how we can make it better."}</p>
+        <p className="cookie-consent-description text-sm leading-[17px] text-ink-muted">{de
+          ? "Wenn du zustimmst, hilft uns Google Analytics, deine Nutzung zu verstehen und SimbaCasa zu verbessern."
+          : "With your permission, we use Google Analytics to understand how you use SimbaCasa and make it better."}</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
           <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
         </div>
-        <Link href={de ? "/privacy?lang=de#de-analytics" : "/privacy#analytics"} className="v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+        <Link href={de ? "/privacy?lang=de#de-analytics" : "/privacy#analytics"} className="cookie-consent-privacy v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
       </div>
     </section>}
   </>;

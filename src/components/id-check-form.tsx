@@ -8,7 +8,6 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { RetroError } from "@/components/v6/retro-error";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { StepProgress } from "@/components/v6/step-progress";
 import { BackChevron, BackLink, backLinkClass } from "@/components/v6/back-link";
 
 /** Big enough to read an ID card, small enough to upload quickly on a phone. */
@@ -32,7 +31,7 @@ const steps = {
   },
 } as const;
 
-export function IdCheckForm({ backHref, next }: { backHref: string; next: string }) {
+export function IdCheckForm({ backHref, next, de = false }: { backHref: string; next: string; de?: boolean }) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const inputId = useId();
@@ -188,9 +187,9 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
       try { sessionStorage.setItem(applicationSavedKey, String(Date.now())); } catch { /* The confirmation still works. */ }
       setBusy("sent");
       trackLaunchEvent("application_submitted");
-    router.refresh();
+      router.refresh();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "We couldn’t send your photos. Try again.");
+      setError(de ? "Wir konnten deine Fotos nicht senden. Bitte versuche es erneut." : error instanceof Error ? error.message : "We couldn’t send your photos. Try again.");
       setBusy(null);
     }
   }
@@ -199,83 +198,83 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
 
   return (
     <section className="card space-y-4 p-5" aria-labelledby={`${inputId}-heading`}>
-      <StepProgress labels={["01 Your ID", "02 Your selfie"]} step={slot === "doc" ? 0 : 1} />
+
       <div>
-        <h2 className="v6-h2" id={`${inputId}-heading`} ref={heading} tabIndex={-1}>{step.title}</h2>
-        <p className="mt-2 text-sm text-ink-muted">{step.hint}</p>
+        <h2 className="v6-h2" id={`${inputId}-heading`} ref={heading} tabIndex={-1}>{de ? (slot === "doc" ? "Fotografiere deinen Ausweis." : "Mach ein Selfie.") : step.title}</h2>
+        <p className="mt-2 text-sm text-ink-muted">{de ? (slot === "doc" ? "Wir brauchen die Seite mit deinem Namen und Foto. Die Ausweisnummer kannst du schwärzen." : "Mach ein scharfes, gut beleuchtetes Foto von deinem Gesicht.") : step.hint}</p>
       </div>
       {photo && cameraState === null && (
         <div className="space-y-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo.preview} alt={slot === "doc" ? "Selected ID photo" : "Selected selfie"}
+          <img src={photo.preview} alt={de ? (slot === "doc" ? "Ausgewähltes Ausweisfoto" : "Ausgewähltes Selfie") : (slot === "doc" ? "Selected ID photo" : "Selected selfie")}
                className={slot === "doc" ? "max-h-96 w-full border border-line object-contain" : "max-h-48 w-full border border-line object-contain"} />
           {slot === "doc" && (
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="checkbox" className="size-4 shrink-0 accent-petrol" checked={idReadable}
                      onChange={(event) => setIdReadable(event.target.checked)} />
-              My name, photo and all four corners of my ID are visible.
+              {de ? "Mein Name, mein Foto und alle vier Ecken sind sichtbar." : "My name, photo and all four corners of my ID are visible."}
             </label>
           )}
         </div>
       )}
       <div className="relative w-fit max-w-full" hidden={cameraState === null}>
-        <video ref={video} aria-label="Live camera preview" autoPlay muted playsInline
+        <video ref={video} aria-label={de ? "Kameravorschau" : "Live camera preview"} autoPlay muted playsInline
                className="block h-auto max-h-80 w-auto max-w-full border border-line bg-ink" />
         {slot === "doc" && cameraState === "ready" && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-[8%] border-2 border-white shadow-[0_0_0_1px_#0008]" />
         )}
       </div>
       {slot === "doc" && cameraState === "ready" && (
-        <p className="text-sm text-ink-muted">Bring your ID close enough to fill the guide. Keep all four corners visible and avoid glare. Hold still until the text is sharp.</p>
+        <p className="text-sm text-ink-muted">{de ? "Halte den Ausweis in den Rahmen. Alle vier Ecken sollen sichtbar sein. Vermeide Spiegelungen und warte, bis der Text scharf ist." : "Bring your ID close enough to fill the guide. Keep all four corners visible and avoid glare. Hold still until the text is sharp."}</p>
       )}
       <div className="flex flex-wrap gap-2">
         {cameraState === null ? (
           <>
             <button type="button" className="btn btn-secondary" disabled={busy !== null}
                     onClick={() => void openCamera(slot)}>
-              {slot === "doc" ? (photo ? "Retake photo" : "Take a photo") : (photo ? "Retake selfie" : "Take a selfie")}
+              {de ? (slot === "doc" ? (photo ? "Ausweis erneut fotografieren" : "Ausweis fotografieren") : (photo ? "Neues Selfie machen" : "Selfie machen")) : (slot === "doc" ? (photo ? "Retake photo" : "Take a photo") : (photo ? "Retake selfie" : "Take a selfie"))}
             </button>
             {slot === "doc" && (
               <div>
                 <input id={`${inputId}-upload`} className="peer sr-only" type="file"
                        accept="image/*" disabled={busy !== null}
                        onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
-                <label htmlFor={`${inputId}-upload`} className={fileLabelClass}>{photo ? "Choose another photo" : "Upload a photo"}</label>
+                <label htmlFor={`${inputId}-upload`} className={fileLabelClass}>{de ? (photo ? "Anderes Foto wählen" : "Foto hochladen") : (photo ? "Choose another photo" : "Upload a photo")}</label>
               </div>
             )}
           </>
         ) : (
           <>
             <button type="button" className="btn btn-primary" disabled={cameraState !== "ready"} onClick={capturePhoto}>
-              {cameraState === "opening" ? "Opening camera…" : "Take photo"}
+              {de ? (cameraState === "opening" ? "Kamera wird geöffnet…" : "Foto aufnehmen") : (cameraState === "opening" ? "Opening camera…" : "Take photo")}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={closeCamera}>Cancel</button>
+            <button type="button" className="btn btn-secondary" onClick={closeCamera}>{de ? "Abbrechen" : "Cancel"}</button>
           </>
         )}
       </div>
       {busy === "prepare" ? (
-        <p className="text-xs text-ink-muted" role="status">Preparing your photo…</p>
+        <p className="text-xs text-ink-muted" role="status">{de ? "Dein Foto wird vorbereitet…" : "Preparing your photo…"}</p>
       ) : null}
       <button type="button" className="v6-link inline-flex min-h-11 items-center text-sm" aria-haspopup="dialog"
               onClick={() => {
                 if (cameraState !== null) closeCamera();
                 privacyDialog.current?.showModal();
               }}>
-        How we handle your ID photos
+        {de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}
       </button>
       <dialog ref={privacyDialog} aria-labelledby={`${inputId}-privacy`}
               className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-hidden border border-petrol bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)] backdrop:bg-ink/40">
         <div className="flex max-h-[calc(85dvh-2px)] flex-col">
           <div className="shrink-0">
-            <WindowTitleBar label={<span id={`${inputId}-privacy`}>How we handle your ID photos</span>} />
+            <WindowTitleBar label={<span id={`${inputId}-privacy`}>{de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}</span>} />
           </div>
           <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 text-sm leading-relaxed text-ink-muted">
-            <IdPhotoPrivacy />
+            <IdPhotoPrivacy de={de} />
           </div>
           <div className="shrink-0 border-t border-line px-5 py-3">
             <button type="button" className="btn btn-secondary gap-1" onClick={() => privacyDialog.current?.close()}>
               <BackChevron />
-              Back
+              {de ? "Zurück" : "Back"}
             </button>
           </div>
         </div>
@@ -285,7 +284,7 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
         {slot === "selfie" ? (
           <button type="button" className={backLinkClass} disabled={busy !== null} onClick={() => showStep("doc")}>
             <BackChevron />
-            Back
+            {de ? "Zurück" : "Back"}
           </button>
         ) : <BackLink href={backHref} />}
         {slot === "doc" ? (
@@ -293,10 +292,10 @@ export function IdCheckForm({ backHref, next }: { backHref: string; next: string
                   onClick={() => {
                     showStep("selfie");
                     if (!photos.selfie) void openCamera("selfie");
-                  }}>Next ›</button>
+                  }}>{de ? "Weiter zum Selfie" : "Continue to selfie"}</button>
         ) : (
           <button type="button" className="btn btn-primary ml-auto" disabled={!photos.doc || !photos.selfie || busy !== null || cameraState !== null}
-                  onClick={send}>{busy === "send" || busy === "sent" ? "Sending…" : "Submit for verification"}</button>
+                  onClick={send}>{busy === "send" || busy === "sent" ? (de ? "Wird gesendet…" : "Sending…") : (de ? "Bewerbung senden" : "Submit application")}</button>
         )}
       </div>
     </section>

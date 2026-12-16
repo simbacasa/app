@@ -47,7 +47,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
 <h1>SimbaCasa sample receipt</h1>
 <p>Demo only. No payment was made.</p>
 <dl>
-  <dt>Membership</dt><dd>SimbaCasa Monthly Membership</dd>
+  <dt>Membership</dt><dd>SimbaCasa ${interval === "year" ? "Annual" : "Monthly"} Membership</dd>
   <dt>Sample payment</dt><dd>${amount}</dd>
 </dl>
 </html>`;
@@ -128,7 +128,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
             <span className="shrink-0 -rotate-90 group-open:rotate-90"><BackChevron /></span>
           </summary>
           <div className="mt-4">
-            <MembershipPicker initialInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
+            <MembershipPicker fixedInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
               beforeAction={(amount) => <p className="mt-4 text-sm">
                 {de ? "Aktueller Beitrag" : "Current contribution"} {contribution(paidCents, locale)} · {de ? "Neuer Beitrag" : "New contribution"} {contribution(Math.round(amount * 100), locale)}
                 <br />{de ? "Gültig ab" : "Applies from"} {renewal}. {copy.today}
@@ -164,7 +164,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
             <details className="border-t border-line pt-3">
               <summary className="v6-link cursor-pointer">View sample receipt</summary>
               <div className="mt-3 space-y-1 bg-gold-tint p-3">
-                <p className="font-medium">SimbaCasa Monthly Membership</p>
+                <p className="font-medium">SimbaCasa {interval === "year" ? "Annual" : "Monthly"} Membership</p>
                 <p>Sample payment · {contribution(paidCents, locale)}</p>
                 <button type="button" className="v6-link inline-flex min-h-11 items-center" onClick={downloadSampleReceipt}>
                   Download sample receipt

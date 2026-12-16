@@ -26,5 +26,5 @@ export default async function SignInPage({ searchParams }: {
     ...(reconnectPublisher ? { reconnect: "telegram" } : {}), ...(lang === "de" ? { lang } : {}) });
   const query = params.size ? `?${params}` : "";
   if (error) return <TelegramInterruption reason="sign-in" retry={`/sign-in${query}`} de={lang === "de"} />;
-  return <TelegramEntry next={reconnectPublisher || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} />;
+  return <TelegramEntry next={reconnectPublisher || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} />;
 }

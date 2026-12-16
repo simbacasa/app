@@ -512,12 +512,12 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
           {needsPublishingAccess && (
             <>
               {wizard ? (
-                <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">View membership and return to your draft</Link>
+                <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">{de ? "Jahresmitgliedschaft ansehen und zum Entwurf zurückkehren" : "View annual membership and return to your draft"}</Link>
               ) : (
                 <>
                   <p className="mt-2">Keep this form open to keep your entries.</p>
                   <a href="/membership" target="_blank" rel="noopener" className="v6-link mt-2 inline-flex min-h-11 items-center">
-                    View membership (opens in a new tab)
+                    {de ? "Jahresmitgliedschaft ansehen (öffnet einen neuen Tab)" : "View annual membership (opens in a new tab)"}
                   </a>
                 </>
               )}

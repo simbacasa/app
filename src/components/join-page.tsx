@@ -64,7 +64,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   if (!viewer) {
     if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
-    return <TelegramEntry next={entry} errorReturn={entry} failed={failed}>
+    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred || groupEntry}>
       {inviter && <><Invitation inviter={inviter} de={de} /><InvitationPrivacyNotice de={de} /></>}
     </TelegramEntry>;
   }
@@ -73,7 +73,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       requestedAt={viewer.applicationFollowupRequestedAt} de={de} retry={followup === "retry"} returnTo="join" />;
   }
   if (eligibleForActivation(viewer)) redirect(`/join/activate?${new URLSearchParams({ next: returnTo, ...language })}`);
-  if (needsInvite && (referred || groupEntry || verifiedLegacyGroup)) {
+  if (needsInvite && !referred && (groupEntry || verifiedLegacyGroup)) {
     return <div className="mx-auto max-w-md px-5 py-10">
       <h1 className="v6-h1">{de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa."}</h1>
       <p className="mt-2 text-sm text-ink-muted">{de ? "Bestätige deine Einladung, um einen Antrag zu stellen." : "Confirm your invitation to start your application."}</p>
@@ -97,6 +97,12 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} />;
   }
 
+  if (needsInvite && referred && !failed) {
+    return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
+      <JoinForm de={de} referred code={code} defaultApplication={viewer.applicationProfile} firstName={viewer.name?.trim().split(/\s+/)[0]}
+        defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
+    </div>;
+  }
   const profileHref = `${here}?${new URLSearchParams({ next: returnTo, step: "profile", ...language })}`;
   const rulesHref = `${here}?${new URLSearchParams({ next: returnTo, step: "rules", ...language })}`;
   const revisitProfile = !viewer.onboardingCompletedAt && step === "profile" && Boolean(viewer.onboardingProfileAt);
@@ -116,7 +122,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   if (!blocked && viewer.memberStatus === "pending" && viewer.houseRulesAcceptedAt && viewer.joinRequestedAt && !revisitProfile && !revisitRules) {
     return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
       <div className="mb-2"><BackLink href={rulesHref}>{de ? "Zurück zu den Hausregeln" : "Back to House Rules"}</BackLink></div>
-      <ApplicationTransmission de={de} />
+      <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)} identityConfirmed={viewer.idCheckStatus === "verified"} emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({next: entry, ...language})}` : undefined} />
     </div>;
   }
   if (!blocked && viewer.memberStatus === "member" && viewer.idCheckStatus === "verified" && accountEmailNeeded(viewer)
@@ -127,15 +133,15 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     <div className={showRules ? "mx-auto max-w-[38rem] px-3 pt-1 pb-5 sm:px-4 md:max-w-[42rem]" : "mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14"}>
       {blocked ? (
         <>
-          <h1 className="v6-h1">You can’t continue right now.</h1>
-          <p className="mt-3 text-body text-ink-muted">If you think this is a mistake, please get in touch with the SimbaCasa team.</p>
+          <h1 className="v6-h1">{de ? "Du kannst gerade nicht fortfahren." : "You can’t continue right now."}</h1>
+          <p className="mt-3 text-body text-ink-muted">{de ? "Wenn du glaubst, dass ein Fehler vorliegt, melde dich gern bei uns." : "If you think this is a mistake, please get in touch with the SimbaCasa team."}</p>
         </>
       ) : !viewer.onboardingProfileAt || revisitProfile || (accountEmailNeeded(viewer) && !viewer.houseRulesAcceptedAt) ? (
         <>
           {viewer.communityEntrySource && <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link mb-3 inline-flex min-h-11 items-center">
             {de ? "Den NoticeGlobe entdecken" : "Discover the NoticeGlobe"}
           </Link>}
-          <JoinForm de={de} referred={referred} code={code} defaultApplication={viewer.applicationProfile}
+          <JoinForm de={de} referred={referred} code={code} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile}
             defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (

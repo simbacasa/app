@@ -1,3 +1,4 @@
+import { LISTING_GRACE_DAYS } from "@/lib/listing-visibility-policy";
 import { scheduledMembershipChange } from "@/lib/membership-renewal";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { readContractConfirmation } from "@/lib/membership-contract-email";
@@ -10,7 +11,7 @@ import { MembershipManagement } from "@/components/membership-management";
 import { declarationDetails } from "@/lib/membership-declaration-prefill";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
 import type { billingFor, membershipHistory } from "@/lib/membership-renewal";
-import { MEMBERSHIP_TERMS_VERSION, billingDate, contribution, plannedTermination, renewalTestEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
+import { cancelsAtPeriodEnd, billingDate, contribution, plannedTermination, renewalTestEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
 import { membershipCopy } from "@/lib/membership-copy";
 import { ManageMembership } from "@/components/manage-membership";
 import { personalMembership, contributionName } from "@/lib/personal-membership";
@@ -41,9 +42,11 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const processing = (checkout === "returned" && !current && !billingActive) ||
     Boolean(billing?.checkoutId && !billing.subscriptionId && billing.status === "pending") ||
     Boolean(billing?.subscriptionId && !billingActive && !["active", "canceled", "withdrawn", "incomplete_expired"].includes(billing.status));
-  const grace = billing?.graceUntil && billing.graceUntil > now;
+  const lastPaidEnd = paidHistory.find(period => period.endsAt <= now)?.endsAt;
+  const graceEndsAt = lastPaidEnd && new Date(lastPaidEnd.getTime() + LISTING_GRACE_DAYS * 86_400_000);
+  const grace = !current && graceEndsAt && graceEndsAt > now;
   let termination = billing?.cancelAt ?? billing?.renewalAt ?? now;
-  if (billing?.billingInterval === "year" && billing.consentVersion !== MEMBERSHIP_TERMS_VERSION && billing.startsAt && !billing.cancelAt) {
+  if (billing?.billingInterval === "year" && !cancelsAtPeriodEnd(billing.consentVersion) && billing.startsAt && !billing.cancelAt) {
     const initialEnd = new Date(billing.startsAt);
     initialEnd.setUTCFullYear(initialEnd.getUTCFullYear() + 1);
     termination = plannedTermination(now, billing.firstTermEndsAt ?? initialEnd);
@@ -129,18 +132,21 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
         ) : (
           <>
             <div className="flex items-center justify-between gap-3">
-              <p className="v6-h1 text-petrol">{de ? "0,00 €" : "€0.00"} <span className="font-sans text-sm font-normal">/ {month}</span></p>
+              <p className="v6-h2 text-petrol">{de ? "Community-Mitglied" : "Community member"}</p>
               <LionSeal size={48} />
             </div>
             <h3 className="v6-h2 text-petrol">{de ? "Ein bisschen von allen, ein besserer Ort für alle." : "A little from everyone, a better place for all."}</h3>
             <p className="text-sm text-ink-muted">{de ? "Dein Beitrag hilft uns, SimbaCasa unabhängig, fair und zugänglich zu halten." : "Your contribution helps us keep SimbaCasa independent, fair and accessible."}</p>
             {billing?.status === "withdrawn" && <Notification announce="off">{de ? "Deine zahlende Mitgliedschaft wurde widerrufen." : "Your paid membership was withdrawn."}</Notification>}
-            {billing?.status === "canceled" && <Notification announce="off">{de ? "Deine zahlende Mitgliedschaft ist beendet." : "Your paid membership has ended."}</Notification>}
+            {billing?.status === "canceled" && <Notification announce="off">{de ? "Deine zahlende Mitgliedschaft ist beendet. Dein verifizierter Community-Zugang bleibt bestehen." : "Your paid membership has ended. Your verified community access continues."}</Notification>}
+            {grace && billing?.status !== "withdrawn" && <p className="text-sm text-ink-muted">
+              {de ? "Berechtigte bezahlte Beiträge bleiben sichtbar bis" : "Eligible paid posts stay visible until"} {billingDate(graceEndsAt, locale)}.
+            </p>}
             {freePosting && <Notification tone="action" announce="off" title={de ? "Unsere ersten sechs Wochen" : "Our first six weeks"}>
               {de ? "Während unseres Starts ist das Veröffentlichen kostenlos. Ob du uns von Anfang an unterstützt, entscheidest du."
                 : "Posting is free during our launch. Supporting us from the beginning is entirely optional."}
             </Notification>}
-            <p className="text-sm text-ink-muted">{de ? "Ab 5 € / Monat." : "Starting at €5 / month."}</p>
+            <p className="text-sm text-ink-muted">{de ? "Ab 20 € / Jahr." : "Starting at €20 / year."}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link href={`/membership?lang=${locale}#choose-contribution`} className="btn btn-primary">{de ? "Beitrag auswählen ›" : "Choose your contribution ›"}</Link>
               <Link href={`/membership?lang=${locale}`} className="v6-link inline-flex min-h-11 items-center">{de ? "So funktioniert die Mitgliedschaft" : "How membership works"}</Link>

@@ -20,12 +20,18 @@ export async function POST(request: Request) {
   if (event.type === "customer.updated") {
     const customerId = event.data.object.id;
     const userId = await syncBillingEmail(customerId);
-    if (userId) after(() => Promise.all([sendMembershipMail(new Date(), userId), dispatchMembershipNotices(userId)]));
+    if (userId) after(async () => {
+      await dispatchMembershipNotices(userId);
+      await sendMembershipMail(new Date(), userId);
+    });
   }
   if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "invoice.payment_failed",
     "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
     const userId = await processRenewalEvent(event);
-    if (userId) after(() => Promise.all([sendMembershipMail(new Date(), userId), dispatchMembershipNotices(userId)]));
+    if (userId) after(async () => {
+      await dispatchMembershipNotices(userId);
+      await sendMembershipMail(new Date(), userId);
+    });
   }
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     await recordPayment(event.data.object);

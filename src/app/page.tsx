@@ -33,9 +33,9 @@ export const metadata = {
 };
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string }>;
+  searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
 }) {
-  const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting } = await searchParams;
+  const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
   const previousLayout = process.env.NODE_ENV === "development" && (homepage === "refined" || homepage === "final");
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
@@ -71,6 +71,7 @@ export default async function HomePage({ searchParams }: {
           ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} />
           : <Suspense fallback={null}>
             <MemberNoticeGlobe viewer={globeViewer} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng}
+              quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "architecture" || postcardReview === "balanced" ? postcardReview : postcardReview === "quiet")}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night") ? postcardLighting : undefined} />
           </Suspense>}
       {showCommunity && <Community locale={locale} application={application} />}
@@ -190,8 +191,8 @@ async function MemberNoticeboard({ artwork, viewer, locale }: {
   return <Noticeboard artwork={artwork} homes={homes} people={people} viewer={viewer} hosts={hosts} locale={locale} />;
 }
 
-async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, postcardLighting }: {
-  viewer: User | null; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night";
+async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, postcardLighting, quietArtwork }: {
+  viewer: User | null; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night"; quietArtwork?: boolean | "balanced" | "architecture";
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";
@@ -268,7 +269,7 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, post
       cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
       selected: selected < 0 || distinctCity ? null : selected,
-      loaded: location, destination, cards, activity, restricted, postcardLighting, unavailable: activeCities === null,
+      loaded: location, destination, cards, activity, restricted, postcardLighting, quietArtwork, unavailable: activeCities === null,
     }} />
 
   </section>;

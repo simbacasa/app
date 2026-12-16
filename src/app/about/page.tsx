@@ -105,16 +105,20 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           </ul>
         </section>
 
-        <section aria-labelledby="about-how-it-works">
-          <h2 id="about-how-it-works" className="v6-h1 text-petrol">How it works.</h2>
-          <ol className="mt-4 grid gap-4 md:grid-cols-3">
-            {[
-              ["Join the community", "Create a free account and get to know SimbaCasa."],
+        <section lang={de ? "de" : "en"} aria-labelledby="about-how-it-works" className="text-center md:text-left">
+          <h2 id="about-how-it-works" className="v6-h1 text-petrol">{de ? "So funktioniert’s." : "How it works."}</h2>
+          <ol className="mt-5 grid gap-5 md:mt-4 md:grid-cols-3 md:gap-4">
+            {(de ? [
+              ["Teil der Community werden", "Mit einer Einladung kannst du ein kostenloses Konto erstellen und SimbaCasa kennenlernen."],
+              ["Ein Zuhause finden oder teilen", "Entdecke Angebote, veröffentliche ein Gesuch oder teile dein eigenes Zuhause."],
+              ["Direkt in Kontakt kommen", "Bestätige deine Identität, um andere Mitglieder zu kontaktieren und deinen Aufenthalt gemeinsam zu planen."],
+            ] : [
+              ["Join the community", "Join through an invitation and get to know SimbaCasa with a free account."],
               ["Find or share a home", "Browse offers, post a search or share your own place."],
               ["Connect directly", "Get verified to contact members and arrange your stay together."],
-            ].map(([title, detail]) => <li key={title}>
+            ]).map(([title, detail]) => <li key={title}>
               <h3 className="display text-xl text-petrol">{title}</h3>
-              <p className="mt-1 text-sm text-ink-muted">{detail}</p>
+              <p className="mt-1 text-sm text-ink-muted max-md:mx-auto max-md:max-w-[34ch] max-md:text-balance">{detail}</p>
             </li>)}
           </ol>
         </section>

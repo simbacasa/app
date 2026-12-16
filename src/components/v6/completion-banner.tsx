@@ -21,7 +21,8 @@ export function CompletionBanner({ scene, play = false, approvalStamp, previewTi
   previewTitle?: ReactNode;
   locale?: "en" | "de";
 }) {
-  const headline = scene === "membership" && locale === "de" ? "Zusammen ein bisschen lauter!" : wording[scene];
+  const headline = locale === "de" && scene === "membership" ? "Zusammen ein bisschen lauter!"
+    : locale === "de" && scene === "welcome" ? "Fühl dich wie zu Hause!" : wording[scene];
   const titleArtwork = process.env.NODE_ENV === "development" ? previewTitle : null;
   const water = useRef<HTMLCanvasElement>(null);
   const [freshSubmission, setFreshSubmission] = useState(false);

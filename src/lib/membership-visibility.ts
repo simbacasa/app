@@ -1,8 +1,9 @@
 import { paidListingVisibility } from "./listing-visibility-policy";
 import { and, eq, gt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { getDb } from "@/db";
-import { availabilityBlocks, housingRequests, listings, users } from "@/db/schema";
+import { availabilityBlocks, housingRequestPeriods, housingRequests, listings, users } from "@/db/schema";
 import { todayInBerlin } from "./dates";
+import { onboardingReady } from "./onboarding-progress";
 import { activePublishingPeriod } from "./publishing-rights";
 import { countActive, LIMITS, listingCityConflicts, withPostOwnerLock, type PostKind } from "./post-limits";
 
@@ -26,9 +27,7 @@ export async function reconcileListingVisibility(now = new Date(), restoreFor?: 
         const restoring = post.reason === "membership_expiry";
         if (restoring) {
           const [owner] = await tx.select().from(users).where(eq(users.id, post.userId));
-          if (!owner || owner.memberStatus !== "member" || owner.isBanned || owner.idCheckStatus !== "verified"
-            || (owner.communityActivationRequired && !owner.communityActivatedAt)
-            || (owner.accountEmailRequired && !owner.accountEmailVerifiedAt)
+          if (!owner || !onboardingReady(owner)
             || !await activePublishingPeriod(tx, post.userId, now)
             || await countActive(tx, kind, post.userId) >= LIMITS[kind]) return false;
         }
@@ -46,7 +45,11 @@ export async function reconcileListingVisibility(now = new Date(), restoreFor?: 
         }
         const [row] = await tx.update(housingRequests).set({ ...changes, status: restoring ? "open" : "paused" })
           .where(and(eq(housingRequests.id, post.id), eq(housingRequests.status, restoring ? "paused" : "open"),
-            restoring ? and(eq(housingRequests.pausedReason, "membership_expiry"), gt(housingRequests.checkOut, day))
+            restoring ? and(eq(housingRequests.pausedReason, "membership_expiry"), gt(housingRequests.checkOut, day), sql`EXISTS (
+                SELECT 1 FROM ${housingRequestPeriods}
+                WHERE ${housingRequestPeriods.requestId} = ${housingRequests.id}
+                  AND ${housingRequestPeriods.kind} = 'requested' AND ${housingRequestPeriods.endDay} > ${day}
+              )`)
               : sql`NOT ${paidListingVisibility("search", housingRequests.id, housingRequests.seekerId, housingRequests.launchEntitled, now)}`))
           .returning({ id: housingRequests.id });
         return Boolean(row);

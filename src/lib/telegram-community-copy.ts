@@ -22,8 +22,8 @@ const messages = {
     ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 7 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
   ],
   welcome: [
-    ["Welcome to the pride! 🦁", "You're all set. Make yourself at home.", "Come on in", "/"],
-    ["Willkommen in unserer Runde! 🦁", "Alles bereit. Fühl dich wie zu Hause.", "Komm rein", "/"],
+    ["Welcome to the pride! 🦁", "You're all set. Make yourself at home.", "Come on in", "/verify"],
+    ["Willkommen in unserer Runde! 🦁", "Alles bereit. Fühl dich wie zu Hause.", "Komm rein", "/verify"],
   ],
   rejected: [
     ["Thanks for your interest in SimbaCasa.", "Unfortunately, we can't welcome you into the community at this time.", "My application", "/join"],

@@ -2,7 +2,7 @@ export const analyticsOrigin = "https://simbacasa.com";
 export const analyticsConsentKey = "simbacasa:analytics-consent:v1";
 export const analyticsClientKey = "simbacasa:analytics-client:v1";
 
-const publicPages: Record<string, string> = {
+export const publicPages: Record<string, string> = {
   "/": "Home", "/about": "About", "/house-rules": "House Rules",
   "/membership": "Membership", "/privacy": "Privacy", "/terms": "Terms",
   "/impressum": "Legal Notice", "/withdrawal-information": "Withdrawal information",

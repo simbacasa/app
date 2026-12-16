@@ -1,16 +1,16 @@
 import { enqueueMembershipNotice, publishingJourney, type PublishingJourney } from "./telegram-membership";
 import { membershipContractEmail } from "./membership-contract-email";
-import { membershipTermsMonthly } from "./membership-terms-monthly";
+import { membershipTermsAnnual } from "./membership-terms-monthly";
 import { crossBorderTurnoverHold } from "./membership-turnover";
 import { membershipCheckoutTax, membershipTaxMode, membershipTaxPhase } from "./membership-tax";
 import { createHash, randomUUID } from "node:crypto";
 import type Stripe from "stripe";
-import { isRecurringContribution, type MembershipInterval } from "./membership-contribution";
+import { annualContributionOption, isRecurringContribution, type MembershipInterval } from "./membership-contribution";
 import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
-import { MEMBERSHIP_TERMS_VERSION, plannedTermination, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
+import { MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
@@ -48,7 +48,8 @@ async function recurringPrice(cents: number, interval: MembershipInterval): Prom
     && price.recurring.usage_type === "licensed" && price.billing_scheme === "per_unit" && !price.transform_quantity;
   const keyed = async () => (await api.list({ lookup_keys: [lookup], active: true, limit: 1 })).data.find(matches);
   const standardLookup = interval === "month" && cents === 500 ? "simbacasa_monthly_5"
-    : interval === "year" && cents === 3000 ? "simbacasa_annual_30" : null;
+    : interval === "year" && cents === 3000 ? "simbacasa_annual_30"
+    : interval === "year" && cents === 2000 ? "simbacasa_annual_20" : null;
   if (standardLookup) {
     const configured = await api.list({ lookup_keys: [standardLookup], active: true, limit: 1 });
     const suitable = configured.data.find(matches);
@@ -75,9 +76,10 @@ async function recurringPrice(cents: number, interval: MembershipInterval): Prom
   }
 }
 
-export async function startRenewalCheckout(userId: string, cents: number, locale: MembershipLocale, consent: unknown, interval: MembershipInterval = "month", journey?: PublishingJourney) {
-  if (!isRecurringContribution(cents, interval)) throw new BillingConflict("amountError");
+export async function startRenewalCheckout(userId: string, cents: number, locale: MembershipLocale, consent: unknown, interval: MembershipInterval = "year", journey?: PublishingJourney, selectedOption?: unknown) {
+  if (interval !== "year" || !isRecurringContribution(cents, interval)) throw new BillingConflict("amountError");
   if (!renewalTestEnabled() || consent !== MEMBERSHIP_TERMS_VERSION) throw new BillingConflict("consent");
+  const option = annualContributionOption(cents, selectedOption);
   return getDb().transaction(async (tx) => {
     await billingLock(tx, userId);
     const previous = await billingFor(userId, tx);
@@ -103,8 +105,8 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       const session = await stripe().checkout.sessions.retrieve(previous.checkoutId);
       if (session.status === "complete") throw new BillingConflict("processing");
       if (session.status === "open" && session.url) {
-        if (previous.billingInterval === interval && previous.contributionCents === cents && previous.email === "" && previous.locale === locale
-          && session.metadata?.membershipTaxMode === taxMode && session.metadata?.membershipTaxPhase === taxPhase) {
+        if (previous.consentVersion === MEMBERSHIP_TERMS_VERSION && previous.billingInterval === interval && previous.contributionCents === cents && previous.email === "" && previous.locale === locale
+          && session.metadata?.membershipContributionOption === option && session.metadata?.membershipTaxMode === taxMode && session.metadata?.membershipTaxPhase === taxPhase) {
           if (journey) await tx.update(membershipBillingEvents)
             .set({ details: sql`${membershipBillingEvents.details} || ${JSON.stringify({ journey })}::jsonb` })
             .where(and(eq(membershipBillingEvents.key, session.id), eq(membershipBillingEvents.userId, userId)));
@@ -115,10 +117,10 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       previousCheckout = session.id;
     }
 
-    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, locale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
+    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
       .toString("base64url");
     const attempt = createHash("sha256").update(key).digest("hex");
-    const metadata = { userId, membershipAttempt: attempt, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
+    const metadata = { userId, membershipAttempt: attempt, membershipContributionOption: option, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
     const [account] = await tx.select({ email: users.accountEmail, verified: users.accountEmailVerifiedAt }).from(users)
       .where(eq(users.id, userId));
     const session = await stripe().checkout.sessions.create({
@@ -136,7 +138,7 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
         price: await recurringPrice(cents, interval),
       }],
       success_url: siteUrl(`/profile/membership?checkout=returned&lang=${locale}`),
-      cancel_url: siteUrl(`/membership?lang=${locale}&amount=${cents / 100}&interval=${interval}`),
+      cancel_url: siteUrl(`/membership?lang=${locale}&amount=${cents / 100}&interval=${interval}&option=${option}`),
     }, { idempotencyKey: `membership-checkout-${attempt}` });
     if (!session.url) throw new Error("Missing Checkout URL");
     const entry = {
@@ -149,8 +151,8 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       .onConflictDoUpdate({ target: membershipBilling.userId, set: entry });
     await tx.insert(membershipBillingEvents).values({
       key: session.id, userId, kind: "renewal-consent",
-      details: { journey, attempt, version: MEMBERSHIP_TERMS_VERSION, amountCents: cents, interval, locale,
-        terms: membershipTermsMonthly[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n") },
+      details: { journey, attempt, version: MEMBERSHIP_TERMS_VERSION, amountCents: cents, interval, locale, option,
+        terms: membershipTermsAnnual[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n") },
     }).onConflictDoNothing();
     return session.url;
   });
@@ -274,7 +276,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
     const row = await billingFor(userId, tx);
     if (!row?.checkoutId || row.status === "withdrawn" || (row.subscriptionId && row.subscriptionId !== subId)) return;
     const [consent] = await tx.select().from(membershipBillingEvents).where(eq(membershipBillingEvents.key, row.checkoutId));
-    const recordedConsent = consent?.details as { attempt?: string; version?: string; terms?: string; journey?: unknown } | undefined;
+    const recordedConsent = consent?.details as { attempt?: string; version?: string; terms?: string; journey?: unknown; option?: unknown } | undefined;
     if (recordedConsent?.attempt !== membershipAttempt) return;
     const session = checkout ?? await stripe().checkout.sessions.retrieve(row.checkoutId);
     if (session.id !== row.checkoutId || session.consent?.terms_of_service !== "accepted") return;
@@ -357,6 +359,13 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
         amountCents: billingInvoice.amount_paid, currency: "eur",
         ...(billingInvoice.status_transitions?.paid_at ? { createdAt: asDate(billingInvoice.status_transitions.paid_at) } : {}),
       }).onConflictDoNothing().returning({ id: publishingMemberships.id }) : [];
+      if (payment.length && row.billingInterval === "year") {
+        await tx.insert(membershipBillingEvents).values({
+          key: `annual-payment:${invoiceId}`, userId,
+          kind: billingInvoice.billing_reason === "subscription_create" ? "annual-first-payment" : "annual-renewal",
+          details: { amountCents: billingInvoice.amount_paid, checkoutId: row.checkoutId, option: recordedConsent.option },
+        }).onConflictDoNothing();
+      }
       if (payment.length && current.status === "active") {
         if (billingInvoice.billing_reason === "subscription_create") {
           await enqueueMembershipNotice(tx, userId, `activated:${subId}`, {
@@ -375,7 +384,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
       if (billingInvoice.billing_reason === "subscription_create" && recordedConsent.terms && recordedConsent.version) {
         const payload = membershipContractEmail({
           locale: row.locale, reference: subId, version: recordedConsent.version, terms: recordedConsent.terms,
-          amountCents: billingInvoice.amount_paid, startsAt: start, renewsAt: asDate(line.period.end),
+          amountCents: billingInvoice.amount_paid, interval: row.billingInterval, startsAt: start, renewsAt: asDate(line.period.end),
         });
         await tx.insert(membershipBillingMail).values({
           key: `contract:${subId}`, userId, kind: "contract", periodAt: start, payload,
@@ -437,7 +446,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
     let updated: Stripe.Subscription;
     if (action.kind === "amount") {
       const interval = action.interval ?? row.billingInterval;
-      if (!isRecurringContribution(action.cents, interval)) throw new BillingConflict("amountError");
+      if (interval !== row.billingInterval || !isRecurringContribution(action.cents, interval)) throw new BillingConflict("amountError");
       if (item.price.recurring?.interval !== row.billingInterval || current.items.data.length !== 1 || (item.quantity ?? 1) !== 1
         || (current.discounts?.length ?? 0) > 0 || current.status !== "active" || current.cancel_at || current.cancel_at_period_end
         || item.current_period_end * 1000 <= now.getTime()) throw new BillingConflict("changeUnavailable");
@@ -461,7 +470,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
       await clearMembershipSchedule(tx, userId, current);
       const initialEnd = new Date(current.start_date * 1000);
       initialEnd.setUTCFullYear(initialEnd.getUTCFullYear() + 1);
-      const effective = (row.billingInterval === "month" || row.consentVersion === MEMBERSHIP_TERMS_VERSION)
+      const effective = (row.billingInterval === "month" || cancelsAtPeriodEnd(row.consentVersion))
         ? asDate(item.current_period_end) : plannedTermination(now, row.firstTermEndsAt ?? initialEnd);
       if (effective <= now) throw new BillingConflict("processing");
       updated = await stripe().subscriptions.update(current.id, {
@@ -484,7 +493,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
     }
     await tx.insert(membershipBillingEvents).values({
       key: `action:${randomUUID()}`, userId, kind: action.kind,
-      details: { amountCents: updated.items.data[0]?.price.unit_amount, cancelAt: updated.cancel_at, previousAmountCents: item.price.unit_amount },
+      details: { interval: row.billingInterval, amountCents: updated.items.data[0]?.price.unit_amount, cancelAt: updated.cancel_at, previousAmountCents: item.price.unit_amount },
     }).onConflictDoNothing();
     return { ok: true };
   });

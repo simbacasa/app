@@ -158,6 +158,28 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       expect((await api.edit(kind, id, "edited")).status).toBe(200);
     });
 
+    it("keeps grace-period edits live until the exact cutoff and restores the same post", async () => {
+      const paidEnd = "2027-02-20T10:00:00.000Z";
+      const graceEnd = "2027-02-27T10:00:00.000Z";
+      setClock("2027-02-10T09:00:00Z");
+      await giveMembership("2027-02-01T00:00:00Z", paidEnd);
+      const id = await createdId(await api.create(kind));
+      setClock(paidEnd);
+      const { getDb } = await import("@/db");
+      const { publicationEntitlement } = await import("@/lib/publication-entitlement");
+      const { reconcileListingVisibility } = await import("@/lib/membership-visibility");
+      await expect(publicationEntitlement(getDb(), currentUserId, new Date())).rejects.toThrow("paid membership");
+      expect((await api.edit(kind, id, "Edited during grace")).status).toBe(200);
+      expect(await reconcileListingVisibility(new Date("2027-02-27T09:59:59.999Z"))).toEqual([]);
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+      expect(await reconcileListingVisibility(new Date(graceEnd))).toEqual([{ kind, id }]);
+      expect(await status(kind, id)).toBe("paused");
+      await giveMembership("2027-02-27T12:00:00Z", "2028-02-27T12:00:00Z");
+      expect(await reconcileListingVisibility(new Date("2027-02-27T12:00:00Z"), currentUserId)).toEqual([{ kind, id }]);
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+      expect(await sql`select id from listing_publication_entitlements where kind=${kind} and post_id=${id}`).toHaveLength(1);
+    });
+
     it("never charges for taking a post down, but putting it back up needs a membership", async () => {
       setClock(BEFORE);
       const id = await createdId(await api.create(kind));
