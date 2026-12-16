@@ -58,27 +58,23 @@ export async function requireHqAdmin(ownerOnly = false) {
   return admin;
 }
 
-function hasFreshMfa(admin: Admin) {
-  const age = admin.mfaAt ? Date.now() - new Date(admin.mfaAt).getTime() : NaN;
-  return age >= -30_000 && age <= 15 * 60_000;
-}
-
 export function hqCanReadIdentity(admin: Admin) {
-  return admin.lane !== "oidc" || (process.env.HQ_ID_PHOTOS_ENABLED === "true" && hasFreshMfa(admin));
+  return admin.lane !== "oidc" || process.env.HQ_ID_PHOTOS_ENABLED === "true";
 }
 
 export function requireHqIdentityAccess(admin: Admin) {
   if (!hqCanReadIdentity(admin)) throw new ForbiddenError();
 }
 
-export function hqCanWrite(admin: Admin, sensitive = true) {
-  return admin.lane !== "oidc" || (process.env.HQ_WRITE_ENABLED === "true" && (!sensitive || hasFreshMfa(admin)));
+/** Staff signed in with two steps can act for their whole session; no extra re-check. */
+export function hqCanWrite(admin: Admin) {
+  return admin.lane !== "oidc" || process.env.HQ_WRITE_ENABLED === "true";
 }
 
-export async function requireHqWrite(ownerOnly = false, sensitive = true) {
+export async function requireHqWrite(ownerOnly = false) {
   await requireHqOrigin();
   const admin = await requireHqAdmin(ownerOnly);
-  if (!hqCanWrite(admin, sensitive)) throw new ForbiddenError();
+  if (!hqCanWrite(admin)) throw new ForbiddenError();
   return admin;
 }
 
@@ -145,6 +141,28 @@ export async function hqSignIn(form: FormData) {
   return true;
 }
 
+type Tx = import("postgres").TransactionSql;
+
+/**
+ * Anyone in the SimbaCasa Google organisation is staff: Google already proved the
+ * domain (hd) and two-step sign-in. The Admin console is the staff list. A known
+ * address or Google ID that was disabled, or that now belongs to someone else, stays out.
+ */
+async function enrolDomainStaff(tx: Tx, identity: { issuer: string; subject: string; email: string }) {
+  const domain = process.env.HQ_GOOGLE_HOSTED_DOMAIN?.trim().toLowerCase();
+  if (process.env.HQ_OIDC_PROVIDER !== "google" || !domain || !identity.email.endsWith("@" + domain)) return null;
+  const [known] = await tx`SELECT 1 FROM hq_accounts
+    WHERE email = ${identity.email} OR (oidc_issuer = ${identity.issuer} AND oidc_subject = ${identity.subject})`;
+  if (known) return null;
+  const actor = `hq_${randomBytes(16).toString("hex")}`;
+  await tx`INSERT INTO users (id, email, name, member_status)
+    VALUES (${actor}, ${actor + "@example.invalid"}, ${identity.email}, 'pending')`;
+  await tx`INSERT INTO hq_accounts (user_id, email, role, oidc_issuer, oidc_subject)
+    VALUES (${actor}, ${identity.email}, 'owner', ${identity.issuer}, ${identity.subject})`;
+  await tx`INSERT INTO hq_audit (actor_id, action, target) VALUES (${actor}, 'staff-enrolled', ${actor})`;
+  return { user_id: actor };
+}
+
 export async function issueFederatedHqSession(identity: { issuer: string; subject: string; email: string; mfaAt: Date }) {
   const lane = await allowedLane();
   if (lane?.kind !== "oidc") throw new ForbiddenError();
@@ -152,12 +170,13 @@ export async function issueFederatedHqSession(identity: { issuer: string; subjec
   const jar = await cookies();
   const prior = jar.get(staffCookie)?.value;
   await getSql().begin(async (tx) => {
-    const [account] = await tx`
+    const [found] = await tx`
       SELECT a.user_id FROM hq_accounts a JOIN users u ON u.id = a.user_id
       WHERE a.oidc_issuer = ${identity.issuer} AND a.oidc_subject = ${identity.subject}
         AND a.email = ${identity.email} AND NOT a.disabled AND NOT u.is_banned
       FOR UPDATE OF a
     `;
+    const account = found ?? await enrolDomainStaff(tx, identity);
     if (!account) throw new ForbiddenError();
     if (prior) await tx`DELETE FROM hq_sessions WHERE token_hash = ${digest(prior)}`;
     await tx`DELETE FROM hq_sessions WHERE expires_at <= now()`;

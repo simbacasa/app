@@ -130,9 +130,16 @@ describe("HQ Google Workspace identity", () => {
     expect(Date.now() - result.mfaAt.getTime()).toBeGreaterThanOrEqual(3600_000);
   });
 
+  it("relies on the organisation's two-step policy when Google omits amr and auth_time", async () => {
+    const result = await verifyHqIdentity(await googleToken({ amr: undefined, auth_time: undefined }),
+      async () => googleKeys.publicKey, google, nonce);
+    expect(result.subject).toBe("google-staff");
+    expect(Math.abs(Date.now() - result.mfaAt.getTime())).toBeLessThan(60_000);
+  });
+
   it.each([
-    { hd: undefined }, { hd: "another.example" }, { amr: undefined }, { amr: ["pwd"] },
-    { amr: ["hwk"] }, { amr: "mfa" }, { auth_time: undefined }, { auth_time: 1 },
+    { hd: undefined }, { hd: "another.example" }, { amr: ["pwd"] },
+    { amr: ["hwk"] }, { amr: "mfa" }, { auth_time: 1 },
     { email_verified: false }, { iss: "https://other.example" }, { aud: "other-app" },
     { nonce: "another-browser" },
   ])("rejects Google tokens without the required evidence %j", async (claims) => {

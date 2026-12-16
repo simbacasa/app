@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",
+    "@vercel/oidc": "^6.0.1",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.2",
     "drizzle-orm": "^0.45.2",

@@ -15,7 +15,7 @@ import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked,
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireHqWrite(false, false);
+    const admin = await requireHqWrite();
     const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
       feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown;

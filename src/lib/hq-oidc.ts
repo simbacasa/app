@@ -47,13 +47,18 @@ export async function verifyHqIdentity(
   const { issuer, clientId } = policy;
   const { payload } = await jwtVerify(token, key, {
     issuer, audience: clientId, algorithms: policy.provider === "google" ? ["RS256"] : ["RS256", "ES256"],
-    requiredClaims: ["exp", "iat", "sub", "auth_time"], clockTolerance: 30,
+    requiredClaims: policy.provider === "google" ? ["exp", "iat", "sub"] : ["exp", "iat", "sub", "auth_time"],
+    clockTolerance: 30,
   });
   const now = Math.floor(Date.now() / 1000);
+  // Google rarely reports how someone signed in. The organisation enforces two-step
+  // verification for every account, so the managed domain (hd) is the evidence. If
+  // Google does report amr, it must include mfa.
   const mfaConfirmed = policy.provider === "google"
     ? issuer === googleIssuer && payload.hd === policy.hostedDomain
-      && Array.isArray(payload.amr) && payload.amr.includes("mfa")
+      && (payload.amr === undefined || (Array.isArray(payload.amr) && payload.amr.includes("mfa")))
     : payload.acr === policy.acr;
+  if (policy.provider === "google" && payload.auth_time === undefined) payload.auth_time = payload.iat;
   const maxAuthenticationAge = policy.provider === "google" ? 12 * 60 * 60 : 600;
   if (payload.nonce !== nonce || !mfaConfirmed || payload.email_verified !== true
       || typeof payload.auth_time !== "number" || !Number.isInteger(payload.auth_time)

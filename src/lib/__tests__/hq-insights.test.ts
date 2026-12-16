@@ -55,6 +55,44 @@ describe("GA4 read-only reporting", () => {
     expect(data.totals).toEqual([]);
   });
 
+  const provider = "projects/333130360296/locations/global/workloadIdentityPools/vercel/providers/vercel";
+
+  it("exchanges the Vercel OIDC token for a short-lived read-only token without a key", async () => {
+    const calls: string[] = [];
+    const mock = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      calls.push(url.split("?")[0]);
+      if (url.startsWith("https://sts.")) {
+        const body = JSON.parse(String(init?.body));
+        expect(body).toMatchObject({ audience: `//iam.googleapis.com/${provider}`, subjectToken: "vercel-oidc" });
+        return Response.json({ access_token: "federated" });
+      }
+      if (url.startsWith("https://iamcredentials.")) {
+        expect(url).toContain("/serviceAccounts/fixture%40example.invalid:generateAccessToken");
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer federated");
+        expect(JSON.parse(String(init?.body)).scope).toEqual(["https://www.googleapis.com/auth/analytics.readonly"]);
+        return Response.json({ accessToken: "ga-token" });
+      }
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer ga-token");
+      return Response.json({ reports: JSON.parse(String(init?.body)).requests.map(() => ({})) });
+    });
+    await fetchGa4Reports({ property: "565677829", email: "fixture@example.invalid", provider, oidcToken: async () => "vercel-oidc" }, range, range, mock);
+    expect(calls.slice(0, 2)).toEqual(["https://sts.googleapis.com/v1/token",
+      "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture%40example.invalid:generateAccessToken"]);
+    expect(mock).toHaveBeenCalledTimes(4);
+  });
+
+  it("fails closed without a Vercel OIDC token or when impersonation is refused", async () => {
+    const none = vi.fn<typeof fetch>();
+    await expect(fetchGa4Reports({ property: "1", email: "a@b.invalid", provider, oidcToken: () => Promise.reject(new Error("no token")) }, range, range, none))
+      .rejects.toThrow("Analytics authentication failed");
+    expect(none).not.toHaveBeenCalled();
+    const refused = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ access_token: "federated" }))
+      .mockResolvedValueOnce(Response.json({}, { status: 403 }));
+    await expect(fetchGa4Reports({ property: "1", email: "a@b.invalid", provider, oidcToken: async () => "t" }, range, range, refused))
+      .rejects.toThrow("Analytics authentication failed");
+  });
+
   it("treats a provider quota response as unavailable rather than an empty success", async () => {
     const mock = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ access_token: "mock-token" }))
       .mockResolvedValue(Response.json({}, { status: 429 }));

@@ -82,21 +82,14 @@ describe("HQ authorization boundaries", () => {
     expect(mocks.currentUser).not.toHaveBeenCalled();
   });
 
-  it("allows enabled writes with fresh MFA and blocks stale MFA", async () => {
-    vi.stubEnv("HQ_WRITE_ENABLED", "true");
+  it("allows enabled writes for the whole session, with no fresh sign-in window", async () => {
     mocks.sql.mockResolvedValueOnce([{ name: "test_database" }]);
-    staffSession();
-    await expect(requireHqWrite(true)).resolves.toMatchObject({ lane: "oidc", role: "owner" });
-    mocks.sql.mockResolvedValueOnce([{ name: "test_database" }]);
-    staffSession("owner", new Date(Date.now() - 16 * 60_000));
+    staffSession("owner", new Date(Date.now() - 3 * 60 * 60_000));
     await expect(requireHqWrite(true)).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
-  it("allows enabled routine work after the freshness window expires", async () => {
     vi.stubEnv("HQ_WRITE_ENABLED", "true");
     mocks.sql.mockResolvedValueOnce([{ name: "test_database" }]);
-    staffSession("owner", new Date(Date.now() - 60 * 60_000));
-    await expect(requireHqWrite(true, false)).resolves.toMatchObject({ lane: "oidc", role: "owner" });
+    staffSession("owner", new Date(Date.now() - 3 * 60 * 60_000));
+    await expect(requireHqWrite(true)).resolves.toMatchObject({ lane: "oidc", role: "owner" });
   });
 
   it("lets a signed-in staff member read without enabling identity photos", async () => {
