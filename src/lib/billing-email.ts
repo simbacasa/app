@@ -13,10 +13,13 @@ function emailProviderConfigured() {
   return Boolean(process.env.ZEPTOMAIL_SEND_TOKEN || (process.env.RESEND_API_KEY && process.env.MEMBERSHIP_EMAIL_FROM));
 }
 
+/** Production needs its on-switch; staging and other previews send to anyone; local development only to test inboxes. */
 export function accountEmailDeliveryAvailable(to: string) {
-  return emailProviderConfigured() && (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production"
-    ? process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1"
-    : membershipTestInbox(to));
+  if (!emailProviderConfigured()) return false;
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production") {
+    return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
+  }
+  return process.env.VERCEL_ENV === "preview" || membershipTestInbox(to);
 }
 
 export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string) {

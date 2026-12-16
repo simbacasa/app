@@ -5,6 +5,7 @@ import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationTransmission } from "@/components/v6/application-transmission";
 import { BackLink } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
+import { Notification } from "@/components/v6/notification";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -75,12 +76,13 @@ export default async function VerifyPage({ searchParams }: {
       </div>
     );
   }
-  const showUpload = idPhotoUploadsAvailable() && !(user.communityActivationRequired && verifyEmail);
+  const emailFirst = user.communityActivationRequired && verifyEmail;
+  const showUpload = idPhotoUploadsAvailable() && !emailFirst;
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/explore"} /></div>}
       <h1 className="v6-h1">{de ? "Identitätsprüfung" : "Identification"}</h1>
-      {verifyEmail && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={verificationLink}>
+      {verifyEmail && !emailFirst && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={verificationLink}>
         {de ? "Konto-E-Mail bestätigen" : "Confirm your account email"}
       </Link>}
       <p className="mt-3 max-w-prose text-body text-ink-muted">
@@ -100,7 +102,13 @@ export default async function VerifyPage({ searchParams }: {
             can send new ones.
           </RetroError>
         )}
-        {showUpload ? <IdCheckForm backHref={rulesHref ?? "/explore"} next={next} /> : (
+        {showUpload ? <IdCheckForm backHref={rulesHref ?? "/explore"} next={next} /> : emailFirst ? (
+          <Notification tone="action" title={de ? "Zuerst deine E-Mail bestätigen" : "Confirm your email first"}
+            action={<Link href={verificationLink} className="btn btn-primary">{de ? "E-Mail bestätigen" : "Confirm email"}</Link>}>
+            {de ? "Bestätige deine Konto-E-Mail, dann kannst du hier deinen Ausweis hochladen."
+              : "Once you’ve confirmed your account email, you can add your ID here."}
+          </Notification>
+        ) : (
           <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
         )}
       </div>
