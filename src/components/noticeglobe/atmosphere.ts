@@ -36,7 +36,7 @@ export function threadPoints(elapsed: number, view: View) {
   });
 }
 
-export type GlobeNight = "previous" | "refined";
+export type GlobeNight = "previous" | "baseline" | "refined";
 
 const lightCount = 21;
 const nightPoints = Array.from({ length: lightCount }, (_, index) => ({
@@ -44,13 +44,13 @@ const nightPoints = Array.from({ length: lightCount }, (_, index) => ({
   lng: (index * 137.507764 + 32) % 360,
 }));
 
-export function nightLights(view: View, sun: View) {
+export function nightLights(view: View, sun: View, brightness = .86) {
   return nightPoints.flatMap(({ lat, lng }, index) => {
     const point = project(lat, lng, view);
     const elevation = project(lat, lng, sun).z;
     const edgeFade = Math.max(0, Math.min(1, (point.z - .12) / .22));
     const nightFade = Math.max(0, Math.min(1, (-elevation - .08) / .35));
-    const opacity = edgeFade * nightFade * .64;
+    const opacity = edgeFade * nightFade * brightness;
     return opacity > 0 ? [{ ...point, index, opacity }] : [];
   });
 }

@@ -1,4 +1,4 @@
-import { homeTypeCopy } from "@/lib/home-type-copy";
+import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { compactDateRange } from "./dates";
 import { formatMoney, formatRate, type BudgetPeriod } from "@/lib/pricing";
 import { stayLengthLabel } from "@/lib/listing-rules";
@@ -20,7 +20,7 @@ export const listingDetailCopy = {
     lookingIn: (city: string) => `Looking for a home in ${city}`,
     people: (count: number) => `${count} ${count === 1 ? "person" : "people"}`,
     nights: (count: number) => `${count} ${count === 1 ? "night" : "nights"}`,
-    roomTypes: homeTypeCopy.en.options,
+    roomTypes: publishedSearchHomeTypes.en,
     flexibleDates: "Dates are flexible", children: "With children", withPets: "With a pet", needsRegistration: "Needs Anmeldung",
     story: { offer: "About the home.", search: "What I'm looking for." },
   },
@@ -40,7 +40,7 @@ export const listingDetailCopy = {
     lookingIn: (city: string) => `Wohnungsgesuch in ${city}`,
     people: (count: number) => `${count} ${count === 1 ? "Person" : "Personen"}`,
     nights: (count: number) => `${count} ${count === 1 ? "Nacht" : "Nächte"}`,
-    roomTypes: homeTypeCopy.de.options,
+    roomTypes: publishedSearchHomeTypes.de,
     flexibleDates: "Flexible Reisedaten", children: "Mit Kindern", withPets: "Mit Haustier", needsRegistration: "Anmeldung benötigt",
     story: { offer: "Über das Zuhause.", search: "Was ich suche." },
   },

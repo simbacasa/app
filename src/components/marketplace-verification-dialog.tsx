@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { marketplaceOnboardingHref } from "@/lib/marketplace-onboarding-link";
+import { RetroWindowCloseButton } from "@/components/v6/retro-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 export type VerificationStep = "apply" | "continue" | "review" | "activate";
@@ -51,10 +52,13 @@ export function MarketplaceVerificationDialog({ step }: { step: VerificationStep
     setDismissed(direct);
   }
 
+  const dismiss = () => dialog.current?.close();
+
   return (
     <dialog ref={dialog} onClose={close} aria-labelledby="marketplace-verification-title"
       className="m-auto max-h-[85dvh] w-[min(26rem,calc(100%-2rem))] overflow-auto border border-petrol bg-background p-0 text-ink shadow-[3px_3px_0_var(--color-petrol)] backdrop:bg-black/35">
-      <WindowTitleBar label={<span id="marketplace-verification-title">{de ? "Werde Teil der Community" : "Join the community"}</span>} />
+      <WindowTitleBar label={<span id="marketplace-verification-title">{de ? "Werde Teil der Community" : "Join the community"}</span>}
+        action={<RetroWindowCloseButton label={de ? "Dialog schließen" : "Close dialog"} onClose={dismiss} />} />
       <div className="space-y-3 px-5 py-5 sm:px-6">
         <h2 className="display text-2xl">{de ? "Werde Teil unseres kleinen Rudels." : "Become part of our little pride."}</h2>
         <p className="text-sm leading-relaxed">{de
@@ -64,7 +68,7 @@ export function MarketplaceVerificationDialog({ step }: { step: VerificationStep
           <a className="btn btn-primary" href={destination ? marketplaceOnboardingHref(destination, de) : undefined}>
             {primary[step][de ? 1 : 0]}
           </a>
-          <button type="button" className="v6-link min-h-11" onClick={() => dialog.current?.close()}>{de ? "Vielleicht später" : "Maybe later"}</button>
+          <button type="button" className="v6-link min-h-11" onClick={dismiss}>{de ? "Vielleicht später" : "Maybe later"}</button>
         </div>
       </div>
     </dialog>

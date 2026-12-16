@@ -5,13 +5,13 @@ import { NoticeGlobe } from "./noticeglobe";
 import { cities, reviewDates, sampleActivity } from "./fixtures";
 import type { View } from "./projection";
 
-type SearchParams = { lang?: string; city?: string; state?: string; marker?: string; globePalette?: string; offerLayout?: string; imageCase?: string; atmosphere?: string; utc?: string; orientation?: string; night?: string };
+type SearchParams = { lang?: string; city?: string; state?: string; marker?: string; globePalette?: string; offerLayout?: string; imageCase?: string; atmosphere?: string; utc?: string; orientation?: string; night?: string; still?: string };
 export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
   searchParams: Promise<SearchParams>;
   inHomepage?: boolean;
 }) {
   if (process.env.NODE_ENV !== "development" || process.env.VERCEL_ENV === "production") notFound();
-  const { lang, city, state, marker, globePalette, offerLayout, imageCase, atmosphere, utc, orientation, night } = await searchParams;
+  const { lang, city, state, marker, globePalette, offerLayout, imageCase, atmosphere, utc, orientation, night, still } = await searchParams;
   const mode = atmosphere === "daylight" || atmosphere === "thread" ? atmosphere : atmosphere === "original" ? atmosphere : undefined;
   const time = utc && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(utc) ? Date.parse(`${utc}Z`) : NaN;
   const orientations: Record<string, View> = {
@@ -19,7 +19,7 @@ export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
     pacific: { lat: 10, lng: -160 },
     arctic: { lat: 72, lng: 20 },
   };
-  const nightStyle = night === "previous" ? "previous" : "refined";
+  const nightStyle = night === "previous" || night === "baseline" ? night : "refined";
   const view = orientation ? orientations[orientation] : undefined;
   const locale = lang === "de" ? "de" : "en";
   const automatic = inHomepage && !city && state !== "empty" && state !== "unavailable";
@@ -46,7 +46,7 @@ export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
             maxBudgetCents: cents, budgetPeriod: "month", currency: "EUR",
           }} />];
   }));
-  return <div key={`${mode}|${utc}|${orientation}|${nightStyle}`} data-offer-layout={offerLayout === "vertical" ? "vertical" : undefined}>
+  return <div key={`${mode}|${utc}|${orientation}|${nightStyle}|${still}`} data-offer-layout={offerLayout === "vertical" ? "vertical" : undefined}>
     {mode && <form className="mx-auto flex max-w-5xl flex-wrap items-end gap-3 px-4 py-4">
       <label className="text-sm">Atmosphere<select className="field" name="atmosphere" defaultValue={mode}>
         <option value="original">A · Original</option><option value="daylight">B · Day and night</option><option value="thread">C · Day and night with golden thread</option>
@@ -56,9 +56,10 @@ export async function RefinedNoticeGlobe({ searchParams, inHomepage = false }: {
         <option value="europe">Europe</option><option value="pacific">Pacific</option><option value="arctic">Arctic</option>
       </select></label>
       <label className="text-sm">Night treatment<select className="field" name="night" defaultValue={nightStyle}>
-        <option value="previous">Previous shading</option><option value="refined">Cooler palette and subtle lights</option>
+        <option value="previous">First daylight shading</option><option value="baseline">Before this refinement</option><option value="refined">Deeper night and brighter lights</option>
       </select></label>
+      {still === "1" && <input type="hidden" name="still" value="1" />}
       <button className="btn btn-primary" type="submit">Show comparison</button>
     </form>}
-    <NoticeGlobe de={locale === "de"} review={{ cards, selected, state, automatic, atmosphere: mode, night: nightStyle, utc: Number.isFinite(time) ? time : undefined, view, markerSize: marker === "24" ? 24 : marker === "32" ? 32 : 28, previousMarkers: marker === "previous", palette: globePalette === "current" || globePalette === "pastel" || globePalette === "flat" ? globePalette : "rim", inHomepage }} /></div>
+    <NoticeGlobe de={locale === "de"} review={{ cards, selected, state, automatic, atmosphere: mode, night: nightStyle, still: still === "1", utc: Number.isFinite(time) ? time : undefined, view, markerSize: marker === "24" ? 24 : marker === "32" ? 32 : 28, previousMarkers: marker === "previous", palette: globePalette === "current" || globePalette === "pastel" || globePalette === "flat" ? globePalette : "rim", inHomepage }} /></div>
 }

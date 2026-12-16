@@ -16,3 +16,10 @@ export const homeTypeCopy = {
     },
   },
 } as const;
+
+
+/** Published search criteria use a complete label outside the form context. */
+export const publishedSearchHomeTypes = {
+  en: { ...homeTypeCopy.en.options, either: "Room or entire home" },
+  de: { ...homeTypeCopy.de.options, either: "Zimmer oder ganzes Zuhause" },
+} as const;

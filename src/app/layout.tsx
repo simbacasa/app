@@ -1,7 +1,7 @@
 import { mastheadBootstrap } from "@/lib/masthead-atmosphere";
 import { MarketplaceVerificationDialog } from "@/components/marketplace-verification-dialog";
 import { currentUser } from "@/lib/session";
-import { onboardingReady } from "@/lib/onboarding-progress";
+import { marketplaceApplicationStep, onboardingReady } from "@/lib/onboarding-progress";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { LocalizedSiteFooter } from "@/components/site-footer";
 import { renewalTestEnabled } from "@/lib/membership-contract";
@@ -66,10 +66,7 @@ function SiteFooter() {
 async function VerificationPrompt() {
   const viewer = await currentUser().catch(() => null);
   if (!viewer || viewer.isBanned || onboardingReady(viewer)) return null;
-  const step = viewer.memberStatus === "member" ? "activate"
-    : viewer.joinRequestedAt || viewer.idCheckStatus === "submitted" ? "review"
-    : viewer.onboardingProfileAt || viewer.houseRulesAcceptedAt || viewer.communityEntrySource ? "continue" : "apply";
-  return <MarketplaceVerificationDialog step={step} />;
+  return <MarketplaceVerificationDialog step={marketplaceApplicationStep(viewer)} />;
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

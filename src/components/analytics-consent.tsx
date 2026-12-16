@@ -129,18 +129,21 @@ export function AnalyticsConsent() {
       src={preview ? "/brand-lab/analytics-review/frame" : "/analytics-frame"}
       onLoad={() => frame.current?.contentWindow?.postMessage("simbacasa:analytics-ping", "*")} /> }
     {(open || choice === null) && <section aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
-      className="cookie-consent special-window fixed inset-x-3 z-50 mx-auto max-w-md border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
-      <WindowTitleBar label="SimbaCasa" />
-      <div className="space-y-3 px-4 py-3">
-        <h2 id="cookie-consent-heading" className="v6-h2 text-petrol">{de ? "Ein Wort zu Cookies" : "A little about cookies"}</h2>
-        <p className="text-sm text-ink-muted">{de
-          ? "Wir verwenden notwendige Cookies, damit SimbaCasa funktioniert. Mit deiner Erlaubnis nutzen wir auch Google Analytics, um zu verstehen, wie du SimbaCasa nutzt und was wir verbessern können."
-          : "We use essential cookies to make SimbaCasa work. With your permission, we also use Google Analytics to understand how you use SimbaCasa and how we can make it better."}</p>
-        <div className="grid gap-2 min-[320px]:grid-cols-2">
-          <button type="button" className="btn btn-secondary" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
-          <button type="button" className="btn btn-secondary" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
+      className="cookie-consent special-window fixed z-50 border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
+      <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} icon={<span aria-hidden="true" />} />
+      <div className="grid gap-1 px-3 py-1.5">
+        <h2 id="cookie-consent-heading" className="display flex items-center gap-2 text-[1.375rem] leading-6 text-petrol">
+          <span className="cookie-consent-pixel" aria-hidden="true" />
+          {de ? "Hilf uns zu wachsen." : "Help us grow."}
+        </h2>
+        <p className="text-sm leading-[17px] text-ink-muted">{de
+          ? "Mit deiner Erlaubnis hilft uns Google Analytics zu verstehen, wie SimbaCasa genutzt wird und was wir verbessern können."
+          : "With your permission, Google Analytics helps us understand how SimbaCasa is used and how we can make it better."}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn btn-secondary min-w-0 px-1 text-center" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
+          <button type="button" className="btn btn-secondary min-w-0 px-1 text-center" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
         </div>
-        <Link href={de ? "/privacy#de-analytics" : "/privacy#analytics"} className="v6-link inline-flex min-h-11 items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+        <Link href={de ? "/privacy#de-analytics" : "/privacy#analytics"} className="v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
       </div>
     </section>}
   </>;

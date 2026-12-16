@@ -101,13 +101,13 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                           className={`${menuLink} gap-2`}>
                       <Image src="/icons/navigation/profile.png" alt="" width={16} height={16} unoptimized
                              className="shrink-0 [image-rendering:pixelated]" />
-                      My profile
+                      {locale === "de" ? "Mein Profil" : "My profile"}
                     </Link>
                   </div>
                 )}
                 <Link href="/about" aria-current={current("/about")} onNavigate={closeMenu} className={`${menuLink} gap-2`}>
                   <CommunityMenuIcon kind={viewer.signedIn ? "info" : "plain-info"} />
-                  About SimbaCasa
+                  {locale === "de" ? "Über SimbaCasa" : "About SimbaCasa"}
                 </Link>
                 <button type="button" aria-haspopup="dialog" className={`${menuLink} gap-2`}
                         onClick={() => {
@@ -116,12 +116,8 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                           setRulesOpen(true);
                         }}>
                   <CommunityMenuIcon kind="house-rules" />
-                  House Rules
+                  {locale === "de" ? "Hausregeln" : "House Rules"}
                 </button>
-                <Link href={locale === "de" ? "/membership?lang=de" : "/membership"} aria-current={current("/membership")}
-                      onNavigate={closeMenu} className={menuLink}>
-                  {locale === "de" ? "Mitgliedschaft" : "Membership"}
-                </Link>
                 {viewer.isMember && (
                   <button type="button" aria-haspopup="dialog" className={`${menuLink} gap-2 text-sm`}
                           onClick={() => {
@@ -130,7 +126,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                             setInviteOpen(true);
                           }}>
                     <CommunityMenuIcon kind="invite" />
-                    Invite a friend
+                    {locale === "de" ? "Freund:innen einladen" : "Invite a friend"}
                   </button>
                 )}
                 {viewer.signedIn && (
@@ -138,7 +134,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     <button type="button" onClick={logOut} disabled={loggingOut}
                             className={`${menuLink} gap-2 text-sm disabled:opacity-60`}>
                       <CommunityMenuIcon kind="exit" />
-                      {loggingOut ? "Logging out…" : "Log out"}
+                      {locale === "de" ? (loggingOut ? "Abmelden …" : "Abmelden") : (loggingOut ? "Logging out…" : "Log out")}
                     </button>
                     {logoutError && <RetroError className="mb-2">{logoutError}</RetroError>}
                   </div>

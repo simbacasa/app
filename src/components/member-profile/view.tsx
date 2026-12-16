@@ -1,5 +1,5 @@
 import { requireVerifiedMarketplace } from "@/lib/access";
-import { homeTypeCopy } from "@/lib/home-type-copy";
+import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { requestPeriods } from "@/lib/request-periods";
 import { MemberListingRow } from "@/components/member-listing-row";
 import { todayInBerlin } from "@/lib/dates";
@@ -88,7 +88,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
       .orderBy(availabilityBlocks.startDay),
   ]) : [[], []];
   const localeQuery = de ? "?lang=de" : "";
-  const searchTitles = homeTypeCopy[locale].options;
+  const searchTitles = publishedSearchHomeTypes[locale];
 
   const billing = billingInformation?.billing ?? null;
   const membershipPayments = billingInformation?.payments ?? [];
@@ -135,7 +135,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
         telegramHandle={owner.telegramHandle}
         telegramLinked={Boolean(owner.telegramId)}
         isBanned={owner.isBanned}
-        canInvite={owner.memberStatus === "member" && !owner.isBanned}
+        canInvite={onboardingReady(owner)}
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
         suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}

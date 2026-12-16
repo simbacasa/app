@@ -14,13 +14,14 @@ import { Icon } from "@/components/v3/kit";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, previewPhoto, discovery = false }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, previewPhoto, discovery = false, previewOnly = false }: {
   home: CardHome;
   locale?: "en" | "de";
   footer?: React.ReactNode;
   href?: string;
   match?: React.ReactNode;
   discovery?: boolean;
+  previewOnly?: boolean;
   /** Null is a homepage preview with no visible host identity. */
   homepageHost?: ResultHost | null;
   previewPhoto?: string;
@@ -54,9 +55,10 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
         </div>}
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined}>
         <div className="min-w-0 pt-2">
-          <Link prefetch={false} href={destination} className="public-card-title line-clamp-2 text-petrol-deep underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:underline">
-            {home.title}
-          </Link>
+          {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
+            <Link prefetch={false} href={destination} className="public-card-title line-clamp-2 text-petrol-deep underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:underline">
+              {home.title}
+            </Link>}
           <p className="mt-1 truncate text-sm text-ink-muted" title={home.area}>{home.area} · {homeTypeCopy[locale].options[home.roomType]}</p>
           {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
             <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
@@ -67,16 +69,15 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           </p>}
           {price && <p className="mt-1 text-sm font-semibold tabular-nums text-ink">{price}</p>}
         </div>
-        {(hostName || discovery) && <div data-postcard-meta={discovery || undefined}
+        {(hostName || (discovery && !previewOnly)) && <div data-postcard-meta={discovery || undefined}
           className={discovery ? "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" : "mt-auto"}>
           {homepage && hostName && <div className={`flex items-center gap-2 text-sm text-petrol ${discovery ? "" : "pt-2"}`}>
             <Avatar name={hostName} image={homepageHost?.image ?? null} size={24} />
             <span>{hostName}</span>
           </div>}
-          {discovery && <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
+          {discovery && !previewOnly && <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
             {de ? "Zuhause ansehen ›" : "View home ›"}
           </Link>}
-          {discovery && homepage && footer}
         </div>}
       </div>
       {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}

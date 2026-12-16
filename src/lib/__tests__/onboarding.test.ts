@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { awaitingMarketplaceAdmission, hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
+import { awaitingMarketplaceAdmission, hasAcceptedOnboarding, marketplaceApplicationStep, onboardingReady } from "../onboarding-progress";
 import { telegramCommunityStatus } from "../telegram-community";
 
 afterEach(() => {
@@ -28,6 +28,23 @@ describe("onboarding progress", () => {
     expect(awaitingMarketplaceAdmission({ ...accepted, ...member, memberStatus: "pending" })).toBe(true);
     expect(awaitingMarketplaceAdmission({ ...accepted, ...member, isBanned: true })).toBe(true);
     expect(awaitingMarketplaceAdmission({ ...accepted, ...member })).toBe(false);
+  });
+
+  it.each([
+    ["not started", {}, "apply", false],
+    ["incomplete application", { onboardingProfileAt: at }, "continue", false],
+    ["waiting for approval", { joinRequestedAt: at, idCheckStatus: "verified" as const }, "review", false],
+    ["approved with identity pending", { memberStatus: "member" as const, idCheckStatus: "submitted" as const }, "activate", false],
+    ["approved with email pending", { ...member, onboardingCompletedAt: at, accountEmailRequired: true }, "activate", false],
+    ["approved with activation pending", { ...member, onboardingCompletedAt: at, communityActivationRequired: true, communityEntrySource: "telegram" as const }, "activate", false],
+    ["fully activated", { ...member, onboardingCompletedAt: at }, "activate", true],
+  ] as const)("checks marketplace permission for %s", (_state, progress, step, ready) => {
+    const user = {
+      ...fresh, ...member, memberStatus: "pending" as const, idCheckStatus: "none" as const,
+      joinRequestedAt: null, communityEntrySource: null, ...progress,
+    };
+    expect(marketplaceApplicationStep(user)).toBe(step);
+    expect(onboardingReady(user)).toBe(ready);
   });
 
   it("recognises previously completed accounts without fabricating a rules acceptance", () => {

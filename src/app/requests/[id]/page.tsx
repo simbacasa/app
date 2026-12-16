@@ -120,7 +120,7 @@ export default async function RequestPage({ params, searchParams }: {
   const facts: OverviewFact[] = [
     { icon: "pin", label: copy.preferredLocation, text: preferredPlaces },
     { icon: "calendar", label: copy.requestedDates, text: `${dates} · ${copy.nights(nights)}` },
-    { icon: "room", label: copy.homeType, text: copy.roomTypes[request.roomType] },
+    { icon: "pixel-house", label: copy.homeType, text: copy.roomTypes[request.roomType] },
     { icon: "people", text: copy.people(request.guests) },
   ];
   if (showMemberDetails) {

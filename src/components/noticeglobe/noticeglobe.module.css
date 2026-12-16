@@ -949,20 +949,25 @@
 .nightLights span {
   position: absolute;
   translate: -50% -50%;
-  width: 1.5px;
-  height: 1.5px;
-  color: #fff0cf;
+  width: 2.5px;
+  height: 2.5px;
+  color: #fff3d4;
+  --light-min: .82;
 }
 
-.nightLights span[data-gold="true"] { color: #f9d883; }
+.nightLights span[data-gold="true"] { color: #ffda84; }
 
 .nightLights span::before {
   content: "";
   position: absolute;
   inset: 0;
   background: currentColor;
-  opacity: .8;
+  box-shadow: 0 0 2px 1px color-mix(in srgb, currentColor 32%, transparent);
+  opacity: .9;
 }
+
+.nightLights[data-baseline="true"] span { width: 1.5px; height: 1.5px; --light-min: .64; }
+.nightLights[data-baseline="true"] span::before { box-shadow: none; opacity: .8; }
 
 @media (prefers-reduced-motion: no-preference) {
   .nightLights span::before {
@@ -972,6 +977,6 @@
 }
 
 @keyframes night-light {
-  from { opacity: .64; }
-  to { opacity: .95; }
+  from { opacity: var(--light-min); }
+  to { opacity: .99; }
 }

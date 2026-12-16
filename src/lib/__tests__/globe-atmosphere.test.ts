@@ -28,7 +28,7 @@ it("keeps night points off the day-facing hemisphere", () => {
   expect(nightLights(sun, sun)).toEqual([]);
   const night = nightLights({ lat: 0, lng: 180 }, sun);
   expect(night.length).toBeGreaterThanOrEqual(4);
-  expect(night.every(point => point.z > .12 && point.opacity <= .64)).toBe(true);
+  expect(night.every(point => point.z > .12 && point.opacity <= .86)).toBe(true);
 });
 
 it("centres a compact preview and keeps the heading reachable for a tall preview", () => {

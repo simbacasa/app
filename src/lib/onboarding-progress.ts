@@ -29,3 +29,11 @@ export function awaitingMarketplaceAdmission(user: Parameters<typeof onboardingR
   if (user.communityActivationRequired && user.communityEntrySource && user.memberStatus !== "rejected") return user.isBanned;
   return user.isBanned || user.memberStatus !== "member" || accountEmailNeeded(user) || (!user.onboardingCompletedAt && !onboardingReady(user));
 }
+
+export function marketplaceApplicationStep(user: Pick<User,
+  "memberStatus" | "joinRequestedAt" | "idCheckStatus" | "onboardingProfileAt" | "houseRulesAcceptedAt" | "communityEntrySource"
+>) {
+  if (user.memberStatus === "member") return "activate";
+  if (user.joinRequestedAt || user.idCheckStatus === "submitted") return "review";
+  return user.onboardingProfileAt || user.houseRulesAcceptedAt || user.communityEntrySource ? "continue" : "apply";
+}

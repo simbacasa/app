@@ -87,12 +87,7 @@ export function RetroDialog({
       ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
         <WindowTitleBar className="shrink-0" icon={titleIcon}
           label={<h2 id={titleId} className="py-1">{title}</h2>}
-          action={
-            <button type="button" aria-label={closeLabel} autoFocus disabled={busy} onClick={onClose}
-                    className="btn btn-secondary retro-compact-control !p-0 !min-h-11 !min-w-11 !rounded-none">
-              <CloseIcon />
-            </button>
-          }
+          action={<RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus />}
         />
         {subheader && <div className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
         <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>
@@ -104,6 +99,20 @@ export function RetroDialog({
   );
 }
 
+
+export function RetroWindowCloseButton({ label, onClose, disabled, autoFocus }: {
+  label: string;
+  onClose: () => void;
+  disabled?: boolean;
+  autoFocus?: boolean;
+}) {
+  return (
+    <button type="button" aria-label={label} autoFocus={autoFocus} disabled={disabled} onClick={onClose}
+      className="btn btn-secondary retro-compact-control !p-0 !min-h-11 !min-w-11 !rounded-none">
+      <CloseIcon />
+    </button>
+  );
+}
 
 function CloseIcon() {
   return (

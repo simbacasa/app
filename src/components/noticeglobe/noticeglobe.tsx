@@ -33,9 +33,9 @@ function distanceKm(a: Pick<PlaceSuggestion, "lat" | "lng">, b: Pick<PlaceSugges
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 type Filter = GlobeFilter;
-type Review = { cards: Record<string, ReactNode>; selected: number; markerSize: 24 | 28 | 32; previousMarkers?: boolean; automatic?: boolean; inHomepage?: boolean; state?: string; palette?: GlobePalette; atmosphere?: GlobeAtmosphere; utc?: number; view?: View; night?: GlobeNight };
+type Review = { cards: Record<string, ReactNode>; selected: number; markerSize: 24 | 28 | 32; previousMarkers?: boolean; automatic?: boolean; inHomepage?: boolean; state?: string; palette?: GlobePalette; atmosphere?: GlobeAtmosphere; utc?: number; view?: View; night?: GlobeNight; still?: boolean };
 type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean };
-type LiveGlobe = { cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean };
+type LiveGlobe = { cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean; restricted?: boolean };
 
 function GlobeCanvas({ view, palette, sun, night, onFailure }: { view: View; palette?: GlobePalette; sun?: View; night: GlobeNight; onFailure: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -65,9 +65,9 @@ function GlobeCanvas({ view, palette, sun, night, onFailure }: { view: View; pal
   return <canvas aria-hidden="true" ref={canvas} width={globeSize} height={globeSize} />;
 }
 
-function NightLights({ view, sun, shimmering }: { view: View; sun: View; shimmering: boolean }) {
-  return <div className={styles.nightLights} aria-hidden="true" data-shimmering={shimmering}>
-    {nightLights(view, sun).map(point => <span key={point.index} style={{
+function NightLights({ view, sun, shimmering, baseline }: { view: View; sun: View; shimmering: boolean; baseline: boolean }) {
+  return <div className={styles.nightLights} aria-hidden="true" data-shimmering={shimmering} data-baseline={baseline}>
+    {nightLights(view, sun, baseline ? .64 : .86).map(point => <span key={point.index} style={{
       left: `${point.x * 100}%`, top: `${point.y * 100}%`, opacity: point.opacity,
       "--shimmer-time": `${5 + point.index % 5}s`, "--shimmer-delay": `-${point.index * .71}s`,
     } as CSSProperties} data-gold={point.index % 3 === 0} />)}
@@ -155,7 +155,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const [initialPreview, setInitialPreview] = useState(automatic);
   const selectedCity = initialPreview ? null : city;
   const [filter, setFilter] = useState<Filter>("all");
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(Boolean(review?.still));
   const [destinationPaused, setDestinationPaused] = useState(Boolean(initialCity && !automatic));
   const [tab, setTab] = useState<"home" | "search" | null>(live?.initialTab ?? null);
   const [slide, setSlide] = useState(0);
@@ -480,7 +480,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             else move(key === "ArrowLeft" ? -12 : key === "ArrowRight" ? 12 : 0, key === "ArrowUp" ? 10 : key === "ArrowDown" ? -10 : 0);
           }}>
           <GlobeCanvas view={view} palette={review?.palette} sun={sun} night={night} onFailure={handleGlobeFailure} />
-          {sun && night === "refined" && !globeFailed && <NightLights view={view} sun={sun}
+          {sun && night !== "previous" && !globeFailed && <NightLights view={view} sun={sun} baseline={night === "baseline"}
             shimmering={!rotationStopped && !artwork && !panelOpen && !showDirectory && !detail} />}
           {atmosphere === "thread" && !globeFailed && <GoldenThread view={view}
             running={inView && !artwork && !reduced && !paused && !destinationPaused && !dragging
@@ -568,7 +568,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           {!discovery && <button className="v6-link min-h-11 font-retro" aria-expanded={showDirectory} onClick={() => setShowDirectory(!showDirectory)}>{de ? "Orte als Liste anzeigen" : "Browse cities as a list"}</button>}
           {!discovery && showDirectory && <ul className={styles.directory}>{cities.map((place,index) => <li key={place.label}><button className="v6-link min-h-11" onClick={() => chooseCity(index)}>{place.name}</button></li>)}</ul>}
         </>}
-        {discovery && <NoticeGlobeMarketplace de={de} />}
+        {discovery && !live?.restricted && <NoticeGlobeMarketplace de={de} />}
       </section>
 
       {panelOpen && <section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
@@ -613,9 +613,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                 <button type="button" className="btn btn-secondary" aria-label={de ? "Nächster Beitrag" : "Next listing"}
                   disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}>›</button>
               </div>}
-              <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{activeTab === "home"
+              {!live?.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{activeTab === "home"
                 ? de ? `Alle Angebote in ${place.name} ›` : `See all homes in ${place.name} ›`
-                : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>
+                : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>}
             </div>
           )}
 

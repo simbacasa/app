@@ -43,6 +43,9 @@ export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray
   const data = frame.data;
   const oceanNight = nightStyle === "previous" ? [26, 24, 16] : [45, 37, 26];
   const landNight = nightStyle === "previous" ? [30, 25, 14] : [45, 34, 24];
+  const refined = nightStyle === "refined";
+  const oceanTarget = [99, 141, 167];
+  const landTarget = [121, 157, 145];
   const light = sun ? project(sun.lat, sun.lng, view) : null;
   const sx = light ? (light.x - .5) * globeSize / radius : 0;
   const sy = light ? (.5 - light.y) * globeSize / radius : 0;
@@ -71,12 +74,23 @@ export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray
       }
       if (light && !coast) {
         const elevation = px * sx + py * sy + z * light.z;
-        const twilight = Math.max(0, Math.min(1, (.045 - elevation) / .15));
+        const twilight = Math.max(0, Math.min(1, refined
+          ? (.02625 - elevation) / .1125
+          : (.045 - elevation) / .15));
         const night = twilight * twilight * (3 - 2 * twilight);
         const tint = isLand ? landNight : oceanNight;
-        data[offset] -= night * tint[0];
-        data[offset + 1] -= night * tint[1];
-        data[offset + 2] -= night * tint[2];
+        if (refined) {
+          const base = (isLand ? flatColours.land : flatColours.ocean)[0];
+          const target = isLand ? landTarget : oceanTarget;
+          for (let channel = 0; channel < 3; channel++) {
+            // Keep the grid and the existing rim's small tonal differences.
+            data[offset + channel] += night * (target[channel] - base[channel]);
+          }
+        } else {
+          data[offset] -= night * tint[0];
+          data[offset + 1] -= night * tint[1];
+          data[offset + 2] -= night * tint[2];
+        }
       }
       data[offset + 3] = 255;
     }

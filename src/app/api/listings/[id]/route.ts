@@ -19,14 +19,14 @@ import {
 } from "@/lib/listings";
 import { geocodePublicLocation } from "@/lib/geo";
 import { deletePhoto, listingPhotoError } from "@/lib/photos";
-import { requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
+import { requireActivatedMember, requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireApprovedMember();
+    const user = await requireActivatedMember();
     const id = Number((await params).id);
     const [listing] = await getDb().select({ hostId: listings.hostId, status: listings.status })
       .from(listings).where(eq(listings.id, id)).limit(1);
