@@ -3,6 +3,8 @@ import { getSql } from "@/db";
 import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import { formatRange, todayInBerlin } from "@/lib/dates";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
+import { postModerationHistory } from "@/lib/post-moderation";
+import { hidingReasons, isHidingReason } from "@/lib/post-moderation-policy";
 import { HqActions } from "@/components/admin-actions";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +22,9 @@ const labels = {
 const money = (cents: number, currency = "EUR") => new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(cents / 100);
 const date = (value: string | Date | number) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" });
 
-export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string }> }) {
+export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string; search?: string }> }) {
   const admin = await hqPageAdmin(true);
-  const { tab, q, status, offer } = await searchParams;
+  const { tab, q, status, offer, search } = await searchParams;
   const section = tab && Object.hasOwn(labels, tab) ? tab as keyof typeof labels : "offers";
   const term = `%${(q ?? "").trim().slice(0, 100)}%`;
   const db = getSql();
@@ -54,6 +56,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         <h2 className="v6-h2">{selected.title}</h2>
         <p>{[selected.city, selected.neighbourhood, selected.status].filter(Boolean).join(" · ")}</p>
         <p className="whitespace-pre-wrap">{selected.description ?? selected.summary ?? "No description supplied."}</p>
+        <ListingModeration kind="offer" id={offerId!} hidden={selected.status === "hidden"} canWrite={hqCanWrite(admin)} />
         <Link href="/admin/operations?tab=offers" className="v6-link">Close offer detail</Link>
       </article>}
       <Filters tab={section} q={q} status={status} options={["published","paused","expired","taken","hidden","reported"]} />
@@ -65,9 +68,13 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           <div>{row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])).join(" · ") || "No dates"}</div></div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
           <br />Created {date(Number(row.created_at))}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
-        hqCanWrite(admin) ? <HqActions key="action" target={{ listingId: row.id }} choices={[{ action: row.stored_status === "hidden" ? "unhide" : "hide", label: row.stored_status === "hidden" ? "Restore offer" : "Hide offer" }]} /> : null,
+        <Link key="action" href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">Moderate</Link>,
       ])} /></>;
   } else if (section === "searches") {
+    const searchId = search && /^\d{1,9}$/.test(search) ? Number(search) : null;
+    const [selected] = searchId ? await db`
+      SELECT city, areas, note, status FROM housing_requests WHERE id=${searchId}
+    ` : [];
     const rows = await db`
       SELECT s.id,s.city,s.areas,s.currency,s.max_budget_cents,s.budget_period,s.guests,s.check_in,s.check_out,
              s.requested_periods,s.availability_confirmed_at,u.name,p.state AS telegram,
@@ -76,9 +83,16 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       LEFT JOIN telegram_posts p ON p.post_key='search:' || s.id
       WHERE s.city ILIKE ${term} OR u.name ILIKE ${term} ORDER BY s.created_at DESC LIMIT 200
     `;
-    body = <><Filters tab={section} q={q} status={status} options={["open","paused","found","expired","closed"]} />
+    body = <>{selected && <article className="mb-5 space-y-3 border border-petrol bg-paper p-4">
+        <h2 className="v6-h2">Home search in {selected.city}</h2>
+        <p>{[...selected.areas, selected.status].filter(Boolean).join(" · ")}</p>
+        <p className="whitespace-pre-wrap">{selected.note ?? "No description supplied."}</p>
+        <ListingModeration kind="search" id={searchId!} hidden={selected.status === "hidden"} canWrite={hqCanWrite(admin)} />
+        <Link href="/admin#reports" className="v6-link">Back to reports</Link>
+      </article>}
+      <Filters tab={section} q={q} status={status} options={["open","paused","found","expired","closed","hidden"]} />
       <Table columns={["Search", "Member", "Dates and budget", "Status"]} rows={rows.filter(row => !status || status === row.status).map(row => [
-        [`Looking in ${row.city}`, ...row.areas].join(" · "), row.name ?? "No name",
+        <Link key="search" className="v6-link" href={`/admin/operations?tab=searches&search=${row.id}`}>{[`Looking in ${row.city}`, ...row.areas].join(" · ")}</Link>, row.name ?? "No name",
         <div key="dates">{(row.requested_periods ?? [{startDay: row.check_in, endDay: row.check_out}]).map(({startDay, endDay}: {startDay: number; endDay: number}) => formatRange(startDay, endDay)).join(" · ") || "No dates remaining"}<br />
           {row.max_budget_cents == null ? "No budget supplied" : `${money(row.max_budget_cents, row.currency)} / ${row.budget_period ?? "period"}`} · {row.guests} people</div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
@@ -222,4 +236,24 @@ function Table({ columns, rows }: { columns: string[]; rows: React.ReactNode[][]
       <tbody>{rows.map((row, i) => <tr key={i} className="border-t border-line">{row.map((cell, j) => <td key={j} className="px-3 py-2 align-top">{cell}</td>)}</tr>)}</tbody>
     </table>
   </div>;
+}
+
+
+async function ListingModeration({ kind, id, hidden, canWrite }: { kind: "offer" | "search"; id: number; hidden: boolean; canWrite: boolean }) {
+  const events = await postModerationHistory(kind, id);
+  return <section className="space-y-3">
+    {canWrite && <HqActions target={{ listingId: id, postKind: kind }} choices={[
+      { action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing", danger: !hidden },
+    ]} />}
+    <details>
+      <summary className="v6-link cursor-pointer">View moderation history</summary>
+      {events.length ? <ul className="mt-2 space-y-3 text-sm">
+        {events.map(event => <li key={event.id} className="border-t border-line pt-2">
+          <p>{event.action === "listing-hide" ? "Hidden" : "Restored"} · {event.created_at.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} · {event.actor_id}</p>
+          {event.details && <><p>{event.details.from} → {event.details.to} · {isHidingReason(event.details.reason) ? hidingReasons[event.details.reason] : event.details.reason}</p>
+            {event.details.notes && <p className="whitespace-pre-wrap break-words">{event.details.notes}</p>}</>}
+        </li>)}
+      </ul> : <p className="mt-2 text-sm">No moderation actions recorded.</p>}
+    </details>
+  </section>;
 }

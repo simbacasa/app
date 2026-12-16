@@ -9,7 +9,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:parity": "vitest run --config vitest.parity.config.mts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.typecheck.json",
     "db:generate": "drizzle-kit generate",
     "db:local": "docker start simbacasa-db 2>/dev/null || docker run -d --name simbacasa-db --restart unless-stopped -v simbacasa-db-data:/var/lib/postgresql/data -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=simbacasa -p 127.0.0.1:5434:5432 postgis/postgis:16-3.4",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",

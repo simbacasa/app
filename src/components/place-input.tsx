@@ -43,6 +43,13 @@ export function PlaceInput({
       setHighlighted(-1);
       return;
     }
+    const knownPlaces = initialSuggestions?.filter(candidate =>
+      candidate.label.toLowerCase().includes(query.toLowerCase())) ?? [];
+    if (knownPlaces.length) {
+      setSuggestions(knownPlaces);
+      setOpen(true);
+      setHighlighted(-1);
+    }
     const controller = new AbortController();
     request.current = controller;
     const timer = setTimeout(async () => {
@@ -51,12 +58,12 @@ export function PlaceInput({
         const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
-        const places = body.places?.length ? body.places : initialSuggestions?.filter(candidate => candidate.label.toLowerCase().includes(query.toLowerCase())) ?? [];
+        const places = body.places?.length ? body.places : knownPlaces;
         setSuggestions(places);
         setOpen(places.length > 0);
         setHighlighted(-1);
       } catch {
-        if (!controller.signal.aborted) setSuggestions([]);
+        if (!controller.signal.aborted && !knownPlaces.length) setSuggestions([]);
       }
     }, 400);
     return () => {

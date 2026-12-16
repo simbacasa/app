@@ -44,12 +44,12 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
   };
   const subscriptionEvent = (id: string, type: string, object: unknown) =>
     ({ id, type, livemode: false, data: { object } }) as Stripe.Event;
-  const invoice = (id: string, status: string, from: number, until: number) => ({
+  const invoice = (id: string, status: string, from: number, until: number, subscriptionId = "sub_demo") => ({
     id, object: "invoice", status, amount_paid: status === "paid" ? 2500 : 0, currency: "eur",
     billing_reason: from === start ? "subscription_create" : "subscription_cycle",
-    parent: { subscription_details: { subscription: "sub_demo" } },
+    parent: { subscription_details: { subscription: subscriptionId } },
     lines: { data: [{ period: { start: from, end: until }, parent: { subscription_item_details: {
-      subscription_item: "si_demo", proration: false,
+      subscription_item: "si_demo", subscription: subscriptionId, proration: false,
     } } }] },
   });
 
@@ -119,11 +119,23 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     const paid = { ...invoice("in_initial", "paid", start, renewal), amount_paid: 500, total: 500, total_excluding_tax: 420, total_taxes: [{ amount: 80 }] };
     api.invoices.retrieve.mockResolvedValue(paid);
     const event = subscriptionEvent("evt_paid", "invoice.paid", paid);
+    const previousItems = subscription.items;
+    subscription.items = { data: [{ ...previousItems.data[0], id: "si_replacement", current_period_start: renewal }] };
+    const previousLine = paid.lines.data[0];
+    api.invoices.retrieve.mockResolvedValue({
+      ...paid, lines: { data: [{ ...previousLine, parent: { subscription_item_details: {
+        ...previousLine.parent.subscription_item_details, subscription: undefined,
+      } } }] },
+    });
     await processRenewalEvent(subscriptionEvent("evt_checkout_async", "checkout.session.async_payment_succeeded", {
       ...checkout, customer_details: { email: "billing@example.com" }, object: "checkout.session", subscription: "sub_demo", payment_status: "paid", invoice: paid.id,
     }));
     await processRenewalEvent(event);
+    expect(await sql`select id from publishing_memberships where user_id = ${userId}`).toHaveLength(0);
+    api.invoices.retrieve.mockResolvedValue(paid);
     await processRenewalEvent(event);
+    await processRenewalEvent(event);
+    subscription.items = previousItems;
     expect((await billingFor(userId))?.email).toBe("billing@example.com");
     expect(await hasActiveMembership(getDb(), userId, new Date(start * 1000))).toBe(true);
     expect(await sql`select id from publishing_memberships where user_id = ${userId}`).toHaveLength(1);
@@ -505,8 +517,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       items: { data: [{ id: "si_demo", current_period_start: renewal, current_period_end: end,
         price: { id: priceId, unit_amount: after, recurring: { interval: to } } }] },
     };
-    const paid = { ...invoice(invoiceId, "paid", renewal, end), amount_paid: after, livemode: false,
-      parent: { subscription_details: { subscription: subId } } };
+    const paid = { ...invoice(invoiceId, "paid", renewal, end, subId), amount_paid: after, livemode: false };
     const event = subscriptionEvent(`evt_phase_${to}`, "invoice.paid", paid);
     for (let delivery = 0; delivery < 2; delivery++) {
       api.subscriptions.retrieve.mockResolvedValueOnce(providerSubscription);

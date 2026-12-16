@@ -127,7 +127,7 @@ and German. Contract confirmations use the membership’s checkout language. Dec
 
 ## VAT and sandbox configuration
 
-The confirmed domestic treatment is standard German VAT (19% for taxable domestic membership). All contributions are gross. New recurring prices use a separate inclusive lookup key so older Stripe price objects and finalized invoices remain intact. Stripe Tax runs at checkout and on subsequent invoices of Stripe Tax-enabled subscriptions. Contribution updates use the same gross inclusive price family, without proration or a billing-date reset. Historical tax corrections use the original invoice line and a Stripe preview. If Stripe cannot reconcile the refunded gross amount, review the correction manually in Stripe and retain the original invoice and refund.
+The sandbox working assumption is standard German VAT (19% for taxable domestic joining and membership). All contributions are gross. New recurring prices use a separate inclusive lookup key so older Stripe price objects and finalized invoices remain intact. Stripe Tax runs at checkout and on subsequent invoices of Stripe Tax-enabled subscriptions. Contribution updates use the same gross inclusive price family, without proration or a billing-date reset. Historical tax corrections use the original invoice line and a Stripe preview. If Stripe cannot reconcile the refunded gross amount, review the correction manually in Stripe and retain the original invoice and refund.
 
 In the Space Time Studios UG Stripe **test** account, configure the German registration and business origin, the confirmed service tax code on the membership product, and the legal invoice identity and VAT ID from the register and BZSt notices. Use the same approved product classification in the legacy one-time path via `STRIPE_MEMBERSHIP_TAX_CODE`. Set the account's default pricing tax behavior to inclusive as well. Validate the existing sandbox webhook events, restrict the test key to necessary billing resources, enable invoice/payment emails where supported and configure payment details and invoice history in the customer portal. Use €5 and €10 test invoices as launch checks and reconcile their gross, net and VAT against Stripe.
 
@@ -142,6 +142,37 @@ For a separate destination-country **test** scenario, configure the sandbox's ap
 For monitoring, reconcile quarterly and annual Stripe Tax and credit note exports against accounting and load the current and previous Berlin calendar years in `MEMBERSHIP_TURNOVER_REPORT`. This is a manually supplied JSON array, with each record containing `year`, reconciliation timestamp `asOf` (ISO UTC), and integer net euro cents in `domesticNetCents`, `euB2cRelevantNetCents`, `otherInternationalNetCents`, `b2bNetCents` and `externalRelevantNetCents`. Use null for unknown external turnover. The relevant total is the qualifying Stripe net turnover plus reported relevant turnover from the rest of the company. Have accounting confirm which supplies and corrections qualify. Set `MEMBERSHIP_TAX_REPORT_INBOX` and include it in the existing test email allowlist for daily warnings from the existing billing job. A warning starts at €8,000 and test destination checkout is held from €9,000 or when the snapshot is incomplete or over a day old.
 
 The reporting snapshot is not a transaction ledger or a real-time threshold control. It does not stop provider-managed renewals or make Phase 1 a verified country-restricted checkout. Keep cross-border collection off until the sandbox verifies a safeguard before payment for initial checkouts and renewals, including changed addresses, simultaneous payments, and the threshold-crossing sale. Existing subscriptions need provider-side review before changing registrations. Domestic production payments are also still disabled in the application.
+
+## Joining VAT and OSS verification · 16 December 2026
+
+Joining and recurring membership use separate Stripe products and existing gross inclusive prices. Both taxable Checkout flows require a billing address, enable Automatic Tax and allow Stripe tax ID collection. Stripe supplies location evidence. Listing location is never used. Joining defaults to `STRIPE_COMMUNITY_JOINING_TAX_MODE=stripe-tax`; keep `off` for explicitly tax-free technical sandbox previews. An unpaid open joining Checkout created under an older tax configuration is replaced on retry. Completed sessions and existing subscriptions are preserved. Automatic Tax schedules do not carry manual default rates into their billing phases.
+
+Stripe sandbox has a German business origin, a standard German test registration and an inclusive default using Stripe's General Services code as a **provisional sandbox scenario**. No product classification was set on either product, no OSS registration was created, and no existing subscription was edited. The hosted sandbox joining Checkout displayed €1.12 VAT included within €7.00 before payment. Stripe finalized unpaid joining invoices and calculated recurring invoice previews with these splits:
+
+| Gross | Net | Included VAT |
+| --- | --- | --- |
+| €7.00 joining | €5.88 | €1.12 |
+| €5.00 monthly | €4.20 | €0.80 |
+| €30.00 annual | €25.21 | €4.79 |
+| €12.00 custom monthly | €10.08 | €1.92 |
+| €48.00 custom annual | €40.34 | €7.66 |
+
+Stripe also finalized an unpaid €5 recurring invoice with €0.80 VAT on a new disposable German sandbox subscription. That QA subscription was cancelled without payment or proration. The export returned ten paid invoices, two credit notes and two cash refunds from the existing sandbox records. TypeScript, 505 unit tests and 114 local database integration tests passed.
+
+German, French and UK test billing addresses all produced German 19% VAT under that sandbox configuration. This records Stripe's output for the provisional origin-tax scenario. The final joining classification, recurring treatment abroad, destination rates, and any non-EU registrations remain pending. The international destination scenario requires its own approved classification and registrations before it is used for payment.
+
+### Accounting review export
+
+Run the sandbox-only read export with a protected output file. Configure `STRIPE_SECRET_KEY` with the sandbox key, `STRIPE_MEMBERSHIP_PRODUCT` with the existing recurring product, and `STRIPE_COMMUNITY_JOINING_PRICE` with the existing one-time price.
+
+```sh
+umask 077
+node --env-file=.env.staging scripts/membership-tax-export.mjs 2026-10-01 2027-01-01 > membership-vat-sandbox.csv
+```
+
+The date bounds are UTC and the end date is exclusive. The export supplies invoice references, billing country, tax-ID presence, joining or recurring payment type, and Stripe gross, net and tax in cents. Issued credit notes carry signed tax and net adjustments. Cash refunds are separate cash records so a linked credit note and refund do not reduce taxable revenue twice. The export also considers refunds and credit notes issued during the selected period for invoices from earlier periods. Missing billing evidence, mixed invoices, unsupported payment sources, and cash refunds without a linked credit note require accounting review. Reconcile this CSV against Stripe Tax reports, customer evidence and the ledger. The export flags cross-border EU rows for review and leaves eligibility decisions to accounting. Access and retention belong in the merchant's accounting environment.
+
+Before enabling production, confirm the applicable classification separately for each product, the OSS registration and commencement date, non-EU treatment, and domestic invoice requirements. Configure only approved registrations and product tax codes. Reconcile potentially qualifying EU consumer sales, net of applicable corrections, with other qualifying activities of the same taxpayer for both the current and previous calendar year. The €10,000 test applies to qualifying transactions, with limited scope. See the [European Commission place-of-taxation guidance](https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/place-taxation_en). Stripe's [product tax code reference](https://docs.stripe.com/tax/tax-codes) describes the provisional General Services category. Keep live payments disabled until release approval.
 
 ## Monthly membership and Stripe accounting handover
 

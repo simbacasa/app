@@ -1,3 +1,4 @@
+import type { ReportCategory } from "@/lib/report-categories";
 import type { UtilityStatus } from "@/lib/utilities";
 import type { HomeAmenity, PropertyDetails } from "@/lib/property-details";
 import { sql } from "drizzle-orm";
@@ -401,9 +402,9 @@ export const reports = pgTable("reports", {
   id: serial("id").primaryKey(),
   /** Null once the reporter deleted their account: the report itself is kept. */
   reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
-  listingId: integer("listing_id")
-    .notNull()
-    .references(() => listings.id, { onDelete: "cascade" }),
+  listingId: integer("listing_id").references(() => listings.id, { onDelete: "cascade" }),
+  requestId: integer("request_id").references((): AnyPgColumn => housingRequests.id, { onDelete: "cascade" }),
+  category: text("category").$type<ReportCategory>(),
   reason: text("reason").notNull(),
   status: text("status", { enum: ["open", "actioned", "dismissed"] })
     .notNull()
@@ -413,6 +414,15 @@ export const reports = pgTable("reports", {
 }, (t) => [
   index("idx_reports_status").on(t.status, t.createdAt),
   uniqueIndex("uq_reports_reporter_listing").on(t.reporterId, t.listingId),
+  uniqueIndex("uq_reports_reporter_request").on(t.reporterId, t.requestId),
+  index("idx_reports_category_date").on(t.category, t.createdAt),
+  check("report_one_target", sql`num_nonnulls(${t.listingId}, ${t.requestId}) = 1`),
+  check("report_category_matches_target", sql`
+    ${t.category} IS NULL
+    OR (${t.listingId} IS NOT NULL AND ${t.category} IN ('scam', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))
+    OR (${t.requestId} IS NOT NULL AND ${t.category} IN ('scam', 'misleading_search', 'commercial_search', 'inappropriate_search', 'other'))
+  `),
+  check("report_other_requires_details", sql`${t.category} IS DISTINCT FROM 'other' OR ${t.reason} ~ '[^[:space:]]'`),
 ]);
 
 /* --------------------------------------------------------------- requests */
@@ -467,7 +477,7 @@ export const housingRequests = pgTable("housing_requests", {
   /** An optional published home the seeker offers as a swap. */
   swapListingId: integer("swap_listing_id").references(() => listings.id, { onDelete: "set null" }),
 
-  status: text("status", { enum: ["open", "paused", "found", "closed", "expired"] }).notNull().default("open"),
+  status: text("status", { enum: ["open", "paused", "found", "closed", "expired", "hidden"] }).notNull().default("open"),
   launchEntitled: boolean("launch_entitled").notNull().default(false),
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
   correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null }>(),

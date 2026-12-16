@@ -1,12 +1,13 @@
+import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { changeInvitationAccess } from "./invitation-actions";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { hqPageAdmin, hqCanReadIdentity, hqCanWrite } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
-import { reports, listings, users, membershipDeclarations } from "@/db/schema";
+import { reports, listings, housingRequests, users, membershipDeclarations } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
@@ -27,13 +28,16 @@ const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB") : 
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = hqCanWrite(admin, false);
   const canReadIdentity = hqCanReadIdentity(admin);
-  const { q, application, member } = await searchParams;
+  const { q, application, member, reportCategory, lang } = await searchParams;
+  const reportLocale = lang === "de" ? "de" : "en";
+  const deReports = reportLocale === "de";
+  const category = reportCategories.find(value => value === reportCategory);
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
 
   const [requests, idChecks, members, rows, feedback] = await Promise.all([
@@ -44,15 +48,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .select({
         report: reports,
         listing: { id: listings.id, title: listings.title, status: listings.status, hostId: listings.hostId },
+        search: { id: housingRequests.id, city: housingRequests.city, status: housingRequests.status },
         reporter: { name: users.name, telegramHandle: users.telegramHandle },
         host: { name: host.name, telegramHandle: host.telegramHandle },
         hostInviter: { name: hostInviter.name, telegramHandle: hostInviter.telegramHandle },
       })
       .from(reports)
-      .innerJoin(listings, eq(reports.listingId, listings.id))
+      .leftJoin(listings, eq(reports.listingId, listings.id))
+      .leftJoin(housingRequests, eq(reports.requestId, housingRequests.id))
       .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
-      .innerJoin(host, eq(listings.hostId, host.id))
+      .leftJoin(host, eq(sql`coalesce(${listings.hostId}, ${housingRequests.seekerId})`, host.id))
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
+      .where(category ? eq(reports.category, category) : reportCategory === "legacy" ? isNull(reports.category) : undefined)
       .orderBy(desc(reports.createdAt))
       .limit(100) : Promise.resolve([]),
     owner ? feedbackForAdmin() : Promise.resolve([]),
@@ -60,6 +67,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [metrics] = owner ? await getSql()`
     SELECT
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
+      (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
         AND (NOT community_activation_required OR community_activated_at IS NOT NULL)) AS verified,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
@@ -130,7 +138,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="#applications">{requests.length}</Link></dd></div>
         <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="#verification">{idChecks.length}</Link></dd></div>
-        {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="#reports">{open.length}</Link></dd></div>}
+        {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="#reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
         {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="#stay-feedback">{openFlags}</Link></dd></div>}
         {metrics && <>
           <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership">{metrics.payments}</Link></dd></div>
@@ -197,49 +205,54 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </section>
 
       {owner && <>
-      <h2 id="reports" className="mt-12 v6-h2">Reports</h2>
-      {open.length === 0 ? (
-        <p className="card p-8 mt-6 text-center text-ink-soft">Nothing to look at.</p>
-      ) : (
-        <div className="mt-6 space-y-3">
-          {open.map(({ report, listing, reporter, host, hostInviter }) => (
-            <article key={report.id} className="card p-4">
-              <div>
-                <div className="min-w-0">
-                  <Link href={`/admin/operations?tab=offers&offer=${listing.id}`} className="font-medium hover:underline">
-                    {listing.title}
-                  </Link>
-                  <p className="mt-0.5 text-xs text-ink-soft">
-                    Posted by {who(host)}
-                    {hostInviter?.name || hostInviter?.telegramHandle
-                      ? `, invited by ${who(hostInviter)}`
-                      : ", no inviter on record"}
-                  </p>
-                  <p className="mt-1 text-sm text-ink-soft whitespace-pre-wrap">{report.reason}</p>
-                  <p className="mt-1.5 text-xs text-ink-faint">
-                    from {reporter ? (reporter.telegramHandle ?? reporter.name ?? "a member") : "a deleted account"} · {date(new Date(report.createdAt))}
-                    {listing.status === "hidden" && " · listing already hidden"}
-                  </p>
-                </div>
-              </div>
-              {canDoRoutineWork && <div className="mt-4">
-                <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing.id}
-                              hostId={listing.hostId} hidden={listing.status === "hidden"} />
-              </div>}
-            </article>
-          ))}
-        </div>
-      )}
+      <h2 id="reports" className="mt-12 v6-h2">{deReports ? "Meldungen" : "Reports"}</h2>
+      <form method="get" action="/admin#reports" className="mt-3 flex flex-wrap items-end gap-3">
+        {lang === "de" && <input type="hidden" name="lang" value="de" />}
+        <label>
+          <span className="label">{deReports ? "Kategorie" : "Category"}</span>
+          <select className="field" name="reportCategory" defaultValue={category ?? (reportCategory === "legacy" ? "legacy" : "")}>
+            <option value="">{deReports ? "Alle Kategorien" : "All categories"}</option>
+            {reportCategories.map(value => <option value={value} key={value}>{reportCategoryLabel(value, reportLocale)}</option>)}
+            <option value="legacy">{deReports ? "Ohne Kategorie" : "Uncategorised"}</option>
+          </select>
+        </label>
+        <button type="submit" className="btn btn-secondary">{deReports ? "Filtern" : "Filter"}</button>
+      </form>
+      {open.length ? <div className="mt-6 space-y-3">
+        {open.map(({ report, listing, search, reporter, host, hostInviter }) => (
+          <article key={report.id} className="card p-4">
+            <Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
+              className="font-medium hover:underline">
+              {listing?.title ?? `${deReports ? "Wohnungsgesuch in" : "Home search in"} ${search?.city ?? ""}`}
+            </Link>
+            {host && <p className="mt-0.5 text-xs text-ink-soft">
+              {deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
+              {hostInviter?.name || hostInviter?.telegramHandle ? ` · ${deReports ? "Eingeladen von" : "Invited by"} ${who(hostInviter)}` : ""}
+            </p>}
+            {report.category && <p className="mt-1 text-sm font-medium">{reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</p>}
+            {report.reason && <p className="mt-1 text-sm text-ink-soft whitespace-pre-wrap break-words">{report.reason}</p>}
+            <p className="mt-1.5 text-xs text-ink-faint">
+              {deReports ? "Gemeldet von" : "Reported by"} {reporter ? who(reporter) : (deReports ? "Gelöschtes Konto" : "Deleted account")} · {date(new Date(report.createdAt))}
+            </p>
+            {canDoRoutineWork && <div className="mt-4">
+              <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
+                hostId={listing?.hostId} hidden={(listing?.status ?? search?.status) === "hidden"} />
+            </div>}
+          </article>
+        ))}
+      </div> : <p className="card p-8 mt-6 text-center text-ink-soft">{deReports ? "Keine offenen Meldungen." : "No open reports."}</p>}
 
       {closed.length > 0 && (
         <details className="mt-6">
           <summary className="text-sm text-ink-soft cursor-pointer">
-            {closed.length} resolved
+            {closed.length} {deReports ? "bearbeitet" : "resolved"}
           </summary>
           <div className="mt-3 space-y-2">
-            {closed.map(({ report, listing }) => (
+            {closed.map(({ report, listing, search }) => (
               <p key={report.id} className="text-sm text-ink-faint">
-                <span className="capitalize">{report.status}</span> · {listing.title}
+                {report.status === "dismissed" ? (deReports ? "Abgewiesen" : "Dismissed") : (deReports ? "Maßnahme erfasst" : "Action recorded")}
+                {" · "}{listing?.title ?? search?.city}
+                {report.category && <> · {reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</>}
               </p>
             ))}
           </div>

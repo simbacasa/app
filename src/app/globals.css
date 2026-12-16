@@ -1229,6 +1229,104 @@
 
 .landing-intro h1 span { display: block; }
 
+.landing-hero[data-public-welcome] {
+  --welcome-heading-size: clamp(1.875rem, 5vw, 2.125rem);
+  --welcome-subtitle-size: clamp(1.25rem, 3vw, 1.375rem);
+  --welcome-note-size: 1rem;
+  --welcome-title-size: 1rem;
+}
+
+.landing-hero[data-public-welcome] .landing-intro h1 {
+  font-size: var(--welcome-heading-size);
+}
+
+.landing-hero[data-public-welcome] .landing-welcome-title {
+  font-size: var(--welcome-title-size);
+}
+
+.landing-welcome-copy {
+  display: grid;
+  gap: clamp(0.7rem, 1.25vw, 1rem);
+  margin-top: clamp(0.65rem, 1.25vw, 1rem);
+  color: var(--color-petrol-deep);
+  text-align: left;
+}
+
+.landing-welcome-subtitle {
+  font-family: var(--font-display);
+  font-size: var(--welcome-subtitle-size);
+  line-height: 1.2;
+  color: #536b60;
+}
+
+.landing-welcome-invitation {
+  max-inline-size: 42ch;
+  font-family: var(--font-retro);
+  font-size: var(--welcome-note-size);
+  line-height: 1.3;
+  color: var(--color-petrol);
+  text-wrap: balance;
+}
+
+.landing-welcome-signature {
+  white-space: nowrap;
+}
+
+.landing-welcome-signature img {
+  display: inline-block;
+  margin-inline-start: 0.3rem;
+  vertical-align: -0.18em;
+  image-rendering: pixelated;
+}
+
+.landing-community {
+  --community-body-size: clamp(1rem, 1.25vw, 1.15rem);
+}
+
+.landing-community-lead,
+.landing-community-detail {
+  font-size: var(--community-body-size);
+  line-height: 1.45;
+}
+
+.landing-community-principle {
+  font-size: clamp(1.125rem, 1.65vw, 1.375rem);
+}
+
+.landing-community .v6-link {
+  font-size: clamp(1.125rem, 1.65vw, 1.25rem);
+  text-underline-offset: 0.22em;
+}
+
+.app-scroll:has(.landing-page[data-public-home]) .site-footer nav {
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+}
+
+.landing-invitation-question { display: block; }
+
+@media (min-width: 40rem) {
+  .landing-hero[data-public-welcome] {
+    --welcome-heading-size: clamp(2.125rem, 4.1vw, 3.375rem);
+    --welcome-subtitle-size: clamp(1.375rem, 2vw, 1.6875rem);
+    --welcome-title-size: clamp(1rem, 1.4vw, 1.125rem);
+  }
+
+  .app-scroll:has(.landing-page[data-public-home]) .site-footer nav a {
+    min-block-size: 2rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .landing-hero[data-public-welcome] { --welcome-note-size: 1.125rem; }
+}
+
+.landing-community-actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  margin-top: 0.9rem;
+}
+
 .landing-actions {
   display: grid;
   max-width: 23rem;
@@ -1237,7 +1335,7 @@
   margin-top: clamp(1.5rem, 3vw, 2rem);
 }
 
-.landing-actions .home-welcome-action {
+:is(.landing-actions, .landing-community-actions) .home-welcome-action {
   padding-inline: 0.35rem;
   border-radius: 0;
   background: var(--pastel-seafoam, #a8cdc0);
@@ -1248,11 +1346,11 @@
   font-size: clamp(1.03rem, 4.4vw, 1.35rem);
 }
 
-.landing-actions .home-welcome-action:hover:not(:disabled) {
+:is(.landing-actions, .landing-community-actions) .home-welcome-action:hover:not(:disabled) {
   background: var(--pastel-turquoise, #83b9b5);
 }
 
-.landing-actions .home-welcome-action:active:not(:disabled) {
+:is(.landing-actions, .landing-community-actions) .home-welcome-action:active:not(:disabled) {
   box-shadow: inset 2px 2px #00525340, inset -1px -1px #ffffffa6;
 }
 
@@ -2103,19 +2201,24 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 
 .cookie-consent {
-  bottom: max(.75rem, env(safe-area-inset-bottom));
+  --cookie-consent-bottom: calc(.75rem + env(safe-area-inset-bottom));
+  bottom: var(--cookie-consent-bottom);
   inset-inline: .75rem;
-  width: min(356px, calc(100% - 1.5rem));
+  width: min(334px, calc(100% - 1.5rem));
+  max-height: calc(100dvh - var(--cookie-consent-bottom) - .75rem);
+  overflow: auto;
   margin-inline: auto;
 }
 @media (min-width: 640px) {
-  .cookie-consent { inset-inline: 1rem auto; margin-inline: 0; }
+  .cookie-consent { --cookie-consent-bottom: 1rem; inset-inline: 1rem auto; margin-inline: 0; }
 }
+.cookie-consent-title > div { font-size: 1.125rem; }
+.cookie-consent .cookie-consent-choice { min-height: 44px; font-size: 1.125rem; line-height: 1; }
 .cookie-consent-pixel {
   position: relative;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   background: #ad722e;
   clip-path: polygon(0 33%, 11% 33%, 11% 22%, 22% 22%, 22% 11%, 33% 11%, 33% 0, 67% 0, 67% 11%, 78% 11%, 78% 22%, 89% 22%, 89% 33%, 100% 33%, 100% 67%, 89% 67%, 89% 78%, 78% 78%, 78% 89%, 67% 89%, 67% 100%, 33% 100%, 33% 89%, 22% 89%, 22% 78%, 11% 78%, 11% 67%, 0 67%);
 }
@@ -2129,15 +2232,15 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .cookie-consent-pixel::after {
   content: "";
   position: absolute;
-  left: 6px;
-  top: 4px;
+  left: 5px;
+  top: 3px;
   width: 2px;
   height: 2px;
   background: #704224;
-  box-shadow: 5px 2px #704224, -2px 5px #704224, 2px 8px #704224, 7px 7px #704224;
+  box-shadow: 4px 2px #704224, -2px 4px #704224, 2px 6px #704224;
 }
 .app-shell:has(.app-taskbar) .cookie-consent {
-  bottom: calc(var(--v6-nav-row) + env(safe-area-inset-bottom) + .75rem);
+  --cookie-consent-bottom: calc(var(--v6-nav-row) + env(safe-area-inset-bottom) + .75rem);
 }
 
 .membership-goodbye-lion { width: 3.5rem; }

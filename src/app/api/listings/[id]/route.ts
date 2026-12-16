@@ -1,6 +1,5 @@
 import { redactPropertyAddress } from "@/lib/property-address";
 import { randomUUID } from "node:crypto";
-import { notifyListingMatches } from "@/lib/match-notifications";
 import { offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
@@ -113,7 +112,7 @@ export async function PUT(
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
     after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+      await syncListingPost(id);
     });
     return Response.json({ id });
   } catch (error) {
@@ -269,7 +268,7 @@ export async function PATCH(
       }
     }
     after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+      await syncListingPost(id);
       if (stayId !== null) await onStayRecorded(stayId);
     });
     return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });

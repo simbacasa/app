@@ -1,11 +1,10 @@
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
-import { notifyListingMatches } from "@/lib/match-notifications";
 import { readUtilityStatus } from "@/lib/utilities";
 import { listingPhotoError } from "@/lib/photos";
 import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
-import { syncListingPost } from "@/lib/bot";
+import { hasHomeOfferConfirmations, homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
 import { LISTING_PAST_START_MESSAGE, validNewListingDates } from "@/lib/listing-rules";
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
@@ -44,7 +43,12 @@ export async function POST(request: Request) {
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
-    const parsed = listingSchema.safeParse(await request.json());
+    const body: unknown = await request.json();
+    if (!hasHomeOfferConfirmations(body)) {
+      const de = new URL(request.url).searchParams.get("lang") === "de";
+      return Response.json({ error: homeOfferConfirmationsCopy[de ? "de" : "en"].required }, { status: 400 });
+    }
+    const parsed = listingSchema.safeParse(body);
     if (!parsed.success) {
       return Response.json(
         { error: parsed.error.issues[0]?.message ?? "Check the form and try again." },
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
     const { id, created } = await publishOnce("offer", user.id, attempt,
       (tx) => saveListing({ ...parsed.data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id), notifyNewPublication(user.id, "offer", id, parsed.data.title, attempt)]);
+      await notifyNewPublication(user.id, "offer", id, parsed.data.title, attempt);
     });
     return Response.json({ id, created });
   } catch (error) {

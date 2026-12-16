@@ -1,3 +1,4 @@
+import { reportCategoriesByKind } from "./report-categories";
 import { redactPropertyAddress } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, lionAvatarsEnabled, type ProfilePortraitChange } from "./lion-avatars";
@@ -199,7 +200,22 @@ export const requestSchema = z
 
 export type RequestInput = z.infer<typeof requestSchema>;
 
-export const reportSchema = z.object({
-  listingId: z.number().int().positive(),
-  reason: z.string().trim().min(10, "Tell us a little more").max(1000),
-});
+const reportFields = {
+  listingId: z.number().int().positive().max(2_147_483_647),
+  details: z.string().trim().max(1000).default(""),
+};
+
+const categorisedReport = z.discriminatedUnion("kind", [
+  z.object({ ...reportFields, kind: z.literal("offer"), category: z.enum(reportCategoriesByKind.offer) }),
+  z.object({ ...reportFields, kind: z.literal("search"), category: z.enum(reportCategoriesByKind.search) }),
+]).refine(report => report.category !== "other" || Boolean(report.details), { path: ["details"] });
+
+// An open tab from before the rollout can still submit its written offer report.
+export const reportSchema = z.union([
+  categorisedReport,
+  z.object({
+    kind: z.undefined().optional(),
+    listingId: reportFields.listingId,
+    reason: z.string().trim().min(10).max(1000),
+  }).transform(({ listingId, reason }) => ({ kind: "offer" as const, listingId, category: "other" as const, details: reason })),
+]);

@@ -17,8 +17,8 @@ export function subsolarPoint(utcMs: number): View {
   };
 }
 
-const travelMs = 42_000;
-const restMs = 12_000;
+const travelMs = 30_000;
+const restMs = 8_000;
 const trailSteps = 21;
 
 export function threadPoints(elapsed: number, view: View) {
@@ -27,7 +27,7 @@ export function threadPoints(elapsed: number, view: View) {
   if (progress >= 1) return [];
   return Array.from({ length: trailSteps }, (_, index) => {
     const age = (trailSteps - 1 - index) / (trailSteps - 1);
-    const t = progress - age * .09;
+    const t = progress - age * .043;
     const longitude = journey * 137.5 + t * 360;
     const latitude = 22 * Math.sin((longitude + 49) * radians)
       + 7 * Math.sin((2 * longitude - 31) * radians);

@@ -1,0 +1,55 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { noticeGlobeCities, noticeGlobeCityActivity } from "@/lib/noticeglobe";
+import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
+
+describe.skipIf(!hasTestDatabase)("NoticeGlobe city activity", () => {
+  const db = hasTestDatabase ? testSql() : null!;
+  const city = { name: "Synthetic Coast", country: "DE" };
+  const host = "itest_globe_host";
+  const inactive = "itest_globe_inactive";
+  beforeAll(async () => {
+    await cleanup(db);
+    await createUser(db, host);
+    await createUser(db, inactive, { idCheckStatus: "submitted" });
+    for (const [owner, status] of [[host, "published"], [host, "draft"], [host, "hidden"], [inactive, "published"]]) {
+      const offer = await createListing(db, owner, status);
+      await db`update listings set city=${city.name} where id=${offer}`;
+    }
+    for (const nights of [2, 45, 365]) {
+      const offer = await createListing(db, host, "published");
+      await db`update listings set city='Duration Test City' where id=${offer}`;
+      await db`update availability_blocks set end_day=start_day+${nights} where listing_id=${offer}`;
+      const search = await createRequest(db, host, "open");
+      await db`update housing_requests set city='Duration Test City', country='DE', check_out=check_in+${nights} where id=${search}`;
+      await db`delete from housing_request_periods where request_id=${search}`;
+      await db`insert into housing_request_periods (request_id,kind,ordinal,start_day,end_day)
+        select id,'requested',1,check_in,check_out from housing_requests where id=${search}`;
+    }
+    const expired = await createListing(db, host, "published");
+    await db`update listings set city=${city.name} where id=${expired}`;
+    await db`update availability_blocks set start_day=0, end_day=1 where listing_id=${expired}`;
+    for (const [owner, status] of [[host, "open"], [host, "found"], [host, "closed"], [inactive, "open"]]) {
+      const search = await createRequest(db, owner, status);
+      await db`update housing_requests set city=${city.name}, country=${city.country} where id=${search}`;
+      await db`insert into housing_request_periods (request_id,kind,ordinal,start_day,end_day)
+        select id,'requested',1,check_in,check_out from housing_requests where id=${search} on conflict do nothing`;
+    }
+  });
+  afterAll(async () => {
+    await cleanup(db);
+    await db.end();
+  });
+  it("includes short, medium and long stays in both city totals", async () => {
+    expect(await noticeGlobeCityActivity({ ...city, name: "Duration Test City" })).toEqual({ homes: 3, searches: 3 });
+  });
+
+  it("counts eligible activity without fetching photographs, including one-category and empty cities", async () => {
+    expect(await noticeGlobeCityActivity(city)).toEqual({ homes: 1, searches: 1 });
+    const areas = await noticeGlobeCities({ aggregateOnly: true });
+    expect(areas.find(place => place.name === city.name)).toMatchObject({ homes: 1, searches: 1 });
+    expect((await noticeGlobeCities()).find(place => place.name === city.name)?.homes).toBe(0);
+    await db`update housing_requests set status='found' where city=${city.name}`;
+    expect(await noticeGlobeCityActivity(city)).toEqual({ homes: 1, searches: 0 });
+    expect(await noticeGlobeCityActivity({ ...city, name: "Synthetic Empty City" })).toEqual({ homes: 0, searches: 0 });
+  });
+});

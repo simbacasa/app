@@ -44,8 +44,8 @@ describe.skipIf(!hasTestDatabase)("account deletion (database, fake Telegram + R
     await sql`INSERT INTO reports (reporter_id, listing_id, reason, created_at) VALUES ('itest_del', ${others}, 'Looks like a scam to me', 0)`;
     await sql`UPDATE users SET reviewed_by_id = 'itest_del' WHERE id = 'itest_other'`;
     await sql`INSERT INTO sessions (id, user_id, token, expires_at) VALUES ('itest_s', 'itest_del', 'itest_tok', now() + interval '1 day')`;
-    const { syncListingPost } = await import("@/lib/bot");
-    await syncListingPost(offer);
+    const { syncTelegramPost } = await import("@/lib/telegram-posts");
+    await syncTelegramPost(`offer:${offer}`, "Legacy offer");
     await sql`UPDATE users SET id_check_status='submitted' WHERE id='itest_del'`;
     return { offer, archived, search, others };
   }

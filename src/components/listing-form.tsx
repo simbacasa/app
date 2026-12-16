@@ -21,6 +21,7 @@ import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PropertyDetailsFields } from "./property-details-fields";
@@ -62,6 +63,9 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const router = useRouter();
   const de = useSearchParams().get("lang") === "de";
 
+  const confirmations = homeOfferConfirmationsCopy[de ? "de" : "en"];
+  const [personalHome, setPersonalHome] = useState(false);
+  const [authorisedToRent, setAuthorisedToRent] = useState(false);
   const [title, setTitle] = useState(existing?.title ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [summary, setSummary] = useState(existing?.summary ?? "");
@@ -205,6 +209,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     showEntry(false);
     const { values } = draft;
+    setPersonalHome(values.personalHome === true);
+    setAuthorisedToRent(values.authorisedToRent === true);
     if (typeof values.sourceText === "string") setSourceText(redactPropertyAddress(values.sourceText));
     if ("title" in values) setTitle(redactPropertyAddress(values.title as string));
     if ("description" in values) setDescription(redactPropertyAddress(values.description as string));
@@ -325,6 +331,11 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     }
 
 
+    if (!existing && (!personalHome || !authorisedToRent)) {
+      setError(confirmations.required);
+      e.currentTarget.querySelector<HTMLInputElement>(personalHome ? "#offer-authorised-to-rent" : "#offer-personal-home")?.focus();
+      return;
+    }
     setSaving(true);
     wizard?.setBusy(true);
     try {
@@ -339,6 +350,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       };
       const publicCosts = redactPropertyAddress(mandatoryCosts.trim());
       const payload = JSON.stringify({
+        personalHome,
+        authorisedToRent,
         title: redactPropertyAddress(title),
         description: redactPropertyAddress(description) || undefined,
         summary: redactPropertyAddress(summary) || undefined,
@@ -364,7 +377,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
         flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
         photoKeys,
       });
-      const response = await fetch(existing ? `${endpoint}/${existing.id}` : endpoint, {
+      const response = await fetch(existing ? `${endpoint}/${existing.id}` : `${endpoint}${de ? "?lang=de" : ""}`, {
         method: existing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json", ...(!existing ? { "Idempotency-Key": key } : {}) },
         body: payload,
@@ -374,7 +387,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ title: redactPropertyAddress(title), description: redactPropertyAddress(description), summary: redactPropertyAddress(summary), offerSwap, swapDestination: redactPropertyAddress(swapDestination), addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, mandatoryCosts: publicCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ personalHome, authorisedToRent, title: redactPropertyAddress(title), description: redactPropertyAddress(description), summary: redactPropertyAddress(summary), offerSwap, swapDestination: redactPropertyAddress(swapDestination), addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, mandatoryCosts: publicCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -767,6 +780,21 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
 
       </div>
 
+      {!existing && (preview || !flow) && !choosingMethod && (
+        <fieldset className="mt-4 space-y-3">
+          <legend className="text-sm text-ink-muted">{confirmations.explanation}</legend>
+          <label className="flex items-start gap-2 text-sm">
+            <input id="offer-personal-home" type="checkbox" className="mt-0.5" checked={personalHome}
+              onChange={event => setPersonalHome(event.target.checked)} />
+            {confirmations.personal}
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input id="offer-authorised-to-rent" type="checkbox" className="mt-0.5" checked={authorisedToRent}
+              onChange={event => setAuthorisedToRent(event.target.checked)} />
+            {confirmations.permission}
+          </label>
+        </fieldset>
+      )}
       {error && (
         <RetroError className="mt-6" title={error === TOO_MANY_LISTINGS ? "You already have two active home offers." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>

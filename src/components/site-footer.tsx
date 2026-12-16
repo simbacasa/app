@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { CookieSettings } from "./analytics-consent";
 import { MembershipDeclarationLink } from "./membership-declaration-link";
 
 const legalLinks = [
@@ -45,6 +46,7 @@ export function LocalizedSiteFooter({ membershipActions }: { membershipActions: 
           </div>
         </>}
       </nav>
+      <CookieSettings de={de} className={`v6-link font-retro text-base ${linkClass}`} />
       {variant === "standard" && <p className="site-footer-full text-xs italic text-petrol">Born in Berlin. At home in the world.</p>}
     </div>
   </footer>;

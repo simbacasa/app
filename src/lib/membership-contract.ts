@@ -9,8 +9,17 @@ export function renewalTestEnabled(env: Record<string, string | undefined> = pro
     && Boolean(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_MEMBERSHIP_PRODUCT);
 }
 
+export function isStagingEmailEnvironment(env: Record<string, string | undefined> = process.env): boolean {
+  return env.APP_ENV === "staging" || env.VERCEL_ENV === "preview"
+    || (env.VERCEL_ENV !== "production" && env.APP_ENV !== "production"
+      && env.STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS !== undefined);
+}
+
 export function membershipTestEmails(env: Record<string, string | undefined> = process.env): string[] {
-  return (env.MEMBERSHIP_TEST_EMAILS ?? "").split(",").map(entry => entry.trim().toLowerCase()).filter(Boolean);
+  const staging = isStagingEmailEnvironment(env);
+  const input = staging ? env.STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS : env.MEMBERSHIP_TEST_EMAILS;
+  const recipients = (input ?? "").split(",").map(entry => entry.trim().toLowerCase()).filter(Boolean);
+  return staging ? recipients.filter(email => email === "hello@simbacasa.com").slice(0, 1) : recipients;
 }
 
 export function membershipTestInbox(email: string, env: Record<string, string | undefined> = process.env): boolean {

@@ -46,6 +46,13 @@ export async function requireActivatedMember(): Promise<User> {
   return user;
 }
 
+export async function requireMarketplaceContact(): Promise<User> {
+  const user = await requireApprovedMember();
+  requireVerifiedContact(user);
+  if (!onboardingReady(user)) throw new OnboardingRequiredError();
+  return user;
+}
+
 export async function requireContactableUser(): Promise<User> {
   const user = await requireApprovedMember();
   if (!hasContact(user)) throw new ContactRequiredError();

@@ -1,3 +1,5 @@
+import { HiddenPostNotice } from "@/components/hidden-post-notice";
+import { ReportButton } from "@/components/report-button";
 import { completedExperienceCount } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
 import { amenityLabels } from "@/lib/property-details";
@@ -138,7 +140,8 @@ export default async function RequestPage({ params, searchParams }: {
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>
-      {isOwner && justPosted && (
+      {status === "hidden" && <HiddenPostNotice locale={locale} />}
+      {isOwner && justPosted && status === "open" && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
           Your search is on Explore → People. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
         </Moment>
@@ -151,7 +154,7 @@ export default async function RequestPage({ params, searchParams }: {
               <h1 className="v6-h1 mt-1 [overflow-wrap:anywhere]">{copy.lookingIn(request.city)}</h1>
               {budget && <p className="mt-1 text-sm font-medium text-petrol">{copy.upTo} {budget}</p>}
             </div>
-            <RequestStatusBadge status={status} />
+            <RequestStatusBadge status={status} de={locale === "de"} />
           </header>
           {isOwner && <div className="mt-3"><MemberContactRow kind="search" locale={locale} member={seekerIdentity} /></div>}
 
@@ -169,7 +172,7 @@ export default async function RequestPage({ params, searchParams }: {
           {swap && (
             <p className="mt-4 text-sm font-medium text-petrol">Swap possible · {dates}</p>
           )}
-          {isOwner && (
+          {isOwner && status !== "hidden" && (
             <div className="mt-4 border-t border-line pt-4">
               <RequestActions from={typeof from === "string" ? from : null} id={request.id} status={status} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut <= todayInBerlin()} />
             </div>
@@ -177,7 +180,9 @@ export default async function RequestPage({ params, searchParams }: {
         </div>
         {!isOwner && (
           <ListingContactSection kind="search" member={seekerIdentity} locale={locale} experienceCount={experienceCount}
-            contact={status === "open" ? <ContactReveal {...contactProps} fullWidth /> : undefined} />
+            contact={status === "open" ? <ContactReveal {...contactProps} fullWidth /> : undefined}>
+            <ReportButton listingId={request.id} kind="search" locale={locale} />
+          </ListingContactSection>
         )}
       </div>
 

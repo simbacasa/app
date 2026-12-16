@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return Response.json({ ok: true });
     }
     const outcome = await (input.step === "rules" ? acceptHouseRules(user, input.code)
-      : input.step === "check-group" ? checkCommunityAccess(user, input.code)
+      : input.step === "check-group" ? checkCommunityAccess(user, input.code, true)
       : finishOnboarding(user));
     if (!outcome.ok) return Response.json({ error: outcome.message }, { status: 409 });
     return Response.json({ ok: true });

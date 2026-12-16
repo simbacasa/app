@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import { SAMPLES } from "@/components/v3/kit";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 import { LionSeal } from "@/components/v6/lion-seal";
 
 export const metadata = {
@@ -13,39 +12,38 @@ export const metadata = {
 
 const TRUST = [
   [
-    "Knowing who you're sharing with.",
-    "Members verify their identity before they can contact one another, helping create a safer environment for sharing homes.",
+    ["Knowing who you're sharing with.", "Wissen, mit wem du dein Zuhause teilst."],
+    ["Members verify their identity before they can contact other members.", "Mitglieder bestätigen ihre Identität, bevor sie andere Mitglieder kontaktieren können."],
     "/landing/trust-identity-card.png",
     "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_55%,var(--color-background))]",
   ],
   [
-    "Getting to know each other.",
-    "Personal profiles and direct conversations give you a glimpse of the people behind the posts. You decide who you feel comfortable sharing with.",
+    ["Creating a connection.", "Miteinander ins Gespräch kommen."],
+    ["Personal profiles and direct conversations give you a glimpse of the people behind the posts. You decide who you feel comfortable sharing with.", "Persönliche Profile und direkte Gespräche geben dir einen Eindruck davon, wer hinter den Beiträgen steckt. Du entscheidest, mit wem du gerne ein Zuhause teilst."],
     "/landing/community-together.png",
     "bg-[var(--pastel-butter,#f4dfa1)]",
   ],
   [
-    "Keeping rent fair.",
-    "We encourage fair rents and transparent conditions. Members can flag overpriced offers for our team to review.",
+    ["Keeping rent fair.", "Auf faire Mieten achten."],
+    ["We believe in fair rents and transparent conditions. Members can flag overpriced offers for our team to review.", "Wir setzen uns für faire Mieten und transparente Bedingungen ein. Mitglieder können überteuerte Angebote melden, damit unser Team sie prüft."],
     "/landing/community-key.png",
     "bg-[var(--pastel-butter,#f4dfa1)]",
   ],
   [
-    "Looking out for each other.",
-    "If something doesn't feel right, you can reach out to our team. Everyone has a part to play in looking after the community.",
+    ["Looking out for each other.", "Aufeinander achten."],
+    ["If something doesn't feel right, reach out to us. We all have a part to play in caring for our community.", "Wenn sich etwas für dich nicht richtig anfühlt, melde dich bei uns. Wir alle können dazu beitragen, dass es unserer Community gut geht."],
     "/landing/trust-hand-and-heart.png",
     "bg-[color-mix(in_srgb,var(--pastel-peach,#eac1a5)_55%,var(--color-background))]",
   ],
 ] as const;
 
-const trustExperienceCopy = "Personal profiles, direct conversations and reviews from past home sharing experiences help you get to know the people behind the posts. You decide who you feel comfortable sharing with.";
-
 const sofaPreview = "/landing/about-preview/retro-sofa-1200.webp";
 
-export default function AboutPage() {
+export default async function AboutPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  const de = (await searchParams).lang === "de";
+  const language = de ? 1 : 0;
   const showSofa = process.env.NODE_ENV === "development"
     && existsSync(join(process.cwd(), "public", sofaPreview));
-  const showReviews = experiencesEnabled();
   return (
     <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-6">
       <HistoryBack fallback="/" />
@@ -89,25 +87,22 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section id="trust" aria-labelledby="about-trust" className="scroll-mt-6">
-          <h2 id="about-trust" className="v6-h1 text-petrol">How trust works here.</h2>
-          <ul className="mt-5 grid gap-5 md:grid-cols-2 lg:gap-x-16 lg:gap-y-6">
-            {TRUST.map(([heading, copy, icon, backdrop], index) => (
-              <li key={heading} className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-x-3 md:grid-cols-[4rem_minmax(0,1fr)] md:gap-x-4">
+        <section id="trust" lang={de ? "de" : "en"} aria-labelledby="about-trust" className="scroll-mt-6">
+          <h2 id="about-trust" className="v6-h1 text-petrol">{de ? "So schaffen wir Vertrauen." : "How trust works here."}</h2>
+          <ul className="mt-5 grid gap-5 md:grid-cols-2 md:gap-x-8 lg:gap-x-16 lg:gap-y-6">
+            {TRUST.map(([heading, copy, icon, backdrop]) => (
+              <li key={heading[0]} className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-x-3 md:grid-cols-[4rem_minmax(0,1fr)] md:gap-x-4">
                 <span className={`grid size-[3.25rem] place-items-center md:size-16 ${backdrop}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={icon} width={56} height={56} alt="" className="size-[2.75rem] md:size-14 [image-rendering:pixelated]" />
                 </span>
                 <div>
-                  <h3 className="display text-xl leading-snug text-petrol">{heading}</h3>
-                  <p className="mt-1 max-w-[52ch] text-pretty text-[0.9375rem] leading-relaxed text-ink-soft">{index === 1 && showReviews ? trustExperienceCopy : copy}</p>
+                  <h3 className="display text-xl leading-snug text-petrol">{heading[language]}</h3>
+                  <p className="mt-1 max-w-[52ch] text-pretty text-[0.9375rem] leading-relaxed text-ink-soft">{copy[language]}</p>
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-5 max-w-prose text-pretty text-sm leading-relaxed text-ink-muted">
-            Identity verification helps establish trust, but doesn&apos;t replace getting to know someone and taking care when arranging a stay.
-          </p>
         </section>
 
         <section aria-labelledby="about-how-it-works">

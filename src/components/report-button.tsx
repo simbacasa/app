@@ -1,59 +1,74 @@
 "use client";
 
+import { useId, useState, type FormEvent } from "react";
+import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
-import { useState } from "react";
+import { reportCategoriesByKind, reportCategoryLabel, type ReportCategory, type ReportKind } from "@/lib/report-categories";
 
-export function ReportButton({ listingId }: { listingId: number }) {
+export function ReportButton({ listingId, kind = "offer", locale = "en" }: {
+  listingId: number;
+  kind?: ReportKind;
+  locale?: "en" | "de";
+}) {
+  const de = locale === "de";
+  const label = de ? "Beitrag melden" : "Report this listing";
+  const name = useId();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState<ReportCategory | null>(null);
+  const [details, setDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState(false);
 
-  if (state === "sent") {
-    return <p className="text-sm text-ink-soft">Thanks. We'll take a look.</p>;
-  }
-
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} type="button" className="v6-link inline-flex min-h-11 items-center font-sans text-sm text-ink-muted">
-        Report this listing
-      </button>
-    );
-  }
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setState("sending");
-    setError(null);
-    const response = await fetch("/api/reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ listingId, reason }),
-    });
-    if (response.ok) setState("sent");
-    else {
-      const body = (await response.json()) as { error?: string };
-      setError(body.error ?? "Couldn't send that.");
-      setState("idle");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !category || (category === "other" && !details.trim())) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingId, kind, category, details }),
+      });
+      if (!response.ok) throw new Error("Report submission failed");
+      setSent(true);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
     }
   }
 
-  return (
-    <form onSubmit={submit} suppressHydrationWarning className="card p-4 text-left max-w-md ml-auto">
-      <label className="label" htmlFor="reason">What's wrong with this listing?</label>
-      <textarea suppressHydrationWarning id="reason" required minLength={10} maxLength={1000} rows={3}
-                className="field resize-y" value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="A price that seems unfair, a scam, a duplicate, something offensive…" />
-      {error && <RetroError className="mt-1.5">{error}</RetroError>}
-      <div className="mt-3 btn-row">
-        <button type="button" onClick={() => setOpen(false)} className="btn btn-secondary">
-          Cancel
-        </button>
-        <button type="submit" disabled={state === "sending"} className="btn btn-primary">
-          Send report
-        </button>
-      </div>
-    </form>
-  );
+  return <>
+    <button onClick={() => setOpen(true)} type="button" aria-haspopup="dialog"
+      className="v6-link inline-flex min-h-11 items-center font-sans text-sm text-ink-muted">
+      {label}
+    </button>
+    {open && <RetroDialog title={sent ? label : de ? "Was stimmt hier nicht?" : "What's not right?"}
+      closeLabel={de ? "Dialog schließen" : "Close dialog"} onClose={() => setOpen(false)} busy={busy} seafoam lockScroll>
+      {sent ? <p role="status">{de ? "Danke, dass du auf unsere Community achtest." : "Thank you for looking out for our community."}</p> :
+        <form onSubmit={submit} className="space-y-3">
+          <p className="text-sm">{de ? "Deine Meldung wird vertraulich geprüft." : "Your report will be reviewed confidentially."}</p>
+          <fieldset>
+            <legend className="sr-only">{de ? "Grund der Meldung" : "Reporting reason"}</legend>
+            {reportCategoriesByKind[kind].map(value => <label key={value} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+              <input type="radio" name={name} value={value} required checked={category === value} onChange={() => setCategory(value)} />
+              {reportCategoryLabel(value, locale, kind)}
+            </label>)}
+          </fieldset>
+          <label className="block">
+            <span className="label">{de ? "Weitere Informationen" : "Additional information"}{" "}
+              <span className="font-normal text-ink-muted">{category === "other" ? (de ? "(erforderlich)" : "(required)") : "(optional)"}</span>
+            </span>
+            <textarea required={category === "other"} maxLength={1000} rows={3} className="field resize-y"
+              value={details} onChange={event => setDetails(event.target.value)} />
+          </label>
+          {error && <RetroError>{de ? "Die Meldung konnte nicht gesendet werden. Bitte versuche es erneut." : "Couldn't send your report. Please try again."}</RetroError>}
+          <button type="submit" className="btn btn-primary" disabled={busy || !category || (category === "other" && !details.trim())}>
+            {de ? "Meldung senden" : "Submit report"}
+          </button>
+        </form>}
+    </RetroDialog>}
+  </>;
 }

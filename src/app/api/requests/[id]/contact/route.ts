@@ -1,5 +1,5 @@
 import { revealContact } from "@/lib/contact";
-import { requireIdentityApplicant, requireVerifiedContact, authErrorResponse, isMember, MembershipRequiredError } from "@/lib/session";
+import { authErrorResponse, requireMarketplaceContact } from "@/lib/session";
 
 /** Verified members can reveal the seeker’s Telegram contact. */
 export async function POST(
@@ -7,9 +7,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireIdentityApplicant();
-    if (!isMember(user)) throw new MembershipRequiredError();
-    requireVerifiedContact(user);
+    const user = await requireMarketplaceContact();
     const listingId = Number((await params).id);
     if (!Number.isInteger(listingId)) {
       return Response.json({ error: "Unknown home search." }, { status: 400 });

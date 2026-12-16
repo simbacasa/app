@@ -1,0 +1,16 @@
+import { cityArtwork } from "./city-registry";
+import { localScenery, postcardMonth, postcardSeason, regionalScenery } from "./postcard-world";
+
+export const reviewSeasonLabels = ["Local date", "Spring", "Summer", "Autumn", "Winter"] as const;
+
+export function representativePostcardSeason(name: string, country: string, lat: number, lng: number, period: number, today = new Date()) {
+  const city = cityArtwork(name, country, lat, lng);
+  const climate = (localScenery[city.art] ?? regionalScenery(country, lat)).climate;
+  const representativeMonth = [4, 7, 10, 1][period - 1];
+  if (!representativeMonth) {
+    return { date: today, month: postcardMonth(today, city.zone, lng), season: postcardSeason(today, city.zone, lat, lng, climate, city.landmark ? city.art : undefined) };
+  }
+  const month = ((representativeMonth - 1 + (lat < 0 ? 6 : 0)) % 12) + 1;
+  const date = new Date(Date.UTC(today.getUTCFullYear(), month - 1, 15, 12));
+  return { date, month, season: postcardSeason(date, city.zone, lat, lng, climate, city.landmark ? city.art : undefined) };
+}

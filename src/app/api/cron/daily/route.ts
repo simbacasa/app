@@ -1,7 +1,7 @@
 import { dispatchMembershipNotices } from "@/lib/telegram-membership";
 import { reconcileListingVisibility } from "@/lib/membership-visibility";
 import { sendInvitationNotices } from "@/lib/invitation-notices";
-import { sendDailyMatchNotifications } from "@/lib/match-notifications";
+import { sendDailyPublicationSummary } from "@/lib/telegram-publication-summary";
 import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
 import { closeUnpaidRenewals, reconcileRecurringMemberships } from "@/lib/membership-renewal";
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   const notices = await sendMemberNotices();
   const invitationNotices = await sendInvitationNotices();
   const unpaidRenewalsEnded = await closeUnpaidRenewals();
-  const matchNotifications = await sendDailyMatchNotifications();
+  const publicationSummary = await sendDailyPublicationSummary();
   const billingTestEnabled = renewalTestEnabled();
   const declarations = billingTestEnabled ? await retryDeclarationConfirmations() : 0;
   const membershipEmails = await sendMembershipMail();
@@ -60,6 +60,6 @@ export async function GET(request: Request) {
       report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
   ));
   return Response.json({
-    expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, matchNotifications, invitationNotices,
+    expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
   });
 }

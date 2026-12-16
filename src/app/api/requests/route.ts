@@ -1,7 +1,6 @@
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
 import { after } from "next/server";
-import { syncSearchPost } from "@/lib/bot";
 import { requestSchema } from "@/lib/validation";
 import { saveRequest } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
@@ -30,7 +29,7 @@ export async function POST(request: Request) {
 
     const { id, created } = await publishOnce("search", user.id, attempt,
       (tx) => saveRequest(parsed.data, user.id, tx));
-    if (created) after(() => Promise.all([syncSearchPost(id), notifyNewPublication(user.id, "search", id, undefined, attempt)]));
+    if (created) after(() => notifyNewPublication(user.id, "search", id, undefined, attempt));
     return Response.json({ id, created });
   } catch (error) {
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });

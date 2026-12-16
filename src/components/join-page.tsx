@@ -5,10 +5,9 @@ import { pendingAccountEmail } from "@/lib/account-email";
 import { TelegramInterruption } from "./telegram-interruption";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { canSubmitIdentity, hasAcceptedOnboarding } from "@/lib/onboarding-progress";
+import { canSubmitIdentity, hasAcceptedOnboarding, needsApplicationInvitation } from "@/lib/onboarding-progress";
 import { publishingReturnPath } from "@/lib/onboarding-return";
 import { needsIdCheckToPublish } from "@/lib/session";
-import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { botCanMessage, botUsername } from "@/lib/bot-messages";
 import { BotMessagesStep } from "./bot-messages-step";
 import type { User } from "@/db/schema";
@@ -20,6 +19,8 @@ import { BackLink } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
 import { ApplicationTransmission } from "./v6/application-transmission";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
+import { telegramCommunityStatus } from "@/lib/telegram-community";
+import { InvitationOnlyMessage } from "./invitation-only-message";
 import { LionSeal } from "./v6/lion-seal";
 
 export async function JoinPage({ viewer, code, inviter, next, step, failed, followup, de = false }: {
@@ -42,29 +43,40 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   });
   const entry = query.size ? `${here}?${query}` : here;
 
+  const groupEntry = !code && step === "telegram";
+  const needsInvite = Boolean(viewer && !viewer.isBanned && needsApplicationInvitation(viewer));
+  // The original group link was /join. Keep it working after Telegram sign-in.
+  const verifiedLegacyGroup = viewer && needsInvite && !code && !groupEntry
+    && await telegramCommunityStatus(viewer) === "member";
+  if ((!viewer && !inviter && !groupEntry) || (needsInvite && !referred && !groupEntry && !verifiedLegacyGroup)) {
+    return <section className="mx-auto max-w-md px-5 py-12" aria-labelledby="invitation-required">
+      <InvitationOnlyMessage de={de} headingId="invitation-required" />
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="btn btn-primary">
+          {de ? "Unsere Welt entdecken" : "Discover our world"}
+        </Link>
+        {!viewer && <Link href={de ? "/sign-in?lang=de" : "/sign-in"} className="v6-link min-h-11 inline-flex items-center">
+          {de ? "Schon ein Konto? Anmelden" : "Already have an account? Sign in"}
+        </Link>}
+      </div>
+    </section>;
+  }
+
   if (!viewer) {
     if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
-    return (
-      <TelegramEntry next={entry} errorReturn={entry} failed={failed}>
-        {inviter ? <><Invitation inviter={inviter} de={de} /><InvitationPrivacyNotice de={de} /></> : (
-          <p className="mt-4 text-sm text-ink-muted">
-            {de ? "Schon in unserer Telegram-Gruppe? Fahre mit Telegram fort. Wenn du neu bei SimbaCasa bist, bitte ein Mitglied um einen Einladungslink."
-              : "Already in our Telegram group? Continue with Telegram. New to SimbaCasa? Ask a member for an invite link."}{" "}
-            <Link href={de ? "/privacy#deutsch" : "/privacy"} className="v6-link">{de ? "Datenschutzerklärung" : "Privacy policy"}</Link>
-          </p>
-        )}
-      </TelegramEntry>
-    );
+    return <TelegramEntry next={entry} errorReturn={entry} failed={failed}>
+      {inviter && <><Invitation inviter={inviter} de={de} /><InvitationPrivacyNotice de={de} /></>}
+    </TelegramEntry>;
   }
   if (!viewer.isBanned && viewer.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt) {
     return <ApplicationFollowupForm question={viewer.applicationFollowupQuestion}
       requestedAt={viewer.applicationFollowupRequestedAt} de={de} retry={followup === "retry"} returnTo="join" />;
   }
   if (eligibleForActivation(viewer)) redirect(`/join/activate?${new URLSearchParams({ next: returnTo, ...language })}`);
-  if (viewer.communityActivationRequired && !viewer.communityEntrySource && !viewer.isBanned && viewer.memberStatus !== "rejected") {
+  if (needsInvite && (referred || groupEntry || verifiedLegacyGroup)) {
     return <div className="mx-auto max-w-md px-5 py-10">
       <h1 className="v6-h1">{de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa."}</h1>
-      <p className="mt-2 text-sm text-ink-muted">{de ? "Bestätige deinen Zugang, um Angebote und Gesuche anzusehen." : "Confirm your invitation to browse homes and searches."}</p>
+      <p className="mt-2 text-sm text-ink-muted">{de ? "Bestätige deine Einladung, um einen Antrag zu stellen." : "Confirm your invitation to start your application."}</p>
       <OnboardingAction step="check-group" code={code} de={de} />
     </div>;
   }
@@ -101,26 +113,6 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   }
 
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
-  if (!blocked && viewer.memberStatus === "pending" && !viewer.onboardingProfileAt
-      && !viewer.invitedById && !inviter) {
-    const status = await telegramCommunityStatus(viewer);
-    if (status === "unavailable") return <TelegramInterruption retry={entry} reason="membership" de={de} />;
-    if (status === "outside") {
-      return (
-        <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
-          <h1 className="v6-h1">{de ? "Du brauchst eine Einladung." : "You’ll need an invitation."}</h1>
-          <p className="mt-3 text-body text-ink-muted">
-            {de ? "Wenn du schon in unserer Telegram-Gruppe bist, versuch es erneut. Ansonsten bitte ein Mitglied um einen Einladungslink."
-              : "If you’re already in our Telegram group, try again. Otherwise, ask a SimbaCasa member for an invite link."}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <a href={entry} className="btn btn-primary">{de ? "Erneut versuchen" : "Try again"}</a>
-            <Link href="/" className="btn btn-secondary">{de ? "Zur Startseite" : "Take me home"}</Link>
-          </div>
-        </div>
-      );
-    }
-  }
   if (!blocked && viewer.memberStatus === "pending" && viewer.houseRulesAcceptedAt && viewer.joinRequestedAt && !revisitProfile && !revisitRules) {
     return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
       <div className="mb-2"><BackLink href={rulesHref}>{de ? "Zurück zu den Hausregeln" : "Back to House Rules"}</BackLink></div>
@@ -140,8 +132,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
         </>
       ) : !viewer.onboardingProfileAt || revisitProfile || (accountEmailNeeded(viewer) && !viewer.houseRulesAcceptedAt) ? (
         <>
-          {viewer.communityEntrySource && <Link href={de ? "/explore?lang=de" : "/explore"} className="v6-link mb-3 inline-flex min-h-11 items-center">
-            {de ? "Angebote und Gesuche ansehen" : "Browse homes and searches"}
+          {viewer.communityEntrySource && <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link mb-3 inline-flex min-h-11 items-center">
+            {de ? "Den NoticeGlobe entdecken" : "Discover the NoticeGlobe"}
           </Link>}
           <JoinForm de={de} referred={referred} code={code} defaultApplication={viewer.applicationProfile}
             defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />

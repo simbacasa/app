@@ -1,4 +1,4 @@
-import { and, avg, countDistinct, eq, max } from "drizzle-orm";
+import { and, avg, countDistinct, eq, max, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listingCities, listingPhotos, listings, users } from "@/db/schema";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
@@ -16,14 +16,15 @@ const berlin = { name: "Berlin", country: "DE", lat: 52.52, lng: 13.405 };
 // to half a degree: enough for a pin on the globe, never a street.
 const coarse = (value: number) => Math.round(value * 2) / 2;
 
-export async function noticeGlobeCities(): Promise<GlobeCity[]> {
+export async function noticeGlobeCities({ aggregateOnly = false }: { aggregateOnly?: boolean } = {}): Promise<GlobeCity[]> {
   const db = getDb();
   const [offers, searches, canonical] = await Promise.all([
     db.select({ name: listings.city, country: listings.country, total: countDistinct(listings.id), latest: max(listings.createdAt),
       lat: avg(listings.lat), lng: avg(listings.lng) })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
-      .innerJoin(listingPhotos, and(eq(listingPhotos.listingId, listings.id), eq(listingPhotos.sortOrder, 0)))
-      .where(liveOfferFilter()).groupBy(listings.city, listings.country),
+      .where(and(liveOfferFilter(), aggregateOnly ? undefined : sql`exists (
+        select 1 from ${listingPhotos} where ${listingPhotos.listingId} = ${listings.id} and ${listingPhotos.sortOrder} = 0
+      )`)).groupBy(listings.city, listings.country),
     db.select({ name: housingRequests.city, country: housingRequests.country, total: countDistinct(housingRequests.id), latest: max(housingRequests.createdAt),
       lat: avg(housingRequests.cityLat), lng: avg(housingRequests.cityLng) })
       .from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
@@ -39,7 +40,7 @@ export async function noticeGlobeCities(): Promise<GlobeCity[]> {
     for (const row of rows) {
       const key = globeCityKey(row);
       const lat = Number(row.lat), lng = Number(row.lng);
-      if (centres.has(key) || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (row.lat === null || row.lng === null || centres.has(key) || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
       centres.set(key, { name: row.name, country: row.country, lat: exact ? lat : coarse(lat), lng: exact ? lng : coarse(lng) });
     }
   }
@@ -67,4 +68,16 @@ export async function noticeGlobeCities(): Promise<GlobeCity[]> {
     });
   }
   return [...activity.values()].sort((a, b) => b.homes + b.searches - a.homes - a.searches || a.label.localeCompare(b.label));
+}
+
+/** Count a searched city even if older posts lack coordinates needed to create a pin. */
+export async function noticeGlobeCityActivity(city: Pick<PlaceSuggestion, "name" | "country">) {
+  const db = getDb();
+  const [[offers], [searches]] = await Promise.all([
+    db.select({ count: countDistinct(listings.id) }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(liveOfferFilter(), eq(listings.country, city.country), sql`lower(${listings.city}) = lower(${city.name})`)),
+    db.select({ count: countDistinct(housingRequests.id) }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(liveSearchFilter(), eq(housingRequests.country, city.country), sql`lower(${housingRequests.city}) = lower(${city.name})`)),
+  ]);
+  return { homes: offers.count, searches: searches.count };
 }

@@ -1,3 +1,4 @@
+import { HiddenPostNotice } from "@/components/hidden-post-notice";
 import { countryName } from "@/lib/explore-locations";
 import { experienceCounts } from "@/components/experience-breakdown";
 import { OfferExperiences } from "@/components/offer-experiences";
@@ -57,9 +58,10 @@ export default async function ListingPage({ params, searchParams }: {
   if (viewer.isBanned) notFound();
   requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/listing/${id}`, from), locale === "de");
   const listing = await getListing(id);
-  if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
+  if (!listing || listing.status === "draft") notFound();
 
   const isOwner = viewer?.id === listing.hostId;
+  if (!isOwner && listing.status === "hidden") notFound();
   const [eligibleOwner] = await getDb().select({ availableOnTelegram: contactAvailableSql() }).from(users)
     .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
   if (!eligibleOwner && !isOwner) notFound();
@@ -81,7 +83,7 @@ export default async function ListingPage({ params, searchParams }: {
       <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this host"} showAll />
     </OfferExperiences>
   );
-  const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} />} />;
+  const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} locale={locale} />} />;
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
@@ -197,6 +199,7 @@ export default async function ListingPage({ params, searchParams }: {
           {searchUrl ? "Back to results" : isOwner ? "Back to My Posts" : "Back to Find a home"}
         </BackLink>
       </div>
+      {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.

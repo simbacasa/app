@@ -15,14 +15,14 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
   const [viewer, inviter, { error, step, lang, next }] = await Promise.all([currentUser(), findInviter(code), searchParams]);
 
   if (!inviter) {
+    const de = lang === "de";
     return (
       <div className="mx-auto max-w-md px-4 py-16">
-        <h1 className="text-2xl font-medium tracking-tight">This invite link doesn't work</h1>
+        <h1 className="text-2xl font-medium tracking-tight">{de ? "Dieser Einladungslink funktioniert nicht" : "This invitation link doesn’t work"}</h1>
         <p className="mt-3 text-sm text-ink-soft">
-          It may have been mistyped, or the person who shared it is no longer a
-          member. Ask them for a new one, or{" "}
-          <Link href="/join" className="underline underline-offset-2">join another way</Link>.
+          {de ? "Bitte die Person, die dich eingeladen hat, um einen neuen Link." : "Ask the person who invited you for a new link."}
         </p>
+        <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link">{de ? "Unsere Welt entdecken" : "Discover our world"}</Link>
       </div>
     );
   }

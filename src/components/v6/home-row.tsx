@@ -14,7 +14,7 @@ import { Icon } from "@/components/v3/kit";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, previewPhoto, discovery = false, previewOnly = false }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, discovery = false, previewOnly = false }: {
   home: CardHome;
   locale?: "en" | "de";
   footer?: React.ReactNode;
@@ -24,7 +24,6 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   previewOnly?: boolean;
   /** Null is a homepage preview with no visible host identity. */
   homepageHost?: ResultHost | null;
-  previewPhoto?: string;
 }) {
   const de = locale === "de";
   const rate = quotedRates(home).at(-1);
@@ -43,7 +42,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       {photos.length > 0 ? (homepage ? (
         <div className={cardPhotoFrame}>
           <div className={cardPhotoAspect}>
-            <ListingPhotograph src={previewPhoto ?? photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
+            <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
               className="block size-full object-cover" loading="lazy" />
           </div>
         </div>
@@ -72,7 +71,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
         {(hostName || (discovery && !previewOnly)) && <div data-postcard-meta={discovery || undefined}
           className={discovery ? "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" : "mt-auto"}>
           {homepage && hostName && <div className={`flex items-center gap-2 text-sm text-petrol ${discovery ? "" : "pt-2"}`}>
-            <Avatar name={hostName} image={homepageHost?.image ?? null} size={24} />
+            <Avatar name={hostName} image={homepageHost?.image ?? null} size={discovery ? 32 : 24} />
             <span>{hostName}</span>
           </div>}
           {discovery && !previewOnly && <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">

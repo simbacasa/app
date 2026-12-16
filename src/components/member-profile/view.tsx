@@ -25,7 +25,6 @@ import { experiencesEnabled } from "@/lib/pilot-flags";
 import { profilePromptKeys, profilePrompts, profilePromptsDe } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
 
-import { notificationConnection } from "@/lib/bot-messages";
 import type { User } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
@@ -145,7 +144,6 @@ export async function MemberProfile({ id, lang, owner, next }: {
         membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
         membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
         invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
-        notifications={owner.memberStatus === "member" && !owner.isBanned ? await notificationConnection(owner, "/profile") : undefined}
       />}
       {owner && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
         <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link mt-3 inline-flex min-h-11 items-center">

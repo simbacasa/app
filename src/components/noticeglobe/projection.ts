@@ -16,6 +16,12 @@ export function project(lat: number, lng: number, view: View) {
   return { x: .5 + x * scale, y: .5 - y * scale, z };
 }
 
+/** A pin is discoverable only while its geographic point is in front of the globe. */
+export function projectVisibleDestination(lat: number, lng: number, view: View) {
+  const point = project(lat, lng, view);
+  return point.z > .035 ? point : undefined;
+}
+
 const palettes = {
   current: {
     ocean: [[35, 98, 110], [75, 146, 164], [112, 176, 194], [143, 196, 211], [165, 211, 223]],

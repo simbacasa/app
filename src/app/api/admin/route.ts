@@ -1,11 +1,13 @@
 import { requestApplicationInformation } from "@/lib/application-followup";
 import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
-import { countActiveOffers, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, postLimitResponse, withPostOwnerLock } from "@/lib/post-limits";
+import { postLimitResponse } from "@/lib/post-limits";
+import { moderatePost, PostModerationError } from "@/lib/post-moderation";
+import { isHidingReason } from "@/lib/post-moderation-policy";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
 import { reports, housingRequests, listings, users } from "@/db/schema";
-import { authErrorResponse, BannedError, MembershipRequiredError, requirePublishingOnboarding } from "@/lib/session";
+import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { reviewIdCheck } from "@/lib/id-check";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
@@ -14,23 +16,45 @@ import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked,
 export async function POST(request: Request) {
   try {
     const admin = await requireHqWrite(false, false);
-    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question } = (await request.json()) as {
+    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
-      feedbackId?: number; reason?: unknown; question?: unknown;
+      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown;
     };
 
     const reviewActions = ["request-application-info", "approve", "reject", "verify-id", "reject-id", "approve-and-welcome"];
-    const ownerActions = ["dismiss", "hide", "unhide", "ban", "feedback-handled", "restore-member"];
+    const ownerActions = ["dismiss", "resolve-report", "hide", "unhide", "ban", "feedback-handled", "restore-member"];
     if (!action || ![...reviewActions, ...ownerActions].includes(action)) return Response.json({ error: "Unknown action." }, { status: 400 });
     if (ownerActions.includes(action) && admin.role !== "owner") return Response.json({ error: "HQ owner access required." }, { status: 403 });
-    if (action !== "dismiss" && action !== "feedback-handled" && !hqCanWrite(admin)) {
+    if (action !== "dismiss" && action !== "resolve-report" && action !== "feedback-handled" && !hqCanWrite(admin)) {
       return Response.json({ error: "Verify again before making this change." }, { status: 403 });
     }
     if (action === "verify-id" || action === "reject-id" || action === "approve-and-welcome") requireHqIdentityAccess(admin);
+    if (action === "hide" || action === "unhide") {
+      if (!listingId || !Number.isInteger(listingId) || listingId < 1 || listingId > 2_147_483_647 ||
+          (postKind !== undefined && postKind !== "offer" && postKind !== "search")) {
+        return Response.json({ error: "Choose an offer or search." }, { status: 400 });
+      }
+      const kind = postKind === "search" ? "search" : "offer";
+      const explanation = typeof reason === "string" ? reason.trim() : "";
+      const internalNotes = typeof notes === "string" ? notes.trim() : "";
+      if (explanation.length > 500 || internalNotes.length > 1000 ||
+          (action === "hide" ? !isHidingReason(reasonCode) || (reasonCode === "other" && !explanation) : !explanation)) {
+        return Response.json({ error: "Choose a reason and add an explanation where required." }, { status: 400 });
+      }
+      if (reportId !== undefined && (!Number.isInteger(reportId) || reportId < 1 || reportId > 2_147_483_647)) {
+        return Response.json({ error: "Choose an open report." }, { status: 400 });
+      }
+      await moderatePost({ kind, id: listingId, actorId: admin.id, action: action === "hide" ? "hide" : "restore",
+        reason: typeof reasonCode === "string" && action === "hide" ? reasonCode : explanation,
+        notes: [action === "hide" && explanation, internalNotes].filter(Boolean).join("\n") || undefined, reportId });
+      after(() => kind === "offer" ? syncListingPost(listingId) : syncSearchPost(listingId));
+      return Response.json({ ok: true });
+    }
     const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
     if (typeof target !== "string" && !Number.isInteger(target)) return Response.json({ error: "Choose a record." }, { status: 400 });
     if ((typeof reason !== "string" || !reason.trim() || reason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
-    await recordHqAudit(admin.id, action + ":requested", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target), typeof reason === "string" ? reason.trim() : null);
+    const auditTarget = action === "dismiss" || action === "resolve-report" ? reportId : target;
+    await recordHqAudit(admin.id, action + ":requested", String(auditTarget), reason.trim());
 
     const db = getDb();
     const now = Date.now();
@@ -44,43 +68,12 @@ export async function POST(request: Request) {
         break;
 
       case "dismiss":
-        await db.update(reports)
-          .set({ status: "dismissed", resolvedAt: now })
-          .where(eq(reports.id, reportId!));
-        break;
-
-      case "hide":
-        await db.update(listings).set({ status: "hidden", updatedAt: now })
-          .where(eq(listings.id, listingId!));
-        if (reportId) await db.update(reports).set({ status: "actioned", resolvedAt: now })
-          .where(eq(reports.id, reportId!));
-        after(() => syncListingPost(listingId!));
-        break;
-
-      case "unhide": {
-        if (!Number.isInteger(listingId) || !listingId || listingId < 1 || listingId > 2_147_483_647) {
-          return Response.json({ error: "Unknown listing." }, { status: 400 });
-        }
-        const [listing] = await db.select({ hostId: listings.hostId }).from(listings)
-          .where(eq(listings.id, listingId));
-        if (!listing) return Response.json({ error: "Unknown listing." }, { status: 404 });
-
-        const restored = await withPostOwnerLock(listing.hostId, async (tx) => {
-          const [current] = await tx.select({ status: listings.status }).from(listings)
-            .where(and(eq(listings.id, listingId), eq(listings.hostId, listing.hostId)));
-          if (current?.status !== "hidden") return false;
-          const [owner] = await tx.select().from(users).where(eq(users.id, listing.hostId)).for("update");
-          if (!owner || owner.memberStatus !== "member") throw new MembershipRequiredError();
-          if (owner.isBanned) throw new BannedError();
-          requirePublishingOnboarding(owner);
-          if (await countActiveOffers(tx, listing.hostId) >= LIMITS.offer) throw new PostLimitError("offer");
-          if (await listingCityConflicts(tx, listing.hostId, listingId)) throw new OfferCityLimitError();
-          await tx.update(listings).set({ status: "published", updatedAt: now })
-            .where(and(eq(listings.id, listingId), eq(listings.status, "hidden")));
-          return true;
-        });
-        if (!restored) return Response.json({ error: "This listing is no longer hidden." }, { status: 409 });
-        after(() => syncListingPost(listingId));
+      case "resolve-report": {
+        if (!reportId || !Number.isInteger(reportId)) return Response.json({ error: "Choose an open report." }, { status: 400 });
+        const [resolved] = await db.update(reports)
+          .set({ status: action === "dismiss" ? "dismissed" : "actioned", resolvedAt: now })
+          .where(and(eq(reports.id, reportId), eq(reports.status, "open"))).returning({ id: reports.id });
+        if (!resolved) return Response.json({ error: "This report has already been handled or is unavailable." }, { status: 409 });
         break;
       }
 
@@ -145,9 +138,10 @@ export async function POST(request: Request) {
         return Response.json({ error: "Unknown action." }, { status: 400 });
     }
 
-    await recordHqOutcome(admin.id, action + ":completed", String(action === "hide" || action === "unhide" ? listingId : action === "dismiss" ? reportId : target));
+    await recordHqOutcome(admin.id, action + ":completed", String(auditTarget));
     return Response.json({ ok: true });
   } catch (error) {
+    if (error instanceof PostModerationError) return Response.json({ error: error.message }, { status: error.status });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't do that." }, { status: 500 },
     );

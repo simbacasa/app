@@ -13,8 +13,6 @@ import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
-import { MatchNotificationPreference } from "./match-notification-preference";
-import type { MatchNotificationConnection, MatchNotificationMode } from "@/lib/match-notification-preference";
 import { normaliseRequestPeriods } from "@/lib/request-periods";
 import { scrollPageToTop } from "@/lib/app-scroll";
 import { requestPeriods } from "@/lib/request-periods";
@@ -56,8 +54,7 @@ type Period = "night" | "week" | "month" | "total";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, notificationConnection }: {
-  notificationConnection?: MatchNotificationConnection;
+export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance }: {
   existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
@@ -96,7 +93,6 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const [withChildren, setWithChildren] = useState(e?.withChildren ?? false);
   const [withPets, setWithPets] = useState(e?.withPets ?? false);
   const [budget, setBudget] = useState(e?.maxBudgetCents != null ? String(e.maxBudgetCents / 100) : p?.price ? String(p.price.amount) : "");
-  const [matchNotificationMode, setMatchNotificationMode] = useState<MatchNotificationMode | null>(null);
   const [budgetPeriod, setBudgetPeriod] = useState<Period>(e?.budgetPeriod ?? p?.price?.period ?? "month");
   const [preferredAmenities, setPreferredAmenities] = useState<HomeAmenity[]>(e?.preferredAmenities ?? p?.preferredAmenities ?? []);
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
@@ -194,7 +190,6 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if ("withChildren" in values) setWithChildren(values.withChildren as typeof withChildren);
     if ("withPets" in values) setWithPets(values.withPets as typeof withPets);
     if ("budget" in values) setBudget(values.budget as typeof budget);
-    if ("matchNotificationMode" in values) setMatchNotificationMode(values.matchNotificationMode as typeof matchNotificationMode);
     if ("budgetPeriod" in values) setBudgetPeriod(values.budgetPeriod as typeof budgetPeriod);
     if (Array.isArray(values.preferredAmenities)) setPreferredAmenities(retainedHomeFeatures.filter(key => (values.preferredAmenities as unknown[]).includes(key)));
     if ("needsAnmeldung" in values) setNeedsAnmeldung(values.needsAnmeldung as typeof needsAnmeldung);
@@ -258,7 +253,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: redactPropertyAddress(note.trim()) || null, roomType,
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
-        budgetPeriod, preferredAmenities, matchNotificationMode: !existing ? matchNotificationMode ?? undefined : undefined, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+        budgetPeriod, preferredAmenities, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
         swapListingId: swapPlace?.id ?? null,
       });
       const response = await fetch(e ? `${endpoint}/${e.id}` : endpoint, {
@@ -271,7 +266,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note: redactPropertyAddress(note), roomType, guests, withChildren, withPets, budget, budgetPeriod, matchNotificationMode, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note: redactPropertyAddress(note), roomType, guests, withChildren, withPets, budget, budgetPeriod, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -305,7 +300,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   }
 
   return (
-    <form aria-busy={saving} data-edit-state={e ? JSON.stringify([place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, roomType, guests, withChildren, withPets, budget, budgetPeriod, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId, matchNotificationMode]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form aria-busy={saving} data-edit-state={e ? JSON.stringify([place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, roomType, guests, withChildren, withPets, budget, budgetPeriod, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -343,7 +338,6 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
           {wizard?.onEditStep && <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit details</button>
           </div>}
-          {!existing && <MatchNotificationPreference mode={matchNotificationMode} onChange={setMatchNotificationMode} connection={notificationConnection} />}
           <PreviewNote />
         </>
       ) : !wizard && (

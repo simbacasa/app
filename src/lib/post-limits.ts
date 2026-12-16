@@ -1,3 +1,4 @@
+import { SuspendedPostError } from "./post-moderation-policy";
 import { listingGraceExists, paidListingVisibility } from "./listing-visibility-policy";
 /**
  * Active-post limits: at most two live offers and two live searches per
@@ -153,14 +154,15 @@ async function publishLocked<T>(
 ): Promise<T> {
   const [owner] = await tx.select({ idCheckStatus: users.idCheckStatus, communityActivationRequired: users.communityActivationRequired, communityActivatedAt: users.communityActivatedAt }).from(users).where(eq(users.id, userId));
   if (!owner || (owner.communityActivationRequired && !owner.communityActivatedAt) || needsIdCheckToPublish(owner)) throw new IdCheckRequiredError();
+  const now = publishingNow();
+  const table = kind === "offer" ? listings : housingRequests;
+  const [current] = opts.postId ? await tx.select({ status: table.status, pausedReason: table.pausedReason, launchEntitled: table.launchEntitled }).from(table)
+    .where(and(eq(table.id, opts.postId), eq(kind === "offer" ? listings.hostId : housingRequests.seekerId, userId))) : [];
+  if (current?.status === "hidden") throw new SuspendedPostError();
   const already = opts.isAlreadyActive ? await opts.isAlreadyActive(tx) : false;
   if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
     throw new PostLimitError(kind);
   }
-  const now = publishingNow();
-  const table = kind === "offer" ? listings : housingRequests;
-  const [current] = opts.postId ? await tx.select({ pausedReason: table.pausedReason, launchEntitled: table.launchEntitled }).from(table)
-    .where(eq(table.id, opts.postId)) : [];
   const [visible] = already && opts.postId ? await tx.select({
     inGrace: listingGraceExists(sql`${userId}`, now),
     allowed: paidListingVisibility(kind, table.id, kind === "offer" ? listings.hostId : housingRequests.seekerId, table.launchEntitled, now),
@@ -186,6 +188,7 @@ async function publishLocked<T>(
 }
 
 export function postLimitResponse(error: unknown): Response | null {
+  if (error instanceof SuspendedPostError) return Response.json({ error: error.message }, { status: 403 });
   if (error instanceof OfferCityLimitError) return Response.json({ error: error.message, code: "offer_city_limit" }, { status: 409 });
   if (error instanceof PostLimitError) {
     return Response.json({ error: error.message, limit: LIMITS[error.kind] }, { status: 409 });

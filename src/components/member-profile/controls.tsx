@@ -17,7 +17,6 @@ import { NotificationLanguage } from "@/components/notification-language";
 import type { User } from "@/db/schema";
 import { RetroError } from "@/components/v6/retro-error";
 import { signOut } from "@/lib/auth-client";
-import type { MatchNotificationConnection } from "@/lib/match-notification-preference";
 
 function Icon({ name }: { name: string }) {
   return <Image alt="" src={`/icons/navigation/${name}.png`} width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />;
@@ -44,10 +43,10 @@ export function EditProfileTrigger({ profile, next, photograph = false, de = fal
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, language, de, membershipContent, membershipTitle, notifications, invitationHidden }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, language, de, membershipContent, membershipTitle, invitationHidden }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; language: User["websiteLanguage"]; de: boolean;
-  membershipContent?: ReactNode; membershipTitle: string; notifications?: MatchNotificationConnection; invitationHidden?: boolean;
+  membershipContent?: ReactNode; membershipTitle: string; invitationHidden?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -142,14 +141,6 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
             <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
             <NotificationLanguage language={language} german={de} />
           </section>
-          {notifications && <section aria-labelledby="account-notifications">
-            <h3 id="account-notifications" className="v6-h2">{de ? "Benachrichtigungen zu passenden Angeboten" : "Match notifications"}</h3>
-            <p className="mt-1 text-sm text-ink-muted">{notifications.connected ? (de ? "Der Telegram-Bot kann dir passende Angebote melden." : "The Telegram bot can send your match notifications.") : (de ? "Der Telegram-Bot ist für diese Benachrichtigungen nicht verbunden." : "The Telegram bot isn’t connected for notifications.")}</p>
-            <div className="flex flex-wrap gap-x-4">
-              {notifications.href && <a className="v6-link inline-flex min-h-11 items-center" href={notifications.href} target="_blank" rel="noopener noreferrer">{notifications.label}</a>}
-              <MyPostsLink className="v6-link inline-flex min-h-11 items-center">{de ? "Einstellungen in Meine Beiträge verwalten" : "Manage preferences in My Posts"}</MyPostsLink>
-            </div>
-          </section>}
         </>}
         {invitationHidden !== undefined && (
           <section aria-labelledby="account-invitation-privacy">

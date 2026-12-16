@@ -18,6 +18,6 @@ export const PRINCIPLES: [string, string][] = [
   ],
   [
     "Build trust together.",
-    "Keep your word, honour your agreements and take responsibility when things don’t go as planned.",
+    "Keep your word, honour your agreements and take responsibility when things don’t go as planned. Even after an identity check, take time to get to know each other and use your judgment when arranging a stay.",
   ],
 ];

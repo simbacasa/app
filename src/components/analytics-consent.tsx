@@ -9,11 +9,20 @@ import { WindowTitleBar } from "./v6/window-title-bar";
 
 type Choice = "allow" | "essential";
 
-export function CookieSettings({ de }: { de: boolean }) {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => setEnabled(Boolean(productionAnalyticsId(location.hostname)) || location.pathname === "/brand-lab/analytics-review"), []);
-  if (!enabled) return null;
-  return <button type="button" className="v6-link min-h-11 text-sm" onClick={() => window.dispatchEvent(new Event("simbacasa:cookie-settings"))}>
+function analyticsPreview(path: string | null, homepagePreview: string | null | undefined) {
+  return process.env.NODE_ENV === "development" &&
+    (path === "/brand-lab/analytics-review" || (path === "/" && homepagePreview === "1"));
+}
+
+export function CookieSettings({ de, className = "v6-link min-h-11 text-sm" }: { de: boolean; className?: string }) {
+  const path = usePathname();
+  const search = useSearchParams();
+  const [configured, setConfigured] = useState(false);
+  useEffect(() => setConfigured(Boolean(productionAnalyticsId(location.hostname))), []);
+  if (!configured && !analyticsPreview(path, search?.get("cookiePreview"))) return null;
+  return <button type="button" className={className} onClick={(event) => {
+    window.dispatchEvent(new CustomEvent("simbacasa:cookie-settings", { detail: event.currentTarget }));
+  }}>
     {de ? "Cookie-Einstellungen" : "Cookie settings"}
   </button>;
 }
@@ -30,10 +39,12 @@ export function AnalyticsConsent() {
   const path = usePathname() ?? "";
   const search = useSearchParams();
   const de = search?.get("lang") === "de";
-  const preview = process.env.NODE_ENV === "development" && path === "/brand-lab/analytics-review";
+  const preview = analyticsPreview(path, search?.get("cookiePreview"));
   const [configured, setConfigured] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [open, setOpen] = useState(false);
+  const prompt = useRef<HTMLElement>(null);
+  const settingsTrigger = useRef<HTMLElement | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const last = useRef("");
   const ready = useRef(false);
@@ -63,7 +74,12 @@ export function AnalyticsConsent() {
       setChoice(value === "allow" || value === "essential" ? value : null);
     }
     loadChoice();
-    const settings = () => setOpen(true);
+    function settings(event: Event) {
+      const trigger = (event as CustomEvent<HTMLElement>).detail;
+      settingsTrigger.current = trigger instanceof HTMLElement ? trigger : null;
+      if (prompt.current) prompt.current.focus({ preventScroll: true });
+      setOpen(true);
+    }
     function storage(event: StorageEvent) { if (event.key === analyticsConsentKey || !event.key) loadChoice(); }
     window.addEventListener("simbacasa:cookie-settings", settings);
     window.addEventListener("storage", storage);
@@ -72,6 +88,10 @@ export function AnalyticsConsent() {
       window.removeEventListener("storage", storage);
     };
   }, []);
+
+  useEffect(() => {
+    if (open) prompt.current?.focus({ preventScroll: true });
+  }, [open]);
 
   const canMeasure = (configured || preview) && choice === "allow" && !/^\/admin(?:\/|$)/.test(path);
   useEffect(() => {
@@ -121,6 +141,8 @@ export function AnalyticsConsent() {
     try { localStorage.setItem(analyticsConsentKey, value); } catch { /* Keep the choice for this document. */ }
     setChoice(value);
     setOpen(false);
+    settingsTrigger.current?.focus({ preventScroll: true });
+    settingsTrigger.current = null;
   }
 
   if ((!configured && !preview) || /^\/admin(?:\/|$)/.test(path)) return null;
@@ -128,22 +150,21 @@ export function AnalyticsConsent() {
     {canMeasure && <iframe ref={frame} title="Analytics" hidden sandbox="allow-scripts" referrerPolicy="no-referrer"
       src={preview ? "/brand-lab/analytics-review/frame" : "/analytics-frame"}
       onLoad={() => frame.current?.contentWindow?.postMessage("simbacasa:analytics-ping", "*")} /> }
-    {(open || choice === null) && <section aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
+    {(open || choice === null) && <section ref={prompt} tabIndex={-1} aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
       className="cookie-consent special-window fixed z-50 border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
-      <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} icon={<span aria-hidden="true" />} />
-      <div className="grid gap-1 px-3 py-1.5">
-        <h2 id="cookie-consent-heading" className="display flex items-center gap-2 text-[1.375rem] leading-6 text-petrol">
-          <span className="cookie-consent-pixel" aria-hidden="true" />
+      <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} className="cookie-consent-title" icon={<span className="cookie-consent-pixel" aria-hidden="true" />} />
+      <div className="grid gap-1 px-3 pt-2 pb-1">
+        <h2 id="cookie-consent-heading" className="display text-[1.375rem] leading-6 text-petrol">
           {de ? "Hilf uns zu wachsen." : "Help us grow."}
         </h2>
         <p className="text-sm leading-[17px] text-ink-muted">{de
           ? "Mit deiner Erlaubnis hilft uns Google Analytics zu verstehen, wie SimbaCasa genutzt wird und was wir verbessern können."
           : "With your permission, Google Analytics helps us understand how SimbaCasa is used and how we can make it better."}</p>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn btn-secondary min-w-0 px-1 text-center" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
-          <button type="button" className="btn btn-secondary min-w-0 px-1 text-center" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
+          <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
+          <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
         </div>
-        <Link href={de ? "/privacy#de-analytics" : "/privacy#analytics"} className="v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+        <Link href={de ? "/privacy?lang=de#de-analytics" : "/privacy#analytics"} className="v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
       </div>
     </section>}
   </>;

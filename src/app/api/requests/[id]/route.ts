@@ -1,7 +1,6 @@
 import { searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
-import { notifySearchMatches } from "@/lib/match-notifications";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
@@ -42,7 +41,7 @@ export async function PATCH(
       const result = operation === "restore"
         ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) }, change)
         : await withPostOwnerLock(user.id, change);
-      after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
+      after(() => syncSearchPost(id));
       return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete });
     }
 
@@ -73,7 +72,7 @@ export async function PATCH(
     } else {
       await withPostOwnerLock(user.id, (tx) => setRequestStatus(id, user.id, status, tx));
     }
-    after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
+    after(() => syncSearchPost(id));
     return Response.json({ ok: true, connection: status === "found" && existing.status !== "found", complete: status === "found" });
   } catch (error) {
     if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 400 });
@@ -124,7 +123,7 @@ export async function PUT(
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
-    after(() => Promise.all([syncSearchPost(id), notifySearchMatches(id)]));
+    after(() => syncSearchPost(id));
     return Response.json({ id });
   } catch (error) {
     if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 409 });

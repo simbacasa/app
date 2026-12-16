@@ -19,9 +19,17 @@ export function onboardingReady(user: Progress & Pick<User, "memberStatus" | "id
     && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user) && !accountEmailNeeded(user) && !communityActivationPending(user);
 }
 
-export function canSubmitIdentity(user: Progress & Pick<User, "memberStatus" | "invitedById" | "isBanned">): boolean {
+export function hasApplicationInvitation(user: Pick<User, "invitedById"> & Partial<Pick<User, "communityEntrySource">>): boolean {
+  return Boolean(user.invitedById || user.communityEntrySource === "invitation" || user.communityEntrySource === "telegram");
+}
+
+export function needsApplicationInvitation(user: Pick<User, "memberStatus" | "joinRequestedAt" | "invitedById" | "communityEntrySource">): boolean {
+  return user.memberStatus === "pending" && !user.joinRequestedAt && !hasApplicationInvitation(user);
+}
+
+export function canSubmitIdentity(user: Progress & Pick<User, "memberStatus" | "invitedById" | "isBanned"> & Partial<Pick<User, "joinRequestedAt">>): boolean {
   return !user.isBanned && hasAcceptedOnboarding(user) &&
-    (user.memberStatus === "member" || (user.memberStatus === "pending" && Boolean(user.invitedById || user.communityEntrySource)));
+    (user.memberStatus === "member" || (user.memberStatus === "pending" && (hasApplicationInvitation(user) || Boolean(user.joinRequestedAt))));
 }
 
 /** Existing members keep their access. Applicants complete admission before browsing private posts. */

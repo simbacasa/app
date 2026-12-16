@@ -51,7 +51,7 @@ const offerBody = (title = "Room in Neukölln") => ({
   utilitiesIncluded: true, mandatoryCosts: "None",
   roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,
   anmeldung: false, petsAllowed: false, minNights: null, maxNights: null,
-  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [`uploads/${currentUserId}/00000000-0000-4000-8000-000000000001.jpg`], fairRentPledge: true,
+  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [`uploads/${currentUserId}/00000000-0000-4000-8000-000000000001.jpg`], fairRentPledge: true, personalHome: true, authorisedToRent: true,
 });
 const searchBody = (note: string | null = null) => ({
   checkIn, checkOut, datesFlexible: false, city: "Berlin", country: "DE",
@@ -173,6 +173,16 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       await giveMembership("2027-02-01T00:00:00Z", "2028-02-01T00:00:00Z", "itest_paid_other");
       await refused(await api.create(kind));
     });
+  });
+
+  it("rejects a home offer if either required community confirmation is missing", async () => {
+    const { POST } = await import("@/app/api/listings/route");
+    const noPermission = await POST(jsonReq("POST", { ...offerBody(), authorisedToRent: undefined }));
+    const notPersonal = await POST(jsonReq("POST", { ...offerBody(), personalHome: false }));
+    for (const response of [noPermission, notPersonal]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: expect.stringContaining("authorised") });
+    }
   });
 
   it("rejects new offers whose availability starts in the past", async () => {

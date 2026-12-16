@@ -7,6 +7,7 @@ import { siteUrl } from "./bot";
 import { eligibleForActivation } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
+import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
 import { stripe } from "./stripe-membership";
 
 export const JOINING_CENTS = 700;
@@ -33,6 +34,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
     const [previous] = await tx.select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
     if (previous?.paidAt) throw new JoiningCheckoutError("already-paid");
     const client = stripe();
+    const taxMode = joiningTaxMode();
     if (previous) {
       const session = await client.checkout.sessions.retrieve(previous.checkoutId);
       if (session.status === "complete") {
@@ -41,20 +43,22 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
         const intent = intentId ? await client.paymentIntents.retrieve(intentId) : null;
         if (!intent || !["canceled", "requires_payment_method"].includes(intent.status)) throw new JoiningCheckoutError("pending");
       }
-      if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()) return session.url;
+      if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()
+        && session.metadata?.joiningTaxMode === taxMode) return session.url;
       if (session.status === "open") await client.checkout.sessions.expire(session.id);
     }
     const price = await client.prices.retrieve(process.env.STRIPE_COMMUNITY_JOINING_PRICE!);
     if (!price.active || price.livemode || price.type !== "one_time" || price.currency !== "eur"
       || price.unit_amount !== JOINING_CENTS || price.tax_behavior !== "inclusive") throw new JoiningCheckoutError("unavailable");
-    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id])).digest("hex");
+    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode])).digest("hex");
     const session = await client.checkout.sessions.create({
       mode: "payment",
-      invoice_creation: { enabled: true },
+      ...membershipCheckoutTax(taxMode),
+      invoice_creation: { enabled: true, invoice_data: { metadata: { purpose: JOINING_PURPOSE } } },
       locale,
       client_reference_id: userId,
       customer_email: person.accountEmail ?? undefined,
-      metadata: { purpose: JOINING_PURPOSE, approval: approvalAt.toISOString() },
+      metadata: { purpose: JOINING_PURPOSE, approval: approvalAt.toISOString(), joiningTaxMode: taxMode },
       line_items: [{ price: price.id, quantity: 1 }],
       success_url: siteUrl(`/join/activate?status=return&lang=${locale}`),
       cancel_url: siteUrl(`/join/activate?status=cancelled&lang=${locale}`),

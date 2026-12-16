@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { awaitingMarketplaceAdmission, hasAcceptedOnboarding, marketplaceApplicationStep, onboardingReady } from "../onboarding-progress";
+import { awaitingMarketplaceAdmission, canSubmitIdentity, needsApplicationInvitation, hasAcceptedOnboarding, marketplaceApplicationStep, onboardingReady } from "../onboarding-progress";
 import { telegramCommunityStatus } from "../telegram-community";
 
 afterEach(() => {
@@ -45,6 +45,17 @@ describe("onboarding progress", () => {
     };
     expect(marketplaceApplicationStep(user)).toBe(step);
     expect(onboardingReady(user)).toBe(ready);
+  });
+
+  it("keeps an uninvited draft intact while requiring an invitation to progress", () => {
+    const draft = { ...fresh, ...member, memberStatus: "pending" as const, invitedById: null,
+      joinRequestedAt: null, communityEntrySource: null, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(needsApplicationInvitation(draft)).toBe(true);
+    expect(canSubmitIdentity(draft)).toBe(false);
+    expect(needsApplicationInvitation({ ...draft, invitedById: "inviter" })).toBe(false);
+    expect(canSubmitIdentity({ ...draft, invitedById: "inviter" })).toBe(true);
+    expect(needsApplicationInvitation({ ...draft, joinRequestedAt: at })).toBe(false);
+    expect(canSubmitIdentity({ ...draft, joinRequestedAt: at })).toBe(true);
   });
 
   it("recognises previously completed accounts without fabricating a rules acceptance", () => {

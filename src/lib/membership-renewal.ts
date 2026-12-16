@@ -211,7 +211,7 @@ async function scheduleMembershipPrice(db: Executor, row: Billing, current: Stri
     proration_behavior: "none",
     collection_method: current.collection_method,
     automatic_tax: { enabled: current.automatic_tax.enabled },
-    default_tax_rates: current.default_tax_rates?.map(rate => rate.id),
+    default_tax_rates: current.automatic_tax.enabled ? undefined : current.default_tax_rates?.map(rate => rate.id),
     default_payment_method: stripeId(current.default_payment_method),
   };
   await client.subscriptionSchedules.update(schedule.id, {
@@ -293,7 +293,14 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
     const inserted = await tx.insert(membershipBillingEvents).values({
       key: event.id, userId, kind: event.type, details: { subscriptionId: subId, invoiceId: invoice?.id },
     }).onConflictDoNothing().returning({ key: membershipBillingEvents.key });
-    if (!inserted.length) return;
+    if (!inserted.length) {
+      // A previous handler can have recorded the event without granting its paid period.
+      if (event.type !== "invoice.paid" || !invoice) return;
+      const [period] = await tx.select({ id: publishingMemberships.id }).from(publishingMemberships)
+        .where(and(eq(publishingMemberships.userId, userId),
+          eq(publishingMemberships.externalRef, `renewal:${subId}:${invoice.id}`))).limit(1);
+      if (period) return;
+    }
 
     if (email !== row.email) {
       await tx.update(membershipBilling).set({ email }).where(eq(membershipBilling.userId, userId));
@@ -318,7 +325,12 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
     if (billingInvoice.livemode || stripeId(billingInvoice.parent?.subscription_details?.subscription) !== subId) return;
     const charges = billingInvoice.lines.data.filter((line) => {
       const details = line.parent?.subscription_item_details;
-      return details?.subscription_item === item.id && !details.proration;
+      if (!details || details.proration) return false;
+      const lineSubscription = stripeId(details.subscription);
+      if (lineSubscription && lineSubscription !== subId) return false;
+      // A schedule can replace the subscription item before a delayed invoice is replayed.
+      return details.subscription_item === item.id
+        || (lineSubscription === subId && line.period.end <= item.current_period_start);
     });
     const line = charges[0];
     if (!line || charges.length !== 1 || billingInvoice.currency !== "eur") return;

@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { noticeGlobePreviewIds } from "@/lib/noticeglobe-preview-policy";
-import { hasPreviewPhotoGrant, previewPhotoGrant } from "@/lib/noticeglobe-preview-photo";
+import { GET as listingPhoto } from "@/app/api/photos/listing/[...key]/route";
 
-afterEach(() => vi.unstubAllEnvs());
+const auth = vi.hoisted(() => ({ user: vi.fn(), photo: vi.fn() }));
+vi.mock("@/lib/session", () => ({ requireUser: auth.user, authErrorResponse: () => null }));
+vi.mock("@/lib/photos", async original => ({
+  ...await original<typeof import("@/lib/photos")>(),
+  readListingPhoto: auth.photo,
+}));
 
-describe("restricted NoticeGlobe previews", () => {
+describe("signed-out NoticeGlobe previews and photo privacy", () => {
   it("shares the ten most recent posts across both tabs even when IDs overlap", () => {
     const homes = Array.from({ length: 10 }, (_, id) => ({ id, kind: "home" as const, at: id * 2 }));
     const searches = Array.from({ length: 10 }, (_, id) => ({ id, kind: "search" as const, at: id * 2 + 1 }));
@@ -16,14 +21,13 @@ describe("restricted NoticeGlobe previews", () => {
     expect(noticeGlobePreviewIds([...searches, ...homes])).toEqual(selected);
   });
 
-  it("rejects direct photo access without a valid grant for this viewer and key", () => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-secret");
-    const now = 1_800_000_000_000;
-    const grant = previewPhotoGrant("viewer", "cover", now);
-    expect(hasPreviewPhotoGrant(grant, "viewer", "cover", now)).toBe(true);
-    expect(hasPreviewPhotoGrant(null, "viewer", "cover", now)).toBe(false);
-    expect(hasPreviewPhotoGrant(grant, "other", "cover", now)).toBe(false);
-    expect(hasPreviewPhotoGrant(grant, "viewer", "other", now)).toBe(false);
-    expect(hasPreviewPhotoGrant(grant, "viewer", "cover", now + 3_600_000)).toBe(false);
+  it("never serves another person's listing photo to a pre-activation account", async () => {
+    auth.user.mockResolvedValue({ id: "applicant", memberStatus: "pending", isBanned: false });
+    const key = ["uploads", "other-member", "12345678-1234-1234-1234-123456789abc.jpg"];
+    const response = await listingPhoto(new Request(`http://localhost/api/photos/listing/${key.join("/")}?preview=old-grant`),
+      { params: Promise.resolve({ key }) });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(auth.photo).not.toHaveBeenCalled();
   });
 });

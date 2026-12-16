@@ -3,7 +3,7 @@ import { and, eq, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches } from "@/db/schema";
-import { membershipTestInbox, renewalTestEnabled } from "./membership-contract";
+import { isStagingEmailEnvironment, membershipTestInbox, renewalTestEnabled } from "./membership-contract";
 
 export function billingEmailConfigured() {
   return renewalTestEnabled() && emailProviderConfigured();
@@ -13,15 +13,19 @@ function emailProviderConfigured() {
   return Boolean(process.env.ZEPTOMAIL_SEND_TOKEN || (process.env.RESEND_API_KEY && process.env.MEMBERSHIP_EMAIL_FROM));
 }
 
+function productionAccountEmail() {
+  return !isStagingEmailEnvironment() && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production";
+}
+
 export function accountEmailDeliveryAvailable(to: string) {
-  return emailProviderConfigured() && (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production"
+  return emailProviderConfigured() && (productionAccountEmail()
     ? process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1"
     : membershipTestInbox(to));
 }
 
 export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string) {
   if (!accountEmailDeliveryAvailable(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, process.env.VERCEL_ENV !== "production");
+  return sendTransactionalEmail(key, to, subject, text, !productionAccountEmail());
 }
 
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
@@ -35,6 +39,7 @@ export async function sendBillingEmail(key: string, to: string, subject: string,
 }
 
 async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean) {
+  if ((test || isStagingEmailEnvironment()) && !membershipTestInbox(to)) return false;
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)

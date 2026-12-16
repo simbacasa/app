@@ -18,8 +18,6 @@ import { formatRequestedPeriods } from "@/lib/request-periods";
 import { MyPostsBack } from "@/components/my-posts-back";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
-import { ManageMatchNotifications } from "@/components/match-notification-preference";
-import { notificationConnection } from "@/lib/bot-messages";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { ReconfirmAvailability } from "@/components/reconfirm-availability";
 import Link from "next/link";
@@ -57,7 +55,6 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   }).from(listingPhotos).where(inArray(listingPhotos.listingId, listings.map(listing => listing.id)))
     .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id) : [];
   const coverFor = new Map(covers.map(cover => [cover.listingId, cover.key]));
-  const matchConnection = requests.length ? await notificationConnection(user, withMyPostsOrigin("/my-listings", from)) : { connected: false };
   const now = new Date();
   const today = todayInBerlin(now);
   const arrangements = experiencesEnabled() && user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
@@ -143,10 +140,10 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
           <div className="mt-4 space-y-3">
             {listings.map(l => {
               const href = withMyPostsOrigin(`/listing/${l.id}`, from);
-              const visible = l.status !== "hidden" && l.status !== "draft";
+              const visible = l.status !== "draft";
               const confirmationDue = !l.expired && l.status === "paused" && l.pausedReason === "confirmation";
               const grace = l.status === "published" && !l.expired && !l.launchEntitled ? graceLabel?.("offer", l.id) : null;
-              const status = l.status === "hidden" ? "Hidden by an admin" : l.status === "draft" ? "Draft"
+              const status = l.status === "hidden" ? (language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden.") : l.status === "draft" ? "Draft"
                 : l.status === "taken" ? "Taken" : l.expired ? "Expired" : l.status === "archived" ? "Archived"
                   : l.pausedReason === "membership_expiry" && l.status === "paused" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
                   : l.status === "paused" ? "Paused" : l.launchEntitled ? (language === "de" ? "Geschützter Startbeitrag" : "Protected launch post") : "Active";
@@ -158,7 +155,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                 price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAllRates(l, l.currency)}
                 dates={dates}
                 notice={confirmationDue && <ReconfirmAvailability kind="offer" id={l.id} language={language} />}>
-                {l.pausedReason === "pricing_review" && !l.expired ? (
+                {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
                   <Link href={withMyPostsOrigin(`/listing/${l.id}/edit`, from)} className="btn btn-primary">Review price</Link>
                 ) : <MyListingActions from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
                   language={language} suggestedGuests={suggestedGuests.get(l.id)} blocks={l.blocks} expired={l.expired} />}
@@ -179,7 +176,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               const grace = status === "open" && !r.launchEntitled ? graceLabel?.("search", r.id) : null;
               const label = status === "paused" && r.pausedReason === "membership_expiry" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
                 : status === "open" ? r.launchEntitled ? (language === "de" ? "Geschützter Startbeitrag" : "Protected launch post") : "Active"
-                : ({ paused: "Paused", expired: "Expired", found: "Found", closed: "Closed" })[status];
+                : ({ paused: "Paused", expired: "Expired", found: "Found", closed: "Closed", hidden: language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden." })[status];
               const budget = r.maxBudgetCents !== null && r.budgetPeriod
                 ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null;
               return <ManagedPost key={r.id} kind="search" title={`Looking for a home in ${r.city}`}
@@ -189,10 +186,9 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                 notice={confirmationDue && <ReconfirmAvailability kind="search" id={r.id} language={language} />}
                 extra={<>
                   {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center">See matching homes</Link>}
-                  <ManageMatchNotifications requestId={r.id} initialMode={r.matchNotificationMode} connection={matchConnection} />
                 </>}>
-                <RequestActions management from={from} language={language} id={r.id} status={status}
-                  coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut <= today} />
+                {status !== "hidden" && <RequestActions management from={from} language={language} id={r.id} status={status}
+                  coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut <= today} />}
               </ManagedPost>;
             })}
           </div>
