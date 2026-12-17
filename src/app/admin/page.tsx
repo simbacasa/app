@@ -218,7 +218,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {owner && <>
       <h2 id="reports" className="mt-12 v6-h2">{deReports ? "Meldungen" : "Reports"}</h2>
       <form method="get" action="/admin#reports" className="mt-3 flex flex-wrap items-end gap-3">
-        {lang === "de" && <input type="hidden" name="lang" value="de" />}
         <label>
           <span className="label">{deReports ? "Kategorie" : "Category"}</span>
           <select className="field" name="reportCategory" defaultValue={category ?? (reportCategory === "legacy" ? "legacy" : "")}>
