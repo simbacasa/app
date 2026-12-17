@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { proxy } from "@/proxy";
+import { joiningActivationReturnPath } from "../onboarding-return";
 import { legalLanguageCookie } from "../legal-language";
 
 const origin = "https://simbacasa.com";
@@ -25,4 +26,13 @@ describe("launch language routing", () => {
       expect(navigate(`${path}?lang=en`, "de").headers.get("location")).toBeNull();
     },
   );
+});
+
+
+it("resumes a joining return in its contractual language without redirecting outside SimbaCasa", () => {
+  const returning = "/join/activate?status=return&lang=de&next=%2Fexplore";
+  expect(joiningActivationReturnPath(returning)).toBe(returning);
+  expect(joiningActivationReturnPath("/join/activate?lang=en&next=%2F%2Fexample.org")).toBe("/join/activate?lang=en");
+  expect(joiningActivationReturnPath("//example.org/join/activate")).toBeNull();
+  expect(joiningActivationReturnPath("/join/activate/other?lang=de")).toBeNull();
 });

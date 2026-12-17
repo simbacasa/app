@@ -1223,24 +1223,20 @@
 .landing-intro { min-width: 0; }
 
 .landing-intro h1 {
-  font-size: clamp(1.95rem, 7.3vw, 3.35rem);
+  font-size: var(--welcome-heading-size);
   text-wrap: balance;
 }
 
 .landing-intro h1 span { display: block; }
 
-.landing-hero[data-public-welcome] {
+.landing-hero {
   --welcome-heading-size: clamp(1.875rem, 5vw, 2.125rem);
   --welcome-subtitle-size: clamp(1.25rem, 3vw, 1.375rem);
   --welcome-note-size: 1rem;
   --welcome-title-size: 1rem;
 }
 
-.landing-hero[data-public-welcome] .landing-intro h1 {
-  font-size: var(--welcome-heading-size);
-}
-
-.landing-hero[data-public-welcome] .landing-welcome-title {
+.landing-hero .landing-welcome-title {
   font-size: var(--welcome-title-size);
 }
 
@@ -1305,7 +1301,7 @@
 .landing-invitation-question { display: block; }
 
 @media (min-width: 40rem) {
-  .landing-hero[data-public-welcome] {
+  .landing-hero {
     --welcome-heading-size: clamp(2.125rem, 4.1vw, 3.375rem);
     --welcome-subtitle-size: clamp(1.375rem, 2vw, 1.6875rem);
     --welcome-title-size: clamp(1rem, 1.4vw, 1.125rem);
@@ -1317,7 +1313,7 @@
 }
 
 @media (min-width: 64rem) {
-  .landing-hero[data-public-welcome] { --welcome-note-size: 1.125rem; }
+  .landing-hero { --welcome-note-size: 1.125rem; }
 }
 
 .landing-community-actions {
@@ -1332,7 +1328,7 @@
   max-width: 23rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  margin-top: clamp(1.5rem, 3vw, 2rem);
+  margin-top: 0.9rem;
 }
 
 :is(.landing-actions, .landing-community-actions) .home-welcome-action {
@@ -1373,7 +1369,6 @@
 
 @media (min-width: 40rem) {
   .landing-welcome-body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .landing-intro h1 { font-size: clamp(2rem, 4.1vw, 3.25rem); }
   .landing-polaroid { padding: 0.65rem 0.65rem 1.6rem; }
   .landing-polaroid img { aspect-ratio: 1.32; }
 }

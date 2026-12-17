@@ -1,3 +1,5 @@
+import { changeMemberSuspension } from "@/lib/hq-member-management";
+import { HqMemberError } from "@/lib/hq-member-safety";
 import { requestApplicationInformation } from "@/lib/application-followup";
 import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
 import { postLimitResponse } from "@/lib/post-limits";
@@ -80,24 +82,14 @@ export async function POST(request: Request) {
       }
 
       case "ban":
-        await db.update(users).set({ isBanned: true, updatedAt: new Date(now) })
-          .where(eq(users.id, hostId!));
-        // Hide everything they posted, not just the reported listing.
-        const theirs = await db.update(listings).set({ status: "hidden", updatedAt: now })
-          .where(eq(listings.hostId, hostId!)).returning({ id: listings.id });
-        const searches = await db.select({ id: housingRequests.id }).from(housingRequests).where(eq(housingRequests.seekerId, hostId!));
-        after(async () => {
-          for (const listing of theirs) await syncListingPost(listing.id);
-          for (const search of searches) await syncSearchPost(search.id);
-        });
-        if (reportId) await db.update(reports).set({ status: "actioned", resolvedAt: now })
-          .where(eq(reports.id, reportId!));
-        break;
-
-      case "restore-member":
+      case "restore-member": {
         if (!hostId) return Response.json({ error: "Choose a member." }, { status: 400 });
-        await db.update(users).set({ isBanned: false, updatedAt: new Date(now) }).where(eq(users.id, hostId));
+        const posts = await changeMemberSuspension(hostId, admin.id, action === "ban", auditReason!, reportId);
+        after(async () => {
+          for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
+        });
         break;
+      }
 
       case "approve":
       case "reject":
@@ -153,7 +145,7 @@ export async function POST(request: Request) {
     await recordHqOutcome(admin.id, action + ":completed", String(auditTarget));
     return Response.json({ ok: true });
   } catch (error) {
-    if (error instanceof PostModerationError) return Response.json({ error: error.message }, { status: error.status });
+    if (error instanceof PostModerationError || error instanceof HqMemberError) return Response.json({ error: error.message }, { status: error.status });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't do that." }, { status: 500 },
     );

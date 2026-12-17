@@ -65,7 +65,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
   </div>;
   const content = (
       <div lang={locale}>
-        {!receipt && <div className="flex justify-end">
+        {!receipt && inline && <div className="flex justify-end">
           <LegalLanguageSelector locale={locale} disabled={busy} onChange={onLanguageChange} />
         </div>}
         {receipt ? <section role="status">
@@ -90,7 +90,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
             {otherContract ? (de ? "Diesen Mitgliedsvertrag verwenden" : "Use this membership contract")
               : (de ? "Anderen Vertrag angeben" : "Use other contract details")}
           </button>}
-          {withdraw && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={de ? "/withdrawal-information?lang=de#deutsch" : "/withdrawal-information"} target="_blank">
+          {withdraw && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={de ? "/withdrawal-information?lang=de#deutsch" : "/withdrawal-information?lang=en"} target="_blank">
             {de ? "Widerrufsbelehrung (öffnet in einem neuen Tab)" : "Withdrawal information (opens in a new tab)"}
           </Link>}
           {error && <RetroError>{error === "missing"
@@ -102,7 +102,8 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
   );
   if (inline) return <div className="space-y-4 text-left">{content}{actions}</div>;
   return <RetroDialog title={title} onClose={dismiss} busy={busy} framed compactFrame seafoam lockScroll
-    closeLabel={de ? "Dialog schließen" : "Close dialog"} footer={actions}>{content}</RetroDialog>;
+    closeLabel={de ? "Dialog schließen" : "Close dialog"} footer={actions}
+    titleAction={!receipt && <LegalLanguageSelector locale={locale} disabled={busy} onChange={onLanguageChange} titleBar />}>{content}</RetroDialog>;
 }
 
 function DeclarationGreeting({ headline, message }: { headline: string; message: string }) {

@@ -6,7 +6,7 @@ import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, subheader, framed = false, compactFrame = false, centerCompact = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, seafoam = false, titleIcon,
+  title, onClose, children, footer, subheader, framed = false, compactFrame = false, centerCompact = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, seafoam = false, titleIcon, titleAction,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
@@ -17,6 +17,7 @@ export function RetroDialog({
   clipboard?: boolean;
   seafoam?: boolean;
   titleIcon?: ReactNode;
+  titleAction?: ReactNode;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -87,7 +88,9 @@ export function RetroDialog({
       ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
         <WindowTitleBar className="shrink-0" icon={titleIcon}
           label={<h2 id={titleId} className="py-1">{title}</h2>}
-          action={<RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus />}
+          action={titleAction
+            ? <div className="flex shrink-0 items-center gap-2">{titleAction}<RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus /></div>
+            : <RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus />}
         />
         {subheader && <div className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
         <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>

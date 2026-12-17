@@ -10,7 +10,7 @@ export function CommunityActivationWindow({ de, active = false, launch = false, 
     <section data-focused-screen className="special-window mx-auto my-8 max-w-lg border border-petrol bg-paper"
              aria-labelledby="community-activation-heading">
       <WindowTitleBar label={title}
-        action={<LegalLanguageSelector locale={de ? "de" : "en"} className="!text-current" />} />
+        action={<LegalLanguageSelector locale={de ? "de" : "en"} titleBar />} />
       <picture className="mx-2 mt-2 block sm:mx-2.5 sm:mt-2.5">
         <source media="(prefers-reduced-motion: no-preference)" srcSet="/brand/activation/berlin-key.png" />
         {/* Raw native pixels preserve the approved animation and its final frame. */}

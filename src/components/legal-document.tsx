@@ -14,9 +14,8 @@ export function LegalPage({ en, de, locale, children }: { en: LegalDocument; de:
     <div className="legal-document mx-auto max-w-3xl px-4 pb-12 pt-4 sm:px-6">
       <div className="legal-navigation mb-2"><HistoryBack fallback="/" /></div>
       <article className="border border-petrol bg-paper">
-        <WindowTitleBar label="SimbaCasa" className="legal-navigation" />
+        <WindowTitleBar label="SimbaCasa" className="legal-navigation" action={<LegalLanguageSelector locale={locale} titleBar />} />
         <div className="px-4 pb-8 pt-5 sm:px-8 sm:pt-7">
-          <div className="legal-navigation flex justify-end"><LegalLanguageSelector locale={locale} /></div>
           <Language doc={locale === "de" ? de : en} lang={locale} />
           {children}
         </div>

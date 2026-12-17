@@ -14,7 +14,7 @@ export function HomeDoors({ className, shareAuth, resume, locale, restricted }: 
 }) {
   const de = locale === "de";
   const findLabel = de ? "Ein Zuhause finden" : "Find a home";
-  const shareLabel = de ? "Dein Zuhause teilen" : "Share your home";
+  const shareLabel = de ? "Ein Zuhause teilen" : "Share a home";
   const actionClass = "btn btn-primary home-welcome-action !min-h-12 w-full";
   const choiceClass = "btn btn-secondary !flex !min-h-11 w-full !justify-start !px-4 !text-left";
   const [dialog, setDialog] = useState<"find" | "share" | null>(resume === "find" && !restricted ? "find" : null);

@@ -13,7 +13,7 @@ export function membershipContractEmail({ locale, reference, version, terms, amo
   const de = locale === "de";
   const amount = contribution(amountCents, locale);
   return {
-    design: { scenario: "membership-contract", locale, actionUrl: siteUrl(de ? "/profile/membership?lang=de" : "/profile/membership"), summary: [
+    design: { scenario: "membership-contract", locale, actionUrl: siteUrl(`/profile/membership?lang=${locale}`), summary: [
       { label: interval === "year" ? (de ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax") : (de ? "Monatsbeitrag inkl. Steuern" : "Monthly contribution incl. tax"), value: amount },
       { label: de ? "Beginn" : "Membership starts", value: billingDate(startsAt, locale) },
       { label: de ? "Erste Verlängerung" : "First renewal", value: billingDate(renewsAt, locale) },
@@ -32,9 +32,9 @@ export function membershipContractEmail({ locale, reference, version, terms, amo
       "",
       terms,
       "",
-      `${de ? "Mitgliedschaft verwalten" : "Manage your membership"}: ${siteUrl("/profile/membership")}`,
-      `${de ? "Vertrag kündigen" : "Cancel your contract"}: ${siteUrl(de ? "/membership/cancel?lang=de" : "/membership/cancel")}`,
-      `${de ? "Vertrag widerrufen" : "Withdraw from your contract"}: ${siteUrl(de ? "/membership/withdraw?lang=de" : "/membership/withdraw")}`,
+      `${de ? "Mitgliedschaft verwalten" : "Manage your membership"}: ${siteUrl(`/profile/membership?lang=${locale}`)}`,
+      `${de ? "Vertrag kündigen" : "Cancel your contract"}: ${siteUrl(`/membership/cancel?lang=${locale}`)}`,
+      `${de ? "Vertrag widerrufen" : "Withdraw from your contract"}: ${siteUrl(`/membership/withdraw?lang=${locale}`)}`,
       `${de ? "Kontakt" : "Contact"}: hello@simbacasa.com`,
     ].join("\n"),
   };

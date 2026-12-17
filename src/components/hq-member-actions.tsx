@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { RetroDialog } from "./v6/retro-dialog";
+
+export type MemberChoice = {
+  action: string;
+  label: string;
+  categories?: Record<string, string>;
+  category?: string;
+  context?: string;
+};
+
+export function HqMemberActions({ target, name, profile, choices, impact }: {
+  target: string;
+  name: string;
+  profile?: string;
+  choices: MemberChoice[];
+  impact?: { offers: number; searches: number; billing: string | null };
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<MemberChoice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const deleting = selected?.action === "delete" || selected?.action === "delete-and-flag";
+  const retaining = selected?.action === "delete-and-flag" || selected?.action === "correct-retained-flag";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || busy) return;
+    const form = Object.fromEntries(new FormData(event.currentTarget).entries());
+    setBusy(true);
+    setError("");
+    try {
+      const result = await fetch("/api/admin/members", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, target, action: selected.action }),
+      });
+      if (!result.ok) {
+        const body = await result.json().catch(() => null);
+        throw new Error(body?.error || "The member action could not be completed.");
+      }
+      setSelected(null);
+      router.refresh();
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : "The member action could not be completed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <div className="relative shrink-0">
+      <button type="button" className="btn btn-secondary min-h-11" aria-expanded={open}
+        onClick={() => setOpen(!open)} onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>Actions</button>
+      {open && <ul className="absolute right-0 z-10 mt-1 min-w-48 border border-petrol bg-paper p-1 shadow-sm"
+        onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>
+        {profile && <li><Link href={profile} className="v6-link flex min-h-11 items-center px-2" onClick={() => setOpen(false)}>View profile</Link></li>}
+        {choices.map(choice => <li key={choice.action}>
+          <button type="button" className="v6-link min-h-11 w-full px-2 text-left" onClick={() => {
+            setOpen(false); setError(""); setSelected(choice);
+          }}>{choice.label}</button>
+        </li>)}
+      </ul>}
+    </div>
+    {selected && <RetroDialog title={selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
+      <form className="space-y-3" onSubmit={submit}>
+        <p className="font-medium">{name}</p>
+        {deleting && <>
+          <p>Access, invitations and active sessions will end. Posts leave discovery and the account deletion workflow will remove eligible data and stop future subscription charges.</p>
+          {impact && <p className="text-sm">{impact.offers} active offers · {impact.searches} active searches · Publishing membership {impact.billing?.replaceAll("_", " ") ?? "none"}</p>}
+          {retaining && <p>A private safety flag will be retained for manual review of future applications.</p>}
+        </>}
+        {selected.categories && <label className="block">
+          <span className="label">Safety reason</span>
+          <select name="category" className="field" required defaultValue={selected.category ?? ""}>
+            <option value="">Choose a reason</option>
+            {Object.entries(selected.categories).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+        </label>}
+        {selected.action !== "flag" && <label className="block">
+          <span className="label">{retaining ? "Why this record needs to be retained" : "Reason for this decision"}</span>
+          <textarea name="reason" className="field" rows={3} maxLength={500} required
+            defaultValue={retaining ? selected.context : undefined} />
+        </label>}
+        {selected.action === "flag" && <label className="block">
+          <span className="label">Supporting context (optional)</span>
+          <textarea name="notes" className="field" rows={2} maxLength={500} defaultValue={selected.context} />
+        </label>}
+        <p className="text-sm text-ink-muted">Keep it brief. Leave out contact details and information from identity documents.</p>
+        {error && <p role="alert" className="field-validation-message">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
+          <button className={deleting ? "btn btn-danger" : "btn btn-primary"} disabled={busy}>{selected.label}</button>
+        </div>
+      </form>
+    </RetroDialog>}
+  </>;
+}

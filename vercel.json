@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node scripts/migrate-staging-hq.mjs && npm run build",
   "regions": ["fra1"],
   "crons": [{ "path": "/api/cron/daily", "schedule": "0 7 * * *" }]
 }

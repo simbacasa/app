@@ -51,9 +51,10 @@ export default async function HomePage({ searchParams }: {
   const mayUseInvite = !admitted && !application && !viewer?.isBanned
     && (!viewer || viewer.memberStatus === "pending");
   const inviter = mayUseInvite && typeof invite === "string" ? await findInviter(invite).catch(() => null) : null;
-  const welcomeApplication = inviter && invite && inviter.id !== viewer?.id
+  const invitation = inviter && invite && inviter.id !== viewer?.id
     ? noticeGlobeApplicationAction(viewer, locale, invite)
-    : application;
+    : null;
+  const welcomeAction = homepageWelcomeAction(viewer, locale, invitation ?? application);
   const showCommunity = !admitted && !viewer?.joinRequestedAt && viewer?.memberStatus !== "member"
     && viewer?.memberStatus !== "rejected" && !viewer?.isBanned;
   const finalGlobeReview = admitted && process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
@@ -61,7 +62,7 @@ export default async function HomePage({ searchParams }: {
 
   return (
     <div className="landing-page" data-public-home={showCommunity ? "" : undefined}>
-      <Front signedIn={signedIn} admitted={admitted} application={welcomeApplication} showPublicCopy={showCommunity && !welcomeApplication} action={action} locale={locale} compositionPreview={!previousLayout} />
+      <Front signedIn={signedIn} admitted={admitted} welcomeAction={welcomeAction} showInvitation={showCommunity && !application && !invitation} action={action} locale={locale} compositionPreview={!previousLayout} />
       {globeViewer?.memberStatus === "rejected" && (
         <div className="landing-account-notice"><ApplicationNotice notice="rejected" locale={locale} /></div>
       )}
@@ -74,18 +75,37 @@ export default async function HomePage({ searchParams }: {
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
-      {showCommunity && <Community locale={locale} application={application} />}
+      {showCommunity && <Community locale={locale} />}
     </div>
   );
 }
 
-function Front({ signedIn, admitted, application, showPublicCopy, action, compositionPreview, locale }: {
-  signedIn: boolean; admitted: boolean; showPublicCopy: boolean; application: ReturnType<typeof noticeGlobeApplicationAction>;
+function homepageWelcomeAction(viewer: User | null, locale: "en" | "de", application: ReturnType<typeof noticeGlobeApplicationAction>) {
+  const de = locale === "de";
+  const href = application?.href ?? (de ? "/join?lang=de" : "/join");
+  if (viewer?.isBanned || viewer?.memberStatus === "rejected") return null;
+  if (!viewer) return { href, label: de ? "Teil der Community werden" : "Join the community" };
+  if (viewer.memberStatus === "member") {
+    return {
+      href, label: de ? "Konto aktivieren" : "Activate your account",
+      note: href.startsWith("/join/activate") ? undefined : application?.message,
+    };
+  }
+  return {
+    href,
+    label: viewer.joinRequestedAt
+      ? (de ? "Bewerbungsstatus ansehen" : "View application status")
+      : (de ? "Bewerbung vervollständigen" : "Complete your application"),
+  };
+}
+
+function Front({ signedIn, admitted, welcomeAction, showInvitation, action, compositionPreview, locale }: {
+  signedIn: boolean; admitted: boolean; showInvitation: boolean; welcomeAction: ReturnType<typeof homepageWelcomeAction>;
   action?: string; compositionPreview: boolean; locale: "en" | "de";
 }) {
   const de = locale === "de";
   return (
-    <section className="landing-hero" data-public-welcome={showPublicCopy ? "" : undefined} aria-labelledby="landing-title">
+    <section className="landing-hero" aria-labelledby="landing-title" lang={locale}>
       <picture className="landing-landscape" aria-hidden="true">
         <source media="(max-width: 639px)" srcSet="/landing/brushy-peak-mobile.webp" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,22 +127,22 @@ function Front({ signedIn, admitted, application, showPublicCopy, action, compos
               <span>Feeling Home,</span>{" "}
               <span>Wherever You Are!</span>
             </h1>
-            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : application ? (
+            <div className="landing-welcome-copy">
+              <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>
+              {showInvitation && <p className="landing-welcome-invitation">
+                {de ? "Kennst du jemanden aus der Community? Bitte um " : <>
+                  <span className="landing-invitation-question">Know someone in the pride?</span>{" "}Ask them to{" "}
+                </>}
+                <span className="landing-welcome-signature">
+                  {de ? "eine Einladung." : "invite you."}
+                  <Image src="/brand/mascot/lion-welcome-bow.svg" alt="" width={34} height={20} />
+                </span>
+              </p>}
+              {welcomeAction?.note && !admitted && <p className="text-sm text-ink-muted">{welcomeAction.note}</p>}
+            </div>
+            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : welcomeAction && (
               <div className="landing-community-actions">
-                <Link href={application.href} prefetch={false} className="btn btn-primary home-welcome-action !min-h-12">{application.label}</Link>
-              </div>
-            ) : showPublicCopy && (
-              <div className="landing-welcome-copy">
-                <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>
-                <p className="landing-welcome-invitation">
-                  {de ? "Kennst du jemanden aus der Community? Bitte um " : <>
-                    <span className="landing-invitation-question">Know someone in the pride?</span>{" "}Ask them to{" "}
-                  </>}
-                  <span className="landing-welcome-signature">
-                    {de ? "eine Einladung." : "invite you."}
-                    <Image src="/brand/mascot/lion-welcome-bow.svg" alt="" width={34} height={20} />
-                  </span>
-                </p>
+                <Link href={welcomeAction.href} prefetch={false} className="btn btn-primary home-welcome-action !min-h-12">{welcomeAction.label}</Link>
               </div>
             )}
           </div>
@@ -137,7 +157,7 @@ function Front({ signedIn, admitted, application, showPublicCopy, action, compos
   );
 }
 
-function Community({ locale, application }: { locale: "en" | "de"; application: ReturnType<typeof noticeGlobeApplicationAction> }) {
+function Community({ locale }: { locale: "en" | "de" }) {
   const de = locale === "de";
   return (
     <section id="principles" aria-labelledby="community-title" className="landing-community mx-auto max-w-6xl scroll-mt-6 px-5 py-7 text-center md:py-10">
@@ -158,8 +178,7 @@ function Community({ locale, application }: { locale: "en" | "de"; application: 
           </li>
         ))}
       </ul>
-      <div className={`flex flex-wrap items-center justify-center gap-x-6 gap-y-3 ${application ? "mt-8" : "mt-3"}`}>
-        {application && <Link href={application.href} prefetch={false} className="btn btn-primary min-h-11">{application.label}</Link>}
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
         <HouseRulesTrigger label={de ? "Unsere Hausregeln" : "Our House Rules"} />
       </div>
     </section>

@@ -16,7 +16,8 @@ export function proxy(request: NextRequest) {
     if ((request.method === "GET" || request.method === "HEAD") && !path.startsWith("/api/") && !path.startsWith("/brand-lab/")) {
       const url = request.nextUrl.clone();
       const requested = url.searchParams.get("lang");
-      if (!isContractualPage(path) && requested !== null) {
+      const homepageTranslationPreview = process.env.NODE_ENV === "development" && path === "/" && requested === "de";
+      if (!homepageTranslationPreview && !isContractualPage(path) && requested !== null) {
         url.searchParams.delete("lang");
         return NextResponse.redirect(url);
       }

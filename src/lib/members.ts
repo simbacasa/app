@@ -28,6 +28,9 @@ const personFields = {
   joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt, communityEntrySource: users.communityEntrySource,
   communityActivationRequired: users.communityActivationRequired, invitedById: users.invitedById,
   accountEmailVerifiedAt: users.accountEmailVerifiedAt,
+  accountEmail: users.accountEmail, email: users.email, onboardingCompletedAt: users.onboardingCompletedAt,
+  communityActivatedAt: users.communityActivatedAt, onboardingProfileAt: users.onboardingProfileAt,
+  accountEmailRequired: users.accountEmailRequired,
   applicationFollowupRequestedAt: users.applicationFollowupRequestedAt,
   applicationFollowupQuestion: users.applicationFollowupQuestion,
   applicationFollowupAnsweredAt: users.applicationFollowupAnsweredAt,
@@ -47,13 +50,20 @@ export async function pendingJoinRequests() {
 }
 
 /** Everyone, newest first, with who invited them. */
-export async function allMembers(hqTables = false) {
+export async function allMembers(hqTables = false, lookup: { search?: string; include?: string } = {}) {
+  const query = lookup.search;
   const rows = await getDb()
-    .select({ person: { ...personFields, invitationsDisabled: users.invitationsDisabled }, inviter: inviterFields })
+    .select({ person: { ...personFields, isAdmin: users.isAdmin, invitationsDisabled: users.invitationsDisabled,
+      activeOffers: sql<number>`(SELECT count(*)::int from listings where host_id=users.id and status='published')`,
+      activeSearches: sql<number>`(SELECT count(*)::int from housing_requests where seeker_id=users.id and status='open')`,
+      billingStatus: sql<string | null>`(SELECT status from membership_billing where user_id=users.id)` }, inviter: inviterFields })
     .from(users)
     .leftJoin(inviter, eq(users.invitedById, inviter.id))
-    .where(hqTables ? sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})` : undefined)
-    .orderBy(desc(users.createdAt))
+    .where(and(
+      hqTables ? sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})` : undefined,
+      query ? sql`strpos(lower(concat_ws(' ', ${users.name}, ${users.telegramHandle}, ${users.accountEmail}, ${users.email})), ${query}) > 0` : undefined,
+    ))
+    .orderBy(sql`case when ${users.id} = ${lookup.include ?? null} then 0 else 1 end`, desc(users.createdAt))
     .limit(500);
   return rows.map((r) => ({ ...r, inviter: r.inviter?.id ? r.inviter : null }));
 }

@@ -1,7 +1,7 @@
 import { TelegramInterruption } from "@/components/telegram-interruption";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { redirect } from "next/navigation";
-import { onboardingReturnPath, publishingReturnPath } from "@/lib/onboarding-return";
+import { joiningActivationReturnPath, onboardingReturnPath, publishingReturnPath } from "@/lib/onboarding-return";
 import { currentUser } from "@/lib/session";
 import { TelegramEntry } from "@/components/telegram-entry";
 
@@ -13,17 +13,20 @@ export default async function SignInPage({ searchParams }: {
 }) {
   const { next, error, reconnect, lang, welcome } = await searchParams;
   const fromWelcome = welcome === "1";
+  const activation = fromWelcome ? null : joiningActivationReturnPath(next);
   const destination = fromWelcome ? (lang === "de" ? "/explore?lang=de" : "/explore") : onboardingReturnPath(next);
   const publishing = publishingReturnPath(destination);
   const reconnectPublisher = reconnect === "telegram" ? publishing : null;
   const viewer = reconnectPublisher ? null : await currentUser();
+  if (viewer && activation) redirect(activation);
   if (viewer && publishing) redirect(publishing);
   if (viewer && onboardingReady(viewer)) redirect(destination ?? (lang === "de" ? "/?lang=de" : "/"));
 
-  const params = new URLSearchParams({ ...(destination ? { next: destination } : {}),
+  const resume = activation ?? destination;
+  const params = new URLSearchParams({ ...(resume ? { next: resume } : {}),
     ...(reconnectPublisher ? { reconnect: "telegram" } : {}), ...(lang === "de" ? { lang } : {}) });
   const query = params.size ? `?${params}` : "";
   if (viewer) redirect(`/join${query}`);
   if (error) return <TelegramInterruption reason="sign-in" retry={`/sign-in${query}`} de={lang === "de"} />;
-  return <TelegramEntry next={reconnectPublisher || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} />;
+  return <TelegramEntry next={reconnectPublisher || activation || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} />;
 }

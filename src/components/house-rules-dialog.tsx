@@ -13,7 +13,7 @@ export function HouseRulesDialog({ onClose }: { onClose: () => void }) {
   return (
     <RetroDialog title={de ? "Hausregeln" : "House Rules"} clipboard lockScroll onClose={onClose} closeLabel={de ? "Hausregeln schließen" : "Close House Rules"}>
       <div lang={locale}>
-        <div className="flex justify-end"><LegalLanguageSelector locale={locale} onChange={setLocale} /></div>
+        <div className="flex justify-end pr-12"><LegalLanguageSelector locale={locale} onChange={setLocale} /></div>
         <HouseRulesContent de={de} />
       </div>
     </RetroDialog>

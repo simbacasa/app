@@ -9,10 +9,11 @@ export function readLegalLanguage(): LegalLanguage {
   return legalLanguage(document.cookie.split("; ").find(item => item.startsWith(`${legalLanguageCookie}=`))?.split("=")[1]);
 }
 
-export function LegalLanguageSelector({ locale, onChange, disabled = false, className = "" }: {
+export function LegalLanguageSelector({ locale, onChange, disabled = false, titleBar = false, className = "" }: {
   locale: LegalLanguage;
   onChange?: (locale: LegalLanguage) => void;
   disabled?: boolean;
+  titleBar?: boolean;
   className?: string;
 }) {
   const router = useRouter();
@@ -32,7 +33,7 @@ export function LegalLanguageSelector({ locale, onChange, disabled = false, clas
   }
 
   return <div role="group" aria-label={locale === "de" ? "Sprache für rechtliche Informationen" : "Language for legal information"}
-              className={`inline-flex shrink-0 items-center gap-1 font-retro text-base leading-none text-petrol ${className}`}>
+              className={`inline-flex shrink-0 items-center gap-1 font-retro text-base leading-none text-petrol ${titleBar ? "bg-paper px-1" : ""} ${className}`}>
     {(["en", "de"] as const).map((language, index) => <span key={language} className="inline-flex items-center gap-1">
       {index === 1 && <span aria-hidden="true">/</span>}
       <button type="button" lang={language} aria-label={language === "en" ? "English" : "Deutsch"} aria-pressed={locale === language}
