@@ -17,3 +17,19 @@ export function publishingReturnPath(value: string | null | undefined): string |
   const path = onboardingReturnPath(value);
   return path && /^\/(?:new|requests\/new)(?:[?#]|$)/.test(path) ? path : null;
 }
+
+
+/** An expired sign-in session can resume joining without losing the checkout language. */
+export function joiningActivationReturnPath(value: string | null | undefined): string | null {
+  if (!value || value.length > 2000 || !/^\/join\/activate(?:\?|$)/.test(value)) return null;
+  const url = new URL(value, "https://simbacasa.invalid");
+  if (url.pathname !== "/join/activate") return null;
+  const query = new URLSearchParams();
+  const status = url.searchParams.get("status");
+  const language = url.searchParams.get("lang");
+  const next = onboardingReturnPath(url.searchParams.get("next"));
+  if (status === "return" || status === "cancelled" || status === "pending") query.set("status", status);
+  if (language === "en" || language === "de") query.set("lang", language);
+  if (next) query.set("next", next);
+  return query.size ? `/join/activate?${query}` : "/join/activate";
+}

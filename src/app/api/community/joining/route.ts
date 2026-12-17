@@ -1,6 +1,8 @@
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { applicationFormOrigin } from "@/lib/application-form-origin";
-import { beginJoiningCheckout, JoiningCheckoutError } from "@/lib/community-joining";
+import { after } from "next/server";
+import { onCommunityActivated } from "@/lib/bot";
+import { activateWaivedCommunityAccount, beginJoiningCheckout, JoiningCheckoutError } from "@/lib/community-joining";
 import { requireUser, authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -13,6 +15,14 @@ export async function POST(request: Request) {
     const form = await request.formData();
     locale = form.get("lang") === "de" ? "de" : "en";
     next = onboardingReturnPath(String(form.get("next") ?? ""));
+    if (form.get("intent") === "free") {
+      const activated = await activateWaivedCommunityAccount(user.id);
+      if (activated) after(() => onCommunityActivated(user.id));
+      const target = new URL("/join/activate", origin);
+      if (next) target.searchParams.set("next", next);
+      if (locale === "de") target.searchParams.set("lang", "de");
+      return Response.redirect(target, 303);
+    }
     const url = await beginJoiningCheckout(user.id, locale === "de" ? "de" : "en", next);
     return Response.redirect(url, 303);
   } catch (error) {

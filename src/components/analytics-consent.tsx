@@ -161,7 +161,7 @@ export function AnalyticsConsent() {
     {(open || choice === null) && <section ref={prompt} tabIndex={-1} aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
       className="cookie-consent special-window fixed z-50 border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
       <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} className="cookie-consent-title"
-        action={<LegalLanguageSelector locale={language} onChange={setLanguage} className="!text-current" />} icon={<span className="cookie-consent-pixel" aria-hidden="true" />} />
+        action={<LegalLanguageSelector locale={language} onChange={setLanguage} titleBar />} icon={<span className="cookie-consent-pixel" aria-hidden="true" />} />
       <div className="cookie-consent-body grid gap-1 px-3 pt-2 pb-1">
         <h2 id="cookie-consent-heading" className="display text-[1.375rem] leading-6 text-petrol">
           {de ? "Hilf uns zu wachsen." : "Help us grow."}
@@ -173,7 +173,7 @@ export function AnalyticsConsent() {
           <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
           <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
         </div>
-        <Link href={de ? "/privacy?lang=de#de-analytics" : "/privacy#analytics"} className="cookie-consent-privacy v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+        <Link href={de ? "/legal?lang=de#analytics" : "/legal#analytics"} className="cookie-consent-privacy v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
       </div>
     </section>}
   </>;

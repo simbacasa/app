@@ -3,7 +3,7 @@ export type LegalLanguage = "en" | "de";
 export const legalLanguageCookie = "simbacasa-legal-language";
 
 const contractualPages = new Set([
-  "/terms", "/privacy", "/impressum", "/house-rules", "/withdrawal-information",
+  "/withdrawal-information",
   "/verify", "/join/activate", "/membership", "/profile/membership", "/membership/cancel", "/membership/withdraw",
 ]);
 

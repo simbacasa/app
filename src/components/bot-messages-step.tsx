@@ -1,3 +1,4 @@
+import { BackToSimbaCasa } from "./v6/back-link";
 import { OnboardingStage } from "./onboarding-steps";
 
 /** Shown after signing in when the bot can't write to the person yet. */
@@ -10,6 +11,7 @@ export function BotMessagesStep({ bot, retryHref, retried, de = false }: {
   const open = bot ? `https://t.me/${bot}?start=join` : "https://t.me";
   return (
     <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
+      <BackToSimbaCasa de={de} />
       <OnboardingStage>{de ? "Nachrichten" : "Messages"}</OnboardingStage>
       <h1 className="v6-h1">{de ? "Bleib in Kontakt." : "Stay connected."}</h1>
       <p className="mt-3 text-body text-ink-muted">

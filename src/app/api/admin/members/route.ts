@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const safety = isSafetyReason(category) ? { reason: category, context: [explanation, context].filter(Boolean).join("\n") } : null;
     const retained = action === "correct-retained-flag" || action === "remove-retained-flag";
     const safetyWrite = ["flag", "correct-retained-flag", "delete-and-flag"].includes(action);
-    if ((!explanation && action !== "flag") || explanation.length > 500 || context.length > 500 || (safetyWrite && (!safety || safety.context.length > 500)) ||
+    if ((!explanation && action !== "suspend") || explanation.length > 500 || context.length > 500 || (safetyWrite && (!safety || !safety.context || safety.context.length > 500)) ||
       (retained && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(target))) {
       return Response.json({ error: "Give a reason and check the safety details." }, { status: 400 });
     }
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
         break;
       case "suspend":
       case "restore": {
-        const posts = await changeMemberSuspension(target, admin.id, action === "suspend", explanation);
+        const posts = await changeMemberSuspension(target, admin.id, action === "suspend", action === "suspend" ? context || explanation || null : explanation);
         after(async () => {
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
         });

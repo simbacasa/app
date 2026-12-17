@@ -50,7 +50,7 @@ export default async function OnboardingReview({ searchParams }: {
       <Link className="v6-link" href={`?state=${state}&lang=${de ? "en" : "de"}`}>{de ? "English" : "Deutsch"}</Link>
     </div>
     {state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
-      state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
+      state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
         <section className="special-window border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
           <WindowTitleBar label="SimbaCasa" />
           {state === "welcome" && <CompletionBanner scene="welcome" locale={de ? "de" : "en"} />}

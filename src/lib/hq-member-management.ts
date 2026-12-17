@@ -15,7 +15,7 @@ export async function changeMemberInvitationAccess(id: string, actor: string, di
   });
 }
 
-export async function changeMemberSuspension(id: string, actor: string, suspend: boolean, reason: string, reportId?: number) {
+export async function changeMemberSuspension(id: string, actor: string, suspend: boolean, reason: string | null, reportId?: number) {
   return withPostOwnerLock(id, async tx => {
     await assertHqMemberTarget(tx, id, actor);
     const [person] = await tx.update(users).set({ isBanned: suspend, updatedAt: new Date() })
@@ -59,8 +59,9 @@ export async function changeMemberSuspension(id: string, actor: string, suspend:
         .where(and(eq(reports.id, reportId), eq(reports.status, "open"))).returning({ id: reports.id });
       if (!report) throw new HqMemberError("This report has already been handled.");
     }
+    const action = suspend ? (reportId ? "member-moderation-suspended" : "member-suspended") : "member-restored";
     await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
-      VALUES (${actor}, ${suspend ? "member-suspended" : "member-restored"}, ${id}, ${reason})`);
+      VALUES (${actor}, ${action}, ${id}, ${reason})`);
     return changes;
   });
 }

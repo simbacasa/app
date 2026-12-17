@@ -23,6 +23,7 @@ export async function auditMemberSafety(tx: Tx, actor: string, action: string, f
 }
 
 export async function saveMemberSafetyFlag(memberId: string, actor: string, input: SafetyInput) {
+  if (!input.context.trim()) throw new HqMemberError("Document why this safety flag is needed.", 400);
   return withPostOwnerLock(memberId, async tx => {
     await assertHqMemberTarget(tx, memberId, actor);
     const [existing] = await tx.select().from(flags).where(eq(flags.memberId, memberId)).for("update");

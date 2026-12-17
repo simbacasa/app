@@ -4,7 +4,7 @@ import { communityActivationPending, eligibleForActivation } from "@/lib/communi
 import { accountEmailNeeded } from "@/lib/onboarding-progress";
 import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationTransmission } from "@/components/v6/application-transmission";
-import { BackLink } from "@/components/v6/back-link";
+import { BackToSimbaCasa } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
 import Link from "next/link";
@@ -59,7 +59,6 @@ export default async function VerifyPage({ searchParams }: {
       </div>
     );
   }
-  const rulesHref = !user.onboardingCompletedAt && user.houseRulesAcceptedAt ? `${join}&step=rules` : null;
   const pending = user.idCheckStatus === "submitted";
   if (pending && user.memberStatus === "pending" && user.applicationFollowupRequestedAt && !user.applicationFollowupAnsweredAt) {
     return <ApplicationFollowupForm question={user.applicationFollowupQuestion}
@@ -68,14 +67,15 @@ export default async function VerifyPage({ searchParams }: {
   if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <ApplicationTransmission de={false} emailConfirmed={Boolean(user.accountEmailVerifiedAt)} emailHref={verifyEmail ? verificationLink : undefined} />
+        <BackToSimbaCasa de={de} />
+        <ApplicationTransmission de={de} emailConfirmed={Boolean(user.accountEmailVerifiedAt)} emailHref={verifyEmail ? verificationLink : undefined} />
       </div>
     );
   }
   const showUpload = idPhotoUploadsAvailable();
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
-      {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/explore"} /></div>}
+      <BackToSimbaCasa de={de} />
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>
         <LegalLanguageSelector locale={de ? "de" : "en"} />
@@ -86,8 +86,8 @@ export default async function VerifyPage({ searchParams }: {
           : "We check everyone’s identity so you know who you’re connecting with. Only the SimbaCasa team can see your ID photo and selfie. Both stay private."}
       </p>
       {!showUpload && (
-        <Link href="/privacy#id-photos" className="v6-link mt-1 inline-flex min-h-11 items-center text-sm">
-          How we handle your ID photos
+        <Link href="/legal#id-photos" className="v6-link mt-1 inline-flex min-h-11 items-center text-sm">
+          {de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
         </Link>
       )}
 

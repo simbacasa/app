@@ -4,7 +4,6 @@ import { currentUser } from "@/lib/session";
 import { marketplaceApplicationStep, onboardingReady } from "@/lib/onboarding-progress";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { LocalizedSiteFooter } from "@/components/site-footer";
-import { renewalTestEnabled } from "@/lib/membership-contract";
 import { InitialLoading } from "@/components/v6/initial-loading";
 import { AppScrollRestoration } from "@/components/v6/app-scroll-restoration";
 import { AppViewport } from "@/components/v6/app-viewport";
@@ -60,10 +59,6 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-function SiteFooter() {
-  return <LocalizedSiteFooter membershipActions={renewalTestEnabled()} />;
-}
-
 async function VerificationPrompt() {
   const viewer = await currentUser().catch(() => null);
   if (!viewer || viewer.isBanned || onboardingReady(viewer)) return null;
@@ -96,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <FormValidationFeedback />
               <PublicSiteChrome>
                 <Suspense fallback={null}>
-                  <SiteFooter />
+                  <LocalizedSiteFooter />
                 </Suspense>
               </PublicSiteChrome>
             </div>

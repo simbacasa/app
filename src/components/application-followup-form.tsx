@@ -1,3 +1,4 @@
+import { BackToSimbaCasa } from "./v6/back-link";
 import { WindowTitleBar } from "./v6/window-title-bar";
 
 export function ApplicationFollowupForm({ question, requestedAt, de, retry, returnTo }: {
@@ -8,6 +9,7 @@ export function ApplicationFollowupForm({ question, requestedAt, de, retry, retu
   returnTo: "verify" | "join";
 }) {
   return <div className="mx-auto max-w-xl px-5 py-10">
+    <BackToSimbaCasa de={de} />
     <section className="special-window">
       <WindowTitleBar label={de ? "Deine Bewerbung" : "Your application"} />
       <form action="/api/join/followup" method="post" className="space-y-4 p-5 sm:p-8">

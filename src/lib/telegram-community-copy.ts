@@ -1,4 +1,16 @@
+import { JOINING_CENTS } from "./community-activation-policy";
+import emailCatalogue from "./transactional-email/catalogue.json";
+
 type Copy = readonly [heading: string, body: string, button: string, path: string];
+
+function readyToJoin(locale: "en" | "de"): Copy {
+  const copy = emailCatalogue["ready-to-join"][locale];
+  return [copy.heading, copy.intro, copy.action, "/join/activate"];
+}
+
+const joiningAmount = (locale: "en-IE" | "de-DE") => new Intl.NumberFormat(locale, {
+  style: "currency", currency: "EUR", minimumFractionDigits: JOINING_CENTS % 100 === 0 ? 0 : 2,
+}).format(JOINING_CENTS / 100);
 
 const messages = {
   connected: [
@@ -17,9 +29,14 @@ const messages = {
     ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
     ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
   ],
-  joining: [
-    ["You're almost in! 🦁", "Your application has been approved. One last step: your €5 joining contribution, including your ID check.", "Join the pride", "/join/activate"],
-    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 5 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
+  readyToJoin: [readyToJoin("en"), readyToJoin("de")],
+  joiningContribution: [
+    ["You're almost in! 🦁", `Your application has been approved. One last step: activate your account with a one-time contribution of ${joiningAmount("en-IE")}.`, "Join the pride", "/join/activate"],
+    ["Du bist fast dabei! 🦁", `Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Aktiviere dein Konto mit einem einmaligen Beitrag von ${joiningAmount("de-DE")}.`, "Teil der Community werden", "/join/activate"],
+  ],
+  freeJoining: [
+    ["You're in! 🦁", "Your application has been approved. You can now join SimbaCasa for free.", "Join the pride", "/join/activate"],
+    ["Du bist dabei! 🦁", "Deine Bewerbung wurde angenommen. Du kannst jetzt kostenlos bei SimbaCasa mitmachen.", "Teil der Community werden", "/join/activate"],
   ],
   welcome: [
     ["Welcome to SimbaCasa! 🦁", "You're officially part of our community. You can now discover, find and share homes.", "Explore SimbaCasa", "/sign-in?welcome=1"],

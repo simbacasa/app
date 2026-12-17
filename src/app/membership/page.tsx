@@ -76,7 +76,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
     <div className="mx-auto max-w-4xl px-5 pt-4 pb-8 sm:px-8 sm:pt-6" lang={uiLocale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <HistoryBack fallback="/" />
-
+        <LegalLanguageSelector locale={locale} />
       </div>
 
       <header className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 sm:mt-8 sm:gap-x-8">
@@ -94,10 +94,9 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       </header>
 
       <section lang={locale} aria-labelledby="membership-annual" className="mt-7 sm:mt-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">Choose your roar.</h2>
-          <LegalLanguageSelector locale={locale} />
-        </div>
+        <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">
+          {contractualGerman ? "Wähle deinen Roar." : "Choose your roar."}
+        </h2>
         {until && (
           <Notification tone={justPaid ? "success" : "info"} className="mt-5">
             {justPaid && (contractualGerman ? "Danke! " : "Thank you! ")}
@@ -123,7 +122,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           {contractualGerman ? "Nach einer Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen."
             : "If you cancel, you keep publishing access through the paid period."}
         </p>
-        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={contractualGerman ? "/terms#mitgliedschaft" : "/terms#membership"}>
+        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={contractualGerman ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"}>
           {contractualGerman ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
       </section>

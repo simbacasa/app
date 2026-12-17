@@ -1,4 +1,8 @@
 import { communityMessagePayload, sendCommunityMessage } from "./telegram-direct";
+import { telegramCommunityCopy } from "./telegram-community-copy";
+import { generalInterfaceLanguage } from "./interface-language";
+import { createHash } from "node:crypto";
+import { sendAccountEmail } from "./billing-email";
 import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy } from "@/lib/home-type-copy";
@@ -89,16 +93,29 @@ async function dm(userId: string, html: string) {
 /* ---------------------------------------------------------------- joining */
 
 export async function onMemberApproved(userId: string) {
-  await quietly("send the onboarding update", async () => {
+  try {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (!person) return;
-    if (onboardingReady(person)) {
+    if (eligibleForActivation(person)) {
+      const notice = launchWaiverAt(person) ? "freeJoining" : "joiningContribution";
+      const tasks = [sendCommunityMessage(userId, "community-joining-request", notice)];
+      if (person.accountEmail && person.communityApprovedAt) {
+        const de = generalInterfaceLanguage() === "de";
+        const copy = telegramCommunityCopy("readyToJoin", de);
+        const url = siteUrl(de ? "/join/activate?lang=de" : "/join/activate");
+        const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
+        tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.heading, `${copy.body}\n\n${url}`,
+          { scenario: "ready-to-join", locale: de ? "de" : "en", actionUrl: url }).then(() => undefined));
+      }
+      const deliveries = await Promise.allSettled(tasks);
+      if (deliveries.some(result => result.status === "rejected")) console.warn("Ready-to-join delivery needs review.");
+    } else if (isBotConfigured() && onboardingReady(person)) {
       await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
       await approveWaitingGroupRequest(userId);
-    } else if (eligibleForActivation(person) && !launchWaiverAt(person)) {
-      await sendCommunityMessage(userId, "community-joining-request", "joining");
     }
-  });
+  } catch {
+    console.warn("Could not check the current onboarding notification state.");
+  }
 }
 
 export async function onApplicationSubmitted(userId: string) {
@@ -139,6 +156,23 @@ export async function onIdChecked(userId: string, decision: "verified" | "reject
     if (person?.idCheckStatus !== "rejected" || !person.idCheckedAt) return;
     await sendCommunityMessage(userId, `identity-retry:${person.idCheckedAt.toISOString()}`, "identity");
   });
+}
+
+/** Moderation notices must still be deliverable after access is suspended. */
+export async function notifyModerationSuspension(userId: string, explanation: string): Promise<boolean> {
+  if (!isBotConfigured()) return false;
+  try {
+    const chatId = await telegramIdOf(userId);
+    if (!chatId) return false;
+    await botCall("sendMessage", {
+      chat_id: chatId, parse_mode: "HTML",
+      text: `<b>Your SimbaCasa account has been suspended</b>\n\n${escapeHtml(explanation)}\n\nIf you have questions, contact hello@simbacasa.com.`,
+      link_preview_options: { is_disabled: true },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function onCommunityActivated(userId: string) {

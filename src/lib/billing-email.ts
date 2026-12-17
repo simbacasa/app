@@ -30,7 +30,7 @@ export function accountEmailDeliveryAvailable(to: string) {
   return hostedStaging() || membershipTestInbox(to);
 }
 
-export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
+export async function sendAccountEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   if (!accountEmailDeliveryAvailable(to)) return false;
   return sendTransactionalEmail(key, to, subject, text, !productionAccountEmail(), design);
 }
@@ -45,7 +45,7 @@ export async function sendBillingEmail(key: string, to: string, subject: string,
   return sendTransactionalEmail(key, to, subject, text, true, design);
 }
 
-// Callers decide who may receive mail: sendBillingEmail and sendAccountVerificationEmail.
+// Callers decide who may receive mail: sendBillingEmail and sendAccountEmail.
 async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean, design?: EmailDesign) {
   const db = getDb();
   const attemptedAt = new Date();

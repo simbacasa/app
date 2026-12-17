@@ -25,6 +25,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
   const [selected, setSelected] = useState<MemberChoice | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const suspending = selected?.action === "suspend";
   const deleting = selected?.action === "delete" || selected?.action === "delete-and-flag";
   const retaining = selected?.action === "delete-and-flag" || selected?.action === "correct-retained-flag";
 
@@ -66,9 +67,11 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
         </li>)}
       </ul>}
     </div>
-    {selected && <RetroDialog title={selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
+    {selected && <RetroDialog title={suspending ? `Suspend ${name}?` : selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
       <form className="space-y-3" onSubmit={submit}>
-        <p className="font-medium">{name}</p>
+        {suspending ? (
+          <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time.</p>
+        ) : <p className="font-medium">{name}</p>}
         {deleting && <>
           <p>Access, invitations and active sessions will end. Posts leave discovery and the account deletion workflow will remove eligible data and stop future subscription charges.</p>
           {impact && <p className="text-sm">{impact.offers} active offers · {impact.searches} active searches · Publishing membership {impact.billing?.replaceAll("_", " ") ?? "none"}</p>}
@@ -81,16 +84,17 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
             {Object.entries(selected.categories).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
           </select>
         </label>}
-        {selected.action !== "flag" && <label className="block">
-          <span className="label">{retaining ? "Why this record needs to be retained" : "Reason for this decision"}</span>
+        {!suspending && <label className="block">
+          <span className="label">{retaining ? "Why this record needs to be retained" : selected.action === "flag" ? "Reason for this safety flag" : "Reason for this decision"}</span>
           <textarea name="reason" className="field" rows={3} maxLength={500} required
-            defaultValue={retaining ? selected.context : undefined} />
+            defaultValue={retaining || selected.action === "flag" ? selected.context : undefined} />
         </label>}
-        {selected.action === "flag" && <label className="block">
-          <span className="label">Supporting context (optional)</span>
-          <textarea name="notes" className="field" rows={2} maxLength={500} defaultValue={selected.context} />
-        </label>}
-        <p className="text-sm text-ink-muted">Keep it brief. Leave out contact details and information from identity documents.</p>
+        {suspending ? (
+          <details>
+            <summary className="v6-link cursor-pointer text-sm">Internal note (optional)</summary>
+            <textarea name="notes" aria-label="Internal note" className="field mt-2" rows={2} maxLength={500} />
+          </details>
+        ) : <p className="text-sm text-ink-muted">Keep it brief. Leave out contact details and information from identity documents.</p>}
         {error && <p role="alert" className="field-validation-message">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setSelected(null)}>Cancel</button>

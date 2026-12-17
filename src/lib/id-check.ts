@@ -83,7 +83,7 @@ export async function reviewIdCheck(
       kind: "r2_object" as const, bucket: "id" as const, ref,
     }))).returning({ id: deletionCleanup.id }) : [];
     const waiver = newApproval ? launchWaiverAt(person) : null;
-    const activate = decision === "verified" && (!person.communityActivationRequired || Boolean(waiver));
+    const activate = decision === "verified" && !person.communityActivationRequired;
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
       idCheckedAt: now, idCheckedById: adminId, updatedAt: now,
@@ -93,7 +93,6 @@ export async function reviewIdCheck(
         ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
         ...(activate && !accountEmailNeeded(person) ? {
           onboardingCompletedAt: person.onboardingCompletedAt ?? now,
-          ...(newApproval ? { communityActivatedAt: person.communityActivatedAt ?? now } : {}),
         } : {}),
         ...(person.memberStatus === "pending" ? {
           memberStatus: "member" as const, reviewedById: adminId, reviewedAt: now,

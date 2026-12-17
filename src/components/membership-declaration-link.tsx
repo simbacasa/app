@@ -37,7 +37,7 @@ export function MembershipDeclarationLink({ withdraw = false, de = false, childr
 
   return <>
     <a href={href} className={className} aria-haspopup={openInMembership ? undefined : "dialog"} aria-busy={loading} onClick={open}>{children}</a>
-    {dialog && <MembershipDeclarationForm key={dialog.locale} {...dialog} withdraw={withdraw}
+    {dialog && <MembershipDeclarationForm {...dialog} withdraw={withdraw}
       onDismiss={(received) => { setDialog(undefined); if (received) router.refresh(); }}
       onLanguageChange={(locale) => void load(locale).catch(() => setDialog({ ...dialog, locale }))} />}
   </>;

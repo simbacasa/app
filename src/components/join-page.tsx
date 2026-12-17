@@ -16,7 +16,7 @@ import { AvatarZoom } from "./avatar-zoom";
 import { JoinForm } from "./join-form";
 import { TelegramEntry } from "./telegram-entry";
 import { OnboardingStage } from "./onboarding-steps";
-import { BackLink } from "./v6/back-link";
+import { BackLink, BackToSimbaCasa } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
 import { ApplicationTransmission } from "./v6/application-transmission";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
@@ -37,10 +37,9 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   const language: Record<string, string> = de ? { lang: "de" } : {};
   const returnTo = safeReturnPath(next);
   const here = code ? `/join/${encodeURIComponent(code)}` : "/join";
-  const query = new URLSearchParams({
-    ...(returnTo !== "/" ? { next: returnTo } : {}),
-    ...(step ? { step } : {}), ...(de ? { lang: "de" } : {}),
-  });
+  const query = new URLSearchParams({ ...(returnTo !== "/" ? { next: returnTo } : {}), ...language });
+  const continueHref = query.size ? `${here}?${query}` : here;
+  if (step) query.set("step", step);
   const entry = query.size ? `${here}?${query}` : here;
 
   const needsInvite = Boolean(viewer && !viewer.isBanned && needsApplicationInvitation(viewer));
@@ -96,7 +95,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   if (needsInvite && (referred || membership === "member") && !failed) {
     return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
-      <JoinForm de={de} referred code={code} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
+      <BackToSimbaCasa de={de} />
+      <JoinForm viewerId={viewer.id} de={de} referred code={code} continueHref={continueHref} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
         defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
     </div>;
   }
@@ -118,6 +118,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
   if (!blocked && viewer.memberStatus === "pending" && viewer.houseRulesAcceptedAt && viewer.joinRequestedAt && !revisitProfile && !revisitRules) {
     return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
+      <BackToSimbaCasa de={de} />
       <div className="mb-2"><BackLink href={rulesHref}>{de ? "Zurück zu den Hausregeln" : "Back to House Rules"}</BackLink></div>
       <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)} identityConfirmed={viewer.idCheckStatus === "verified"} emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({next: entry, ...language})}` : undefined} />
     </div>;
@@ -128,6 +129,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     && (!viewer.houseRulesAcceptedAt || revisitRules);
   return (
     <div className={showRules ? "mx-auto max-w-[38rem] px-3 pt-1 pb-5 sm:px-4 md:max-w-[42rem]" : "mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14"}>
+      <BackToSimbaCasa de={de} />
       {blocked ? (
         <>
           <h1 className="v6-h1">{de ? "Du kannst gerade nicht fortfahren." : "You can’t continue right now."}</h1>
@@ -135,10 +137,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
         </>
       ) : !viewer.onboardingProfileAt || revisitProfile || (accountEmailNeeded(viewer) && !viewer.houseRulesAcceptedAt) ? (
         <>
-          {viewer.communityEntrySource && <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link mb-3 inline-flex min-h-11 items-center">
-            {de ? "Den NoticeGlobe entdecken" : "Discover the NoticeGlobe"}
-          </Link>}
-          <JoinForm de={de} referred={referred} code={code} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)}
+          <JoinForm viewerId={viewer.id} de={de} referred={referred} code={code} continueHref={continueHref} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)}
             defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (
@@ -161,7 +160,6 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
               : "Submit your identity information to send your application to our team."}
           </p>
           {!viewer.joinRequestedAt && <Link href={de ? "/verify?lang=de" : "/verify"} className="btn btn-primary mt-3">{de ? "Identität bestätigen" : "Confirm identity"}</Link>}
-          <Link href="/" className="v6-link mt-3 inline-flex min-h-11 items-center">Take me home</Link>
         </>
       ) : (
         <>

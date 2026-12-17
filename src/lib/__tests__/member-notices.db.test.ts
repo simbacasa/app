@@ -132,7 +132,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(bodies()).toHaveLength(0);
   });
 
-  it("selects German from Telegram until an explicit site preference supersedes it", async () => {
+  it("keeps routine Telegram membership notices in English regardless of older language preferences", async () => {
     const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
     await db`update users set telegram_language='de' where id=${member}`;
     await enqueueMembershipNotice(getDb(), member, "test-activated", { notice: "paid" });
@@ -143,8 +143,8 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await db`update users set website_language='de' where id=${member}`;
     await enqueueMembershipNotice(getDb(), member, "test-failed", { notice: "failed" });
     await dispatchMembershipNotices(member);
-    expect(bodies()).toEqual([expect.stringContaining("Danke für deinen Beitrag"), expect.stringContaining("See you around"),
-      expect.stringContaining("Ein kleiner Schluckauf")]);
+    expect(bodies()).toEqual([expect.stringContaining("Thanks for your roar"), expect.stringContaining("See you around"),
+      expect.stringContaining("A little hiccup")]);
   });
 
   it.each([true, false])("combines only if publication is already confirmed at the dispatch decision (%s)", async alreadyPublished => {
@@ -187,10 +187,12 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     const { onMemberApproved, onCommunityActivated } = await import("@/lib/bot");
     vi.stubEnv("TELEGRAM_WELCOME_STICKER_ID", "test-welcome");
     await db`update users set community_activation_required=true, community_entry_source='telegram',
+      community_approved_at=now(), join_requested_at=now(), account_email_verified_at=now(),
       community_launch_waived_at=case when ${waived} then now() else null end
       where id=${member}`;
     await onMemberApproved(member);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([]);
+    expect(bodies()).toEqual([expect.stringContaining(waived ? "join SimbaCasa for free" : "activate your account with a one-time contribution of €5.")]);
     await db`update users set community_activated_at=now() where id=${member}`;
     bot.script(call => call.method === "sendSticker" ? "timeout" : undefined);
     await onCommunityActivated(member);
@@ -199,7 +201,81 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       { method: "sendSticker", params: { chat_id: 990001, sticker: "test-welcome" } },
     ]);
     const milestone = bot.calls.findIndex(call => call.method === "sendSticker");
-    expect(bot.calls[milestone - 1]).toMatchObject({ method: "sendMessage", params: { text: expect.stringContaining("Welcome to the pride") } });
+    expect(bot.calls[milestone - 1]).toMatchObject({ method: "sendMessage", params: { text: expect.stringContaining("Welcome to SimbaCasa!") } });
+  });
+
+  it("sends one ready-to-join email and Telegram message in both approval orders across deletion and reapplication", async () => {
+    const { requestAccountEmail, verifyAccountEmail } = await import("../account-email");
+    const { deleteAccount } = await import("../account-deletion");
+    const { activateWaivedCommunityAccount } = await import("../community-joining");
+    const { onApplicationSubmitted, onCommunityActivated, onIdChecked, onMemberApproved } = await import("../bot");
+    const { reviewIdCheck } = await import("../id-check");
+    configureLaunch();
+    vi.stubEnv("APP_ENV", "staging");
+    vi.stubEnv("BETTER_AUTH_URL", "https://staging.simbacasa.test");
+    vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic");
+    vi.stubEnv("TELEGRAM_WELCOME_STICKER_ID", "test-welcome");
+    const providerFetch = globalThis.fetch;
+    const mails: { subject: string; htmlbody: string; to: { email_address: { address: string } }[] }[] = [];
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) !== "https://cpaas.zoho.eu/v1.1/email") return providerFetch(input, init);
+      mails.push(JSON.parse(String(init?.body)));
+      return Response.json({ request_id: `test-ready-${mails.length}` });
+    });
+
+    const email = "reapplication@example.com";
+    const applicant = "itest_telegram_reapplicant";
+    const operator = "itest_telegram_operator";
+    await createUser(db, operator, { isAdmin: true });
+    const submission = new Date("2026-12-05T10:00:00Z");
+    for (const [index, id] of [member, applicant].entries()) {
+      if (index) await createUser(db, id, { telegramId: 990001 });
+      await db`insert into accounts (id, user_id, account_id, provider_id) values (${id}, ${id}, '990001', 'telegram')`;
+      const [initial] = await db`select account_email, account_email_verified_at, community_approved_at, community_activated_at,
+        community_launch_waived_at from users where id=${id}`;
+      expect(Object.values(initial)).toEqual([null, null, null, null, null]);
+      await db`update users set member_status='pending', id_check_status='submitted', account_email_required=true,
+        community_activation_required=true, community_entry_source='telegram', join_requested_at=${submission} where id=${id}`;
+      await onApplicationSubmitted(id);
+      const challenge = await requestAccountEmail(id, email);
+      expect(challenge.status).toBe("send");
+      if (challenge.status !== "send") throw new Error("Missing synthetic email challenge");
+      const { token } = challenge;
+      async function confirmEmail() {
+        expect(await verifyAccountEmail(token)).toBe(true);
+        expect(await requestAccountEmail(id, email)).toEqual({ status: "verified" });
+        await onMemberApproved(id);
+      }
+      async function approve() {
+        expect(await reviewIdCheck(id, "verified", operator, "pending")).toBe(true);
+        await onIdChecked(id, "verified");
+      }
+      await (index === 0 ? confirmEmail() : approve());
+      expect(mails).toHaveLength(index);
+      expect(bodies().filter(body => body.includes("join SimbaCasa for free"))).toHaveLength(index);
+      await (index === 0 ? approve() : confirmEmail());
+      await Promise.all([onMemberApproved(id), onMemberApproved(id)]);
+      expect(mails).toHaveLength(index + 1);
+      expect(mails[index]).toMatchObject({
+        subject: "[SimbaCasa test] 🦁 You're in!",
+        htmlbody: expect.stringContaining("/join/activate"),
+        to: [{ email_address: { address: email } }],
+      });
+      expect(bodies().filter(body => body.includes("join SimbaCasa for free"))).toHaveLength(index + 1);
+      expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(index);
+      expect(await activateWaivedCommunityAccount(id)).toBe(true);
+      await onCommunityActivated(id);
+      await onCommunityActivated(id);
+      expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(index + 1);
+      expect(bodies().filter(body => body.includes("officially part of our community"))).toHaveLength(index + 1);
+      if (index === 0) {
+        expect(await deleteAccount(id)).toMatchObject({ deleted: true });
+        expect(await db`select id from users where id=${id}`).toEqual([]);
+        expect(await db`select id from accounts where provider_id='telegram' and account_id='990001'`).toEqual([]);
+        expect(await db`select user_id from account_email_challenges where user_id=${id}`).toEqual([]);
+        expect(await db`select user_id from bot_notices where user_id=${id}`).toEqual([]);
+      }
+    }
   });
 
   it.each(["disabled", "rejected", "timeout"] as const)("keeps the paid membership text settled when the optional sticker is %s", async outcome => {

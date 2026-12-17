@@ -133,7 +133,9 @@ describe.skipIf(!hasTestDatabase)("HQ member safety", () => {
     await db`update housing_requests set launch_entitled=true where id=${search}`;
     await changeMemberInvitationAccess(member, actor, true, context);
     expect((await db`select invitations_disabled from users where id=${member}`)[0].invitations_disabled).toBe(true);
-    await changeMemberSuspension(member, actor, true, context);
+    await changeMemberSuspension(member, actor, true, null);
+    expect(await db`select actor_id, reason, created_at from hq_audit where target=${member} and action='member-suspended'
+      order by id desc limit 1`).toEqual([{ actor_id: actor, reason: null, created_at: expect.any(Date) }]);
     expect((await db`select status from housing_requests where id=${search}`)[0].status).toBe("hidden");
     await moderatePost({ kind: "offer", id: independent, action: "hide", actorId: actor, reason: context });
     await db`update availability_blocks set start_day=${todayInBerlin() - 3}, end_day=${todayInBerlin() - 1} where listing_id=${expired}`;

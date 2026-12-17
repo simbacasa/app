@@ -1,19 +1,22 @@
 "use client";
 
-import { LegalLanguageSelector, readLegalLanguage } from "./legal-language-selector";
-import type { LegalLanguage } from "@/lib/legal-language";
 import Link from "next/link";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/application-profile";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
+import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
-export function JoinForm({ code, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
+// Keep unsaved answers in this tab's memory while the applicant visits the homepage.
+let applicationDraft: { viewerId: string; fields: FormData } | undefined;
+
+export function JoinForm({ viewerId, code, continueHref, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
+  viewerId?: string;
   code: string | null;
+  continueHref: string;
   de?: boolean;
   referred?: boolean;
   defaultApplication: ApplicationProfile | null;
@@ -21,15 +24,33 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
   defaultAccepted?: boolean;
   firstName?: string;
 }) {
-  const router = useRouter();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const linkError = de ? "Gib einen gültigen Link zu einer Website oder einem Social-Media-Profil ein." : "Enter a valid website or social media link.";
   const pending = de ? "Wird gespeichert…" : "Saving…";
 
-  const [legalLocale, setLegalLocale] = useState<LegalLanguage>("en");
-  useEffect(() => setLegalLocale(readLegalLanguage()), []);
-  const legalGerman = legalLocale === "de";
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const rulesTrigger = useRef<HTMLButtonElement>(null);
+  const language = de ? "de" : "en";
+  const agreement = de ? "Ich akzeptiere die Hausregeln." : "I agree to the House Rules.";
+
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!viewerId) return;
+    if (!applicationDraft || applicationDraft.viewerId !== viewerId) {
+      applicationDraft = undefined;
+      return;
+    }
+    const fields = applicationDraft.fields;
+    for (const name of ["motivation", "email", "socialUrl"]) {
+      const field = formRef.current?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.value = String(fields.get(name) ?? "");
+      }
+    }
+    const accepted = formRef.current?.elements.namedItem("accepted");
+    if (accepted instanceof HTMLInputElement) accepted.checked = fields.has("accepted");
+  }, [viewerId]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,8 +80,9 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
             : de ? "Prüfe deine Angaben und versuch es erneut." : "Check your details and try again.");
         return;
       }
+      if (applicationDraft?.viewerId === viewerId) applicationDraft = undefined;
       trackLaunchEvent("application_started");
-      router.refresh();
+      window.location.replace(continueHref);
     } catch {
       setError(de ? "Bitte versuch es erneut." : "Please try again.");
     } finally { setSending(false); }
@@ -68,7 +90,9 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
 
   return <section lang={de ? "de" : "en"} className="special-window border border-petrol-deep bg-paper text-left shadow-[3px_3px_0_var(--color-line-strong)]">
     <WindowTitleBar label={de ? "Bei SimbaCasa bewerben" : "Apply to join SimbaCasa"} />
-    <form className="space-y-4 p-4 sm:p-5" onSubmit={submit}>
+    <form ref={formRef} className="space-y-4 p-4 sm:p-5" onSubmit={submit} onChange={(event) => {
+      if (viewerId) applicationDraft = { viewerId, fields: new FormData(event.currentTarget) };
+    }}>
       <p className="font-retro text-sm">{de ? "Schritt 1 von 2 · Deine Bewerbung" : "Step 1 of 2 · Your application"}</p>
       {firstName && <p className="v6-h2 text-petrol">{de ? `Hallo, ${firstName}!` : `Hello, ${firstName}!`}</p>}
       <h1 className="v6-h2 text-petrol"><label htmlFor="application-motivation">{de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?"}</label></h1>
@@ -90,23 +114,28 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
           {de ? "So können wir dich noch ein bisschen besser kennenlernen." : "Another way for us to get to know you."}
         </p>
       </div>
-      <div lang={legalLocale}>
-        <div className="flex justify-end"><LegalLanguageSelector locale={legalLocale} onChange={setLegalLocale} /></div>
-        {referred && <InvitationPrivacyNotice language={legalLocale} />}
-        <label className="flex min-h-11 items-start gap-2 text-sm">
-          <input className="mt-1 accent-petrol" name="accepted" type="checkbox" defaultChecked={defaultAccepted} required />
-          <span>{legalGerman ? "Ich akzeptiere die" : "I agree to the"}{" "}
-            <Link className="v6-link" target="_blank" rel="noopener" href={legalGerman ? "/house-rules?lang=de" : "/house-rules?lang=en"}>
-              {legalGerman ? "Hausregeln" : "House Rules"}
-            </Link>.
+      <div>
+        {referred && <InvitationPrivacyNotice language={language} showPrivacyLink={false} />}
+        <div className="flex min-h-11 items-start gap-2 text-sm">
+          <input id="application-house-rules" className="mt-1 accent-petrol" name="accepted" type="checkbox"
+            aria-label={agreement} defaultChecked={defaultAccepted} required />
+          <span>
+            <label htmlFor="application-house-rules">{de ? "Ich akzeptiere die" : "I agree to the"}</label>{" "}
+            <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link cursor-pointer" onClick={() => setRulesOpen(true)}>
+              {de ? "Hausregeln" : "House Rules"}
+            </button>.
           </span>
-        </label>
-        <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/privacy?lang=${legalLocale}`} target="_blank" rel="noopener">
-          {legalGerman ? "Datenschutzerklärung" : "Privacy Notice"}
+        </div>
+        <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/legal?lang=${language}#privacy`} target="_blank" rel="noopener">
+          {de ? "Datenschutzerklärung" : "Privacy Notice"}
         </Link>
       </div>
       {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end"><button className="btn btn-primary" disabled={sending}>{sending ? pending : de ? "Weiter zur Identitätsprüfung" : "Continue to identity check"}</button></div>
     </form>
+    {rulesOpen && <HouseRulesDialog onClose={() => {
+      setRulesOpen(false);
+      requestAnimationFrame(() => rulesTrigger.current?.focus({ preventScroll: true }));
+    }} />}
   </section>;
 }

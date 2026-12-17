@@ -260,13 +260,13 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
                 if (cameraState !== null) closeCamera();
                 privacyDialog.current?.showModal();
               }}>
-        {de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}
+        {de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
       </button>
       <dialog ref={privacyDialog} aria-labelledby={`${inputId}-privacy`}
               className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-hidden border border-petrol bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)] backdrop:bg-ink/40">
         <div className="flex max-h-[calc(85dvh-2px)] flex-col">
           <div className="shrink-0">
-            <WindowTitleBar label={<span id={`${inputId}-privacy`}>{de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}</span>} />
+            <WindowTitleBar label={<span id={`${inputId}-privacy`}>{de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}</span>} />
           </div>
           <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 text-sm leading-relaxed text-ink-muted">
             <IdPhotoPrivacy de={de} />

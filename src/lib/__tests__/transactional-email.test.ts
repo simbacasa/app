@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { emailAlias, emailCatalogue, renderEmailTemplate, renderTransactionalEmail, type EmailDesign, type EmailScenario } from "../transactional-email/render";
 
 describe("approved transactional email collection", () => {
-  it("renders 38 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
+  it("renders 40 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
     const aliases = new Set<string>();
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
@@ -15,7 +15,7 @@ describe("approved transactional email collection", () => {
         expect(template).not.toContain("PREVIEW-ONLY");
       }
     }
-    expect(aliases.size).toBe(38);
+    expect(aliases.size).toBe(40);
   });
 
   it("merges all variants without leaking template fields and preserves the message in both MIME parts", () => {
@@ -27,7 +27,7 @@ describe("approved transactional email collection", () => {
           const message = locale === "de" ? "Vertragsreferenz: SC-42\nBetrag: 37,00 €" : "Contract reference: SC-42\nAmount: €37.00";
           const rendered = renderTransactionalEmail({ scenario, locale, actionUrl }, message);
           expect(rendered.html).not.toMatch(/{{[#/a-z]/);
-          if (scenario === "verify-email") {
+          if (scenario === "verify-email" || scenario === "ready-to-join") {
             expect(rendered.html).toContain(actionUrl);
             expect(rendered.text).toContain(actionUrl);
           } else {
@@ -38,6 +38,31 @@ describe("approved transactional email collection", () => {
           expect(noAction.html).not.toContain('href=""');
         }
       }
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("uses one lion face in every subject, with readable dark colours and a gold action", () => {
+    for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
+      for (const locale of ["en", "de"] as const) {
+        const result = renderTransactionalEmail({ scenario, locale }, "Example");
+        expect(result.subject).toMatch(/^🦁 /u);
+        expect(result.subject.match(/🦁/gu)).toHaveLength(1);
+        expect(result.html).toContain("prefers-color-scheme:dark");
+        expect(result.html).toContain(".paper{background-color:#1C302E!important");
+        expect(result.html).toContain(".body-copy{color:#F4F1E9!important}");
+        expect(result.html).toContain(".action-cell{background-color:#FDA52F!important");
+      }
+    }
+  });
+
+  it("keeps a labelled fallback link and the full link in the plain-text verification email", () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://simbacasa.com");
+    try {
+      const url = "https://simbacasa.com/account-email/confirm?token=synthetic";
+      const result = renderTransactionalEmail({ scenario: "verify-email", locale: "en", actionUrl: url }, "Example");
+      expect(result.html).toContain(`href="${url}">Open the link</a>`);
+      expect(result.html).not.toContain(`>${url}<`);
+      expect(result.text).toContain(url);
     } finally { vi.unstubAllEnvs(); }
   });
 

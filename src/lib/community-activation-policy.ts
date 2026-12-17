@@ -1,5 +1,7 @@
 import type { User } from "@/db/schema";
 
+export const JOINING_CENTS = 500;
+
 type Activation = Partial<Pick<User, "communityActivationRequired" | "communityActivatedAt" | "communityEntrySource">>;
 type Approval = Pick<User, "isBanned" | "memberStatus" | "idCheckStatus" | "accountEmailVerifiedAt"
   | "communityEntrySource" | "communityApprovedAt" | "communityActivationRequired"

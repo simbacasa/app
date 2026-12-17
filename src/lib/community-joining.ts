@@ -4,13 +4,13 @@ import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { communityJoiningPayments, users } from "@/db/schema";
 import { siteUrl } from "./bot";
-import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
+import { eligibleForActivation, JOINING_CENTS, launchWaiverAt } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
 import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
 import { stripe } from "./stripe-membership";
 
-export const JOINING_CENTS = 500;
+export { JOINING_CENTS } from "./community-activation-policy";
 const LEGACY_JOINING_CENTS = 700;
 export const JOINING_PURPOSE = "community-joining";
 
@@ -26,7 +26,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
   if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
   return getDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
-    if (!person || !eligibleForActivation(person) || launchWaiverAt(person)) throw new JoiningCheckoutError("ineligible");
+    if (!person || !eligibleForActivation(person)) throw new JoiningCheckoutError("ineligible");
     const next = onboardingReturnPath(returnTo);
     if (next && next !== person.onboardingReturnPath) {
       await tx.update(users).set({ onboardingReturnPath: next }).where(eq(users.id, userId));
@@ -45,13 +45,13 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
         if (!intent || !["canceled", "requires_payment_method"].includes(intent.status)) throw new JoiningCheckoutError("pending");
       }
       if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()
-        && session.amount_total === JOINING_CENTS && session.metadata?.joiningTaxMode === taxMode) return session.url;
+        && session.amount_total === JOINING_CENTS && session.locale === locale && session.metadata?.joiningTaxMode === taxMode) return session.url;
       if (session.status === "open") await client.checkout.sessions.expire(session.id);
     }
     const price = await client.prices.retrieve(process.env.STRIPE_COMMUNITY_JOINING_PRICE!);
     if (!price.active || price.livemode || price.type !== "one_time" || price.currency !== "eur"
       || price.unit_amount !== JOINING_CENTS || price.tax_behavior !== "inclusive") throw new JoiningCheckoutError("unavailable");
-    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode])).digest("hex");
+    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode, locale])).digest("hex");
     const session = await client.checkout.sessions.create({
       mode: "payment",
       ...membershipCheckoutTax(taxMode),
@@ -72,7 +72,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
   });
 }
 
-/** Recover approved launch applications that were submitted before the waiver was recorded. */
+/** Activate an eligible launch applicant after they choose to join for free. */
 export async function activateWaivedCommunityAccount(userId: string): Promise<boolean> {
   return getDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
@@ -102,9 +102,12 @@ export async function recordJoiningPayment(session: Stripe.Checkout.Session, pai
     if (!person || !attempt || attempt.checkoutId !== session.id || attempt.paidAt
       || attempt.approvalAt.toISOString() !== session.metadata?.approval) return null;
     await tx.update(communityJoiningPayments).set({ paidAt, paymentIntentId }).where(eq(communityJoiningPayments.userId, userId));
-    if (!eligibleForActivation(person) || launchWaiverAt(person)
+    if (!eligibleForActivation(person)
       || person.communityApprovedAt?.getTime() !== attempt.approvalAt.getTime()) return null;
-    await tx.update(users).set({ communityActivatedAt: paidAt, onboardingCompletedAt: paidAt, updatedAt: new Date() })
+    await tx.update(users).set({
+      communityActivatedAt: paidAt, onboardingCompletedAt: paidAt,
+      communityLaunchWaivedAt: launchWaiverAt(person), updatedAt: new Date(),
+    })
       .where(eq(users.id, userId));
     return userId;
   });
