@@ -149,6 +149,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
 
   it.each([true, false])("combines only if publication is already confirmed at the dispatch decision (%s)", async alreadyPublished => {
     const { enqueueMembershipNotice, dispatchMembershipNotices, notifyNewPublication } = await import("@/lib/telegram-membership");
+    vi.stubEnv("TELEGRAM_MEMBERSHIP_STICKER_ID", "test-roar");
     const journey = { attempt: "2eb1e041-031e-465f-9717-c7c88ceb2002", kind: "offer" as const };
     const id = await createListing(db, member, "published", "A test room");
     const publish = () => db`insert into publication_attempts (user_id, attempt_id, kind, post_id)
@@ -157,6 +158,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     if (alreadyPublished) await publish();
     await Promise.all([dispatchMembershipNotices(member), dispatchMembershipNotices(member)]);
     expect(bodies()).toHaveLength(1);
+    expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(1);
     if (!alreadyPublished) {
       expect(bodies()[0]).toContain("You're ready to share");
       await publish();
@@ -164,6 +166,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await Promise.all([notifyNewPublication(member, "offer", id, "A test room", journey.attempt),
       notifyNewPublication(member, "offer", id, "A test room", journey.attempt)]);
     expect(bodies()).toHaveLength(alreadyPublished ? 1 : 2);
+    expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(1);
     expect(bodies().at(-1)).toContain(alreadyPublished ? "Your membership is active and your home" : "Your home is on the Noticeboard");
   });
   it.each(["paid", "reactivated"] as const)("sends Happy Roar only for a first paid activation (%s)", async notice => {
@@ -197,6 +200,28 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     ]);
     const milestone = bot.calls.findIndex(call => call.method === "sendSticker");
     expect(bot.calls[milestone - 1]).toMatchObject({ method: "sendMessage", params: { text: expect.stringContaining("Welcome to the pride") } });
+  });
+
+  it.each(["disabled", "rejected", "timeout"] as const)("keeps the paid membership text settled when the optional sticker is %s", async outcome => {
+    const { sendCommunityMessage } = await import("@/lib/telegram-direct");
+    vi.stubEnv("TELEGRAM_MEMBERSHIP_STICKER_ID", outcome === "disabled" ? "" : "test-roar");
+    bot.script(call => call.method !== "sendSticker" ? undefined : outcome === "timeout" ? "timeout"
+      : { ok: false, description: "Bad Request: wrong file identifier", error_code: 400 });
+    const key = "test-sticker-optional";
+    await sendCommunityMessage(member, key, "paid");
+    await sendCommunityMessage(member, key, "paid");
+    expect(bot.calls.map(call => call.method)).toEqual(outcome === "disabled" ? ["sendMessage"] : ["sendMessage", "sendSticker"]);
+    expect(await db`select outcome from bot_notices where user_id=${member} and notice_key=${key}`).toEqual([{ outcome: "sent" }]);
+  });
+
+  it("keeps configured stickers off sensitive notices and ordinary publications", async () => {
+    const { sendCommunityMessage } = await import("@/lib/telegram-direct");
+    vi.stubEnv("TELEGRAM_WELCOME_STICKER_ID", "test-welcome");
+    vi.stubEnv("TELEGRAM_MEMBERSHIP_STICKER_ID", "test-roar");
+    vi.stubEnv("TELEGRAM_CONNECTION_STICKER_ID", "test-connection");
+    const kinds = ["rejected", "failed", "cancelled", "offer", "search"] as const;
+    for (const kind of kinds) await sendCommunityMessage(member, `test-text-only-${kind}`, kind);
+    expect(bot.calls.map(call => call.method)).toEqual(kinds.map(() => "sendMessage"));
   });
 
   it("reports restored listings once and leaves ordinary publication confirmations out of restoration", async () => {
