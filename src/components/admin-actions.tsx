@@ -102,7 +102,7 @@ export function AdminActions({ reportId, listingId, postKind, hostId, hidden, re
     { action: "resolve-report", label: "Record action taken" },
     ...(recentMfa && listingId ? [
       { action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" },
-      ...(hostId ? [{ action: "ban", label: "Suspend host and hide offers", danger: true }] : []),
+      ...(hostId ? [{ action: "ban", label: "Suspend member and hide posts", danger: true }] : []),
     ] : []),
   ]} />;
 }

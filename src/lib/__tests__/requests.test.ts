@@ -10,7 +10,7 @@ const request = (over: Partial<HousingRequest> = {}): HousingRequest => ({
   roomType: "either", guests: 2, withChildren: false, withPets: false,
   preferredAmenities: [], maxBudgetCents: null, budgetPeriod: null, budgetStartDay: null, budgetEndDay: null, matchNotificationMode: "off", matchNotificationSince: null, needsAnmeldung: false, flintaOnly: false,
   status: "open", telegramMessageId: null, createdAt: 0, updatedAt: 0,
-  pausedReason: null, launchEntitled: false, availabilityConfirmedAt: null, correctionBaseline: null, swapListingId: null,
+  hiddenByMemberSuspension: false, pausedReason: null, launchEntitled: false, availabilityConfirmedAt: null, correctionBaseline: null, swapListingId: null,
   ...over,
 });
 

@@ -1,12 +1,15 @@
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
-import { changeInvitationAccess } from "./invitation-actions";
+import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
+import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
+import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { hqPageAdmin, hqCanReadIdentity, hqCanWrite } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
 import { reports, listings, housingRequests, users, membershipDeclarations } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
@@ -29,22 +32,23 @@ const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB") : 
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; lang?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
-  const { q, application, member, reportCategory } = await searchParams;
+  const { q, application, member, reportCategory, memberStatus } = await searchParams;
   const reportLocale = generalInterfaceLanguage();
   const deReports = reportLocale === "de";
   const category = reportCategories.find(value => value === reportCategory);
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
 
-  const [requests, idChecks, members, rows, feedback] = await Promise.all([
+  const [requests, idChecks, members, matchingMembers, rows, feedback] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
-    allMembers(true),
+    allMembers(true, { include: member }),
+    owner && query ? allMembers(true, { search: query }) : null,
     owner ? getDb()
       .select({
         report: reports,
@@ -73,7 +77,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         AND (NOT community_activation_required OR community_activated_at IS NOT NULL)) AS verified,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
         AND community_activation_required AND community_activated_at IS NULL AND community_approved_at IS NOT NULL
-        AND account_email_verified_at IS NOT NULL AND community_launch_waived_at IS NULL) AS awaiting_joining,
+        AND account_email_verified_at IS NOT NULL) AS awaiting_joining,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND
         onboarding_completed_at >= date_trunc('month', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin') AS joined,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND invited_by_id IS NOT NULL) AS invited,
@@ -133,6 +137,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     && (application !== "identity" || idCheck) && (application !== "community" || community))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  const [flags, matches] = await Promise.all([
+    owner ? listHqSafetyFlags() : [],
+    matchHqSafetyFlags(queue.filter(entry => entry.community).map(entry => entry.person.id)),
+  ]);
+  if (matches.length) await recordHqAudit(admin.id, "safety-matches-reviewed");
+  if (owner && (memberStatus === "flagged" || memberStatus === "deleted")) await recordHqAudit(admin.id, "safety-register-reviewed");
+  const flagsByMember = new Map(flags.map(flag => [flag.memberId, flag]));
+  const matchesByApplicant = new Map<string, typeof matches>();
+  for (const match of matches) matchesByApplicant.set(match.applicantId, [...(matchesByApplicant.get(match.applicantId) ?? []), match]);
+  const canRetain = Boolean(safetyMatchingKey());
+  const retentionReasons = Object.fromEntries(Object.entries(safetyReasons)
+    .filter(([key]) => isSafetyReason(key) && canRetainSafetyReason(key)));
+  const recentMfa = hqFreshOwner(admin);
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="v6-h1 text-petrol">Community overview.</h1>
@@ -149,7 +167,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {metrics && <dl className="mb-5 grid grid-cols-2 gap-3 border border-line bg-paper p-4 text-sm sm:grid-cols-3">
         <div><dt>Approved members</dt><dd>{metrics.approved}</dd></div>
         <div><dt>Activated verified members</dt><dd>{metrics.verified}</dd></div>
-        <div><dt>Approved, awaiting joining contribution</dt><dd>{metrics.awaiting_joining}</dd></div>
+        <div><dt>Approved, awaiting activation</dt><dd>{metrics.awaiting_joining}</dd></div>
         <div><dt>Joined this month</dt><dd>{metrics.joined}</dd></div>
         <div><dt>Joined through an invitation</dt><dd>{metrics.invited}</dd></div>
         <div><dt>Active paid subscriptions</dt><dd>{metrics.paid}</dd></div>
@@ -193,6 +211,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
                 {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}</div>
               </div>
+              {matchesByApplicant.has(person.id) && <div className="my-3 border border-petrol bg-paper p-3 text-sm">
+                <p className="font-medium">Previous account flagged</p>
+                <p>Manual review required</p>
+                {owner && matchesByApplicant.get(person.id)?.map(match => <p key={match.flagId} className="mt-2">
+                  {safetyReasons[match.reason]} · {date(match.retainedAt)} · Matched {[
+                    match.telegram && "Telegram account", match.email && "verified email",
+                  ].filter(Boolean).join(" and ")} · <Link href={`/admin?memberStatus=deleted#safety-flag-${match.flagId}`} className="v6-link">Review retained flag</Link>
+                  {match.context && <span className="block whitespace-pre-wrap">{match.context}</span>}
+                </p>)}
+              </div>}
               <ApplicationDetails application={person.applicationProfile} de={deReports} />
               {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
               {person.applicationFollowupRequestedAt && <div className="mt-3 space-y-1 text-sm">
@@ -343,48 +371,74 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}</li>)}</ul>
         <h4 className="font-medium">Administrative history</h4>
         <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {row.action}{row.reason && ` · ${row.reason}`}</li>)}</ul>
-        {canWrite && !selectedMember.person.isBanned && <HqActions target={{ hostId: selectedMember.person.id }} choices={[{ action: "ban", label: "Suspend member and hide offers", danger: true }]} />}
       </article>}
       <div className="mt-4 card divide-y divide-line">
-        <form action="/admin#members" className="flex flex-wrap gap-2 p-3">
-          <input name="q" defaultValue={q} aria-label="Search members" className="field max-w-xs" maxLength={100} />
+        <form action="/admin#members" className="flex flex-wrap items-end gap-2 p-3">
+          <label><span className="label">Name, email or Telegram username</span>
+            <input name="q" defaultValue={q} className="field max-w-xs" maxLength={100} /></label>
+          <label><span className="label">Status</span>
+            <select name="memberStatus" className="field" defaultValue={memberStatus ?? ""}>
+              <option value="">All accounts</option><option value="active">Active</option>
+              <option value="awaiting">Awaiting activation</option><option value="suspended">Suspended</option>
+              <option value="flagged">Flagged</option><option value="deleted">Deleted with retained flag</option>
+            </select>
+          </label>
           <button className="btn btn-secondary">Search members</button>
         </form>
-        {members.filter(({ person }) => who(person).toLowerCase().includes(query)).map(({ person, inviter }) => (
-          <div key={person.id} className="p-3 flex items-center gap-3 text-sm">
-            <AvatarZoom name={person.name} image={person.image} size={32} />
+        {canWrite && !recentMfa && <p className="p-3 text-sm">Sign in again with MFA to delete an account or manage safety flags.</p>}
+        {memberStatus !== "deleted" && (matchingMembers ?? members)
+          .filter(({ person }) => !memberStatus || ({
+            active: onboardingReady(person),
+            awaiting: !person.isBanned && person.memberStatus === "member" && !onboardingReady(person),
+            suspended: person.isBanned, flagged: flagsByMember.has(person.id),
+          })[memberStatus as "active" | "awaiting" | "suspended" | "flagged"])
+          .map(({ person, inviter }) => {
+            const flag = flagsByMember.get(person.id);
+            const choices: MemberChoice[] = [];
+            if (canWrite && !person.isAdmin && !person.isBanned && person.memberStatus === "member") choices.push({
+              action: person.invitationsDisabled ? "enable-invitations" : "disable-invitations",
+              label: person.invitationsDisabled ? "Enable invitations" : "Disable invitations",
+            });
+            if (canWrite && !person.isAdmin && (person.isBanned || person.memberStatus === "member")) choices.push({
+              action: person.isBanned ? "restore" : "suspend", label: person.isBanned ? "Restore member" : "Suspend member",
+            });
+            if (recentMfa && !person.isAdmin) {
+              choices.push({ action: "flag", label: flag ? "Correct safety flag" : "Flag member", categories: safetyReasons, category: flag?.reason, context: flag?.context });
+              if (flag) choices.push({ action: "remove-flag", label: "Remove safety flag" });
+              choices.push({ action: "delete", label: "Delete member" });
+              if (canRetain) choices.push({ action: "delete-and-flag", label: "Delete and flag member", categories: retentionReasons });
+            }
+            const status = person.isBanned ? "Suspended" : onboardingReady(person) ? "Active" :
+              person.memberStatus === "member" ? "Awaiting activation" : person.memberStatus === "rejected" ? "Rejected" : "Applicant";
+            return <div key={person.id} className="flex items-start gap-3 p-3 text-sm">
+              <AvatarZoom name={person.name} image={person.image} size={32} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words font-medium">{person.name ?? "No name"} {person.telegramHandle}</p>
+                <p className="text-xs text-ink-soft">{status} · Since {date(person.communityActivatedAt ?? person.onboardingCompletedAt ?? person.createdAt)}
+                  {inviter && ` · Invited by ${who(inviter)}`}</p>
+                {flag && <details className="text-xs text-ink-soft">
+                  <summary className="cursor-pointer">Flagged · {safetyReasons[flag.reason]} · Until {date(flag.expiresAt)}</summary>
+                  <p className="break-words">Recorded {date(flag.createdAt)} by {flag.actorId}</p>
+                  {flag.context && <p className="whitespace-pre-wrap break-words">{flag.context}</p>}
+                </details>}
+              </div>
+              <HqMemberActions target={person.id} name={who(person)} profile={`/admin?member=${encodeURIComponent(person.id)}#member-detail`}
+                choices={choices} impact={{ offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus }} />
+            </div>;
+          })}
+        {(memberStatus === "deleted" || memberStatus === "flagged") && flags.filter(flag => flag.retainedAt && !query).map(flag =>
+          <div id={`safety-flag-${flag.id}`} className="flex items-start gap-3 p-3 text-sm" key={flag.id}>
             <div className="min-w-0 flex-1">
-              <p className="truncate">
-                <Link href={`/admin?member=${encodeURIComponent(person.id)}#member-detail`} className="font-medium hover:underline">
-                  {person.name ?? "No name"}
-                </Link>
-                {person.telegramHandle && <span className="text-ink-faint"> {person.telegramHandle}</span>}
-              </p>
-              <p className="text-xs text-ink-faint truncate">
-                {inviter ? `Invited by ${who(inviter)}` : "No inviter (founding group member)"}
-                {" · since "}{date(person.createdAt)}
-                {person.idCheckStatus === "verified" &&
-                  ` · ID checked ${date(person.idCheckedAt)}${person.idCheckedBy ? ` by ${person.idCheckedBy}` : ""}`}
-              </p>
+              <p className="font-medium">Deleted account · Flag retained</p>
+              <p>{safetyReasons[flag.reason]} · Since {date(flag.createdAt)} · Until {date(flag.expiresAt)}</p>
+              <p className="break-words text-xs text-ink-soft">Recorded by {flag.actorId}</p>
+              <p className="whitespace-pre-wrap break-words">{flag.context}</p>
             </div>
-            {canWrite && person.memberStatus === "member" && !person.isBanned && (
-              <form action={changeInvitationAccess} className="min-w-0">
-                <input required name="reason" aria-label="Reason for changing invitations" placeholder="Reason" maxLength={500} className="field max-w-36" />
-                <input type="hidden" name="member" value={person.id} />
-                <button className="v6-link min-h-11 text-xs" name="mode" value={person.invitationsDisabled ? "enable" : "disable"}>
-                  {person.invitationsDisabled ? "Enable invitations" : "Disable invitations"}
-                </button>
-              </form>
-            )}
-            {canWrite && person.isBanned && <HqActions target={{ hostId: person.id }} choices={[{ action: "restore-member", label: "Restore access" }]} />}
-            <span className="text-xs text-ink-soft shrink-0">
-              {person.isBanned ? "Banned"
-                : person.memberStatus === "member" ? ""
-                : person.memberStatus === "rejected" ? "Rejected"
-                : person.joinRequestedAt ? "Waiting" : "Hasn't asked"}
-            </span>
-          </div>
-        ))}
+            {recentMfa && <HqMemberActions target={flag.id} name="Retained safety flag" choices={[
+              { action: "correct-retained-flag", label: "Correct safety flag", categories: retentionReasons, category: flag.reason, context: flag.context },
+              { action: "remove-retained-flag", label: "Remove safety flag" },
+            ]} />}
+          </div>)}
       </div>
       </>}
     </div>

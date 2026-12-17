@@ -128,6 +128,7 @@ describe("HQ Google Workspace identity", () => {
     const result = await verifyHqIdentity(await googleToken(), async () => googleKeys.publicKey, google, nonce);
     expect(result.subject).toBe("google-staff");
     expect(Date.now() - result.mfaAt.getTime()).toBeGreaterThanOrEqual(3600_000);
+    expect(result.freshMfaAt).toEqual(result.mfaAt);
   });
 
   it("relies on the organisation's two-step policy when Google omits amr and auth_time", async () => {
@@ -135,6 +136,7 @@ describe("HQ Google Workspace identity", () => {
       async () => googleKeys.publicKey, google, nonce);
     expect(result.subject).toBe("google-staff");
     expect(Math.abs(Date.now() - result.mfaAt.getTime())).toBeLessThan(60_000);
+    expect(result.freshMfaAt).toBeNull();
   });
 
   it.each([

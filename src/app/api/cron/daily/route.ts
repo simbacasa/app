@@ -1,3 +1,4 @@
+import { expireHqSafetyFlags } from "@/lib/hq-member-safety";
 import { dispatchMembershipNotices } from "@/lib/telegram-membership";
 import { reconcileListingVisibility } from "@/lib/membership-visibility";
 import { sendInvitationNotices } from "@/lib/invitation-notices";
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
+  const expiredSafetyFlags = await expireHqSafetyFlags();
   await prunePublishingExtractions();
   const expired = await expireListingPeriods();
   for (const post of expired) {
@@ -60,6 +62,6 @@ export async function GET(request: Request) {
       report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
   ));
   return Response.json({
-    expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
+    expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
   });
 }

@@ -4,7 +4,7 @@ import { availabilityBlocks, housingRequestPeriods, housingRequests, listings, r
 import { todayInBerlin } from "./dates";
 import { paidListingVisibility } from "./listing-visibility-policy";
 import { onboardingReady } from "./onboarding-progress";
-import { countActive, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type PostKind } from "./post-limits";
+import { countActive, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type PostKind, type Tx } from "./post-limits";
 import type { HidingReason } from "./post-moderation-policy";
 
 type ModerationAction = "hide" | "restore";
@@ -33,6 +33,30 @@ export async function postModerationHistory(kind: PostKind, id: number) {
   return events.map(event => ({ ...event, details: detailsFromAudit(event.reason) }));
 }
 
+export async function requireRestorablePost(tx: Tx, kind: PostKind, id: number, userId: string, pausedReason: string | null) {
+  const offer = kind === "offer";
+  const table = offer ? listings : housingRequests;
+  const ownerId = offer ? listings.hostId : housingRequests.seekerId;
+  const [owner] = await tx.select().from(users).where(eq(users.id, userId));
+  if (!owner || !onboardingReady(owner)) throw new PostModerationError("The owner must have an activated community account.");
+  const [eligible] = await tx.select({ id: table.id }).from(table)
+    .where(and(eq(table.id, id), paidListingVisibility(kind, table.id, ownerId, table.launchEntitled))).limit(1);
+  if (!eligible || pausedReason === "pricing_review") {
+    throw new PostModerationError("The post does not currently have eligible publishing access or needs a price review.");
+  }
+  const today = todayInBerlin();
+  const [future] = offer
+    ? await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
+      .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, today))).limit(1)
+    : await tx.select({ id: housingRequestPeriods.requestId }).from(housingRequestPeriods)
+      .innerJoin(housingRequests, eq(housingRequests.id, housingRequestPeriods.requestId))
+      .where(and(eq(housingRequestPeriods.requestId, id), eq(housingRequestPeriods.kind, "requested"),
+        gt(housingRequestPeriods.endDay, today), gt(housingRequests.checkOut, today))).limit(1);
+  if (!future) throw new PostModerationError("This post has no remaining availability.");
+  if (await countActive(tx, kind, userId, id) >= LIMITS[kind]) throw new PostLimitError(kind);
+  if (offer && await listingCityConflicts(tx, userId, id)) throw new OfferCityLimitError();
+}
+
 export async function moderatePost(input: {
   kind: PostKind; id: number; actorId: string; action: ModerationAction;
   reason: HidingReason | string; notes?: string; reportId?: number;
@@ -46,9 +70,10 @@ export async function moderatePost(input: {
   if (!target) throw new PostModerationError("This post could not be found.", 404);
 
   await withPostOwnerLock(target.ownerId, async tx => {
-    const [post] = await tx.select({ status: table.status, pausedReason: table.pausedReason }).from(table).where(and(eq(table.id, id), eq(ownerId, target.ownerId))).for("update");
+    const [post] = await tx.select({ status: table.status, pausedReason: table.pausedReason, suspended: table.hiddenByMemberSuspension }).from(table).where(and(eq(table.id, id), eq(ownerId, target.ownerId))).for("update");
     if (!post) throw new PostModerationError("This post could not be found.", 404);
-    if ((post.status === "hidden") === (action === "hide")) {
+    if (post.suspended && action === "restore") throw new PostModerationError("Resolve the member suspension before restoring this post.");
+    if (!post.suspended && (post.status === "hidden") === (action === "hide")) {
       throw new PostModerationError(action === "hide" ? "This post is already hidden." : "This post is no longer hidden.");
     }
 
@@ -63,24 +88,7 @@ export async function moderatePost(input: {
       nextStatus = formerStatus && nonPublic.includes(formerStatus) ? formerStatus : activeStatus;
 
       if (nextStatus === activeStatus) {
-        const [owner] = await tx.select().from(users).where(eq(users.id, target.ownerId));
-        if (!owner || !onboardingReady(owner)) throw new PostModerationError("The owner must have an activated community account.");
-        const [eligible] = await tx.select({ id: table.id }).from(table)
-          .where(and(eq(table.id, id), paidListingVisibility(kind, table.id, ownerId, table.launchEntitled))).limit(1);
-        if (!eligible || post.pausedReason === "pricing_review") {
-          throw new PostModerationError("The post does not currently have eligible publishing access or needs a price review.");
-        }
-        const today = todayInBerlin();
-        const [future] = offer
-          ? await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
-            .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, today))).limit(1)
-          : await tx.select({ id: housingRequestPeriods.requestId }).from(housingRequestPeriods)
-            .innerJoin(housingRequests, eq(housingRequests.id, housingRequestPeriods.requestId))
-            .where(and(eq(housingRequestPeriods.requestId, id), eq(housingRequestPeriods.kind, "requested"),
-              gt(housingRequestPeriods.endDay, today), gt(housingRequests.checkOut, today))).limit(1);
-        if (!future) throw new PostModerationError("This post has no remaining availability.");
-        if (await countActive(tx, kind, target.ownerId, id) >= LIMITS[kind]) throw new PostLimitError(kind);
-        if (offer && await listingCityConflicts(tx, target.ownerId, id)) throw new OfferCityLimitError();
+        await requireRestorablePost(tx, kind, id, target.ownerId, post.pausedReason);
       }
     }
 
@@ -91,12 +99,12 @@ export async function moderatePost(input: {
       if (!report) throw new PostModerationError("The open report does not match this post.");
     }
     const updatedAt = Date.now();
-    if (offer) await tx.update(listings).set({ status: nextStatus as typeof listings.$inferSelect.status, updatedAt })
+    if (offer) await tx.update(listings).set({ status: nextStatus as typeof listings.$inferSelect.status, hiddenByMemberSuspension: false, updatedAt })
       .where(eq(listings.id, id));
-    else await tx.update(housingRequests).set({ status: nextStatus as typeof housingRequests.$inferSelect.status, updatedAt })
+    else await tx.update(housingRequests).set({ status: nextStatus as typeof housingRequests.$inferSelect.status, hiddenByMemberSuspension: false, updatedAt })
       .where(eq(housingRequests.id, id));
 
-    const details: AuditDetails = { reason, notes, from: post.status, to: nextStatus };
+    const details: AuditDetails = { reason, notes, from: post.suspended ? activeStatus : post.status, to: nextStatus };
     await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
       VALUES (${actorId}, ${"listing-" + action}, ${auditTarget}, ${JSON.stringify(details)})`);
   });

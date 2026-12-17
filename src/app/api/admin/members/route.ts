@@ -1,0 +1,73 @@
+import { after } from "next/server";
+import { deleteAccount } from "@/lib/account-deletion";
+import { syncListingPost, syncSearchPost } from "@/lib/bot";
+import { changeMemberInvitationAccess, changeMemberSuspension } from "@/lib/hq-member-management";
+import { changeRetainedSafetyFlag, HqMemberError, removeMemberSafetyFlag, saveMemberSafetyFlag } from "@/lib/hq-member-safety";
+import { canRetainSafetyReason, isSafetyReason } from "@/lib/hq-safety-policy";
+import { requireHqFreshOwner, requireHqWrite } from "@/lib/hq-session";
+import { authErrorResponse } from "@/lib/session";
+
+export async function POST(request: Request) {
+  try {
+    const { action, target, reason, category, notes } = await request.json() as Record<string, unknown>;
+    if (typeof action !== "string" || typeof target !== "string" || !target || target.length > 200) {
+      return Response.json({ error: "Choose an action and member record." }, { status: 400 });
+    }
+    const invitations = action === "enable-invitations" || action === "disable-invitations";
+    const reversible = invitations || action === "suspend" || action === "restore";
+    const admin = reversible ? await requireHqWrite(true) : await requireHqFreshOwner();
+    const explanation = typeof reason === "string" ? reason.trim() : "";
+    const context = typeof notes === "string" ? notes.trim() : "";
+    const safety = isSafetyReason(category) ? { reason: category, context: [explanation, context].filter(Boolean).join("\n") } : null;
+    const retained = action === "correct-retained-flag" || action === "remove-retained-flag";
+    const safetyWrite = ["flag", "correct-retained-flag", "delete-and-flag"].includes(action);
+    if ((!explanation && action !== "flag") || explanation.length > 500 || context.length > 500 || (safetyWrite && (!safety || safety.context.length > 500)) ||
+      (retained && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(target))) {
+      return Response.json({ error: "Give a reason and check the safety details." }, { status: 400 });
+    }
+
+    switch (action) {
+      case "enable-invitations":
+      case "disable-invitations":
+        await changeMemberInvitationAccess(target, admin.id, !action.startsWith("enable"), explanation);
+        break;
+      case "suspend":
+      case "restore": {
+        const posts = await changeMemberSuspension(target, admin.id, action === "suspend", explanation);
+        after(async () => {
+          for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
+        });
+        break;
+      }
+      case "delete":
+        if (!(await deleteAccount(target, { actor: admin.id, reason: explanation })).deleted) throw new HqMemberError("Member not found.", 404);
+        break;
+      case "delete-and-flag":
+        if (!(await deleteAccount(target, { actor: admin.id, retention: { reason: safety!.reason, context: explanation } })).deleted) {
+          throw new HqMemberError("Member not found.", 404);
+        }
+        break;
+      case "flag":
+        await saveMemberSafetyFlag(target, admin.id, safety!);
+        break;
+      case "remove-flag":
+        await removeMemberSafetyFlag(target, admin.id);
+        break;
+      case "correct-retained-flag":
+        if (!canRetainSafetyReason(safety!.reason)) throw new HqMemberError("Use removal when the reason no longer qualifies for retention.");
+        await changeRetainedSafetyFlag(target, admin.id, { reason: safety!.reason, context: explanation });
+        break;
+      case "remove-retained-flag":
+        await changeRetainedSafetyFlag(target, admin.id);
+        break;
+      default:
+        return Response.json({ error: "Unknown member action." }, { status: 400 });
+    }
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof HqMemberError) return Response.json({ error: error.message }, { status: error.status });
+    const auth = authErrorResponse(error);
+    if (auth?.status === 403) return Response.json({ error: "HQ owner access and a recent MFA sign-in are required for this action." }, { status: 403 });
+    return auth ?? Response.json({ error: "The member action could not be completed." }, { status: 500 });
+  }
+}
