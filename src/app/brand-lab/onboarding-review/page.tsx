@@ -17,7 +17,7 @@ const states = {
   "approved-email": ["Your application was approved.", "Deine Bewerbung wurde angenommen.", "Confirm your email address to continue.", "Bestätige deine E-Mail-Adresse, um fortzufahren."],
   welcome: ["Welcome home, Alex!", "Willkommen, Alex!", "You’re now part of SimbaCasa.", "Du bist jetzt Teil von SimbaCasa.", "Explore the community", "SimbaCasa entdecken"],
   "no-invitation": ["SimbaCasa is a curated community.", "SimbaCasa ist eine ausgewählte Gemeinschaft.", "Know someone in the pride? Ask them to invite you.", "Kennst du jemanden aus dem Rudel? Bitte um eine Einladung.", "Discover our world", "Unsere Welt entdecken"],
-  "invalid-invitation": ["This invitation has expired.", "Diese Einladung ist abgelaufen.", "Ask the person who invited you for a new link.", "Bitte die Person, die dich eingeladen hat, um einen neuen Link."],
+  "invalid-invitation": ["This invitation link doesn’t work.", "Dieser Einladungslink funktioniert nicht.", "Ask the person who invited you for a new link.", "Bitte die Person, die dich eingeladen hat, um einen neuen Link."],
   incomplete: ["Continue your application", "Bewerbung fortsetzen"],
   "telegram-retry": ["Telegram didn’t connect.", "Telegram konnte nicht verbunden werden.", "Your invitation is still here. You can try again.", "Deine Einladung ist noch da. Du kannst es erneut versuchen.", "Try Telegram again", "Telegram erneut verbinden"],
   "identity-retry": ["Please try again", "Bitte versuche es noch einmal", "We couldn’t confirm your identity from the last photos. You can send new ones.", "Wir konnten deine Identität anhand der letzten Fotos nicht bestätigen. Du kannst neue Fotos senden."],

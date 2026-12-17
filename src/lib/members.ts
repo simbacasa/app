@@ -25,7 +25,7 @@ const personFields = {
   telegramHandle: users.telegramHandle, memberStatus: users.memberStatus,
   isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt,
   idCheckedBy: sql<string | null>`(SELECT c.name FROM users c WHERE c.id = ${users.idCheckedById})`,
-  joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt,
+  joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt, communityEntrySource: users.communityEntrySource,
   applicationFollowupRequestedAt: users.applicationFollowupRequestedAt,
   applicationFollowupQuestion: users.applicationFollowupQuestion,
   applicationFollowupAnsweredAt: users.applicationFollowupAnsweredAt,

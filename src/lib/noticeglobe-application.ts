@@ -1,6 +1,6 @@
 import type { User } from "@/db/schema";
 import { eligibleForActivation } from "./community-activation-policy";
-import { accountEmailNeeded, hasAcceptedOnboarding, hasApplicationInvitation } from "./onboarding-progress";
+import { accountEmailNeeded, hasAcceptedOnboarding, canResumeApplication } from "./onboarding-progress";
 
 type Applicant = Parameters<typeof eligibleForActivation>[0] & Pick<User,
   "onboardingProfileAt" | "houseRulesAcceptedAt" | "onboardingCompletedAt" | "accountEmailRequired" | "communityLaunchWaivedAt" | "invitedById"
@@ -38,7 +38,7 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
   if (viewer?.joinRequestedAt) {
     return action("/join", ["You're one step closer to home.", "Du bist einem neuen Zuhause einen Schritt näher."], ["View Application Status", "Antragsstatus ansehen"]);
   }
-  if ((!viewer || !hasApplicationInvitation(viewer)) && !verifiedInvite) return null;
+  if ((!viewer || !canResumeApplication(viewer)) && !verifiedInvite) return null;
   const joinPath = verifiedInvite ? `/join/${encodeURIComponent(verifiedInvite)}` : "/join";
   if (viewer?.onboardingProfileAt || viewer?.houseRulesAcceptedAt) {
     return action(joinPath, ["You're a little closer to home.", "Du bist deinem neuen Zuhause ein Stück näher."], ["Continue application", "Antrag fortsetzen"]);

@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { canSubmitIdentity, hasAcceptedOnboarding, needsApplicationInvitation } from "@/lib/onboarding-progress";
 import { publishingReturnPath } from "@/lib/onboarding-return";
 import { needsIdCheckToPublish } from "@/lib/session";
+import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { botCanMessage, botUsername } from "@/lib/bot-messages";
 import { BotMessagesStep } from "./bot-messages-step";
 import type { User } from "@/db/schema";
@@ -19,7 +20,6 @@ import { BackLink } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
 import { ApplicationTransmission } from "./v6/application-transmission";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
-import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { InvitationOnlyMessage } from "./invitation-only-message";
 import { LionSeal } from "./v6/lion-seal";
 
@@ -43,12 +43,17 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   });
   const entry = query.size ? `${here}?${query}` : here;
 
-  const groupEntry = !code && step === "telegram";
   const needsInvite = Boolean(viewer && !viewer.isBanned && needsApplicationInvitation(viewer));
-  // The original group link was /join. Keep it working after Telegram sign-in.
-  const verifiedLegacyGroup = viewer && needsInvite && !code && !groupEntry
-    && await telegramCommunityStatus(viewer) === "member";
-  if ((!viewer && !inviter && !groupEntry) || (needsInvite && !referred && !groupEntry && !verifiedLegacyGroup)) {
+  const groupEntry = !code && step === "telegram";
+  const membership = viewer?.telegramId && needsInvite && !code ? await telegramCommunityStatus(viewer) : null;
+  if (membership === "unavailable") {
+    return <section className="mx-auto max-w-md px-5 py-12">
+      <h1 className="v6-h1">{de ? "Telegram-Mitgliedschaft prüfen" : "Check Telegram membership"}</h1>
+      <p className="mt-3 text-body text-ink-muted">{de ? "Wir konnten deine Mitgliedschaft gerade nicht prüfen. Versuch es bitte erneut." : "We couldn’t check your group membership just now. Please try again."}</p>
+      <a href={entry} className="btn btn-primary mt-5">{de ? "Erneut versuchen" : "Try again"}</a>
+    </section>;
+  }
+  if ((!viewer && !inviter && !groupEntry) || (needsInvite && !referred && membership !== "member")) {
     return <section className="mx-auto max-w-md px-5 py-12" aria-labelledby="invitation-required">
       <InvitationOnlyMessage de={de} headingId="invitation-required" />
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -64,7 +69,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   if (!viewer) {
     if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
-    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred || groupEntry}>
+    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred} groupEntry={groupEntry}>
       {inviter && <><Invitation inviter={inviter} de={de} /><InvitationPrivacyNotice de={de} /></>}
     </TelegramEntry>;
   }
@@ -73,13 +78,6 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       requestedAt={viewer.applicationFollowupRequestedAt} de={de} retry={followup === "retry"} returnTo="join" />;
   }
   if (eligibleForActivation(viewer)) redirect(`/join/activate?${new URLSearchParams({ next: returnTo, ...language })}`);
-  if (needsInvite && !referred && (groupEntry || verifiedLegacyGroup)) {
-    return <div className="mx-auto max-w-md px-5 py-10">
-      <h1 className="v6-h1">{de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa."}</h1>
-      <p className="mt-2 text-sm text-ink-muted">{de ? "Bestätige deine Einladung, um einen Antrag zu stellen." : "Confirm your invitation to start your application."}</p>
-      <OnboardingAction step="check-group" code={code} de={de} />
-    </div>;
-  }
   const publishing = publishingReturnPath(returnTo);
   if (publishing && !viewer.isBanned && viewer.memberStatus === "member"
     && (!viewer.communityActivationRequired || viewer.communityActivatedAt) && hasAcceptedOnboarding(viewer) && !accountEmailNeeded(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
@@ -97,7 +95,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} />;
   }
 
-  if (needsInvite && referred && !failed) {
+  if (needsInvite && (referred || membership === "member") && !failed) {
     return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
       <JoinForm de={de} referred code={code} defaultApplication={viewer.applicationProfile} firstName={viewer.name?.trim().split(/\s+/)[0]}
         defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
@@ -157,13 +155,13 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
         <>
           <BackLink href={rulesHref} />
           <OnboardingStage>Application</OnboardingStage>
-          <h1 className="v6-h1">{viewer.joinRequestedAt ? "Application under review." : "Checking your Telegram membership."}</h1>
+          <h1 className="v6-h1">{viewer.joinRequestedAt ? "Application under review." : "Complete your identity check."}</h1>
           <p className="mt-3 text-body text-ink-muted">
             {viewer.joinRequestedAt
               ? "We’ll let you know on Telegram when you can continue."
-              : "We’ll check your Telegram group membership before you continue."}
+              : "Submit your identity information to send your application to our team."}
           </p>
-          {!viewer.joinRequestedAt && <OnboardingAction step="check-group" code={code} />}
+          {!viewer.joinRequestedAt && <Link href={de ? "/verify?lang=de" : "/verify"} className="btn btn-primary mt-3">{de ? "Identität bestätigen" : "Confirm identity"}</Link>}
           <Link href="/" className="v6-link mt-3 inline-flex min-h-11 items-center">Take me home</Link>
         </>
       ) : (

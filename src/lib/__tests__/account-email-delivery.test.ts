@@ -14,9 +14,11 @@ function env(values: Record<string, string>) {
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("sends to anyone on previews such as staging", () => {
-  env({ NODE_ENV: "production", VERCEL_ENV: "preview" });
-  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
+it("restricts staging previews to approved test inboxes", () => {
+  const approvedInbox = "hello@simbacasa.com";
+  env({ NODE_ENV: "production", VERCEL_ENV: "preview", STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: `${approvedInbox},${stranger}` });
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
+  expect(accountEmailDeliveryAvailable(approvedInbox)).toBe(true);
 });
 
 it("only sends to test inboxes in local development", () => {

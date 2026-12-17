@@ -1,3 +1,5 @@
+import { subsolarPoint } from "./atmosphere";
+
 export type PostcardSeason = "spring" | "summer" | "autumn" | "winter" | "lush" | "dry";
 export type PostcardLight = "morning" | "day" | "evening" | "night";
 const twilightSky = {
@@ -78,9 +80,9 @@ const lushMonths: Record<string, readonly number[]> = {
   Bangkok: [5, 6, 7, 8, 9, 10],
   Bali: [10, 11, 12, 1, 2, 3],
   Rio: [10, 11, 12, 1, 2, 3, 4],
-  Singapore: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  Singapore: [1, 4, 5, 10, 11, 12],
   Honolulu: [11, 12, 1, 2, 3, 4],
-  Lima: [],
+  Lima: [6, 7, 8, 9, 10], // Cool marine fog, rather than a rainy season.
   Dakar: [7, 8, 9, 10],
   Nairobi: [3, 4, 5, 10, 11, 12],
   Mumbai: [6, 7, 8, 9, 10],
@@ -233,4 +235,17 @@ export function drawSeasonalMovement(box: Box, world: Scene, season: PostcardSea
     if (night) box(x, 16 + Math.floor(elapsed / 400), 3, 1, "#e9d8a4");
     else if (world.life === "birds") { box(x, 20, 2, 1, "#637e78"); box(x + 2, 21, 1, 1, "#637e78"); }
   }
+}
+
+export function postcardLocalLight(now: Date, zone: string | undefined, lat: number, lng: number): PostcardLight {
+  const hour = zone
+    ? Number(new Intl.DateTimeFormat("en", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now))
+    : new Date(now.getTime() + lng * 240_000).getUTCHours();
+  const sun = subsolarPoint(now.getTime());
+  const radians = Math.PI / 180;
+  const daylight = Math.sin(lat * radians) * Math.sin(sun.lat * radians) +
+    Math.cos(lat * radians) * Math.cos(sun.lat * radians) * Math.cos((lng - sun.lng) * radians);
+  if (daylight < -0.1045) return "night";
+  if (daylight < 0.18) return hour < 12 ? "morning" : "evening";
+  return "day";
 }

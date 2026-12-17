@@ -107,21 +107,24 @@ it.skipIf(!enabled)("attributes two registrations to the same personal link and 
   expect(await sendInvitationNotices()).toMatchObject({ sent: 0 });
 });
 
-it.skipIf(!enabled)("checks forwarded group links and remembers an authenticated Telegram member's eligibility", async () => {
+it.skipIf(!enabled)("records confirmed Telegram admission independently from personal invitation attribution", async () => {
   const [applicant] = await getDb().insert(users).values({
     id: b, email: b + "@test.invalid", name: b, memberStatus: "pending", telegramId: 456123789,
   }).returning();
   vi.stubEnv("TELEGRAM_GROUP_ID", "-987654321");
   vi.mocked(botCall).mockReset();
   vi.mocked(botCall).mockResolvedValueOnce({ id: 33 }).mockResolvedValueOnce({ status: "administrator" })
-    .mockResolvedValueOnce({ status: "left" }).mockResolvedValueOnce({ status: "member" });
+    .mockResolvedValueOnce({ status: "member" });
   try {
-    expect(await checkCommunityAccess(applicant, null, true)).toMatchObject({ ok: false });
-    expect(await checkCommunityAccess(applicant)).toMatchObject({ ok: false });
-    expect(await checkCommunityAccess(applicant, null, true)).toEqual({ ok: true });
+    expect(await checkCommunityAccess(applicant, "invalid-invitation")).toMatchObject({ ok: false });
+    expect(await checkCommunityAccess(applicant)).toEqual({ ok: true });
     const [saved] = await getDb().select().from(users).where(eq(users.id, b));
-    expect(saved).toMatchObject({ invitedById: null, communityEntrySource: "telegram" });
+    expect(saved).toMatchObject({ invitedById: null, communityEntrySource: "telegram", memberStatus: "pending", idCheckStatus: "none" });
+    expect(saved.joinRequestedAt).toBeNull();
     expect(await checkCommunityAccess(saved)).toEqual({ ok: true });
+    const [member] = await getDb().select().from(users).where(eq(users.id, owner));
+    expect(await checkCommunityAccess(member)).toEqual({ ok: true });
+    expect(await checkCommunityAccess({ ...saved, memberStatus: "rejected" })).toMatchObject({ ok: false });
   } finally {
     vi.unstubAllEnvs();
   }

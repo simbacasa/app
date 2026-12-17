@@ -7,7 +7,7 @@
  * every member we know who vouched for them, which is what an admin needs
  * when there's a problem with someone.
  *
- * Confirmed Telegram group members join through onboarding without an invitation.
+ * Confirmed Telegram group members can also apply after signing in.
  */
 import { randomInt } from "node:crypto";
 import { and, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";

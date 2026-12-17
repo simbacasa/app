@@ -11,6 +11,12 @@ export function representativePostcardSeason(name: string, country: string, lat:
     return { date: today, month: postcardMonth(today, city.zone, lng), season: postcardSeason(today, city.zone, lat, lng, climate, city.landmark ? city.art : undefined) };
   }
   const month = ((representativeMonth - 1 + (lat < 0 ? 6 : 0)) % 12) + 1;
-  const date = new Date(Date.UTC(today.getUTCFullYear(), month - 1, 15, 12));
+  const date = new Date(Date.UTC(today.getUTCFullYear(), month - 1, name === "Kyoto" && month === 4 ? 5 : 15, 12));
   return { date, month, season: postcardSeason(date, city.zone, lat, lng, climate, city.landmark ? city.art : undefined) };
+}
+
+export function postcardSeasonLabel(city: string, season: ReturnType<typeof postcardSeason>) {
+  if (season === "lush") return city === "Lima" ? "Coastal mist" : city === "Marrakech" ? "Cooler season" : "Lusher season";
+  if (season === "dry") return city === "Lima" ? "Brighter coastal season" : "Drier season";
+  return season[0].toUpperCase() + season.slice(1);
 }

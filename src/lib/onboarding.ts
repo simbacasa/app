@@ -8,9 +8,9 @@ import { normaliseApplicationSocialLink } from "./social-link";
 import { profilePortraitImage } from "./profile-portrait-image";
 import { lionAvatarsEnabled, lionAvatarUrl, type ProfilePortraitChange } from "./lion-avatars";
 import { telegramCommunityStatus } from "./telegram-community";
-import { needsApplicationInvitation, onboardingReady } from "./onboarding-progress";
+import { canResumeApplication, needsApplicationInvitation, onboardingReady } from "./onboarding-progress";
 
-type Outcome = { ok: true } | { ok: false; message: string };
+type Outcome = { ok: true } | { ok: false; message: string; code?: "telegram-unavailable" };
 const invitationRequired = { ok: false, message: "You’ll need a valid invitation from a SimbaCasa member." } as const;
 
 export async function saveOnboardingProfile(
@@ -22,7 +22,7 @@ export async function saveOnboardingProfile(
     profileAnswer?: { prompt: ProfilePromptKey; answer: string };
   } & ProfilePortraitChange,
 ): Promise<Outcome> {
-  if (user.memberStatus === "rejected") return { ok: false, message: "Your request to join wasn’t approved." };
+  if (user.isBanned || user.memberStatus === "rejected") return { ok: false, message: "Your request to join wasn’t approved." };
 
   const social = normaliseApplicationSocialLink(profile.application.socialUrl);
   if ("error" in social) return { ok: false, message: social.error };
@@ -78,18 +78,19 @@ export async function acceptHouseRules(user: User, code: string | null): Promise
   return { ok: true };
 }
 
-export async function checkCommunityAccess(user: User, code: string | null = null, verifyTelegram = false): Promise<Outcome> {
+export async function checkCommunityAccess(user: User, code: string | null = null): Promise<Outcome> {
   if (user.isBanned || user.memberStatus === "rejected") return { ok: false, message: "You can’t continue right now." };
-  if (user.joinRequestedAt || (user.memberStatus === "member" && !user.communityActivationRequired)
-      || user.communityEntrySource === "invitation" || user.communityEntrySource === "telegram") return { ok: true };
+  if (user.memberStatus === "member" && (!user.communityActivationRequired || user.communityActivatedAt)) return { ok: true };
+  if (canResumeApplication(user) && (user.communityEntrySource || user.joinRequestedAt)) return { ok: true };
   const invitedById = user.invitedById ?? (code ? (await findInviter(code))?.id : null);
   if (invitedById === user.id || (code && !invitedById)) return invitationRequired;
   if (!invitedById) {
-    if (!verifyTelegram || !user.telegramId) return invitationRequired;
+    if (!user.telegramId) return invitationRequired;
     const membership = await telegramCommunityStatus(user);
-    if (membership !== "member") return membership === "outside"
-      ? { ok: false, message: "We couldn’t find you in the SimbaCasa Telegram group. Ask a member to invite you." }
-      : { ok: false, message: "We couldn’t check your Telegram membership right now. Please try again shortly." };
+    if (membership === "unavailable") {
+      return { ok: false, code: "telegram-unavailable", message: "We couldn’t check your Telegram membership. Please try again." };
+    }
+    if (membership !== "member") return invitationRequired;
   }
 
   const source = invitedById ? "invitation" : "telegram";

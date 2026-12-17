@@ -26,7 +26,7 @@ export function quietPhase(elapsed: number) {
     : elapsed >= 6200 && elapsed < 14_400 ? "ambience" : "still";
 }
 
-type Paint = { box: PixelBox; night: boolean; season: PostcardSeason; ink: string; lit: string; balanced: boolean };
+type Paint = { box: PixelBox; night: boolean; season: PostcardSeason; ink: string; lit: string; balanced: boolean; finishBerlin?: boolean };
 
 function skyline(box: PixelBox, points: readonly (readonly [number, number])[], base: number, colour: string) {
   for (let i = 1; i < points.length; i++) {
@@ -69,27 +69,35 @@ function berlin({ box, night, ink, lit, season, ...rest }: Paint) {
   box(200, 28, 9, 1, night ? "#bda783" : "#c9c6aa");
   box(203, 26, 2, 1, night ? "#abb3a5" : "#dbd6bc");
   box(17, 59, 224, 9, night ? "#607d71" : "#a1af83");
-  box(49, 39, 24, 27, shade);
-  box(67, 25, 94, 41, stone);
-  box(161, 30, 30, 36, shade);
-  box(64, 24, 100, 3, sunlit);
-  box(73, 21, 82, 3, stone);
-  box(163, 29, 29, 2, stone);
-  box(67, 59, 124, 7, shade);
+  // Keep the factory legible at the back of the street, behind the Altbau frontage.
+  const venue: PixelBox = rest.finishBerlin
+    ? (x, y, w, h, colour) => {
+        const left = Math.round(92 + (x - 49) * .69);
+        const top = Math.round(66 + (y - 66) * .78);
+        box(left, top, Math.max(1, Math.round(w * .69)), Math.max(1, Math.round(h * .78)), colour);
+      }
+    : box;
+  venue(49, 39, 24, 27, shade);
+  venue(67, 25, 94, 41, stone);
+  venue(161, 30, 30, 36, shade);
+  venue(64, 24, 100, 3, sunlit);
+  venue(73, 21, 82, 3, stone);
+  venue(163, 29, 29, 2, stone);
+  venue(67, 59, 124, 7, shade);
   for (let x = 73; x <= 145; x += 12) {
-    box(x, 32, 7, 17, ink);
-    box(x + 1, 33, 5, 15, night && x === 121 ? "#c9ab7f" : shade);
-    box(x + 3, 33, 1, 16, ink);
-    box(x, 37, 7, 1, ink);
-    box(x, 45, 7, 1, ink);
-    box(x - 2, 30, 2, 23, sunlit);
-    box(x + 1, 54, 5, 4, ink);
+    venue(x, 32, 7, 17, ink);
+    venue(x + 1, 33, 5, 15, night && x === 121 ? "#c9ab7f" : shade);
+    venue(x + 3, 33, 1, 16, ink);
+    venue(x, 37, 7, 1, ink);
+    venue(x, 45, 7, 1, ink);
+    venue(x - 2, 30, 2, 23, sunlit);
+    venue(x + 1, 54, 5, 4, ink);
   }
-  for (const x of [165, 174, 183]) box(x, 39, 4, 13, ink);
-  box(107, 57, 14, 9, ink);
-  box(111, 58, 6, 8, "#59605a");
+  for (const x of [165, 174, 183]) venue(x, 39, 4, 13, ink);
+  venue(107, 57, 14, 9, ink);
+  venue(111, 58, 6, 8, "#59605a");
   if (season === "winter") {
-    box(73, 20, 82, 1, "#e4e6d9");
+    venue(73, 20, 82, 1, "#e4e6d9");
     box(12, 65, 228, 2, "#c8d1c6");
   }
   if (rest.balanced) {
@@ -265,7 +273,7 @@ function capeTown({ box, night, ink, lit, season, balanced }: Paint) {
 
 const compositions = { Berlin: berlin, Rome: rome, Amsterdam: amsterdam, Kyoto: kyoto, "Cape Town": capeTown };
 
-export function paintQuietPostcard(box: PixelBox, city: QuietCity, light: PostcardLight, season: PostcardSeason, balanced = false) {
+export function paintQuietPostcard(box: PixelBox, city: QuietCity, light: PostcardLight, season: PostcardSeason, balanced = false, finishBerlin = false) {
   const night = light === "night";
   box(0, 0, 270, 90, night ? "#405d72" : "#b9d1cc");
   box(0, 23, 270, 52, night ? "#466476" : "#bfd3ca");
@@ -281,7 +289,7 @@ export function paintQuietPostcard(box: PixelBox, city: QuietCity, light: Postca
       box(x+7,y-2,w-14,2,"#d9dfd0");
     }
   }
-  compositions[city]({ box, night, season, balanced, ink: night ? "#40595c" : "#63776b", lit: "#e5bd80" });
+  compositions[city]({ box, night, season, balanced, finishBerlin, ink: night ? "#40595c" : "#63776b", lit: "#e5bd80" });
   const snow = season === "winter" && (city === "Berlin" || city === "Kyoto" || city === "Amsterdam");
   box(0, 73, 270, 17, snow ? (night ? "#a9b7ba" : "#d9ddd0") : night ? "#89938b" : "#c8bd9f");
   box(0, 74, 270, 1, night ? "#a9ac9b" : "#ddd0b0");
@@ -314,7 +322,7 @@ export function balancedIsMoving(city: QuietCity, elapsed: number) {
   return (primary > 0 && primary < 1) || (secondary > 0 && secondary < 1);
 }
 
-export function paintBalancedMotion(box: PixelBox, city: QuietCity, light: PostcardLight, season: PostcardSeason, elapsed: number) {
+export function paintBalancedMotion(box: PixelBox, city: QuietCity, light: PostcardLight, season: PostcardSeason, elapsed: number, finishBerlin = false) {
   const { primary, secondary } = balancedPhase(city, elapsed);
   const night = light === "night";
   if (primary > 0 && primary < 1) {
@@ -333,7 +341,7 @@ export function paintBalancedMotion(box: PixelBox, city: QuietCity, light: Postc
     } else if (city === "Kyoto" && season === "autumn") {
       box(119 + Math.round(8*t), 52 + Math.round(12*t), 2, 1, night?"#ad8066":"#c48760");
     } else if (city === "Berlin" && season === "winter") {
-      box(225 + Math.round(3*t), 37 + Math.round(26*t), 1, 2, "#e4e6d9");
+      if (!finishBerlin) box(225 + Math.round(3*t), 37 + Math.round(26*t), 1, 2, "#e4e6d9");
     } else if (!night && city !== "Kyoto") {
       const x = 107 + Math.round(12*t);
       box(x, 12, Math.round(14*Math.sin(Math.PI*t)), 1, "#d9dfd0");

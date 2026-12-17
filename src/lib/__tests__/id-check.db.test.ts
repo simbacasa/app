@@ -38,11 +38,17 @@ function fakeStorage() {
   const deleted: string[] = [];
   const failDeletion = new Set<string>();
   const dms: { chatId: unknown; text: string }[] = [];
+  const group = { status: "left", unavailable: false };
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const request = url instanceof Request ? url : new Request(url, init);
     const href = request.url;
     if (href.startsWith("https://api.telegram.org/bot")) {
       const params = JSON.parse(await request.text());
+      if (href.endsWith("/getMe")) return Response.json({ ok: true, result: { id: 33 } });
+      if (href.endsWith("/getChatMember")) {
+        if (group.unavailable) return new Response(null, { status: 503 });
+        return Response.json({ ok: true, result: { status: params.user_id === 33 ? "administrator" : group.status } });
+      }
       if (href.endsWith("/sendMessage")) dms.push({ chatId: params.chat_id, text: params.text });
       return Response.json({ ok: true, result: { message_id: 1 } });
     }
@@ -65,7 +71,7 @@ function fakeStorage() {
     }
     throw new Error(`unexpected ${request.method} ${href}`);
   }));
-  return { sizes, deleted, dms, failDeletion };
+  return { sizes, deleted, dms, failDeletion, group };
 }
 
 describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
@@ -169,7 +175,11 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(await verifyAccountEmail(challenge.token)).toBe(false);
   });
 
-  it.each(["email-first", "hq-first", "rejected"] as const)("runs the personal invitation journey with a synthetic Telegram session (%s)", async order => {
+  it.each([
+    ["invitation", "email-first"], ["invitation", "hq-first"], ["invitation", "rejected"],
+    ["telegram", "email-first"], ["telegram", "hq-first"], ["telegram", "rejected"],
+  ] as const)("runs the %s journey with a synthetic Telegram session (%s)", async (route, order) => {
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-101234");
     vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
     vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
     vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
@@ -190,10 +200,20 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect((await join.POST(post({ ...data, code:"itest-flow-invite" }))).status).toBe(401);
     currentUserId = "itest_id"; // The auth mock represents a completed Telegram exchange.
     expect((await join.POST(post({ ...data, code:null }))).status).toBe(409);
+    r2.group.unavailable = true;
+    const unavailable = await join.POST(post({ ...data, code:null }));
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toMatchObject({ code: "telegram-unavailable" });
+    r2.group.unavailable = false;
     await sql`update users set invitations_disabled=true where id='itest_flow_inviter'`;
     expect((await join.POST(post({ ...data, code:"itest-flow-invite" }))).status).toBe(409);
     await sql`update users set invitations_disabled=false where id='itest_flow_inviter'`;
-    expect((await join.POST(post({ ...data, code:"itest-flow-invite" }))).status).toBe(200);
+    r2.group.status = route === "telegram" || order === "hq-first" ? "member" : "left";
+    expect((await join.POST(post({ ...data, code:route === "invitation" ? "itest-flow-invite" : null }))).status).toBe(200);
+    expect(await currentUser()).toMatchObject({
+      communityEntrySource: route,
+      invitedById: route === "invitation" ? "itest_flow_inviter" : null,
+    });
     expect((await currentUser())?.joinRequestedAt).toBeNull();
     expect((await join.POST(post({ ...data, code:null }))).status).toBe(200);
     const doc=await uploadKey(), selfie=await uploadKey();
@@ -225,7 +245,9 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
       await expect(requireActivatedMember()).rejects.toThrow();
       expect(await verifyAccountEmail(challenge.token)).toBe(true);
     }
+    r2.group.status = "left";
     await expect(requireActivatedMember()).resolves.toMatchObject({ id:"itest_id" });
+    await expect(requireMarketplaceContact()).resolves.toMatchObject({ id:"itest_id" });
     expect(await verifyAccountEmail(challenge.token)).toBe(false);
     expect(r2.deleted).toEqual(expect.arrayContaining([doc,selfie]));
   });

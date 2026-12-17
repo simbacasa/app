@@ -16,7 +16,7 @@ export const communityApplicationSchema = z.object({
 
 export async function submitCommunityApplication(user: User, input: z.infer<typeof communityApplicationSchema>) {
   const access = await checkCommunityAccess(user, input.code);
-  if (!access.ok) return { status: "invalid-invitation" } as const;
+  if (!access.ok) return { status: access.code ?? "invalid-invitation" } as const;
   const result = await getDb().transaction(async tx => {
     const [current] = await tx.select().from(users).where(and(eq(users.id, user.id), eq(users.isBanned, false),
       ne(users.memberStatus, "rejected"), isNull(users.onboardingCompletedAt))).for("update");

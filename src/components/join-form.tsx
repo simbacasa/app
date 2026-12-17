@@ -37,7 +37,11 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
       if (!response.ok) {
         const data = await response.json().catch(() => null);
         setError(data?.code === "wait" ? (de ? "Bitte warte einen Moment." : "Please wait a minute before trying again.")
-          : de ? "Prüfe deine Angaben und versuch es erneut." : "Check your details and try again.");
+          : data?.code === "telegram-unavailable"
+            ? (de ? "Wir konnten deine Telegram-Mitgliedschaft gerade nicht prüfen. Versuch es bitte erneut." : "We couldn’t check your Telegram group membership just now. Please try again.")
+            : data?.code === "invalid-invitation"
+            ? (de ? "Für deine Bewerbung brauchst du eine gültige Einladung oder eine bestätigte Mitgliedschaft in der Telegram-Gruppe." : "You need a valid invitation or confirmed Telegram group membership to apply.")
+            : de ? "Prüfe deine Angaben und versuch es erneut." : "Check your details and try again.");
         return;
       }
       trackLaunchEvent("application_started");

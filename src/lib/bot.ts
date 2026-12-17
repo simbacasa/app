@@ -250,7 +250,7 @@ export async function handleUpdate(update: TelegramUpdate) {
         link_preview_options: { is_disabled: true },
         text: person
           ? `Thanks for asking to join the group. You can check your SimbaCasa application in Profile. Once we approve it, we’ll let you into the group.\n\n${siteUrl("/profile")}`
-          : `Hi from SimbaCasa. Already part of our Telegram community? Sign in to apply. Otherwise, ask a member for their invite link to start.\n\n${siteUrl("/join?step=telegram")}`,
+          : `Hi from SimbaCasa. Already in the SimbaCasa Telegram group? Sign in to apply. You can also apply through a personal invitation from a SimbaCasa member.\n\n${siteUrl("/join?step=telegram")}`,
       });
     }
     return;

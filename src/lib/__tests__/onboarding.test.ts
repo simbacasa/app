@@ -58,6 +58,21 @@ describe("onboarding progress", () => {
     expect(canSubmitIdentity({ ...draft, joinRequestedAt: at })).toBe(true);
   });
 
+  it("lets confirmed group applicants apply while keeping marketplace access restricted", () => {
+    const groupOnly = { ...fresh, ...member, memberStatus: "pending" as const, communityEntrySource: "telegram" as const,
+      invitedById: null, joinRequestedAt: null, communityActivationRequired: true };
+    expect(needsApplicationInvitation(groupOnly)).toBe(false);
+    expect(canSubmitIdentity(groupOnly)).toBe(false);
+    expect(awaitingMarketplaceAdmission(groupOnly)).toBe(true);
+    const saved = { ...groupOnly, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(needsApplicationInvitation(saved)).toBe(false);
+    expect(canSubmitIdentity(saved)).toBe(true);
+    expect(awaitingMarketplaceAdmission(saved)).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...saved, memberStatus: "rejected" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...saved, memberStatus: "member", onboardingCompletedAt: at })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...saved, memberStatus: "member", communityActivatedAt: at })).toBe(false);
+  });
+
   it("recognises previously completed accounts without fabricating a rules acceptance", () => {
     expect(onboardingReady({ ...fresh, ...member, onboardingCompletedAt: at })).toBe(true);
   });

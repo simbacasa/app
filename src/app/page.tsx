@@ -71,8 +71,8 @@ export default async function HomePage({ searchParams }: {
           ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} />
           : <Suspense fallback={null}>
             <MemberNoticeGlobe viewer={globeViewer} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng}
-              quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "architecture" || postcardReview === "balanced" ? postcardReview : postcardReview === "quiet")}
-              postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night") ? postcardLighting : undefined} />
+              quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
+              postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
       {showCommunity && <Community locale={locale} application={application} />}
     </div>
@@ -192,7 +192,7 @@ async function MemberNoticeboard({ artwork, viewer, locale }: {
 }
 
 async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, postcardLighting, quietArtwork }: {
-  viewer: User | null; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night"; quietArtwork?: boolean | "balanced" | "architecture";
+  viewer: User | null; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night" | "morning" | "evening"; quietArtwork?: boolean | "balanced" | "architecture";
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";

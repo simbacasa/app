@@ -17,9 +17,10 @@ it("tracks the seasons and opposite solar longitudes twelve hours apart", () => 
 
 it("projects the symbolic trail on either hemisphere and pauses between journeys", () => {
   const view = { lat: 0, lng: 90 };
-  expect(threadPoints(10_500, view).at(-1)?.z).toBeGreaterThan(.8);
-  expect(threadPoints(31_500, view).at(-1)?.z).toBeLessThan(-.8);
-  expect(threadPoints(45_000, view)).toEqual([]);
+  expect(threadPoints(7_500, view).at(-1)?.z).toBeGreaterThan(.8);
+  expect(threadPoints(22_500, view).at(-1)?.z).toBeLessThan(-.8);
+  expect(threadPoints(34_000, view)).toEqual([]);
+  expect(threadPoints(45_000, view)).not.toEqual([]);
 });
 
 

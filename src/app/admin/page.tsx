@@ -180,7 +180,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
                 <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}</p>
                 <p className="text-sm">Submitted {date(submitted)} · {Math.max(0, Math.floor((Date.now() - submitted.getTime()) / 86400000))} days waiting</p>
-                {inviter && <p className="text-sm">Invited by {who(inviter)}</p>}
+                {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
+                {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
+                  {inviter ? (deReports ? `Eingeladen von ${who(inviter)}` : `Invited by ${who(inviter)}`)
+                    : (deReports ? "Zugang über eine persönliche Einladung" : "Admission route: personal invitation")}
+                </p>}
                 <p className="text-sm">{person.houseRulesAcceptedAt ? `House Rules accepted ${date(person.houseRulesAcceptedAt)}` : "House Rules acceptance not recorded"}</p>
                 {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
                 {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}</div>

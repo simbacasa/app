@@ -43,7 +43,8 @@ describe("recurring contributions", () => {
   it("validates the interval and whole-euro minimum independently", () => {
     expect(isRecurringContribution(500, "month")).toBe(true);
     expect(isRecurringContribution(3000, "year")).toBe(true);
-    expect(isRecurringContribution(2900, "year")).toBe(false);
+    expect(isRecurringContribution(2000, "year")).toBe(true);
+    expect(isRecurringContribution(1900, "year")).toBe(false);
     expect(isRecurringContribution(499, "month")).toBe(false);
     expect(recurringContributionCents("40", "year")).toBe(4000);
     expect(recurringContributionCents("12", "month")).toBe(1200);

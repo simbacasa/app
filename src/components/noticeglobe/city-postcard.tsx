@@ -1,28 +1,16 @@
-import { paintResidentialArchitecture, paintResidentialStudy } from "./residential-architecture";
+import { seasonalFrontage, seasonalGardens, seasonalMotion, seasonalSky, winterFinish } from "./postcard-seasonal-atmosphere";
+import { paintResidentialArchitecture, paintResidentialStudy, residentialArchitecture } from "./residential-architecture";
 import { lionAsset, lionCell, lionSize, nativePixel, postcardCompactHeight, postcardHeight, postcardWidth, smallLionSize } from "./postcard-grid";
 import { balancedIsMoving, paintBalancedMotion, isQuietPostcard, paintQuietMotion, paintQuietPostcard, quietLionPose, quietLionSize, quietLoop, quietPhase } from "./quiet-postcards";
 import { isReferenceScene } from "./reference-scenes";
 import { postcardBloom } from "./featured-art";
 import { paintPostcardMotion, postcardLionPose } from "./postcard-frame";
 import { useEffect, useRef } from "react";
-import { subsolarPoint } from "./atmosphere";
 import { drawPostcardArtwork } from "./city-artwork";
 import { cityArtwork } from "./city-registry";
-import { localScenery, postcardMonth, postcardSeason, regionalScenery, type PostcardLight, type PostcardSeason } from "./postcard-world";
+import { localScenery, postcardLocalLight, postcardMonth, postcardSeason, regionalScenery, type PostcardLight, type PostcardSeason } from "./postcard-world";
 import styles from "./noticeglobe.module.css";
 
-function cityLight(now: Date, zone: string | undefined, lat: number, lng: number): PostcardLight {
-  const hour = zone
-    ? Number(new Intl.DateTimeFormat("en", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now))
-    : new Date(now.getTime() + lng * 240_000).getUTCHours();
-  const sun = subsolarPoint(now.getTime());
-  const radians = Math.PI / 180;
-  const daylight = Math.sin(lat * radians) * Math.sin(sun.lat * radians) +
-    Math.cos(lat * radians) * Math.cos(sun.lat * radians) * Math.cos((lng - sun.lng) * radians);
-  if (daylight < -0.1045) return "night";
-  if (daylight < 0.18) return hour < 12 ? "morning" : "evening";
-  return "day";
-}
 
 let atlas: Promise<HTMLImageElement> | undefined;
 function lionAtlas() {
@@ -34,8 +22,8 @@ function lionAtlas() {
   }).catch((error: unknown) => { atlas = undefined; throw error; });
 }
 
-export function CityPostcard({ name, country, lat, lng, compact, submittedAt, lighting, season, paused = false, quiet = false, localDate, smallerLion = false, previousArtwork = false, quietArtwork = false, architectureStudy = false }: {
-  name: string; country: string; lat: number; lng: number; compact: boolean; submittedAt?: number; lighting?: PostcardLight; season?: PostcardSeason; paused?: boolean; quiet?: boolean; localDate?: string; smallerLion?: boolean; previousArtwork?: boolean; quietArtwork?: boolean | "balanced" | "architecture"; architectureStudy?: boolean;
+export function CityPostcard({ name, country, lat, lng, compact, submittedAt, lighting, season, paused = false, quiet = false, localDate, smallerLion = false, previousArtwork = false, quietArtwork = false, architectureStudy = false, previousArchitecture = false, previousAtmosphere = false, previousFinishing = false }: {
+  name: string; country: string; lat: number; lng: number; compact: boolean; submittedAt?: number; lighting?: PostcardLight; season?: PostcardSeason; paused?: boolean; quiet?: boolean; localDate?: string; smallerLion?: boolean; previousArtwork?: boolean; quietArtwork?: boolean | "balanced" | "architecture"; architectureStudy?: boolean; previousArchitecture?: boolean; previousAtmosphere?: boolean; previousFinishing?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -44,9 +32,13 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
     if (!canvas || !context) return;
     const city = cityArtwork(name, country, lat, lng);
     const architectural = quietArtwork === "architecture";
+    const refineSeason = architectural && city.landmark;
+    const polish = !previousAtmosphere;
+    const finishing = polish && !previousFinishing;
     const quietCity = quietArtwork && city.landmark && isQuietPostcard(city.art) ? city.art : null;
     const balanced = quietArtwork === "balanced" || architectural;
     const world = (city.landmark ? localScenery[city.art] : undefined) ?? regionalScenery(country.toUpperCase(), lat);
+    const snowy = Boolean(world.snow) || city.art === "Amsterdam";
     const background = document.createElement("canvas");
     background.width = postcardWidth;
     background.height = postcardHeight;
@@ -93,23 +85,38 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
       previousPose = elapsed;
       if (light === undefined) {
         const now = localDate ? new Date(localDate) : new Date();
-        light = lighting ?? cityLight(now, city.zone, lat, lng);
+        light = lighting ?? postcardLocalLight(now, city.zone, lat, lng);
         localSeason = season ?? postcardSeason(now, city.zone, lat, lng, world.climate, city.landmark ? city.art : undefined);
         bloom = city.landmark ? postcardBloom(city.art, postcardMonth(now, city.zone, lng), season) : undefined;
+        const scenePaint = refineSeason ? seasonalSky(backdrop, light, localSeason, world.climate, polish) : backdrop;
         if (architectureStudy) paintResidentialStudy(backdrop, city.art, light, localSeason);
-        else if (quietCity) paintQuietPostcard(backdrop, quietCity, light, localSeason, balanced);
-        else drawPostcardArtwork(backdrop, city.art, light, city.landmark, city.seed, world, localSeason, bloom, previousArtwork);
-        if (architectural && city.landmark && !architectureStudy) paintResidentialArchitecture(backdrop, city.art, light, localSeason);
+        else if (quietCity) paintQuietPostcard(scenePaint, quietCity, light, localSeason, balanced, architectural && finishing);
+        else drawPostcardArtwork(scenePaint, city.art, light, city.landmark, city.seed, world, localSeason, bloom, previousArtwork);
+        if (architectural && city.landmark && !architectureStudy) {
+          paintResidentialArchitecture(backdrop, city.art, light, localSeason, previousArchitecture, polish, finishing);
+          const fronts = residentialArchitecture[city.art]?.[1] ?? [];
+          if (refineSeason) for (const [x, base, width, height] of fronts.slice(0, 3)) {
+            seasonalFrontage(backdrop, [x, base, width, height], light, localSeason, world.climate,
+              snowy && !["Berlin", "Kyoto", "Reykjavík"].includes(city.art), city.art);
+          }
+          if (refineSeason && polish) seasonalGardens(backdrop, city.art, light, localSeason, snowy);
+          if (finishing && snowy && localSeason === "winter") {
+            winterFinish(backdrop, city.art, light, fronts.map(([x, base, width, height]) => [x, base, width, height]));
+          }
+        }
       }
       context.imageSmoothingEnabled = false;
       context.drawImage(background, 0, crop, postcardWidth, canvas.height, 0, 0, postcardWidth, canvas.height);
       if (architectureStudy) return;
       if (quietCity) {
         if (!motion.matches && !paused && visible && !document.hidden) {
-          const motionPainter = balanced ? paintBalancedMotion : paintQuietMotion;
-          motionPainter(nativePaint, quietCity, light, localSeason, elapsed);
+          if (balanced) paintBalancedMotion(nativePaint, quietCity, light, localSeason, elapsed, architectural && finishing);
+          else paintQuietMotion(nativePaint, quietCity, light, localSeason, elapsed);
         }
       } else paintPostcardMotion(nativePaint, city, world, light, localSeason, elapsed, { bloom, encounter, reduced: motion.matches, paused, previousArtwork });
+      if (refineSeason && visible && !paused && !motion.matches && !document.hidden) {
+        seasonalMotion(nativePaint, city.art, localSeason, light, elapsed, snowy, finishing);
+      }
       if (!image) return;
       const staticPose = motion.matches || paused || !visible;
       const pose = quietCity ? quietLionPose(elapsed, staticPose || document.hidden) : postcardLionPose(city, elapsed, { sit, staticPose, celebrating, size });
@@ -132,7 +139,7 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
           if (elapsed >= 18_000) { celebrating = false; encounter = false; }
           const position = elapsed % cycle;
           const animatedAt = (time: number) => balanced && quietCity
-            ? quietPhase(time) === "walk" || balancedIsMoving(quietCity, time)
+            ? quietPhase(time) === "walk" || balancedIsMoving(quietCity, time) || (refineSeason && time >= 14_500 && time <= 17_000)
             : quietPhase(time) !== "still";
           if (!quietCity || animatedAt(position) || animatedAt(previousPose)) {
             paint(position);
@@ -166,7 +173,7 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
       motion.removeEventListener("change", play);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [name, country, lat, lng, compact, submittedAt, lighting, season, paused, quiet, localDate, smallerLion, previousArtwork, quietArtwork, architectureStudy]);
+  }, [name, country, lat, lng, compact, submittedAt, lighting, season, paused, quiet, localDate, smallerLion, previousArtwork, quietArtwork, architectureStudy, previousArchitecture, previousAtmosphere, previousFinishing]);
 
   return <canvas ref={ref} aria-hidden="true" className={styles.cityArtwork} width={postcardWidth} height={compact ? postcardCompactHeight : postcardHeight} />;
 }

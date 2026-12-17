@@ -19,23 +19,29 @@ export function onboardingReady(user: Progress & Pick<User, "memberStatus" | "id
     && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user) && !accountEmailNeeded(user) && !communityActivationPending(user);
 }
 
-export function hasApplicationInvitation(user: Pick<User, "invitedById"> & Partial<Pick<User, "communityEntrySource">>): boolean {
-  return Boolean(user.invitedById || user.communityEntrySource === "invitation" || user.communityEntrySource === "telegram");
+type ApplicationAdmission = Pick<User, "invitedById"> &
+  Partial<Pick<User, "communityEntrySource" | "joinRequestedAt" | "onboardingProfileAt">>;
+
+export function hasApplicationInvitation(user: ApplicationAdmission): boolean {
+  return Boolean(user.invitedById || user.communityEntrySource === "invitation");
 }
 
-export function needsApplicationInvitation(user: Pick<User, "memberStatus" | "joinRequestedAt" | "invitedById" | "communityEntrySource">): boolean {
-  return user.memberStatus === "pending" && !user.joinRequestedAt && !hasApplicationInvitation(user);
+export function canResumeApplication(user: ApplicationAdmission): boolean {
+  return Boolean(user.joinRequestedAt || hasApplicationInvitation(user) || user.communityEntrySource === "telegram");
 }
 
-export function canSubmitIdentity(user: Progress & Pick<User, "memberStatus" | "invitedById" | "isBanned"> & Partial<Pick<User, "joinRequestedAt">>): boolean {
+export function needsApplicationInvitation(user: ApplicationAdmission & Pick<User, "memberStatus">): boolean {
+  return user.memberStatus === "pending" && !canResumeApplication(user);
+}
+
+export function canSubmitIdentity(user: Progress & ApplicationAdmission & Pick<User, "memberStatus" | "isBanned">): boolean {
   return !user.isBanned && hasAcceptedOnboarding(user) &&
-    (user.memberStatus === "member" || (user.memberStatus === "pending" && (hasApplicationInvitation(user) || Boolean(user.joinRequestedAt))));
+    (user.memberStatus === "member" || (user.memberStatus === "pending" && canResumeApplication(user)));
 }
 
 /** Existing members keep their access. Applicants complete admission before browsing private posts. */
 export function awaitingMarketplaceAdmission(user: Parameters<typeof onboardingReady>[0]): boolean {
-  if (user.communityActivationRequired && user.communityEntrySource && user.memberStatus !== "rejected") return user.isBanned;
-  return user.isBanned || user.memberStatus !== "member" || accountEmailNeeded(user) || (!user.onboardingCompletedAt && !onboardingReady(user));
+  return user.isBanned || user.memberStatus !== "member" || communityActivationPending(user) || accountEmailNeeded(user) || (!user.onboardingCompletedAt && !onboardingReady(user));
 }
 
 export function marketplaceApplicationStep(user: Pick<User,

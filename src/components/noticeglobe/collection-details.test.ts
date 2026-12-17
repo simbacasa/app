@@ -39,5 +39,6 @@ it("uses the same local landscape palette in the catalogue and live renderer", a
   const july = new Date(Date.UTC(2026, 6, 15, 12));
   expect(representativePostcardSeason("Nairobi", "KE", -1.29, 36.82, 4, july).season).toBe("dry");
   expect(postcardSeason(july, "Africa/Nairobi", -1.29, 36.82, "tropical", "Nairobi")).toBe("dry");
-  expect(postcardSeason(july, "Asia/Singapore", 1.35, 103.82, "tropical", "Singapore")).toBe("lush");
+  expect(postcardSeason(july, "Asia/Singapore", 1.35, 103.82, "tropical", "Singapore")).toBe("dry");
+  expect(postcardSeason(new Date("2026-12-15T12:00Z"), "Asia/Singapore", 1.35, 103.82, "tropical", "Singapore")).toBe("lush");
 });
