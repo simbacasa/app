@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
     // not Next's optimiser.
     unoptimized: true,
   },
+  // Keep every environment (production included) out of search results.
+  // Link previews still work: they don't read this header.
+  async headers() {
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
 };
 
 export default nextConfig;
