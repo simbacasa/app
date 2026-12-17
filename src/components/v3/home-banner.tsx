@@ -50,7 +50,7 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
     if (previewAtmosphere) return;
     const sync = () => {
       document.documentElement.dataset.homeAtmosphere = manual === "auto"
-        ? localMastheadAtmosphere(new Date().getHours()) : manual;
+        ? localMastheadAtmosphere() : manual;
     };
     sync();
     const timer = window.setInterval(sync, 15_000);

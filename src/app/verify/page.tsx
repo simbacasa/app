@@ -1,5 +1,6 @@
+import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { ApplicationFollowupForm } from "@/components/application-followup-form";
-import { eligibleForActivation } from "@/lib/community-activation-policy";
+import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
 import { accountEmailNeeded } from "@/lib/onboarding-progress";
 import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationTransmission } from "@/components/v6/application-transmission";
@@ -38,7 +39,7 @@ export default async function VerifyPage({ searchParams }: {
   const verificationLink = `/account-email?${new URLSearchParams({ next, ...language })}`;
   const verifyEmail = accountEmailNeeded(user);
   if (verified && verifyEmail && user.memberStatus === "member") redirect(verificationLink);
-  if (verified && (!user.onboardingCompletedAt || user.memberStatus !== "member" || user.isBanned)) redirect(join);
+  if (verified && (communityActivationPending(user) || !user.onboardingCompletedAt || user.memberStatus !== "member" || user.isBanned)) redirect(join);
   if (verified) {
     const destination = next === "/" ? "/explore" : next;
     const label = /^\/listing\//.test(destination) ? "Back to the home"
@@ -67,7 +68,7 @@ export default async function VerifyPage({ searchParams }: {
   if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <ApplicationTransmission de={de} emailConfirmed={Boolean(user.accountEmailVerifiedAt)} emailHref={verifyEmail ? verificationLink : undefined} />
+        <ApplicationTransmission de={false} emailConfirmed={Boolean(user.accountEmailVerifiedAt)} emailHref={verifyEmail ? verificationLink : undefined} />
       </div>
     );
   }
@@ -75,7 +76,10 @@ export default async function VerifyPage({ searchParams }: {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       {!showUpload && <div className="mb-3"><BackLink href={rulesHref ?? "/explore"} /></div>}
-      <p className="mb-2 font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>
+        <LegalLanguageSelector locale={de ? "de" : "en"} />
+      </div>
       <h1 className="v6-h1">{de ? "Deine Identität bestätigen" : "Confirm your identity"}</h1>
       <p className="mt-3 max-w-prose text-body text-ink-muted">
         {de ? "Wir prüfen die Identität aller Mitglieder, damit du weißt, mit wem du in Kontakt bist. Nur das SimbaCasa-Team sieht dein Ausweisfoto und Selfie. Beide bleiben privat."

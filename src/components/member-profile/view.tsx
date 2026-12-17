@@ -141,7 +141,6 @@ export async function MemberProfile({ id, lang, owner, next }: {
         pendingEmail={pendingEmail}
         suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
-        language={owner.websiteLanguage}
         de={de}
         membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
         membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}

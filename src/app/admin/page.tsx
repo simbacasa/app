@@ -1,3 +1,4 @@
+import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { changeInvitationAccess } from "./invitation-actions";
 import { WithdrawalReview } from "@/components/withdrawal-review";
@@ -15,7 +16,7 @@ import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdReviewActions, HqIdPhotos } from "@/components/join-review-actions";
 import { pendingIdChecks } from "@/lib/id-check";
 import { referralOptions, type ApplicationProfile } from "@/lib/application-profile";
-import { socialLabel } from "@/lib/social-link";
+import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +35,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
-  const { q, application, member, reportCategory, lang } = await searchParams;
-  const reportLocale = lang === "de" ? "de" : "en";
+  const { q, application, member, reportCategory } = await searchParams;
+  const reportLocale = generalInterfaceLanguage();
   const deReports = reportLocale === "de";
   const category = reportCategories.find(value => value === reportCategory);
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
@@ -179,6 +180,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
                 <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}</p>
+                <p className="text-sm">{person.accountEmailVerifiedAt
+                  ? (deReports ? "E-Mail-Adresse bestätigt" : "Email confirmed")
+                  : (deReports ? "E-Mail-Adresse noch nicht bestätigt" : "Email not yet confirmed")}</p>
                 <p className="text-sm">Submitted {date(submitted)} · {Math.max(0, Math.floor((Date.now() - submitted.getTime()) / 86400000))} days waiting</p>
                 {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
                 {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
@@ -189,7 +193,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
                 {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}</div>
               </div>
-              <ApplicationDetails application={person.applicationProfile} />
+              <ApplicationDetails application={person.applicationProfile} de={deReports} />
               {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
               {person.applicationFollowupRequestedAt && <div className="mt-3 space-y-1 text-sm">
                 <p className="font-medium">{person.applicationFollowupAnsweredAt ? "Additional information received" : "Waiting for additional information"}</p>
@@ -388,22 +392,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function ApplicationDetails({ application }: { application: ApplicationProfile | null }) {
+function ApplicationDetails({ application, de }: { application: ApplicationProfile | null; de: boolean }) {
   if (!application) return null;
-  const network = socialLabel(application.socialUrl);
+  const link = normaliseApplicationSocialLink(application.socialUrl);
+  const href = "url" in link ? link.url : null;
   return (
     <details className="mt-3 text-sm text-ink-soft">
-      <summary className="cursor-pointer font-medium text-petrol">Onboarding answers</summary>
+      <summary className="cursor-pointer font-medium text-petrol">{de ? "Antworten zur Bewerbung" : "Application answers"}</summary>
       <dl className="mt-2 space-y-3">
         {application.referralSource && (
           <div><dt className="font-medium">How did you hear about us?</dt><dd>{referralOptions[application.referralSource]}</dd></div>
         )}
-        <div><dt className="font-medium">What brought you here?</dt><dd className="whitespace-pre-wrap break-words">{application.motivation}</dd></div>
+        <div><dt className="font-medium">{de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?"}</dt><dd className="whitespace-pre-wrap break-words">{application.motivation}</dd></div>
         <div>
-          <dt className="font-medium">Social profile</dt>
-          <dd>{network && application.socialUrl ? (
-            <a href={application.socialUrl} target="_blank" rel="noopener noreferrer" className="v6-link">{network}</a>
-          ) : "No link shared"}</dd>
+          <dt className="font-medium">{de ? "Social Media oder persönliche Website" : "Social media or personal website"}</dt>
+          <dd className="break-all">{href ? (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="v6-link">{socialLabel(href) ?? href}</a>
+          ) : (de ? "Kein Link angegeben" : "No link shared")}</dd>
         </div>
       </dl>
     </details>

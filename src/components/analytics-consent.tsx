@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { analyticsClientKey, analyticsConsentKey, eligiblePage, productionAnalyticsId } from "@/lib/site-analytics";
+import { LegalLanguageSelector, legalLanguageEvent, readLegalLanguage } from "./legal-language-selector";
+import type { LegalLanguage } from "@/lib/legal-language";
 import { WindowTitleBar } from "./v6/window-title-bar";
 
 type Choice = "allow" | "essential";
@@ -38,7 +40,8 @@ function removeAnalyticsCookies() {
 export function AnalyticsConsent() {
   const path = usePathname() ?? "";
   const search = useSearchParams();
-  const de = search?.get("lang") === "de";
+  const [language, setLanguage] = useState<LegalLanguage>("en");
+  const de = language === "de";
   const preview = analyticsPreview(path, search?.get("cookiePreview"));
   const [configured, setConfigured] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -66,6 +69,9 @@ export function AnalyticsConsent() {
 
   useEffect(() => {
     setConfigured(Boolean(productionAnalyticsId(location.hostname)));
+    const syncLanguage = () => setLanguage(readLegalLanguage());
+    syncLanguage();
+    window.addEventListener(legalLanguageEvent, syncLanguage);
     function loadChoice() {
       let value;
       try { value = localStorage.getItem(analyticsConsentKey); } catch { /* Storage is optional. */ }
@@ -75,6 +81,7 @@ export function AnalyticsConsent() {
     }
     loadChoice();
     function settings(event: Event) {
+      setLanguage(readLegalLanguage());
       const trigger = (event as CustomEvent<HTMLElement>).detail;
       settingsTrigger.current = trigger instanceof HTMLElement ? trigger : null;
       if (prompt.current) prompt.current.focus({ preventScroll: true });
@@ -85,6 +92,7 @@ export function AnalyticsConsent() {
     window.addEventListener("storage", storage);
     return () => {
       window.removeEventListener("simbacasa:cookie-settings", settings);
+      window.removeEventListener(legalLanguageEvent, syncLanguage);
       window.removeEventListener("storage", storage);
     };
   }, []);
@@ -152,7 +160,8 @@ export function AnalyticsConsent() {
       onLoad={() => frame.current?.contentWindow?.postMessage("simbacasa:analytics-ping", "*")} /> }
     {(open || choice === null) && <section ref={prompt} tabIndex={-1} aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
       className="cookie-consent special-window fixed z-50 border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
-      <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} className="cookie-consent-title" icon={<span className="cookie-consent-pixel" aria-hidden="true" />} />
+      <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} className="cookie-consent-title"
+        action={<LegalLanguageSelector locale={language} onChange={setLanguage} className="!text-current" />} icon={<span className="cookie-consent-pixel" aria-hidden="true" />} />
       <div className="cookie-consent-body grid gap-1 px-3 pt-2 pb-1">
         <h2 id="cookie-consent-heading" className="display text-[1.375rem] leading-6 text-petrol">
           {de ? "Hilf uns zu wachsen." : "Help us grow."}

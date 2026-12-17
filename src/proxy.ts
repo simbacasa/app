@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { adminLane, isDedicatedHqHost } from "@/lib/hq-routing";
 
+import { isContractualPage, legalLanguageCookie } from "@/lib/legal-language";
+
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/") || path === "/api/admin"
   || path.startsWith("/api/admin/") || path === "/api/membership/withdrawal-review";
 
@@ -10,6 +12,19 @@ export function proxy(request: NextRequest) {
     // Administration lives only on HQ (staff sign-in with two-step verification).
     // The member site has no admin pages; only the isolated local HQ test may serve them.
     if (isAdminPath(request.nextUrl.pathname) && adminLane(host)?.kind !== "local") return new Response(null, { status: 404 });
+    const path = request.nextUrl.pathname;
+    if ((request.method === "GET" || request.method === "HEAD") && !path.startsWith("/api/") && !path.startsWith("/brand-lab/")) {
+      const url = request.nextUrl.clone();
+      const requested = url.searchParams.get("lang");
+      if (!isContractualPage(path) && requested !== null) {
+        url.searchParams.delete("lang");
+        return NextResponse.redirect(url);
+      }
+      if (isContractualPage(path) && requested === null && request.cookies.get(legalLanguageCookie)?.value === "de") {
+        url.searchParams.set("lang", "de");
+        return NextResponse.redirect(url);
+      }
+    }
     return NextResponse.next();
   }
 

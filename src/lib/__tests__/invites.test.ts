@@ -41,8 +41,11 @@ describe("asking to join", () => {
     }).success).toBe(false);
   });
 
-  it("requires a valid social link or an explicit choice to continue without one", () => {
-    for (const socialUrl of [undefined, "", "testing", "anything", "@finn", "https://example.com/finn", "https://constructor/finn"]) {
+  it("accepts an omitted or valid social link and rejects malformed links", () => {
+    for (const socialUrl of [undefined, "", "https://example.com/finn"]) {
+      expect(joinSchema.safeParse({ ...submission, application: { ...application, socialUrl } }).success).toBe(true);
+    }
+    for (const socialUrl of ["testing", "anything", "@finn", "https://constructor/finn"]) {
       expect(joinSchema.safeParse({ ...submission, application: { ...application, socialUrl } }).success).toBe(false);
     }
     expect(joinSchema.safeParse({

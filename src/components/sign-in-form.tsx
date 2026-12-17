@@ -5,14 +5,12 @@ import { TelegramIcon } from "@/components/v6/telegram-icon";
 
 import { BackChevron, backLinkClass } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { signIn } from "@/lib/auth-client";
 
 interface TestMember { id: string; label: string; note: string }
 
-const MESSAGES_EXPLAINED = "simbacasa:telegram-messages-explained";
-
-export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false }: {
+export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false, explainMessages = false, autoStart = false }: {
   telegram: boolean;
   testMembers: readonly TestMember[];
   testCodeRequired: boolean;
@@ -20,6 +18,8 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   errorReturn: string;
   failed: boolean;
   de?: boolean;
+  explainMessages?: boolean;
+  autoStart?: boolean;
   children: ReactNode;
 }) {
   const telegramError = de ? "Die Verbindung zu Telegram hat nicht geklappt. Versuch es bitte noch einmal." : "We couldn’t connect to Telegram. Please try again.";
@@ -28,21 +28,14 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [explaining, setExplaining] = useState(false);
+  const started = useRef(false);
 
-  /** First time on this device: explain the "Allow messages" switch before Telegram's screen. */
   function startTelegram() {
-    let seen = false;
-    try { seen = localStorage.getItem(MESSAGES_EXPLAINED) === "1"; } catch { /* private mode */ }
-    if (seen) void continueWithTelegram();
-    else setExplaining(true);
+    if (explainMessages) setExplaining(true);
+    else void continueWithTelegram();
   }
 
-  function explainedContinue() {
-    try { localStorage.setItem(MESSAGES_EXPLAINED, "1"); } catch { /* private mode */ }
-    void continueWithTelegram();
-  }
-
-  async function continueWithTelegram() {
+  const continueWithTelegram = useCallback(async () => {
     setError(null);
     setBusy(true);
     try {
@@ -55,7 +48,13 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
     } finally {
       setBusy(false);
     }
-  }
+  }, [next, errorReturn, telegramError]);
+
+  useEffect(() => {
+    if (!autoStart || !telegram || started.current) return;
+    started.current = true;
+    void continueWithTelegram();
+  }, [autoStart, telegram, continueWithTelegram]);
 
   async function signInAsTestMember(userId: string) {
     setTestError(null);
@@ -84,18 +83,12 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
     <>
       {explaining ? (
         <div role="region" aria-labelledby="allow-messages-title" className="text-left">
-          <h2 id="allow-messages-title" className="v6-h2 text-petrol">{de ? "Bevor du weitermachst." : "Before you continue."}</h2>
+          <h2 id="allow-messages-title" className="v6-h2 text-petrol">{de ? "Bleib in Kontakt." : "Stay connected."}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             {de ? <>Aktiviere auf der nächsten Seite <strong>Nachrichten erlauben</strong>. So können wir dir Neuigkeiten zu deiner Bewerbung und deinem Konto schicken.</>
-              : <>On the next screen, enable <strong>Allow messages</strong>. We’ll use Telegram for updates about your application and account.</>}
+              : <>Please enable <strong>Allow messages</strong> on the next screen so we can keep you updated about your application and account.</>}
           </p>
-          <div className="mt-3 flex items-center justify-between gap-2 border border-line bg-paper px-3 py-2 text-sm">
-            <span><span className="text-ink-muted">{de ? "Beispiel:" : "Example:"}</span> {de ? "Nachrichten erlauben" : "Allow messages"}</span>
-            <span aria-hidden="true" className="relative inline-block h-5 w-9 shrink-0 rounded-full bg-petrol">
-              <span className="absolute top-0.5 right-0.5 h-4 w-4 rounded-full bg-white" />
-            </span>
-          </div>
-          <button type="button" onClick={explainedContinue} disabled={busy} className="btn btn-primary mt-3 w-full gap-2">
+          <button type="button" onClick={continueWithTelegram} disabled={busy} className="btn btn-primary mt-3 w-full gap-2">
             <TelegramIcon />
             {de ? "Weiter zu Telegram" : "Continue to Telegram"}
           </button>

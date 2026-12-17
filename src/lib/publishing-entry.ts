@@ -34,7 +34,7 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
   } };
   if (eligibleForActivation(user)) return { requirement: {
     title: "Activate your verified profile",
-    message: "Your application was approved. Complete the one-time €7 joining contribution to activate your profile.",
+    message: "Your application was approved. Complete the one-time €5 joining contribution to activate your profile.",
     action: { href: "/join/activate", label: "Activate your profile" },
   } };
   if (!isMember(user)) return { requirement: {

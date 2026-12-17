@@ -14,7 +14,7 @@ import { toDayNumber } from "./dates";
 import { areasFor, normaliseNeighbourhoods } from "./areas";
 import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
-import { normaliseApplicationSocialLink, SOCIAL_LINK_ERROR } from "./social-link";
+import { normaliseApplicationSocialLink, APPLICATION_SOCIAL_LINK_ERROR } from "./social-link";
 import { REQUEST_NOTE_MAX } from "./request-rules";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
@@ -48,7 +48,7 @@ export const joinSchema = z.object({
   application: z.object({
     motivation: z.string().trim().min(1, "Tell us a little about what brought you here.").max(APPLICATION_MOTIVATION_MAX),
     socialUrl: z.string().trim().min(1, "Add a link or choose to continue without one.").max(200)
-      .refine((value) => !("error" in normaliseApplicationSocialLink(value)), SOCIAL_LINK_ERROR).nullable(),
+      .refine((value) => !("error" in normaliseApplicationSocialLink(value)), APPLICATION_SOCIAL_LINK_ERROR).nullable(),
   }),
   profileAnswer: z.object({
     prompt: z.enum(profilePromptKeys),

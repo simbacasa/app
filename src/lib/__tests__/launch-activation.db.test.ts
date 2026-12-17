@@ -1,9 +1,11 @@
 import { answerApplicationInformation, requestApplicationInformation } from "../application-followup";
+import { requestAccountEmail, verifyAccountEmail } from "../account-email";
 import { reviewIdCheck } from "../id-check";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { JOINING_PURPOSE, recordJoiningPayment } from "../community-joining";
+import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, recordJoiningPayment } from "../community-joining";
+import * as stripeMembership from "../stripe-membership";
 import { reconcileListingVisibility } from "../membership-visibility";
 
 describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => {
@@ -11,11 +13,12 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
   const approvedAt = new Date("2026-12-15T08:00:00Z");
   const user = "itest_joining";
   const member = "itest_paid_listing";
+  const legacy = "itest_legacy_joining";
   const rejected = "itest_rejected_joining";
   beforeAll(async () => {
     await cleanup(db);
-    for (const id of [user, member, rejected]) await createUser(db, id);
-    for (const id of [user, rejected]) {
+    for (const id of [user, member, rejected, legacy]) await createUser(db, id);
+    for (const id of [user, rejected, legacy]) {
       await db`UPDATE users SET community_activation_required=true, account_email_required=true, account_email_verified_at=now(),
         community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt},
         member_status=${id === rejected ? "rejected" : "member"} WHERE id=${id}`;
@@ -28,15 +31,16 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
   function session(id: string, overrides: Record<string, unknown> = {}) {
     return {
       id: "cs_test_" + id, client_reference_id: id, payment_intent: "pi_" + id, livemode: false,
-      metadata: { purpose: JOINING_PURPOSE, approval: approvedAt.toISOString() },
-      mode: "payment", payment_status: "paid", currency: "eur", amount_total: 700, ...overrides,
+      metadata: { purpose: JOINING_PURPOSE, approval: approvedAt.toISOString(), joiningAmount: String(JOINING_CENTS) },
+      mode: "payment", payment_status: "paid", currency: "eur", amount_total: JOINING_CENTS, ...overrides,
     } as unknown as Stripe.Checkout.Session;
   }
 
   it("never activates on rejected, unmatched, underpaid or replayed events", async () => {
     expect(await recordJoiningPayment(session(rejected), approvedAt)).toBeNull();
     expect(await recordJoiningPayment(session(user, { id: "cs_test_other" }), approvedAt)).toBeNull();
-    expect(await recordJoiningPayment(session(user, { amount_total: 699 }), approvedAt)).toBeNull();
+    expect(await recordJoiningPayment(session(user, { amount_total: JOINING_CENTS - 1 }), approvedAt)).toBeNull();
+    expect(await recordJoiningPayment(session(user, { amount_total: 700 }), approvedAt)).toBeNull();
     expect(await recordJoiningPayment(session(user, { payment_status: "unpaid" }), approvedAt)).toBeNull();
     expect(await recordJoiningPayment(session(user), approvedAt)).toBe(user);
     expect(await recordJoiningPayment(session(user), new Date(approvedAt.getTime() + 1000))).toBeNull();
@@ -44,6 +48,63 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
       FROM users WHERE id=${user}`;
     expect(row.community_activated_at.getTime()).toBe(approvedAt.getTime());
     expect(row.paid).toBe(0);
+  });
+
+  it("still reconciles an already recorded €7 sandbox checkout", async () => {
+    const payment = session(legacy, {
+      amount_total: 700,
+      metadata: { purpose: JOINING_PURPOSE, approval: approvedAt.toISOString(), joiningAmount: "700" },
+    });
+    expect(await recordJoiningPayment(payment, approvedAt)).toBe(legacy);
+    expect(await recordJoiningPayment(payment, approvedAt)).toBeNull();
+  });
+
+  it("expires an open €7 session before creating its €5 replacement", async () => {
+    const id = "itest_checkout_joining";
+    await createUser(db, id);
+    await db`UPDATE users SET community_activation_required=true, account_email_verified_at=now(),
+      community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt}
+      WHERE id=${id}`;
+    await db`INSERT INTO community_joining_payments (user_id,checkout_id,approval_at)
+      VALUES (${id},'cs_test_previous_joining',${approvedAt})`;
+    const create = vi.fn().mockResolvedValue({
+      id: "cs_test_new_joining", url: "https://checkout.stripe.test/new",
+    });
+    const expire = vi.fn().mockResolvedValue({});
+    const stripe = vi.spyOn(stripeMembership, "stripe").mockReturnValue({
+      prices: { retrieve: vi.fn().mockResolvedValue({
+        id: "price_test_joining", active: true, livemode: false, type: "one_time",
+        currency: "eur", unit_amount: 500, tax_behavior: "inclusive",
+      }) },
+      checkout: { sessions: {
+        retrieve: vi.fn().mockResolvedValue({
+          id: "cs_test_previous_joining", status: "open", amount_total: 700,
+          url: "https://checkout.stripe.test/previous",
+        }),
+        create,
+        expire,
+      } },
+    } as unknown as Stripe);
+    vi.stubEnv("APP_ENV", "test");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("COMMUNITY_JOINING_TEST", "1");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_synthetic");
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_synthetic");
+    vi.stubEnv("STRIPE_COMMUNITY_JOINING_PRICE", "price_test_joining");
+    try {
+      expect(await beginJoiningCheckout(id, "en")).toBe("https://checkout.stripe.test/new");
+      expect(expire).toHaveBeenCalledWith("cs_test_previous_joining");
+      expect(expire.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]);
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        line_items: [{ price: "price_test_joining", quantity: 1 }],
+        metadata: expect.objectContaining({ joiningAmount: "500" }),
+      }), expect.anything());
+      const [attempt] = await db`SELECT checkout_id FROM community_joining_payments WHERE user_id=${id}`;
+      expect(attempt.checkout_id).toBe("cs_test_new_joining");
+    } finally {
+      stripe.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("returns an application to review after a reply and activates only a waived approval", async () => {
@@ -69,6 +130,57 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
       expect(decision.community_approved_at).toBeInstanceOf(Date);
       expect(Boolean(decision.community_activated_at)).toBe(waived);
       expect(Boolean(decision.onboarding_completed_at)).toBe(waived);
+    }
+  });
+
+  it("preserves a missing waiver through either approval order and requires payment at the cutoff", async () => {
+    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-10-25");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2026-12-06");
+    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    const before = new Date("2026-12-05T22:59:59Z");
+    const cutoff = new Date("2026-12-05T23:00:00Z");
+    const operator = "itest_waiver_operator";
+    await createUser(db, operator);
+    try {
+      for (const [id, beforeCutoff, emailFirst] of [
+        ["itest_waiver_email_first", true, true],
+        ["itest_waiver_approval_first", true, false],
+        ["itest_waiver_cutoff", false, false],
+      ] as const) {
+        const submittedAt = beforeCutoff ? before : cutoff;
+        await createUser(db, id);
+        await db`UPDATE users SET member_status='pending', id_check_status='submitted',
+          community_activation_required=true, account_email_required=true, community_entry_source='telegram',
+          join_requested_at=${submittedAt}, onboarding_completed_at=NULL,
+          onboarding_profile_at=${submittedAt}, house_rules_accepted_at=${submittedAt} WHERE id=${id}`;
+        const challenge = await requestAccountEmail(id, `${id}@example.com`);
+        if (challenge.status !== "send") throw new Error("Missing synthetic email challenge");
+        if (emailFirst) expect(await verifyAccountEmail(challenge.token)).toBe(true);
+        const [beforeApproval] = await db`SELECT community_activated_at FROM users WHERE id=${id}`;
+        expect(beforeApproval.community_activated_at).toBeNull();
+        expect(await reviewIdCheck(id, "verified", operator, "pending")).toBe(true);
+        if (!emailFirst) {
+          const [beforeEmail] = await db`SELECT community_activated_at FROM users WHERE id=${id}`;
+          expect(beforeEmail.community_activated_at).toBeNull();
+          expect(await verifyAccountEmail(challenge.token)).toBe(true);
+        }
+        const [result] = await db`SELECT community_activated_at, community_launch_waived_at, onboarding_completed_at
+          FROM users WHERE id=${id}`;
+        expect(result.community_launch_waived_at).toEqual(beforeCutoff ? before : null);
+        expect(Boolean(result.community_activated_at)).toBe(beforeCutoff);
+        expect(Boolean(result.onboarding_completed_at)).toBe(beforeCutoff);
+      }
+
+      const stale = "itest_waiver_stale";
+      await createUser(db, stale);
+      await db`UPDATE users SET community_activation_required=true, account_email_verified_at=now(),
+        community_entry_source='telegram', join_requested_at=${before}, community_approved_at=${approvedAt}
+        WHERE id=${stale}`;
+      const recovered = await Promise.all([activateWaivedCommunityAccount(stale), activateWaivedCommunityAccount(stale)]);
+      expect(recovered.sort()).toEqual([false, true]);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

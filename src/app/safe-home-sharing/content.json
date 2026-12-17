@@ -1,0 +1,480 @@
+{
+  "en": {
+    "title": "Share a home with care.",
+    "intro": "A guide for hosts and guests arranging a stay directly with each other. The country-specific guidance focuses on Berlin and Germany.",
+    "duration": "1 minute",
+    "host": "For hosts",
+    "guest": "For guests",
+    "hostdesc": "Prepare your home for a guest.",
+    "guestdesc": "Prepare for your stay.",
+    "check": "Your checklist",
+    "readyhost": "Ready to host?",
+    "readyguest": "Ready to stay?",
+    "copy": "Download checklist",
+    "reset": "Reset checklist",
+    "complete": "Checklist complete!",
+    "showdetails": "Show more",
+    "hidedetails": "Show less",
+    "practical": "Practical guidance",
+    "steps": "Arranging your stay",
+    "handover": "Handover record",
+    "handintro": "An optional record for arrival and departure. Keep a copy with your agreement. Nothing is submitted to SimbaCasa.",
+    "fields": [
+      "Property address",
+      "Host and guest names",
+      "Date and time",
+      "Rooms and inventory",
+      "Existing or new damage",
+      "Agreed photo references",
+      "Relevant meter readings",
+      "Keys issued or returned",
+      "Open issues",
+      "Both parties’ acknowledgments"
+    ],
+    "handgroups": [
+      "About the stay",
+      "Condition and keys",
+      "Before you part ways"
+    ],
+    "blank": "Download blank record (PDF)",
+    "print": "Print record",
+    "deposit": "Deposits",
+    "insurance": "Insurance",
+    "sources": "Sources for the German guidance",
+    "notice": "For stays outside Germany, check the local rules.",
+    "checklists": {
+      "host": [
+        {
+          "title": "Make sure you can share your home",
+          "summary": "Check permission and local requirements before advertising.",
+          "detail": "If you rent it yourself, get your landlord’s permission where required and check that it covers the people, dates and space you plan to offer. If you’re offering short-term accommodation in Berlin, check with your district whether you need authorisation and a registration number before advertising."
+        },
+        {
+          "title": "Be clear about what you’re offering",
+          "summary": "Be clear about dates, space, people and all costs.",
+          "detail": "Share the dates, rooms included, shared spaces, everyone who will be living there, rent, utilities, mandatory fees and any separate deposit. Share the exact address privately for the viewing and agreement."
+        },
+        {
+          "title": "Get to know your guest",
+          "summary": "Arrange a viewing or a live walkthrough before agreeing.",
+          "detail": "Arrange a viewing or a live walkthrough and talk through the stay. Exchange the details you need for the agreement. Keep identity documents out of private chats and shared folders."
+        },
+        {
+          "title": "Put your agreement in writing",
+          "summary": "Agree on payment, cancellation, keys, house rules and any deposit.",
+          "detail": "Include payment dates, key handover, house rules, cancellation arrangements, what happens if something breaks and how you’ll handle any deposit."
+        },
+        {
+          "title": "Get your home ready",
+          "summary": "Check safety, access and emergency contacts.",
+          "detail": "Check smoke alarms, point out exits and leave a contact for urgent problems. Agree who has spare keys and how they may be used. Put away valuables, private papers and medicines."
+        },
+        {
+          "title": "Check your insurance",
+          "summary": "Confirm that your specific rental, sublet or swap is covered.",
+          "detail": "Ask your insurer whether the specific rental, sublet or swap is covered, including belongings, damage caused by the guest and any relevant exclusions."
+        }
+      ],
+      "guest": [
+        {
+          "title": "See the home before paying",
+          "summary": "Verify the home and the host’s right to offer it.",
+          "detail": "Visit in person if possible. If you’re arranging it remotely, ask for a live walkthrough and independently confirm the home and the host’s right to offer it. Pause if you can’t verify either."
+        },
+        {
+          "title": "Check costs and who you pay",
+          "summary": "Confirm the full cost, written agreement and recipient.",
+          "detail": "Review the full cost and get the agreement before paying. Verify the payee against it. Confirm any changed bank details using a contact channel you already trust."
+        },
+        {
+          "title": "Don’t let anyone rush you",
+          "summary": "Avoid upfront payments before verification and report suspicious listings.",
+          "detail": "Walk away from viewing fees, payments to unlock keys, gift cards, crypto or demands to transfer money before you can verify the home. Report a suspicious listing to SimbaCasa."
+        },
+        {
+          "title": "Check your insurance",
+          "summary": "Confirm cover for this stay, including property damage and lost keys.",
+          "detail": "Ask your liability insurer whether damage to rented space, furnishings and loss of entrusted keys are covered for this exact stay. Check limits, deductibles and exclusions."
+        },
+        {
+          "title": "Check in and out together",
+          "summary": "Document the condition, return the keys and keep your records.",
+          "detail": "Record existing damage and the keys received. Report problems promptly and keep the signed agreement, handover records and payment receipts."
+        }
+      ]
+    },
+    "transcript": [
+      {
+        "title": "FIRST, SAY HELLO!",
+        "caption": "Get to know each other. See the home before paying.",
+        "visual": "Two pixel lions meet on a Berlin street."
+      },
+      {
+        "title": "LET’S MAKE IT OFFICIAL.",
+        "caption": "Agree on the details. Put them in writing before paying.",
+        "visual": "The lions stand at a table with a signed agreement."
+      },
+      {
+        "title": "BETTER SAFE THAN SORRY.",
+        "caption": "Agree on the deposit, if needed, and check your insurance.",
+        "visual": "An agreement, coins and a shield appear on the table."
+      },
+      {
+        "title": "HERE ARE THE KEYS!",
+        "caption": "Walk through together. Take photos and note existing damage.",
+        "visual": "The lions inspect a furnished home."
+      },
+      {
+        "title": "LEAVE IT WITH LOVE.",
+        "caption": "Return the keys and settle any open issues together.",
+        "visual": "The lions say goodbye outside in Berlin at night."
+      },
+      {
+        "title": "FEELING HOME, WHEREVER YOU ARE!",
+        "caption": "Find the checklist below.",
+        "visual": "Simba appears on a Berlin street at night."
+      }
+    ],
+    "procedure": [
+      {
+        "title": "Get to know each other",
+        "body": "Confirm authority to offer the home and any required permission. Agree on the precise space, dates and people staying. For swaps, each household does the host and guest checks for its own side."
+      },
+      {
+        "title": "Agree in writing before paying",
+        "body": "Sign the agreement before paying. Both parties keep a copy with names, property address, dates, itemised costs, payment schedule, deposit terms, cancellation arrangements and a contact for urgent issues. For a swap, record both homes, stays, key arrangements and any money exchanged."
+      },
+      {
+        "title": "Walk through the home together",
+        "body": "Note the condition, existing marks, missing items, any relevant meter readings and the keys handed over. Take dated photos of the property with agreement and share copies privately. Confirm receipt of any payment made."
+      },
+      {
+        "title": "If something goes wrong",
+        "body": "Notify the other person promptly, document the issue and check with the insurer before agreeing to repairs or settlements where practical. In an immediate emergency, get to safety and contact local emergency services."
+      },
+      {
+        "title": "Before you part ways",
+        "body": "Compare against the move-in record, return the keys and record any points of disagreement. The host provides an itemised explanation and supporting evidence for any proposed deduction and returns any undisputed balance once it can reasonably be released. Ordinary wear from agreed use is not damage."
+      }
+    ],
+    "deposits": [
+      {
+        "title": "Agree on the deposit",
+        "body": "Decide together whether a deposit is needed. Write down what it secures, the amount, when payments are due, how funds are held and how you’ll confirm return or explain deductions. For swaps, agree this for each home independently if any security is used."
+      },
+      {
+        "title": "For stays in Germany",
+        "body": "For German residential tenancies where § 551 BGB applies, cash security is generally capped at three months’ rent excluding separately stated operating costs. The tenant is entitled to three equal monthly instalments, the first due at the start of the tenancy. Money paid as security must be kept separate from the landlord’s own assets. Check the rules for the specific arrangement before agreeing a different process."
+      },
+      {
+        "title": "Keep a record",
+        "body": "Confirm the verified recipient and use a traceable payment with a clear reference. Keep a receipt and the handover record. Agree when you’ll review the deposit after checkout. Any deduction should have a stated basis and evidence. If you disagree, keep the records and seek independent tenancy or consumer advice."
+      },
+      {
+        "title": "How deposits work on SimbaCasa",
+        "body": "SimbaCasa does not collect, hold or release these funds. Keep payment arrangements between the parties documented."
+      }
+    ],
+    "insuranceIntro": "A deposit is security held under the agreement. Insurance depends on the policy and the incident. Ask for written confirmation before the stay.",
+    "insuranceOutro": "SimbaCasa does not provide insurance for member-arranged stays under this proposed procedure.",
+    "insuranceDetails": [
+      {
+        "title": "Host’s home, contents or landlord insurer",
+        "body": "Does this exact paid sublet or unpaid swap affect cover? Are accidental damage to belongings, theft during a stay or damage caused by occupants covered? Does the insurer need advance notice?"
+      },
+      {
+        "title": "Guest’s liability insurer",
+        "body": "Does the policy cover rented-property damage, movable furnishings and lost entrusted keys for these dates, this country and this type of stay?"
+      },
+      {
+        "title": "Both insurers",
+        "body": "What exclusions, deductibles, limits, reporting deadlines and evidence requirements apply?"
+      }
+    ],
+    "legalSources": [
+      [
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__540.html",
+          "text": "BGB § 540 and permission to sublet"
+        },
+        {
+          "text": " and "
+        },
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__553.html",
+          "text": "BGB § 553 and partial subletting"
+        }
+      ],
+      [
+        {
+          "href": "https://service.berlin.de/dienstleistung/355975/",
+          "text": "Berlin short-term letting registration"
+        }
+      ],
+      [
+        {
+          "href": "https://www.verbraucherzentrale.de/wissen/vertraege-reklamation/abzocke/fakewohnungen-im-internet-so-erkennen-sie-falsche-immobilienanzeigen-27576",
+          "text": "Verbraucherzentrale guidance on fake listings"
+        }
+      ],
+      [
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__551.html",
+          "text": "BGB § 551 and rental deposits"
+        },
+        {
+          "text": " and "
+        },
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__538.html",
+          "text": "BGB § 538 and ordinary wear"
+        }
+      ],
+      [
+        {
+          "href": "https://www.verbraucherzentrale.de/wissen/geld-versicherungen/weitere-versicherungen/generalschluessel-verloren-drohende-kosten-bis-zum-preis-eines-kleinwagens-10679",
+          "text": "Verbraucherzentrale guidance on lost keys and insurance"
+        }
+      ]
+    ]
+  },
+  "de": {
+    "title": "Ein Zuhause teilen – mit einem guten Gefühl.",
+    "intro": "Ein Leitfaden für Gastgeber:innen und Gäste, die ihren Aufenthalt direkt miteinander vereinbaren. Die länderspezifischen Hinweise beziehen sich auf Berlin und Deutschland.",
+    "duration": "1 Minute",
+    "host": "Für Gastgeber:innen",
+    "guest": "Für Gäste",
+    "hostdesc": "Bereite dein Zuhause für Gäste vor.",
+    "guestdesc": "Bereite dich auf deinen Aufenthalt vor.",
+    "check": "Deine Checkliste",
+    "readyhost": "Bereit für deine Gäste?",
+    "readyguest": "Bereit für deinen Aufenthalt?",
+    "copy": "Checkliste herunterladen",
+    "reset": "Checkliste zurücksetzen",
+    "complete": "Checkliste abgehakt!",
+    "showdetails": "Mehr anzeigen",
+    "hidedetails": "Weniger anzeigen",
+    "practical": "Praktische Hinweise",
+    "steps": "Den Aufenthalt vereinbaren",
+    "handover": "Übergabeprotokoll",
+    "handintro": "Ein freiwilliges Protokoll für Ein- und Auszug. Bewahrt eine Kopie mit eurer Vereinbarung auf. Nichts wird an SimbaCasa übermittelt.",
+    "fields": [
+      "Adresse der Unterkunft",
+      "Namen von Gastgeber:in und Gast",
+      "Datum und Uhrzeit",
+      "Räume und Inventar",
+      "Bestehende oder neue Schäden",
+      "Vereinbarte Fotoreferenzen",
+      "Relevante Zählerstände",
+      "Übergebene oder zurückgegebene Schlüssel",
+      "Offene Punkte",
+      "Bestätigung beider Parteien"
+    ],
+    "handgroups": [
+      "Zum Aufenthalt",
+      "Zustand und Schlüssel",
+      "Zum Abschluss"
+    ],
+    "blank": "Leeres Protokoll herunterladen (PDF)",
+    "print": "Protokoll drucken",
+    "deposit": "Kaution",
+    "insurance": "Versicherung",
+    "sources": "Quellen zu den Hinweisen für Deutschland",
+    "notice": "Bei Aufenthalten in anderen Ländern gelten die örtlichen Regeln.",
+    "checklists": {
+      "host": [
+        {
+          "title": "Kläre, ob du dein Zuhause teilen darfst",
+          "summary": "Kläre die Erlaubnis und örtlichen Vorgaben vor dem Inserieren.",
+          "detail": "Wenn du selbst mietest, hole bei Bedarf die Erlaubnis der Vermieterseite ein und prüfe, ob sie Personen, Zeitraum und Räume umfasst. Bei kurzzeitiger Vermietung in Berlin kläre vor dem Inserieren mit deinem Bezirk, ob Genehmigung oder Registriernummer erforderlich sind."
+        },
+        {
+          "title": "Beschreibe dein Angebot genau",
+          "summary": "Nenne Zeitraum, Räume, Personen und alle Kosten.",
+          "detail": "Nenne Zeitraum, Zimmer, Gemeinschaftsräume, weitere Bewohner:innen, Miete, Nebenkosten, Pflichtgebühren und eine separate Kaution. Teile die genaue Adresse privat zur Besichtigung und Vereinbarung."
+        },
+        {
+          "title": "Lerne deinen Gast kennen",
+          "summary": "Vereinbart vorab eine Besichtigung oder einen Live-Rundgang.",
+          "detail": "Vereinbart eine Besichtigung oder einen Live-Rundgang. Tauscht die Angaben aus, die ihr für den Vertrag benötigt. Sendet keine Ausweisdokumente über private Chats oder gemeinsame Ordner."
+        },
+        {
+          "title": "Haltet eure Vereinbarung schriftlich fest",
+          "summary": "Klärt Zahlung, Stornierung, Schlüssel, Hausregeln und Kaution.",
+          "detail": "Zahlungsdaten, Schlüsselübergabe, Hausregeln, Stornierung, Schäden und Kaution."
+        },
+        {
+          "title": "Bereite dein Zuhause vor",
+          "summary": "Prüfe Sicherheit, Zugang und Notfallkontakte.",
+          "detail": "Prüfe Rauchmelder, zeige Ausgänge, hinterlasse einen Notfallkontakt und kläre Ersatzschlüssel. Sichere Wertsachen, private Unterlagen und Medikamente."
+        },
+        {
+          "title": "Prüfe deinen Versicherungsschutz",
+          "summary": "Kläre den Schutz für genau diese Vermietung, Untervermietung oder diesen Tausch.",
+          "detail": "Frage nach Schutz für genau diese Vermietung, Untervermietung oder diesen Tausch, einschließlich Hausrat, Schäden durch Gäste und Ausschlüssen."
+        }
+      ],
+      "guest": [
+        {
+          "title": "Besichtige die Unterkunft vor der Zahlung",
+          "summary": "Prüfe das Zuhause und die Berechtigung der anbietenden Person.",
+          "detail": "Persönlich oder per Live-Rundgang. Prüfe unabhängig das Zuhause und die Berechtigung der anbietenden Person. Pausiere, wenn du beides nicht bestätigen kannst."
+        },
+        {
+          "title": "Prüfe Kosten und Zahlungsempfänger",
+          "summary": "Kläre Gesamtkosten, schriftliche Vereinbarung und Zahlungsempfänger.",
+          "detail": "Kläre Gesamtkosten und Vereinbarung vor dem Bezahlen. Prüfe Zahlungsempfänger und bestätige geänderte Bankdaten über einen bereits vertrauenswürdigen Kontaktweg."
+        },
+        {
+          "title": "Lass dich nicht unter Druck setzen",
+          "summary": "Vermeide Zahlungen vor der Überprüfung und melde verdächtige Inserate.",
+          "detail": "Keine Besichtigungsgebühren, Zahlungen zum Freischalten von Schlüsseln, Geschenkkarten, Kryptowährungen oder Zahlungen vor der Überprüfung. Melde verdächtige Inserate an SimbaCasa."
+        },
+        {
+          "title": "Prüfe deinen Versicherungsschutz",
+          "summary": "Kläre, ob Schäden und Schlüsselverlust bei diesem Aufenthalt abgedeckt sind.",
+          "detail": "Frage nach Schäden an Mieträumen, Einrichtung und Verlust überlassener Schlüssel für genau diesen Aufenthalt, einschließlich Grenzen, Selbstbeteiligung und Ausschlüssen."
+        },
+        {
+          "title": "Macht Ein- und Auszug gemeinsam",
+          "summary": "Dokumentiert den Zustand, gebt die Schlüssel zurück und bewahrt Belege auf.",
+          "detail": "Dokumentiert vorhandene Schäden und Schlüssel. Meldet Probleme zeitnah und bewahrt Vereinbarung, Übergabeprotokolle und Zahlungsbelege auf."
+        }
+      ]
+    },
+    "transcript": [
+      {
+        "title": "LERNT EUCH KENNEN!",
+        "caption": "Lernt euch kennen. Besichtigt das Zuhause vor der Zahlung.",
+        "visual": "Zwei Pixellöwen begegnen sich auf einer Berliner Straße."
+      },
+      {
+        "title": "MACHT ES OFFIZIELL!",
+        "caption": "Klärt die Details und haltet sie vor der Zahlung schriftlich fest.",
+        "visual": "Die Löwen stehen an einem Tisch mit einer unterschriebenen Vereinbarung."
+      },
+      {
+        "title": "SICHER IST SICHER!",
+        "caption": "Klärt eine mögliche Kaution und prüft euren Versicherungsschutz.",
+        "visual": "Auf dem Tisch erscheinen eine Vereinbarung, Münzen und ein Schild."
+      },
+      {
+        "title": "HIER SIND DIE SCHLÜSSEL!",
+        "caption": "Geht gemeinsam durch die Räume. Macht Fotos und haltet vorhandene Schäden fest.",
+        "visual": "Die Löwen besichtigen eine möblierte Unterkunft."
+      },
+      {
+        "title": "MIT LIEBE ZURÜCKGEBEN.",
+        "caption": "Gebt die Schlüssel zurück und klärt offene Punkte gemeinsam.",
+        "visual": "Die Löwen verabschieden sich nachts auf einer Berliner Straße."
+      },
+      {
+        "title": "FEELING HOME, WHEREVER YOU ARE!",
+        "caption": "Die Checkliste findet ihr weiter unten.",
+        "visual": "Simba steht nachts auf einer Berliner Straße."
+      }
+    ],
+    "procedure": [
+      {
+        "title": "Lernt euch kennen",
+        "body": "Klärt Berechtigung und notwendige Erlaubnis, Räume, Daten und Bewohner:innen. Beim Tausch prüft jede Seite beide Rollen für das eigene Zuhause."
+      },
+      {
+        "title": "Haltet eure Vereinbarung vor der Zahlung schriftlich fest",
+        "body": "Unterschreibt die Vereinbarung vor der Zahlung. Beide behalten eine Kopie mit Namen, Adresse, Daten, einzelnen Kosten, Zahlungsplan, Kaution, Stornierung und Notfallkontakt. Beim Tausch beide Zuhause, Aufenthalte, Schlüssel und Geldflüsse festhalten."
+      },
+      {
+        "title": "Geht gemeinsam durch die Räume",
+        "body": "Zustand, Schäden, Inventar, relevante Zählerstände und Schlüssel gemeinsam erfassen. Macht mit Einverständnis datierte Fotos und teilt sie privat. Bestätigt erhaltene Zahlungen."
+      },
+      {
+        "title": "Wenn etwas schiefgeht",
+        "body": "Informiert euch zeitnah, dokumentiert den Vorfall und klärt Reparaturen oder Einigungen möglichst vorher mit der Versicherung. Bei akuter Gefahr bringt euch in Sicherheit und kontaktiert den örtlichen Notdienst."
+      },
+      {
+        "title": "Vor der Abreise",
+        "body": "Vergleicht das Protokoll, gebt die Schlüssel zurück und dokumentiert Streitpunkte. Begründet mögliche Abzüge einzeln mit Belegen und gebt unstrittige Beträge zurück, sobald sie vernünftigerweise freigegeben werden können. Normale Abnutzung durch vereinbarte Nutzung ist kein Schaden."
+      }
+    ],
+    "deposits": [
+      {
+        "title": "Kaution vereinbaren",
+        "body": "Vereinbart, ob eine Kaution nötig ist. Haltet Zweck, Betrag, Fälligkeit, Verwahrung, Rückzahlung und Abzüge schriftlich fest. Beim Tausch jede Unterkunft getrennt betrachten."
+      },
+      {
+        "title": "Für Aufenthalte in Deutschland",
+        "body": "Für deutsche Wohnraummietverhältnisse, auf die § 551 BGB Anwendung findet, ist die Barkaution grundsätzlich auf drei Monatsmieten ohne gesondert ausgewiesene Betriebskosten begrenzt. Mieter:innen dürfen in drei gleichen monatlichen Raten zahlen, die erste zu Mietbeginn. Die Sicherheit ist getrennt vom Vermögen der Vermieterseite anzulegen. Prüft die Regeln für eure konkrete Vereinbarung."
+      },
+      {
+        "title": "Belege aufbewahren",
+        "body": "Prüft den Zahlungsempfänger, nutzt nachvollziehbare Überweisungen und bewahrt Beleg und Protokoll auf. Klärt die Kautionsprüfung nach Auszug und belegt mögliche Abzüge. Bei Streit unabhängige Miet- oder Verbraucherberatung einholen."
+      },
+      {
+        "title": "Kautionen bei SimbaCasa",
+        "body": "SimbaCasa nimmt diese Gelder nicht entgegen, verwahrt sie nicht und gibt sie nicht frei."
+      }
+    ],
+    "insuranceIntro": "Eine Kaution ist eine vertragliche Sicherheit. Versicherungsschutz hängt von der Police und dem Vorfall ab. Lasst euch den Schutz vor dem Aufenthalt schriftlich bestätigen.",
+    "insuranceOutro": "SimbaCasa bietet für direkt vereinbarte Aufenthalte im Rahmen dieses Verfahrens keine Versicherung an.",
+    "insuranceDetails": [
+      {
+        "title": "Für Gastgeber:innen",
+        "body": "Deckt die Hausrat-, Gebäude- oder Vermieterversicherung genau diese bezahlte Untervermietung oder diesen unbezahlten Tausch ab? Wie sind Schäden, Diebstahl und Anzeigepflichten geregelt?"
+      },
+      {
+        "title": "Für Gäste",
+        "body": "Deckt die Privathaftpflicht Mietschäden, bewegliche Einrichtung und Verlust überlassener Schlüssel für Zeitraum, Land und Art des Aufenthalts ab?"
+      },
+      {
+        "title": "Für beide",
+        "body": "Klärt Ausschlüsse, Selbstbeteiligung, Grenzen, Meldefristen und Nachweise."
+      }
+    ],
+    "legalSources": [
+      [
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__540.html",
+          "text": "§ 540 BGB – Gebrauchsüberlassung an Dritte"
+        },
+        {
+          "text": " und "
+        },
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__553.html",
+          "text": "§ 553 BGB – Teiluntervermietung"
+        }
+      ],
+      [
+        {
+          "href": "https://service.berlin.de/dienstleistung/355975/",
+          "text": "Berlin – Registrierung bei Kurzzeitvermietung"
+        }
+      ],
+      [
+        {
+          "href": "https://www.verbraucherzentrale.de/wissen/vertraege-reklamation/abzocke/fakewohnungen-im-internet-so-erkennen-sie-falsche-immobilienanzeigen-27576",
+          "text": "Verbraucherzentrale – gefälschte Wohnungsanzeigen"
+        }
+      ],
+      [
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__551.html",
+          "text": "§ 551 BGB – Mietkaution"
+        },
+        {
+          "text": " und "
+        },
+        {
+          "href": "https://www.gesetze-im-internet.de/bgb/__538.html",
+          "text": "§ 538 BGB – Abnutzung"
+        }
+      ],
+      [
+        {
+          "href": "https://www.verbraucherzentrale.de/wissen/geld-versicherungen/weitere-versicherungen/generalschluessel-verloren-drohende-kosten-bis-zum-preis-eines-kleinwagens-10679",
+          "text": "Verbraucherzentrale – Schlüsselverlust und Versicherung"
+        }
+      ]
+    ]
+  }
+}

@@ -36,3 +36,10 @@ export function inFreeLaunch(date: Date, purpose: "joining" | "publishing", env:
     return false;
   }
 }
+
+/** Persist a waiver on submission. Older completed applications may need it recovered from their submission timestamp. */
+export function launchWaiverAt(user: Pick<User, "communityLaunchWaivedAt" | "joinRequestedAt">,
+  env: Record<string, string | undefined> = process.env): Date | null {
+  return user.communityLaunchWaivedAt
+    ?? (user.joinRequestedAt && inFreeLaunch(user.joinRequestedAt, "joining", env) ? user.joinRequestedAt : null);
+}

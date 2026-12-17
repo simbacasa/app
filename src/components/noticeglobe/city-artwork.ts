@@ -140,8 +140,6 @@ export function drawNeighbourhood(box: PixelBox, city: CityArtwork, lightLevel: 
         for (let row = 0; row < 7; row++) box(x - row, y + row, Math.min(width, 3 + row * 2), 1, cream);
       }
       box(65,39,59,2,line);
-    } else if (city === "Marrakech") {
-      box(103,14,8,27,world.accent); box(104,11,6,3,cream); box(106,8,2,3,line);
     } else if (city === "Porto") {
       for (let x = 95; x < 147; x += 2) {
         const rise = Math.round((1 - ((x - 121) / 26) ** 2) * 9);
@@ -226,6 +224,22 @@ export function drawNeighbourhood(box: PixelBox, city: CityArtwork, lightLevel: 
       box(x + 2, 29, 6, 3, sage);
     }
     for (let x = 56; x < 104; x += 8) box(x, 45, 5, 1, sage);
+  } else if (city === "Istanbul" && landmark) {
+    // Two waterfront groups frame the open hillside below the mosque.
+    facade(4, 25, 21, "flat", palette[0]);
+    facade(27, 21, 19, "flat", palette[1]);
+    facade(48, 32, 14, "flat", palette[2]);
+    facade(122, 34, 15, "flat", palette[3]);
+    facade(140, 27, 16, "flat", palette[0]);
+    facade(158, 23, 18, "flat", palette[1]);
+  } else if (city === "Reykjavík" && landmark) {
+    // The street opens toward Hallgrímskirkja above the low roofs.
+    facade(4, 25, 22, "gable", palette[0]);
+    facade(29, 22, 19, "gable", palette[1]);
+    facade(49, 34, 16, "gable", palette[2]);
+    facade(118, 34, 18, "gable", palette[2]);
+    facade(139, 26, 17, "gable", palette[3]);
+    facade(159, 24, 19, "gable", palette[0]);
   } else if (city === "Copenhagen" || city === "Istanbul" || city === "Reykjavík" || city === "Coastal" || city === "Kyoto") {
     [4, 34, 64, 108, 135, 156].forEach((x, i) => {
       const height = 22 + variation(i) * 2;

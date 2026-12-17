@@ -152,7 +152,7 @@ Before enabling production, confirm the applicable classification separately for
 
 New publishing memberships renew yearly. Happy Roar is €20, Mighty Roar is
 €30, and Supporter Roar accepts whole euros from €30. All amounts
-include applicable VAT and provide the same publishing access. The €7 joining
+include applicable VAT and provide the same publishing access. The €5 joining
 contribution and six-week free launch remain separate, with no automatic
 conversion. Existing subscriptions retain their agreed prices and intervals.
 
@@ -167,7 +167,7 @@ Checkout sessions. Already completed sessions must still reconcile.
 
 Run hosted sandbox checkouts at €20, €30 and a custom amount. Confirm the
 invoice, scheduled contribution changes, yearly test-clock renewal, failed
-payment and recovery, cancellation and withdrawal. Confirm the one-time €7
+payment and recovery, cancellation and withdrawal. Confirm the one-time €5
 joining checkout and the free-launch exemption separately.
 
 HQ Membership shows checkout choices, first paid invoices, renewals,
@@ -216,3 +216,14 @@ evidence intake or entitlement workflow.
   secret. Hosted Checkout, actual test-clock renewal, final invoice PDF and
   merchant export reconciliation remain open. No live Stripe configuration
   was edited.
+
+
+### Joining contribution sandbox
+
+Use the existing one-time, tax-inclusive €5 EUR sandbox price
+`price_1UnfdKK9W380OhRQoDvRREw9` as `STRIPE_COMMUNITY_JOINING_PRICE`. Enable
+`COMMUNITY_JOINING_TEST=1` only in the isolated test environment. Confirm both
+launch flags and the exact six-week window before testing launch eligibility.
+Completed applications submitted within that window can recover a missing
+waiver from their original submission date. Previously recorded sandbox
+payments remain attached to their original checkout.

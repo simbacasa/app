@@ -1,3 +1,4 @@
+import { generalInterfaceLanguage } from "./interface-language";
 import { membershipNoticeCopy, type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -5,10 +6,8 @@ import { botNotices, users } from "@/db/schema";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 import { communityMessageKinds, telegramCommunityCopy, type CommunityMessage } from "./telegram-community-copy";
 
-export async function telegramPrefersGerman(userId: string): Promise<boolean> {
-  const [person] = await getDb().select({ website: users.websiteLanguage, telegram: users.telegramLanguage })
-    .from(users).where(eq(users.id, userId));
-  return (person?.website ?? person?.telegram ?? "en") === "de";
+export async function telegramPrefersGerman(_userId: string): Promise<boolean> {
+  return generalInterfaceLanguage() === "de";
 }
 
 export function communityMessagePayload(chatId: number, kind: CommunityMessage | MembershipNotice, de: boolean,
@@ -22,7 +21,7 @@ export function communityMessagePayload(chatId: number, kind: CommunityMessage |
     chat_id: chatId, parse_mode: "HTML",
     text: [`<b>${escape(copy.heading)}</b>`, escape(copy.body)].filter(Boolean).join("\n\n"),
     link_preview_options: { is_disabled: true },
-    reply_markup: { inline_keyboard: [[{ text: copy.button, url: base + copy.path + (de ? "?lang=de" : "") }]] },
+    reply_markup: { inline_keyboard: [[{ text: copy.button, url: base + copy.path + (de ? (copy.path.includes("?") ? "&lang=de" : "?lang=de") : "") }]] },
   };
 }
 

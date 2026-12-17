@@ -9,22 +9,21 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · SimbaCasa" };
 
 export default async function SignInPage({ searchParams }: {
-  searchParams: Promise<{ next?: string; error?: string; reconnect?: string; lang?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; reconnect?: string; lang?: string; welcome?: string }>;
 }) {
-  const { next, error, reconnect, lang } = await searchParams;
-  const destination = onboardingReturnPath(next);
+  const { next, error, reconnect, lang, welcome } = await searchParams;
+  const fromWelcome = welcome === "1";
+  const destination = fromWelcome ? (lang === "de" ? "/explore?lang=de" : "/explore") : onboardingReturnPath(next);
   const publishing = publishingReturnPath(destination);
   const reconnectPublisher = reconnect === "telegram" ? publishing : null;
-  if (publishing && !reconnectPublisher && await currentUser()) redirect(publishing);
-
-  if (next === "/" && !reconnect) {
-    const viewer = await currentUser();
-    if (viewer && onboardingReady(viewer)) redirect("/");
-  }
+  const viewer = reconnectPublisher ? null : await currentUser();
+  if (viewer && publishing) redirect(publishing);
+  if (viewer && onboardingReady(viewer)) redirect(destination ?? (lang === "de" ? "/?lang=de" : "/"));
 
   const params = new URLSearchParams({ ...(destination ? { next: destination } : {}),
     ...(reconnectPublisher ? { reconnect: "telegram" } : {}), ...(lang === "de" ? { lang } : {}) });
   const query = params.size ? `?${params}` : "";
+  if (viewer) redirect(`/join${query}`);
   if (error) return <TelegramInterruption reason="sign-in" retry={`/sign-in${query}`} de={lang === "de"} />;
-  return <TelegramEntry next={reconnectPublisher || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} />;
+  return <TelegramEntry next={reconnectPublisher || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} />;
 }

@@ -2,20 +2,7 @@ import { project, radians, type View } from "./projection";
 
 export type GlobeAtmosphere = "original" | "daylight" | "thread";
 
-/** Low-precision solar ephemeris in UTC, adequate for the globe's pixel grid. */
-export function subsolarPoint(utcMs: number): View {
-  const days = (utcMs - Date.UTC(2000, 0, 1, 12)) / 86_400_000;
-  const wrap = (degrees: number) => ((degrees % 360) + 360) % 360;
-  const anomaly = wrap(357.529 + .98560028 * days) * radians;
-  const longitude = wrap(280.459 + .98564736 * days + 1.915 * Math.sin(anomaly) + .020 * Math.sin(2 * anomaly)) * radians;
-  const tilt = (23.439 - .00000036 * days) * radians;
-  const rightAscension = Math.atan2(Math.cos(tilt) * Math.sin(longitude), Math.cos(longitude)) / radians;
-  const greenwichSidereal = wrap(280.46061837 + 360.98564736629 * days);
-  return {
-    lat: Math.asin(Math.sin(tilt) * Math.sin(longitude)) / radians,
-    lng: wrap(rightAscension - greenwichSidereal + 180) - 180,
-  };
-}
+export { subsolarPoint } from "@/lib/solar-position";
 
 const travelMs = 30_000;
 const restMs = 8_000;

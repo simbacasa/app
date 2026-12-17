@@ -1,3 +1,5 @@
+import { LegalLanguageSelector } from "./legal-language-selector";
+import type { LegalLanguage } from "@/lib/legal-language";
 import { CookieSettings } from "@/components/analytics-consent";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
 import { renewalTestEnabled } from "@/lib/membership-contract";
@@ -6,17 +8,16 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { HistoryBack } from "@/components/v6/history-back";
 import { LEGAL_DRAFT_DATE, type LegalBlock, type LegalDocument } from "@/lib/legal-documents";
 
-/** A legal page: the English text first, then the German, each with its own sections. */
-export function LegalPage({ en, de, children }: { en: LegalDocument; de: LegalDocument; children?: ReactNode }) {
+/** Render a single complete legal document in the selected language. */
+export function LegalPage({ en, de, locale, children }: { en: LegalDocument; de: LegalDocument; locale: LegalLanguage; children?: ReactNode }) {
   return (
     <div className="legal-document mx-auto max-w-3xl px-4 pb-12 pt-4 sm:px-6">
       <div className="legal-navigation mb-2"><HistoryBack fallback="/" /></div>
       <article className="border border-petrol bg-paper">
         <WindowTitleBar label="SimbaCasa" className="legal-navigation" />
         <div className="px-4 pb-8 pt-5 sm:px-8 sm:pt-7">
-          <Language doc={en} lang="en" first />
-          <hr className="my-9 border-line" />
-          <Language doc={de} lang="de" />
+          <div className="legal-navigation flex justify-end"><LegalLanguageSelector locale={locale} /></div>
+          <Language doc={locale === "de" ? de : en} lang={locale} />
           {children}
         </div>
       </article>
@@ -24,19 +25,14 @@ export function LegalPage({ en, de, children }: { en: LegalDocument; de: LegalDo
   );
 }
 
-function Language({ doc, lang, first }: { doc: LegalDocument; lang: "en" | "de"; first?: boolean }) {
+function Language({ doc, lang }: { doc: LegalDocument; lang: LegalLanguage }) {
   const de = lang === "de";
-  const Title = first ? "h1" : "h2";
-  const SectionTitle = first ? "h2" : "h3";
   return (
     <div id={de ? "deutsch" : "english"} className="scroll-mt-6" lang={lang}>
-      <Title className="v6-h1 text-petrol">{doc.title}</Title>
+      <h1 className="v6-h1 text-petrol">{doc.title}</h1>
       {process.env.NODE_ENV !== "production" && <p className="mt-2 text-sm text-ink-muted">
         {doc.draftNote} · {de ? "12. Dezember 2026" : LEGAL_DRAFT_DATE}
       </p>}
-      <a className="legal-navigation v6-link inline-flex min-h-11 items-center" href={de ? "#english" : "#deutsch"} lang={de ? "en" : "de"}>
-        {de ? "Read in English" : "Auf Deutsch lesen"}
-      </a>
       {doc.sections.length > 3 && <nav aria-label={de ? "Inhaltsverzeichnis" : "Contents"}
         className="legal-navigation my-2 border-y border-line py-2">
         <details>
@@ -48,7 +44,7 @@ function Language({ doc, lang, first }: { doc: LegalDocument; lang: "en" | "de";
       </nav>}
       {doc.sections.map((section) => (
         <section key={section.id} id={section.id} className="mt-6 scroll-mt-6">
-          <SectionTitle className="v6-h2 text-petrol">{section.title}</SectionTitle>
+          <h2 className="v6-h2 text-petrol">{section.title}</h2>
           <div className="mt-2 space-y-3 text-ink-soft leading-relaxed">
             {section.body.map((block, i) => <Block key={i} block={block} de={de} />)}
             {(section.id === "analytics" || section.id === "de-analytics") && <CookieSettings de={de} />}

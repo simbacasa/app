@@ -22,12 +22,16 @@ export const membershipTermsMonthly = {
 };
 
 export const membershipTermsAnnual = {
-  en: membershipTermsMonthly.en.map(([heading, paragraph], index) => [heading, index === 2
+  en: membershipTermsMonthly.en.map(([heading, paragraph], index) => [heading, index === 0
+    ? paragraph.replace("€7", "€5")
+    : index === 2
     ? "Stripe charges your selected annual contribution in advance and renews it each year until you cancel. The standard contributions are €20 and €30 per year, or you can choose a whole-euro amount from €30. All amounts include applicable VAT. All amounts provide the same benefits. Changes apply from your next renewal without an immediate charge, refund or prorated adjustment."
     : index === 4
       ? "New publications after the free launch require active publishing access. Each protected launch post can be maintained or edited without paid membership, subject to normal listing rules. Eligible paid posts can be edited during their seven-day visibility grace. Taking down or completing a post is free. A successful home connection carries no charge."
       : paragraph]),
-  de: membershipTermsMonthly.de.map(([heading, paragraph], index) => [heading, index === 2
+  de: membershipTermsMonthly.de.map(([heading, paragraph], index) => [heading, index === 0
+    ? paragraph.replace("7 €", "5 €")
+    : index === 2
     ? "Stripe bucht deinen gewählten Jahresbeitrag im Voraus ab und verlängert die Mitgliedschaft jedes Jahr bis zur Kündigung. Du kannst 20 € oder 30 € pro Jahr oder einen eigenen vollen Eurobetrag ab 30 € wählen. Alle Beträge enthalten die jeweils geltende Mehrwertsteuer und bieten dieselben Leistungen. Änderungen gelten ab der nächsten Verlängerung ohne sofortige Abbuchung, Erstattung oder anteilige Anpassung."
     : index === 4
       ? "Neue Veröffentlichungen nach der Startphase brauchen eine aktive Veröffentlichungsberechtigung. Geschützte Startbeiträge kannst du nach den üblichen Beitragsregeln ohne bezahlte Mitgliedschaft pflegen und bearbeiten. Berechtigte bezahlte Beiträge kannst du während der siebentägigen Übergangsfrist bearbeiten. Beiträge zu deaktivieren oder abzuschließen bleibt kostenlos. Eine erfolgreiche Wohnungsvermittlung löst keine Zahlung aus."

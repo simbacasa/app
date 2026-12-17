@@ -56,7 +56,7 @@ export function ListingContactNotes({ report, className = "" }: { report?: React
     <div className={`px-1 text-xs text-ink-muted ${className}`}>
       <p>Arrange rental terms and payments directly with each other.</p>
       <div className="flex flex-wrap gap-x-4">
-        <Link href="/about#trust" className="v6-link inline-flex min-h-11 items-center text-sm">How trust works here</Link>
+        <Link href="/about#trust" className="v6-link inline-flex min-h-11 items-center text-sm">A community built on trust</Link>
         {report}
       </div>
     </div>

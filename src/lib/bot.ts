@@ -1,5 +1,5 @@
 import { communityMessagePayload, sendCommunityMessage } from "./telegram-direct";
-import { eligibleForActivation } from "./community-activation-policy";
+import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
@@ -95,7 +95,7 @@ export async function onMemberApproved(userId: string) {
     if (onboardingReady(person)) {
       await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
       await approveWaitingGroupRequest(userId);
-    } else if (eligibleForActivation(person) && !person.communityLaunchWaivedAt) {
+    } else if (eligibleForActivation(person) && !launchWaiverAt(person)) {
       await sendCommunityMessage(userId, "community-joining-request", "joining");
     }
   });
@@ -267,7 +267,7 @@ export async function handleUpdate(update: TelegramUpdate) {
       }).where(eq(users.telegramId, message.from.id));
     }
     await botCall("sendMessage",
-      communityMessagePayload(message.chat.id, "connected", message.from?.language_code?.split("-")[0] === "de"));
+      communityMessagePayload(message.chat.id, "connected", false));
   }
 }
 

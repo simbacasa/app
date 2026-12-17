@@ -1,6 +1,6 @@
 import { ApplicationFollowupForm } from "./application-followup-form";
 import { eligibleForActivation } from "@/lib/community-activation-policy";
-import { accountEmailNeeded } from "@/lib/onboarding-progress";
+import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { pendingAccountEmail } from "@/lib/account-email";
 import { TelegramInterruption } from "./telegram-interruption";
 import Link from "next/link";
@@ -86,18 +86,17 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     redirect(`/verify?${new URLSearchParams({ next: returnTo, ...language })}`);
   }
 
-  if (!viewer.isBanned && viewer.memberStatus === "member"
-      && viewer.idCheckStatus === "verified" && viewer.onboardingCompletedAt) redirect(returnTo);
+  if (onboardingReady(viewer)) redirect(returnTo);
 
   // New applicants must let the bot reach them before submitting.
-  if (!viewer.isBanned && viewer.memberStatus !== "rejected" && await botCanMessage(viewer) === "off") {
+  if (!viewer.isBanned && viewer.memberStatus === "pending" && !viewer.joinRequestedAt && await botCanMessage(viewer) === "off") {
     const retry = new URLSearchParams({ ...(returnTo === "/" ? {} : { next: returnTo }), step: "messages", ...language });
-    return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} />;
+    return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} de={de} />;
   }
 
   if (needsInvite && (referred || membership === "member") && !failed) {
     return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
-      <JoinForm de={de} referred code={code} defaultApplication={viewer.applicationProfile} firstName={viewer.name?.trim().split(/\s+/)[0]}
+      <JoinForm de={de} referred code={code} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
         defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
     </div>;
   }
@@ -139,7 +138,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
           {viewer.communityEntrySource && <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link mb-3 inline-flex min-h-11 items-center">
             {de ? "Den NoticeGlobe entdecken" : "Discover the NoticeGlobe"}
           </Link>}
-          <JoinForm de={de} referred={referred} code={code} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile}
+          <JoinForm de={de} referred={referred} code={code} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)}
             defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (

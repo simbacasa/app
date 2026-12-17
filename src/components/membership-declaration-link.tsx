@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { readLegalLanguage } from "./legal-language-selector";
 import { useRouter } from "next/navigation";
 import { MembershipDeclarationForm, type DeclarationPrefill } from "./membership-declaration-form";
 import { useMembershipDeclaration } from "./membership-management";
@@ -28,8 +29,9 @@ export function MembershipDeclarationLink({ withdraw = false, de = false, childr
     if (openInMembership) { openInMembership(withdraw ? "withdraw" : "cancel"); return; }
     if (loading) return;
     setLoading(true);
-    try { await load(de ? "de" : "en"); }
-    catch { setDialog({ locale: de ? "de" : "en" }); }
+    const locale = de ? "de" : readLegalLanguage();
+    try { await load(locale); }
+    catch { setDialog({ locale }); }
     finally { setLoading(false); }
   }
 

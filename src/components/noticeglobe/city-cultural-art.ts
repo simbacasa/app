@@ -49,15 +49,6 @@ export function drawCitySkyline(box: PixelBox, city: CityArtwork, inks: Inks) {
       box(x - 10, 36, 21, 2, colour);
       break;
     }
-    case "Istanbul":
-      for (const [x, y] of [[68, 13], [103, 11]]) {
-        box(x, y, 1, 2, cream);
-        box(x, y + 2, 2, 25, distance);
-        box(x - 1, y + 8, 4, 1, cream);
-      }
-      for (let row = 0; row < 8; row++) box(86 - row, 19 + row, 5 + row * 2, 1, distance);
-      box(78, 27, 21, 15, distance);
-      break;
     case "Naples":
       for (let row = 0; row < 25; row++) {
         box(93 - row * 2, 16 + row, 18 + row * 3, 1, distance);

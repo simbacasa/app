@@ -13,7 +13,6 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 import { Avatar } from "@/components/avatar";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { AccountEmailForm } from "@/components/account-email-form";
-import { NotificationLanguage } from "@/components/notification-language";
 import type { User } from "@/db/schema";
 import { RetroError } from "@/components/v6/retro-error";
 import { signOut } from "@/lib/auth-client";
@@ -43,9 +42,9 @@ export function EditProfileTrigger({ profile, next, photograph = false, de = fal
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, language, de, membershipContent, membershipTitle, invitationHidden }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, invitationHidden }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
-  accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; language: User["websiteLanguage"]; de: boolean;
+  accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
   membershipContent?: ReactNode; membershipTitle: string; invitationHidden?: boolean;
 }) {
   const router = useRouter();
@@ -139,7 +138,6 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
             <p className="mt-1 text-sm text-ink-muted">{telegramHandle ? `${de ? "Kontaktname" : "Contact username"}: ${telegramHandle}` : (de ? "Ein Telegram-Nutzername ist optional. Ohne ihn können dir Mitglieder dort keine Direktnachrichten senden." : "A Telegram username is optional. Without one, members can’t message you directly through Telegram.")}</p>
             <p className="mt-1 text-sm text-ink-muted">{de ? "Ändere deinen Nutzernamen in den Telegram-Einstellungen und melde dich erneut mit Telegram an, um ihn hier zu übernehmen." : "Add or change your username in Telegram under Settings, then sign in with Telegram to sync it here."}</p>
             <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
-            <NotificationLanguage language={language} german={de} />
           </section>
         </>}
         {invitationHidden !== undefined && (

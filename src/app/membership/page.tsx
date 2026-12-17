@@ -1,3 +1,5 @@
+import { LegalLanguageSelector } from "@/components/legal-language-selector";
+import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { Notification } from "@/components/v6/notification";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
@@ -49,9 +51,11 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
   const recurring = renewalTestEnabled();
   const locale = membershipLocale(lang);
-  const de = locale === "de";
-  const taxNote = de ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT.";
-  const copy = membershipCopy[locale];
+  const uiLocale = generalInterfaceLanguage();
+  const de = uiLocale === "de";
+  const contractualGerman = locale === "de";
+  const taxNote = contractualGerman ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT.";
+  const copy = membershipCopy[uiLocale];
   const billing = recurring && viewer ? await billingFor(viewer.id) : null;
   const payments = isStripeConfigured() && /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "");
   const hasSubscription = billing?.subscriptionId && !["canceled", "incomplete_expired", "withdrawn"].includes(billing.status);
@@ -69,10 +73,10 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-4 pb-8 sm:px-8 sm:pt-6" lang={locale}>
+    <div className="mx-auto max-w-4xl px-5 pt-4 pb-8 sm:px-8 sm:pt-6" lang={uiLocale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <HistoryBack fallback="/" />
-        <Link className="v6-link inline-flex min-h-11 items-center font-retro text-lg" href={`/membership?${new URLSearchParams({ ...(amount ? { amount } : {}), ...(interval === "year" ? { interval } : {}), ...(option === "custom" ? { option } : {}), lang: de ? "en" : "de" })}`}>{copy.language}</Link>
+
       </div>
 
       <header className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 sm:mt-8 sm:gap-x-8">
@@ -89,17 +93,20 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         <LionSeal size={104} className="col-start-2 row-start-1 !size-10 sm:row-span-2 sm:!size-20 lg:!size-[6.5rem]" />
       </header>
 
-      <section aria-labelledby="membership-annual" className="mt-7 sm:mt-8">
-        <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Wähle deinen Roar." : "Choose your roar."}</h2>
+      <section lang={locale} aria-labelledby="membership-annual" className="mt-7 sm:mt-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">Choose your roar.</h2>
+          <LegalLanguageSelector locale={locale} />
+        </div>
         {until && (
           <Notification tone={justPaid ? "success" : "info"} className="mt-5">
-            {justPaid && (de ? "Danke! " : "Thank you! ")}
-            {de ? "Deine Mitgliedschaft läuft bis zum" : "Your membership runs until"} <strong>{until}</strong>.
+            {justPaid && (contractualGerman ? "Danke! " : "Thank you! ")}
+            {contractualGerman ? "Deine Mitgliedschaft läuft bis zum" : "Your membership runs until"} <strong>{until}</strong>.
           </Notification>
         )}
         <div id="choose-contribution" className="scroll-mt-4" />
         {hasSubscription || until ? (
-          <Link href={`/profile/membership?lang=${locale}`} className="btn btn-primary mt-5">{copy.manage}</Link>
+          <Link href={`/profile/membership?lang=${locale}`} className="btn btn-primary mt-5">{membershipCopy[locale].manage}</Link>
         ) : recurring ? (
           <div className="mt-5">
             <RecurringMembershipCheckout state={checkoutState}
@@ -108,16 +115,16 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         ) : (
           <>
             <div className="mt-5"><MembershipPicker locale={locale} taxNote={taxNote} /></div>
-            <p className="mt-2 text-sm text-ink-muted">{de ? "Mitgliedschaftszahlungen sind noch nicht verfügbar." : "Membership payments aren’t open yet."}</p>
+            <p className="mt-2 text-sm text-ink-muted">{contractualGerman ? "Mitgliedschaftszahlungen sind noch nicht verfügbar." : "Membership payments aren’t open yet."}</p>
           </>
         )}
         <p className="mt-4 max-w-prose text-sm text-ink-muted">
-          {!showCheckoutConsent && (de ? "Die Jahresmitgliedschaft verlängert sich automatisch bis zur Kündigung. " : "Annual membership renews automatically until you cancel. ")}
-          {de ? "Nach einer Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen."
+          {!showCheckoutConsent && (contractualGerman ? "Die Jahresmitgliedschaft verlängert sich automatisch bis zur Kündigung. " : "Annual membership renews automatically until you cancel. ")}
+          {contractualGerman ? "Nach einer Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen."
             : "If you cancel, you keep publishing access through the paid period."}
         </p>
-        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={de ? "/terms#mitgliedschaft" : "/terms#membership"}>
-          {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
+        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={contractualGerman ? "/terms#mitgliedschaft" : "/terms#membership"}>
+          {contractualGerman ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
       </section>
 
@@ -128,8 +135,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             : "Once your account is activated, you can explore homes, connect with members and invite friends without an annual membership."}</p>
           <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
             : "A Roaring Membership lets you publish your own home offers and searches."}</p>
-          <p>{de ? "Für die Aktivierung deines verifizierten Kontos fällt einmalig ein Beitrittsbeitrag von 7 € an."
-            : "Activating your verified account involves a one-time joining contribution of €7."}</p>
+          <p>{de ? "Für die Aktivierung deines verifizierten Kontos fällt einmalig ein Beitrittsbeitrag von 5 € an."
+            : "Activating your verified account involves a one-time joining contribution of €5."}</p>
         </div>
 
         <h3 className="v6-h2 mt-5 text-petrol">{de ? "Unser Geschenk zum Start" : "Our launch gift"}</h3>
@@ -157,7 +164,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       <section aria-labelledby="membership-details" className="mt-6 max-w-prose sm:mt-9">
         <h2 id="membership-details" className="v6-h2">{de ? "Gut zu wissen." : "Good to know."}</h2>
         <div className="mt-3">
-          {membershipDetails[locale].map(([title, copy]) => (
+          {membershipDetails[uiLocale].map(([title, copy]) => (
             <details key={title} className="group border-b border-line">
               <summary className="flex min-h-12 w-full cursor-pointer list-none items-center justify-between gap-3 py-2.5 text-base font-medium text-petrol underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
                 {title}

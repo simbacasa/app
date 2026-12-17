@@ -174,10 +174,7 @@ const refinements: Partial<Record<CityArtwork, (p: Paint) => void>> = {
     for(const [x,y] of [[49,48],[218,52]]) {window(p,x,y,7,8);box(x-2,y,1,7,"#779282");box(x+8,y,1,7,"#779282");}
   },
   Istanbul(p) {
-    const {box,night,stone,ink}=p;
-    dome(box,132,27,19,12,night?"#97a4a6":"#bba5a0");
-    box(123,36,18,1,stone);box(131,24,1,4,stone);
-    for(const x of [106,151]) { box(x,23,2,24,stone);box(x-2,33,6,1,ink);box(x,20,1,3,stone); }
+    const {box,night}=p;
     for(const [x,y] of [[30,81],[74,85],[165,84],[230,87]]) box(x,y,11,1,night?"#a9b5a5":"#c4d7cc");
   },
   Tokyo(p) {

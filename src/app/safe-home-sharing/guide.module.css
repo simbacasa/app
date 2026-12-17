@@ -1,0 +1,189 @@
+.guide {
+  max-width: 970px;
+  margin-inline: auto;
+  padding: 20px 24px 64px;
+  color: #004d49;
+  line-height: 1.55;
+}
+.intro { margin-bottom: 24px; }
+.language {
+  display: grid;
+  min-width: 44px;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid #004d49;
+  background: #faf4e9;
+}
+.language[aria-current="page"] { background: #8ab9b5; }
+
+.film {
+  border: 1px solid #004d49;
+  background: #faf4e9;
+  box-shadow: 4px 4px #00514b20;
+}
+.filmBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 15px;
+  border-bottom: 1px solid #004d49;
+  background: #8ab9b5;
+  font: 1.2rem/1.1 var(--font-retro);
+}
+.filmBar span:last-child { white-space: nowrap; }
+.film video {
+  display: block;
+  width: calc(100% - 18px);
+  height: auto;
+  margin: 9px;
+  aspect-ratio: 16 / 9;
+  background: #31556a;
+  image-rendering: pixelated;
+}
+
+.checklist { margin-top: 32px; }
+.roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+.role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 12px;
+  border: 1px solid #004d49;
+  background: #faf4e9;
+  text-align: center;
+  cursor: pointer;
+}
+.role[aria-pressed="true"] { background: #cfdfd1; box-shadow: inset 0 0 0 1px #004d49; }
+.role img { width: 93px; height: auto; image-rendering: pixelated; }
+.role strong, .checkrow strong { font: 400 1.3rem/1.24 var(--font-display); }
+.role span { margin-top: 5px; font-size: .9375rem; color: #40584f; }
+.checkpanel { border: 1px solid #9caca0; background: #faf4e9; padding: 18px 22px 20px; }
+.progress { display: block; width: 100%; height: 5px; margin: 10px 0 5px; accent-color: #427c70; }
+.checkrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 0 12px;
+  align-items: start;
+  border-bottom: 1px solid #d5ccba;
+  padding: 16px 0;
+}
+.checkrow:last-of-type { border: 0; }
+.checkrow label { display: flex; align-items: start; gap: 11px; min-width: 0; cursor: pointer; }
+.checkrow input { flex: none; width: 22px; height: 22px; margin-top: 3px; accent-color: #215c56; }
+.checkrow strong { display: block; margin-bottom: 4px; }
+.checkrow label span span, .checkdetail { color: #425950; font-size: .9375rem; }
+.checkrow:has(input:checked) strong { color: #38675b; }
+.detailToggle {
+  position: relative;
+  isolation: isolate;
+  width: 44px;
+  height: 44px;
+  font: 1.4rem var(--font-retro);
+  cursor: pointer;
+}
+.detailToggle::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border: 1px solid #004d49;
+  background: #faf4e9;
+}
+.detailToggle:hover::before, .detailToggle[aria-expanded="true"]::before { background: #c9dcd2; }
+.checkdetail { grid-column: 1 / -1; margin: 8px 0 0 33px; max-width: 72ch; }
+
+.guidance { margin-top: 38px; }
+.accordion { margin-bottom: 12px; border: 1px solid #aeb8a9; background: #faf3e6; }
+.accordion summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 13px 15px;
+  font: 400 1.4rem/1.3 var(--font-display);
+  cursor: pointer;
+  list-style: none;
+}
+.accordion summary::-webkit-details-marker { display: none; }
+.accordion summary::after { content: "+"; font: 1.5rem var(--font-retro); }
+.accordion[open] summary { border-bottom: 1px solid #b4c5b7; background: #c9dcd2; }
+.accordion[open] summary::after { content: "−"; }
+.content, .procedure, .record { padding: 17px 18px 19px; color: #425950; }
+.procedure { list-style: none; counter-reset: step; }
+.procedure li { position: relative; counter-increment: step; padding-left: 45px; }
+.procedure li + li, .info + .info { border-top: 1px solid #d5ccba; margin-top: 14px; padding-top: 14px; }
+.procedure li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #bda970;
+  background: #ecdca6;
+  color: #004d49;
+  font: 1.125rem var(--font-retro);
+}
+.content h3, .procedure h3, .recordGroup legend {
+  margin-bottom: 5px;
+  color: #004d49;
+  font: 400 1.3rem/1.25 var(--font-display);
+}
+.content > p:first-child + .info { margin-top: 14px; }
+.recordGroup { min-width: 0; margin-top: 18px; padding-top: 12px; border-top: 1px solid #d5ccba; }
+.recordGroup legend { padding-right: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.fields label { min-width: 0; color: #174e48; font-size: .875rem; }
+.fields textarea { display: block; min-height: 44px; resize: vertical; font-size: 1rem; }
+.printValue { display: none; }
+
+@media (max-width: 600px) {
+  .guide { padding: 12px 14px 40px; }
+  .intro { margin-bottom: 20px; }
+  .film video { width: calc(100% - 12px); margin: 6px; }
+  .checklist { margin-top: 25px; }
+  .roles { gap: 8px; margin-block: 12px; }
+  .role { padding: 11px 8px; }
+  .role img { width: 76px; }
+  .role strong, .checkrow strong { font-size: 1.18rem; }
+  .role span { font-size: .8125rem; }
+  .checkpanel { padding: 14px 12px; }
+  .checkrow { gap: 0 6px; padding: 14px 0; }
+  .checkrow label { gap: 8px; }
+  .checkdetail { margin-left: 30px; }
+  .guidance { margin-top: 30px; }
+  .content, .procedure, .record { padding: 14px 12px 16px; }
+  .procedure li { padding-left: 35px; }
+  .procedure li::before { width: 25px; height: 25px; }
+  .fields { grid-template-columns: 1fr; }
+  .recordActions > * { width: 100%; white-space: normal; text-align: center; }
+}
+
+@media print {
+  :global(body):has(.guide) :global(:is(header, footer, .app-taskbar, .cookie-consent, #app-scroll > :not(main))) { display: none !important; }
+  :global(body):has(.guide) :global(:is(.app-page-viewport, .app-scroll)) {
+    height: auto !important;
+    max-height: none !important;
+    contain: none;
+    overflow: visible !important;
+    background: white;
+  }
+  .guide { max-width: none; padding: 0; color: black; }
+  .guide > :not(.guidance), .guidance > :not(.handover), .recordActions, .fields textarea { display: none !important; }
+  .guidance, .record { margin: 0; padding: 0; }
+  .handover, .handover[open] summary { border: 0; background: white; }
+  .handover summary::after { display: none; }
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields label { break-inside: avoid; }
+  .printValue { display: block; min-height: 44px; margin-top: 4px; padding: 5px; border: 1px solid #666; color: black; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

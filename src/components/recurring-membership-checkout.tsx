@@ -73,8 +73,8 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
                 : `I agree to pay ${contribution(value * 100, locale)} per year. My membership renews automatically until I cancel.`}</span>
             </label>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              <Link href={locale === "de" ? "/terms#mitgliedschaft" : "/terms#membership"} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
-              <Link href={locale === "de" ? "/privacy#deutsch" : "/privacy"} className="v6-link" target="_blank" rel="noopener">{locale === "de" ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+              <Link href={locale === "de" ? "/terms?lang=de#mitgliedschaft" : "/terms#membership"} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
+              <Link href={locale === "de" ? "/privacy?lang=de#deutsch" : "/privacy"} className="v6-link" target="_blank" rel="noopener">{locale === "de" ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
             </div>
           </div>
         ) : undefined} />

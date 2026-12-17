@@ -20,7 +20,7 @@ const joiningPrice = await stripe.prices.retrieve(joiningPriceId);
 const idOf = value => typeof value === "string" ? value : value?.id;
 const joining = idOf(joiningPrice.product);
 if (joiningPrice.livemode || !joining || joining === recurring || joiningPrice.type !== "one_time"
-    || joiningPrice.unit_amount !== 700 || joiningPrice.currency !== "eur") throw new Error("Unexpected sandbox joining price.");
+    || joiningPrice.unit_amount !== 500 || joiningPrice.currency !== "eur" || joiningPrice.tax_behavior !== "inclusive") throw new Error("Unexpected sandbox joining price.");
 
 const euCountries = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
 const inPeriod = date => Number.isInteger(date) && date >= from && date < to;

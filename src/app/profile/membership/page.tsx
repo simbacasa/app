@@ -1,3 +1,4 @@
+import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { readContractConfirmation } from "@/lib/membership-contract-email";
@@ -42,7 +43,8 @@ export default async function ProfileMembership({ searchParams }: { searchParams
   }
   return (
     <div className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background shadow-[3px_3px_0_color-mix(in_srgb,var(--color-petrol-deep)_26%,transparent)]">
-      <WindowTitleBar label={<h1>{locale === "de" ? "Deine Mitgliedschaft" : "Your membership"}</h1>} />
+      <WindowTitleBar label={<h1>{locale === "de" ? "Deine Mitgliedschaft" : "Your membership"}</h1>}
+        action={<LegalLanguageSelector locale={locale} className="!text-current" />} />
       <div className="space-y-3 p-4 sm:p-5">
         <BackLink href="/profile">{locale === "de" ? "Zurück zum Profil" : "Back to profile"}</BackLink>
         <PersonalMembership user={user} billing={billing} payments={payments} available={available} locale={locale} checkout={checkout} standalone />

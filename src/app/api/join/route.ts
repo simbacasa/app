@@ -17,7 +17,11 @@ export async function POST(request: Request) {
     const user = await requireUser();
     const parsed = actionSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return Response.json({ error: parsed.error.issues[0]?.message ?? "Check that and try again." }, { status: 400 });
+      const issue = parsed.error.issues[0];
+      return Response.json({
+        error: issue?.message ?? "Check that and try again.",
+        ...(issue?.path[0] === "socialUrl" ? { code: "invalid-social-url" } : {}),
+      }, { status: 400 });
     }
 
     const input = parsed.data;

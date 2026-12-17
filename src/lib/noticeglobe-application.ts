@@ -19,7 +19,7 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
   });
   if (viewer?.memberStatus === "rejected" || viewer?.isBanned) return null;
   if (viewer?.memberStatus === "member") {
-    if (eligibleForActivation(viewer) && !viewer.communityLaunchWaivedAt) {
+    if (eligibleForActivation(viewer)) {
       return action("/join/activate", ["Your application is approved. You can now activate your account.", "Dein Antrag wurde angenommen. Jetzt kannst du dein Konto aktivieren."],
         ["Activate my account", "Konto aktivieren"]);
     }

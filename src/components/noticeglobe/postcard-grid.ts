@@ -83,16 +83,42 @@ export function drawNativePostcard(box: PixelBox, city: CityArtwork, light: Post
         }
       }
       break;
-    case "Istanbul":
-      for (const [x,y,r] of [[129,25,12],[113,37,8],[150,36,7]]) dome(box,x,y,r,night?"#778b8f":"#b79995",stone);
-      for (const [x,y] of [[102,19],[155,15]]) {
-        box(x, y + 6, 3, 39 - y, stone); box(x - 2, y + 12, 7, 2, ink);
-        box(x + 1, y, 1, 7, ink); box(x, y + 4, 3, 2, ink);
+    case "Istanbul": {
+      // The mosque sits on its own terrace behind the waterfront houses.
+      const lead = night ? "#778b8f" : "#b79995";
+      const shadow = night ? "#597b66" : "#77928a";
+      box(98, 57, 78, 4, shadow);
+      box(96, 61, 82, 3, shadow);
+      box(94, 64, 86, 5, shadow);
+      box(105, 56, 64, 1, stone);
+      box(97, 63, 23, 1, night ? "#64877d" : "#abc8aa");
+      box(156, 63, 20, 1, night ? "#64877d" : "#abc8aa");
+      for (const [x, y] of [[104, 22], [167, 17]]) {
+        box(x - 1, y + 7, 3, 54 - y - 7, stone);
+        box(x + 1, y + 8, 1, 54 - y - 8, ink);
+        box(x - 3, y + 15, 7, 2, ink);
+        box(x - 2, y + 23, 5, 1, ink);
+        box(x, y, 1, 7, ink);
+        box(x - 1, y + 5, 3, 2, ink);
+        box(x - 2, 53, 5, 3, stone);
       }
+      box(112, 43, 48, 13, stone);
+      box(113, 48, 46, 1, shadow);
+      box(124, 34, 24, 13, stone);
+      box(127, 40, 18, 1, shadow);
+      dome(box, 136, 19, 14, lead, stone);
+      box(136, 16, 1, 3, stone);
+      dome(box, 117, 34, 7, lead, stone);
+      dome(box, 155, 33, 7, lead, stone);
+      for (const x of [116, 126, 145, 154]) {
+        box(x, 50, 2, 4, night ? glass : shadow);
+      }
+      box(134, 49, 4, 7, shadow);
       for (const x of [202,210,217]) {
         box(x,64,3,3,"#a56349"); box(x-1,67,5,1,stone);
       }
       break;
+    }
     case "Cape Town":
       // The cable links the lower station with the building at the plateau rim.
       line(box, 119, 57, 153, 28, ink);
@@ -175,10 +201,6 @@ export function drawNativePostcard(box: PixelBox, city: CityArtwork, light: Post
       }
       break;
     case "Reykjavík":
-      box(119,17,3,31,stone); box(118,15,5,5,ink);
-      for (let i=0;i<5;i++) {
-        const y=33+i*3; box(115-i*4,y,3,16-i*2,stone); box(125+i*4,y,3,16-i*2,stone);
-      }
       for (const [x,y,colour] of [[19,58,"#ac7973"],[60,60,"#728e9c"],[190,55,"#a8a16e"]] as const) {
         block(box,x,y,21,12,colour,ink,glass,stone);
         for(let dx=2;dx<21;dx+=3) box(x+dx,y+2,1,8,ink);

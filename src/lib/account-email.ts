@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { accountEmailChallenges, users, type User } from "@/db/schema";
 import { sendAccountVerificationEmail } from "./billing-email";
+import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { hasAcceptedOnboarding } from "./onboarding-progress";
 import { siteUrl } from "./bot";
 
@@ -74,12 +75,12 @@ export async function verifyAccountEmail(token: string, onVerified?: (userId: st
       ))).limit(1);
       if (occupied) return false;
       const complete = user.memberStatus === "member" && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user);
-      const activateWaived = complete && user.communityActivationRequired && !user.communityActivatedAt
-        && user.communityLaunchWaivedAt && user.communityApprovedAt && user.joinRequestedAt && user.communityEntrySource;
+      const waiver = complete && eligibleForActivation({ ...user, accountEmailVerifiedAt: now }) ? launchWaiverAt(user) : null;
       await tx.update(users).set({
-        ...(activateWaived ? { communityActivatedAt: now } : {}),
+        ...(waiver ? { communityLaunchWaivedAt: waiver, communityActivatedAt: now } : {}),
         accountEmail: challenge.email, accountEmailVerifiedAt: now,
-        ...(complete && !user.onboardingCompletedAt ? { onboardingCompletedAt: now } : {}),
+        ...(complete && (!user.communityActivationRequired || user.communityActivatedAt || waiver) && !user.onboardingCompletedAt
+          ? { onboardingCompletedAt: now } : {}),
       }).where(eq(users.id, user.id));
       return user.id;
     });

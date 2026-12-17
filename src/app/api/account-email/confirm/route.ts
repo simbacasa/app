@@ -6,7 +6,6 @@ import { currentUser } from "@/lib/session";
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const token = form?.get("token");
-  const de = form?.get("lang") === "de";
   const success = typeof token === "string" && await verifyAccountEmail(token, userId => {
     after(() => onMemberApproved(userId));
   });
@@ -15,12 +14,13 @@ export async function POST(request: Request) {
   // Also covers an old link for an address that was already confirmed.
   const viewer = await currentUser().catch(() => null);
   if (viewer && !viewer.isBanned && viewer.accountEmailVerifiedAt && !(await pendingAccountEmail(viewer.id))) {
-    const next = viewer.onboardingCompletedAt ? "/profile" : "/join";
-    return redirect(de ? `${next}?lang=de` : next);
+    const activatedWithEmail = success && viewer.communityActivatedAt
+      && viewer.communityActivatedAt.getTime() === viewer.accountEmailVerifiedAt.getTime();
+    const next = activatedWithEmail ? "/join/activate" : viewer.onboardingCompletedAt ? "/profile" : "/join";
+    return redirect(next);
   }
 
   const query = new URLSearchParams({ status: success ? "verified" : "expired" });
-  if (de) query.set("lang", "de");
   return redirect(`/account-email?${query}`);
 }
 

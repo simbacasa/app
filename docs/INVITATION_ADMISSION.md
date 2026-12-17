@@ -17,7 +17,7 @@ flowchart TD
   H -->|Approved| C[Activation requirements checked]
   E --> C
   H -->|Rejected| B[Restricted access]
-  C --> J[€7 joining contribution or applicable launch waiver]
+  C --> J[€5 joining contribution or applicable launch waiver]
   J --> M[Verified community access]
 ```
 

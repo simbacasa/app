@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import type { MembershipLocale } from "@/lib/membership-contract";
+import { LegalLanguageSelector } from "./legal-language-selector";
 import { RetroError } from "./v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
 import { useRouter } from "next/navigation";
@@ -54,7 +55,6 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
   const title = withdraw ? (de ? "Vertrag widerrufen" : "Withdraw from contract")
     : (de ? "Verträge hier kündigen" : "Cancel membership");
   const dismiss = () => onDismiss ? onDismiss(Boolean(receipt)) : router.replace(back);
-  const languagePath = `/membership/${withdraw ? "withdraw" : "cancel"}${de ? "" : "?lang=de"}`;
   const actions = <div lang={locale} className="flex flex-wrap items-center justify-between gap-2">
     {onDismiss ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={dismiss}>
       {de ? "‹ Zurück" : "‹ Back"}
@@ -65,12 +65,9 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
   </div>;
   const content = (
       <div lang={locale}>
-        {!receipt && onLanguageChange && <button type="button" className="v6-link mb-1 inline-flex min-h-11 items-center text-sm" disabled={busy} lang={de ? "en" : "de"} onClick={() => onLanguageChange(de ? "en" : "de")}>
-          {de ? "Read in English" : "Auf Deutsch lesen"}
-        </button>}
-        {!inline && !onDismiss && !receipt && <Link className="v6-link mb-1 inline-flex min-h-11 items-center text-sm" href={languagePath} lang={de ? "en" : "de"}>
-          {de ? "Read in English" : "Auf Deutsch lesen"}
-        </Link>}
+        {!receipt && <div className="flex justify-end">
+          <LegalLanguageSelector locale={locale} disabled={busy} onChange={onLanguageChange} />
+        </div>}
         {receipt ? <section role="status">
           <DeclarationGreeting headline={withdraw ? (de ? "Widerruf eingegangen" : "Withdrawal received") : (processed ? (de ? "Kündigung bestätigt" : "Cancellation processed") : (de ? "Kündigung eingegangen" : "Cancellation received"))}
             message={de ? "Danke für deine Zeit bei SimbaCasa." : "Thank you for being part of SimbaCasa."} />
@@ -93,7 +90,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
             {otherContract ? (de ? "Diesen Mitgliedsvertrag verwenden" : "Use this membership contract")
               : (de ? "Anderen Vertrag angeben" : "Use other contract details")}
           </button>}
-          {withdraw && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={de ? "/withdrawal-information#deutsch" : "/withdrawal-information"} target="_blank">
+          {withdraw && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={de ? "/withdrawal-information?lang=de#deutsch" : "/withdrawal-information"} target="_blank">
             {de ? "Widerrufsbelehrung (öffnet in einem neuen Tab)" : "Withdrawal information (opens in a new tab)"}
           </Link>}
           {error && <RetroError>{error === "missing"

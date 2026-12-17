@@ -18,7 +18,7 @@ import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./i
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
 import { onboardingReturnPath } from "./onboarding-return";
-import { inFreeLaunch } from "./community-activation-policy";
+import { launchWaiverAt } from "./community-activation-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 export async function submitIdCheck(
@@ -51,12 +51,13 @@ export async function submitIdCheck(
 
     await deleteIdPhotos(person);
     const now = new Date();
+    const submittedAt = person.joinRequestedAt ?? (person.memberStatus === "pending" ? now : null);
+    const waiver = person.communityActivationRequired && launchWaiverAt({ ...person, joinRequestedAt: submittedAt });
     await tx.update(users).set({
       idCheckStatus: "submitted", idDocKey: docKey, idSelfieKey: selfieKey,
       onboardingReturnPath: onboardingReturnPath(next) ?? person.onboardingReturnPath,
-      ...(person.memberStatus === "pending" ? { joinRequestedAt: person.joinRequestedAt ?? now } : {}),
-      ...(person.communityActivationRequired && !person.joinRequestedAt && inFreeLaunch(now, "joining")
-        ? { communityLaunchWaivedAt: now } : {}),
+      ...(submittedAt ? { joinRequestedAt: submittedAt } : {}),
+      ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
       idSubmittedAt: now, updatedAt: now,
     }).where(eq(users.id, user.id));
     return { ok: true };
@@ -81,13 +82,15 @@ export async function reviewIdCheck(
     const tasks = keys.length ? await tx.insert(deletionCleanup).values(keys.map(ref => ({
       kind: "r2_object" as const, bucket: "id" as const, ref,
     }))).returning({ id: deletionCleanup.id }) : [];
-    const activate = decision === "verified" && (!person.communityActivationRequired || Boolean(person.communityLaunchWaivedAt));
+    const waiver = newApproval ? launchWaiverAt(person) : null;
+    const activate = decision === "verified" && (!person.communityActivationRequired || Boolean(waiver));
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
       idCheckedAt: now, idCheckedById: adminId, updatedAt: now,
       ...(decision === "verified" ? {
         idVerificationMethod: "manual" as const,
         ...(newApproval ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
+        ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
         ...(activate && !accountEmailNeeded(person) ? {
           onboardingCompletedAt: person.onboardingCompletedAt ?? now,
           ...(newApproval ? { communityActivatedAt: person.communityActivatedAt ?? now } : {}),

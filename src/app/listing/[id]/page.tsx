@@ -28,6 +28,7 @@ import { listingDetailCopy, listingDetailRate, listingStayLength } from "@/lib/l
 import { ListingFacts, ListingStory, type OverviewFact } from "@/components/listing-overview";
 import { formatFixedStayPrice, formatMoney, quotedRates } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
+import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-guide";
 import { ContactReveal } from "@/components/contact-reveal";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
@@ -247,7 +248,13 @@ export default async function ListingPage({ params, searchParams }: {
           className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
           experienceCount={experienceCount}
           experiences={experiences && <div className="hidden lg:block">{experiences}</div>}
-          contact={!isOwner && live ? <ContactReveal {...contactProps} available={hasTelegram} fullWidth /> : undefined}
+          contact={!isOwner && live ? <>
+            <ContactReveal {...contactProps} available={hasTelegram} fullWidth />
+            <Link href={homeSharingGuideHref(locale)}
+              className="v6-link inline-flex min-h-11 items-center text-sm">
+              {homeSharingGuideName[locale]}
+            </Link>
+          </> : undefined}
           supporting={<div className="hidden lg:block">{contactNotes}</div>}>
           {isOwner ? (
             <div className="space-y-2">

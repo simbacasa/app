@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-guide";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { CookieSettings } from "./analytics-consent";
 import { MembershipDeclarationLink } from "./membership-declaration-link";
 
@@ -14,7 +16,8 @@ const dot = <span aria-hidden="true">·</span>;
 const linkClass = "inline-flex min-h-9 items-center whitespace-nowrap underline-offset-2 hover:underline focus-visible:underline sm:min-h-6";
 
 export function LocalizedSiteFooter({ membershipActions }: { membershipActions: boolean }) {
-  const de = useSearchParams()?.get("lang") === "de";
+  const locale = generalInterfaceLanguage();
+  const de = locale === "de";
   const pathname = usePathname();
   const focused = /^\/(?:join|sign-in|verify|account-email|membership\/(?:cancel|withdraw))(?:\/|$)/.test(pathname ?? "");
   const variant = focused ? "legal-only" : "standard";
@@ -46,6 +49,10 @@ export function LocalizedSiteFooter({ membershipActions }: { membershipActions: 
           </div>
         </>}
       </nav>
+      {variant === "standard" && <Link href={homeSharingGuideHref(locale)}
+        className={`v6-link font-retro text-base ${linkClass}`}>
+        {homeSharingGuideName[locale]}
+      </Link>}
       <CookieSettings de={de} className={`v6-link font-retro text-base ${linkClass}`} />
       {variant === "standard" && <p className="site-footer-full text-xs italic text-petrol">Born in Berlin. At home in the world.</p>}
     </div>

@@ -391,9 +391,11 @@ export function paintNeighbourhoodIdentity(box: PixelBox, city: CityArtwork, lig
       break;
     case "Tokyo":
       // Narrow side street with shop signs, lanterns and utility cables.
-      edge(box,[[0,25],[58,35],[96,32],[172,38],[269,29]],ink);
-      edge(box,[[0,30],[58,40],[96,37],[172,43],[269,34]],ink);
-      box(58,29,2,46,ink);box(172,33,2,40,ink);
+      edge(box,[[0,25],[58,35],[96,32],[137,36]],ink);
+      edge(box,[[0,30],[58,40],[96,37],[137,41]],ink);
+      edge(box,[[213,37],[241,34],[269,29]],ink);
+      edge(box,[[213,42],[241,39],[269,34]],ink);
+      box(58,29,2,46,ink);box(137,32,1,41,ink);box(213,33,2,40,ink);
       for(const [x,y,tone] of [[40,49,"#a17a86"],[80,44,"#86a99e"],[214,43,"#b58a77"]] as const){
         box(x,y,6,15,tone); for(let j=2;j<13;j+=4) box(x+1,y+j,3,1,cream);
       }
@@ -460,14 +462,23 @@ export function paintNeighbourhoodIdentity(box: PixelBox, city: CityArtwork, lig
       break;
     case "Reykjavík":
       band(box,[[0,73],[80,74],[144,69],[216,71],[269,68]],24,season==="winter"?"#c2ceca":"#a6ac9c");
-      for(let x=112;x<=142;x++) {
-        const distance=Math.abs(x-127);
-        const top=distance<4?18:29+Math.floor(distance/3)*4;
-        box(x,top,1,62-top,night?"#a2a19a":"#d4cec1");
-        if(x%3===0) box(x,top+2,1,59-top,night?"#7d8b8b":"#b9bcb4");
+      const limestone = night ? "#a2a19a" : "#d4cec1";
+      const shadow = night ? "#7d8b8b" : "#b9bcb4";
+      // One stepped mass with vertical concrete ribs framing the central spire.
+      box(108, 61, 58, 4, shadow);
+      for (const [offset, top, width] of [[15, 44, 9], [9, 37, 8], [5, 31, 7]]) {
+        for (const x of [137 - offset - width, 137 + offset]) {
+          box(x, top, width, 61 - top, limestone);
+          box(x + width - 2, top + 2, 1, 59 - top, shadow);
+        }
       }
-      edge(box,[[122,18],[127,10],[131,18]],ink);
-      box(125,40,4,9,ink); box(125,54,4,8,ink);
+      box(132, 18, 11, 45, limestone);
+      box(134, 14, 7, 4, limestone);
+      box(136, 8, 2, 7, ink);
+      box(146, 33, 1, 28, shadow);
+      box(135, 27, 4, 3, ink);
+      box(135, 43, 4, 7, night ? "#deb879" : ink);
+      box(134, 55, 6, 8, ink);
       for(const x of [18,45,205,237]) for(let y=63;y<71;y+=2) box(x,y,12,1,cream);
       for(let x=11;x<252;x+=20) box(x,78+x%4,8,2,clear);
       break;

@@ -1,11 +1,22 @@
-import Link from "next/link";
+"use client";
 
-export function InvitationPrivacyNotice({ de = false }: { de?: boolean }) {
-  return <p id="invitation-privacy" className="mt-3 text-sm leading-relaxed text-ink-muted" lang={de ? "de" : "en"}>
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { LegalLanguageSelector, readLegalLanguage } from "./legal-language-selector";
+import type { LegalLanguage } from "@/lib/legal-language";
+
+export function InvitationPrivacyNotice({ de: initialGerman = false, language }: { de?: boolean; language?: LegalLanguage }) {
+  const [locale, setLocale] = useState<LegalLanguage>(initialGerman ? "de" : "en");
+  useEffect(() => setLocale(readLegalLanguage()), []);
+  const de = (language ?? locale) === "de";
+  return <div className="relative mt-3">
+    {!language && <div className="flex justify-end"><LegalLanguageSelector locale={locale} onChange={setLocale} /></div>}
+    <p id="invitation-privacy" className="text-sm leading-relaxed text-ink-muted" lang={de ? "de" : "en"}>
     {de ? "Das Mitglied, das dich eingeladen hat, sieht, wenn du SimbaCasa beitrittst, und erhält eine Benachrichtigung."
       : "The member who invited you can see when you join SimbaCasa and will receive a notification."}{" "}
-    <Link href={de ? "/privacy#deutsch" : "/privacy"} className="v6-link" target="_blank" rel="noopener">
+    <Link href={de ? "/privacy?lang=de#deutsch" : "/privacy"} className="v6-link" target="_blank" rel="noopener">
       {de ? "Datenschutzerklärung" : "Privacy policy"}
     </Link>
-  </p>;
+    </p>
+  </div>;
 }

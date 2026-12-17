@@ -15,9 +15,11 @@ type EntryProps = {
   children?: ReactNode;
   de?: boolean;
   groupEntry?: boolean;
+  explainMessages?: boolean;
+  autoStart?: boolean;
 };
 
-export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
+export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
   const Heading = embedded ? "h3" : "h1";
   const content = (
     <>
@@ -30,7 +32,7 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
       {children}
       <div className="mt-5">
         <Suspense fallback={<p role="status" className="text-sm text-ink-muted">{de ? "Anmeldung wird geladen…" : "Loading sign-in options…"}</p>}>
-          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} de={de} groupEntry={groupEntry} />
+          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} de={de} groupEntry={groupEntry} explainMessages={invited || groupEntry} autoStart={autoStart} />
         </Suspense>
       </div>
     </>

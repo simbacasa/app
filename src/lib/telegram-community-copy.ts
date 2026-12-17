@@ -18,12 +18,12 @@ const messages = {
     ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
   ],
   joining: [
-    ["You're almost in! 🦁", "Your application has been approved. One last step: your €7 joining contribution, including your ID check.", "Join the pride", "/join/activate"],
-    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 7 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
+    ["You're almost in! 🦁", "Your application has been approved. One last step: your €5 joining contribution, including your ID check.", "Join the pride", "/join/activate"],
+    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 5 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
   ],
   welcome: [
-    ["Welcome to the pride! 🦁", "You're all set. Make yourself at home.", "Come on in", "/verify"],
-    ["Willkommen in unserer Runde! 🦁", "Alles bereit. Fühl dich wie zu Hause.", "Komm rein", "/verify"],
+    ["Welcome to SimbaCasa! 🦁", "You're officially part of our community. You can now discover, find and share homes.", "Explore SimbaCasa", "/sign-in?welcome=1"],
+    ["Willkommen bei SimbaCasa! 🦁", "Du bist jetzt offiziell Teil unserer Gemeinschaft. Entdecke SimbaCasa, finde ein Zuhause oder teile dein eigenes.", "SimbaCasa entdecken", "/sign-in?welcome=1"],
   ],
   rejected: [
     ["Thanks for your interest in SimbaCasa.", "Unfortunately, we can't welcome you into the community at this time.", "My application", "/join"],

@@ -82,7 +82,7 @@ Button **Erneut versuchen** · `/verify`
 
 **You're almost in! 🦁**
 
-Your application has been approved. One last step: your €7 joining contribution, including your ID check.
+Your application has been approved. One last step: your €5 joining contribution, including your ID check.
 
 Button **Join the pride** · `/join/activate`
 
@@ -90,7 +90,7 @@ Button **Join the pride** · `/join/activate`
 
 **Du bist fast dabei! 🦁**
 
-Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 7 € inklusive Identitätsprüfung.
+Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 5 € inklusive Identitätsprüfung.
 
 Button **Teil der Community werden** · `/join/activate`
 
@@ -98,19 +98,19 @@ Button **Teil der Community werden** · `/join/activate`
 
 ### English
 
-**Welcome to the pride! 🦁**
+**Welcome to SimbaCasa! 🦁**
 
-You're all set. Make yourself at home.
+You're officially part of our community. You can now discover, find and share homes.
 
-Button **Come on in** · `/`
+Button **Explore SimbaCasa** · `/sign-in?welcome=1` (opens Explore after sign-in)
 
 ### Deutsch
 
-**Willkommen in unserer Runde! 🦁**
+**Willkommen bei SimbaCasa! 🦁**
 
-Alles bereit. Fühl dich wie zu Hause.
+Du bist jetzt offiziell Teil unserer Gemeinschaft. Entdecke SimbaCasa, finde ein Zuhause oder teile dein eigenes.
 
-Button **Komm rein** · `/`
+Button **SimbaCasa entdecken** · `/sign-in?welcome=1&lang=de` (öffnet nach der Anmeldung den Entdecken-Bereich)
 
 ## Application rejected
 
