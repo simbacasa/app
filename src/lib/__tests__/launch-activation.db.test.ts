@@ -59,16 +59,20 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     expect(await recordJoiningPayment(payment, approvedAt)).toBeNull();
   });
 
-  it("expires an open €7 session before creating its €5 replacement", async () => {
-    const id = "itest_checkout_joining";
+  it.each([
+    { previousAmount: 700, previousLocale: "de", id: "itest_checkout_old_price", voluntary: false },
+    { previousAmount: 500, previousLocale: "en", id: "itest_checkout_old_locale", voluntary: true },
+  ])("replaces a joining session at $previousAmount cents in $previousLocale", async ({ previousAmount, previousLocale, id, voluntary }) => {
+    const previousCheckout = `cs_test_previous_${id}`;
+    const newCheckout = `cs_test_new_${id}`;
     await createUser(db, id);
     await db`UPDATE users SET community_activation_required=true, account_email_verified_at=now(),
-      community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt}
-      WHERE id=${id}`;
+      community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt},
+      community_launch_waived_at=${voluntary ? approvedAt : null} WHERE id=${id}`;
     await db`INSERT INTO community_joining_payments (user_id,checkout_id,approval_at)
-      VALUES (${id},'cs_test_previous_joining',${approvedAt})`;
+      VALUES (${id},${previousCheckout},${approvedAt})`;
     const create = vi.fn().mockResolvedValue({
-      id: "cs_test_new_joining", url: "https://checkout.stripe.test/new",
+      id: newCheckout, url: "https://checkout.stripe.test/new",
     });
     const expire = vi.fn().mockResolvedValue({});
     const stripe = vi.spyOn(stripeMembership, "stripe").mockReturnValue({
@@ -78,8 +82,9 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
       }) },
       checkout: { sessions: {
         retrieve: vi.fn().mockResolvedValue({
-          id: "cs_test_previous_joining", status: "open", amount_total: 700,
-          url: "https://checkout.stripe.test/previous",
+          id: previousCheckout, status: "open", amount_total: previousAmount,
+          url: "https://checkout.stripe.test/previous", locale: previousLocale,
+          metadata: { joiningTaxMode: "stripe-tax" },
         }),
         create,
         expire,
@@ -91,23 +96,26 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_synthetic");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_synthetic");
     vi.stubEnv("STRIPE_COMMUNITY_JOINING_PRICE", "price_test_joining");
+    vi.stubEnv("STRIPE_COMMUNITY_JOINING_TAX_MODE", "stripe-tax");
     try {
-      expect(await beginJoiningCheckout(id, "en")).toBe("https://checkout.stripe.test/new");
-      expect(expire).toHaveBeenCalledWith("cs_test_previous_joining");
+      expect(await beginJoiningCheckout(id, "de")).toBe("https://checkout.stripe.test/new");
+      expect(expire).toHaveBeenCalledWith(previousCheckout);
       expect(expire.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]);
       expect(create).toHaveBeenCalledWith(expect.objectContaining({
         line_items: [{ price: "price_test_joining", quantity: 1 }],
+        locale: "de",
+        success_url: expect.stringContaining("?status=return&lang=de"),
         metadata: expect.objectContaining({ joiningAmount: "500" }),
       }), expect.anything());
       const [attempt] = await db`SELECT checkout_id FROM community_joining_payments WHERE user_id=${id}`;
-      expect(attempt.checkout_id).toBe("cs_test_new_joining");
+      expect(attempt.checkout_id).toBe(newCheckout);
     } finally {
       stripe.mockRestore();
       vi.unstubAllEnvs();
     }
   });
 
-  it("returns an application to review after a reply and activates only a waived approval", async () => {
+  it("returns an application to review after a reply and offers free activation only for a waived approval", async () => {
     const operator = "itest_followup_operator";
     await createUser(db, operator);
     for (const [id, waived] of [["itest_followup_waived", true], ["itest_followup_paid", false]] as const) {
@@ -128,8 +136,9 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
         onboarding_completed_at FROM users WHERE id=${id}`;
       expect(decision.id_check_status).toBe("verified");
       expect(decision.community_approved_at).toBeInstanceOf(Date);
-      expect(Boolean(decision.community_activated_at)).toBe(waived);
-      expect(Boolean(decision.onboarding_completed_at)).toBe(waived);
+      expect(decision.community_activated_at).toBeNull();
+      expect(decision.onboarding_completed_at).toBeNull();
+      expect(await activateWaivedCommunityAccount(id)).toBe(waived);
     }
   });
 
@@ -168,8 +177,9 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
         const [result] = await db`SELECT community_activated_at, community_launch_waived_at, onboarding_completed_at
           FROM users WHERE id=${id}`;
         expect(result.community_launch_waived_at).toEqual(beforeCutoff ? before : null);
-        expect(Boolean(result.community_activated_at)).toBe(beforeCutoff);
-        expect(Boolean(result.onboarding_completed_at)).toBe(beforeCutoff);
+        expect(result.community_activated_at).toBeNull();
+        expect(result.onboarding_completed_at).toBeNull();
+        expect(await activateWaivedCommunityAccount(id)).toBe(beforeCutoff);
       }
 
       const stale = "itest_waiver_stale";
@@ -182,6 +192,28 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it.each([false, true])("a voluntary payment and free activation do not activate twice (free first: %s)", async freeFirst => {
+    const id = `itest_voluntary_${freeFirst}`;
+    await createUser(db, id);
+    await db`UPDATE users SET community_activation_required=true, account_email_verified_at=now(),
+      community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt},
+      community_launch_waived_at=${approvedAt} WHERE id=${id}`;
+    await db`INSERT INTO community_joining_payments (user_id,checkout_id,approval_at)
+      VALUES (${id},${"cs_test_" + id},${approvedAt})`;
+    const unpaid = session(id, { payment_status: "unpaid" });
+    expect(await recordJoiningPayment(unpaid, approvedAt)).toBeNull();
+    if (freeFirst) expect(await activateWaivedCommunityAccount(id)).toBe(true);
+    expect(await recordJoiningPayment(session(id), approvedAt)).toBe(freeFirst ? null : id);
+    expect(await activateWaivedCommunityAccount(id)).toBe(false);
+    expect(await recordJoiningPayment(session(id), approvedAt)).toBeNull();
+    const [row] = await db`SELECT u.community_activated_at, p.paid_at,
+      (SELECT count(*)::int FROM publishing_memberships WHERE user_id=${id}) AS subscriptions
+      FROM users u JOIN community_joining_payments p ON p.user_id=u.id WHERE u.id=${id}`;
+    expect(row.community_activated_at).toBeInstanceOf(Date);
+    expect(row.paid_at).toEqual(approvedAt);
+    expect(row.subscriptions).toBe(0);
   });
 
   it("hides only known paid posts after seven days and restores only expiry pauses", async () => {

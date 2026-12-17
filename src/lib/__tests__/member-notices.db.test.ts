@@ -132,7 +132,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(bodies()).toHaveLength(0);
   });
 
-  it("selects German from Telegram until an explicit site preference supersedes it", async () => {
+  it("keeps routine Telegram membership notices in English regardless of older language preferences", async () => {
     const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
     await db`update users set telegram_language='de' where id=${member}`;
     await enqueueMembershipNotice(getDb(), member, "test-activated", { notice: "paid" });
@@ -143,8 +143,8 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await db`update users set website_language='de' where id=${member}`;
     await enqueueMembershipNotice(getDb(), member, "test-failed", { notice: "failed" });
     await dispatchMembershipNotices(member);
-    expect(bodies()).toEqual([expect.stringContaining("Danke für deinen Beitrag"), expect.stringContaining("See you around"),
-      expect.stringContaining("Ein kleiner Schluckauf")]);
+    expect(bodies()).toEqual([expect.stringContaining("Thanks for your roar"), expect.stringContaining("See you around"),
+      expect.stringContaining("A little hiccup")]);
   });
 
   it.each([true, false])("combines only if publication is already confirmed at the dispatch decision (%s)", async alreadyPublished => {
@@ -187,10 +187,12 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     const { onMemberApproved, onCommunityActivated } = await import("@/lib/bot");
     vi.stubEnv("TELEGRAM_WELCOME_STICKER_ID", "test-welcome");
     await db`update users set community_activation_required=true, community_entry_source='telegram',
+      community_approved_at=now(), join_requested_at=now(), account_email_verified_at=now(),
       community_launch_waived_at=case when ${waived} then now() else null end
       where id=${member}`;
     await onMemberApproved(member);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([]);
+    expect(bodies()).toEqual([expect.stringContaining(waived ? "join SimbaCasa for free" : "€5 joining contribution")]);
     await db`update users set community_activated_at=now() where id=${member}`;
     bot.script(call => call.method === "sendSticker" ? "timeout" : undefined);
     await onCommunityActivated(member);
@@ -199,7 +201,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       { method: "sendSticker", params: { chat_id: 990001, sticker: "test-welcome" } },
     ]);
     const milestone = bot.calls.findIndex(call => call.method === "sendSticker");
-    expect(bot.calls[milestone - 1]).toMatchObject({ method: "sendMessage", params: { text: expect.stringContaining("Welcome to the pride") } });
+    expect(bot.calls[milestone - 1]).toMatchObject({ method: "sendMessage", params: { text: expect.stringContaining("Welcome to SimbaCasa!") } });
   });
 
   it.each(["disabled", "rejected", "timeout"] as const)("keeps the paid membership text settled when the optional sticker is %s", async outcome => {

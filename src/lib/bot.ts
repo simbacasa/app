@@ -95,8 +95,8 @@ export async function onMemberApproved(userId: string) {
     if (onboardingReady(person)) {
       await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
       await approveWaitingGroupRequest(userId);
-    } else if (eligibleForActivation(person) && !launchWaiverAt(person)) {
-      await sendCommunityMessage(userId, "community-joining-request", "joining");
+    } else if (eligibleForActivation(person)) {
+      await sendCommunityMessage(userId, "community-joining-request", launchWaiverAt(person) ? "launchJoining" : "joining");
     }
   });
 }

@@ -77,9 +77,9 @@ export async function verifyAccountEmail(token: string, onVerified?: (userId: st
       const complete = user.memberStatus === "member" && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user);
       const waiver = complete && eligibleForActivation({ ...user, accountEmailVerifiedAt: now }) ? launchWaiverAt(user) : null;
       await tx.update(users).set({
-        ...(waiver ? { communityLaunchWaivedAt: waiver, communityActivatedAt: now } : {}),
+        ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
         accountEmail: challenge.email, accountEmailVerifiedAt: now,
-        ...(complete && (!user.communityActivationRequired || user.communityActivatedAt || waiver) && !user.onboardingCompletedAt
+        ...(complete && (!user.communityActivationRequired || user.communityActivatedAt) && !user.onboardingCompletedAt
           ? { onboardingCompletedAt: now } : {}),
       }).where(eq(users.id, user.id));
       return user.id;

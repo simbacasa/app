@@ -21,6 +21,10 @@ const messages = {
     ["You're almost in! 🦁", "Your application has been approved. One last step: your €5 joining contribution, including your ID check.", "Join the pride", "/join/activate"],
     ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 5 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
   ],
+  launchJoining: [
+    ["You're almost in! 🦁", "Your application has been approved. You can now join SimbaCasa for free.", "Join the pride", "/join/activate"],
+    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Du kannst SimbaCasa jetzt kostenlos beitreten.", "Teil der Community werden", "/join/activate"],
+  ],
   welcome: [
     ["Welcome to SimbaCasa! 🦁", "You're officially part of our community. You can now discover, find and share homes.", "Explore SimbaCasa", "/sign-in?welcome=1"],
     ["Willkommen bei SimbaCasa! 🦁", "Du bist jetzt offiziell Teil unserer Gemeinschaft. Entdecke SimbaCasa, finde ein Zuhause oder teile dein eigenes.", "SimbaCasa entdecken", "/sign-in?welcome=1"],
