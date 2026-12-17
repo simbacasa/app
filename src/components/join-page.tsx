@@ -37,10 +37,9 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   const language: Record<string, string> = de ? { lang: "de" } : {};
   const returnTo = safeReturnPath(next);
   const here = code ? `/join/${encodeURIComponent(code)}` : "/join";
-  const query = new URLSearchParams({
-    ...(returnTo !== "/" ? { next: returnTo } : {}),
-    ...(step ? { step } : {}), ...(de ? { lang: "de" } : {}),
-  });
+  const query = new URLSearchParams({ ...(returnTo !== "/" ? { next: returnTo } : {}), ...language });
+  const continueHref = query.size ? `${here}?${query}` : here;
+  if (step) query.set("step", step);
   const entry = query.size ? `${here}?${query}` : here;
 
   const needsInvite = Boolean(viewer && !viewer.isBanned && needsApplicationInvitation(viewer));
@@ -96,7 +95,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   if (needsInvite && (referred || membership === "member") && !failed) {
     return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
-      <JoinForm de={de} referred code={code} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
+      <JoinForm de={de} referred code={code} continueHref={continueHref} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
         defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
     </div>;
   }
@@ -138,7 +137,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
           {viewer.communityEntrySource && <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link mb-3 inline-flex min-h-11 items-center">
             {de ? "Den NoticeGlobe entdecken" : "Discover the NoticeGlobe"}
           </Link>}
-          <JoinForm de={de} referred={referred} code={code} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)}
+          <JoinForm de={de} referred={referred} code={code} continueHref={continueHref} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)}
             defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (

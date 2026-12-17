@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/application-profile";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { HouseRulesDialog } from "./house-rules-dialog";
@@ -11,8 +10,9 @@ import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
-export function JoinForm({ code, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
+export function JoinForm({ code, continueHref, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
   code: string | null;
+  continueHref: string;
   de?: boolean;
   referred?: boolean;
   defaultApplication: ApplicationProfile | null;
@@ -20,7 +20,6 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
   defaultAccepted?: boolean;
   firstName?: string;
 }) {
-  const router = useRouter();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const linkError = de ? "Gib einen gültigen Link zu einer Website oder einem Social-Media-Profil ein." : "Enter a valid website or social media link.";
@@ -60,7 +59,7 @@ export function JoinForm({ code, de = false, referred = false, defaultApplicatio
         return;
       }
       trackLaunchEvent("application_started");
-      router.refresh();
+      window.location.replace(continueHref);
     } catch {
       setError(de ? "Bitte versuch es erneut." : "Please try again.");
     } finally { setSending(false); }
