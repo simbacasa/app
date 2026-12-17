@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { canSubmitIdentity, hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { publishingReturnPath } from "@/lib/onboarding-return";
 import { needsIdCheckToPublish } from "@/lib/session";
+import { checkCommunityAccess } from "@/lib/onboarding";
 import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { botCanMessage, botUsername } from "@/lib/bot-messages";
 import { BotMessagesStep } from "./bot-messages-step";
@@ -62,6 +63,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   }
   if (eligibleForActivation(viewer)) redirect(de ? "/join/activate?lang=de" : "/join/activate");
   if (viewer.communityActivationRequired && !viewer.communityEntrySource && !viewer.isBanned && viewer.memberStatus !== "rejected") {
+    // Opening a working invite link is the confirmation: record it and move on.
+    if (code && inviter && inviter.id !== viewer.id && (await checkCommunityAccess(viewer, code)).ok) redirect(entry);
     return <div className="mx-auto max-w-md px-5 py-10">
       <h1 className="v6-h1">{de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa."}</h1>
       <p className="mt-2 text-sm text-ink-muted">{de ? "Bestätige deinen Zugang, um Angebote und Gesuche anzusehen." : "Confirm your invitation to browse homes and searches."}</p>
