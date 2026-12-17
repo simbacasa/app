@@ -18,10 +18,16 @@ function productionAccountEmail() {
   return !isStagingEmailEnvironment() && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production";
 }
 
+/** Hosted staging (a Vercel preview, or APP_ENV=staging): testers sign up with their own addresses. */
+function hostedStaging() {
+  return process.env.VERCEL_ENV === "preview" || process.env.APP_ENV === "staging";
+}
+
+/** Production needs its on-switch; hosted staging sends to anyone; local development only to test inboxes. */
 export function accountEmailDeliveryAvailable(to: string) {
-  return emailProviderConfigured() && (productionAccountEmail()
-    ? process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1"
-    : membershipTestInbox(to));
+  if (!emailProviderConfigured()) return false;
+  if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
+  return hostedStaging() || membershipTestInbox(to);
 }
 
 export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
@@ -39,8 +45,8 @@ export async function sendBillingEmail(key: string, to: string, subject: string,
   return sendTransactionalEmail(key, to, subject, text, true, design);
 }
 
+// Callers decide who may receive mail: sendBillingEmail and sendAccountVerificationEmail.
 async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean, design?: EmailDesign) {
-  if ((test || isStagingEmailEnvironment()) && !membershipTestInbox(to)) return false;
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)
