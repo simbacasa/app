@@ -36,7 +36,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
         "Each eligible post published during the free launch keeps its own protection under normal listing rules. Maintaining or editing that protected post does not require membership. The protection cannot be transferred to a different post. Other eligible paid posts remain visible for seven days after paid access expires, then are hidden. The grace period does not allow new publishing. Recording a successful connection carries no charge.",
       ] },
       { id: "membership", title: "4. Annual publishing membership and payment", body: [
-        "Happy Roar costs €20 per year and Mighty Roar costs €30 per year. Custom Roar starts at €20 per year in whole euros. All amounts include applicable VAT and give the same publishing access. Before checkout we show the total, billing interval and cancellation conditions.",
+        "Happy Roar costs €20 per year and Mighty Roar costs €30 per year. Supporter Roar starts at €30 per year in whole euros. All amounts include applicable VAT and give the same publishing access. Before checkout we show the total, billing interval and cancellation conditions.",
         "Recurring membership runs until cancelled. Stripe charges the selected contribution annually in advance. If you choose a different contribution, it applies on your next billing date. Your billing date stays the same. Existing subscriptions keep their agreed billing interval and terms. Statutory rights remain in force.",
       ] },
       { id: "cancellation", title: "5. Failed payments and cancellation", body: [
@@ -84,7 +84,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
         "Jeder berechtigte Beitrag aus der Startphase bleibt nach den allgemeinen Beitragsregeln geschützt. Für die Pflege oder Bearbeitung dieses Beitrags brauchst du keine Mitgliedschaft. Der Schutz lässt sich nicht auf einen anderen Beitrag übertragen. Andere berechtigte bezahlte Beiträge bleiben nach Ablauf der Mitgliedschaft sieben Tage sichtbar und werden dann ausgeblendet. Bestätigungen, begrenzte sachliche Korrekturen, Preis- und Budgetsenkungen sowie das Abschließen, Deaktivieren oder Löschen eines Beitrags bleiben kostenlos. Ein Beitrag nach erfolgreicher Wohnungsvermittlung ist freiwillig.",
       ] },
       { id: "mitgliedschaft", title: "4. Mitgliedschaft und Zahlung", body: [
-        "Happy Roar kostet 20 € pro Jahr, Mighty Roar 30 € pro Jahr. Bei Custom Roar wählst du einen vollen Eurobetrag ab 20 € pro Jahr. Alle Beträge enthalten die jeweils geltende Mehrwertsteuer und bieten dieselben Möglichkeiten. Vor dem Bezahlen zeigen wir Gesamtpreis, Abrechnungszeitraum und Kündigungsbedingungen.",
+        "Happy Roar kostet 20 € pro Jahr, Mighty Roar 30 € pro Jahr. Bei Supporter Roar wählst du einen vollen Eurobetrag ab 30 € pro Jahr. Alle Beträge enthalten die jeweils geltende Mehrwertsteuer und bieten dieselben Möglichkeiten. Vor dem Bezahlen zeigen wir Gesamtpreis, Abrechnungszeitraum und Kündigungsbedingungen.",
         "Die laufende Mitgliedschaft verlängert sich bis zur Kündigung jährlich. Stripe zieht den Jahresbeitrag im Voraus ein. Eine von dir veranlasste Beitragsänderung gilt ab dem nächsten Abrechnungstermin. Der Abrechnungstermin bleibt gleich. Bei bestehenden Mitgliedschaften gelten der vereinbarte Abrechnungszeitraum und die bisherigen Bedingungen weiter. Gesetzliche Rechte bleiben erhalten.",
       ] },
       { id: "de-kuendigung", title: "5. Fehlgeschlagene Zahlung und Kündigung", body: [

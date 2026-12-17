@@ -1,6 +1,7 @@
 export const MIN_MONTHLY_EUROS = 5;
 export const MAX_MONTHLY_CENTS = 99_999_900;
 export const ANNUAL_CONTRIBUTION_EUROS = { happy: 20, mighty: 30 } as const;
+export const MIN_SUPPORTER_CONTRIBUTION_EUROS = ANNUAL_CONTRIBUTION_EUROS.mighty;
 export type AnnualContributionOption = keyof typeof ANNUAL_CONTRIBUTION_EUROS | "custom";
 
 export function annualContributionOption(cents: number, option?: unknown): AnnualContributionOption {
@@ -23,13 +24,15 @@ export function monthlyContributionCents(input: unknown): number | null {
 }
 
 export type MembershipInterval = "month" | "year";
-export const MINIMUM_CONTRIBUTION_EUROS = { month: MIN_MONTHLY_EUROS, year: ANNUAL_CONTRIBUTION_EUROS.happy } as const;
 
-export function isRecurringContribution(cents: unknown, interval: MembershipInterval): cents is number {
-  return isMonthlyContribution(cents) && cents >= MINIMUM_CONTRIBUTION_EUROS[interval] * 100;
+export function isRecurringContribution(cents: unknown, interval: MembershipInterval, option?: unknown): cents is number {
+  if (!isMonthlyContribution(cents)) return false;
+  if (interval === "month") return true;
+  return (option !== "custom" && cents === ANNUAL_CONTRIBUTION_EUROS.happy * 100)
+    || cents >= MIN_SUPPORTER_CONTRIBUTION_EUROS * 100;
 }
 
-export function recurringContributionCents(input: unknown, interval: MembershipInterval): number | null {
+export function recurringContributionCents(input: unknown, interval: MembershipInterval, option?: unknown): number | null {
   const cents = monthlyContributionCents(input);
-  return isRecurringContribution(cents, interval) ? cents : null;
+  return isRecurringContribution(cents, interval, option) ? cents : null;
 }

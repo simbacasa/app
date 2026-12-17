@@ -85,7 +85,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
     </section>
     <section className="my-6" aria-labelledby="annual-membership-metrics">
       <h2 id="annual-membership-metrics" className="v6-h2 text-petrol">Annual publishing membership</h2>
-      <p className="mt-2 text-sm">Recorded checkouts · Happy Roar {annual.happy} · Mighty Roar {annual.mighty} · Custom Roar {annual.custom}</p>
+      <p className="mt-2 text-sm">Recorded checkouts · Happy Roar {annual.happy} · Mighty Roar {annual.mighty} · Supporter Roar {annual.custom}</p>
       <p className="mt-1 text-sm">Paid checkouts {annual.firstPayments} / {checkouts} · Renewals {annual.renewals} · Cancellations {annual.cancellations}
         {annual.average !== null && <> · Average paid contribution {contribution(Number(annual.average), "en")}</>}
       </p>

@@ -1,9 +1,11 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import Image from "next/image";
+import { Mascot } from "./brand/mascot";
 import { contribution, type MembershipLocale } from "@/lib/membership-contract";
 import {
-  ANNUAL_CONTRIBUTION_EUROS, annualContributionOption, MINIMUM_CONTRIBUTION_EUROS, recurringContributionCents,
+  ANNUAL_CONTRIBUTION_EUROS, annualContributionOption, MIN_MONTHLY_EUROS, MIN_SUPPORTER_CONTRIBUTION_EUROS, recurringContributionCents,
   type AnnualContributionOption, type MembershipInterval,
 } from "@/lib/membership-contribution";
 
@@ -21,44 +23,85 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   const id = useId();
   const interval = fixedInterval;
   const annual = interval === "year";
-  const [option, setOption] = useState(() => initial === undefined ? "happy" : annualContributionOption(initial * 100, initialOption));
-  const [value, setValue] = useState(() => initial === undefined ? "" : String(initial));
+  const [option, setOption] = useState(() => initial === undefined ? "mighty" : annualContributionOption(initial * 100, initialOption));
+  const [value, setValue] = useState(() => initial === undefined || (annual && annualContributionOption(initial * 100, initialOption) !== "custom") ? "" : String(initial));
+  const [playing, setPlaying] = useState<AnnualContributionOption | null>(null);
   const custom = !annual || option === "custom";
-  const cents = recurringContributionCents(custom ? value : ANNUAL_CONTRIBUTION_EUROS[option], interval);
+  const cents = recurringContributionCents(custom ? value : ANNUAL_CONTRIBUTION_EUROS[option], interval, option);
   const period = annual ? (de ? "Jahr" : "year") : (de ? "Monat" : "month");
-  const minimum = MINIMUM_CONTRIBUTION_EUROS[interval];
-  const options = [["happy", "Happy Roar"], ["mighty", "Mighty Roar"], ["custom", "Custom Roar"]] as const;
+  const minimum = annual ? MIN_SUPPORTER_CONTRIBUTION_EUROS : MIN_MONTHLY_EUROS;
+  const options = [
+    { key: "happy", label: "Happy Roar", artwork: null, animation: null,
+      description: de ? "Unsere günstigste Mitgliedschaft." : "Our most affordable membership." },
+    { key: "mighty", label: "Mighty Roar", artwork: "/brand/membership/happy-roar.png", animation: "/brand/membership/happy-roar.webm",
+      description: de ? "Unser Vorschlag für deinen Jahresbeitrag." : "Our suggested annual contribution." },
+    { key: "custom", label: "Supporter Roar", artwork: "/brand/membership/thank-you.png", animation: "/brand/membership/thank-you.webm",
+      description: de ? "Für alle, die ein bisschen mehr beitragen möchten." : "For those who would like to give a little extra." },
+  ] as const;
 
   const amountField = <div>
     <label htmlFor={`${id}-amount`} className="block text-sm">{de ? "Gesamtbeitrag pro" : "Total contribution per"} {period}</label>
     <input id={`${id}-amount`} className="field mt-1 w-full max-w-36" inputMode="numeric" value={value}
       onChange={event => setValue(event.target.value)} aria-invalid={Boolean(value && cents === null)} aria-describedby={`${id}-minimum`} />
-    <p id={`${id}-minimum`} className="mt-1 text-sm text-ink-muted">{de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.</p>
+    <p id={`${id}-minimum`} className="mt-1 text-sm text-ink-muted">
+      {de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.
+    </p>
   </div>;
 
   return <div className="space-y-4">
-    {annual && <fieldset className="grid min-w-0 gap-3 sm:grid-cols-3 sm:gap-y-0">
+    {annual && <fieldset className="grid min-w-0 gap-3 md:grid-cols-3 md:gap-y-0">
       <legend className="sr-only">{de ? "Jahresbeitrag auswählen" : "Choose an annual contribution"}</legend>
-      {options.map(([key, label]) => {
+      {options.map(({ key, label, artwork, animation, description }) => {
         const selected = key === option;
         const showAmount = selected && key === "custom";
+        const animate = selected && playing === key;
+        const stopAnimation = () => setPlaying(current => current === key ? null : current);
         const background = selected ? "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]" : "bg-paper";
-        return <div key={key} className="min-w-0 sm:contents">
-          <label className={`relative block min-w-0 cursor-pointer border border-petrol p-4 focus-within:z-10 focus-within:outline-2 focus-within:outline-offset-2 ${background} ${showAmount ? "border-b-0 sm:border-b" : ""}`}>
-            <input type="radio" name={id} checked={selected} onChange={() => setOption(key)} className="mr-2 accent-petrol" />
-            <span className="font-retro text-xl">{label}</span>
-            <span className="mt-2 block text-petrol">
-              {key === "custom" && <span className="mr-1 text-sm">{de ? "Ab" : "From"}</span>}
-              <span className="display text-3xl">{contribution((key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100, locale)}</span>
-              <span className="ml-1 text-sm">/ {period}</span>
+        const price = (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
+        return <div key={key} className="min-w-0 md:contents">
+          <label className={`relative flex min-w-0 cursor-pointer flex-col border border-petrol px-3 py-2.5 has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
+            <span className="flex min-h-8 items-start justify-between gap-1">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <input type="radio" name={id} checked={selected} onChange={() => {
+                  setOption(key);
+                  setPlaying(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? null : key);
+                }} className="shrink-0 accent-petrol" />
+                <span className="font-retro text-lg leading-tight">{label}</span>
+              </span>
+            </span>
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_5rem] items-start gap-1">
+              <span className="min-w-0">
+                <span className="block whitespace-nowrap text-petrol">
+                  <span className="display text-3xl leading-none">{contribution(price, locale)}{key === "custom" && "+"}</span>
+                  <span className="ml-1 text-xs">/ {period}</span>
+                </span>
+                <span className="mt-1 block text-sm leading-tight text-ink-soft">{description}</span>
+              </span>
+              <span className="relative -mt-1 flex h-[3.875rem] w-20 shrink-0 items-center justify-center overflow-hidden [image-rendering:pixelated]">
+                {artwork && animation ? (
+                  <>
+                    <Image src={artwork} alt="" width={512} height={512}
+                      className={`absolute -top-4 left-1/2 size-[5.75rem] -translate-x-1/2 ${animate ? "motion-safe:invisible" : ""}`} />
+                    {animate && <video aria-hidden="true" className="absolute -top-4 left-1/2 size-[5.75rem] -translate-x-1/2 motion-reduce:hidden"
+                      src={animation} poster={artwork} width={512} height={512}
+                      autoPlay muted playsInline onEnded={stopAnimation} onError={stopAnimation} />}
+                  </>
+                ) : (
+                  <span onAnimationEnd={stopAnimation} className={animate ? "motion-safe:[&_.simba-mascot-sprite]:animate-[mascot-stride_0.48s_steps(6,jump-none)_2]" : undefined}>
+                    <Mascot pose="run" className="[--mascot-width:4.75rem]" />
+                  </span>
+                )}
+              </span>
             </span>
           </label>
-          {showAmount && <div className={`border border-t-0 border-petrol px-4 pb-4 sm:col-start-3 sm:row-start-2 sm:pt-3 ${background}`}>{amountField}</div>}
+          {showAmount && <div className={`border border-t-0 border-petrol px-3 pb-3 pt-2 md:col-start-3 md:row-start-2 ${background}`}>{amountField}</div>}
         </div>;
       })}
     </fieldset>}
     {!annual && amountField}
-    {annual && <p className="text-sm">{de ? "Egal, wie viel du beiträgst, deine Mitgliedschaft bleibt gleich." : "No matter what you contribute, your membership stays the same."}</p>}
+    {annual && <p className="text-sm text-ink-soft">{de
+      ? "Alle drei Optionen bieten dieselben Vorteile. Wähle den Beitrag, der für dich passt."
+      : "All three options include the same membership benefits. Choose the contribution that feels right for you."}</p>}
     {taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}
     {cents !== null && beforeAction?.(cents / 100, interval)}
     <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={cents === null || !onContinue}

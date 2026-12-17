@@ -12,7 +12,7 @@ import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { formatDay, todayInBerlin } from "@/lib/dates";
-import { chargingHasStarted, chargingStartDay } from "@/lib/publishing-rights";
+import { chargingStartDay } from "@/lib/publishing-rights";
 import { currentUser } from "@/lib/session";
 import { isStripeConfigured, membershipEnd } from "@/lib/stripe-membership";
 
@@ -21,24 +21,24 @@ export const dynamic = "force-dynamic";
 
 const membershipDetails = {
   en: [
-    ["What can I do for free?", "Applying and browsing are free. After approval, the one-time €7 contribution activates your verified profile, unless you qualify for the launch waiver. Eligible applications submitted before the launch cutoff keep the waiver even if approved later. Once activated, you can browse, contact members and invite friends without a publishing membership."],
-    ["When do I need a membership?", "Posting offers and searches is free for the first six weeks after launch. After launch you need an active membership to publish or relist an offer or search, or make major changes such as adding photos or changing dates. You can still edit eligible posts during the seven-day grace period. Protected launch posts stay free to maintain and edit while eligible."],
-    ["Does paying more give me more benefits?", "No. Everyone has the same publishing rights and benefits. Higher contributions are entirely voluntary."],
-    ["What does my contribution support?", "It helps us maintain SimbaCasa, look after the community and keep home sharing fair and accessible."],
-    ["What if I can't afford the membership?", "Get in touch with the SimbaCasa team. We review requests privately and individually."],
-    ["Can I change my contribution?", "Yes. Change your contribution in Manage membership. The new amount applies at your next renewal, without changing your current paid period."],
-    ["How do I cancel?", "You can cancel in Manage membership. Your paid membership stays active until the end of the current paid period and then stops renewing."],
-    ["What happens to my posts if I cancel?", "Eligible paid posts stay visible for seven days after the paid period ends. Then we hide them and keep them saved. Eligible posts can go live again after reactivation. Protected launch posts stay live while eligible, and your verified community access continues."],
+    ["What can I do without an annual membership?", "Applying and browsing are free. Once your verified account is activated, you can explore homes, contact members and invite friends."],
+    ["When do I need a Roaring Membership?", "Publishing is free during our first six weeks. Afterwards, you'll need an active membership to publish new offers or searches, relist them or make major changes such as adding photos or changing dates.\nPosts published during the free launch remain free to maintain and edit for as long as they remain eligible. The seven-day grace period also applies to eligible paid posts."],
+    ["Does paying more give me more benefits?", "No. All three contribution options include the same membership benefits. How much you contribute is up to you."],
+    ["Where does my contribution go?", "Your contribution helps us run and improve SimbaCasa, look after our community and keep home sharing fair and accessible."],
+    ["What if I can't afford the membership?", "Get in touch with us. We'll look at your situation together, privately and individually."],
+    ["Can I change my contribution?", "Of course. You can change your contribution in your membership settings. The new amount takes effect at your next renewal."],
+    ["Can I cancel my membership?", "Yes. You can cancel through your membership settings. Your membership remains active until the end of your paid period and won't renew."],
+    ["What happens to my posts when my membership ends?", "Eligible paid posts remain visible for another seven days. Afterwards, they're hidden but kept saved for you. You can still edit eligible posts during those seven days, and eligible posts can go live again when you renew your membership.\nPosts protected by our free-launch conditions remain visible while eligible, and your verified community access continues."],
   ],
   de: [
-    ["Was kann ich kostenlos tun?", "Die Bewerbung und das Stöbern sind kostenlos. Nach der Zusage schaltest du dein verifiziertes Profil mit dem einmaligen Beitrittsbeitrag von 7 € frei, sofern der Beitrag nicht entfällt. Bei berechtigten Bewerbungen, die vor Ende der Startphase eingehen, entfällt der Beitrag auch bei einer späteren Zusage. Nach der Aktivierung kannst du ohne Mitgliedschaft zum Veröffentlichen stöbern, andere Mitglieder kontaktieren und Freunde einladen."],
-    ["Wann brauche ich eine Mitgliedschaft?", "In den ersten sechs Wochen nach dem Start sind Angebote und Gesuche kostenlos. Danach brauchst du eine aktive Mitgliedschaft, um Angebote oder Gesuche neu oder erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen. Berechtigte Beiträge kannst du während der siebentägigen Übergangsfrist weiter bearbeiten. Geschützte Startbeiträge kannst du kostenlos pflegen und bearbeiten, solange sie die üblichen Voraussetzungen erfüllen."],
-    ["Habe ich mehr Vorteile, wenn ich mehr zahle?", "Nein. Alle haben dieselben Vorteile und Möglichkeiten zum Veröffentlichen. Höhere Beiträge sind freiwillig."],
-    ["Was unterstützt mein Beitrag?", "Dein Beitrag hilft uns, SimbaCasa zu betreiben, die Community zu betreuen und das Teilen von Wohnraum fair und zugänglich zu halten."],
-    ["Was, wenn ich mir die Mitgliedschaft nicht leisten kann?", "Melde dich bei uns. Wir besprechen deine Anfrage vertraulich und individuell."],
-    ["Kann ich meinen Beitrag ändern?", "Ja. Ändere deinen Beitrag unter „Mitgliedschaft verwalten“. Der neue Betrag gilt ab der nächsten Verlängerung. Der bezahlte Zeitraum bleibt unverändert."],
-    ["Wie kündige ich meine Mitgliedschaft?", "Du kannst unter „Mitgliedschaft verwalten“ kündigen. Deine bezahlte Mitgliedschaft läuft bis zum Ende des bezahlten Zeitraums und wird dann nicht verlängert."],
-    ["Was passiert nach der Kündigung mit meinen Beiträgen?", "Berechtigte kostenpflichtige Beiträge bleiben nach Ablauf des bezahlten Zeitraums sieben Tage sichtbar. Danach werden sie ausgeblendet und bleiben gespeichert. Nach der Reaktivierung können berechtigte Beiträge wieder online gehen. Geschützte Beiträge aus der Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen. Dein verifizierter Community-Zugang bleibt bestehen."],
+    ["Was kann ich ohne Jahresmitgliedschaft tun?", "Die Bewerbung und das Stöbern sind kostenlos. Sobald dein verifiziertes Konto aktiviert ist, kannst du nach einem Zuhause suchen, Mitglieder kontaktieren und Freunde einladen."],
+    ["Wann brauche ich eine Roaring Membership?", "In den ersten sechs Wochen kannst du kostenlos veröffentlichen. Danach brauchst du eine aktive Mitgliedschaft, um Angebote oder Gesuche neu oder erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen.\nBeiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos pflegen und bearbeiten, solange sie die üblichen Voraussetzungen erfüllen. Für berechtigte Beiträge aus der bezahlten Mitgliedschaft gilt die siebentägige Übergangsfrist."],
+    ["Habe ich mehr Vorteile, wenn ich mehr zahle?", "Nein. Alle drei Beiträge bieten dieselben Vorteile. Wie viel du beiträgst, entscheidest du."],
+    ["Wofür wird mein Beitrag verwendet?", "Dein Beitrag hilft uns, SimbaCasa zu betreiben und weiterzuentwickeln, uns um die Community zu kümmern und das Teilen von Wohnraum fair und zugänglich zu halten."],
+    ["Was, wenn ich mir die Mitgliedschaft nicht leisten kann?", "Melde dich bei uns. Wir schauen uns deine Situation gemeinsam mit dir an, vertraulich und individuell."],
+    ["Kann ich meinen Beitrag ändern?", "Klar. Du kannst deinen Beitrag in den Einstellungen deiner Mitgliedschaft ändern. Der neue Betrag gilt ab der nächsten Verlängerung."],
+    ["Kann ich meine Mitgliedschaft kündigen?", "Ja. Du kannst in den Einstellungen deiner Mitgliedschaft kündigen. Sie bleibt bis zum Ende des bezahlten Zeitraums aktiv und verlängert sich danach nicht."],
+    ["Was passiert mit meinen Beiträgen, wenn meine Mitgliedschaft endet?", "Berechtigte Beiträge aus der bezahlten Mitgliedschaft bleiben noch sieben Tage sichtbar. Danach werden sie ausgeblendet und bleiben für dich gespeichert. Du kannst berechtigte Beiträge in diesen sieben Tagen weiter bearbeiten. Wenn du deine Mitgliedschaft erneuerst, können sie wieder online gehen.\nGeschützte Beiträge aus der kostenlosen Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen. Dein Zugang zur verifizierten Community bleibt bestehen."],
   ],
 };
 
@@ -46,6 +46,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const startDay = chargingStartDay();
   const freePosting = inFreeLaunch(new Date(), "publishing");
   const [viewer, { paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
+  const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
   const recurring = renewalTestEnabled();
   const locale = membershipLocale(lang);
   const de = locale === "de";
@@ -81,28 +82,15 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             {de ? "Ein bisschen von allen, ein besserer Ort für alle." : "A little from everyone, a better place for all."}
           </p>
           <p className="mt-2 max-w-prose text-pretty leading-relaxed text-ink-muted">
-            {de ? "Dein Beitrag hilft uns, SimbaCasa unabhängig, fair und zugänglich zu halten."
-              : "Your contribution helps us keep SimbaCasa independent, fair and accessible."}
+            {de ? "Mit deinem Beitrag hilfst du uns, SimbaCasa unabhängig, fair und zugänglich zu halten und eine Community aufzubauen, in der wir einander vertrauen können."
+              : "Your contribution helps us keep SimbaCasa independent, fair and accessible, while growing a community built on trust."}
           </p>
         </div>
         <LionSeal size={104} className="col-start-2 row-start-1 !size-10 sm:row-span-2 sm:!size-20 lg:!size-[6.5rem]" />
       </header>
 
       <section aria-labelledby="membership-annual" className="mt-7 sm:mt-8">
-        <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Wähle, was zu dir passt." : "Choose what works for you."}</h2>
-        <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
-          <p>{de ? "Sobald dein Konto verifiziert und aktiviert ist, kannst du nach einem Zuhause suchen, Mitglieder kontaktieren und Freunde einladen. Eine bezahlte Mitgliedschaft brauchst du dafür nicht."
-            : "Once your account is verified and activated, you can browse homes, contact members and invite friends without a paid membership."}</p>
-          <p>{de ? "Nach unserer sechswöchigen kostenlosen Startphase brauchst du eine Jahresmitgliedschaft, um neue Angebote oder Gesuche zu veröffentlichen."
-            : "After our six-week free launch, you need an annual membership to publish new offers or searches."}</p>
-        </div>
-        <div className="mt-3 max-w-prose space-y-1 text-sm leading-snug text-ink-muted">
-          <p>{de ? "Für die Kontoaktivierung fällt einmalig ein separater Beitrittsbeitrag von 7 € an. Für berechtigte Bewerbungen aus der Startphase entfällt er."
-            : "Account activation has a separate, one-time €7 joining contribution, waived for eligible launch applicants."}</p>
-          {freePosting && <p>{de
-            ? `Ein Jahresbeitrag ist während der Startphase freiwillig und beginnt nur, wenn du ihn selbst auswählst.${startDay !== null ? ` Für neue Beiträge brauchst du ab dem ${formatDay(startDay, locale)} eine Jahresmitgliedschaft.` : ""}`
-            : `An annual contribution is optional during launch and begins only if you choose it.${startDay !== null ? ` New posts require an annual membership from ${formatDay(startDay, locale)}.` : ""}`}</p>}
-        </div>
+        <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Wähle deinen Roar." : "Choose your roar."}</h2>
         {until && (
           <Notification tone={justPaid ? "success" : "info"} className="mt-5">
             {justPaid && (de ? "Danke! " : "Thank you! ")}
@@ -115,7 +103,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         ) : recurring ? (
           <div className="mt-5">
             <RecurringMembershipCheckout state={checkoutState}
-              locale={locale} amount={interval !== "month" && recurringContributionCents(amount, "year") !== null ? Number(amount) : ANNUAL_CONTRIBUTION_EUROS.happy} initialOption={option === "custom" ? "custom" : undefined} ownerId={viewer?.id} taxNote={taxNote} />
+              locale={locale} amount={annualAmount === null ? ANNUAL_CONTRIBUTION_EUROS.mighty : annualAmount / 100} initialOption={annualAmount !== null && option === "custom" ? "custom" : undefined} ownerId={viewer?.id} taxNote={taxNote} />
           </div>
         ) : (
           <>
@@ -131,6 +119,28 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={de ? "/terms#mitgliedschaft" : "/terms#membership"}>
           {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
+      </section>
+
+      <section aria-labelledby="membership-community" className="mt-8 max-w-prose border-t border-line pt-5">
+        <h2 id="membership-community" className="v6-h2 text-petrol">{de ? "Teil der Community sein" : "Being part of the pride"}</h2>
+        <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
+          <p>{de ? "Sobald dein Konto aktiviert ist, kannst du nach einem Zuhause suchen, Mitglieder kontaktieren und Freunde einladen. Eine Jahresmitgliedschaft brauchst du dafür nicht."
+            : "Once your account is activated, you can explore homes, connect with members and invite friends without an annual membership."}</p>
+          <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
+            : "A Roaring Membership lets you publish your own home offers and searches."}</p>
+          <p>{de ? "Für die Aktivierung deines verifizierten Kontos fällt einmalig ein Beitrittsbeitrag von 7 € an."
+            : "Activating your verified account involves a one-time joining contribution of €7."}</p>
+        </div>
+
+        <h3 className="v6-h2 mt-5 text-petrol">{de ? "Unser Geschenk zum Start" : "Our launch gift"}</h3>
+        <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
+          <p>{de ? "In den ersten sechs Wochen ist das Veröffentlichen kostenlos. Für berechtigte Bewerbungen aus der Startphase entfällt auch der Beitrittsbeitrag."
+            : "During our first six weeks, publishing is free. We're also waiving the joining contribution for eligible launch applicants."}</p>
+          <p>{de ? "Wenn deine Bewerbung die Voraussetzungen erfüllt und vor Ende der Startphase eingeht, entfällt der Beitrag auch bei einer späteren Zusage."
+            : "If you qualify and submit your application before the cutoff, the waiver still applies if you're approved later."}</p>
+          {freePosting && startDay !== null && <p>{de ? `Für neue Beiträge brauchst du ab dem ${formatDay(startDay, locale)} eine Jahresmitgliedschaft.`
+            : `New posts require an annual membership from ${formatDay(startDay, locale)}.`}</p>}
+        </div>
       </section>
 
       <section aria-labelledby="membership-hardship" className="mt-8 max-w-prose border-t border-line pt-5">
@@ -153,7 +163,9 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
                 {title}
                 <span aria-hidden="true" className="shrink-0 font-retro text-xl"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
               </summary>
-              <p className="mb-3 text-[0.9375rem] leading-relaxed text-ink-muted">{copy}</p>
+              <div className="mb-3 space-y-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+                {copy.split("\n").map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+              </div>
             </details>
           ))}
         </div>

@@ -77,7 +77,7 @@ async function recurringPrice(cents: number, interval: MembershipInterval): Prom
 }
 
 export async function startRenewalCheckout(userId: string, cents: number, locale: MembershipLocale, consent: unknown, interval: MembershipInterval = "year", journey?: PublishingJourney, selectedOption?: unknown) {
-  if (interval !== "year" || !isRecurringContribution(cents, interval)) throw new BillingConflict("amountError");
+  if (interval !== "year" || !isRecurringContribution(cents, interval, selectedOption)) throw new BillingConflict("amountError");
   if (!renewalTestEnabled() || consent !== MEMBERSHIP_TERMS_VERSION) throw new BillingConflict("consent");
   const option = annualContributionOption(cents, selectedOption);
   return getDb().transaction(async (tx) => {

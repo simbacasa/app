@@ -151,7 +151,7 @@ Before enabling production, confirm the applicable classification separately for
 ## Annual-only membership and Stripe sandbox handover
 
 New publishing memberships renew yearly. Happy Roar is €20, Mighty Roar is
-the recommended €30, and Custom Roar accepts whole euros from €20. All amounts
+€30, and Supporter Roar accepts whole euros from €30. All amounts
 include applicable VAT and provide the same publishing access. The €7 joining
 contribution and six-week free launch remain separate, with no automatic
 conversion. Existing subscriptions retain their agreed prices and intervals.

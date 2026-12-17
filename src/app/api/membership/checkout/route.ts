@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as { amount?: unknown; locale?: unknown; consent?: unknown; interval?: unknown; journey?: unknown; option?: unknown };
     const interval = body?.interval ?? "year";
     if (interval !== "year") return Response.json({ code: "amountError" }, { status: 400 });
-    const cents = recurringContributionCents(body?.amount, interval);
+    const cents = recurringContributionCents(body?.amount, interval, body.option);
     if (cents === null) return Response.json({ code: "amountError" }, { status: 400 });
     if (!onboardingReady(user)) return Response.json({ code: "joinRequired" }, { status: 403 });
     return Response.json({
