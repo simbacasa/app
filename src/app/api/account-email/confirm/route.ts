@@ -1,16 +1,31 @@
 import { after } from "next/server";
 import { onMemberApproved } from "@/lib/bot";
-import { verifyAccountEmail } from "@/lib/account-email";
+import { pendingAccountEmail, verifyAccountEmail } from "@/lib/account-email";
+import { currentUser } from "@/lib/session";
 
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const token = form?.get("token");
+  const de = form?.get("lang") === "de";
   const success = typeof token === "string" && await verifyAccountEmail(token, userId => {
     after(() => onMemberApproved(userId));
   });
+
+  // Signed in with a confirmed email and nothing else waiting: go on to the next step.
+  // Also covers an old link for an address that was already confirmed.
+  const viewer = await currentUser().catch(() => null);
+  if (viewer && !viewer.isBanned && viewer.accountEmailVerifiedAt && !(await pendingAccountEmail(viewer.id))) {
+    const next = viewer.onboardingCompletedAt ? "/profile" : "/join";
+    return redirect(de ? `${next}?lang=de` : next);
+  }
+
   const query = new URLSearchParams({ status: success ? "verified" : "expired" });
-  if (form?.get("lang") === "de") query.set("lang", "de");
+  if (de) query.set("lang", "de");
+  return redirect(`/account-email?${query}`);
+}
+
+function redirect(location: string) {
   return new Response(null, {
-    status: 303, headers: { Location: `/account-email?${query}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    status: 303, headers: { Location: location, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   });
 }
