@@ -43,6 +43,7 @@ const vt323 = VT323({
 export const metadata: Metadata = {
   ...socialMetadata,
   appleWebApp: { title: "SimbaCasa" },
+  robots: { index: false, follow: false },
   // Stop iPhones turning dates, addresses and numbers into links: they'd be
   // wrong here ("8 Nov – 12 Nov" isn't an event to add to a calendar).
   formatDetection: { telephone: false, date: false, address: false, email: false },

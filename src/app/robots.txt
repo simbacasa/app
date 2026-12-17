@@ -1,0 +1,12 @@
+# SimbaCasa is a private members' site: keep it out of search engines.
+# Link-preview bots stay allowed so shared links still show a card.
+User-Agent: TelegramBot
+User-Agent: WhatsApp
+User-Agent: facebookexternalhit
+User-Agent: Twitterbot
+User-Agent: LinkedInBot
+User-Agent: Slackbot
+Allow: /
+
+User-Agent: *
+Disallow: /
