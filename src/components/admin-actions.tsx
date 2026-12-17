@@ -22,7 +22,8 @@ export function HqActions({ choices, target }: {
   const [error, setError] = useState("");
   const hiding = selected?.action === "hide";
   const moderating = hiding || selected?.action === "unhide";
-  const reasonRequired = !hiding || reasonCode === "other";
+  const approving = selected?.action === "approve" || selected?.action === "approve-and-welcome" || selected?.action === "verify-id";
+  const reasonRequired = !approving && (!hiding || reasonCode === "other");
   const canSubmit = (!hiding || Boolean(reasonCode)) && (!reasonRequired || Boolean(reason.trim()))
     && (!needsQuestion || Boolean(question.trim()));
 
@@ -57,7 +58,12 @@ export function HqActions({ choices, target }: {
     </div>
     {selected && <RetroDialog title={selected.label} onClose={() => select(null)} busy={busy} lockScroll>
       <form className="space-y-3" onSubmit={submit}>
-        {selected.action === "approve-and-welcome" && <p className="text-sm">Confirm that you have reviewed the community application and that the ID and selfie show the same person.</p>}
+        {selected.action === "approve-and-welcome" && <div className="space-y-2 text-sm">
+          <p>Confirm that you have reviewed the application and that the ID and selfie show the same person.</p>
+          <p>The account activates when the email is confirmed and the joining contribution is paid or waived.</p>
+        </div>}
+        {selected.action === "approve" && <p className="text-sm">Confirm that you have reviewed the application.</p>}
+        {selected.action === "verify-id" && <p className="text-sm">Confirm that the ID and selfie show the same person.</p>}
         {needsQuestion && <label className="block">
           <span className="label">Question for the applicant</span>
           <textarea className="field" rows={3} maxLength={500} required value={question} onChange={event => setQuestion(event.target.value)} />
@@ -77,7 +83,7 @@ export function HqActions({ choices, target }: {
           <span className="label">Internal notes (optional)</span>
           <textarea className="field" rows={3} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} />
         </label>}
-        <p className="text-sm text-ink-muted">Keep the reason brief. Leave out contact details and information from identity documents.</p>
+        {!approving && <p className="text-sm text-ink-muted">Keep the reason brief. Leave out contact details and information from identity documents.</p>}
         {error && <p role="alert" className="field-validation-message">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => select(null)}>Cancel</button>

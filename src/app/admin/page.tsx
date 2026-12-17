@@ -199,7 +199,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div className="mt-3 space-y-2">
                 {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
                   <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
-                {community && canWrite && <JoinReviewActions userId={person.id} />}
+                {community && canWrite && <JoinReviewActions userId={person.id} canApproveWithoutId={
+                  !idCheck && !person.communityActivationRequired && !person.invitedById
+                  && (!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt))
+                } />}
                 {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
               {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}

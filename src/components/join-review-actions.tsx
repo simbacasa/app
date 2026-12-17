@@ -3,17 +3,17 @@
 import { useState } from "react";
 import { HqActions } from "./admin-actions";
 
-export function JoinReviewActions({ userId }: { userId: string }) {
+export function JoinReviewActions({ userId, canApproveWithoutId }: { userId: string; canApproveWithoutId: boolean }) {
   return <HqActions target={{ userId }} choices={[
     { action: "reject", label: "Decline application", danger: true },
-    { action: "approve", label: "Approve community application" },
+    ...(canApproveWithoutId ? [{ action: "approve" as const, label: "Approve application" }] : []),
   ]} />;
 }
 
 export function IdReviewActions({ userId, isApplication }: { userId: string; isApplication: boolean }) {
   return <HqActions target={{ userId }} choices={[
     { action: "reject-id", label: "Request replacement photos", danger: true },
-    { action: isApplication ? "approve-and-welcome" : "verify-id", label: isApplication ? "Approve and welcome member" : "Approve identity check" },
+    { action: isApplication ? "approve-and-welcome" : "verify-id", label: isApplication ? "Approve application" : "Approve identity check" },
   ]} />;
 }
 

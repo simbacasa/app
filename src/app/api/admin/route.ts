@@ -52,9 +52,11 @@ export async function POST(request: Request) {
     }
     const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
     if (typeof target !== "string" && !Number.isInteger(target)) return Response.json({ error: "Choose a record." }, { status: 400 });
-    if ((typeof reason !== "string" || !reason.trim() || reason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
+    const approving = action === "approve" || action === "approve-and-welcome" || action === "verify-id";
+    const auditReason = approving || typeof reason !== "string" ? null : reason.trim();
+    if (!approving && (!auditReason || auditReason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
     const auditTarget = action === "dismiss" || action === "resolve-report" ? reportId : target;
-    await recordHqAudit(admin.id, action + ":requested", String(auditTarget), reason.trim());
+    await recordHqAudit(admin.id, action + ":requested", String(auditTarget), auditReason);
 
     const db = getDb();
     const now = Date.now();
@@ -100,7 +102,17 @@ export async function POST(request: Request) {
       case "approve":
       case "reject":
         if (!userId || !(await reviewJoinRequest(userId, action === "approve" ? "member" : "rejected", admin.id))) {
-          return Response.json({ error: "That request was already handled." }, { status: 409 });
+          if (action === "approve" && userId) {
+            const [person] = await db.select({
+              status: users.memberStatus,
+              identityRequired: users.communityActivationRequired,
+              invitedById: users.invitedById,
+            }).from(users).where(eq(users.id, userId));
+            if (person?.status === "pending" && (person.identityRequired || person.invitedById)) {
+              return Response.json({ error: "Review the ID and selfie before approving this application. Use the approval action beside the identity check." }, { status: 409 });
+            }
+          }
+          return Response.json({ error: "This application is no longer available for that decision. Refresh the review queue and try again." }, { status: 409 });
         }
         after(() => action === "approve" ? onMemberApproved(userId) : onMemberRejected(userId));
         break;

@@ -26,6 +26,7 @@ const personFields = {
   isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt,
   idCheckedBy: sql<string | null>`(SELECT c.name FROM users c WHERE c.id = ${users.idCheckedById})`,
   joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt, communityEntrySource: users.communityEntrySource,
+  communityActivationRequired: users.communityActivationRequired, invitedById: users.invitedById,
   applicationFollowupRequestedAt: users.applicationFollowupRequestedAt,
   applicationFollowupQuestion: users.applicationFollowupQuestion,
   applicationFollowupAnsweredAt: users.applicationFollowupAnsweredAt,
