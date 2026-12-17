@@ -16,16 +16,18 @@ export function HqActions({ choices, target }: {
   const [reason, setReason] = useState("");
   const [reasonCode, setReasonCode] = useState("");
   const [notes, setNotes] = useState("");
+  const [memberExplanation, setMemberExplanation] = useState("");
   const [question, setQuestion] = useState("");
   const needsQuestion = selected?.action === "request-application-info";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const moderationSuspension = selected?.action === "ban";
   const hiding = selected?.action === "hide";
   const moderating = hiding || selected?.action === "unhide";
   const approving = selected?.action === "approve" || selected?.action === "approve-and-welcome" || selected?.action === "verify-id";
   const reasonRequired = !approving && (!hiding || reasonCode === "other");
   const canSubmit = (!hiding || Boolean(reasonCode)) && (!reasonRequired || Boolean(reason.trim()))
-    && (!needsQuestion || Boolean(question.trim()));
+    && (!needsQuestion || Boolean(question.trim())) && (!moderationSuspension || Boolean(memberExplanation.trim()));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -36,7 +38,7 @@ export function HqActions({ choices, target }: {
       const result = await fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...target, action: selected.action, reason: reasonRequired ? reason.trim() : "", ...(moderating ? { reasonCode, notes } : {}), ...(needsQuestion ? { question: question.trim() } : {}) }),
+        body: JSON.stringify({ ...target, action: selected.action, reason: reasonRequired ? reason.trim() : "", ...(moderating ? { reasonCode, notes } : {}), ...(moderationSuspension ? { memberExplanation: memberExplanation.trim() } : {}), ...(needsQuestion ? { question: question.trim() } : {}) }),
       });
       if (!result.ok) {
         const body = await result.json().catch(() => null);
@@ -54,7 +56,7 @@ export function HqActions({ choices, target }: {
   return <>
     <div className="flex flex-wrap gap-2">
       {choices.map(choice => <button key={choice.action} type="button" className={choice.danger ? "btn btn-danger" : "btn btn-secondary"}
-        onClick={() => { setReason(""); setReasonCode(""); setNotes(""); setQuestion(""); setError(""); select(choice); }}>{choice.label}</button>)}
+        onClick={() => { setReason(""); setReasonCode(""); setNotes(""); setQuestion(""); setMemberExplanation(""); setError(""); select(choice); }}>{choice.label}</button>)}
     </div>
     {selected && <RetroDialog title={selected.label} onClose={() => select(null)} busy={busy} lockScroll>
       <form className="space-y-3" onSubmit={submit}>
@@ -79,6 +81,10 @@ export function HqActions({ choices, target }: {
           <span className="label">{hiding ? "Specify the reason" : "Reason for this decision"}</span>
           <textarea className="field" rows={3} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} />
         </label>}
+        {moderationSuspension && <label className="block">
+          <span className="label">Explanation to send to the member</span>
+          <textarea className="field" rows={3} maxLength={500} required value={memberExplanation} onChange={event => setMemberExplanation(event.target.value)} />
+        </label>}
         {moderating && <label className="block">
           <span className="label">Internal notes (optional)</span>
           <textarea className="field" rows={3} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} />
@@ -102,7 +108,7 @@ export function AdminActions({ reportId, listingId, postKind, hostId, hidden, re
     { action: "resolve-report", label: "Record action taken" },
     ...(recentMfa && listingId ? [
       { action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" },
-      ...(hostId ? [{ action: "ban", label: "Suspend member and hide posts", danger: true }] : []),
+      ...(hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
     ] : []),
   ]} />;
 }

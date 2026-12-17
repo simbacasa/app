@@ -13,14 +13,14 @@ import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { reviewIdCheck } from "@/lib/id-check";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
-import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, syncListingPost, syncSearchPost } from "@/lib/bot";
+import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, notifyModerationSuspension, syncListingPost, syncSearchPost } from "@/lib/bot";
 
 export async function POST(request: Request) {
   try {
     const admin = await requireHqWrite();
-    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes } = (await request.json()) as {
+    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes, memberExplanation } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
-      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown;
+      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown; memberExplanation?: unknown;
     };
 
     const reviewActions = ["request-application-info", "approve", "reject", "verify-id", "reject-id", "approve-and-welcome"];
@@ -57,6 +57,10 @@ export async function POST(request: Request) {
     const approving = action === "approve" || action === "approve-and-welcome" || action === "verify-id";
     const auditReason = approving || typeof reason !== "string" ? null : reason.trim();
     if (!approving && (!auditReason || auditReason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
+    const publicExplanation = typeof memberExplanation === "string" ? memberExplanation.trim() : "";
+    if (action === "ban" && (!Number.isInteger(reportId) || !reportId || reportId < 1 || !publicExplanation || publicExplanation.length > 500)) {
+      return Response.json({ error: "Choose an open report and add an explanation for the member." }, { status: 400 });
+    }
     const auditTarget = action === "dismiss" || action === "resolve-report" ? reportId : target;
     await recordHqAudit(admin.id, action + ":requested", String(auditTarget), auditReason);
 
@@ -86,6 +90,10 @@ export async function POST(request: Request) {
         if (!hostId) return Response.json({ error: "Choose a member." }, { status: 400 });
         const posts = await changeMemberSuspension(hostId, admin.id, action === "ban", auditReason!, reportId);
         after(async () => {
+          if (action === "ban") {
+            const delivered = await notifyModerationSuspension(hostId, publicExplanation);
+            await recordHqOutcome(admin.id, delivered ? "member-moderation-notice:sent" : "member-moderation-notice:needs-review", hostId);
+          }
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
         });
         break;

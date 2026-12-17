@@ -3,7 +3,7 @@ import { and, eq, gt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { accountEmailChallenges, users, type User } from "@/db/schema";
-import { sendAccountVerificationEmail } from "./billing-email";
+import { sendAccountEmail } from "./billing-email";
 import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { hasAcceptedOnboarding } from "./onboarding-progress";
 import { siteUrl } from "./bot";
@@ -48,7 +48,7 @@ export function requestAccountEmail(userId: string, email: string) {
 
 export async function sendAccountEmailLink(email: string, token: string, de: boolean) {
   const url = siteUrl(`/account-email/confirm?token=${encodeURIComponent(token)}${de ? "&lang=de" : ""}`);
-  return sendAccountVerificationEmail(`verify-account:${hash(token)}`, email,
+  return sendAccountEmail(`verify-account:${hash(token)}`, email,
     de ? "Bestätige deine SimbaCasa-E-Mail-Adresse" : "Confirm your SimbaCasa email address",
     de ? `Bestätige deine E-Mail-Adresse über diesen Link. Er gilt 30 Minuten.\n\n${url}`
       : `Confirm your email address using this link. It expires in 30 minutes.\n\n${url}`,

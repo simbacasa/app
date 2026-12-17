@@ -1,4 +1,11 @@
+import emailCatalogue from "./transactional-email/catalogue.json";
+
 type Copy = readonly [heading: string, body: string, button: string, path: string];
+
+function readyToJoin(locale: "en" | "de"): Copy {
+  const copy = emailCatalogue["ready-to-join"][locale];
+  return [copy.heading, copy.intro, copy.action, "/join/activate"];
+}
 
 const messages = {
   connected: [
@@ -17,14 +24,7 @@ const messages = {
     ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
     ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
   ],
-  joining: [
-    ["You're almost in! 🦁", "Your application has been approved. One last step: your €5 joining contribution, including your ID check.", "Join the pride", "/join/activate"],
-    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Dein einmaliger Beitrittsbeitrag von 5 € inklusive Identitätsprüfung.", "Teil der Community werden", "/join/activate"],
-  ],
-  launchJoining: [
-    ["You're almost in! 🦁", "Your application has been approved. You can now join SimbaCasa for free.", "Join the pride", "/join/activate"],
-    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Du kannst SimbaCasa jetzt kostenlos beitreten.", "Teil der Community werden", "/join/activate"],
-  ],
+  readyToJoin: [readyToJoin("en"), readyToJoin("de")],
   welcome: [
     ["Welcome to SimbaCasa! 🦁", "You're officially part of our community. You can now discover, find and share homes.", "Explore SimbaCasa", "/sign-in?welcome=1"],
     ["Willkommen bei SimbaCasa! 🦁", "Du bist jetzt offiziell Teil unserer Gemeinschaft. Entdecke SimbaCasa, finde ein Zuhause oder teile dein eigenes.", "SimbaCasa entdecken", "/sign-in?welcome=1"],

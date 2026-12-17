@@ -17,6 +17,24 @@
       "lion": "lion-2a44a1fff6.png"
     }
   },
+  "ready-to-join": {
+    "en": {
+      "label": "Ready to join",
+      "subject": "You're in! 🦁",
+      "heading": "You're in! 🦁",
+      "intro": "Your application has been approved. We're happy to welcome you to SimbaCasa.\n\nOne last step and you're home.",
+      "action": "Join the pride",
+      "lion": "lion-2a44a1fff6.png"
+    },
+    "de": {
+      "label": "Bereit zum Beitritt",
+      "subject": "Du bist dabei! 🦁",
+      "heading": "Du bist dabei! 🦁",
+      "intro": "Deine Bewerbung wurde angenommen. Wir freuen uns, dich bei SimbaCasa willkommen zu heißen.\n\nNoch ein letzter Schritt, dann bist du zu Hause.",
+      "action": "Teil der Community werden",
+      "lion": "lion-2a44a1fff6.png"
+    }
+  },
   "membership-contract": {
     "en": {
       "label": "Membership confirmation",

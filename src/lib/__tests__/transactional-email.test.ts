@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { emailAlias, emailCatalogue, renderEmailTemplate, renderTransactionalEmail, type EmailDesign, type EmailScenario } from "../transactional-email/render";
 
 describe("approved transactional email collection", () => {
-  it("renders 38 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
+  it("renders 40 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
     const aliases = new Set<string>();
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
@@ -15,7 +15,7 @@ describe("approved transactional email collection", () => {
         expect(template).not.toContain("PREVIEW-ONLY");
       }
     }
-    expect(aliases.size).toBe(38);
+    expect(aliases.size).toBe(40);
   });
 
   it("merges all variants without leaking template fields and preserves the message in both MIME parts", () => {
@@ -27,7 +27,7 @@ describe("approved transactional email collection", () => {
           const message = locale === "de" ? "Vertragsreferenz: SC-42\nBetrag: 37,00 €" : "Contract reference: SC-42\nAmount: €37.00";
           const rendered = renderTransactionalEmail({ scenario, locale, actionUrl }, message);
           expect(rendered.html).not.toMatch(/{{[#/a-z]/);
-          if (scenario === "verify-email") {
+          if (scenario === "verify-email" || scenario === "ready-to-join") {
             expect(rendered.html).toContain(actionUrl);
             expect(rendered.text).toContain(actionUrl);
           } else {

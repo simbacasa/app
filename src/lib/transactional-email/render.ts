@@ -32,13 +32,14 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = assets) {
   const picture = copy.lion ? `<img class="lion" src="${assetOrigin}/${copy.lion}" width="112" alt="" style="display:block;width:112px;max-width:100%;height:auto;border:0;margin:0 0 10px;image-rendering:pixelated">` : "";
   const button = copy.action ? `{{#action_url}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:5px 0 12px;"><tr><td align="center" bgcolor="#A8CDC0" style="border:1px solid #014E4C;mso-padding-alt:13px 15px;"><a href="{{action_url}}" style="display:block;padding:13px 15px;color:#014E4C;text-decoration:none;font:bold 16px/20px Courier New,monospace">${escape(copy.action)}</a></td></tr></table>{{/action_url}}` : "";
   const delivery = `<div style="${paragraph}margin:0 0 17px;">{{#message_lines}}{{line}}<br>{{/message_lines}}</div>`;
-  const lead = scenario === "membership-contract" || scenario === "verify-email"
-    ? `<p style="${paragraph}margin:0 0 16px">${escape(copy.intro.replace(/([.!?])(?=[A-ZÄÖÜ])/g, "$1 "))}</p>` : "";
+  const accountAction = scenario === "verify-email" || scenario === "ready-to-join";
+  const lead = scenario === "membership-contract" || accountAction
+    ? copy.intro.split("\n\n").map(line => `<p style="${paragraph}margin:0 0 16px">${escape(line.replace(/([.!?])(?=[A-ZÄÖÜ])/g, "$1 "))}</p>`).join("") : "";
   const summary = scenario === "membership-contract" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 15px">{{#summary}}<tr><td style="padding:6px;border-bottom:1px solid #D8CFBE;${paragraph}">{{label}}</td><td style="padding:6px;border-bottom:1px solid #D8CFBE;${paragraph}">{{value}}</td></tr>{{/summary}}</table>` : "";
   const contractualLinks = scenario === "membership-contract" || scenario.startsWith("renewal-reminder") ? `<p style="font:14px/1.6 Arial,sans-serif"><a style="color:#014E4C" href="{{site_url}}/membership/cancel${de ? "?lang=de" : ""}">${de ? "Vertrag kündigen" : "Cancel your contract"}</a>${scenario === "membership-contract" ? ` · <a style="color:#014E4C" href="{{site_url}}/membership/withdraw${de ? "?lang=de" : ""}">${de ? "Vertrag widerrufen" : "Withdraw from your contract"}</a>` : ""}</p>` : "";
   const verificationFallback = `{{#action_url}}<p style="font:13px/1.6 Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word"><a style="color:#014E4C" href="{{action_url}}">{{action_url}}</a></p>{{/action_url}}`;
   const cancellation = scenario === "cancellation-confirmed";
-  const content = cancellation ? `${delivery}${picture}${button}` : scenario === "verify-email" ? `${lead}${button}${verificationFallback}`
+  const content = cancellation ? `${delivery}${picture}${button}` : accountAction ? `${lead}${button}${verificationFallback}`
     : record.has(scenario) ? `${lead}${summary}${button}${delivery}${contractualLinks}` : `${delivery}${button}${contractualLinks}`;
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escape(copy.subject)}</title><style>
 @media only screen and (max-width:480px){.content{padding:20px 16px!important}.heading{font-size:27px!important}.outer{padding:16px 10px 22px!important}.logo{width:152px!important}.lion{width:92px!important}}
@@ -71,6 +72,6 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
       if (placeholder === "{{site_url}}") return escape(fields.site_url);
       return fields.message_lines.map(({ line }) => `${escape(line)}<br>`).join("");
     });
-  const plain = design.scenario === "verify-email" && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
+  const plain = (design.scenario === "verify-email" || design.scenario === "ready-to-join") && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
   return { html, text: plain, subject: copy.subject, preheader: copy.heading, fields };
 }
