@@ -41,6 +41,31 @@ describe("approved transactional email collection", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
+  it("uses one lion face in every subject, with readable dark colours and a gold action", () => {
+    for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
+      for (const locale of ["en", "de"] as const) {
+        const result = renderTransactionalEmail({ scenario, locale }, "Example");
+        expect(result.subject).toMatch(/^🦁 /u);
+        expect(result.subject.match(/🦁/gu)).toHaveLength(1);
+        expect(result.html).toContain("prefers-color-scheme:dark");
+        expect(result.html).toContain(".paper{background-color:#1C302E!important");
+        expect(result.html).toContain(".body-copy{color:#F4F1E9!important}");
+        expect(result.html).toContain(".action-cell{background-color:#FDA52F!important");
+      }
+    }
+  });
+
+  it("keeps a labelled fallback link and the full link in the plain-text verification email", () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://simbacasa.com");
+    try {
+      const url = "https://simbacasa.com/account-email/confirm?token=synthetic";
+      const result = renderTransactionalEmail({ scenario: "verify-email", locale: "en", actionUrl: url }, "Example");
+      expect(result.html).toContain(`href="${url}">Open the link</a>`);
+      expect(result.html).not.toContain(`>${url}<`);
+      expect(result.text).toContain(url);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("keeps the original contract text and escapes untrusted records in HTML", () => {
     const text = 'Contract reference: SC-42\nName: <img src=x onerror=alert(1)>\n{{action_url}}';
     const result = renderTransactionalEmail({ scenario: "membership-contract", locale: "en" }, text);

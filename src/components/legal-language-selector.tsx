@@ -9,11 +9,12 @@ export function readLegalLanguage(): LegalLanguage {
   return legalLanguage(document.cookie.split("; ").find(item => item.startsWith(`${legalLanguageCookie}=`))?.split("=")[1]);
 }
 
-export function LegalLanguageSelector({ locale, onChange, disabled = false, titleBar = false, className = "" }: {
+export function LegalLanguageSelector({ locale, onChange, disabled = false, titleBar = false, preserveSection = false, className = "" }: {
   locale: LegalLanguage;
   onChange?: (locale: LegalLanguage) => void;
   disabled?: boolean;
   titleBar?: boolean;
+  preserveSection?: boolean;
   className?: string;
 }) {
   const router = useRouter();
@@ -29,7 +30,15 @@ export function LegalLanguageSelector({ locale, onChange, disabled = false, titl
     }
     const query = new URLSearchParams(search?.toString());
     query.set("lang", language);
-    router.replace(`${pathname}?${query}`, { scroll: false });
+    let hash = preserveSection ? window.location.hash : "";
+    if (preserveSection && !hash) {
+      const bar = document.querySelector(".legal-document .window-title-bar");
+      const top = (bar?.getBoundingClientRect().bottom ?? 0) + 32;
+      for (const section of document.querySelectorAll(".legal-document section[id]")) {
+        if (section.getBoundingClientRect().top <= top) hash = `#${section.id}`;
+      }
+    }
+    router.replace(`${pathname}?${query}${hash}`, { scroll: false });
   }
 
   return <div role="group" aria-label={locale === "de" ? "Sprache für rechtliche Informationen" : "Language for legal information"}

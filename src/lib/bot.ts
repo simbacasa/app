@@ -3,7 +3,7 @@ import { telegramCommunityCopy } from "./telegram-community-copy";
 import { generalInterfaceLanguage } from "./interface-language";
 import { createHash } from "node:crypto";
 import { sendAccountEmail } from "./billing-email";
-import { eligibleForActivation } from "./community-activation-policy";
+import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
@@ -97,7 +97,8 @@ export async function onMemberApproved(userId: string) {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (!person) return;
     if (eligibleForActivation(person)) {
-      const tasks = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin")];
+      const notice = launchWaiverAt(person) ? "freeJoining" : "joiningContribution";
+      const tasks = [sendCommunityMessage(userId, "community-joining-request", notice)];
       if (person.accountEmail && person.communityApprovedAt) {
         const de = generalInterfaceLanguage() === "de";
         const copy = telegramCommunityCopy("readyToJoin", de);

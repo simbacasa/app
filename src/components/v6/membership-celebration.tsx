@@ -26,7 +26,7 @@ export function MembershipCelebration({ locale, periodEnd, renewalAt, cents, pla
           {renewalAt ? (de ? "Nächste Verlängerung am" : "Next renewal on") : (de ? "Aktiv bis" : "Active until")}{" "}
           <strong>{billingDate(renewalAt ?? periodEnd, locale)}</strong>.
         </p>
-        <p><Link href={de ? "/terms?lang=de#mitgliedschaft" : "/terms?lang=en#membership"} className="v6-link">{de ? "Mitgliedschaftsbedingungen" : "Membership terms"}</Link></p>
+        <p><Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link">{de ? "Mitgliedschaftsbedingungen" : "Membership terms"}</Link></p>
       </CompletionBody>
     </section>
   );

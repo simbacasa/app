@@ -21,6 +21,10 @@ export function BackLink({ href, children = "Back", exploreReturn = false }: {
   );
 }
 
+export function BackToSimbaCasa({ de = false }: { de?: boolean }) {
+  return <div className="mb-3"><BackLink href="/">{de ? "Zurück zu SimbaCasa" : "Back to SimbaCasa"}</BackLink></div>;
+}
+
 export function BackChevron() {
   return (
     <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden fill="none" stroke="currentColor"

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/application-profile";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { HouseRulesDialog } from "./house-rules-dialog";
@@ -10,7 +10,11 @@ import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
-export function JoinForm({ code, continueHref, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
+// Keep unsaved answers in this tab's memory while the applicant visits the homepage.
+let applicationDraft: { viewerId: string; fields: FormData } | undefined;
+
+export function JoinForm({ viewerId, code, continueHref, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
+  viewerId?: string;
   code: string | null;
   continueHref: string;
   de?: boolean;
@@ -29,6 +33,24 @@ export function JoinForm({ code, continueHref, de = false, referred = false, def
   const rulesTrigger = useRef<HTMLButtonElement>(null);
   const language = de ? "de" : "en";
   const agreement = de ? "Ich akzeptiere die Hausregeln." : "I agree to the House Rules.";
+
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!viewerId) return;
+    if (!applicationDraft || applicationDraft.viewerId !== viewerId) {
+      applicationDraft = undefined;
+      return;
+    }
+    const fields = applicationDraft.fields;
+    for (const name of ["motivation", "email", "socialUrl"]) {
+      const field = formRef.current?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.value = String(fields.get(name) ?? "");
+      }
+    }
+    const accepted = formRef.current?.elements.namedItem("accepted");
+    if (accepted instanceof HTMLInputElement) accepted.checked = fields.has("accepted");
+  }, [viewerId]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +80,7 @@ export function JoinForm({ code, continueHref, de = false, referred = false, def
             : de ? "Prüfe deine Angaben und versuch es erneut." : "Check your details and try again.");
         return;
       }
+      if (applicationDraft?.viewerId === viewerId) applicationDraft = undefined;
       trackLaunchEvent("application_started");
       window.location.replace(continueHref);
     } catch {
@@ -67,7 +90,9 @@ export function JoinForm({ code, continueHref, de = false, referred = false, def
 
   return <section lang={de ? "de" : "en"} className="special-window border border-petrol-deep bg-paper text-left shadow-[3px_3px_0_var(--color-line-strong)]">
     <WindowTitleBar label={de ? "Bei SimbaCasa bewerben" : "Apply to join SimbaCasa"} />
-    <form className="space-y-4 p-4 sm:p-5" onSubmit={submit}>
+    <form ref={formRef} className="space-y-4 p-4 sm:p-5" onSubmit={submit} onChange={(event) => {
+      if (viewerId) applicationDraft = { viewerId, fields: new FormData(event.currentTarget) };
+    }}>
       <p className="font-retro text-sm">{de ? "Schritt 1 von 2 · Deine Bewerbung" : "Step 1 of 2 · Your application"}</p>
       {firstName && <p className="v6-h2 text-petrol">{de ? `Hallo, ${firstName}!` : `Hello, ${firstName}!`}</p>}
       <h1 className="v6-h2 text-petrol"><label htmlFor="application-motivation">{de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?"}</label></h1>
@@ -101,7 +126,7 @@ export function JoinForm({ code, continueHref, de = false, referred = false, def
             </button>.
           </span>
         </div>
-        <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/privacy?lang=${language}`} target="_blank" rel="noopener">
+        <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/legal?lang=${language}#privacy`} target="_blank" rel="noopener">
           {de ? "Datenschutzerklärung" : "Privacy Notice"}
         </Link>
       </div>

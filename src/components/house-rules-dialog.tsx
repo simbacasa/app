@@ -1,21 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { LegalLanguageSelector, readLegalLanguage } from "./legal-language-selector";
-import type { LegalLanguage } from "@/lib/legal-language";
+import { useRef, useState } from "react";
 import { HouseRulesContent } from "./house-rules";
 import { RetroDialog } from "./v6/retro-dialog";
 
 export function HouseRulesDialog({ onClose }: { onClose: () => void }) {
-  const [locale, setLocale] = useState<LegalLanguage>("en");
-  useEffect(() => setLocale(readLegalLanguage()), []);
-  const de = locale === "de";
   return (
-    <RetroDialog title={de ? "Hausregeln" : "House Rules"} clipboard lockScroll onClose={onClose} closeLabel={de ? "Hausregeln schließen" : "Close House Rules"}>
-      <div lang={locale}>
-        <div className="flex justify-end pr-12"><LegalLanguageSelector locale={locale} onChange={setLocale} /></div>
-        <HouseRulesContent de={de} />
-      </div>
+    <RetroDialog title="House Rules" clipboard lockScroll onClose={onClose} closeLabel="Close House Rules">
+      <HouseRulesContent />
     </RetroDialog>
   );
 }

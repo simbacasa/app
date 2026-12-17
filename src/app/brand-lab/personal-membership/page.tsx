@@ -43,7 +43,10 @@ export default async function PersonalMembershipReview({ searchParams }: {
       {states.map(item => <Link className="v6-link" key={item} href={`?state=${item}${de ? "&lang=de" : ""}`}>{item}</Link>)}
     </nav>
     <MembershipReviewWindow key={state} de={de}>
-      <PersonalMembership user={{ id: "membership-review", name: "Review member" } as User}
+      <PersonalMembership user={{
+        id: "membership-review", name: "Review member", memberStatus: "member", idCheckStatus: "verified",
+        onboardingCompletedAt: now, accountEmailVerifiedAt: now, communityActivatedAt: now, isBanned: false,
+      } as User}
         billing={billing} payments={payments} locale={de ? "de" : "en"} available={state !== "unavailable"}
         launchPreview={!state || state === "launch"} />
     </MembershipReviewWindow>

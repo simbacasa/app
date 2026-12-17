@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
@@ -543,8 +544,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, []);
 
   function openDirectory(moveFocus = false) {
-    setShowDirectory(true);
-    requestAnimationFrame(() => document.getElementById("globe-destination")?.focus({ preventScroll: !moveFocus }));
+    flushSync(() => setShowDirectory(true));
+    document.getElementById("globe-destination")?.focus({ preventScroll: !moveFocus });
   }
 
   const publishParams = new URLSearchParams();
@@ -744,7 +745,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               }
             }}>
               <label className="sr-only" htmlFor="globe-destination">{browseLabel}</label>
-              <PlaceInput id="globe-destination" place={null} inlineSuggestions initialSuggestions={cities}
+              <PlaceInput id="globe-destination" place={null} inlineSuggestions knownPlaces={cities}
                 placeholder={de ? "Stadt eingeben..." : "Enter a city..."} onChange={destination => { if (destination) revealDestination(destination, undefined, true); }} />
             </div>}
           </div> : <div className={styles.under}>

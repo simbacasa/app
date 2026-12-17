@@ -10,7 +10,7 @@ function navigate(path: string, preferred?: "en" | "de") {
 }
 
 describe("launch language routing", () => {
-  it.each(["/", "/about", "/profile", "/explore", "/join", "/safe-home-sharing"])(
+  it.each(["/", "/house-rules", "/profile", "/explore", "/join", "/safe-home-sharing"])(
     "keeps %s in English while preserving other parameters",
     (path) => {
       expect(navigate(`${path}?lang=de&next=%2F`, "de").headers.get("location")).toBe(`${origin}${path}?next=%2F`);
@@ -18,7 +18,23 @@ describe("launch language routing", () => {
     },
   );
 
-  it.each(["/privacy", "/terms", "/impressum", "/house-rules", "/verify", "/join/activate", "/membership", "/membership/withdraw"])(
+  it("allows an explicit About translation independently of the legal language", () => {
+    expect(navigate("/about?lang=de", "en").headers.get("location")).toBeNull();
+    expect(navigate("/about?lang=en", "de").headers.get("location")).toBeNull();
+  });
+
+  it.each(["impressum", "privacy", "terms"])("redirects the old %s route and preserves the language", (section) => {
+    expect(navigate(`/${section}`).headers.get("location")).toBe(`${origin}/legal?section=${section}`);
+    expect(navigate(`/${section}`, "de").headers.get("location")).toBe(`${origin}/legal?section=${section}&lang=de`);
+    expect(navigate(`/${section}?lang=en`, "de").headers.get("location")).toBe(`${origin}/legal?lang=en&section=${section}`);
+  });
+
+  it("keeps anchors on consolidated legal navigation with a saved language", () => {
+    expect(navigate("/legal", "de").headers.get("location")).toBeNull();
+    expect(navigate("/legal?lang=en", "de").headers.get("location")).toBeNull();
+  });
+
+  it.each(["/verify", "/join/activate", "/membership", "/membership/withdraw"])(
     "keeps the legal language through %s",
     (path) => {
       expect(navigate(path).headers.get("location")).toBeNull();

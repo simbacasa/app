@@ -3,6 +3,10 @@ import { adminLane, isDedicatedHqHost } from "@/lib/hq-routing";
 
 import { isContractualPage, legalLanguageCookie } from "@/lib/legal-language";
 
+const legacyLegalSections = new Map([
+  ["/impressum", "impressum"], ["/privacy", "privacy"], ["/terms", "terms"],
+]);
+
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/") || path === "/api/admin"
   || path.startsWith("/api/admin/") || path === "/api/membership/withdrawal-review";
 
@@ -16,8 +20,18 @@ export function proxy(request: NextRequest) {
     if ((request.method === "GET" || request.method === "HEAD") && !path.startsWith("/api/") && !path.startsWith("/brand-lab/")) {
       const url = request.nextUrl.clone();
       const requested = url.searchParams.get("lang");
+      const legacySection = legacyLegalSections.get(path.replace(/\/$/, ""));
+      if (legacySection) {
+        url.pathname = "/legal";
+        url.searchParams.set("section", legacySection);
+        if (requested === null && request.cookies.get(legalLanguageCookie)?.value === "de") url.searchParams.set("lang", "de");
+        // Leave the Location fragment empty so browsers carry over old deep links.
+        return NextResponse.redirect(url);
+      }
       const homepageTranslationPreview = process.env.NODE_ENV === "development" && path === "/" && requested === "de";
-      if (!homepageTranslationPreview && !isContractualPage(path) && requested !== null) {
+      const consolidatedLegal = path === "/legal" || path === "/legal/";
+      const localizedAbout = path === "/about" && (requested === "en" || requested === "de");
+      if (!homepageTranslationPreview && !consolidatedLegal && !localizedAbout && !isContractualPage(path) && requested !== null) {
         url.searchParams.delete("lang");
         return NextResponse.redirect(url);
       }

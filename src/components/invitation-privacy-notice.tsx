@@ -14,7 +14,7 @@ export function InvitationPrivacyNotice({ de: initialGerman = false, language, s
     <p id="invitation-privacy" className="text-sm leading-relaxed text-ink-muted" lang={de ? "de" : "en"}>
     {de ? "Das Mitglied, das dich eingeladen hat, sieht, wenn du SimbaCasa beitrittst, und erhält eine Benachrichtigung."
       : "The member who invited you can see when you join SimbaCasa and will receive a notification."}
-    {showPrivacyLink && <>{" "}<Link href={de ? "/privacy?lang=de#deutsch" : "/privacy"} className="v6-link" target="_blank" rel="noopener">
+    {showPrivacyLink && <>{" "}<Link href={de ? "/legal?lang=de#privacy" : "/legal#privacy"} className="v6-link" target="_blank" rel="noopener">
       {de ? "Datenschutzerklärung" : "Privacy policy"}
     </Link></>}
     </p>

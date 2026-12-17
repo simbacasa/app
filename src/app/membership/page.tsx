@@ -122,7 +122,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           {contractualGerman ? "Nach einer Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen."
             : "If you cancel, you keep publishing access through the paid period."}
         </p>
-        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={contractualGerman ? "/terms?lang=de#mitgliedschaft" : "/terms?lang=en#membership"}>
+        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={contractualGerman ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"}>
           {contractualGerman ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
       </section>

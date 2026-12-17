@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
 import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { requireVerifiedMarketplace } from "@/lib/access";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -93,6 +95,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
 
   const billing = billingInformation?.billing ?? null;
   const membershipPayments = billingInformation?.payments ?? [];
+  const membershipLocale = owner ? legalLanguage((await cookies()).get(legalLanguageCookie)?.value ?? locale) : locale;
   const editableProfile = owner && !owner.isBanned ? {
     name: owner.name, bio: owner.bio, socialUrl: owner.socialUrl, profileAnswers: owner.profileAnswers, image: owner.image,
   } : null;
@@ -142,8 +145,8 @@ export async function MemberProfile({ id, lang, owner, next }: {
         suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
         de={de}
-        membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
-        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
+        membershipTitle={membershipLocale === "de" ? "Deine Mitgliedschaft" : "Your membership"}
+        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={membershipLocale} />}
         invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
       />}
       {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>

@@ -192,7 +192,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       where id=${member}`;
     await onMemberApproved(member);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([]);
-    expect(bodies()).toEqual([expect.stringContaining("One last step and you're home.")]);
+    expect(bodies()).toEqual([expect.stringContaining(waived ? "join SimbaCasa for free" : "activate your account with a one-time contribution of €5.")]);
     await db`update users set community_activated_at=now() where id=${member}`;
     bot.script(call => call.method === "sendSticker" ? "timeout" : undefined);
     await onCommunityActivated(member);
@@ -252,16 +252,16 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       }
       await (index === 0 ? confirmEmail() : approve());
       expect(mails).toHaveLength(index);
-      expect(bodies().filter(body => body.includes("One last step"))).toHaveLength(index);
+      expect(bodies().filter(body => body.includes("join SimbaCasa for free"))).toHaveLength(index);
       await (index === 0 ? approve() : confirmEmail());
       await Promise.all([onMemberApproved(id), onMemberApproved(id)]);
       expect(mails).toHaveLength(index + 1);
       expect(mails[index]).toMatchObject({
-        subject: "[SimbaCasa test] You're in! 🦁",
+        subject: "[SimbaCasa test] 🦁 You're in!",
         htmlbody: expect.stringContaining("/join/activate"),
         to: [{ email_address: { address: email } }],
       });
-      expect(bodies().filter(body => body.includes("One last step"))).toHaveLength(index + 1);
+      expect(bodies().filter(body => body.includes("join SimbaCasa for free"))).toHaveLength(index + 1);
       expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(index);
       expect(await activateWaivedCommunityAccount(id)).toBe(true);
       await onCommunityActivated(id);

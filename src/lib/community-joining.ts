@@ -4,13 +4,13 @@ import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { communityJoiningPayments, users } from "@/db/schema";
 import { siteUrl } from "./bot";
-import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
+import { eligibleForActivation, JOINING_CENTS, launchWaiverAt } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
 import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
 import { stripe } from "./stripe-membership";
 
-export const JOINING_CENTS = 500;
+export { JOINING_CENTS } from "./community-activation-policy";
 const LEGACY_JOINING_CENTS = 700;
 export const JOINING_PURPOSE = "community-joining";
 

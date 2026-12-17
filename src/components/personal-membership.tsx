@@ -15,7 +15,7 @@ import { cancelsAtPeriodEnd, billingDate, contribution, plannedTermination, rene
 import { membershipCopy } from "@/lib/membership-copy";
 import { ManageMembership } from "@/components/manage-membership";
 import { personalMembership, contributionName } from "@/lib/personal-membership";
-import { chargingHasStarted } from "@/lib/publishing-rights";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { LionSeal } from "@/components/v6/lion-seal";
 import type { User } from "@/db/schema";
 import type { MembershipLocale } from "@/lib/membership-contract";
@@ -57,13 +57,13 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
     ? unusedContribution(current.amountCents ?? 0, current.startsAt, current.endsAt, termination) : 0;
   const terminationDue = billing?.failedPeriodAt ? unpaidEndsAt(billing.failedPeriodAt) : null;
 
-  const contributionHeading = billingActive && billing?.billingInterval === "year"
+  const contributionHeading = billing?.billingInterval === "year"
     ? (de ? "Dein Jahresbeitrag" : "Your annual contribution")
-    : (de ? "Dein Monatsbeitrag" : "Your monthly contribution");
+    : (de ? "Dein Beitrag" : "Your contribution");
+  const communityOnly = !billingActive && !processing && !current;
   const month = de ? "Monat" : "month";
   if (!available) return (
     <section className="space-y-2" lang={locale}>
-      <p className="font-retro text-xl text-petrol">{contributionHeading}</p>
       <Notification tone="error" announce="off">{de ? "Dein Beitrag konnte nicht geladen werden. Bitte versuche es erneut." : "We couldn’t load your contribution. Please try again."}</Notification>
     </section>
   );
@@ -71,10 +71,10 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
     ? await readContractConfirmation(user.id, billing.subscriptionId).catch(() => null) : null;
   return (
     <MembershipManagement details={declarationDetails(user, billing, payments, locale)} locale={locale}>
-    <div className="space-y-4" lang={locale}>
+    <div className={communityOnly ? "space-y-2" : "space-y-4"} lang={locale}>
       {standalone && <Link href={`/profile/membership?lang=${de ? "en" : "de"}`} className="v6-link">{copy.language}</Link>}
-      <p className="font-retro text-xl text-petrol">{contributionHeading}</p>
-      <section className="space-y-4">
+      {billingActive && <p className="font-retro text-xl text-petrol">{contributionHeading}</p>}
+      <section className={communityOnly ? "space-y-2" : "space-y-4"}>
         {billingActive && billing && paidCents !== null ? (
           <>
             <section aria-labelledby="membership-summary" className="space-y-3">
@@ -123,16 +123,18 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
           <Notification>{copy.processing}</Notification>
         ) : current ? (
           <>
-            <h2 className="v6-h2 text-petrol">{de ? "Aktiv bis" : "Active until"} {billingDate(current.endsAt, locale)}</h2>
+            <h2 className="v6-h2 text-petrol">{current.source === "payment"
+              ? (de ? "Aktiv bis" : "Active until")
+              : (de ? "Veröffentlichen möglich bis" : "Publishing access until")} {billingDate(current.endsAt, locale)}</h2>
             {current.source === "payment" && current.amountCents !== null && (
               <MembershipFact label={de ? "Beitrag für diesen Zeitraum" : "Contribution for this period"} value={contribution(current.amountCents, locale)} />
             )}
             <p>{de ? "Dieser Zeitraum verlängert sich nicht automatisch." : "This period does not renew automatically."}</p>
           </>
-        ) : (
+        ) : onboardingReady(user) ? (
           <>
             <div className="flex items-center justify-between gap-3">
-              <p className="v6-h2 text-petrol">{de ? "Community-Mitglied" : "Community member"}</p>
+              <h2 className="v6-h2 text-petrol">{de ? "Community-Mitglied" : "Community member"}</h2>
               <LionSeal size={48} />
             </div>
             <h3 className="v6-h2 text-petrol">{de ? "Ein bisschen von allen, ein besserer Ort für alle." : "A little from everyone, a better place for all."}</h3>
@@ -142,16 +144,15 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             {grace && billing?.status !== "withdrawn" && <p className="text-sm text-ink-muted">
               {de ? "Berechtigte bezahlte Beiträge bleiben sichtbar bis" : "Eligible paid posts stay visible until"} {billingDate(graceEndsAt, locale)}.
             </p>}
-            {freePosting && <Notification tone="action" announce="off" title={de ? "Unsere ersten sechs Wochen" : "Our first six weeks"}>
+            {freePosting && standalone && <Notification tone="action" announce="off" title={de ? "Unsere ersten sechs Wochen" : "Our first six weeks"}>
               {de ? "Während unseres Starts ist das Veröffentlichen kostenlos. Ob du uns von Anfang an unterstützt, entscheidest du."
                 : "Posting is free during our launch. Supporting us from the beginning is entirely optional."}
             </Notification>}
-            <p className="text-sm text-ink-muted">{de ? "Ab 20 € / Jahr." : "Starting at €20 / year."}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Link href={`/membership?lang=${locale}#choose-contribution`} className="btn btn-primary">{de ? "Beitrag auswählen ›" : "Choose your contribution ›"}</Link>
-              <Link href={`/membership?lang=${locale}`} className="v6-link inline-flex min-h-11 items-center">{de ? "So funktioniert die Mitgliedschaft" : "How membership works"}</Link>
-            </div>
+            <p className="text-sm text-ink-muted">{de ? "Jahresmitgliedschaft zum Veröffentlichen ab 20 € / Jahr." : "Annual publishing membership from €20 / year."}</p>
+            <Link href={`/membership?lang=${locale}`} className="btn btn-primary min-h-11">{de ? "Wähle deinen Beitrag ›" : "Choose your contribution ›"}</Link>
           </>
+        ) : (
+          <h2 className="v6-h2 text-petrol">{de ? "Einrichtung läuft" : "Setup in progress"}</h2>
         )}
       </section>
       {(current || grace || checkout === "returned") && <ReturnToPublishingDraft german={de} ownerId={user.id}
@@ -193,7 +194,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
       {contract && <a className="v6-link inline-flex min-h-11 items-center text-sm" href="/api/membership/contract">
         {de ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
       </a>}
-      <Link href={de ? "/terms#mitgliedschaft" : "/terms#membership"} className="v6-link inline-flex min-h-11 items-center text-sm">
+      <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link inline-flex min-h-11 items-center text-sm">
         {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
       </Link>
     </div>

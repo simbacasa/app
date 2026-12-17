@@ -38,8 +38,7 @@ export function ApplicationTransmission({ previewPlay = false, de = false, email
         </div>
         <div className="flex flex-col items-center">
           {emailHref && <Link href={emailHref} className="btn btn-primary">{de ? "E-Mail-Adresse bestätigen" : "Confirm your email"}</Link>}
-          <Link href={de ? "/?lang=de" : "/"} className={emailHref ? "v6-link min-h-11 inline-flex items-center" : "btn btn-primary"}>{de ? "Zur Startseite" : "Back to homepage"}</Link>
-          <Link href={de ? "/privacy#de-ausweisfotos" : "/privacy#id-photos"} className="v6-link inline-flex min-h-11 items-center text-sm">
+          <Link href={de ? "/legal?lang=de#id-photos" : "/legal#id-photos"} className="v6-link inline-flex min-h-11 items-center text-sm">
             {de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}
           </Link>
         </div>

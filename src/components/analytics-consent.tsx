@@ -173,7 +173,7 @@ export function AnalyticsConsent() {
           <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("essential")}>{de ? "Nur notwendige" : "Essential only"}</button>
           <button type="button" className="btn btn-secondary cookie-consent-choice min-w-0 px-1 text-center" onClick={() => choose("allow")}>{de ? "Analyse erlauben" : "Allow analytics"}</button>
         </div>
-        <Link href={de ? "/privacy?lang=de#de-analytics" : "/privacy#analytics"} className="cookie-consent-privacy v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+        <Link href={de ? "/legal?lang=de#analytics" : "/legal#analytics"} className="cookie-consent-privacy v6-link flex min-h-6 w-fit items-center text-sm">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
       </div>
     </section>}
   </>;
