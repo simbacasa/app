@@ -116,6 +116,7 @@ async function deleteIdPhotos(person: Pick<User, "idDocKey" | "idSelfieKey">) {
 export async function pendingIdChecks() {
   const rows = await getDb().select({
     id: users.id, name: users.name, telegramHandle: users.telegramHandle, idSubmittedAt: users.idSubmittedAt,
+    applicationProfile: users.applicationProfile,
   }).from(users)
     .where(and(eq(users.idCheckStatus, "submitted"), isNotNull(users.idDocKey), isNotNull(users.idSelfieKey),
       gt(submittedAt, idPhotoCutoff().toISOString())))

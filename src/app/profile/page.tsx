@@ -9,11 +9,12 @@ export const metadata = { title: "Profile · SimbaCasa" };
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; lang?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/profile");
-  const { next } = await searchParams;
+  const { next, lang } = await searchParams;
+  const german = lang === "de";
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8">
@@ -21,7 +22,7 @@ export default async function ProfilePage({
       <p className="mt-1.5 text-sm text-ink-soft">
         {user.telegramHandle ?? "Signed in with Telegram"}
         {" · "}
-        <Link href={`/members/${user.id}`} className="underline underline-offset-2 hover:text-ink">
+        <Link href={`/members/${user.id}${german ? "?lang=de" : ""}`} className="underline underline-offset-2 hover:text-ink">
           Preview your member profile
         </Link>
         {user.memberStatus === "member" && (
@@ -55,6 +56,7 @@ export default async function ProfilePage({
           image={user.image}
           telegramHandle={user.telegramHandle}
           next={next ?? null}
+          german={german}
         />
       </div>
     </div>

@@ -1,111 +1,292 @@
 "use client";
 
+import { IdPhotoPrivacy } from "@/components/id-photo-privacy";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { RetroError } from "@/components/v6/retro-error";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { OnboardingStage } from "@/components/onboarding-steps";
+import { BackChevron, BackLink } from "@/components/v6/back-link";
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "@/lib/id-check-policy";
 
 /** Big enough to read an ID card, small enough to upload quickly on a phone. */
 const MAX_SIDE = 1600;
 
 type Slot = "doc" | "selfie";
+type SelectedPhoto = { file: File; preview: string; key?: string };
 
-/**
- * Upload a photo of an ID and a selfie for an admin to compare. Both go to
- * private storage and are deleted once the check is done.
- */
-export function IdCheckForm() {
+const steps = {
+  doc: {
+    number: 1,
+    title: "Add a photo of your ID.",
+    hint: "Use the side of your ID or passport with your name and photo. You can black out the ID number.",
+    camera: "environment",
+  },
+  selfie: {
+    number: 2,
+    title: "Add a selfie.",
+    hint: "Take a clear, well-lit photo of your face so our team can compare it with your ID.",
+    camera: "user",
+  },
+} as const;
+
+export function IdCheckForm({ backHref }: { backHref: string }) {
   const router = useRouter();
-  const [keys, setKeys] = useState<Record<Slot, string | null>>({ doc: null, selfie: null });
-  const [previews, setPreviews] = useState<Record<Slot, string | null>>({ doc: null, selfie: null });
-  const [busy, setBusy] = useState<Slot | "send" | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const inputId = useId();
+  const privacyDialog = useRef<HTMLDialogElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const camera = useRef<MediaStream | null>(null);
+  const cameraRequest = useRef(0);
+  const previewUrls = useRef<Partial<Record<Slot, string>>>({});
+  const [cameraState, setCameraState] = useState<"opening" | "ready" | null>(null);
+  const [slot, setSlot] = useState<Slot>("doc");
+  const [photos, setPhotos] = useState<Partial<Record<Slot, SelectedPhoto>>>({});
+  const [busy, setBusy] = useState<"prepare" | "send" | "sent" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const step = steps[slot];
+  const photo = photos[slot];
 
-  async function pick(slot: Slot, file: File | undefined) {
-    if (!file) return;
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => {
+      Object.values(urls).forEach((url) => URL.revokeObjectURL(url));
+      cameraRequest.current += 1;
+      camera.current?.getTracks().forEach((track) => track.stop());
+      camera.current = null;
+    };
+  }, []);
+
+  function closeCamera() {
+    cameraRequest.current += 1;
+    camera.current?.getTracks().forEach((track) => track.stop());
+    camera.current = null;
+    if (video.current) video.current.srcObject = null;
+    setCameraState(null);
+  }
+
+  async function openCamera() {
     setError(null);
-    setBusy(slot);
-    try {
-      const image = await shrink(file);
-      const sign = await fetch("/api/photos/upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: image.type, purpose: "id-check" }),
-      });
-      const signed = (await sign.json()) as { uploadUrl?: string; key?: string; error?: string };
-      if (!sign.ok || !signed.uploadUrl || !signed.key) throw new Error(signed.error ?? "Couldn't start the upload.");
-      const put = await fetch(signed.uploadUrl, {
-        method: "PUT", body: image, headers: { "Content-Type": image.type },
-      });
-      if (!put.ok) throw new Error("Couldn't upload the photo.");
-      setKeys((k) => ({ ...k, [slot]: signed.key! }));
-      setPreviews((p) => ({ ...p, [slot]: URL.createObjectURL(image) }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't use that photo.");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Live capture is unavailable here. Open SimbaCasa in a browser with camera access.");
+      return;
     }
-    setBusy(null);
+    const request = ++cameraRequest.current;
+    setCameraState("opening");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user" } });
+      if (request !== cameraRequest.current || !video.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      camera.current = stream;
+      video.current.srcObject = stream;
+      await video.current.play();
+      if (request === cameraRequest.current) setCameraState("ready");
+    } catch (error) {
+      if (request !== cameraRequest.current) return;
+      closeCamera();
+      setError(error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Allow camera access in your browser to take your selfie, then try again."
+        : "We couldn’t open your camera. Check that it’s available, then try again.");
+    }
+  }
+
+  async function takeSelfie() {
+    const frame = video.current;
+    if (!frame?.videoWidth || !frame.videoHeight) {
+      setError("Give the camera a moment, then try again.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, MAX_SIDE / Math.max(frame.videoWidth, frame.videoHeight));
+    canvas.width = Math.round(frame.videoWidth * scale);
+    canvas.height = Math.round(frame.videoHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setError("We couldn’t capture the photo. Try again.");
+      return;
+    }
+    context.drawImage(frame, 0, 0, canvas.width, canvas.height);
+    const request = cameraRequest.current;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    if (request !== cameraRequest.current) return;
+    if (!blob) {
+      setError("We couldn’t capture the photo. Try again.");
+      return;
+    }
+    closeCamera();
+    await pick(new File([blob], "selfie.jpg", { type: "image/jpeg" }));
+  }
+
+  function showStep(next: Slot) {
+    closeCamera();
+    setError(null);
+    setSlot(next);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+
+  async function pick(file: File | undefined) {
+    if (!file || busy) return;
+    setError(null);
+    setBusy("prepare");
+    try {
+      const prepared = await shrink(file);
+      const previousPreview = previewUrls.current[slot];
+      if (previousPreview) URL.revokeObjectURL(previousPreview);
+      const preview = URL.createObjectURL(prepared);
+      previewUrls.current[slot] = preview;
+      setPhotos((previous) => ({ ...previous, [slot]: { file: prepared, preview } }));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "We couldn’t use that photo.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function upload(slot: Slot, photo: SelectedPhoto) {
+    if (photo.key) return photo.key;
+
+    const sign = await fetch("/api/photos/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contentType: photo.file.type, purpose: "id-check" }),
+    });
+    const signed = await sign.json() as { uploadUrl?: string; key?: string; error?: string };
+    if (!sign.ok || !signed.uploadUrl || !signed.key) {
+      throw new Error(signed.error ?? "We couldn’t start the upload.");
+    }
+    const put = await fetch(signed.uploadUrl, {
+      method: "PUT", body: photo.file, headers: { "Content-Type": photo.file.type },
+    });
+    if (!put.ok) throw new Error("We couldn’t upload the photo.");
+    const key = signed.key;
+    setPhotos((previous) => ({ ...previous, [slot]: { ...photo, key } }));
+    return key;
   }
 
   async function send() {
-    if (!keys.doc || !keys.selfie) return;
+    if (!photos.doc || !photos.selfie || busy) return;
     setBusy("send");
     setError(null);
-    const response = await fetch("/api/id-check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ docKey: keys.doc, selfieKey: keys.selfie }),
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      setError(body.error ?? "Couldn't send that.");
+    try {
+      const docKey = await upload("doc", photos.doc);
+      const selfieKey = await upload("selfie", photos.selfie);
+      const response = await fetch("/api/id-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ docKey, selfieKey }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? "We couldn’t send your photos. Try again.");
+      }
+      setBusy("sent");
+      router.refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "We couldn’t send your photos. Try again.");
       setBusy(null);
-      return;
     }
-    router.refresh();
   }
 
-  return (
-    <div className="card p-5 space-y-5">
-      <p className="text-sm text-ink-muted">Add two photos: one of your ID and one selfie. Up to {MAX_ID_PHOTO_MB} MB each after compression.</p>
-      <PhotoSlot label="Your ID or passport"
-                 hint="The side with your photo and name. You can black out the ID number."
-                 preview={previews.doc} uploading={busy === "doc"}
-                 onPick={(f) => pick("doc", f)} />
-      <PhotoSlot label="A photo of you (selfie)"
-                 hint="Just your face, clearly lit, so we can compare it with the ID."
-                 preview={previews.selfie} uploading={busy === "selfie"}
-                 onPick={(f) => pick("selfie", f)} />
-      {error && <RetroError>{error}</RetroError>}
-      <div className="flex justify-end">
-        <button type="button" onClick={send} className="btn btn-primary"
-                disabled={!keys.doc || !keys.selfie || busy !== null}>
-          {busy === "send" ? "Sending…" : "Send for checking"}
-        </button>
-      </div>
-    </div>
-  );
-}
+  const fileLabelClass = "btn btn-secondary cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol peer-disabled:pointer-events-none peer-disabled:opacity-60";
 
-function PhotoSlot({ label, hint, preview, uploading, onPick }: {
-  label: string; hint: string; preview: string | null; uploading: boolean;
-  onPick: (file: File | undefined) => void;
-}) {
   return (
-    <div>
-      <span className="label">{label}</span>
-      <p className="text-xs text-ink-faint -mt-0.5 mb-2">{hint}</p>
-      <div className="flex items-center gap-4">
-        {preview && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="" className="h-20 w-28 rounded-lg border border-line object-cover" />
-        )}
-        <label className="btn btn-secondary cursor-pointer">
-          <input suppressHydrationWarning type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading}
-                 onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ""; }} />
-          {uploading ? "Uploading…" : preview ? "Change" : "Add a photo"}
-        </label>
+    <section className="card space-y-4 p-5" aria-labelledby={`${inputId}-heading`}>
+      <div>
+        <OnboardingStage>Photo {step.number} of 2</OnboardingStage>
+        <h2 className="v6-h2" id={`${inputId}-heading`} ref={heading} tabIndex={-1}>{step.title}</h2>
+        <p className="mt-2 text-sm text-ink-muted">{step.hint}</p>
       </div>
-    </div>
+      {photo && cameraState === null && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photo.preview} alt={slot === "doc" ? "Selected ID photo" : "Selected selfie"}
+             className="max-h-48 w-full border border-line object-contain" />
+      )}
+      <video ref={video} aria-label="Live camera preview" autoPlay muted playsInline
+             className="max-h-64 w-full border border-line bg-ink object-contain" hidden={cameraState === null} />
+      {slot === "doc" ? (
+        <div className="flex flex-wrap gap-2">
+          <div>
+            <input key={`${slot}-camera`} id={`${inputId}-camera`} className="peer sr-only" type="file"
+                   accept="image/*" capture={step.camera} disabled={busy !== null}
+                   onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
+            <label htmlFor={`${inputId}-camera`} className={fileLabelClass}>Take a photo</label>
+          </div>
+          <div>
+            <input key={`${slot}-upload`} id={`${inputId}-upload`} className="peer sr-only" type="file"
+                   accept="image/*" disabled={busy !== null}
+                   onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
+            <label htmlFor={`${inputId}-upload`} className={fileLabelClass}>{photo ? "Choose another photo" : "Upload a photo"}</label>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {cameraState === null ? (
+              <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={openCamera}>
+                {photo ? "Retake selfie" : "Take a selfie"}
+              </button>
+            ) : (
+              <>
+                <button type="button" className="btn btn-primary" disabled={cameraState !== "ready"} onClick={takeSelfie}>
+                  {cameraState === "opening" ? "Opening camera…" : "Capture selfie"}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={closeCamera}>Cancel</button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+      {busy === "prepare" ? (
+        <p className="text-xs text-ink-muted" role="status">Preparing your photo…</p>
+      ) : slot === "doc" && (
+        <p className="text-xs text-ink-muted">Up to {MAX_ID_PHOTO_MB} MB after compression.</p>
+      )}
+      <button type="button" className="v6-link inline-flex min-h-11 items-center text-sm" aria-haspopup="dialog"
+              onClick={() => {
+                if (cameraState !== null) closeCamera();
+                privacyDialog.current?.showModal();
+              }}>
+        How we handle your ID photos
+      </button>
+      <dialog ref={privacyDialog} aria-labelledby={`${inputId}-privacy`}
+              className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-hidden border border-petrol bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)] backdrop:bg-ink/40">
+        <div className="flex max-h-[calc(85dvh-2px)] flex-col">
+          <div className="shrink-0">
+            <WindowTitleBar label={<span id={`${inputId}-privacy`}>How we handle your ID photos</span>} />
+          </div>
+          <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 text-sm leading-relaxed text-ink-muted">
+            <IdPhotoPrivacy />
+          </div>
+          <div className="shrink-0 border-t border-line px-5 py-3">
+            <button type="button" className="btn btn-secondary gap-1" onClick={() => privacyDialog.current?.close()}>
+              <BackChevron />
+              Back
+            </button>
+          </div>
+        </div>
+      </dialog>
+      {error && <RetroError>{error}</RetroError>}
+      <div className="flex flex-wrap justify-between gap-2">
+        {slot === "selfie" ? (
+          <button type="button" className="btn btn-secondary gap-1" disabled={busy !== null} onClick={() => showStep("doc")}>
+            <BackChevron />
+            Back
+          </button>
+        ) : <BackLink href={backHref} />}
+        {slot === "doc" ? (
+          <button type="button" className="btn btn-primary ml-auto" disabled={!photo || busy !== null}
+                  onClick={() => {
+                    showStep("selfie");
+                    if (!photos.selfie) void openCamera();
+                  }}>{photos.selfie ? "Continue to selfie" : "Open selfie camera"}</button>
+        ) : (
+          <button type="button" className="btn btn-primary ml-auto" disabled={!photos.doc || !photos.selfie || busy !== null || cameraState !== null}
+                  onClick={send}>{busy === "send" || busy === "sent" ? "Sending…" : "Send for checking"}</button>
+        )}
+      </div>
+    </section>
   );
 }
 

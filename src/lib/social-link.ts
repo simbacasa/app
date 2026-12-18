@@ -21,11 +21,11 @@ export const SOCIAL_SITES: Record<string, string> = {
 };
 
 export const SOCIAL_LINK_ERROR =
-  "Use a link to your Instagram, Facebook, LinkedIn, X, TikTok, Threads, Bluesky or YouTube profile, or just your Instagram @name.";
+  "Paste a profile link from a supported network, such as Instagram, TikTok or LinkedIn.";
 
 function siteOf(host: string): string | null {
   const bare = host.toLowerCase().replace(/^(www\.|m\.)/, "");
-  return SOCIAL_SITES[bare] ? bare : null;
+  return Object.hasOwn(SOCIAL_SITES, bare) ? bare : null;
 }
 
 /**
@@ -53,6 +53,13 @@ export function normaliseSocialLink(input: string | null | undefined): { url: st
   url.protocol = "https:";
   url.hash = "";
   return { url: url.toString() };
+}
+
+/** Onboarding requires a profile URL. */
+export function normaliseApplicationSocialLink(input: string | null) {
+  const raw = input?.trim() ?? "";
+  if (raw && !raw.includes("/")) return { error: SOCIAL_LINK_ERROR };
+  return normaliseSocialLink(raw);
 }
 
 /** "Instagram", "LinkedIn"… for a stored link; null if it isn't one we accept (shown as nothing). */

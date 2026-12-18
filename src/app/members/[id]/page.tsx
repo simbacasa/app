@@ -12,14 +12,14 @@ import { reviewsAbout } from "@/lib/stays";
 import { reviewsEnabled } from "@/lib/pilot-flags";
 import { VerifiedMark } from "@/components/brand/trust";
 import { PostKind } from "@/components/post-kind";
-import { profilePromptKeys, profilePrompts } from "@/lib/profile-prompts";
+import { profilePromptKeys, profileQuestionCopy } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Member · SimbaCasa" };
 
 /** A member's profile, for other signed-in members. */
-export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }) {
   const { id } = await params;
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?next=/members/${id}`);
@@ -33,8 +33,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     notFound();
   }
 
+  const german = (await searchParams).lang === "de";
+  const questionCopy = profileQuestionCopy(german);
   const sharedAnswers = profilePromptKeys.flatMap((key) => {
-    const reply = person.profileAnswers[key];
+    const reply = person.profileAnswers[key]?.trim();
     return typeof reply === "string" && reply ? [{ key, answer: reply }] : [];
   });
   const reviews = await reviewsAbout(id);
@@ -77,17 +79,20 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           </p>
         )}
         {sharedAnswers.length > 0 && (
-          <dl aria-label="Profile questions" className="mt-5 divide-y divide-line border-y border-line">
-            {sharedAnswers.map(({ key, answer }) => (
-              <div key={key} className="py-3">
-                <dt className="font-medium">{profilePrompts[key]}</dt>
-                <dd className="mt-1 whitespace-pre-wrap break-words text-ink-soft">{answer}</dd>
-              </div>
-            ))}
-          </dl>
+          <section aria-labelledby="profile-questions" className="mt-5" lang={german ? "de" : "en"}>
+            <h3 id="profile-questions" className="v6-h2">{questionCopy.title}</h3>
+            <dl className="mt-2 divide-y divide-line border-y border-line">
+              {sharedAnswers.map(({ key, answer }) => (
+                <div key={key} className="py-2.5">
+                  <dt className="font-medium">{questionCopy.prompts[key]}</dt>
+                  <dd className="mt-1 whitespace-pre-wrap break-words text-ink-soft">{answer}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         )}
         {isSelf && (
-          <Link href="/profile" className="btn btn-secondary mt-4">Edit profile</Link>
+          <Link href={german ? "/profile?lang=de" : "/profile"} className="btn btn-secondary mt-4">Edit profile</Link>
         )}
       </section>
 

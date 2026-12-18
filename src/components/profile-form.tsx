@@ -4,7 +4,8 @@ import { RetroError } from "@/components/v6/retro-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
-import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
+import { profileQuestionCopy, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
+import { ProfileQuestionFields } from "./profile-question-fields";
 import { AvatarPicker } from "./avatar-picker";
 
 export function ProfileForm({
@@ -15,6 +16,7 @@ export function ProfileForm({
   image: initialImage,
   telegramHandle,
   next,
+  german,
 }: {
   name: string | null;
   bio: string | null;
@@ -23,6 +25,7 @@ export function ProfileForm({
   image: string | null;
   telegramHandle: string | null;
   next: string | null;
+  german: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName ?? "");
@@ -120,22 +123,10 @@ export function ProfileForm({
           </p>
         </div>
 
-        <fieldset disabled={saving} className="space-y-5 border-t border-line pt-4">
-          <legend className="v6-h2 pr-3">Make your profile yours</legend>
-          <p className="text-sm text-ink-soft">
-            Answer any of these questions. Approved members can see your answers on your profile.
-          </p>
-          {profilePromptKeys.map((key) => {
-            const value = answerEdits[key] ?? savedAnswers[key] ?? "";
-            return (
-              <div key={key}>
-                <label className="label" htmlFor={key}>{profilePrompts[key]}</label>
-                <textarea id={key} className="field min-h-20" maxLength={PROFILE_ANSWER_MAX}
-                          value={value}
-                          onChange={(e) => editAnswer(key, e.target.value)} />
-              </div>
-            );
-          })}
+        <fieldset disabled={saving} className="space-y-3 border-t border-line pt-3" lang={german ? "de" : "en"}>
+          <legend className="v6-h2 pr-3">{profileQuestionCopy(german).title}</legend>
+          <p className="text-sm text-ink-soft">{profileQuestionCopy(german).intro}</p>
+          <ProfileQuestionFields answers={{ ...savedAnswers, ...answerEdits }} german={german} onChange={editAnswer} />
         </fieldset>
 
         {error && <RetroError>{error}</RetroError>}

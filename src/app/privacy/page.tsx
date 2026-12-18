@@ -1,73 +1,92 @@
+import { IdPhotoPrivacy } from "@/components/id-photo-privacy";
 import { HistoryBack } from "@/components/v6/history-back";
+
 export const metadata = { title: "Privacy · SimbaCasa" };
 
 export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-prose px-4 pt-4 pb-12 prose-sm">
-      <div className="mb-2"><HistoryBack fallback="/" /></div>
+      <div className="sticky top-0 z-10 mb-2 bg-background"><HistoryBack fallback="/" /></div>
       <h1 className="text-2xl font-medium tracking-tight">Privacy</h1>
       <p className="mt-4 text-ink-soft leading-relaxed">
-        This is a small, free noticeboard run for our community. We keep as
-        little as possible.
+        Here’s what SimbaCasa collects, who can see it and what happens when you delete your account.
       </p>
 
-      <Section title="What we store">
+      <Section title="Your account and profile">
         <p>
-          Your Telegram account ID, your Telegram name, username and profile
-          photo (Telegram shares these when you sign in), the name, photo and
-          description you set on your profile and who invited you and what you
-          wrote when asking to join. We never ask for an email address. For listings: the
-          text you write, your photos, the address you enter and the
-          coordinates we look up from it.
+          When you sign in, we use the account ID, name, username and profile photo that Telegram provides.
+          We use your Telegram account to sign you in, check community membership and send account updates.
+          If you joined through an invite, we record who invited you.
         </p>
         <p>
-          We record when someone presses "show contact" on a listing. That's
-          how we stop people harvesting handles in bulk. We keep it only as
-          long as it's useful for that.
-        </p>
-      </Section>
-
-      <Section title="What we don't store">
-        <p>
-          We don't ask for or store anything about your gender, including
-          whether you're FLINTA. FLINTA-only listings carry a badge and there's
-          a filter to see just those. You can use it without declaring anything.
+          The SimbaCasa team uses your application answer and any social link you share during onboarding to review your application.
+          These details stay separate from your member profile.
         </p>
         <p>
-          No analytics, no tracking pixels, no advertising, no third-party
-          cookies. The only cookie is the one that keeps you signed in.
+          Approved, signed-in members can see your member profile, including your display name and any photo, bio,
+          social link or profile answers you choose to add. You can edit these in Profile.
         </p>
       </Section>
 
-      <Section title="Who else sees it">
+      <Section id="id-photos" title="How we handle your ID photos">
+        <IdPhotoPrivacy />
+      </Section>
+
+      <Section title="Home offers, searches and contact">
         <p>
-          Your contact handle is shown to signed-in people who press the button
-          on your listing. Everything else on a listing is public to anyone
-          with the link.
+          To publish and match home offers, we use the listing details, photos, address and coordinates.
+          Visitors see the listing basics, such as the area, an approximate map location, rates, dates and the first photo.
+          Approved members can also see the host, full description and photo gallery.
         </p>
         <p>
-          The site runs on Vercel and photos are stored on Cloudflare. Sign-in
-          goes through Telegram. While you type a listing's address, what
-          you type, or the city you search in, is sent to Photon (by Komoot,
-          using OpenStreetMap data) to suggest matching addresses and cities. Maps use OpenFreeMap. None of them get more
-          than they need to do that job.
+          For home searches, visitors see basics such as the city, dates, number of guests and budget.
+          Personal notes, preferred areas and other search preferences are visible to approved members on the site.
+        </p>
+        <p>
+          When the SimbaCasa bot shares a post in Telegram, it includes a link back to the site and selected post details,
+          such as the area or city, dates and price or budget.
+        </p>
+        <p>
+          Eligible members who choose to contact a host can reveal the host’s Telegram handle. We record who reveals a
+          contact and when, to limit bulk access and help hosts identify who contacted them about a stay.
+        </p>
+        <p>
+          We use stay details to record when a place was taken and who stayed there, when a member is selected.
+          Private stay feedback is available to SimbaCasa admins so they can follow up when something went wrong.
         </p>
       </Section>
 
-      <Section title="Deleting it">
+      <Section title="Services we use">
         <p>
-          There's a "delete my account" button on your profile. It removes your
-          account, your listings, your photos and your contact details
-          immediately and permanently. No waiting.
+          Vercel hosts the site and Postgres on Neon stores app data. Cloudflare stores photos.
+          Telegram provides sign-in and delivers group posts and bot messages. We use cookies to keep you signed in.
+        </p>
+        <p>
+          Address and city searches go to Photon by Komoot, which uses OpenStreetMap data to suggest matches.
+          We use OpenFreeMap for map tiles.
+        </p>
+      </Section>
+
+      <Section title="Your choices and rights">
+        <p>
+          You can edit your profile or delete your account from Profile. When you delete your account,
+          we remove it from SimbaCasa and take its offers and searches out of discovery.
+          We then remove associated photos and bot posts. If an external service is temporarily unavailable,
+          we queue the cleanup and retry it.
+        </p>
+        <p>
+          Under the GDPR, you can ask for access to your data or ask us to correct it.
+          Depending on the circumstances, you may also be able to request erasure, restriction or portability,
+          or object to processing. You can lodge a complaint with a data protection authority.
         </p>
       </Section>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-8">
+    <section id={id} className="mt-8 scroll-mt-6">
       <h2 className="font-medium">{title}</h2>
       <div className="mt-2 space-y-3 text-ink-soft leading-relaxed">{children}</div>
     </section>

@@ -1,15 +1,10 @@
-const steps = ["Your profile", "House Rules", "Identity verification"] as const;
+import type { ReactNode } from "react";
 
-export function OnboardingSteps({ current }: { current: (typeof steps)[number] }) {
+export function OnboardingStage({ children }: { children: ReactNode }) {
   return (
-    <ol aria-label="Onboarding progress" className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-      {steps.map((step, index) => (
-        <li key={step} aria-current={step === current ? "step" : undefined}
-            className={step === current ? "font-semibold text-petrol" : undefined}>
-          {index > 0 && <span aria-hidden="true" className="mr-2 text-ink-muted">→</span>}
-          {step}
-        </li>
-      ))}
-    </ol>
+    <p className="mb-2 flex items-center gap-2 font-retro text-lg text-petrol">
+      <span aria-hidden="true" className="size-1.5 shrink-0 bg-gold" />
+      {children}
+    </p>
   );
 }

@@ -20,14 +20,37 @@ describe("invite codes", () => {
 });
 
 describe("asking to join", () => {
-  it("is just a profile: a name and a few lines about you, photo optional", () => {
-    expect(joinSchema.safeParse({ code: "x", name: "", bio: "Tidy, plays guitar" }).success).toBe(false);
-    expect(joinSchema.safeParse({ code: "x", name: "Finn", bio: "" }).success).toBe(false);
-    expect(joinSchema.safeParse({ code: null, name: "Finn", bio: "Tidy, plays guitar" }).success).toBe(true);
+  const application = { motivation: "To find a room.", socialUrl: null };
+  const submission = { code: null, name: "Finn", application };
+
+  it("requires a name and a private introduction without requiring a bio or photo", () => {
+    expect(joinSchema.safeParse(submission).success).toBe(true);
+    expect(joinSchema.safeParse({ ...submission, name: "" }).success).toBe(false);
+    expect(joinSchema.safeParse({ ...submission, application: undefined }).success).toBe(false);
+    expect(joinSchema.safeParse({ ...submission, application: { ...application, motivation: "  " } }).success).toBe(false);
+  });
+
+  it("accepts an optional answer to one known profile question", () => {
     expect(joinSchema.safeParse({
-      code: "x", name: "Finn", bio: "Tidy", avatarKey: "avatars/0f8fad5b-d9cb-469f-a165-70867728950e.jpg",
+      ...submission, profileAnswer: { prompt: "perfectSunday", answer: "Coffee and a long walk." },
     }).success).toBe(true);
-    expect(joinSchema.safeParse({ code: "x", name: "Finn", bio: "Tidy", avatarKey: "elsewhere/x.jpg" }).success).toBe(false);
+    expect(joinSchema.safeParse({
+      ...submission, profileAnswer: { prompt: "unknown", answer: "Coffee and a long walk." },
+    }).success).toBe(false);
+  });
+
+  it("requires a valid social link or an explicit choice to continue without one", () => {
+    for (const socialUrl of [undefined, "", "testing", "anything", "@finn", "https://example.com/finn", "https://constructor/finn"]) {
+      expect(joinSchema.safeParse({ ...submission, application: { ...application, socialUrl } }).success).toBe(false);
+    }
+    expect(joinSchema.safeParse({
+      ...submission, application: { ...application, socialUrl: "https://www.instagram.com/finn/" },
+      avatarKey: "avatars/0f8fad5b-d9cb-469f-a165-70867728950e.jpg",
+    }).success).toBe(true);
+    expect(joinSchema.safeParse({
+      ...submission, application: { ...application, socialUrl: "linkedin.com/in/finn" },
+    }).success).toBe(true);
+    expect(joinSchema.safeParse({ ...submission, avatarKey: "elsewhere/x.jpg" }).success).toBe(false);
   });
 });
 

@@ -7,6 +7,23 @@ import { RetroError } from "./retro-error";
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
+function validationCopy(field: Field): string {
+  if (!field.validity.valueMissing || field.validity.customError) return field.validationMessage;
+
+  const label = (field.getAttribute("aria-label") || field.labels?.[0]?.textContent || "")
+    .replace(/\s+/g, " ").trim().replace(/[:*]+$/, "").trim();
+  const name = label && label.length <= 60 ? `“${label}”` : null;
+
+  if (field instanceof HTMLSelectElement || (field instanceof HTMLInputElement && field.type === "radio")) {
+    return name ? `Choose an option for ${name} to continue.` : "Choose an option to continue.";
+  }
+  if (field instanceof HTMLInputElement) {
+    if (field.type === "checkbox") return "Tick the required box to continue.";
+    if (field.type === "file") return "Choose a file to continue.";
+  }
+  return name ? `Fill in ${name} to continue.` : "Fill in the highlighted field to continue.";
+}
+
 export function FormValidationFeedback() {
   const pathname = usePathname();
   const [message, setMessage] = useState("");
@@ -39,7 +56,7 @@ export function FormValidationFeedback() {
         if (!field.isConnected) return clear();
         field.setAttribute("data-validation-error", "");
         setDialog(field.closest<HTMLDialogElement>("dialog[open]"));
-        setMessage(field.validationMessage);
+        setMessage(validationCopy(field));
         field.focus();
       }, 0);
     }
@@ -65,8 +82,8 @@ export function FormValidationFeedback() {
   if (!message) return null;
   const alert = (
     <RetroError
-      title="Check this field"
-      className={dialog ? "absolute inset-x-2 bottom-2 z-10" : "fixed inset-x-4 bottom-24 z-[100] mx-auto max-w-md sm:bottom-5"}
+      title="Before you continue"
+      className={dialog ? "absolute inset-x-2 bottom-2 z-10" : "fixed inset-x-4 bottom-[calc(var(--v6-nav-h)+1rem)] z-[100] mx-auto max-w-md"}
       action={
         <button type="button" className="grid size-7 place-items-center border border-current text-xl leading-none"
           aria-label="Dismiss validation message" onClick={() => dismiss.current()}>

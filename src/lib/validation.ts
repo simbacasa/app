@@ -5,7 +5,9 @@ import { z } from "zod";
 import { toDayNumber } from "./dates";
 import { MAX_PHOTOS_PER_LISTING } from "./photos";
 import { areasFor } from "./areas";
-import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
+import { PROFILE_ANSWER_MAX, storedProfilePromptKeys } from "./profile-prompts";
+import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
+import { normaliseApplicationSocialLink, SOCIAL_LINK_ERROR } from "./social-link";
 import { REQUEST_NOTE_MAX } from "./request-rules";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
@@ -13,6 +15,8 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
 
 /** A photo uploaded through /api/photos/upload-url with purpose "avatar". */
 const avatarKey = z.string().regex(/^avatars\/[0-9a-f-]{36}\.(jpg|png|webp)$/, "Upload the photo again");
+
+const profileAnswersSchema = z.partialRecord(z.enum(storedProfilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX));
 
 /** The editable part of a profile. The Telegram @username comes from Telegram. */
 export const profileSchema = z.object({
@@ -22,18 +26,23 @@ export const profileSchema = z.object({
   avatarKey: avatarKey.nullable().optional(),
   /** Omitted: keep the current link. Empty: remove it. Checked by normaliseSocialLink(). */
   socialUrl: z.string().max(300).nullable().optional(),
-  profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX)).optional(),
+  profileAnswers: profileAnswersSchema.optional(),
 });
 
-/**
- * Asking to join: through someone's invite link (code), or without one by
- * someone already in the Telegram group. It's just their profile: who
- * invited them comes from the link.
- */
+/** Private introduction collected before House Rules. */
 export const joinSchema = z.object({
   code: z.string().trim().min(1).max(64).nullable(),
-  name: z.string().trim().min(1, "What should people call you?").max(80),
-  bio: z.string().trim().min(3, "Write a few lines about yourself").max(600, "Keep it under 600 characters"),
+  name: z.string().trim().min(1, "Enter the name you’d like us to use.").max(80),
+  application: z.object({
+    motivation: z.string().trim().min(1, "Tell us a little about what brought you here.").max(APPLICATION_MOTIVATION_MAX),
+    socialUrl: z.string().trim().min(1, "Add a link or choose to continue without one.").max(200)
+      .refine((value) => !("error" in normaliseApplicationSocialLink(value)), SOCIAL_LINK_ERROR).nullable(),
+  }),
+  profileAnswers: profileAnswersSchema.optional(),
+  profileAnswer: z.object({
+    prompt: z.enum(storedProfilePromptKeys),
+    answer: z.string().trim().min(1).max(PROFILE_ANSWER_MAX),
+  }).optional(),
   avatarKey: avatarKey.nullable().optional(),
 });
 

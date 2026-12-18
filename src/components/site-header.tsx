@@ -1,5 +1,7 @@
 import { currentUser, isMember } from "@/lib/session";
 import { HeaderBar, type HeaderViewer } from "@/components/v3/header-frame";
+import { idPhotoCutoff } from "@/lib/id-check-policy";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { BottomNav } from "@/components/v6/bottom-nav";
 
 /**
@@ -9,13 +11,21 @@ import { BottomNav } from "@/components/v6/bottom-nav";
 export async function SiteHeader() {
   const user = await currentUser().catch(() => null);
   const member = user ? isMember(user) : false;
+  const missingPhoto = !user?.image;
+  const missingAnswer = !Object.values(user?.profileAnswers ?? {}).some((answer) => answer?.trim());
+  const profileSuggestion = user && onboardingReady(user) && (missingPhoto || missingAnswer)
+    ? missingPhoto && missingAnswer ? "both" : missingPhoto ? "photo" : "answer"
+    : null;
   const viewer: HeaderViewer = {
     signedIn: !!user,
     isMember: member,
     notice: user && !user.isBanned
       ? user.memberStatus === "rejected" ? "rejected"
-        : !user.onboardingCompletedAt || user.idCheckStatus !== "verified" ? "onboarding" : null
+        : ((user.idCheckStatus === "submitted" && (user.idSubmittedAt ?? user.updatedAt) > idPhotoCutoff())
+          || (user.memberStatus === "pending" && user.joinRequestedAt)) ? "application-review"
+        : profileSuggestion ? "profile-suggestion" : null
       : null,
+    profileSuggestion,
   };
   return (
     <>

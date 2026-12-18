@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ApplicationProfile } from "@/lib/application-profile";
 import type { ProfileAnswers } from "@/lib/profile-prompts";
 import {
   pgTable, serial, integer, text, boolean, real, bigint, timestamp,
@@ -70,6 +71,8 @@ export const users = pgTable("users", {
   /** Whose invite link they joined through. Null for founding group members. */
   invitedById: text("invited_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   joinRequestedAt: timestamp("join_requested_at", { withTimezone: true }),
+  /** Onboarding answers visible only to the applicant and admin reviewers. */
+  applicationProfile: jsonb("application_profile").$type<ApplicationProfile>(),
   onboardingProfileAt: timestamp("onboarding_profile_at", { withTimezone: true }),
   houseRulesAcceptedAt: timestamp("house_rules_accepted_at", { withTimezone: true }),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
