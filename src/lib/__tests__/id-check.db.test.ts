@@ -137,7 +137,9 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const [row] = await sql`SELECT join_requested_at, community_launch_waived_at, community_activated_at FROM users WHERE id='itest_id'`;
     expect(row.join_requested_at).toEqual(new Date(submitted));
     expect(Boolean(row.community_launch_waived_at)).toBe(waived);
-    expect(Boolean(row.community_activated_at)).toBe(waived);
+    expect(row.community_activated_at).toBeNull();
+    const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(waived);
   });
 
   it.each([false, true])("supports parallel email confirmation (email first: %s)", async emailFirst => {
@@ -170,7 +172,9 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
       await expect(requireActivatedMember()).rejects.toThrow();
       expect(await verifyAccountEmail(challenge.token)).toBe(true);
     }
-    expect(onboardingReady((await currentUser())!)).toBe(true);
+    expect(onboardingReady((await currentUser())!)).toBe(false);
+    const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);
     await expect(requireActivatedMember()).resolves.toMatchObject({ id: "itest_id" });
     expect(await verifyAccountEmail(challenge.token)).toBe(false);
   });
@@ -245,6 +249,9 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
       await expect(requireActivatedMember()).rejects.toThrow();
       expect(await verifyAccountEmail(challenge.token)).toBe(true);
     }
+    await expect(requireActivatedMember()).rejects.toThrow();
+    const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);
     r2.group.status = "left";
     await expect(requireActivatedMember()).resolves.toMatchObject({ id:"itest_id" });
     await expect(requireMarketplaceContact()).resolves.toMatchObject({ id:"itest_id" });

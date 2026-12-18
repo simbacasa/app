@@ -48,6 +48,8 @@ export function LegalDocumentContent({ doc, lang, sectionTitleId }: {
       {process.env.NODE_ENV !== "production" && <p className="mt-2 text-sm text-ink-muted">
         {doc.draftNote} · {de ? "12. Dezember 2026" : LEGAL_DRAFT_DATE}
       </p>}
+      {doc.sections.some(section => section.id === (de ? "de-analytics" : "analytics")) &&
+        <div className="legal-navigation"><CookieSettings de={de} /></div>}
       {doc.sections.length > 3 && <nav aria-label={de ? "Inhaltsverzeichnis" : "Contents"}
         className="legal-navigation my-2 border-y border-line py-2">
         <details>

@@ -10,10 +10,11 @@ import type { LegalLanguage } from "@/lib/legal-language";
 import { WindowTitleBar } from "./v6/window-title-bar";
 
 type Choice = "allow" | "essential";
+type SettingsRequest = { trigger: HTMLElement; locale: LegalLanguage };
 
-function analyticsPreview(path: string | null, homepagePreview: string | null | undefined) {
+function analyticsPreview(path: string | null, reviewPreview: string | null | undefined) {
   return process.env.NODE_ENV === "development" &&
-    (path === "/brand-lab/analytics-review" || (path === "/" && homepagePreview === "1"));
+    (path === "/brand-lab/analytics-review" || ((path === "/" || path === "/legal") && reviewPreview === "1"));
 }
 
 export function CookieSettings({ de, className = "v6-link min-h-11 text-sm" }: { de: boolean; className?: string }) {
@@ -23,7 +24,9 @@ export function CookieSettings({ de, className = "v6-link min-h-11 text-sm" }: {
   useEffect(() => setConfigured(Boolean(productionAnalyticsId(location.hostname))), []);
   if (!configured && !analyticsPreview(path, search?.get("cookiePreview"))) return null;
   return <button type="button" className={className} onClick={(event) => {
-    window.dispatchEvent(new CustomEvent("simbacasa:cookie-settings", { detail: event.currentTarget }));
+    window.dispatchEvent(new CustomEvent<SettingsRequest>("simbacasa:cookie-settings", {
+      detail: { trigger: event.currentTarget, locale: de ? "de" : "en" },
+    }));
   }}>
     {de ? "Cookie-Einstellungen" : "Cookie settings"}
   </button>;
@@ -81,8 +84,8 @@ export function AnalyticsConsent() {
     }
     loadChoice();
     function settings(event: Event) {
-      setLanguage(readLegalLanguage());
-      const trigger = (event as CustomEvent<HTMLElement>).detail;
+      const { locale, trigger } = (event as CustomEvent<SettingsRequest>).detail;
+      setLanguage(locale);
       settingsTrigger.current = trigger instanceof HTMLElement ? trigger : null;
       if (prompt.current) prompt.current.focus({ preventScroll: true });
       setOpen(true);
