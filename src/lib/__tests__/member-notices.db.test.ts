@@ -42,6 +42,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "test-provider");
     vi.stubEnv("APP_ENV", "staging");
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
+    vi.stubEnv("STAGING_TELEGRAM_TEST_CHAT_IDS", "990001");
   }
   async function activateFounder() {
     await db`update users set community_activated_at='2026-12-03', community_activation_required=true where id=${member}`;
@@ -433,6 +434,19 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await sendMembershipMail(now, member)).toBe(0);
     expect(await db`select key from membership_billing_mail where key=${queued.key}`).toEqual([]);
     expect(await db`select key from billing_email_dispatches where key=${queued.key}`).toEqual([]);
+  });
+
+  it("keeps a rejected staging email retryable without marking it sent", async () => {
+    enableTestBillingMail();
+    const key = `test-staging-auth:${crypto.randomUUID()}`;
+    const provider = vi.fn(async () => new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", provider);
+    const { sendAccountEmail } = await import("@/lib/billing-email");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await sendAccountEmail(key, "hello@simbacasa.com", "Synthetic", "Synthetic")).toBe(false);
+    }
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(await db`select state from billing_email_dispatches where key=${key}`).toEqual([{ state: "retry" }]);
   });
 
   it("uses the selected language throughout a fallback cancellation email", async () => {
