@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { lanAddresses } from "./src/lib/lan";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
     "/api/**/membership/invoices/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
     "/api/membership/contract": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
