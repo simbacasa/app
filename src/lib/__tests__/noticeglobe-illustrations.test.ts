@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { illustratedScene } from "@/components/noticeglobe/illustrated-card";
 import catalogue from "@/components/noticeglobe/illustrations.json";
+import pride from "@/components/noticeglobe/pride-city-assignments.json";
 import { publicFeaturedDestinations } from "@/lib/noticeglobe-featured";
 
 describe("Noticeglobe illustrations", () => {
@@ -18,27 +19,33 @@ describe("Noticeglobe illustrations", () => {
     expect(new Set(ids).size).toBe(35);
   });
 
-  it("assigns each featured city different approved hosts and seekers, with balanced reuse", () => {
-    const hostCounts = new Map<number, number>();
-    const seekerCounts = new Map<number, number>();
+  it("uses each approved lion once as host and once as seeker across the featured cities", () => {
+    const hosts = new Set<string>();
+    const seekers = new Set<string | number>();
+    expect(pride).toHaveLength(35);
+    expect(new Set(pride.map(lion => `${lion.sheet}:${lion.tile}`)).size).toBe(35);
     for (const [name, country] of publicFeaturedDestinations) {
       const place = { name, country };
-      const { host } = illustratedScene(place, "home", false);
+      const host = illustratedScene(place, "home", false).host;
       const seeker = illustratedScene(place, "search", false);
+      const german = illustratedScene(place, "search", true);
+      const approvedHost = pride.find(lion => lion.homeCity === name);
+      const approvedSeeker = pride.find(lion => lion.searchCity === name);
+      expect(host).toEqual({ art: approvedHost?.id, title: approvedHost?.name });
+      expect(seeker.art).toBe(approvedSeeker?.id);
+      expect(seeker.title).toBe(approvedSeeker?.name);
+      expect(seeker.caption).toBe(approvedSeeker?.caption);
+      expect(german.art).toBe(seeker.art);
+      expect(german.caption).toBe(approvedSeeker?.captionDe);
       expect(host.art).not.toBe(seeker.art);
-      expect(illustratedScene(place, "search", true).art).toBe(seeker.art);
-      expect(catalogue.find(scene => scene.art === host.art)?.traveller?.[0]).toBe(host.title);
-      expect(catalogue.find(scene => scene.art === seeker.art)?.traveller?.[1]).toBe(seeker.caption);
       for (const art of [host.art, seeker.art]) {
-        expect(existsSync(`public/brand/noticeglobe/illustrations/traveller-${art}.webp`)).toBe(true);
+        expect(existsSync(`public/brand/noticeglobe/illustrations/${art}.webp`)).toBe(true);
       }
-      hostCounts.set(host.art, (hostCounts.get(host.art) ?? 0) + 1);
-      seekerCounts.set(seeker.art, (seekerCounts.get(seeker.art) ?? 0) + 1);
+      hosts.add(host.art);
+      seekers.add(seeker.art);
     }
-    for (const counts of [hostCounts, seekerCounts]) {
-      expect(counts.size).toBe(25);
-      expect([...counts.values()].filter(count => count === 2)).toHaveLength(10);
-    }
+    expect(hosts.size).toBe(35);
+    expect(seekers).toEqual(hosts);
   });
 
   it("preserves character identity and caption between home and destination", () => {
