@@ -31,8 +31,8 @@ const messages = {
   ],
   readyToJoin: [readyToJoin("en"), readyToJoin("de")],
   joiningContribution: [
-    ["You're almost in! 🦁", `Your application has been approved. One last step: activate your account with a one-time contribution of ${joiningAmount("en-IE")}.`, "Join the pride", "/join/activate"],
-    ["Du bist fast dabei! 🦁", `Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Aktiviere dein Konto mit einem einmaligen Beitrag von ${joiningAmount("de-DE")}.`, "Teil der Community werden", "/join/activate"],
+    ["You're almost in! 🦁", `Your application has been approved. One last step: activate your account. We suggest a one-time contribution of ${joiningAmount("en-IE")}, but you're welcome to give less, even nothing.`, "Join the pride", "/join/activate"],
+    ["Du bist fast dabei! 🦁", `Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Aktiviere dein Konto. Wir schlagen einen einmaligen Beitrag von ${joiningAmount("de-DE")} vor, du kannst aber auch weniger geben, bis 0 €.`, "Teil der Community werden", "/join/activate"],
   ],
   freeJoining: [
     ["You're in! 🦁", "Your application has been approved. You can now join SimbaCasa for free.", "Join the pride", "/join/activate"],

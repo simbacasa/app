@@ -4,7 +4,7 @@ import { reviewIdCheck } from "../id-check";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, recordJoiningPayment } from "../community-joining";
+import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, parseJoiningAmount, recordJoiningPayment } from "../community-joining";
 import * as stripeMembership from "../stripe-membership";
 import { reconcileListingVisibility } from "../membership-visibility";
 
@@ -115,7 +115,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     }
   });
 
-  it("returns an application to review after a reply and offers free activation only for a waived approval", async () => {
+  it("returns an application to review after a reply and offers €0 activation with or without a waiver", async () => {
     const operator = "itest_followup_operator";
     await createUser(db, operator);
     for (const [id, waived] of [["itest_followup_waived", true], ["itest_followup_paid", false]] as const) {
@@ -138,11 +138,11 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
       expect(decision.community_approved_at).toBeInstanceOf(Date);
       expect(decision.community_activated_at).toBeNull();
       expect(decision.onboarding_completed_at).toBeNull();
-      expect(await activateWaivedCommunityAccount(id)).toBe(waived);
+      expect(await activateWaivedCommunityAccount(id)).toBe(true);
     }
   });
 
-  it("preserves a missing waiver through either approval order and requires payment at the cutoff", async () => {
+  it("preserves a missing waiver through either approval order and still allows €0 after the cutoff", async () => {
     vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
     vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-10-25");
     vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2026-12-06");
@@ -179,7 +179,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
         expect(result.community_launch_waived_at).toEqual(beforeCutoff ? before : null);
         expect(result.community_activated_at).toBeNull();
         expect(result.onboarding_completed_at).toBeNull();
-        expect(await activateWaivedCommunityAccount(id)).toBe(beforeCutoff);
+        expect(await activateWaivedCommunityAccount(id)).toBe(true);
       }
 
       const stale = "itest_waiver_stale";
@@ -247,5 +247,61 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     expect(await reconcileListingVisibility(days(2))).toEqual([]);
     const [untouched] = await db`SELECT status FROM listings WHERE id=${archived}`;
     expect(untouched.status).toBe("archived");
+  });
+  it("parses a chosen amount from €0 to €5", () => {
+    expect(parseJoiningAmount("5")).toBe(500);
+    expect(parseJoiningAmount("2,50")).toBe(250);
+    expect(parseJoiningAmount("0")).toBe(0);
+    expect(parseJoiningAmount("0.5")).toBe(50);
+    for (const bad of ["5.01", "-1", "abc", "", "1.234", null]) expect(parseJoiningAmount(bad)).toBeNull();
+  });
+
+  it("settles a paid checkout at the chosen amount and rejects a mismatch or one below €0.50", async () => {
+    for (const [id, cents, paid, activates] of [
+      ["itest_chosen_250", "250", 250, true],
+      ["itest_chosen_mismatch", "250", 500, false],
+      ["itest_chosen_tiny", "10", 10, false],
+    ] as const) {
+      await createUser(db, id);
+      await db`UPDATE users SET community_activation_required=true, account_email_verified_at=now(),
+        community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt} WHERE id=${id}`;
+      await db`INSERT INTO community_joining_payments (user_id,checkout_id,approval_at) VALUES (${id},${"cs_test_" + id},${approvedAt})`;
+      const payment = session(id, { amount_total: paid,
+        metadata: { purpose: JOINING_PURPOSE, approval: approvedAt.toISOString(), joiningAmount: cents } });
+      expect(await recordJoiningPayment(payment, approvedAt)).toBe(activates ? id : null);
+    }
+  });
+
+  it("creates a checkout for a chosen amount from the €5 price's product", async () => {
+    const id = "itest_checkout_chosen";
+    await createUser(db, id);
+    await db`UPDATE users SET community_activation_required=true, account_email_verified_at=now(),
+      community_entry_source='telegram', join_requested_at=${approvedAt}, community_approved_at=${approvedAt} WHERE id=${id}`;
+    const create = vi.fn().mockResolvedValue({ id: "cs_test_chosen", url: "https://checkout.stripe.test/chosen" });
+    const stripe = vi.spyOn(stripeMembership, "stripe").mockReturnValue({
+      prices: { retrieve: vi.fn().mockResolvedValue({
+        id: "price_test_joining", product: "prod_test_joining", active: true, livemode: false, type: "one_time",
+        currency: "eur", unit_amount: 500, tax_behavior: "inclusive",
+      }) },
+      checkout: { sessions: { create } },
+    } as unknown as Stripe);
+    vi.stubEnv("APP_ENV", "test");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("COMMUNITY_JOINING_TEST", "1");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_synthetic");
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_synthetic");
+    vi.stubEnv("STRIPE_COMMUNITY_JOINING_PRICE", "price_test_joining");
+    try {
+      await expect(beginJoiningCheckout(id, "en", null, 20)).rejects.toThrow("amount");
+      await expect(beginJoiningCheckout(id, "en", null, 600)).rejects.toThrow("amount");
+      expect(await beginJoiningCheckout(id, "en", null, 250)).toBe("https://checkout.stripe.test/chosen");
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        line_items: [{ price_data: { currency: "eur", product: "prod_test_joining", unit_amount: 250, tax_behavior: "inclusive" }, quantity: 1 }],
+        metadata: expect.objectContaining({ joiningAmount: "250" }),
+      }), expect.anything());
+    } finally {
+      stripe.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 });

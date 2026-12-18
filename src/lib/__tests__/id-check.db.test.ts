@@ -139,7 +139,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(Boolean(row.community_launch_waived_at)).toBe(waived);
     expect(row.community_activated_at).toBeNull();
     const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
-    expect(await activateWaivedCommunityAccount("itest_id")).toBe(waived);
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);
   });
 
   it.each([false, true])("supports parallel email confirmation (email first: %s)", async emailFirst => {

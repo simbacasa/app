@@ -162,7 +162,7 @@ sites can't turn it on. So:
 
 ### Launch membership contributions
 
-New publishing memberships are annual: Happy Roar at €20, Mighty Roar at €30 and Supporter Roar from €30 in whole euros. Every contribution carries the same publishing rights. The one-time €5 community joining contribution is collected only after application approval and verification, unless the launch waiver applies. The recurring plan remains optional for browsing and community contact. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
+New publishing memberships are annual: Happy Roar at €20, Mighty Roar at €30 and Supporter Roar from €30 in whole euros. Every contribution carries the same publishing rights. After application approval and verification we suggest a one-time €5 community joining contribution. Each applicant chooses the amount, from €0 to €5; paid amounts start at €0.50, Stripe's minimum, and €0 activates without checkout. The launch waiver now only decides which launch notices someone gets. The recurring plan remains optional for browsing and community contact. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
 
 ## Essential email and Telegram
 

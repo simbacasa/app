@@ -199,7 +199,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       where id=${member}`;
     await onMemberApproved(member);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([]);
-    expect(bodies()).toEqual([expect.stringContaining(waived ? "join SimbaCasa for free" : "activate your account with a one-time contribution of €5.")]);
+    expect(bodies()).toEqual([expect.stringContaining(waived ? "join SimbaCasa for free" : "We suggest a one-time contribution of €5, but you're welcome to give less, even nothing.")]);
     await db`update users set community_activated_at=now() where id=${member}`;
     bot.script(call => call.method === "sendSticker" ? "timeout" : undefined);
     await onCommunityActivated(member);

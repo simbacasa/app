@@ -22,7 +22,23 @@ export function joiningCheckoutEnabled(env = process.env) {
 
 export class JoiningCheckoutError extends Error {}
 
-export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null) {
+/** Stripe can't charge less than €0.50, so a paid contribution is €0.50 to €5. €0 joins without checkout. */
+export const MIN_PAID_JOINING_CENTS = 50;
+
+/** Parse a euro amount such as "5", "2.50" or "2,50" into cents, or null when it isn't one. */
+export function parseJoiningAmount(value: unknown): number | null {
+  const text = typeof value === "string" ? value.trim().replace(",", ".") : "";
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return null;
+  const cents = Math.round(Number(text) * 100);
+  return cents <= JOINING_CENTS ? cents : null;
+}
+
+function validPaidAmount(cents: number) {
+  return Number.isInteger(cents) && cents >= MIN_PAID_JOINING_CENTS && cents <= JOINING_CENTS;
+}
+
+export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null, cents: number = JOINING_CENTS) {
+  if (!validPaidAmount(cents)) throw new JoiningCheckoutError("amount");
   if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
   return getDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
@@ -45,13 +61,19 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
         if (!intent || !["canceled", "requires_payment_method"].includes(intent.status)) throw new JoiningCheckoutError("pending");
       }
       if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()
-        && session.amount_total === JOINING_CENTS && session.locale === locale && session.metadata?.joiningTaxMode === taxMode) return session.url;
+        && session.amount_total === cents && session.locale === locale && session.metadata?.joiningTaxMode === taxMode) return session.url;
       if (session.status === "open") await client.checkout.sessions.expire(session.id);
     }
     const price = await client.prices.retrieve(process.env.STRIPE_COMMUNITY_JOINING_PRICE!);
     if (!price.active || price.livemode || price.type !== "one_time" || price.currency !== "eur"
       || price.unit_amount !== JOINING_CENTS || price.tax_behavior !== "inclusive") throw new JoiningCheckoutError("unavailable");
-    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode, locale])).digest("hex");
+    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode, locale, cents])).digest("hex");
+    // The configured €5 price is the suggestion. Other amounts reuse its product so reports stay together.
+    const lineItem = cents === JOINING_CENTS ? { price: price.id, quantity: 1 } : {
+      price_data: { currency: "eur", product: typeof price.product === "string" ? price.product : price.product.id,
+        unit_amount: cents, tax_behavior: "inclusive" as const },
+      quantity: 1,
+    };
     const session = await client.checkout.sessions.create({
       mode: "payment",
       ...membershipCheckoutTax(taxMode),
@@ -59,8 +81,8 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
       locale,
       client_reference_id: userId,
       customer_email: person.accountEmail ?? undefined,
-      metadata: { purpose: JOINING_PURPOSE, approval: approvalAt.toISOString(), joiningTaxMode: taxMode, joiningAmount: String(JOINING_CENTS) },
-      line_items: [{ price: price.id, quantity: 1 }],
+      metadata: { purpose: JOINING_PURPOSE, approval: approvalAt.toISOString(), joiningTaxMode: taxMode, joiningAmount: String(cents) },
+      line_items: [lineItem],
       success_url: siteUrl(`/join/activate?status=return&lang=${locale}`),
       cancel_url: siteUrl(`/join/activate?status=cancelled&lang=${locale}`),
     }, { idempotencyKey: `community-joining:${key}` });
@@ -72,15 +94,14 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
   });
 }
 
-/** Activate an eligible launch applicant after they choose to join for free. */
+/** Activate an eligible applicant who chose to contribute €0. The contribution is always optional. */
 export async function activateWaivedCommunityAccount(userId: string): Promise<boolean> {
   return getDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
-    const waiver = person && eligibleForActivation(person) ? launchWaiverAt(person) : null;
-    if (!waiver) return false;
+    if (!person || !eligibleForActivation(person)) return false;
     const now = new Date();
     await tx.update(users).set({
-      communityLaunchWaivedAt: waiver, communityActivatedAt: now, onboardingCompletedAt: now, updatedAt: now,
+      communityLaunchWaivedAt: launchWaiverAt(person), communityActivatedAt: now, onboardingCompletedAt: now, updatedAt: now,
     }).where(eq(users.id, userId));
     return true;
   });
@@ -90,9 +111,9 @@ export async function activateWaivedCommunityAccount(userId: string): Promise<bo
 export async function recordJoiningPayment(session: Stripe.Checkout.Session, paidAt: Date) {
   const userId = session.client_reference_id;
   const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-  // Existing signed sessions linked to an application can settle at their original price.
-  const expectedAmount = session.metadata?.joiningAmount === String(JOINING_CENTS)
-    ? JOINING_CENTS : LEGACY_JOINING_CENTS;
+  // The chosen amount is signed into the session metadata. Older sessions without one settle at the original €7.
+  const chosen = Number(session.metadata?.joiningAmount);
+  const expectedAmount = session.metadata?.joiningAmount && validPaidAmount(chosen) ? chosen : LEGACY_JOINING_CENTS;
   if (!userId || !paymentIntentId || session.livemode || session.metadata?.purpose !== JOINING_PURPOSE
     || session.mode !== "payment" || session.payment_status !== "paid" || session.currency !== "eur"
     || session.amount_total !== expectedAmount) return null;

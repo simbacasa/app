@@ -134,8 +134,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             : "Once your account is activated, you can explore homes, connect with members and invite friends without an annual membership."}</p>
           <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
             : "A Roaring Membership lets you publish your own home offers and searches."}</p>
-          <p>{de ? "Für die Aktivierung deines verifizierten Kontos fällt einmalig ein Beitrittsbeitrag von 5 € an."
-            : "Activating your verified account involves a one-time joining contribution of €5."}</p>
+          <p>{de ? "Für die Aktivierung deines verifizierten Kontos schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst auch weniger geben, bis 0 €."
+            : "To activate your verified account, we suggest a one-time contribution of €5. You're welcome to give less, even nothing."}</p>
         </div>
 
         <h3 className="v6-h2 mt-5 text-petrol">{de ? "Unser Geschenk zum Start" : "Our launch gift"}</h3>

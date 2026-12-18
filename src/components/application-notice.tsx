@@ -24,7 +24,7 @@ export function ApplicationNotice({ notice, href = "/join", locale = "en" }: {
     return <Notification announce="off" action={<Link href={de ? "/join/activate?lang=de" : "/join/activate"}>
       {de ? "Profil aktivieren" : "Activate your profile"} <span aria-hidden="true">›</span>
     </Link>}>
-      {de ? "Dein Aufnahmeantrag wurde angenommen. Aktiviere dein Profil mit dem einmaligen Beitrittsbeitrag." : "Your application was approved. Activate your profile with the one-time joining contribution."}
+      {de ? "Dein Aufnahmeantrag wurde angenommen. Aktiviere jetzt dein Profil." : "Your application was approved. Activate your profile now."}
     </Notification>;
   }
   if (notice === "rejected") {
