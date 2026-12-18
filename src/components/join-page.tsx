@@ -1,3 +1,4 @@
+import { ContactUs } from "@/components/contact-us";
 import { ApplicationFollowupForm } from "./application-followup-form";
 import { eligibleForActivation } from "@/lib/community-activation-policy";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
@@ -50,20 +51,11 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       <h1 className="v6-h1">{de ? "Telegram-Mitgliedschaft prüfen" : "Check Telegram membership"}</h1>
       <p className="mt-3 text-body text-ink-muted">{de ? "Wir konnten deine Mitgliedschaft gerade nicht prüfen. Versuch es bitte erneut." : "We couldn’t check your group membership just now. Please try again."}</p>
       <a href={entry} className="btn btn-primary mt-5">{de ? "Erneut versuchen" : "Try again"}</a>
+      <ContactUs topic="technical" context="application" email={viewer?.accountEmail} />
     </section>;
   }
   if ((!viewer && !inviter && !groupEntry) || (needsInvite && !referred && membership !== "member")) {
-    return <section className="mx-auto max-w-md px-5 py-12" aria-labelledby="invitation-required">
-      <InvitationOnlyMessage de={de} headingId="invitation-required" />
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="btn btn-primary">
-          {de ? "Unsere Welt entdecken" : "Discover our world"}
-        </Link>
-        {!viewer && <Link href={de ? "/sign-in?lang=de" : "/sign-in"} className="v6-link min-h-11 inline-flex items-center">
-          {de ? "Schon ein Konto? Anmelden" : "Already have an account? Sign in"}
-        </Link>}
-      </div>
-    </section>;
+    return <InvitationOnlyMessage de={de} showSignIn={!viewer} />;
   }
 
   if (!viewer) {

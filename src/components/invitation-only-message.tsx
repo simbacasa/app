@@ -1,8 +1,24 @@
-export function InvitationOnlyMessage({ de, headingId }: { de: boolean; headingId?: string }) {
-  const title = de ? "SimbaCasa ist eine Community auf Einladung. 🦁" : "SimbaCasa is an invitation-only community. 🦁";
-  return <div className="text-sm text-ink-muted">
-    {headingId ? <h1 id={headingId} className="v6-h1">{title}</h1> : <strong>{title}</strong>}
-    <p>{de ? "Kennst du jemanden aus der Community? Bitte um eine Einladung."
-      : "Know someone in the pride? Ask them to invite you."}</p>
-  </div>;
+import Link from "next/link";
+import { Mascot } from "./brand/mascot";
+
+export function InvitationOnlyMessage({ de, showSignIn }: { de: boolean; showSignIn: boolean }) {
+  return (
+    <section lang={de ? "de" : "en"} aria-labelledby="invitation-required"
+      className="mx-auto flex max-w-xl flex-col items-center px-5 pb-12 pt-9 text-center sm:px-8 sm:pb-20 sm:pt-14">
+      <Mascot pose="sit" className="mb-4 [--mascot-width:6.25rem] sm:mb-5 sm:[--mascot-width:8rem]" />
+      <h1 id="invitation-required" className="v6-h1 max-w-[25ch] text-balance text-petrol">
+        {de ? "SimbaCasa ist eine Community auf Einladung." : "SimbaCasa is an invitation-only community."}
+      </h1>
+      <p className="mt-4 max-w-[38ch] text-pretty text-body text-ink-muted">
+        {de ? "Kennst du jemanden aus der Community? Bitte um eine Einladung."
+          : "Know someone in the pride? Ask them to invite you."}
+      </p>
+      <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="btn btn-primary mt-6">
+        {de ? "Unsere Welt entdecken" : "Discover our world"}
+      </Link>
+      {showSignIn && <Link href={de ? "/sign-in?lang=de" : "/sign-in"} className="v6-link mt-2 inline-flex min-h-11 items-center">
+        {de ? "Schon ein Konto? Anmelden" : "Already have an account? Sign in"}
+      </Link>}
+    </section>
+  );
 }

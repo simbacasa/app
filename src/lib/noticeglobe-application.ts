@@ -36,7 +36,7 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
       ["Complete my profile", "Profil vervollständigen"]);
   }
   if (viewer?.joinRequestedAt) {
-    return action("/join", ["You're one step closer to home.", "Du bist einem neuen Zuhause einen Schritt näher."], ["View Application Status", "Antragsstatus ansehen"]);
+    return action("/join", ["", ""], ["View Application Status", "Antragsstatus ansehen"]);
   }
   if ((!viewer || !canResumeApplication(viewer)) && !verifiedInvite) return null;
   const joinPath = verifiedInvite ? `/join/${encodeURIComponent(verifiedInvite)}` : "/join";

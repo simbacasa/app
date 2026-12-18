@@ -4,6 +4,11 @@ import { POST as report } from "@/app/api/reports/route";
 import { POST as moderate } from "@/app/api/admin/route";
 import { UnauthorizedError } from "@/lib/session";
 
+vi.mock("next/server", async original => ({
+  ...await original<typeof import("next/server")>(),
+  after: () => undefined,
+}));
+
 const reporter = "itest_reporter";
 const staff = "itest_report_moderator";
 const auth = vi.hoisted(() => ({ member: vi.fn(), hq: vi.fn(), audit: vi.fn() }));
@@ -18,7 +23,7 @@ vi.mock("@/lib/hq-session", () => ({
   recordHqAudit: auth.audit, recordHqOutcome: vi.fn(), requireHqIdentityAccess: vi.fn(),
 }));
 
-const request = (body: object) => new Request("http://localhost", { method: "POST", body: JSON.stringify(body) });
+const request = (body: object) => new Request("http://localhost", { method: "POST", headers: { origin: "http://localhost" }, body: JSON.stringify(body) });
 
 describe.skipIf(!hasTestDatabase)("listing reports", () => {
   const sql = hasTestDatabase ? testSql() : null!;
@@ -30,11 +35,20 @@ describe.skipIf(!hasTestDatabase)("listing reports", () => {
     await createUser(sql, "itest_report_host");
     listingId = await createListing(sql, "itest_report_host", "published");
     searchId = await createRequest(sql, "itest_report_host", "open");
-    auth.member.mockResolvedValue({ id: reporter });
+    await sql`UPDATE listings SET launch_entitled = true WHERE id = ${listingId}`;
+    await sql`UPDATE housing_requests SET launch_entitled = true WHERE id = ${searchId}`;
+    const { getDb } = await import("@/db");
+    const { users } = await import("@/db/schema");
+    const { eq } = await import("drizzle-orm");
+    auth.member.mockResolvedValue(await getDb().query.users.findFirst({ where: eq(users.id, reporter) }));
+    vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
+    vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-support-test-secret");
   });
   afterAll(async () => {
+    await sql`DELETE FROM reports WHERE member_report AND reporter_id = ${reporter}`;
     await cleanup(sql);
     await sql.end();
+    vi.unstubAllEnvs();
   });
 
   it("validates the target category and written explanation before inserting", async () => {
@@ -67,4 +81,14 @@ describe.skipIf(!hasTestDatabase)("listing reports", () => {
     expect((await moderate(request(decision))).status).toBe(409);
     expect(await sql`select status from reports where id=${decision.reportId}`).toEqual([{ status: "actioned" }]);
   });
+  it("records confidential member reports once and rejects self-reports", async () => {
+    const input = { kind: "member", memberId: "itest_report_host", details: "Synthetic member concern." };
+    expect((await report(request({ ...input, memberId: reporter }))).status).toBe(404);
+    for (const response of await Promise.all([report(request(input)), report(request(input))])) {
+      expect(response.status).toBe(200);
+    }
+    expect(await sql`SELECT reported_member_id, reason FROM reports WHERE member_report AND reporter_id = ${reporter}`)
+      .toEqual([{ reported_member_id: input.memberId, reason: input.details }]);
+  });
+
 });

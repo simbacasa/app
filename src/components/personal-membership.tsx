@@ -2,6 +2,7 @@ import { LISTING_GRACE_DAYS } from "@/lib/listing-visibility-policy";
 import { scheduledMembershipChange } from "@/lib/membership-renewal";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { readContractConfirmation } from "@/lib/membership-contract-email";
+import { ContactUs } from "@/components/contact-us";
 import { Notification } from "@/components/v6/notification";
 import { membershipTaxNote } from "@/lib/membership-tax";
 import { hasInvoiceReference } from "@/lib/stripe-membership";
@@ -62,9 +63,18 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
     : (de ? "Dein Beitrag" : "Your contribution");
   const communityOnly = !billingActive && !processing && !current;
   const month = de ? "Monat" : "month";
+  const secondaryLinkClass = "v6-link inline-flex min-h-11 items-center text-sm";
+  const termsLink = <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className={secondaryLinkClass}>
+    {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
+  </Link>;
+  const footer = standalone ? <footer className="flex flex-wrap items-center gap-x-5 gap-y-1">
+    {termsLink}
+    <ContactUs topic="account" context="membership" email={user.accountEmail} className={secondaryLinkClass} />
+  </footer> : termsLink;
   if (!available) return (
     <section className="space-y-2" lang={locale}>
       <Notification tone="error" announce="off">{de ? "Dein Beitrag konnte nicht geladen werden. Bitte versuche es erneut." : "We couldn’t load your contribution. Please try again."}</Notification>
+      {standalone && footer}
     </section>
   );
   const contract = renewalTestEnabled() && !billingPreview && billing?.subscriptionId
@@ -72,7 +82,6 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   return (
     <MembershipManagement details={declarationDetails(user, billing, payments, locale)} locale={locale}>
     <div className={communityOnly ? "space-y-2" : "space-y-4"} lang={locale}>
-      {standalone && <Link href={`/profile/membership?lang=${de ? "en" : "de"}`} className="v6-link">{copy.language}</Link>}
       {billingActive && <p className="font-retro text-xl text-petrol">{contributionHeading}</p>}
       <section className={communityOnly ? "space-y-2" : "space-y-4"}>
         {billingActive && billing && paidCents !== null ? (
@@ -154,6 +163,16 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
         ) : (
           <h2 className="v6-h2 text-petrol">{de ? "Einrichtung läuft" : "Setup in progress"}</h2>
         )}
+        {(billingActive || current?.source === "payment") && billing?.status !== "withdrawn" && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <MembershipDeclarationLink de={de} className="v6-link inline-flex min-h-11 items-center text-sm">
+              {de ? "Mitgliedschaft kündigen" : "Cancel membership"}
+            </MembershipDeclarationLink>
+            <MembershipDeclarationLink withdraw de={de} className="v6-link inline-flex min-h-11 items-center text-sm font-semibold">
+              {de ? "Vertrag widerrufen" : "Withdraw from contract"}
+            </MembershipDeclarationLink>
+          </div>
+        )}
       </section>
       {(current || grace || checkout === "returned") && <ReturnToPublishingDraft german={de} ownerId={user.id}
         paid={Boolean(current?.source === "payment")} canResume={Boolean(current || grace)} checkoutReturned={checkout === "returned"} />}
@@ -186,17 +205,10 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
           )}
         </details>
       )}
-      {renewalTestEnabled() && (current?.source === "payment" || Boolean(billing?.subscriptionId)) && billing?.status !== "withdrawn" && (
-        <MembershipDeclarationLink withdraw de={de} className="v6-link inline-flex min-h-11 items-center text-sm">
-          {de ? "Vertrag widerrufen" : "Withdraw from contract"}
-        </MembershipDeclarationLink>
-      )}
       {contract && <a className="v6-link inline-flex min-h-11 items-center text-sm" href="/api/membership/contract">
         {de ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
       </a>}
-      <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link inline-flex min-h-11 items-center text-sm">
-        {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
-      </Link>
+      {footer}
     </div>
     </MembershipManagement>
   );

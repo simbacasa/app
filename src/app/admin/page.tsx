@@ -1,3 +1,5 @@
+import { HqSupportControls } from "@/components/hq-support-controls";
+import { supportTopics } from "@/lib/support-topics";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
@@ -7,11 +9,11 @@ import { onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { renewalTestEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
-import { desc, eq, isNull, sql } from "drizzle-orm";
+import { desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { hqPageAdmin, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
-import { reports, listings, housingRequests, users, membershipDeclarations } from "@/db/schema";
+import { reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
@@ -32,29 +34,36 @@ const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB") : 
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; memberStatus?: string; lang?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
-  const { q, application, member, reportCategory, memberStatus } = await searchParams;
+  const { q, application, member, reportCategory, memberStatus, supportTab } = await searchParams;
   const reportLocale = generalInterfaceLanguage();
   const deReports = reportLocale === "de";
   const category = reportCategories.find(value => value === reportCategory);
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
+
+  const tab = supportTab === "support" || supportTab === "feedback" ? supportTab : "reports";
+  const contacts = owner && tab !== "reports" ? await getDb().select({
+    request: supportRequests, sender: users.name,
+  }).from(supportRequests).leftJoin(users, eq(users.id, supportRequests.accountId))
+    .where(tab === "feedback" ? eq(supportRequests.topic, "feedback") : ne(supportRequests.topic, "feedback"))
+    .orderBy(desc(supportRequests.createdAt)).limit(100) : [];
 
   const [requests, idChecks, members, matchingMembers, rows, feedback] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
     allMembers(true, { include: member }),
     owner && query ? allMembers(true, { search: query }) : null,
-    owner ? getDb()
+    owner && tab === "reports" ? getDb()
       .select({
         report: reports,
         listing: { id: listings.id, title: listings.title, status: listings.status, hostId: listings.hostId },
         search: { id: housingRequests.id, city: housingRequests.city, status: housingRequests.status },
-        reporter: { name: users.name, telegramHandle: users.telegramHandle },
+        reporter: { name: users.name, telegramHandle: users.telegramHandle, email: users.accountEmail },
         host: { name: host.name, telegramHandle: host.telegramHandle },
         hostInviter: { name: hostInviter.name, telegramHandle: hostInviter.telegramHandle },
       })
@@ -62,7 +71,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .leftJoin(listings, eq(reports.listingId, listings.id))
       .leftJoin(housingRequests, eq(reports.requestId, housingRequests.id))
       .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
-      .leftJoin(host, eq(sql`coalesce(${listings.hostId}, ${housingRequests.seekerId})`, host.id))
+      .leftJoin(host, eq(sql`coalesce(${reports.reportedMemberId}, ${listings.hostId}, ${housingRequests.seekerId})`, host.id))
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
       .where(category ? eq(reports.category, category) : reportCategory === "legacy" ? isNull(reports.category) : undefined)
       .orderBy(desc(reports.createdAt))
@@ -244,7 +253,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </section>
 
       {owner && <>
-      <h2 id="reports" className="mt-12 v6-h2">{deReports ? "Meldungen" : "Reports"}</h2>
+      <h2 id="reports" className="mt-12 v6-h2">Support &amp; Reports</h2>
+      <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
+        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "Feedback"]] as const).map(([key, label]) =>
+          <Link key={key} href={`/admin?supportTab=${key}#reports`} aria-current={tab === key ? "page" : undefined}
+            className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}</Link>)}
+      </nav>
+      {tab !== "reports" && <div className="mt-4 space-y-3">
+        {!contacts.length && <p className="text-ink-muted">No entries yet.</p>}
+        {contacts.map(({ request, sender }) => <article key={request.id} className="card p-4">
+          <h3 className="font-medium">{supportTopics[request.topic]}</h3>
+          <p className="text-xs text-ink-muted break-all">Reference {request.id}</p>
+          <p className="text-sm text-ink-muted">{date(request.createdAt)} · {sender ?? (request.accountId ? "Member" : "Visitor")}
+            {request.context ? ` · ${request.context}` : ""}</p>
+          <p className="mt-2 whitespace-pre-wrap break-words">{request.message}</p>
+          {!request.notifiedAt && <p className="text-xs text-ink-muted">Inbox notification pending or awaiting delivery review.</p>}
+          <HqSupportControls kind="contact" id={request.id} status={request.status} notes={request.notes}
+            email={request.replyEmail} canWrite={canWrite} />
+        </article>)}
+      </div>}
+      {tab === "reports" && <>
       <form method="get" action="/admin#reports" className="mt-3 flex flex-wrap items-end gap-3">
         <label>
           <span className="label">{deReports ? "Kategorie" : "Category"}</span>
@@ -259,10 +287,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {open.length ? <div className="mt-6 space-y-3">
         {open.map(({ report, listing, search, reporter, host, hostInviter }) => (
           <article key={report.id} className="card p-4">
-            <Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
-              className="font-medium hover:underline">
-              {listing?.title ?? `${deReports ? "Wohnungsgesuch in" : "Home search in"} ${search?.city ?? ""}`}
-            </Link>
+            {report.memberReport
+              ? <p className="font-medium">{report.reportedMemberId
+                ? <Link className="v6-link" href={`/admin?member=${encodeURIComponent(report.reportedMemberId)}#members`}>Member report</Link>
+                : "Member report · deleted account"}</p>
+              : <Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
+                  className="font-medium hover:underline">
+                  {listing?.title ?? `Home search in ${search?.city ?? ""}`}
+                </Link>}
             {host && <p className="mt-0.5 text-xs text-ink-soft">
               {deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
               {hostInviter?.name || hostInviter?.telegramHandle ? ` · ${deReports ? "Eingeladen von" : "Invited by"} ${who(hostInviter)}` : ""}
@@ -272,6 +304,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="mt-1.5 text-xs text-ink-faint">
               {deReports ? "Gemeldet von" : "Reported by"} {reporter ? who(reporter) : (deReports ? "Gelöschtes Konto" : "Deleted account")} · {date(new Date(report.createdAt))}
             </p>
+            <p className="text-xs text-ink-muted">Report #{report.id}</p>
+            {report.notificationQueued && !report.notifiedAt && <p className="text-xs text-ink-muted">Inbox notification pending or awaiting delivery review.</p>}
+            <HqSupportControls kind="report" id={report.id} status={report.inProgress ? "in-progress" : "new"}
+              notes={report.internalNotes} email={reporter?.email} canWrite={canWrite} />
             {canDoRoutineWork && <div className="mt-4">
               <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
                 hostId={listing?.hostId} hidden={(listing?.status ?? search?.status) === "hidden"} />
@@ -286,16 +322,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {closed.length} {deReports ? "bearbeitet" : "resolved"}
           </summary>
           <div className="mt-3 space-y-2">
-            {closed.map(({ report, listing, search }) => (
-              <p key={report.id} className="text-sm text-ink-faint">
-                {report.status === "dismissed" ? (deReports ? "Abgewiesen" : "Dismissed") : (deReports ? "Maßnahme erfasst" : "Action recorded")}
-                {" · "}{listing?.title ?? search?.city}
-                {report.category && <> · {reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</>}
-              </p>
+            {closed.map(({ report, listing, search, reporter, host }) => (
+              <article key={report.id} className="card p-4">
+                <h3 className="font-medium">{listing?.title ?? search?.city ?? "Member report"}</h3>
+                <p className="text-sm text-ink-muted">{date(new Date(report.createdAt))} · {reporter ? who(reporter) : "Deleted account"}
+                  {host ? ` · Reported member: ${who(host)}` : ""}</p>
+                <p className="text-sm">{report.status === "dismissed" ? "Dismissed" : "Action recorded"}
+                  {report.category && <> · {reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</>}</p>
+                <p className="whitespace-pre-wrap break-words">{report.reason}</p>
+                <HqSupportControls kind="report" id={report.id} status="resolved" notes={report.internalNotes}
+                  email={reporter?.email} canWrite={canWrite} />
+              </article>
             ))}
           </div>
         </details>
       )}
+
+      </>}
 
       {/* Private feedback after stays: only admins ever see this (docs/STAY_FEEDBACK.md). */}
       <h2 id="stay-feedback" className="mt-12 scroll-mt-6 text-xl font-medium tracking-tight">After stays</h2>

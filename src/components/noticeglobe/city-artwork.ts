@@ -1,3 +1,4 @@
+import { paintPostcardSky, type PostcardSky } from "./postcard-sky";
 import { paintTargetedFinishes } from "./targeted-finishes";
 import { collectionFinishes, paintCollectionDetails } from "./collection-details";
 import { paintBenchmarkDetails, paintReferenceFinishes } from "./benchmark-details";
@@ -46,9 +47,9 @@ const streets: Partial<Record<CityArtwork, Facade[]>> = {
 };
 
 /** Shared low-resolution shapes keep façades and landmarks on a single pixel grid. */
-export function drawNeighbourhood(box: PixelBox, city: CityArtwork, lightLevel: PostcardLight, landmark: boolean, seed: number, world: Parameters<typeof drawTerrain>[1], season: PostcardSeason, bloom?: ReturnType<typeof postcardBloom>, previous = false) {
+export function drawNeighbourhood(box: PixelBox, city: CityArtwork, lightLevel: PostcardLight, landmark: boolean, seed: number, world: Parameters<typeof drawTerrain>[1], season: PostcardSeason, bloom?: ReturnType<typeof postcardBloom>, previous = false, atmosphere?: PostcardSky) {
   if (landmark && isReferenceScene(city)) {
-    drawReferenceScene(box, city, lightLevel, season, Boolean(bloom));
+    drawReferenceScene(box, city, lightLevel, season, Boolean(bloom), atmosphere);
     return;
   }
   const night = lightLevel === "night";
@@ -58,11 +59,11 @@ export function drawNeighbourhood(box: PixelBox, city: CityArtwork, lightLevel: 
   const light = night ? "#ffcc7c" : "#83aaa7";
   const roof = night ? "#527572" : "#77928a";
   const sage = night ? "#64877d" : "#abc8aa";
-  box(0,0,180,60,sky);
-  drawTwilightSky(box, lightLevel);
+  if (atmosphere) paintPostcardSky(box, 180, 60, 33, atmosphere);
+  else { box(0,0,180,60,sky); drawTwilightSky(box, lightLevel); }
   for (const [x,y] of [[15,11],[48,7],[73,14],[115,9],[153,6],[170,17]]) {
     if (night) box(x,y,1,1,"#e8d4a0");
-    else if (x%2===1) {box(x,y,14,2,"#d4e5e2");box(x+4,y-2,7,2,"#d4e5e2")}
+    else if (x%2===1) {box(x,y,14,2,atmosphere?.cloudEdge ?? "#d4e5e2");box(x+4,y-2,7,2,atmosphere?.cloud ?? "#d4e5e2")}
   }
   if (night) {
     paintPostcardMoon(box, 134 + seed % 27, 6 + seed % 4);
@@ -277,8 +278,8 @@ export function drawNeighbourhood(box: PixelBox, city: CityArtwork, lightLevel: 
 }
 
 /** Shared static artwork for the live canvas and print export. */
-export function drawPostcardArtwork(box: PixelBox, city: CityArtwork, light: PostcardLight, landmark: boolean, seed: number, world: Parameters<typeof drawTerrain>[1], season: PostcardSeason, bloom?: ReturnType<typeof postcardBloom>, previous = false) {
-  drawNeighbourhood(postcardComposition(box), city, light, landmark, seed, world, season, bloom);
+export function drawPostcardArtwork(box: PixelBox, city: CityArtwork, light: PostcardLight, landmark: boolean, seed: number, world: Parameters<typeof drawTerrain>[1], season: PostcardSeason, bloom?: ReturnType<typeof postcardBloom>, previous = false, atmosphere?: PostcardSky) {
+  drawNeighbourhood(postcardComposition(box), city, light, landmark, seed, world, season, bloom, false, atmosphere);
   if (!landmark) return;
   if (hasDedicatedComposition(city)) {
     paintDedicatedComposition(box, city, light, season);

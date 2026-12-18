@@ -1,7 +1,7 @@
-import { publishingEmailScenario } from "./transactional-email/publishing";
+import { publishingEmailBody, publishingEmailScenario } from "./transactional-email/publishing";
 import { experienceNotices } from "./home-sharing-experiences";
 import { experiencesEnabled } from "./pilot-flags";
-import { and, eq, gt, inArray, isNotNull, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
 import { botNotices, membershipBilling, membershipBillingMail, publishingMemberships, users } from "@/db/schema";
@@ -127,28 +127,38 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   const expiredKey = sql`'membership-ended:' || ${m.id}`;
   const reminderKey = sql`'membership-grace-reminder:' || ${m.id}`;
   const graceReminderCutoff = new Date(now.getTime() - 4 * DAY_MS);
-  const unsent = (key: ReturnType<typeof sql>) => channel === "telegram" ? notYetSent(key) : notExists(
+  const noEmailQueued = (key: ReturnType<typeof sql>) => notExists(
     db.select({ one: sql`1` }).from(membershipBillingMail).where(eq(membershipBillingMail.key, key)),
   );
+  const noTelegramDelivery = (key: ReturnType<typeof sql>) => notExists(
+    db.select({ one: sql`1` }).from(botNotices).where(and(eq(botNotices.userId, users.id),
+      eq(botNotices.noticeKey, key), ne(botNotices.outcome, "blocked"))),
+  );
+  // A queued email owns this notice. A rejected/blocked Telegram attempt can fall back to email.
+  const unsent = (key: ReturnType<typeof sql>) => and(noEmailQueued(key),
+    channel === "telegram" ? notYetSent(key) : noTelegramDelivery(key));
+  const stillActionable = new Date(now.getTime() - 6 * DAY_MS);
+  const missedAdvanceAndExpiry = and(unsent(endKey), unsent(expiredKey));
   const hiddenKey = sql`'membership-posts-hidden:' || ${m.id}`;
   const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId, locale: membershipBilling.locale,
-    expiryUnsent: unsent(expiredKey) })
+  })
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
     .where(and(channel === "telegram" ? reachable() : and(eq(users.memberStatus, "member"), eq(users.isBanned, false),
-      inArray(sql`lower(${membershipBilling.email})`, membershipTestEmails())),
+      inArray(sql`lower(${membershipBilling.email})`, membershipTestEmails()),
+      isBotConfigured() ? or(isNull(users.telegramId), eq(users.botDmStatus, "blocked")) : undefined),
       eq(m.source, "payment"), gt(m.endsAt, new Date(now.getTime() - 14 * DAY_MS)),
       lte(m.endsAt, new Date(now.getTime() + 7 * DAY_MS)),
       notExists(db.select({ one: sql`1` }).from(next).where(and(eq(next.userId, m.userId), gt(next.endsAt, m.endsAt)))),
       or(and(gt(m.endsAt, now), unsent(endKey), or(sql`${membershipBilling.subscriptionId} is null`,
         isNotNull(membershipBilling.cancelAt), eq(membershipBilling.status, "canceled"))),
-      and(lte(m.endsAt, now), gt(m.endsAt, new Date(now.getTime() - 7 * DAY_MS)), or(unsent(expiredKey), and(lte(m.endsAt, graceReminderCutoff), unsent(reminderKey)))),
+      and(lte(m.endsAt, now), lte(m.endsAt, graceReminderCutoff), gt(m.endsAt, stillActionable), missedAdvanceAndExpiry, unsent(reminderKey)),
       and(lte(m.endsAt, new Date(now.getTime() - 7 * DAY_MS)), unsent(hiddenKey)))))
     .orderBy(m.endsAt).limit(limit);
   const out: Outgoing[] = [];
   for (const row of candidates) {
     const grace = graceDate(row.endsAt);
-    const kind = row.endsAt > now ? "ending" : grace <= now ? "hidden" : row.expiryUnsent ? "ended" : "graceReminder";
+    const kind = row.endsAt > now ? "ending" : grace <= now ? "hidden" : "graceReminder";
     let count: number;
     if (kind === "hidden") {
       const [result] = await getSql()`select count(*)::int as count from (
@@ -161,8 +171,8 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
     } else {
       count = await affectedPaidPosts(row.userId, row.endsAt > now ? row.endsAt : now);
     }
-    if (!count && kind !== "ended") continue;
-    const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : kind;
+    if (!count) continue;
+    const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : "ending";
     out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind, locale: row.locale ?? "en",
       details: { count, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
   }
@@ -190,9 +200,7 @@ async function stayFeedbackMessages(now: Date, limit: number): Promise<Outgoing[
 
 export interface NoticeRun { sent: number; blocked: number; retry: number }
 
-/** Daily (cron): send whatever paid-publishing and stay-feedback messages are due. */
-export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeRun> {
-  const run: NoticeRun = { sent: 0, blocked: 0, retry: 0 };
+async function queuePublishingEmails(now: Date) {
   if (billingEmailConfigured() && membershipTestEmails().length) {
     const due = await membershipMessages(now, MAX_SENDS_PER_RUN, "email");
     if (due.length) {
@@ -200,12 +208,20 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
         const copy = membershipNoticeCopy(message.kind!, message.locale === "de", message.details);
         const scenario = publishingEmailScenario(message.kind!);
         return { userId: message.userId, key: message.key, kind: "publishing-notice" as const, periodAt: now,
-          payload: { subject: copy.heading, text: `${copy.body}\n\n${siteUrl(copy.path)}`,
+          payload: { subject: copy.heading, text: `${publishingEmailBody(message.kind!, message.locale === "de", message.details)}\n\n${siteUrl(copy.path)}`,
             design: scenario ? { scenario, locale: message.locale === "de" ? "de" as const : "en" as const, actionUrl: siteUrl(copy.path) } : undefined } };
       })).onConflictDoNothing();
     }
   }
-  if (!isBotConfigured()) return run;
+}
+
+/** Daily (cron): send whatever paid-publishing and stay-feedback messages are due. */
+export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeRun> {
+  const run: NoticeRun = { sent: 0, blocked: 0, retry: 0 };
+  if (!isBotConfigured()) {
+    await queuePublishingEmails(now);
+    return run;
+  }
 
   // Stay feedback doesn't depend on paid publishing: it goes out either way.
   const due = await stayFeedbackMessages(now, MAX_SENDS_PER_RUN);
@@ -226,5 +242,6 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
     if (result !== "skipped") run[result]++;
     if (result === "sent") await pause(PAUSE_BETWEEN_SENDS_MS);
   }
+  await queuePublishingEmails(now);
   return run;
 }

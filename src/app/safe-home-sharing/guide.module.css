@@ -32,7 +32,7 @@
   background: #8ab9b5;
   font: 1.2rem/1.1 var(--font-retro);
 }
-.filmBar span:last-child { white-space: nowrap; }
+.filmIcon { flex-shrink: 0; }
 .film video {
   display: block;
   width: calc(100% - 18px);

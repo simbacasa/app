@@ -232,7 +232,7 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, post
     canonical.lat - coordinates.lat,
     ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
   ) > .36);
-  const cards = location && !aggregateOnly ? distinctCity ? { home: [], search: [] } : await (async () => {
+  const cards = location && !aggregateOnly && !distinctCity ? await (async () => {
     const limit = restricted ? NOTICEGLOBE_PREVIEW_LIMIT : 12;
     const [foundHomes, foundPeople] = await Promise.all([
       recentHomes(limit, undefined, false, { ...location, requireAvailableData: true }),

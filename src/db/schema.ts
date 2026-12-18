@@ -400,12 +400,37 @@ export const contactReveals = pgTable("contact_reveals", {
   index("idx_reveals_listing").on(t.listingId),
 ]);
 
+export const supportRequests = pgTable("support_requests", {
+  id: uuid("id").primaryKey(),
+  accountId: text("account_id").references(() => users.id, { onDelete: "cascade" }),
+  replyEmail: text("reply_email").notNull(),
+  topic: text("topic", { enum: ["general", "account", "technical", "concern", "feedback"] }).notNull(),
+  message: text("message").notNull(),
+  context: text("context", { enum: ["application", "identity", "activation", "membership"] }),
+  status: text("status", { enum: ["new", "in-progress", "resolved"] }).notNull().default("new"),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+}, (t) => [index("idx_support_requests_date").on(t.createdAt)]);
+
+export const supportRateLimits = pgTable("support_rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("idx_support_rate_expiry").on(t.expiresAt)]);
+
 export const reports = pgTable("reports", {
   id: serial("id").primaryKey(),
   /** Null once the reporter deleted their account: the report itself is kept. */
   reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
   listingId: integer("listing_id").references(() => listings.id, { onDelete: "cascade" }),
   requestId: integer("request_id").references((): AnyPgColumn => housingRequests.id, { onDelete: "cascade" }),
+  reportedMemberId: text("reported_member_id").references(() => users.id, { onDelete: "set null" }),
+  memberReport: boolean("member_report").notNull().default(false),
+  inProgress: boolean("in_progress").notNull().default(false),
+  internalNotes: text("internal_notes").notNull().default(""),
+  notificationQueued: boolean("notification_queued").notNull().default(false),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
   category: text("category").$type<ReportCategory>(),
   reason: text("reason").notNull(),
   status: text("status", { enum: ["open", "actioned", "dismissed"] })
@@ -418,7 +443,9 @@ export const reports = pgTable("reports", {
   uniqueIndex("uq_reports_reporter_listing").on(t.reporterId, t.listingId),
   uniqueIndex("uq_reports_reporter_request").on(t.reporterId, t.requestId),
   index("idx_reports_category_date").on(t.category, t.createdAt),
-  check("report_one_target", sql`num_nonnulls(${t.listingId}, ${t.requestId}) = 1`),
+  uniqueIndex("uq_reports_member_reporter").on(t.reporterId, t.reportedMemberId).where(sql`${t.memberReport}`),
+  check("report_one_target", sql`(${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 0)
+    OR (NOT ${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 1)`),
   check("report_category_matches_target", sql`
     ${t.category} IS NULL
     OR (${t.listingId} IS NOT NULL AND ${t.category} IN ('scam', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))

@@ -9,7 +9,6 @@ import { sendMembershipMail } from "@/lib/membership-mail";
 import { confirmDeclaration, declarationReceipt, processDeclaration } from "@/lib/membership-declaration";
 
 export async function GET(request: Request) {
-  if (!renewalTestEnabled()) return new Response(null, { status: 404 });
   const locale = new URL(request.url).searchParams.get("lang") === "de" ? "de" : "en";
   return Response.json({ prefill: (await membershipDeclarationPrefill(locale))?.details }, {
     headers: { "Cache-Control": "private, no-store" },
@@ -17,7 +16,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!renewalTestEnabled()) return new Response(null, { status: 404 });
   const now = new Date();
   const body = await request.json().catch(() => null);
   const kind = body?.kind;
@@ -27,7 +25,7 @@ export async function POST(request: Request) {
   if (body?.useAccountDetails === true && (!prefill || (body.expectedContractRef && body.expectedContractRef !== prefill.contractRef))) {
     return Response.json({ code: "details-changed" }, { status: 409 });
   }
-  const name = (prefill?.name ?? (typeof body?.name === "string" ? body.name : "")).trim();
+  const name = (typeof body?.name === "string" ? body.name : prefill?.name ?? "").trim();
   const reference = typeof body?.contractRef === "string" ? body.contractRef.trim() : "";
   const details = typeof body?.contractDetails === "string" ? body.contractDetails.trim() : "";
   const contractRef = prefill?.contractRef || reference || details;
@@ -69,7 +67,7 @@ export async function POST(request: Request) {
   } catch {
     // The declaration has already been received. Preserve its timestamp and receipt.
   }
-  if (row.kind === "cancel" && !row.effectiveAt) after(async () => {
+  if (renewalTestEnabled() && row.kind === "cancel" && !row.effectiveAt) after(async () => {
     const processed = await processDeclaration(accepted);
     if (processed.effectiveAt) await sendMembershipMail(new Date(), row.accountUserId ?? undefined);
   });

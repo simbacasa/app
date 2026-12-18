@@ -3,7 +3,7 @@
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
@@ -23,7 +23,8 @@ export type HeaderViewer = {
 export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const path = usePathname() ?? "/";
   const home = path === "/";
-  const locale: "en" | "de" = generalInterfaceLanguage();
+  const lang = useSearchParams()?.get("lang");
+  const locale = lang === "en" || lang === "de" ? lang : generalInterfaceLanguage();
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -57,7 +58,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
       (href === "/search" && path === "/requests")) ? "page" : undefined;
 
   const menuLink =
-    "flex min-h-11 w-full items-center gap-2.5 px-3 text-left font-retro text-xl leading-none text-petrol-deep " +
+    "flex min-h-11 w-full items-center gap-2 px-2.5 text-left font-retro text-xl leading-none text-petrol-deep " +
     "underline-offset-4 hover:underline focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 " +
     "focus-visible:outline-gold aria-[current=page]:bg-petrol-deep aria-[current=page]:text-background";
 
@@ -101,7 +102,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   <path d="M0 0h8v1H7v1H6v1H5v2H3V3H2V2H1V1H0z" />
                 </svg>
               </summary>
-            <div className="absolute right-0 top-full z-40 mt-1 w-[min(18rem,calc(100vw-2*var(--landing-nav-gutter,1.25rem)))] border border-petrol-deep bg-background">
+            <div className="absolute right-0 top-full z-40 mt-1 w-[min(16.5rem,calc(100vw-2*var(--landing-nav-gutter,1.25rem)))] border border-petrol-deep bg-background">
               <WindowTitleBar label={locale === "de" ? "Menü" : "Menu"} icon={menuHouse}
                 className="min-h-9 !bg-[var(--pastel-seafoam,#a8cdc0)] !text-petrol-deep" />
               <nav aria-label={locale === "de" ? "Menü" : "Menu"} className="grid max-h-[60dvh] overflow-y-auto">
@@ -127,22 +128,24 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   <CommunityMenuIcon kind="house-rules" />
                   {locale === "de" ? "Hausregeln" : "House Rules"}
                 </button>
-                {viewer.isMember && (
-                  <button type="button" aria-haspopup="dialog" className={menuLink}
-                          onClick={() => {
-                            closeMenu();
-                            focusMenu();
-                            setInviteOpen(true);
-                          }}>
-                    <CommunityMenuIcon kind="invite" />
-                    {locale === "de" ? "Freund:innen einladen" : "Invite a friend"}
-                  </button>
-                )}
                 <Link href={homeSharingGuideHref(locale)}
-                      aria-current={current(homeSharingGuidePath)} onNavigate={closeMenu} className={`${menuLink} group`}>
+                      aria-current={current(homeSharingGuidePath)} onNavigate={closeMenu} className={menuLink}>
                   <CommunityMenuIcon kind="open-book" />
                   {homeSharingGuideName[locale]}
                 </Link>
+                {viewer.isMember && (
+                  <div className="border-t border-line">
+                    <button type="button" aria-haspopup="dialog" className={menuLink}
+                            onClick={() => {
+                              closeMenu();
+                              focusMenu();
+                              setInviteOpen(true);
+                            }}>
+                      <CommunityMenuIcon kind="invite" />
+                      {locale === "de" ? "Freund:innen einladen" : "Invite a friend"}
+                    </button>
+                  </div>
+                )}
                 {viewer.signedIn && (
                   <div className="grid border-t border-line">
                     <button type="button" onClick={logOut} disabled={loggingOut}
@@ -177,26 +180,52 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   );
 }
 
-// Each symbol uses the same 16-pixel grid. Negative space inherits the row background.
-const menuIconPaths = {
-  info: "M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2zM5 2v1H4v2H3v1H2v4h1v1h1v2h1v1h6v-1h1v-2h1v-1h1V6h-1V5h-1V3h-1V2zM7 4h2v2H7zm0 3h2v4h1v1H6v-1h1z",
-  "house-rules": "M3 1h7v1h1v1h1v1h1v11H3zM4 2v12h8V5H9V2zM10 3v1h1V3zM6 7h4v1H6zm0 2h4v1H6zm0 2h4v1H6z",
-  "open-book": "M1 3h5v1h1v1h2V4h1V3h5v9h-5v1H9v1H7v-1H6v-1H1z",
-  profile: "M6 2h4v1h1v4h-1v1H6V7H5V3h1zm0 2v2h1v1h2V6h1V4H9V3H7v1zm-1 5h6v1h2v1h1v3H2v-3h1v-1h2zm0 2H4v1H3v1h10v-1h-1v-1h-1v-1H5z",
-  invite: "M1 3h14v10H1zm1 2v7h12V5l-4 4H6zm1-1 4 4h2l4-4z",
-  exit: "M2 2h8v3H9V3H3v10h6v-2h1v3H2zm10 3h1v1h1v1h1v2h-1v1h-1v1h-1V9H6V7h6z",
+// The shared pixel grid and palette match the bottom-navigation artwork.
+const menuIcons = {
+  profile: {
+    outline: "M5 1h6v1h1v5h-1v1h2v1h2v2h1v4H0v-4h1V9h2V8h2V7H4V2h1z",
+    paper: "M6 2h4v1h1v3h-1v1H6V6H5V3h1zM4 9h8v1h2v2h1v2H1v-2h1v-2h2z",
+    gold: "M2 12h1v-1h2v3H2zM11 11h2v1h1v2h-3z",
+  },
+  info: {
+    outline: "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z",
+    paper: "M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z",
+    detail: "M7 4h2v2H7zm0 3h2v4h1v1H6v-1h1z",
+    gold: "M5 12h1v1H5zm5 0h1v1h-1z",
+  },
+  "house-rules": {
+    outline: "M5 1h6v2h3v12H2V3h3z",
+    paper: "M3 4h10v10H3z",
+    gold: "M6 2h4v3H6z",
+    detail: "M4 7h1v1h1V7h1V6h1v2H7v1H5V8H4zm0 4h1v1h1v-1h1v-1h1v2H7v1H5v-1H4zm5-4h3v1H9zm0 4h3v1H9z",
+  },
+  "open-book": {
+    outline: "M0 3h2V2h4v1h2v1h1V3h1V2h4v1h2v10h-5v1H9v1H7v-1H5v-1H0z",
+    paper: "M1 4h1V3h4v1h1v9H6v-1H1zm9 0h1V3h3v1h1v8h-5v1H9V5h1z",
+    gold: "M8 5h1v8H8z",
+    detail: "M2 6h3v1H2zm0 3h4v1H2zm9-3h3v1h-3zm-1 3h4v1h-4z",
+  },
+  invite: {
+    outline: "M4 2h5v1h1v5H9v1h2v1h1v1h4v3h-3v1H0v-4h1v-1h2V9h1V8H3V3h1zm8 1h3v3h1v3h-4V8h-2V6h2z",
+    paper: "M4 4h1V3h3v1h1v3H8v1H5V7H4zM3 10h6v1h2v3H1v-2h1v-1h1z",
+    gold: "M13 4h1v3h2v1h-2v2h-1V8h-2V7h2zM2 13h8v1H2z",
+  },
+  exit: {
+    outline: "M1 1h10v4h1v1h1v1h1v1h1v3h-1v1h-1v1h-1v1h-1v1H1z",
+    paper: "M2 2h8v3H8V4H4v9h5v1H2zM5 5h3v3h1v4H5z",
+    gold: "M11 7h1v1h1v1h1v1h-1v1h-1v1h-1v-2H7V9h4z",
+  },
 } as const;
 
-function CommunityMenuIcon({ kind }: { kind: keyof typeof menuIconPaths }) {
+function CommunityMenuIcon({ kind }: { kind: keyof typeof menuIcons }) {
+  const icon = menuIcons[kind];
   return (
-    <svg aria-hidden="true" focusable="false" width={16} height={16} viewBox="0 0 16 16"
-         shapeRendering="crispEdges" className="shrink-0 fill-current">
-      <path fillRule="evenodd" d={menuIconPaths[kind]} />
-      {kind === "open-book" && <>
-        <path className="fill-paper group-aria-[current=page]:fill-petrol" d="M2 4h4v1h1v7H6v-1H2zm8 0h4v7h-4v1H9V5h1z" />
-        <path d="M3 6h2v1H3zm0 2h3v1H3zm8-2h2v1h-2zm-1 2h3v1h-3z" />
-        <path fill="#d8ae59" d="M8 6h1v5H8z" />
-      </>}
+    <svg aria-hidden="true" focusable="false" width={24} height={24} viewBox="0 0 16 16"
+         shapeRendering="crispEdges" className="shrink-0">
+      <path fill="#004b4b" d={icon.outline} />
+      <path fill="#fff3d4" d={icon.paper} />
+      <path fill="#dfb35c" d={icon.gold} />
+      {"detail" in icon && <path fill="#004b4b" d={icon.detail} />}
     </svg>
   );
 }

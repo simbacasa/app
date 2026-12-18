@@ -1,9 +1,10 @@
 import type { EmailDesign, EmailScenario } from "./transactional-email/render";
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges } from "@/db/schema";
+import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges, publishingMemberships } from "@/db/schema";
 import { billingDate, contribution, membershipTestEmails, renewalGraceEnd, unpaidEndsAt } from "./membership-contract";
+import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
 import { todayInBerlin } from "./dates";
 import { siteUrl } from "./bot";
 import { billingDispatchReady, billingEmailConfigured, sendBillingEmail } from "./billing-email";
@@ -48,7 +49,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
   const dispatch = alias(billingEmailDispatches, "membership_mail_dispatch");
   const kinds: (typeof membershipBillingMail.$inferSelect)["kind"][] = ["contract", "refund", "cancelled", "cancellation-date", "ended-unpaid", "publishing-notice"];
   if (!stripePaymentNotices) kinds.push("30", "7", "failed", "failed-7");
-  const queue = await db.select({ message: membershipBillingMail, member: membershipBilling, scheduled: membershipScheduledChanges })
+  const queue = await db.select({ message: membershipBillingMail, member: membershipBilling, scheduled: membershipScheduledChanges, dispatchState: dispatch.state })
     .from(membershipBillingMail).leftJoin(membershipBilling, eq(membershipBillingMail.userId, membershipBilling.userId))
     .leftJoin(membershipScheduledChanges, and(eq(membershipScheduledChanges.userId, membershipBilling.userId),
       eq(membershipScheduledChanges.subscriptionId, membershipBilling.subscriptionId),
@@ -56,11 +57,13 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     .leftJoin(dispatch, eq(dispatch.key, membershipBillingMail.key))
     .where(and(isNull(membershipBillingMail.sentAt), inArray(membershipBillingMail.kind, kinds),
       onlyUserId ? eq(membershipBillingMail.userId, onlyUserId) : undefined,
+      or(isNotNull(membershipBillingMail.payload),
+        notInArray(membershipBillingMail.kind, ["contract", "refund", "cancellation-date", "publishing-notice"])),
       inArray(sql`lower(coalesce(${membershipBillingMail.payload}->>'recipient', ${membershipBilling.email}))`, membershipTestEmails()),
       or(isNull(dispatch.key), billingDispatchReady(dispatch, now))))
     .orderBy(membershipBillingMail.periodAt).limit(onlyUserId ? 5 : 50);
   let sent = 0;
-  for (const { message, member, scheduled } of queue) {
+  for (const { message, member, scheduled, dispatchState } of queue) {
     const { kind, periodAt, key, payload } = message;
     const locale = member?.locale === "de" ? "de" : "en";
     const manage = siteUrl(locale === "de" ? "/profile/membership?lang=de" : "/profile/membership");
@@ -71,6 +74,22 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       "30": "renewal-reminder-30", "7": "renewal-reminder-7", failed: "payment-failed", "failed-7": "payment-failed-reminder",
     } as Partial<Record<typeof kind, EmailScenario>>)[kind];
     const design: EmailDesign | undefined = scenario ? { scenario, locale, actionUrl: manage } : undefined;
+    if (kind === "publishing-notice" && dispatchState !== "accepted") {
+      const warning = /^membership-(ending|ended|grace-reminder):(\d+)$/.exec(key);
+      if (warning) {
+        const [period] = await db.select({ endsAt: publishingMemberships.endsAt }).from(publishingMemberships)
+          .where(and(eq(publishingMemberships.id, Number(warning[2])), eq(publishingMemberships.userId, message.userId)));
+        const dayMs = 86_400_000;
+        const deadline = period && new Date(period.endsAt.getTime()
+          + (warning[1] === "ending" ? 0 : (LISTING_GRACE_DAYS - 1) * dayMs));
+        const [newer] = period ? await db.select({ id: publishingMemberships.id }).from(publishingMemberships)
+          .where(and(eq(publishingMemberships.userId, message.userId), gt(publishingMemberships.endsAt, period.endsAt))).limit(1) : [];
+        if (!deadline || deadline <= now || newer) {
+          await db.delete(membershipBillingMail).where(eq(membershipBillingMail.key, key));
+          continue;
+        }
+      }
+    }
     if (payload) {
       const recipient = payload.recipient || member?.email;
       if (recipient && await sendBillingEmail(key, recipient, payload.subject, payload.text, payload.design ?? design)) {
@@ -79,7 +98,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       }
       continue;
     }
-    if (!member) continue;
+    if (!member || kind === "contract" || kind === "refund" || kind === "cancellation-date" || kind === "publishing-notice") continue;
     const isReminder = kind === "30" || kind === "7";
     if ((isReminder && (member.cancelAt || member.status !== "active" || member.renewalAt?.getTime() !== periodAt.getTime()
       || periodAt <= now || (kind === "30" && todayInBerlin(periodAt) - todayInBerlin(now) <= 7)))
@@ -101,10 +120,11 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
         : `Your membership renews on ${date}. Your ${annual ? "annual" : "monthly"} contribution is ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
     } else if (kind === "failed" || kind === "failed-7") {
       subject = "Please check your payment method";
-      const grace = billingDate(new Date(periodAt.getTime() + 7 * 86_400_000), "en");
+      const graceUntil = member.graceUntil ?? renewalGraceEnd(periodAt);
+      const grace = billingDate(graceUntil, "en");
       const end = billingDate(unpaidEndsAt(periodAt), "en");
       if (locale === "de") {
-        const graceDe = billingDate(new Date(periodAt.getTime() + 7 * 86_400_000), locale);
+        const graceDe = billingDate(graceUntil, locale);
         const endDe = billingDate(unpaidEndsAt(periodAt), locale);
         body = `${kind === "failed-7" ? "Deine Verlängerungszahlung steht noch aus." : "Deine Verlängerungszahlung ist fehlgeschlagen."} Bitte prüfe deine Zahlungsdaten im Profil. Für neue Beiträge brauchst du eine bestätigte Zahlung. Berechtigte bezahlte Beiträge bleiben bis zum ${graceDe} sichtbar. Falls die Zahlung ausbleibt, endet der offene Zahlungsvorgang am ${endDe}. Dein verifizierter Community-Zugang bleibt bestehen.`;
       } else body = `${kind === "failed-7" ? "Your renewal payment is still outstanding." : "Your renewal payment didn’t go through."} Update your payment method from your profile. New posts require a confirmed payment. Existing eligible paid posts remain visible until ${grace}. If the renewal remains unpaid, the pending charge is closed on ${end}. Your verified community access stays active.`;
@@ -113,8 +133,10 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       body = locale === "de" ? "Der offene Beitrag wurde erlassen. Dein Community-Konto bleibt aktiv. Geschützte Beiträge aus der Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen."
         : "The unpaid contribution has been waived. Your community account remains active. Protected free-launch posts stay eligible for discovery.";
     } else {
-      subject = "Membership cancellation confirmation";
-      body = `Your membership ends on ${date}. Your community account stays active.\n\nDeine Mitgliedschaft endet am ${billingDate(periodAt, "de")}. Dein Konto bleibt bestehen.`;
+      subject = locale === "de" ? "Deine Kündigung ist bestätigt" : "Membership cancellation confirmation";
+      body = locale === "de"
+        ? `Deine Mitgliedschaft zum Veröffentlichen endet am ${billingDate(periodAt, locale)}. Dein Community-Konto bleibt aktiv.`
+        : `Your publishing membership ends on ${date}. Your community account stays active.`;
     }
     if (await sendBillingEmail(key, member.email, subject, `${body}\n\n${manage}\n${cancel}`, design)) {
       await db.update(membershipBillingMail).set({ sentAt: now }).where(eq(membershipBillingMail.key, key));

@@ -1111,15 +1111,12 @@
 }
 
 .landing-page {
-  padding-bottom: 0.75rem;
   background: var(--color-page);
 }
 
 .landing-page:has(> .landing-noticeboard) {
   --noticeboard-paper: #eadcc4;
 }
-
-.app-scroll:has(.landing-page) > footer { margin-block-start: 0.75rem; }
 
 .landing-noticeboard {
   background-color: var(--noticeboard-paper);
@@ -1294,10 +1291,6 @@
   text-underline-offset: 0.22em;
 }
 
-.app-scroll:has(.landing-page[data-public-home]) .site-footer nav {
-  font-size: clamp(1rem, 1.3vw, 1.125rem);
-}
-
 .landing-invitation-question { display: block; }
 
 @media (min-width: 40rem) {
@@ -1307,9 +1300,6 @@
     --welcome-title-size: clamp(1rem, 1.4vw, 1.125rem);
   }
 
-  .app-scroll:has(.landing-page[data-public-home]) .site-footer nav a {
-    min-block-size: 2rem;
-  }
 }
 
 @media (min-width: 64rem) {
@@ -2182,15 +2172,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   .application-lion-runner .simba-rays { --ray-opacity: .45; animation: mascot-rays 1.08s ease-out 4; }
 }
 
-.site-footer[data-variant="legal-only"],
-.app-scroll:has(main [data-focused-screen]) .site-footer { margin-block-start: 0; }
-
-.site-footer[data-variant="legal-only"] .site-footer-content,
-.app-scroll:has(main [data-focused-screen]) .site-footer-content { padding-block: .25rem .5rem; }
-
-.site-footer[data-variant="legal-only"] .site-footer-full,
-.app-scroll:has(main [data-focused-screen]) .site-footer-full { display: none; }
-
 .app-scroll:has(.site-opening) :is(.application-lion-runner, .application-lion-runner .simba-mascot-sprite, .application-lion-runner .simba-rays) {
   animation-play-state: paused;
 }
@@ -2259,7 +2240,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 
 /* The shared local clock grades only the landscape and the homepage masthead. */
 :root[data-home-atmosphere="morning"] {
-  --home-landscape-grade: saturate(.72) sepia(.13) brightness(1.02);
+  --home-landscape-grade: saturate(.75) sepia(.22) brightness(1.01);
   --home-cloud-grade: saturate(.62) sepia(.19);
 }
 :root[data-home-atmosphere="evening"] {
@@ -2304,14 +2285,18 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 
 /* Each layer has the same edge colour and opacity on both sides. */
-[data-sky="morning"] { --sky-join: #a4c5dc; --sky-top-light: .25; }
+[data-sky="morning"] { --sky-join: #aec4d7; --sky-top-light: .18; }
 [data-sky="evening"] { --sky-join: #a99bb5; --sky-top-light: .18; }
 [data-sky="night"] { --sky-join: #244b70; --sky-top-light: .06; }
 .home-banner-sky-tints span {
   background: linear-gradient(rgb(255 255 255 / var(--sky-top-light)), transparent 84%), var(--sky-join);
 }
 .landing-atmosphere-tints [data-sky="morning"] {
-  background: linear-gradient(var(--sky-join) var(--sky-plateau), #b8d2e0 31%, #f6dbac 52%, rgb(245 201 138 / .22) 70%, transparent 90%);
+  background:
+    linear-gradient(var(--sky-join) var(--sky-plateau), #bdc5d6 26%,
+      rgb(221 189 197 / .92) 36%, rgb(246 195 177 / .83) 45%,
+      rgb(250 211 171 / .51) 55%, rgb(239 213 177 / .15) 70%, transparent 86%),
+    radial-gradient(ellipse at 9% 51%, rgb(255 221 163 / .37), transparent 62%);
 }
 .landing-atmosphere-tints [data-sky="evening"] {
   background: linear-gradient(var(--sky-join) var(--sky-plateau), #c3a9ba 29%, #e6b6ac 43%, #f1bd92 52%, rgb(225 151 105 / .19) 70%, transparent 91%);

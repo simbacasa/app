@@ -23,7 +23,8 @@ export function Avatar({
       ? "border border-line bg-[#FFFCF6] px-1 pt-1 pb-2.5 shadow-sm"
       : "border border-line bg-[#FFFCF6] px-[2px] pt-[2px] pb-[6px] shadow-sm";
 
-  const source = image || (lionAvatarsEnabled() ? lionAvatarUrl("classic") : null);
+  const showLionFallback = lionAvatarsEnabled() || process.env.APP_ENV === "staging" || process.env.VERCEL_ENV === "preview";
+  const source = image || (showLionFallback ? lionAvatarUrl("classic") : null);
   const lion = lionAvatarId(source);
   const photographClass = fit === "contain" ? "size-full object-contain" : "aspect-square w-full object-cover";
   return (

@@ -30,8 +30,8 @@ export function proxy(request: NextRequest) {
       }
       const homepageTranslationPreview = process.env.NODE_ENV === "development" && path === "/" && requested === "de";
       const consolidatedLegal = path === "/legal" || path === "/legal/";
-      const localizedAbout = path === "/about" && (requested === "en" || requested === "de");
-      if (!homepageTranslationPreview && !consolidatedLegal && !localizedAbout && !isContractualPage(path) && requested !== null) {
+      const localizedEntry = (path === "/about" || path === "/join") && (requested === "en" || requested === "de");
+      if (!homepageTranslationPreview && !consolidatedLegal && !localizedEntry && !isContractualPage(path) && requested !== null) {
         url.searchParams.delete("lang");
         return NextResponse.redirect(url);
       }
