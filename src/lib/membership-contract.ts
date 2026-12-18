@@ -1,8 +1,10 @@
 import { todayInBerlin } from "./dates";
 
-export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.8-annual-launch-test-draft";
+export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.9-annual-launch-test-draft";
 export function cancelsAtPeriodEnd(version: string | null | undefined) {
-  return version === MEMBERSHIP_TERMS_VERSION || version === "2026-12-v0.7-launch-test-draft";
+  return version === MEMBERSHIP_TERMS_VERSION
+    || version === "2026-12-v0.8-annual-launch-test-draft"
+    || version === "2026-12-v0.7-launch-test-draft";
 }
 export type MembershipLocale = "en" | "de";
 
