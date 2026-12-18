@@ -945,6 +945,10 @@ button.globeMarker:is(:hover, :active, :focus) {
     gap: 12px;
     align-items: start;
   }
+
+  .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
+    display: flex;
+  }
 }
 
 @media (min-width: 980px) {
@@ -975,7 +979,14 @@ button.globeMarker:is(:hover, :active, :focus) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"] {
+  /* Lion seeker cards use the same layout as the room cards, so both pictures match. */
+  .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
+    display: grid;
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  }
+
+  :global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"],
+  :global([data-offer-layout="vertical"]) .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
     grid-template-columns: minmax(0, 1fr);
   }
 

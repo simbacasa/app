@@ -199,14 +199,14 @@
   },
   {
     "id": "lion-19",
-    "name": "Rudi",
-    "style": "Red bucket hat · turntable",
-    "caption": "The record collection needs its own room.",
+    "name": "Gonza",
+    "style": "Striped apron · tongs at the parrilla",
+    "caption": "Dinner is at ten. Ten-thirty, really.",
     "homeCity": "Buenos Aires",
     "searchCity": "Naples",
     "sheet": 1,
     "tile": 18,
-    "captionDe": "Die Plattensammlung braucht ein eigenes Zimmer."
+    "captionDe": "Abendessen um zehn. Eher halb elf."
   },
   {
     "id": "lion-20",
