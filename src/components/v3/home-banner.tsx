@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
-import { matchMastheadSky } from "./masthead-sky";
 import { Mascot } from "@/components/brand/mascot";
 import { paintMastheadWater, MASTHEAD_SUN_X, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
-import { isMastheadAtmosphere, localMastheadAtmosphere, mastheadAtmospheres, type MastheadAtmosphere } from "@/lib/masthead-atmosphere";
+import { livingSkyAtHour, livingSkyStops, localLivingSky, type MastheadAtmosphere } from "@/lib/masthead-atmosphere";
 
 const wordmarkAssets = {
   original: "/landing/simbacasa-masthead-pixels.png",
@@ -23,12 +22,13 @@ const wordmarkClasses = {
 } as const;
 
 export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: MastheadAtmosphere }) {
-  const [manual, setManual] = useState<MastheadAtmosphere | "auto">("auto");
+  const [manual, setManual] = useState<number | null>(null);
   const [showSelector, setShowSelector] = useState(false);
   const [lettering, setLettering] = useState<keyof typeof wordmarkAssets>("original");
   const [homepage, setHomepage] = useState<keyof typeof wordmarkClasses>(previewAtmosphere ? "current" : "composition");
   const finalPreview = homepage === "final" || homepage === "composition";
   const atmosphere = previewAtmosphere ?? "daytime";
+  const [cloudColour, setCloudColour] = useState<string>();
 
   useEffect(() => {
     // Banner experiments are available only in the local design review.
@@ -42,15 +42,26 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
     if (requestedLettering === "cinematic" || requestedLettering === "cinematic-first") {
       setLettering(requestedLettering);
     }
-    setShowSelector(requested === "review" || isMastheadAtmosphere(requested));
-    if (isMastheadAtmosphere(requested)) setManual(requested);
+    const aliases: Record<string, number> = { morning: 9, daytime: 13, evening: 18 };
+    const stop = livingSkyStops.find(item => item.label.toLowerCase().replace(" ", "-") === requested);
+    setShowSelector(requested === "review" || Boolean(stop || (requested && requested in aliases)));
+    if (stop) setManual(stop.hour);
+    else if (requested && requested in aliases) setManual(aliases[requested]);
   }, [previewAtmosphere]);
 
   useEffect(() => {
     if (previewAtmosphere) return;
     const sync = () => {
-      document.documentElement.dataset.homeAtmosphere = manual === "auto"
-        ? localMastheadAtmosphere() : manual;
+      const frame = manual === null ? localLivingSky() : livingSkyAtHour(manual);
+      const root = document.documentElement.style;
+      const [upper, horizon, cloud] = frame.palette;
+      root.setProperty("--home-sky-upper", upper);
+      root.setProperty("--home-sky-horizon", horizon);
+      setCloudColour(cloud);
+      root.setProperty("--home-landscape-grade", `brightness(${frame.brightness}) saturate(${frame.saturation}) sepia(${frame.warmth})`);
+      root.setProperty("--home-night", String(frame.night));
+      root.setProperty("--home-sunset", String(frame.evening * (1 - frame.night)));
+      root.setProperty("--home-dawn", String(frame.dawn * (1 - frame.night)));
     };
     sync();
     const timer = window.setInterval(sync, 15_000);
@@ -85,10 +96,6 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
     };
   }, []);
 
-  useEffect(() => {
-    if (atmosphere === "daytime" && !previewAtmosphere && banner.current) return matchMastheadSky(banner.current);
-  }, [atmosphere, previewAtmosphere]);
-
   const running = motion && visible && !paused;
   useEffect(() => {
     const surface = water.current?.getContext("2d");
@@ -98,7 +105,7 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
 
     function draw(delta: number) {
       elapsed.current = (elapsed.current + delta / (atmosphere === "daytime" ? 26_000 : 30_000)) % 1;
-      paintMastheadWater(frame, elapsed.current, atmosphere, homepage);
+      paintMastheadWater(frame, elapsed.current, atmosphere, homepage, cloudColour);
       surface?.putImageData(frame, 0, 0);
     }
 
@@ -110,13 +117,10 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
       last = now;
     }, 84);
     return () => window.clearInterval(timer);
-  }, [running, atmosphere, homepage]);
+  }, [running, atmosphere, homepage, cloudColour]);
 
   return (
     <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-local-atmosphere={!previewAtmosphere || undefined} data-running={running}>
-      {!previewAtmosphere && <div className="home-banner-sky-tints" aria-hidden="true">
-        <span data-sky="morning" /><span data-sky="evening" /><span data-sky="night" />
-      </div>}
       {atmosphere === "daytime" && <SignatureSun enlarged={finalPreview} />}
       {!previewAtmosphere && <span className="home-banner-stars" aria-hidden="true" />}
       <canvas ref={water} className="home-banner-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
@@ -137,16 +141,21 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
           </span>
         ))}
       </div>
-      {showSelector && <label className="home-atmosphere-selector">
-        <span className="sr-only">Homepage atmosphere</span>
-        <select value={manual} onChange={(event) => {
-          const value = event.currentTarget.value;
-          setManual(isMastheadAtmosphere(value) ? value : "auto");
-        }}>
-          <option value="auto">Local time</option>
-          {mastheadAtmospheres.map(scene => <option key={scene} value={scene}>{scene[0].toUpperCase() + scene.slice(1)}</option>)}
-        </select>
-      </label>}
+      {showSelector && <div className="home-atmosphere-selector">
+        <label>
+          <span className="sr-only">Homepage atmosphere</span>
+          <select value={livingSkyStops.some(stop => stop.hour === manual) ? manual! : manual === null ? "auto" : "custom"} onChange={event => {
+            const value = event.currentTarget.value;
+            setManual(value === "auto" ? null : Number(value));
+          }}>
+            <option value="auto">Local time</option>
+            <option value="custom" disabled>Custom time</option>
+            {livingSkyStops.map(stop => <option key={stop.hour} value={stop.hour}>{stop.label}</option>)}
+          </select>
+        </label>
+        <input aria-label="Review time of day" type="range" min="0" max="24" step="0.05"
+          value={manual ?? 13} onChange={event => setManual(Number(event.currentTarget.value))} />
+      </div>}
       <button type="button" className="home-banner-toggle" onClick={() => setPaused(!paused)}
         aria-label={paused ? "Play banner animation" : "Pause banner animation"}>
         <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>

@@ -1,3 +1,4 @@
+import { memberEmailLanguage } from "./transactional-email/language";
 import { enqueueMembershipNotice, publishingJourney, type PublishingJourney } from "./telegram-membership";
 import { membershipContractEmail } from "./membership-contract-email";
 import { membershipTermsAnnual } from "./membership-terms-monthly";
@@ -100,12 +101,15 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
     if (taxPhase === "destination-test" && (taxMode !== "stripe-tax" || crossBorderTurnoverHold(now, undefined, cents))) {
       throw new BillingConflict("unavailable");
     }
+    const [account] = await tx.select({ email: users.accountEmail, verified: users.accountEmailVerifiedAt, preference: users.websiteLanguage })
+      .from(users).where(eq(users.id, userId));
+    const checkoutLocale = memberEmailLanguage(account?.preference);
     let previousCheckout = previous?.checkoutId ?? "first";
     if (previous?.checkoutId && !previous.subscriptionId) {
       const session = await stripe().checkout.sessions.retrieve(previous.checkoutId);
       if (session.status === "complete") throw new BillingConflict("processing");
       if (session.status === "open" && session.url) {
-        if (previous.consentVersion === MEMBERSHIP_TERMS_VERSION && previous.billingInterval === interval && previous.contributionCents === cents && previous.email === "" && previous.locale === locale
+        if (previous.consentVersion === MEMBERSHIP_TERMS_VERSION && previous.billingInterval === interval && previous.contributionCents === cents && previous.email === "" && previous.locale === locale && session.locale === checkoutLocale
           && session.metadata?.membershipContributionOption === option && session.metadata?.membershipTaxMode === taxMode && session.metadata?.membershipTaxPhase === taxPhase) {
           if (journey) await tx.update(membershipBillingEvents)
             .set({ details: sql`${membershipBillingEvents.details} || ${JSON.stringify({ journey })}::jsonb` })
@@ -117,19 +121,17 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       previousCheckout = session.id;
     }
 
-    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
+    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
       .toString("base64url");
     const attempt = createHash("sha256").update(key).digest("hex");
     const metadata = { userId, membershipAttempt: attempt, membershipContributionOption: option, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
-    const [account] = await tx.select({ email: users.accountEmail, verified: users.accountEmailVerifiedAt }).from(users)
-      .where(eq(users.id, userId));
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
       client_reference_id: userId,
       ...(account?.email && account.verified ? { customer_email: account.email } : {}),
       ...membershipCheckoutBilling(cents),
       ...membershipCheckoutTax(taxMode),
-      locale,
+      locale: checkoutLocale,
       metadata,
       consent_collection: { terms_of_service: "required" },
       subscription_data: { metadata },
@@ -434,8 +436,9 @@ export async function manageRecurringMembership(userId: string, action: BillingA
       .where(eq(membershipBillingEvents.key, `withdrawal-pending:${row.subscriptionId}`));
     if (withdrawing) throw new BillingConflict("processing");
     if (action.kind === "portal") {
+      const [person] = await tx.select({ preference: users.websiteLanguage }).from(users).where(eq(users.id, userId));
       const session = await stripe().billingPortal.sessions.create({
-        customer: row.customerId, return_url: siteUrl(`/profile/membership?billing=returned&lang=${row.locale}`),
+        customer: row.customerId, locale: memberEmailLanguage(person?.preference), return_url: siteUrl(`/profile/membership?billing=returned&lang=${row.locale}`),
       });
       return { url: session.url };
     }

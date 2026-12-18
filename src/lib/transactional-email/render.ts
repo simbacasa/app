@@ -73,7 +73,7 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = assets) {
 @media only screen and (max-width:480px){.content{padding:21px 19px!important}.heading{font-size:28px!important}.mini-art{width:93px!important}.outer{padding:14px 8px 22px!important}.logo{width:152px!important}}
 [data-ogsc] .window-bar{background-color:#426862!important;color:#FFF5E3!important;border-color:#759C8F!important}
 </style></head><body style="margin:0;padding:0;background-color:#F0E7D5;color:#243C37;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">${escape(copy.heading)}</div>
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">${escape(copy.preheader)}</div>
 <table class="surface" role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F0E7D5" style="background-color:#F0E7D5"><tr><td class="outer" align="center" style="padding:22px 12px 25px">
 <!--[if mso]><table role="presentation" width="560"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;border-collapse:separate">
@@ -101,5 +101,5 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
       return fields.message_lines.map(({ line }) => `${escape(line)}<br>`).join("");
     });
   const plain = (design.scenario === "verify-email" || design.scenario === "ready-to-join") && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
-  return { html, text: plain, subject: copy.subject, preheader: copy.heading, fields };
+  return { html, text: plain, subject: copy.subject, preheader: copy.preheader, fields };
 }

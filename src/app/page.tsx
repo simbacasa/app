@@ -111,9 +111,7 @@ function Front({ signedIn, admitted, welcomeAction, showInvitation, action, comp
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/landing/brushy-peak-wide.webp" alt="" fetchPriority="high" />
       </picture>
-      <div className="landing-atmosphere-tints" aria-hidden="true">
-        <span data-sky="morning" /><span data-sky="evening" /><span data-sky="night" />
-      </div>
+      <div className="landing-atmosphere-tints" aria-hidden="true" />
 
       <div className={`landing-welcome ${compositionPreview ? signedIn ? "-top-2 sm:-top-5" : "-top-2 sm:-top-4" : ""}`}>
         <WindowTitleBar label={de ? "Willkommen bei SimbaCasa" : "Welcome to SimbaCasa"} className="landing-welcome-title"

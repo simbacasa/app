@@ -1,3 +1,4 @@
+import { memberEmailLanguage } from "./transactional-email/language";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -50,6 +51,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
     const approvalAt = person.communityApprovedAt!;
     const [previous] = await tx.select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
     if (previous?.paidAt) throw new JoiningCheckoutError("already-paid");
+    const checkoutLocale = memberEmailLanguage(person.websiteLanguage);
     const client = stripe();
     const taxMode = joiningTaxMode();
     if (previous) {
@@ -61,13 +63,13 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
         if (!intent || !["canceled", "requires_payment_method"].includes(intent.status)) throw new JoiningCheckoutError("pending");
       }
       if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()
-        && session.amount_total === cents && session.locale === locale && session.metadata?.joiningTaxMode === taxMode) return session.url;
+        && session.amount_total === cents && session.locale === checkoutLocale && session.metadata?.joiningTaxMode === taxMode) return session.url;
       if (session.status === "open") await client.checkout.sessions.expire(session.id);
     }
     const price = await client.prices.retrieve(process.env.STRIPE_COMMUNITY_JOINING_PRICE!);
     if (!price.active || price.livemode || price.type !== "one_time" || price.currency !== "eur"
       || price.unit_amount !== JOINING_CENTS || price.tax_behavior !== "inclusive") throw new JoiningCheckoutError("unavailable");
-    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode, locale, cents])).digest("hex");
+    const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode, locale, checkoutLocale, cents])).digest("hex");
     // The configured €5 price is the suggestion. Other amounts reuse its product so reports stay together.
     const lineItem = cents === JOINING_CENTS ? { price: price.id, quantity: 1 } : {
       price_data: { currency: "eur", product: typeof price.product === "string" ? price.product : price.product.id,
@@ -78,7 +80,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
       mode: "payment",
       ...membershipCheckoutTax(taxMode),
       invoice_creation: { enabled: true, invoice_data: { metadata: { purpose: JOINING_PURPOSE } } },
-      locale,
+      locale: checkoutLocale,
       client_reference_id: userId,
       customer_email: person.accountEmail ?? undefined,
       metadata: { purpose: JOINING_PURPOSE, approval: approvalAt.toISOString(), joiningTaxMode: taxMode, joiningAmount: String(cents) },

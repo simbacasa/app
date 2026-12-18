@@ -16,11 +16,33 @@ async function exportCollection() {
       const copy = variants[locale];
       const design: EmailDesign = { scenario: scenario as EmailScenario, locale };
       const alias = emailAlias(design);
-      const record = locale === "de"
-        ? "Referenz: SC-DEMO-000000000000000000000000000000000042\nName: Alexandra Magdalena Beispiel-Vorführungsname\nJahresbeitrag inkl. Steuern: 20,00 €\nDies ist ein fiktiver Datensatz zur Designprüfung."
-        : "Reference: SC-DEMO-000000000000000000000000000000000042\nName: Alexandra Magdalena Example-Reviewname\nAnnual contribution including tax: €20.00\nThis record contains synthetic data for design review.";
-      const previewText = (scenario === "membership-contract" ? record : copy.intro)
-        + (["cancellation-received", "cancellation-confirmed", "withdrawal-received", "refund-confirmed"].includes(scenario) ? "\n\n" + record : "");
+      const de = locale === "de";
+      const amounts = de ? "20,00 €" : "€20.00";
+      const reference = "SC-2028-0042";
+      const recordSamples: Partial<Record<EmailScenario, [string, string]>> = {
+        "membership-contract": [
+          `Contract reference: ${reference}\nTerms version: December 2027\nAnnual contribution including tax: ${amounts}\nStart date: 15 January 2027\nFirst renewal: 15 January 2028`,
+          `Vertragsreferenz: ${reference}\nStand der Bedingungen: Dezember 2027\nJahresbeitrag inkl. Steuern: ${amounts}\nBeginn: 15. Januar 2027\nErste Verlängerung: 15. Januar 2028`,
+        ],
+        "cancellation-received": [
+          `Declaration received: 10 December 2027, 14:32 (Berlin time)\nContract: ${reference}\nType: Ordinary cancellation\nRequested end: Earliest applicable date`,
+          `Erklärung eingegangen: 10. Dezember 2027, 14:32 Uhr (Berliner Zeit)\nVertrag: ${reference}\nArt: Ordentliche Kündigung\nGewünschtes Ende: Zum nächstmöglichen Termin`,
+        ],
+        "cancellation-confirmed": [
+          `Your publishing membership ends on 15 January 2028. Your community access continues.\n\nContract: ${reference}\nDeclaration received: 10 December 2027, 14:32 (Berlin time)`,
+          `Deine Mitgliedschaft zum Veröffentlichen endet am 15. Januar 2028. Du bleibst Teil unserer Community.\n\nVertrag: ${reference}\nErklärung eingegangen: 10. Dezember 2027, 14:32 Uhr (Berliner Zeit)`,
+        ],
+        "withdrawal-received": [
+          `Declaration received: 19 January 2027, 09:16 (Berlin time)\nContract: ${reference}\nDeclaration: I withdraw from my publishing membership.`,
+          `Erklärung eingegangen: 19. Januar 2027, 09:16 Uhr (Berliner Zeit)\nVertrag: ${reference}\nErklärung: Ich widerrufe meine Mitgliedschaft zum Veröffentlichen.`,
+        ],
+        "refund-confirmed": [
+          `Contract: ${reference}\nRefund issued: 20 January 2027\nRefund amount: ${amounts}`,
+          `Vertrag: ${reference}\nRückerstattung veranlasst: 20. Januar 2027\nErstatteter Betrag: ${amounts}`,
+        ],
+      };
+      const record = recordSamples[scenario as EmailScenario]?.[de ? 1 : 0];
+      const previewText = record ? (scenario === "membership-contract" || scenario === "cancellation-confirmed" ? record : `${copy.intro}\n\n${record}`) : copy.intro;
       const examplePath = ({
         "verify-email": "/account-email/confirm?token=PREVIEW-ONLY",
         "ready-to-join": "/join/activate",
@@ -44,26 +66,45 @@ async function exportCollection() {
   }
   await writeFile(join(output, "manifest.json"), JSON.stringify(items.map(({ preview, ...metadata }) => metadata), null, 2));
   await writeFile(join(output, "index.html"), `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SimbaCasa email review</title>
-<style>body{background:#f8f3e9;color:#014e4c;font:16px Arial,sans-serif;max-width:1120px;padding:1rem;margin:auto}h1{font:2rem Georgia,serif}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:1rem 0}label{display:grid;gap:4px}select,button{font:inherit;padding:.45rem}.frames{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:20px}iframe{display:block;width:100%;height:940px;border:1px solid #d8cfbe;background:#f0e7d5}@media(max-width:850px){.frames{grid-template-columns:1fr}.desktop-preview{display:none}.mobile-preview{max-width:390px}}</style>
+<style>
+body{background:#f8f3e9;color:#014e4c;font:16px Arial,sans-serif;max-width:1260px;padding:1rem;margin:auto} h1{font:2rem Georgia,serif} h2{margin-bottom:.4rem}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:1rem 0} label{display:grid;gap:4px} select{font:inherit;padding:.45rem}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:2rem} .pair article{min-width:0}
+iframe{display:block;width:100%;height:940px;border:1px solid #d8cfbe;background:#f0e7d5} .subject{margin:.5rem 0} .preheader{font-size:.875rem}
+@media(max-width:720px){.pair{grid-template-columns:1fr}}
+</style>
 <h1>SimbaCasa · Transactional emails</h1>
-<div class="controls"><label>Scenario<select id="scenario"></select></label><label>Language<select id="locale"><option value="en">English</option><option value="de">Deutsch</option></select></label><label>Appearance<select id="appearance"><option value="">Light</option><option value="dark">Dark simulation</option><option value="blocked">Images hidden</option></select></label></div>
-<p id="subject"></p><div class="frames"><section class="desktop-preview"><h2>Desktop</h2><iframe title="Desktop email preview" sandbox="allow-same-origin"></iframe></section><section class="mobile-preview"><h2>Mobile · 390 px</h2><iframe title="Mobile email preview" sandbox="allow-same-origin"></iframe></section></div>
+<p>20 scenarios in English and German. Sample records are fictional and links are disabled.</p>
+<div class="controls"><label>Scenario<select id="scenario"></select></label><label>Appearance<select id="appearance"><option value="">Light</option><option value="dark">Dark simulation</option><option value="blocked">Images hidden</option></select></label></div>
+<div id="previews"></div>
 <script>
 const items=${JSON.stringify(items).replaceAll("<", "\\u003c")};
-const scenario=document.getElementById("scenario"), locale=document.getElementById("locale"), appearance=document.getElementById("appearance");
-for(const item of items.filter(item=>item.locale==="en"))scenario.add(new Option(item.label,item.scenario));
+const selector=document.getElementById("scenario"), appearance=document.getElementById("appearance"), previews=document.getElementById("previews");
+const scenarios=items.filter(item=>item.locale==="en");
+for(const item of scenarios) selector.add(new Option(item.label,item.scenario));
+selector.add(new Option("All 20 scenarios","all"));
 function render(){
- const item=items.find(item=>item.scenario===scenario.value&&item.locale===locale.value);
- document.getElementById("subject").textContent=item.subject;
- let html=item.preview;
- html=html.replace(/@media [(]prefers-color-scheme:dark[)] [{]([\\s\\S]*?)\\n[}]/, (_,rules)=>appearance.value==="dark"?rules:"");
- if(appearance.value==="blocked")html=html.replace(/<img[^>]+alt="([^"]*)"[^>]*>/g, "$1");
- for(const f of document.querySelectorAll("iframe")){
-  f.onload=async()=>{const doc=f.contentDocument;if(!doc||!f.offsetWidth)return;await doc.fonts.ready;f.style.height=Math.ceil(doc.body.getBoundingClientRect().height+2)+"px";};
-  f.srcdoc=html;
+ previews.replaceChildren();
+ for(const entry of scenarios.filter(item=>selector.value==="all"||item.scenario===selector.value)){
+  const section=document.createElement("section");
+  const heading=document.createElement("h2");heading.textContent=entry.label;section.append(heading);
+  const pair=document.createElement("div");pair.className="pair";section.append(pair);previews.append(section);
+  for(const item of items.filter(item=>item.scenario===entry.scenario)){
+   const article=document.createElement("article");article.lang=item.locale;pair.append(article);
+   const name=item.locale==="de"?"Deutsch":"English";
+   const h=document.createElement("h3");h.textContent=name;article.append(h);
+   for(const [css,value] of [["subject",item.subject],["preheader",item.preheader]]){
+    const p=document.createElement("p");p.className=css;p.textContent=value;article.append(p);
+   }
+   const frame=document.createElement("iframe");frame.title=entry.label+" · "+name;frame.setAttribute("sandbox","allow-same-origin");article.append(frame);
+   frame.onload=async()=>{const doc=frame.contentDocument;if(!doc)return;await doc.fonts.ready;frame.style.height=Math.ceil(doc.body.getBoundingClientRect().height+2)+"px";};
+   let html=item.preview.replace(/@media [(]prefers-color-scheme:dark[)] [{]([\\s\\S]*?)\\n[}]/,(_,rules)=>appearance.value==="dark"?rules:"");
+   if(appearance.value==="blocked")html=html.replace(/<img[^>]+alt="([^"]*)"[^>]*>/g,"$1");
+   frame.srcdoc=html;
+  }
  }
 }
-for(const input of [scenario,locale,appearance])input.addEventListener("change",render);render();
+for(const input of [selector,appearance])input.addEventListener("change",render);render();
 </script>`);
 }
 

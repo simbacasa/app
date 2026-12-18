@@ -1,3 +1,4 @@
+import { memberEmailLanguage } from "./transactional-email/language";
 import { publishingEmailBody, publishingEmailScenario } from "./transactional-email/publishing";
 import { experienceNotices } from "./home-sharing-experiences";
 import { experiencesEnabled } from "./pilot-flags";
@@ -140,7 +141,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   const stillActionable = new Date(now.getTime() - 6 * DAY_MS);
   const missedAdvanceAndExpiry = and(unsent(endKey), unsent(expiredKey));
   const hiddenKey = sql`'membership-posts-hidden:' || ${m.id}`;
-  const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId, locale: membershipBilling.locale,
+  const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId, locale: channel === "email" ? users.websiteLanguage : membershipBilling.locale,
   })
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
@@ -173,7 +174,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
     }
     if (!count) continue;
     const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : "ending";
-    out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind, locale: row.locale ?? "en",
+    out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind, locale: memberEmailLanguage(row.locale),
       details: { count, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
   }
   return out;

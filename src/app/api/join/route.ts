@@ -1,3 +1,4 @@
+import { memberEmailLanguage } from "@/lib/transactional-email/language";
 import { after } from "next/server";
 import { sendAccountEmailLink } from "@/lib/account-email";
 import { communityApplicationSchema, submitCommunityApplication } from "@/lib/community-application";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
       if (result.status !== "submitted") return Response.json({ code: result.status }, { status: result.status === "telegram-unavailable" ? 503 : 409 });
       if (result.delivery.status === "send") {
         const { email, token } = result.delivery;
-        after(() => sendAccountEmailLink(email, token, input.de === true));
+        after(() => sendAccountEmailLink(email, token, memberEmailLanguage(user.websiteLanguage) === "de"));
       }
       return Response.json({ ok: true });
     }

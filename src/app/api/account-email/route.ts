@@ -1,3 +1,4 @@
+import { memberEmailLanguage } from "@/lib/transactional-email/language";
 import { after } from "next/server";
 import { accountEmailDeliveryAvailable } from "@/lib/billing-email";
 import { accountEmailInput, requestAccountEmail, sendAccountEmailLink } from "@/lib/account-email";
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
     if (result.status === "unavailable") return Response.json({ code: "unavailable" }, { status: 409 });
     if (result.status === "wait") return Response.json({ code: "wait" }, { status: 429 });
     const deliveryReady = accountEmailDeliveryAvailable(parsed.data);
-    if (result.status === "send") after(() => sendAccountEmailLink(result.email, result.token, body?.de === true));
+    if (result.status === "send") after(() => sendAccountEmailLink(result.email, result.token, memberEmailLanguage(user.websiteLanguage) === "de"));
     return Response.json({ code: result.status, deliveryReady });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ code: "unavailable" }, { status: 503 });

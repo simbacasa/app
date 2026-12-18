@@ -1,8 +1,9 @@
+import { memberEmailLanguage } from "./transactional-email/language";
 import type { EmailDesign, EmailScenario } from "./transactional-email/render";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges, publishingMemberships } from "@/db/schema";
+import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { billingDate, contribution, membershipTestEmails, renewalGraceEnd, unpaidEndsAt } from "./membership-contract";
 import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
 import { todayInBerlin } from "./dates";
@@ -49,11 +50,12 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
   const dispatch = alias(billingEmailDispatches, "membership_mail_dispatch");
   const kinds: (typeof membershipBillingMail.$inferSelect)["kind"][] = ["contract", "refund", "cancelled", "cancellation-date", "ended-unpaid", "publishing-notice"];
   if (!stripePaymentNotices) kinds.push("30", "7", "failed", "failed-7");
-  const queue = await db.select({ message: membershipBillingMail, member: membershipBilling, scheduled: membershipScheduledChanges, dispatchState: dispatch.state })
+  const queue = await db.select({ message: membershipBillingMail, member: membershipBilling, scheduled: membershipScheduledChanges, preference: users.websiteLanguage, dispatchState: dispatch.state })
     .from(membershipBillingMail).leftJoin(membershipBilling, eq(membershipBillingMail.userId, membershipBilling.userId))
     .leftJoin(membershipScheduledChanges, and(eq(membershipScheduledChanges.userId, membershipBilling.userId),
       eq(membershipScheduledChanges.subscriptionId, membershipBilling.subscriptionId),
       eq(membershipScheduledChanges.effectiveAt, membershipBillingMail.periodAt)))
+    .leftJoin(users, eq(users.id, membershipBillingMail.userId))
     .leftJoin(dispatch, eq(dispatch.key, membershipBillingMail.key))
     .where(and(isNull(membershipBillingMail.sentAt), inArray(membershipBillingMail.kind, kinds),
       onlyUserId ? eq(membershipBillingMail.userId, onlyUserId) : undefined,
@@ -63,9 +65,9 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       or(isNull(dispatch.key), billingDispatchReady(dispatch, now))))
     .orderBy(membershipBillingMail.periodAt).limit(onlyUserId ? 5 : 50);
   let sent = 0;
-  for (const { message, member, scheduled, dispatchState } of queue) {
+  for (const { message, member, scheduled, preference, dispatchState } of queue) {
     const { kind, periodAt, key, payload } = message;
-    const locale = member?.locale === "de" ? "de" : "en";
+    const locale = memberEmailLanguage(preference);
     const manage = siteUrl(locale === "de" ? "/profile/membership?lang=de" : "/profile/membership");
     const cancel = siteUrl(locale === "de" ? "/membership/cancel?lang=de" : "/membership/cancel");
     const scenario: EmailScenario | undefined = ({
@@ -108,28 +110,28 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       continue;
     }
     const date = billingDate(periodAt, "en");
-    const amount = contribution(scheduled?.contributionCents ?? member.contributionCents, member.locale);
+    const amount = contribution(scheduled?.contributionCents ?? member.contributionCents, locale);
     let subject: string;
     let body: string;
     if (isReminder) {
       const annual = (scheduled?.billingInterval ?? member.billingInterval) === "year";
-      const de = member.locale === "de";
+      const de = locale === "de";
       subject = de ? "Deine SimbaCasa-Mitgliedschaft verlängert sich bald" : "Your SimbaCasa membership renews soon";
       body = de
-        ? `Deine Mitgliedschaft verlängert sich am ${billingDate(periodAt, "de")}. Dein ${annual ? "Jahresbeitrag" : "Monatsbeitrag"} beträgt ${amount}. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.`
-        : `Your membership renews on ${date}. Your ${annual ? "annual" : "monthly"} contribution is ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
+        ? `Deine Mitgliedschaft zum Veröffentlichen verlängert sich am ${billingDate(periodAt, "de")}. Dein ${annual ? "Jahresbeitrag" : "Monatsbeitrag"} beträgt ${amount}. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.`
+        : `Your publishing membership renews on ${date}. Your ${annual ? "annual" : "monthly"} contribution is ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
     } else if (kind === "failed" || kind === "failed-7") {
-      subject = "Please check your payment method";
+      subject = locale === "de" ? "Bitte prüfe deine Zahlungsdaten" : "Please check your payment details";
       const graceUntil = member.graceUntil ?? renewalGraceEnd(periodAt);
       const grace = billingDate(graceUntil, "en");
       const end = billingDate(unpaidEndsAt(periodAt), "en");
       if (locale === "de") {
         const graceDe = billingDate(graceUntil, locale);
         const endDe = billingDate(unpaidEndsAt(periodAt), locale);
-        body = `${kind === "failed-7" ? "Deine Verlängerungszahlung steht noch aus." : "Deine Verlängerungszahlung ist fehlgeschlagen."} Bitte prüfe deine Zahlungsdaten im Profil. Für neue Beiträge brauchst du eine bestätigte Zahlung. Berechtigte bezahlte Beiträge bleiben bis zum ${graceDe} sichtbar. Falls die Zahlung ausbleibt, endet der offene Zahlungsvorgang am ${endDe}. Dein verifizierter Community-Zugang bleibt bestehen.`;
+        body = `${kind === "failed-7" ? "Deine Zahlung steht noch aus." : "Die Zahlung für deine Mitgliedschaft hat nicht geklappt."} Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Berechtigte bezahlte Beiträge bleiben bis zum ${graceDe} sichtbar. Falls die Zahlung ausbleibt, endet der offene Zahlungsvorgang am ${endDe}. Du bleibst Teil unserer Community.`;
       } else body = `${kind === "failed-7" ? "Your renewal payment is still outstanding." : "Your renewal payment didn’t go through."} Update your payment method from your profile. New posts require a confirmed payment. Existing eligible paid posts remain visible until ${grace}. If the renewal remains unpaid, the pending charge is closed on ${end}. Your verified community access stays active.`;
     } else if (kind === "ended-unpaid") {
-      subject = "Your membership has ended";
+      subject = locale === "de" ? "Deine Mitgliedschaft zum Veröffentlichen ist beendet" : "Your publishing membership has ended";
       body = locale === "de" ? "Der offene Beitrag wurde erlassen. Dein Community-Konto bleibt aktiv. Geschützte Beiträge aus der Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen."
         : "The unpaid contribution has been waived. Your community account remains active. Protected free-launch posts stay eligible for discovery.";
     } else {

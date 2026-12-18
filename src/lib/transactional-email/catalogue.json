@@ -8,17 +8,19 @@
       "action": "Confirm my email",
       "lion": "brand-review-lion-1.png",
       "window": "Email confirmation",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Your confirmation link is valid for 30 minutes."
     },
     "de": {
       "label": "Verify email address",
-      "subject": "🦁 Bestätige deine SimbaCasa-E-Mail-Adresse",
+      "subject": "🦁 Bestätige deine E-Mail-Adresse für SimbaCasa",
       "heading": "Bestätige deine E-Mail-Adresse",
-      "intro": "Du bist SimbaCasa einen Schritt näher.\n\nBestätige deine E-Mail-Adresse, um fortzufahren. Der Link ist 30 Minuten gültig.\n\nFalls du die Anfrage nicht gestellt hast, kannst du diese E-Mail ignorieren.",
+      "intro": "Schön, dass du dabei sein möchtest!\n\nBestätige deine E-Mail-Adresse, damit du weitermachen kannst. Der Link ist 30 Minuten gültig.\n\nDu hast den Link nicht angefordert? Dann kannst du diese E-Mail einfach ignorieren.",
       "action": "E-Mail bestätigen",
       "lion": "brand-review-lion-1.png",
       "window": "E-Mail-Bestätigung",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Dein Bestätigungslink ist 30 Minuten gültig."
     }
   },
   "ready-to-join": {
@@ -26,21 +28,23 @@
       "label": "Ready to join",
       "subject": "🦁 Your application was approved!",
       "heading": "Your application was approved!",
-      "intro": "Your application has been approved. We're happy to welcome you to SimbaCasa.\n\nActivate your profile to join the community.",
+      "intro": "Your application was approved. We’re glad you’re joining SimbaCasa.\n\nActivate your profile to join the community.",
       "action": "Join the pride",
       "lion": "brand-review-lion-2.png",
       "window": "Your application",
-      "placement": "postcard"
+      "placement": "postcard",
+      "preheader": "Activate your profile to join the community."
     },
     "de": {
       "label": "Bereit zum Beitritt",
-      "subject": "🦁 Deine Bewerbung wurde angenommen!",
-      "heading": "Deine Bewerbung wurde angenommen!",
-      "intro": "Deine Bewerbung wurde angenommen. Wir freuen uns, dich bei SimbaCasa willkommen zu heißen.\n\nAktiviere jetzt dein Profil, um Teil der Community zu werden.",
-      "action": "Teil der Community werden",
+      "subject": "🦁 Du bist dabei!",
+      "heading": "Du bist dabei!",
+      "intro": "Wir haben deine Bewerbung angenommen. Schön, dass du Teil von SimbaCasa wirst!\n\nAktiviere dein Profil, um der Community beizutreten.",
+      "action": "Profil aktivieren",
       "lion": "brand-review-lion-2.png",
       "window": "Deine Bewerbung",
-      "placement": "postcard"
+      "placement": "postcard",
+      "preheader": "Aktiviere dein Profil, um der Community beizutreten."
     }
   },
   "membership-contract": {
@@ -52,17 +56,19 @@
       "action": "My membership",
       "lion": "brand-review-lion-3.png",
       "window": "Your annual membership",
-      "placement": "postcard"
+      "placement": "postcard",
+      "preheader": "Your contract details and publishing membership."
     },
     "de": {
       "label": "Membership confirmation",
-      "subject": "🦁 Bestätigung deiner SimbaCasa-Mitgliedschaft",
+      "subject": "🦁 Dein Vertrag für die Mitgliedschaft zum Veröffentlichen",
       "heading": "Danke für deinen Beitrag!",
-      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist aktiv. Danke, dass du uns hilfst, SimbaCasa unabhängig, fair und zugänglich zu halten.",
-      "action": "Meine Mitgliedschaft",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist aktiv. Hier findest du deine Vertragsdaten. Danke, dass du SimbaCasa unterstützt!",
+      "action": "Mitgliedschaft verwalten",
       "lion": "brand-review-lion-3.png",
-      "window": "Deine Jahresmitgliedschaft",
-      "placement": "postcard"
+      "window": "Dein Vertrag",
+      "placement": "postcard",
+      "preheader": "Dein Vertrag und die Daten zu deiner Mitgliedschaft."
     }
   },
   "renewal-reminder-30": {
@@ -74,17 +80,19 @@
       "action": "Manage membership",
       "lion": "lion-0bfeaee72c.png",
       "window": "Membership renewal",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Check your next contribution and renewal date."
     },
     "de": {
       "label": "Renewal reminder · 30 days",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft verlängert sich bald",
+      "subject": "🦁 Deine Mitgliedschaft verlängert sich bald",
       "heading": "Deine Mitgliedschaft verlängert sich bald",
-      "intro": "Deine Mitgliedschaft verlängert sich am 15. Januar 2028. Dein jährlicher Beitrag beträgt 20,00 € inklusive Steuern. Du kannst deinen Beitrag für die Verlängerung ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen verlängert sich am 15. Januar 2028. Dein Jahresbeitrag beträgt 20,00 € inklusive Steuern. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.",
       "action": "Mitgliedschaft verwalten",
       "lion": "lion-0bfeaee72c.png",
-      "window": "Mitgliedschaft verlängern",
-      "placement": "heading"
+      "window": "Deine Verlängerung",
+      "placement": "heading",
+      "preheader": "Hier findest du deinen nächsten Beitrag und den Termin."
     }
   },
   "renewal-reminder-7": {
@@ -96,17 +104,19 @@
       "action": "Manage membership",
       "lion": "lion-0bfeaee72c.png",
       "window": "Membership renewal",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Your next renewal is coming up."
     },
     "de": {
       "label": "Renewal reminder · 7 days",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft verlängert sich bald",
+      "subject": "🦁 Deine Mitgliedschaft verlängert sich bald",
       "heading": "Deine Mitgliedschaft verlängert sich bald",
-      "intro": "Deine Mitgliedschaft verlängert sich am 15. Januar 2028. Dein jährlicher Beitrag beträgt 20,00 € inklusive Steuern. Du kannst deinen Beitrag für die Verlängerung ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen verlängert sich am 15. Januar 2028. Dein Jahresbeitrag beträgt 20,00 € inklusive Steuern. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.",
       "action": "Mitgliedschaft verwalten",
       "lion": "lion-0bfeaee72c.png",
-      "window": "Mitgliedschaft verlängern",
-      "placement": "heading"
+      "window": "Deine Verlängerung",
+      "placement": "heading",
+      "preheader": "Deine Verlängerung steht bald an."
     }
   },
   "membership-reactivated": {
@@ -114,21 +124,23 @@
       "label": "Membership reactivated",
       "subject": "🦁 Your SimbaCasa membership is active again",
       "heading": "Your publishing membership is active again",
-      "intro": "Your publishing membership is active again. Your verified community access continues.",
+      "intro": "Your publishing membership is active again. You can share a home or post a search.",
       "action": "My membership",
       "lion": "brand-review-lion-3.png",
       "window": "Your annual membership",
-      "placement": "postcard"
+      "placement": "postcard",
+      "preheader": "You can publish home offers and searches again."
     },
     "de": {
       "label": "Membership reactivated",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft ist wieder aktiv",
-      "heading": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv",
-      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Dein verifizierter Community-Zugang besteht weiter.",
-      "action": "Meine Mitgliedschaft",
+      "subject": "🦁 Du kannst wieder auf SimbaCasa veröffentlichen",
+      "heading": "Deine Mitgliedschaft ist wieder aktiv",
+      "intro": "Du kannst wieder ein Zuhause anbieten oder eine Suche veröffentlichen.",
+      "action": "Mitgliedschaft verwalten",
       "lion": "brand-review-lion-3.png",
-      "window": "Deine Jahresmitgliedschaft",
-      "placement": "postcard"
+      "window": "Mitgliedschaft zum Veröffentlichen",
+      "placement": "postcard",
+      "preheader": "Du kannst wieder Wohnangebote und Suchen veröffentlichen."
     }
   },
   "membership-ending": {
@@ -140,17 +152,19 @@
       "action": "My membership",
       "lion": "",
       "window": "Your annual membership",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "See when your publishing membership ends."
     },
     "de": {
       "label": "Membership ending",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft läuft bald aus",
+      "subject": "🦁 Deine Mitgliedschaft zum Veröffentlichen endet bald",
       "heading": "Deine Mitgliedschaft endet bald",
-      "intro": "Deine Mitgliedschaft endet am 15. Januar 2028. Deine betroffenen kostenpflichtigen Beiträge bleiben bis zum 22. Januar 2028 online. Dein verifizierter Community-Zugang bleibt bestehen.",
-      "action": "Meine Mitgliedschaft",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen endet am 15. Januar 2028. Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 online. Du bleibst Teil unserer Community.",
+      "action": "Mitgliedschaft verwalten",
       "lion": "",
-      "window": "Deine Jahresmitgliedschaft",
-      "placement": "none"
+      "window": "Mitgliedschaft zum Veröffentlichen",
+      "placement": "none",
+      "preheader": "Hier steht, wann deine Mitgliedschaft zum Veröffentlichen endet."
     }
   },
   "membership-ended-posts": {
@@ -162,17 +176,19 @@
       "action": "My membership",
       "lion": "",
       "window": "Your annual membership",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Your community access continues."
     },
     "de": {
       "label": "Membership ended",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft ist beendet",
+      "subject": "🦁 Deine Mitgliedschaft zum Veröffentlichen ist beendet",
       "heading": "Deine Mitgliedschaft ist beendet",
-      "intro": "Für neue Beiträge brauchst du eine aktive Mitgliedschaft. Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 online. Dein verifizierter Community-Zugang bleibt bestehen.",
-      "action": "Meine Mitgliedschaft",
+      "intro": "Für neue Beiträge brauchst du eine aktive Mitgliedschaft zum Veröffentlichen. Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 online. Du bleibst Teil unserer Community.",
+      "action": "Mitgliedschaft verwalten",
       "lion": "",
-      "window": "Deine Jahresmitgliedschaft",
-      "placement": "none"
+      "window": "Mitgliedschaft zum Veröffentlichen",
+      "placement": "none",
+      "preheader": "Du bleibst Teil unserer Community."
     }
   },
   "payment-failed": {
@@ -184,17 +200,19 @@
       "action": "Manage membership",
       "lion": "",
       "window": "Payment details",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "You can review your payment details in your membership."
     },
     "de": {
       "label": "Failed renewal payment",
-      "subject": "🦁 Bitte prüfe deine SimbaCasa-Zahlungsmethode",
-      "heading": "Deine Verlängerungszahlung ist fehlgeschlagen",
-      "intro": "Deine Verlängerungszahlung ist fehlgeschlagen. Bitte prüfe deine Zahlungsdaten. Neue Beiträge setzen eine bestätigte Zahlung voraus. Bestehende berechtigte kostenpflichtige Beiträge bleiben bis zum 22. Januar 2028 sichtbar. Bleibt die Zahlung aus, wird die offene Forderung am 29. Januar 2028 geschlossen. Dein verifizierter Community-Zugang bleibt bestehen.",
+      "subject": "🦁 Die Zahlung für deine Mitgliedschaft hat nicht geklappt",
+      "heading": "Die Zahlung hat nicht geklappt",
+      "intro": "Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Deine berechtigten Beiträge bleiben bis zum 22. Januar 2028 online. Wenn die Zahlung ausbleibt, schließen wir den offenen Zahlungsvorgang am 29. Januar 2028. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
       "lion": "",
       "window": "Zahlungsdaten",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Du kannst deine Zahlungsdaten in deiner Mitgliedschaft prüfen."
     }
   },
   "payment-failed-reminder": {
@@ -206,39 +224,43 @@
       "action": "Manage membership",
       "lion": "",
       "window": "SimbaCasa · Payment still due",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Review the outstanding payment in your membership."
     },
     "de": {
       "label": "Outstanding payment reminder",
-      "subject": "🦁 Deine SimbaCasa-Zahlung steht noch aus",
-      "heading": "Zahlung steht noch aus",
-      "intro": "Deine Verlängerungszahlung ist noch offen. Bitte prüfe deine Zahlungsdaten. Bestehende berechtigte kostenpflichtige Beiträge bleiben bis zum 22. Januar 2028 sichtbar; neue Beiträge setzen eine bestätigte Zahlung voraus. Bleibt die Zahlung aus, wird die offene Forderung am 29. Januar 2028 geschlossen. Dein verifizierter Community-Zugang bleibt bestehen.",
+      "subject": "🦁 Deine Zahlung steht noch aus",
+      "heading": "Deine Zahlung steht noch aus",
+      "intro": "Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Deine berechtigten Beiträge bleiben bis zum 22. Januar 2028 online. Wenn die Zahlung ausbleibt, schließen wir den offenen Zahlungsvorgang am 29. Januar 2028. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
       "lion": "",
-      "window": "SimbaCasa · Zahlung steht noch aus",
-      "placement": "none"
+      "window": "Offene Zahlung",
+      "placement": "none",
+      "preheader": "In deiner Mitgliedschaft findest du die offene Zahlung."
     }
   },
   "refund-confirmed": {
     "en": {
       "label": "Refund confirmation",
       "subject": "🦁 Your SimbaCasa refund",
-      "heading": "Your refund has been processed",
+      "heading": "Your refund has been issued",
       "intro": "Your withdrawal was processed and the relevant membership ended. The refund goes to the original payment method. It may take a few days to appear.",
       "action": "",
       "lion": "",
       "window": "Refund confirmation",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Your refund goes to the original payment method."
     },
     "de": {
       "label": "Refund confirmation",
-      "subject": "🦁 Bestätigung deiner SimbaCasa-Erstattung",
-      "heading": "Deine Erstattung wurde bearbeitet",
-      "intro": "Dein Widerruf wurde bearbeitet und die betroffene Mitgliedschaft beendet. Die Erstattung geht an das ursprünglich verwendete Zahlungsmittel. Die Gutschrift kann einige Tage dauern.",
+      "subject": "🦁 Deine Rückerstattung für SimbaCasa",
+      "heading": "Deine Rückerstattung wurde veranlasst",
+      "intro": "Wir haben deinen Widerruf bearbeitet und die betroffene Mitgliedschaft beendet. Das Geld geht an das Zahlungsmittel zurück, mit dem du bezahlt hast. Bis zur Gutschrift kann es ein paar Tage dauern.",
       "action": "",
       "lion": "",
       "window": "Rückerstattung",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Das Geld geht an dein ursprünglich verwendetes Zahlungsmittel zurück."
     }
   },
   "unpaid-ended": {
@@ -250,17 +272,19 @@
       "action": "My membership",
       "lion": "",
       "window": "Your annual membership",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "The outstanding contribution has been waived."
     },
     "de": {
       "label": "Unpaid membership ended",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft ist beendet",
+      "subject": "🦁 Deine Mitgliedschaft zum Veröffentlichen ist beendet",
       "heading": "Deine Mitgliedschaft ist beendet",
-      "intro": "Der unbezahlte Beitrag wurde erlassen. Dein Community-Konto bleibt aktiv. Geschützte Beiträge aus der kostenlosen Startphase bleiben weiterhin auffindbar.",
-      "action": "Meine Mitgliedschaft",
+      "intro": "Wir haben dir den offenen Beitrag erlassen. Du bleibst Teil unserer Community. Deine geschützten Beiträge aus der kostenlosen Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen.",
+      "action": "Mitgliedschaft verwalten",
       "lion": "",
-      "window": "Deine Jahresmitgliedschaft",
-      "placement": "none"
+      "window": "Mitgliedschaft zum Veröffentlichen",
+      "placement": "none",
+      "preheader": "Wir haben dir den offenen Beitrag erlassen."
     }
   },
   "cancellation-received": {
@@ -272,17 +296,19 @@
       "action": "",
       "lion": "",
       "window": "Cancellation request",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Your original declaration is included below."
     },
     "de": {
       "label": "Cancellation received",
-      "subject": "🦁 Eingangsbestätigung deiner Kündigung",
-      "heading": "Wir haben deine Kündigung erhalten",
-      "intro": "Diese E-Mail bestätigt den Eingang deiner Kündigungserklärung. Deine ursprüngliche Erklärung und die zum Eingangszeitpunkt verfügbaren Angaben findest du unten. Wird das Vertragsende noch geprüft, bestätigen wir es gesondert.",
+      "subject": "🦁 Wir haben deine Kündigung erhalten",
+      "heading": "Deine Kündigung ist eingegangen",
+      "intro": "Unten findest du deine Kündigung und die Angaben, die uns bei Eingang vorlagen. Falls wir das Vertragsende noch prüfen, bestätigen wir dir den Termin separat.",
       "action": "",
       "lion": "",
       "window": "Kündigung",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Deine Kündigung findest du unten in dieser E-Mail."
     }
   },
   "cancellation-confirmed": {
@@ -294,17 +320,19 @@
       "action": "My membership",
       "lion": "lion-267de60ba3.png",
       "window": "Cancellation confirmation",
-      "placement": "after-record"
+      "placement": "after-record",
+      "preheader": "Keep this confirmation for your records."
     },
     "de": {
       "label": "Cancellation confirmed",
-      "subject": "🦁 Bestätigung deiner Kündigung",
+      "subject": "🦁 Deine Kündigung ist bestätigt",
       "heading": "Deine Kündigung ist bestätigt",
-      "intro": "Deine Mitgliedschaft endet am 15. Januar 2028. Dein verifizierter Community-Zugang bleibt bestehen. Bewahre diese Bestätigung bitte auf.",
-      "action": "Meine Mitgliedschaft",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen endet am 15. Januar 2028. Du bleibst Teil unserer Community. Bewahre diese Bestätigung bitte auf.",
+      "action": "Mitgliedschaft ansehen",
       "lion": "lion-267de60ba3.png",
       "window": "Kündigungsbestätigung",
-      "placement": "after-record"
+      "placement": "after-record",
+      "preheader": "Bewahre diese Bestätigung bitte auf."
     }
   },
   "withdrawal-received": {
@@ -312,21 +340,23 @@
       "label": "Withdrawal received",
       "subject": "🦁 We received your withdrawal",
       "heading": "We’ve received your withdrawal",
-      "intro": "This confirms receipt of your withdrawal declaration, not a decision on its eligibility or a completed refund. We’ll process any refund due under the applicable statutory rules. Your original declaration is included below.",
+      "intro": "Your original withdrawal declaration is included below. This email confirms receipt. We still need to determine whether your withdrawal is effective and whether a refund is due. We’ll process any refund due under the applicable statutory rules.",
       "action": "",
       "lion": "",
       "window": "Withdrawal request",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Your original declaration is included below."
     },
     "de": {
       "label": "Withdrawal received",
-      "subject": "🦁 Eingangsbestätigung deines Widerrufs",
-      "heading": "Wir haben deinen Widerruf erhalten",
-      "intro": "Diese E-Mail bestätigt den Eingang deines Widerrufs, nicht die Entscheidung über seine Wirksamkeit oder eine bereits erfolgte Erstattung. Eine gegebenenfalls fällige Erstattung bearbeiten wir nach den gesetzlichen Vorgaben. Deine ursprüngliche Erklärung findest du unten.",
+      "subject": "🦁 Wir haben deinen Widerruf erhalten",
+      "heading": "Dein Widerruf ist eingegangen",
+      "intro": "Unten findest du deine Widerrufserklärung. Diese E-Mail bestätigt den Eingang. Ob der Widerruf wirksam ist und ob dir eine Rückerstattung zusteht, prüfen wir noch. Eine fällige Rückerstattung bearbeiten wir nach den gesetzlichen Vorgaben.",
       "action": "",
       "lion": "",
       "window": "Widerruf",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Deine Widerrufserklärung findest du unten in dieser E-Mail."
     }
   },
   "posts-grace": {
@@ -338,17 +368,19 @@
       "action": "My membership",
       "lion": "",
       "window": "Your posts",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Check how long your affected posts stay visible."
     },
     "de": {
       "label": "Posts in grace period",
       "subject": "🦁 Deine Beiträge sind noch online",
-      "heading": "Deine Beiträge sind noch online.",
-      "intro": "Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 sichtbar. Du kannst deine Mitgliedschaft vorher wieder aktivieren. Dein verifizierter Community-Zugang bleibt bestehen.",
-      "action": "Meine Mitgliedschaft",
+      "heading": "Deine Beiträge sind noch online",
+      "intro": "Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 sichtbar. Bis dahin kannst du deine Mitgliedschaft zum Veröffentlichen wieder aktivieren. Du bleibst Teil unserer Community.",
+      "action": "Mitgliedschaft verwalten",
       "lion": "",
       "window": "Deine Beiträge",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Hier steht, wie lange deine betroffenen Beiträge noch sichtbar sind."
     }
   },
   "posts-paused": {
@@ -360,17 +392,19 @@
       "action": "My posts",
       "lion": "",
       "window": "Your posts",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "You’ll find your saved posts in My Posts."
     },
     "de": {
       "label": "Posts paused",
-      "subject": "🦁 Deine SimbaCasa-Beiträge sind pausiert",
+      "subject": "🦁 Deine Beiträge sind pausiert",
       "heading": "Deine Beiträge sind pausiert",
-      "intro": "Wir haben 2 deiner Beiträge pausiert. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen. Dein verifizierter Community-Zugang bleibt bestehen.",
-      "action": "Meine Beiträge",
+      "intro": "Wir haben zwei deiner Beiträge pausiert. Sie bleiben gespeichert. Sobald deine Mitgliedschaft zum Veröffentlichen wieder aktiv ist, können sie wieder online gehen, sofern die Termine noch passen. Du bleibst Teil unserer Community.",
+      "action": "Meine Beiträge ansehen",
       "lion": "",
       "window": "Deine Beiträge",
-      "placement": "none"
+      "placement": "none",
+      "preheader": "Du findest deine gespeicherten Beiträge unter „Meine Beiträge“."
     }
   },
   "posts-restored": {
@@ -378,65 +412,71 @@
       "label": "Posts restored",
       "subject": "🦁 Your SimbaCasa posts are back online",
       "heading": "Your posts are back online",
-      "intro": "Your membership is active again and 2 of your posts are back online. Your verified community access continues.",
+      "intro": "Two of your posts are back online. You can see them in My Posts.",
       "action": "My posts",
       "lion": "lion-b21bffae78.png",
       "window": "Your posts",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Find the restored posts in My Posts."
     },
     "de": {
       "label": "Posts restored",
-      "subject": "🦁 Deine SimbaCasa-Beiträge sind wieder online",
+      "subject": "🦁 Deine Beiträge sind wieder online",
       "heading": "Deine Beiträge sind wieder online",
-      "intro": "Deine Mitgliedschaft ist wieder aktiv und 2 deiner Beiträge sind wieder online. Dein verifizierter Community-Zugang besteht weiter.",
-      "action": "Meine Beiträge",
+      "intro": "Zwei deiner Beiträge sind wieder online. Schau gern bei deinen Beiträgen vorbei.",
+      "action": "Meine Beiträge ansehen",
       "lion": "lion-b21bffae78.png",
       "window": "Deine Beiträge",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Du findest die Beiträge wieder unter „Meine Beiträge“."
     }
   },
   "reactivated-combined-offer": {
     "en": {
       "label": "Membership activated + offer published",
       "subject": "🦁 Your SimbaCasa membership is active again",
-      "heading": "Your publishing membership is active again",
+      "heading": "Your home offer is live",
       "intro": "Your publishing membership is active again and your home is now on the NoticeGlobe.",
       "action": "View my post",
       "lion": "lion-b21bffae78.png",
       "window": "Your home offer",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Your offer is on the NoticeGlobe."
     },
     "de": {
       "label": "Membership activated + offer published",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft ist wieder aktiv",
-      "heading": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv",
-      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Dein Angebot ist jetzt auf dem NoticeGlobe.",
-      "action": "Meinen Beitrag ansehen",
+      "subject": "🦁 Dein Wohnangebot ist online",
+      "heading": "Dein Wohnangebot ist online",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Dein Wohnangebot ist jetzt auf dem NoticeGlobe.",
+      "action": "Wohnangebot ansehen",
       "lion": "lion-b21bffae78.png",
       "window": "Dein Wohnangebot",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Dein Wohnangebot ist jetzt auf dem NoticeGlobe."
     }
   },
   "reactivated-combined-search": {
     "en": {
       "label": "Membership activated + search published",
       "subject": "🦁 Your SimbaCasa membership is active again",
-      "heading": "Your publishing membership is active again",
+      "heading": "Your home search is live",
       "intro": "Your publishing membership is active again and your search is now on the NoticeGlobe.",
       "action": "View my search",
       "lion": "lion-b21bffae78.png",
       "window": "Your home search",
-      "placement": "heading"
+      "placement": "heading",
+      "preheader": "Your search is on the NoticeGlobe."
     },
     "de": {
       "label": "Membership activated + search published",
-      "subject": "🦁 Deine SimbaCasa-Mitgliedschaft ist wieder aktiv",
-      "heading": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv",
-      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Dein Gesuch ist jetzt auf dem NoticeGlobe.",
-      "action": "Meine Suche ansehen",
+      "subject": "🦁 Deine Wohnungssuche ist online",
+      "heading": "Deine Wohnungssuche ist online",
+      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Deine Wohnungssuche ist jetzt auf dem NoticeGlobe.",
+      "action": "Wohnungssuche ansehen",
       "lion": "lion-b21bffae78.png",
-      "window": "Dein Wohngesuch",
-      "placement": "heading"
+      "window": "Deine Wohnungssuche",
+      "placement": "heading",
+      "preheader": "Deine Wohnungssuche ist jetzt auf dem NoticeGlobe."
     }
   }
 }

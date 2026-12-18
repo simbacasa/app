@@ -5,7 +5,7 @@ import { useState } from "react";
 
 export function NotificationLanguage({ language, german }: { language: "en" | "de" | null; german: boolean }) {
   const router = useRouter();
-  const [selected, setSelected] = useState(language ?? "");
+  const [selected, setSelected] = useState(language ?? "en");
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   return <div className="mt-3">
     <form className="flex flex-wrap items-end gap-2" onSubmit={async event => {
@@ -23,9 +23,8 @@ export function NotificationLanguage({ language, german }: { language: "en" | "d
       }
     }}>
       <label className="min-w-0">
-        <span className="label">{german ? "Sprache für Telegram-Mitteilungen" : "Telegram notification language"}</span>
-        <select className="field" value={selected} onChange={event => { setSelected(event.target.value); setState("idle"); }}>
-          <option value="" disabled>{german ? "Telegram-Sprache oder Englisch" : "Telegram language or English"}</option>
+        <span className="label">{german ? "Sprache für E-Mails" : "Email language"}</span>
+        <select className="field" value={selected} onChange={event => { setSelected(event.target.value === "de" ? "de" : "en"); setState("idle"); }}>
           <option value="en" lang="en">English</option>
           <option value="de" lang="de">Deutsch</option>
         </select>

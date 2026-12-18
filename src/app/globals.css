@@ -2238,84 +2238,64 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-toolbar .v3-retro-btn { border: 1px solid var(--color-petrol); }
 .explore-toolbar .explore-budget-active { background: var(--special-turquoise); }
 
-/* The shared local clock grades only the landscape and the homepage masthead. */
-:root[data-home-atmosphere="morning"] {
-  --home-landscape-grade: saturate(.75) sepia(.22) brightness(1.01);
-  --home-cloud-grade: saturate(.62) sepia(.19);
+/* Both sides of the masthead seam use the same upper sky colour. The
+   gradient starts below the masthead and is drawn through the photo's sky mask. */
+@property --home-sky-upper {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #92bfc9;
 }
-:root[data-home-atmosphere="evening"] {
-  --home-landscape-grade: saturate(.68) sepia(.26) brightness(.84);
-  --home-cloud-grade: saturate(.35) sepia(.3) hue-rotate(300deg) brightness(.88);
+@property --home-sky-horizon {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d1e4d9;
 }
-:root[data-home-atmosphere="night"] {
-  --home-landscape-grade: saturate(.62) brightness(.49) contrast(.93);
-  --home-cloud-grade: saturate(.58) brightness(.53);
+:root {
+  transition: --home-sky-upper 2s linear, --home-sky-horizon 2s linear;
 }
+:root[data-home-atmosphere="morning"] { --home-sky-upper: #b5b9cf; --home-sky-horizon: #f6ca96; }
+:root[data-home-atmosphere="evening"] { --home-sky-upper: #b0a0b9; --home-sky-horizon: #f1c0a1; }
+:root[data-home-atmosphere="night"] { --home-sky-upper: #455a78; --home-sky-horizon: #788ba9; --home-night: 1; }
 
 .landing-landscape img {
   filter: var(--home-landscape-grade, saturate(.78));
-  transition: filter 4s ease;
+  transition: filter 2s linear;
 }
 
 .landing-atmosphere-tints {
   position: absolute;
   inset: calc(-1 * var(--landing-masthead)) 0 0;
   pointer-events: none;
-  --sky-plateau: max(17%, calc(var(--home-sky-edge, var(--landing-masthead)) + 2px));
+  background: linear-gradient(var(--home-sky-upper) max(10%, var(--landing-masthead)), var(--home-sky-horizon) 58%);
 }
 
-/* The same sampled daytime row is underneath both sky stacks at the join,
-   including while the photo's terrain filter is changing. */
-.landing-atmosphere-tints::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--masthead-photo-sky, transparent);
-  mask-image: linear-gradient(black calc(var(--home-sky-edge, var(--landing-masthead)) + 2px),
-    transparent calc(var(--home-sky-edge, var(--landing-masthead)) + 52px));
+.home-banner[data-local-atmosphere] {
+  background: var(--home-sky-upper);
 }
-.home-banner-sky-tints, :is(.home-banner-sky-tints, .landing-atmosphere-tints) span {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-:is(.home-banner-sky-tints, .landing-atmosphere-tints) span {
-  opacity: 0;
-  transition: opacity 4s ease;
-}
-
-/* Each layer has the same edge colour and opacity on both sides. */
-[data-sky="morning"] { --sky-join: #aec4d7; --sky-top-light: .18; }
-[data-sky="evening"] { --sky-join: #a99bb5; --sky-top-light: .18; }
-[data-sky="night"] { --sky-join: #244b70; --sky-top-light: .06; }
-.home-banner-sky-tints span {
-  background: linear-gradient(rgb(255 255 255 / var(--sky-top-light)), transparent 84%), var(--sky-join);
-}
-.landing-atmosphere-tints [data-sky="morning"] {
-  background:
-    linear-gradient(var(--sky-join) var(--sky-plateau), #bdc5d6 26%,
-      rgb(221 189 197 / .92) 36%, rgb(246 195 177 / .83) 45%,
-      rgb(250 211 171 / .51) 55%, rgb(239 213 177 / .15) 70%, transparent 86%),
-    radial-gradient(ellipse at 9% 51%, rgb(255 221 163 / .37), transparent 62%);
-}
-.landing-atmosphere-tints [data-sky="evening"] {
-  background: linear-gradient(var(--sky-join) var(--sky-plateau), #c3a9ba 29%, #e6b6ac 43%, #f1bd92 52%, rgb(225 151 105 / .19) 70%, transparent 91%);
-}
-.landing-atmosphere-tints [data-sky="night"] {
-  background: linear-gradient(var(--sky-join) var(--sky-plateau), #2d557b 39%, #375f83 46%, rgb(26 63 108 / .34) 64%, rgb(17 42 79 / .17));
-}
-[data-home-atmosphere="morning"] :is(.home-banner-sky-tints, .landing-atmosphere-tints) [data-sky="morning"],
-[data-home-atmosphere="evening"] :is(.home-banner-sky-tints, .landing-atmosphere-tints) [data-sky="evening"],
-[data-home-atmosphere="night"] :is(.home-banner-sky-tints, .landing-atmosphere-tints) [data-sky="night"] { opacity: 1; }
-
 .home-banner[data-local-atmosphere] .home-banner-water {
-  filter: var(--home-cloud-grade, none);
-  transition: filter 4s ease, opacity 4s ease;
+  opacity: calc(1 - .5 * var(--home-night, 0));
+  transition: opacity 2s linear;
 }
-[data-home-atmosphere="night"] .home-banner[data-local-atmosphere] .home-banner-water { opacity: .43; }
+.home-banner[data-local-atmosphere] .home-banner-sun {
+  opacity: clamp(0, calc(1 - var(--home-night, 0) - var(--home-dawn, 0) - var(--home-sunset, 0)), 1);
+}
+.home-banner-local-celestial .home-banner-scenery {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.home-banner-local-celestial {
+  inline-size: calc(var(--banner-height) * .62);
+  block-size: calc(var(--banner-height) * .62);
+}
+.home-banner-local-celestial [data-celestial="morning"] { opacity: var(--home-dawn, 0); }
+.home-banner-local-celestial [data-celestial="evening"] { opacity: var(--home-sunset, 0); }
+.home-banner-local-celestial [data-celestial="night"] { opacity: var(--home-night, 0); }
+.home-banner[data-local-atmosphere] .simba-rays { opacity: calc(1 - var(--home-night, 0)); }
+.home-banner[data-local-atmosphere] :is(.home-banner-sun, .home-banner-scenery, .home-banner-stars, .simba-rays) {
+  transition: opacity 2s linear;
+}
 
-.home-banner[data-local-atmosphere] .home-banner-sun,
-.home-banner-local-celestial .home-banner-scenery,
 .home-banner-stars { transition: opacity 1.5s ease; }
 .home-banner-local-celestial {
   inline-size: calc(var(--banner-height) * .62);
@@ -2348,16 +2328,10 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     linear-gradient(#edd6a6 0 0) 92% 23% / 2px 2px;
   background-repeat: no-repeat;
 }
-[data-home-atmosphere="night"] .home-banner-stars { opacity: .75; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-home-atmosphere="night"] .home-banner[data-running="true"] .home-banner-stars {
-    animation: home-starlight 8s steps(3, end) infinite alternate;
-  }
-}
-@keyframes home-starlight { 0%, 74% { opacity: .75; } 90%, 100% { opacity: .4; } }
+.home-banner-stars { opacity: calc(.75 * var(--home-night, 0)); }
 @media (prefers-reduced-motion: reduce) {
-  .landing-landscape img, :is(.landing-atmosphere-tints, .home-banner-sky-tints) span,
-  .home-banner[data-local-atmosphere] :is(.home-banner-water, .home-banner-sun, .home-banner-scenery, .home-banner-stars) {
+  :root, .landing-landscape img,
+  .home-banner[data-local-atmosphere] :is(.home-banner-water, .home-banner-sun, .home-banner-scenery, .home-banner-stars, .simba-rays) {
     transition: none;
   }
 }
@@ -2369,6 +2343,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   color: var(--color-petrol);
   font-size: .85rem;
 }
+.home-atmosphere-selector input { max-width: min(23vw, 8rem); vertical-align: middle; }
 .home-atmosphere-selector select { min-height: 28px; border: 1px solid; padding-inline: .35rem; }
 
 .landing-atmosphere-tints {

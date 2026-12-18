@@ -1,6 +1,6 @@
+import { memberEmailLanguage } from "./transactional-email/language";
+import { emailCatalogue } from "./transactional-email/render";
 import { communityMessagePayload, sendCommunityMessage } from "./telegram-direct";
-import { telegramCommunityCopy } from "./telegram-community-copy";
-import { generalInterfaceLanguage } from "./interface-language";
 import { createHash } from "node:crypto";
 import { sendAccountEmail } from "./billing-email";
 import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
@@ -100,11 +100,12 @@ export async function onMemberApproved(userId: string) {
       const notice = launchWaiverAt(person) ? "freeJoining" : "joiningContribution";
       const tasks = [sendCommunityMessage(userId, "community-joining-request", notice)];
       if (person.accountEmail && person.communityApprovedAt) {
-        const de = generalInterfaceLanguage() === "de";
-        const copy = telegramCommunityCopy("readyToJoin", de);
+        const locale = memberEmailLanguage(person.websiteLanguage);
+        const de = locale === "de";
+        const copy = emailCatalogue["ready-to-join"][locale];
         const url = siteUrl(de ? "/join/activate?lang=de" : "/join/activate");
         const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
-        tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.heading, `${copy.body}\n\n${url}`,
+        tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.subject, `${copy.intro}\n\n${url}`,
           { scenario: "ready-to-join", locale: de ? "de" : "en", actionUrl: url }).then(() => undefined));
       }
       const deliveries = await Promise.allSettled(tasks);
