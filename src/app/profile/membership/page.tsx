@@ -1,3 +1,4 @@
+import { ContactUs } from "@/components/contact-us";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
@@ -51,6 +52,7 @@ export default async function ProfileMembership({ searchParams }: { searchParams
         action={<LegalLanguageSelector locale={locale} titleBar />} />
       <div className="space-y-3 p-4 sm:p-5">
         <BackLink href="/profile">{locale === "de" ? "Zurück zum Profil" : "Back to profile"}</BackLink>
+        <ContactUs topic="account" context="membership" email={user.accountEmail} />
         <PersonalMembership user={user} billing={billing} payments={payments} available={available} locale={locale} checkout={checkout} standalone />
       </div>
     </div>

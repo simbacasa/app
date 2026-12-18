@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 
-const migration = "0068_hq_member_safety.sql";
+const migrations = [
+  "0068_hq_member_safety.sql",
+  "0072_support_and_reports.sql",
+];
 const env = process.env;
 
 const memberOrigin = env.BETTER_AUTH_URL?.replace(/\/$/, "");
@@ -31,18 +34,20 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
     await sql.begin(async tx => {
       const [database] = await tx`select current_database() as name`;
       if (database.name !== env.HQ_DATABASE_NAME) throw new Error("Unexpected staging database name.");
-      await tx`select pg_advisory_xact_lock(hashtext(${migration}))`;
-      const [applied] = await tx`select name from applied_migrations where name = ${migration}`;
-      if (applied) return;
+      await tx`select pg_advisory_xact_lock(hashtext(${migrations[0]}))`;
       const [previous] = await tx`select name from applied_migrations where name = '0067_membership_support_contacts.sql'`;
       if (!previous) throw new Error("The staging migration ledger is missing migration 0067.");
-      const ddl = await readFile(new URL("../drizzle/migrations/" + migration, import.meta.url), "utf8");
-      await tx.unsafe(ddl);
-      await tx`insert into applied_migrations (name) values (${migration})`;
+      for (const migration of migrations) {
+        const [applied] = await tx`select name from applied_migrations where name = ${migration}`;
+        if (applied) continue;
+        const ddl = await readFile(new URL("../drizzle/migrations/" + migration, import.meta.url), "utf8");
+        await tx.unsafe(ddl);
+        await tx`insert into applied_migrations (name) values (${migration})`;
+      }
     });
-    console.log("Staging HQ migration 0068 verified.");
+    console.log("Staging HQ and support migrations verified.");
   } catch (error) {
-    console.error("Staging HQ migration 0068 failed; the staging build was stopped.", error.code ?? error.message);
+    console.error("Staging HQ or support migration failed; the staging build was stopped.", error.code ?? error.message);
     process.exitCode = 1;
   } finally {
     await sql.end();

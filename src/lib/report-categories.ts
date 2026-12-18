@@ -13,9 +13,9 @@ export const reportCategoriesByKind = {
 
 const labels = {
   scam: ["Scam or fake listing", "Betrug oder gefälschter Beitrag"],
-  no_permission: ["No permission to rent out", "Keine Erlaubnis zur Vermietung"],
-  commercial_offer: ["Holiday rental or agency listing", "Ferienunterkunft oder Maklerangebot"],
-  unfair_price: ["Unfair rental price", "Unfairer Mietpreis"],
+  no_permission: ["Not allowed to be rented out", "Keine Erlaubnis zur Vermietung"],
+  commercial_offer: ["Holiday flat or agency", "Ferienunterkunft oder Maklerangebot"],
+  unfair_price: ["Unfair price", "Unfairer Mietpreis"],
   misleading_search: ["Misleading search details", "Irreführende Angaben im Gesuch"],
   commercial_search: ["Commercial or agency search", "Gewerbliches oder Maklergesuch"],
   inappropriate_search: ["Inappropriate content", "Unangemessene Inhalte"],

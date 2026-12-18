@@ -1,6 +1,7 @@
 "use client";
 
 import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-guide";
+import { ContactUs } from "@/components/contact-us";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
@@ -35,7 +36,11 @@ export function LocalizedSiteFooter() {
           <Link href={`/membership/withdraw${languageQuery}`} className={linkClass}>{de ? "Vertrag widerrufen" : "Withdraw from contract"}</Link>
         </div>
         <FooterDot desktopOnly />
-        <Link href={homeSharingGuideHref(locale)} className={linkClass}>{homeSharingGuideName[locale]}</Link>
+        <div className={rowClass}>
+          <Link href={homeSharingGuideHref(locale)} className={linkClass}>{homeSharingGuideName[locale]}</Link>
+          <FooterDot />
+          <ContactUs className={linkClass} />
+        </div>
       </nav>
       <p className="text-xs italic">Born in Berlin. At home in the world.</p>
     </div>

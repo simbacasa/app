@@ -1,3 +1,4 @@
+import { ContactUs } from "@/components/contact-us";
 import { joiningTaxNote } from "@/lib/membership-tax";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -52,6 +53,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
         : "The payment confirmation is still pending. Check this page again in a moment."}</p>}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
       {!checkout && !pending && <p role="status">{de ? "Die Zahlung ist vorübergehend nicht verfügbar." : "Checkout is temporarily unavailable."}</p>}
+      {!checkout && !pending && <ContactUs topic="account" context="activation" />}
       {(launch || (checkout && !pending)) && <JoiningCheckoutForm de={de} next={next} launch={launch} checkout={checkout && !pending} />}
       {query.status === "unavailable" && !pending && checkout === false &&
         <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}

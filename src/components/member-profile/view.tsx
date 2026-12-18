@@ -1,3 +1,4 @@
+import { ReportButton } from "@/components/report-button";
 import { cookies } from "next/headers";
 import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
 import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
@@ -246,6 +247,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
         {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
         <ExperienceStories reviews={reviews} ownProfile={isSelf} />
       </section>}
+      {!isSelf && <ReportButton kind="member" memberId={id} />}
     </div>
   );
 }

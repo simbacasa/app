@@ -8,6 +8,7 @@ import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/l
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { WindowTitleBar } from "./v6/window-title-bar";
+import { ContactUs } from "./contact-us";
 import { RetroError } from "./v6/retro-error";
 
 // Keep unsaved answers in this tab's memory while the applicant visits the homepage.
@@ -133,6 +134,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
       {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end"><button className="btn btn-primary" disabled={sending}>{sending ? pending : de ? "Weiter zur Identitätsprüfung" : "Continue to identity check"}</button></div>
     </form>
+    {error && <div className="px-4 pb-3 sm:px-5"><ContactUs topic="technical" context="application" /></div>}
     {rulesOpen && <HouseRulesDialog onClose={() => {
       setRulesOpen(false);
       requestAnimationFrame(() => rulesTrigger.current?.focus({ preventScroll: true }));

@@ -1,3 +1,5 @@
+import { retrySupportNotifications } from "@/lib/support-notifications";
+import { pruneSupportRateLimits } from "@/lib/support-rate";
 import { expireHqSafetyFlags } from "@/lib/hq-member-safety";
 import { dispatchMembershipNotices } from "@/lib/telegram-membership";
 import { reconcileListingVisibility } from "@/lib/membership-visibility";
@@ -63,6 +65,7 @@ export async function GET(request: Request) {
     `Review: ${report.level}. Missing company turnover data: ${report.missing ? "yes" : "no"}. Current report needs refreshing: ${report.stale ? "yes" : "no"}.\n` +
       report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
   ));
+  await Promise.allSettled([retrySupportNotifications(), pruneSupportRateLimits()]);
   return Response.json({
     expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
   });

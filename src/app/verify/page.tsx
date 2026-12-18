@@ -1,3 +1,4 @@
+import { ContactUs } from "@/components/contact-us";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { ApplicationFollowupForm } from "@/components/application-followup-form";
 import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
@@ -100,6 +101,7 @@ export default async function VerifyPage({ searchParams }: {
         {showUpload ? <IdCheckForm backHref={user.onboardingCompletedAt ? next : `${join}&step=profile`} next={next} de={de} /> : (
           <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
         )}
+        {(!showUpload || user.idCheckStatus === "rejected") && <ContactUs topic="technical" context="identity" email={user.accountEmail} />}
       </div>
 
     </div>

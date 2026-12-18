@@ -22,7 +22,14 @@ export default function SafeHomeSharingPage() {
     </header>
 
     <section aria-label={guideName} className={styles.film}>
-      <div className={styles.filmBar}><span>{guideName}</span><span>{guide.duration}</span></div>
+      <div className={styles.filmBar}>
+        <span>{guideName}</span>
+        <svg aria-hidden="true" focusable="false" className={styles.filmIcon}
+          viewBox="0 0 16 16" width="16" height="16" shapeRendering="crispEdges">
+          <path fill="#004d49" d="M2 4h7v1h1v2h1V6h2V5h2v6h-2v-1h-2V9h-1v2H9v1H2v-1H1V5h1z" />
+          <path fill="#faf4e9" d="M3 6h5v4H3z" />
+        </svg>
+      </div>
       <video src={`/safe-home-sharing/film-${language}.mp4`} poster={`/safe-home-sharing/poster-${language}.png`}
         width={960} height={540} controls playsInline muted preload="none" aria-label={guideName}
         aria-describedby="safe-home-film-description">
@@ -44,7 +51,15 @@ export default function SafeHomeSharingPage() {
         <ol className={styles.procedure}>
           {guide.procedure.map(step => <li key={step.title}>
             <h3>{step.title}</h3>
-            <p>{step.body}</p>
+            {step.body && <p>{step.body}</p>}
+            {"beforeAgreement" in step && step.beforeAgreement && (
+              <div className="space-y-2" aria-labelledby="share-before-agree">
+                <h4 id="share-before-agree" className="font-medium text-petrol">{step.beforeAgreement.title}</h4>
+                {step.beforeAgreement.items.map(item => (
+                  <p key={item.label}><strong>{item.label}</strong> {item.body}</p>
+                ))}
+              </div>
+            )}
           </li>)}
         </ol>
       </details>

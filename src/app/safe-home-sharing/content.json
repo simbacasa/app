@@ -2,7 +2,6 @@
   "en": {
     "title": "Share a home with care.",
     "intro": "A guide for hosts and guests arranging a stay directly with each other. The country-specific guidance focuses on Berlin and Germany.",
-    "duration": "1 minute",
     "host": "For hosts",
     "guest": "For guests",
     "hostdesc": "Prepare your home for a guest.",
@@ -138,7 +137,23 @@
     "procedure": [
       {
         "title": "Get to know each other",
-        "body": "Confirm authority to offer the home and any required permission. Agree on the precise space, dates and people staying. For swaps, each household does the host and guest checks for its own side."
+        "beforeAgreement": {
+          "title": "What to share before you agree",
+          "items": [
+            {
+              "label": "Hosts:",
+              "body": "Confirm you have any permission you need to share the home. Explain what’s private or shared, who else lives there, the full cost and any deposit, and any house rules that affect the stay."
+            },
+            {
+              "label": "Guests:",
+              "body": "Confirm who’s staying and for which dates. Mention anything you need to agree on in advance, such as bringing a pet, having visitors or arriving late."
+            },
+            {
+              "label": "Both:",
+              "body": "Share these details privately and put what you agree in writing. If you’re swapping homes, go through both lists for each home."
+            }
+          ]
+        }
       },
       {
         "title": "Agree in writing before paying",
@@ -241,7 +256,6 @@
   "de": {
     "title": "Ein Zuhause teilen – mit einem guten Gefühl.",
     "intro": "Ein Leitfaden für Gastgeber:innen und Gäste, die ihren Aufenthalt direkt miteinander vereinbaren. Die länderspezifischen Hinweise beziehen sich auf Berlin und Deutschland.",
-    "duration": "1 Minute",
     "host": "Für Gastgeber:innen",
     "guest": "Für Gäste",
     "hostdesc": "Bereite dein Zuhause für Gäste vor.",
