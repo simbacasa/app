@@ -10,6 +10,7 @@
  *    repeated (that is how duplicate group posts happen).
  */
 import { isTelegramOn } from "./env";
+import { isStagingEmailEnvironment } from "./membership-contract";
 const API = "https://api.telegram.org";
 
 export class TelegramError extends Error {
@@ -30,6 +31,13 @@ export function isBotConfigured(): boolean {
 
 /** One Bot API call. Throws TelegramError or TelegramUnreachableError. */
 export async function botCall<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
+  if (isStagingEmailEnvironment() && /^(send|editMessage|deleteMessage|forwardMessage|copyMessage)/.test(method)) {
+    const allowed = (process.env.STAGING_TELEGRAM_TEST_CHAT_IDS ?? "").split(",").map(id => id.trim());
+    const chatId = String(params.chat_id ?? "");
+    if (!/^-?[1-9][0-9]*$/.test(chatId) || !allowed.includes(chatId)) {
+      throw new TelegramError(method, "Recipient is outside the staging Telegram allowlist");
+    }
+  }
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new TelegramError(method, "TELEGRAM_BOT_TOKEN isn't set");
   let response: Response;

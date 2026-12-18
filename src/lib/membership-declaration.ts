@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipDeclarations } from "@/db/schema";
 import { billingDate, membershipTestEmails } from "./membership-contract";
 import { manageRecurringMembership } from "./membership-renewal";
+import { siteUrl } from "./bot";
 import { billingDispatchReady, sendBillingEmail } from "./billing-email";
 
 type Declaration = typeof membershipDeclarations.$inferSelect;
@@ -54,6 +55,11 @@ export async function processDeclaration(row: Declaration) {
                   subject: row.locale === "de" ? "Bestätigung deiner Kündigung" : "Your cancellation confirmation",
                   text: declarationReceipt(revised),
                   recipient: row.email || undefined,
+                  design: {
+                    scenario: "cancellation-confirmed",
+                    locale: row.locale,
+                    actionUrl: siteUrl(`/profile/membership?lang=${row.locale}`),
+                  },
                 },
               }).onConflictDoNothing();
             }

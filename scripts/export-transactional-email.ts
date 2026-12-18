@@ -21,7 +21,14 @@ async function exportCollection() {
         : "Reference: SC-DEMO-000000000000000000000000000000000042\nName: Alexandra Magdalena Example-Reviewname\nAnnual contribution including tax: €20.00\nThis record contains synthetic data for design review.";
       const previewText = (scenario === "membership-contract" ? record : copy.intro)
         + (["cancellation-received", "cancellation-confirmed", "withdrawal-received", "refund-confirmed"].includes(scenario) ? "\n\n" + record : "");
-      const examplePath = scenario === "verify-email" ? "/account-email/confirm?token=PREVIEW-ONLY" : "/profile/membership";
+      const examplePath = ({
+        "verify-email": "/account-email/confirm?token=PREVIEW-ONLY",
+        "ready-to-join": "/join/activate",
+        "reactivated-combined-offer": "/listing/42",
+        "reactivated-combined-search": "/requests/42",
+        "posts-paused": "/my-listings",
+        "posts-restored": "/my-listings",
+      } as Record<string, string>)[scenario] ?? "/profile/membership";
       const result = renderTransactionalEmail({ ...design, summary: scenario === "membership-contract"
         ? [{ label: locale === "de" ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax", value: locale === "de" ? "20,00 €" : "€20.00" },
           { label: locale === "de" ? "Vertragsreferenz" : "Contract reference", value: "SC-DEMO-000000000000000000000000000000000042" }] : undefined, actionUrl: "https://simbacasa.com" + examplePath }, previewText, "./assets");
@@ -32,7 +39,7 @@ async function exportCollection() {
         : `{{#message_lines}}{{line}}\n{{/message_lines}}\n{{#action_url}}${copy.action}: {{action_url}}\n{{/action_url}}`;
       await writeFile(join(imports, alias + ".html"), renderEmailTemplate(design));
       await writeFile(join(imports, alias + ".txt"), plain);
-      items.push({ alias, scenario, locale, label: copy.label, subject: copy.subject, preheader: result.preheader, preview });
+      items.push({ alias, templateAlias: alias.replaceAll("_", "-"), scenario, locale, label: copy.label, subject: copy.subject, preheader: result.preheader, preview });
     }
   }
   await writeFile(join(output, "manifest.json"), JSON.stringify(items.map(({ preview, ...metadata }) => metadata), null, 2));

@@ -18,16 +18,10 @@ function productionAccountEmail() {
   return !isStagingEmailEnvironment() && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production";
 }
 
-/** Hosted staging (a Vercel preview, or APP_ENV=staging): testers sign up with their own addresses. */
-function hostedStaging() {
-  return process.env.VERCEL_ENV === "preview" || process.env.APP_ENV === "staging";
-}
-
-/** Production needs its on-switch; hosted staging sends to anyone; local development only to test inboxes. */
 export function accountEmailDeliveryAvailable(to: string) {
   if (!emailProviderConfigured()) return false;
   if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
-  return hostedStaging() || membershipTestInbox(to);
+  return membershipTestInbox(to);
 }
 
 export async function sendAccountEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {

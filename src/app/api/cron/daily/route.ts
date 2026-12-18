@@ -41,6 +41,8 @@ export async function GET(request: Request) {
     if (post.kind === "offer") await syncListingPost(post.id);
     else await syncSearchPost(post.id);
   }
+  // Reconciliation can restore posts after the original reactivation notice.
+  await dispatchMembershipNotices();
   const telegram = await retryTelegramPosts();
   const deletionCleanup = await processDeletionCleanup();
   const reviewRequests = await sendReviewRequests();

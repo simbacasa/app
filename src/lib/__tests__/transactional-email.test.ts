@@ -41,7 +41,7 @@ describe("approved transactional email collection", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
-  it("uses one lion face in every subject, with readable dark colours and a gold action", () => {
+  it("uses one lion face in every subject, with readable dark colours and the approved turquoise action", () => {
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
         const result = renderTransactionalEmail({ scenario, locale }, "Example");
@@ -50,7 +50,26 @@ describe("approved transactional email collection", () => {
         expect(result.html).toContain("prefers-color-scheme:dark");
         expect(result.html).toContain(".paper{background-color:#1C302E!important");
         expect(result.html).toContain(".body-copy{color:#F4F1E9!important}");
-        expect(result.html).toContain(".action-cell{background-color:#FDA52F!important");
+        expect(result.html).toContain(".action-cell{background-color:#A9C9BF!important");
+      }
+    }
+  });
+
+  it("uses the approved window style, postcard or heading artwork, without preview-only values", () => {
+    for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
+      for (const locale of ["en", "de"] as const) {
+        const design = { scenario, locale };
+        const copy = emailCatalogue[scenario][locale];
+        const template = renderEmailTemplate(design);
+        expect(template).toContain('class="window-bar"');
+        expect(template).toContain(copy.window);
+        expect(template).toContain('bgcolor="#FAF5E9"');
+        expect(template).not.toContain('SC-DEMO');
+        expect(template).not.toContain('aria-disabled="true"');
+        if (copy.placement === "postcard") expect(template).toContain('class="postcard"');
+        if (copy.placement === "heading") expect(template).toContain('class="mini-art lion"');
+        if (copy.placement === "none") expect(template).not.toContain('class="postcard"');
+        if (copy.lion) expect(template).toContain("/brand/email/" + copy.lion);
       }
     }
   });
@@ -82,7 +101,7 @@ describe("approved transactional email collection", () => {
       const result = renderTransactionalEmail({ scenario: "cancellation-confirmed", locale,
         actionUrl: "https://simbacasa.com/profile/membership" }, details);
       const record = result.html.indexOf(details);
-      const lion = result.html.indexOf('class="lion"');
+      const lion = result.html.indexOf('class="mini-art lion"');
       const action = result.html.indexOf('href="https://simbacasa.com/profile/membership"');
       expect(record).toBeGreaterThan(-1);
       expect(lion).toBeGreaterThan(record);
