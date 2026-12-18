@@ -1,325 +1,42 @@
 .scene {
   position: relative;
-  overflow: hidden;
   height: 144px;
-  isolation: isolate;
+  overflow: hidden;
   border: 1px solid #00525320;
-  image-rendering: pixelated;
-  background: #c9bdd0;
-}
-
-.scene.search {
-  background: #b5ced0;
-}
-
-.set {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 320px;
-  max-width: 100%;
-  height: 100%;
-  transform: translateX(-50%);
-}
-
-.ground {
-  position: absolute;
-  inset: auto 0 0;
-  height: 29%;
-  background: #ddd3ad;
-  border-top: 4px solid #c5b999;
-}
-
-.offer .wall {
-  position: absolute;
-  width: 57%;
-  left: 44%;
-  inset-block: 0 23%;
-  background: #e8c89f;
-  box-shadow: inset 0 5px #f4dfbb;
-}
-
-.offer .wall:before {
-  content: "";
-  position: absolute;
-  left: 13%;
-  top: 16%;
-  width: 36px;
-  height: 21px;
-  border: 3px solid #846d54;
-  background: #9eb8b7;
-  box-shadow: inset 0 -4px #dce1cc;
-}
-
-.doorway {
-  position: absolute;
-  bottom: 24%;
-  left: 57%;
-  width: 52px;
-  height: 79px;
-  border: 5px solid #005253;
-  background: #f8df98;
-  box-shadow: inset 0 0 0 3px #f1bd62;
-  z-index: 1;
-}
-
-.door {
-  position: absolute;
-  inset: 0;
-  background: #c28a55;
-  border: 3px solid #91613e;
-  transform-origin: left center;
-  transform: scaleX(.34);
-  animation: open 4.8s steps(6,end) both;
-}
-
-.door:after {
-  content: "";
-  position: absolute;
-  right: 4px;
-  top: 52%;
-  width: 4px;
-  height: 4px;
-  background: #F7D166;
-}
-
-.light {
-  position: absolute;
-  bottom: 0;
-  left: 54%;
-  width: 32%;
-  height: 25%;
-  background: #f7d99b;
-  clip-path: polygon(15% 0,60% 0,100% 100%,0 100%);
-  opacity: .9;
-  animation: warmLight 4.8s steps(5,end) both;
-}
-
-.plant {
-  position: absolute;
-  bottom: 25%;
-  left: 18%;
-  width: 17px;
-  height: 15px;
-  background: #b67f54;
-  border: 2px solid #005253;
-}
-
-.plant:before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  bottom: 12px;
-  width: 8px;
-  height: 26px;
-  background: #7d9d77;
-  box-shadow: 5px -5px #98b47d,-5px -1px #8aa878;
-  clip-path: polygon(0 10%,45% 10%,45% 0,100% 0,100% 100%,0 100%);
-}
-
-.pet {
-  position: absolute;
-  bottom: 17%;
-  left: 30%;
-  width: 70px;
-  aspect-ratio: 40/26;
-  z-index: 3;
-}
-
-.sprite {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: url("/brand/mascot/lion-approved.png") no-repeat 0 0/600% 700%;
-  transform: scaleX(-1);
-  image-rendering: pixelated;
-}
-
-.offer .pet .sprite {
-  background-position: 0 100%;
-  animation: stride 1.15s steps(6,jump-none) 2;
-}
-
-.board {
-  position: absolute;
-  width: 124px;
-  height: 70px;
-  left: min(53%, calc(100% - 128px));
-  bottom: 29%;
-  background: #c9aa7e;
-  border: 5px solid #005253;
-  box-shadow: inset 0 0 0 2px #d7bc91;
-}
-
-.board:before,.board:after {
-  content: "";
-  position: absolute;
-  width: 5px;
-  height: 29px;
-  bottom: -29px;
-  background: #005253;
-}
-
-.board:before {
-  left: 6px;
-}
-
-.board:after {
-  right: 6px;
-}
-
-.paper {
-  position: absolute;
-  background: #f8eaca url("/brand-lab/noticeglobe/marker-house.png") center / 17px no-repeat;
-  border: 1px solid #9a8061;
-  width: 25px;
-  height: 25px;
-  box-shadow: 1px 1px #876d4f;
-}
-
-
-.paper:before {
-  content: "";
-  width: 3px;
-  height: 3px;
-  background: #d39b40;
-  position: absolute;
-  top: -2px;
-  left: 10px;
-}
-
-.paper.p1 {
-  left: 10px;
-  top: 7px;
-  transform: rotate(-5deg);
-}
-
-.paper.p2 {
-  left: 43px;
-  top: 12px;
-  transform: rotate(5deg);
-}
-
-.paper.p3 {
-  left: 76px;
-  top: 5px;
-  transform: rotate(-3deg);
-}
-
-.paper.p4 {
-  left: 24px;
-  top: 34px;
-  width: 20px;
-  height: 20px;
-}
-
-.paper.p5 {
-  left: 70px;
-  top: 35px;
-  width: 23px;
-  height: 18px;
-}
-
-.paper.p4,
-.paper.p5 {
-  background-size: 12px;
-}
-
-.search .pet {
-  left: 24%;
-  bottom: 17%;
-  animation: investigate 4.8s steps(5,end) both;
-}
-
-.search .pet .sprite {
-  background-position: 0 0;
-}
-
-.magnifier {
-  position: absolute;
-  z-index: 4;
-  bottom: 44%;
-  left: 43%;
-  width: 21px;
-  height: 21px;
-  border: 3px solid #005253;
-  background: #cbe1ddaa;
-  box-shadow: inset 1px 1px #f7f0dc;
-  border-radius: 50%;
-  animation: inspect 4.8s steps(6,end) both;
-}
-
-.magnifier:after {
-  content: "";
-  position: absolute;
-  left: 15px;
-  top: 14px;
-  width: 12px;
-  height: 4px;
-  background: #005253;
-  transform: rotate(45deg);
-  transform-origin: left center;
-}
-
-.skyline {
-  position: absolute;
-  inset: auto 0 27%;
-  height: 33%;
-  background: #a2b59b;
-  clip-path: polygon(0 60%,9% 60%,9% 42%,18% 42%,18% 30%,27% 30%,27% 40%,36% 40%,36% 60%,45% 60%,45% 42%,57% 42%,57% 28%,67% 28%,67% 47%,80% 47%,80% 35%,100% 35%,100% 100%,0 100%);
-}
-
-.cloud {
-  position: absolute;
-  top: 16%;
-  left: 12%;
-  width: 45px;
-  height: 4px;
-  background: #f6eed8;
-  box-shadow: 7px -4px #f6eed8,20px -7px #f6eed8;
-  opacity: .8;
-}
-
-.cloud.second {
-  left: 72%;
-  top: 25%;
-  transform: scale(.75);
+  background: #d7d0ac;
 }
 
 .compact {
   height: 112px;
 }
 
-.compact .set {
-  height: 144px;
-  transform: translateX(-50%) scale(.78);
-  transform-origin: center bottom;
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
-@keyframes stride {
-  from { background-position-x: 0; }
-  to { background-position-x: 100%; }
+.motion {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
 }
 
-@keyframes open {
-  0%, 12% { transform: scaleX(1); }
-  38%, 100% { transform: scaleX(.34); }
-}
-
-@keyframes warmLight {
-  0%, 12% { opacity: 0; }
-  38%, 100% { opacity: .9; }
-}
-
-@keyframes investigate {
-  0% { transform: translateX(0); }
-  50%, 100% { transform: translateX(22%); }
-}
-
-@keyframes inspect {
-  0%, 13% { transform: translate(0, 0); }
-  45%, 60% { transform: translate(34px, -12px); }
-  86%, 100% { transform: translate(62px, 2px); }
+.motionIcon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--color-petrol);
+  background: var(--color-paper);
+  color: var(--color-petrol);
+  font-size: 15px;
+  line-height: 1;
 }
 
 @media (max-width: 39.99rem) {
@@ -327,9 +44,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .door, .light, .offer .pet .sprite, .search .pet, .magnifier {
-    animation: none;
-  }
-
-  .magnifier { transform: translate(34px, -12px); }
+  .motion { display: none; }
 }
