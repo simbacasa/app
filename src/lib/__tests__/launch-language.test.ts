@@ -10,7 +10,7 @@ function navigate(path: string, preferred?: "en" | "de") {
 }
 
 describe("launch language routing", () => {
-  it.each(["/", "/house-rules", "/profile", "/explore", "/join", "/safe-home-sharing"])(
+  it.each(["/", "/house-rules", "/profile", "/explore", "/safe-home-sharing"])(
     "keeps %s in English while preserving other parameters",
     (path) => {
       expect(navigate(`${path}?lang=de&next=%2F`, "de").headers.get("location")).toBe(`${origin}${path}?next=%2F`);
@@ -18,9 +18,11 @@ describe("launch language routing", () => {
     },
   );
 
-  it("allows an explicit About translation independently of the legal language", () => {
+  it("allows explicit About and Join translations independently of the legal language", () => {
     expect(navigate("/about?lang=de", "en").headers.get("location")).toBeNull();
     expect(navigate("/about?lang=en", "de").headers.get("location")).toBeNull();
+    expect(navigate("/join?lang=de", "en").headers.get("location")).toBeNull();
+    expect(navigate("/join", "de").headers.get("location")).toBeNull();
   });
 
   it.each(["impressum", "privacy", "terms"])("redirects the old %s route and preserves the language", (section) => {

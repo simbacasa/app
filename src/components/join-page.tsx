@@ -53,17 +53,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     </section>;
   }
   if ((!viewer && !inviter && !groupEntry) || (needsInvite && !referred && membership !== "member")) {
-    return <section className="mx-auto max-w-md px-5 py-12" aria-labelledby="invitation-required">
-      <InvitationOnlyMessage de={de} headingId="invitation-required" />
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="btn btn-primary">
-          {de ? "Unsere Welt entdecken" : "Discover our world"}
-        </Link>
-        {!viewer && <Link href={de ? "/sign-in?lang=de" : "/sign-in"} className="v6-link min-h-11 inline-flex items-center">
-          {de ? "Schon ein Konto? Anmelden" : "Already have an account? Sign in"}
-        </Link>}
-      </div>
-    </section>;
+    return <InvitationOnlyMessage de={de} showSignIn={!viewer} />;
   }
 
   if (!viewer) {

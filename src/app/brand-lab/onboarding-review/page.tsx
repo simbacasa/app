@@ -1,3 +1,4 @@
+import { InvitationOnlyMessage } from "@/components/invitation-only-message";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JoinForm } from "@/components/join-form";
@@ -16,7 +17,7 @@ const states = {
   "pending-confirmed": ["Email confirmed · review pending", "E-Mail bestätigt · Prüfung läuft"],
   "approved-email": ["Your application was approved.", "Deine Bewerbung wurde angenommen.", "Confirm your email address to continue.", "Bestätige deine E-Mail-Adresse, um fortzufahren."],
   welcome: ["Welcome home, Alex!", "Willkommen, Alex!", "You’re now part of SimbaCasa.", "Du bist jetzt Teil von SimbaCasa.", "Explore the community", "SimbaCasa entdecken"],
-  "no-invitation": ["SimbaCasa is a curated community.", "SimbaCasa ist eine ausgewählte Gemeinschaft.", "Know someone in the pride? Ask them to invite you.", "Kennst du jemanden aus dem Rudel? Bitte um eine Einladung.", "Discover our world", "Unsere Welt entdecken"],
+  "no-invitation": ["SimbaCasa is an invitation-only community.", "SimbaCasa ist eine Community auf Einladung.", "Know someone in the pride? Ask them to invite you.", "Kennst du jemanden aus dem Rudel? Bitte um eine Einladung.", "Discover our world", "Unsere Welt entdecken"],
   "invalid-invitation": ["This invitation link doesn’t work.", "Dieser Einladungslink funktioniert nicht.", "Ask the person who invited you for a new link.", "Bitte die Person, die dich eingeladen hat, um einen neuen Link."],
   incomplete: ["Continue your application", "Bewerbung fortsetzen"],
   "telegram-retry": ["Telegram didn’t connect.", "Telegram konnte nicht verbunden werden.", "Your invitation is still here. You can try again.", "Deine Einladung ist noch da. Du kannst es erneut versuchen.", "Try Telegram again", "Telegram erneut verbinden"],
@@ -49,7 +50,8 @@ export default async function OnboardingReview({ searchParams }: {
       </details>
       <Link className="v6-link" href={`?state=${state}&lang=${de ? "en" : "de"}`}>{de ? "English" : "Deutsch"}</Link>
     </div>
-    {state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
+    {state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
+      state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
       state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
         <section className="special-window border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
           <WindowTitleBar label="SimbaCasa" />
@@ -61,7 +63,7 @@ export default async function OnboardingReview({ searchParams }: {
             {state === "identity" || state === "identity-retry" ? <div inert><IdCheckForm de={de} backHref={review("regular")} next={review("pending")} /></div> : null}
             {state === "approved-email" && <div inert><AccountEmailForm pending="alex@example.invalid" de={de} /></div>}
             {state === "followup" && <div inert><ApplicationFollowupForm question={de ? "Was möchtest du über deine Pläne erzählen?" : "What would you like to tell us about your plans?"} requestedAt={new Date("2026-12-16T12:00:00Z")} de={de} retry={false} returnTo="join" /></div>}
-            {action && <Link className="btn btn-primary" href={state === "welcome" || state === "no-invitation" ? "/#noticeglobe-heading" : review("regular")}>{action}</Link>}
+            {action && <Link className="btn btn-primary" href={state === "welcome" ? "/#noticeglobe-heading" : review("regular")}>{action}</Link>}
           </div>
         </section>}
   </div>;
