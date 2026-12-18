@@ -29,44 +29,58 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
-  const expiredSafetyFlags = await expireHqSafetyFlags();
-  await prunePublishingExtractions();
-  const expired = await expireListingPeriods();
-  for (const post of expired) {
-    if (post.kind === "offer") await syncListingPost(post.id);
-    else await syncSearchPost(post.id);
+  // Each step runs on its own: one failure is logged and reported, and the
+  // later steps (deletion cleanup, notices, emails) still run.
+  const failed: string[] = [];
+  async function step<T>(name: string, run: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      failed.push(name);
+      console.error(`daily cron: ${name} failed`, error);
+      return fallback;
+    }
   }
-  const billingReconciliation = await reconcileRecurringMemberships();
-  await dispatchMembershipNotices();
-  const listingVisibility = await reconcileListingVisibility();
-  for (const post of listingVisibility) {
-    if (post.kind === "offer") await syncListingPost(post.id);
-    else await syncSearchPost(post.id);
-  }
+  const syncPosts = async (name: string, posts: { id: number; kind: string }[]) => {
+    for (const post of posts) {
+      await step(`${name}:${post.id}`, () => post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id), undefined);
+    }
+  };
+
+  const expiredSafetyFlags = await step("expireHqSafetyFlags", expireHqSafetyFlags, null);
+  await step("prunePublishingExtractions", prunePublishingExtractions, undefined);
+  const expired = await step("expireListingPeriods", expireListingPeriods, []);
+  await syncPosts("syncExpiredPost", expired);
+  const billingReconciliation = await step("reconcileRecurringMemberships", reconcileRecurringMemberships, null);
+  await step("dispatchMembershipNotices", () => dispatchMembershipNotices(), undefined);
+  const listingVisibility = await step("reconcileListingVisibility", reconcileListingVisibility, []);
+  await syncPosts("syncVisibilityPost", listingVisibility);
   // Reconciliation can restore posts after the original reactivation notice.
-  await dispatchMembershipNotices();
-  const telegram = await retryTelegramPosts();
-  const deletionCleanup = await processDeletionCleanup();
-  const reviewRequests = await sendReviewRequests();
-  const notices = await sendMemberNotices();
-  const invitationNotices = await sendInvitationNotices();
-  const unpaidRenewalsEnded = await closeUnpaidRenewals();
-  const publicationSummary = await sendDailyPublicationSummary();
+  await step("dispatchMembershipNoticesAfterVisibility", () => dispatchMembershipNotices(), undefined);
+  const telegram = await step("retryTelegramPosts", retryTelegramPosts, null);
+  const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null);
+  const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
+  const notices = await step("sendMemberNotices", sendMemberNotices, null);
+  const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
+  const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
+  const publicationSummary = await step("sendDailyPublicationSummary", sendDailyPublicationSummary, null);
   const billingTestEnabled = renewalTestEnabled();
-  const declarations = billingTestEnabled ? await retryDeclarationConfirmations() : 0;
-  const membershipEmails = await sendMembershipMail();
-  const membershipEmailDelivery = billingTestEnabled ? await billingEmailDeliveryCounts() : {};
-  const taxInbox = process.env.MEMBERSHIP_TAX_REPORT_INBOX;
-  const report = turnoverReview();
-  const taxAlert = Boolean(taxInbox && (report.missing || report.stale || report.level !== "none") && await sendBillingEmail(
-    `membership-tax-review:${new Date().toISOString().slice(0, 10)}:${report.level}:${report.missing}:${report.stale}`,
-    taxInbox,
-    "SimbaCasa test billing: VAT turnover review",
-    `Review: ${report.level}. Missing company turnover data: ${report.missing ? "yes" : "no"}. Current report needs refreshing: ${report.stale ? "yes" : "no"}.\n` +
-      report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
-  ));
+  const declarations = billingTestEnabled ? await step("retryDeclarationConfirmations", retryDeclarationConfirmations, null) : 0;
+  const membershipEmails = await step("sendMembershipMail", () => sendMembershipMail(), null);
+  const membershipEmailDelivery = billingTestEnabled ? await step("billingEmailDeliveryCounts", billingEmailDeliveryCounts, null) : {};
+  const taxAlert = await step("taxTurnoverReview", async () => {
+    const taxInbox = process.env.MEMBERSHIP_TAX_REPORT_INBOX;
+    const report = turnoverReview();
+    return Boolean(taxInbox && (report.missing || report.stale || report.level !== "none") && await sendBillingEmail(
+      `membership-tax-review:${new Date().toISOString().slice(0, 10)}:${report.level}:${report.missing}:${report.stale}`,
+      taxInbox,
+      "SimbaCasa test billing: VAT turnover review",
+      `Review: ${report.level}. Missing company turnover data: ${report.missing ? "yes" : "no"}. Current report needs refreshing: ${report.stale ? "yes" : "no"}.\n` +
+        report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
+    ));
+  }, false);
   await Promise.allSettled([retrySupportNotifications(), pruneSupportRateLimits()]);
   return Response.json({
-    expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
-  });
+    failed, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
+  }, { status: failed.length ? 500 : 200 });
 }
