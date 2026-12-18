@@ -14,15 +14,12 @@ function env(values: Record<string, string>) {
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("limits hosted staging to the approved test inbox", () => {
+// Testers use their own addresses. With a one-inbox limit, only one staging account could confirm its email.
+it("sends to anyone on hosted staging", () => {
   env({ NODE_ENV: "production", VERCEL_ENV: "preview" });
-  expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
-  expect(accountEmailDeliveryAvailable("hello@simbacasa.com")).toBe(false);
-  vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
-  expect(accountEmailDeliveryAvailable("hello@simbacasa.com")).toBe(true);
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
   env({ NODE_ENV: "production", VERCEL_ENV: "", APP_ENV: "staging" });
-  expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
-  expect(accountEmailDeliveryAvailable("hello@simbacasa.com")).toBe(true);
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
 });
 
 it("keeps local staging setups to test inboxes", () => {
