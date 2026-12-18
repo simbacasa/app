@@ -3,6 +3,7 @@ import { lanAddresses } from "./src/lib/lan";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
+    "/api/**/membership/invoices/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
     "/api/membership/contract": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
   },
   // Keep the development badge from covering the first mobile taskbar link.

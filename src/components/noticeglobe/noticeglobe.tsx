@@ -562,6 +562,14 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     travelTo(destination, anchored);
     requestAnimationFrame(() => cityPicker.current?.focus({ preventScroll: true }));
   }
+  function returnToGlobe(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !stage.current) return;
+    event.preventDefault();
+    stopScroll.current?.();
+    stage.current.focus({ preventScroll: true });
+    stopScroll.current = scrollToGlobePreview(stage.current, reduced ? 0 : postcardTiming.mobile.close);
+  }
+
   function dismissCityPicker() {
     if (closing) return;
     pendingOpening.current = null;
@@ -626,7 +634,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       <div className={discovery ? styles.discoveryLayout : undefined} data-open={panelOpen} data-motion={opening || closing || undefined}>
       {discovery && heading}
       <section ref={globeSection} className={styles.globeSection} aria-label="NoticeGlobe">
-        <div ref={stage} role={artwork ? undefined : "region"} className={styles.stage} data-dragging={dragging}
+        <div id={discovery ? "noticeglobe-map" : undefined} ref={stage} role={artwork ? undefined : "region"} className={styles.stage} data-dragging={dragging}
           aria-label={de ? "Globus mit Pfeiltasten drehen" : "Globe. Use arrow keys to rotate."} tabIndex={artwork ? undefined : 0}
           onFocus={() => setStageFocused(true)}
           onBlur={event => {
@@ -780,8 +788,12 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${place.name}, ${countryName(place.country)}`}</h3>}
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Fenster schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
         <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>
-          {live && (live.activity || !live.restricted) && <CityPostcard
-            paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={live.activity ? !live.activity.counts || (!live.activity.counts.homes && !live.activity.counts.searches) : Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />}
+          {live && (live.activity || !live.restricted) &&
+            <Link href={`/explore?${cityLink}`} prefetch={false} className={styles.cityArtworkLink}>
+              <CityPostcard
+                paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={live.activity ? !live.activity.counts || (!live.activity.counts.homes && !live.activity.counts.searches) : Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />
+              <span className={styles.cityArtworkCaption}>{de ? `${place.name} entdecken ›` : `Explore ${place.name} ›`}</span>
+            </Link>}
           {live?.activity && <CommunityActivity de={de} activity={live.activity} loaded={Boolean(loaded)} />}
 
           <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
@@ -805,10 +817,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           : null}
 
           {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={place.name} tab={activeTab}
-            both={!live && !cards.home.length && !cards.search.length} prefill={publishParams.toString()}
+            prefill={publishParams.toString()}
             preview={live?.reviewOnly} />}
 
-          {cards && (
+          {genuineCards.length > 0 && (
             <div className={styles.postcardFooter}>
               {postcards.length > 1 && <div className={styles.postcardArrows}>
                 <button type="button" className="btn btn-secondary" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
@@ -822,6 +834,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             </div>
           )}
           </div>}
+          <a className={`v6-link font-retro ${styles.backToGlobe}`} href="#noticeglobe-map" onClick={returnToGlobe}>
+            {de ? "‹ Zurück zum Globus" : "‹ Back to the globe"}
+          </a>
         </div>
       </section>}
       </div>
@@ -864,10 +879,10 @@ export function NoticeGlobeMarketplace({ de }: { de: boolean }) {
   );
 }
 
-function EmptyListingCategory({ de, city, tab, both, prefill, preview }: {
-  de: boolean; city: string; tab: "home" | "search"; both: boolean; prefill: string; preview?: boolean;
+function EmptyListingCategory({ de, city, tab, prefill, preview }: {
+  de: boolean; city: string; tab: "home" | "search"; prefill: string; preview?: boolean;
 }) {
-  const { title, message, actions } = emptyNoticeGlobeCopy(de, city, tab, both);
+  const { title, message, actions } = emptyNoticeGlobeCopy(de, city, tab, false);
   return <div className={styles.emptyPostcard} aria-live="polite">
     <h4>{title}</h4>
     <p>{message}</p>

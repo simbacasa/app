@@ -1,0 +1,41 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { MyPostsAnimation } from "@/app/my-listings/my-posts-animation";
+import { PublishingQuickStart } from "@/components/publishing-quick-start";
+
+export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, illustration }: {
+  tab: "homes" | "people";
+  city: string;
+  locale: "en" | "de";
+  resetHref?: string;
+  prefill: string;
+  illustration: ReactNode;
+}) {
+  const de = locale === "de";
+  const homes = tab === "homes";
+  if (resetHref) return (
+    <section className="mt-4 max-w-md space-y-3">
+      <MyPostsAnimation kind="search" compact />
+      <h2 className="v6-h2 text-petrol">{de ? "Noch keine passenden Ergebnisse." : "Nothing matching your search just yet."}</h2>
+      <Link href={resetHref} className="btn btn-secondary">{de ? "Filter zurücksetzen" : "Reset filters"}</Link>
+    </section>
+  );
+
+  const title = homes
+    ? (city ? (de ? `In ${city} werden noch keine Wohnungen angeboten.` : `No homes shared in ${city} yet.`)
+      : (de ? "Es werden noch keine Wohnungen angeboten." : "No homes shared yet."))
+    : (city ? (de ? `In ${city} sucht noch niemand ein Zuhause.` : `No home seekers in ${city} yet.`)
+      : (de ? "Noch keine Wohnungsgesuche." : "No home seekers yet."));
+  return (
+    <section className="mt-4 max-w-md space-y-3">
+      <h2 className="v6-h2 text-petrol [overflow-wrap:anywhere]">{title}</h2>
+      <p className="text-sm text-ink-muted">{homes
+        ? (de ? "Erzähl der Community, wonach du suchst." : "Let the community know what you're looking for.")
+        : (de ? "Du hast Platz für jemanden? Sag der Community Bescheid." : "Have a place to share? Let the community know.")}</p>
+      <PublishingQuickStart kind={homes ? "search" : "offer"} locale={locale} prefill={prefill} className="btn btn-primary">
+        {homes ? (de ? "Wohnungsgesuch erstellen" : "Post your search") : (de ? "Dein Zuhause teilen" : "Share your home")}
+      </PublishingQuickStart>
+      {illustration && <div className="max-w-sm">{illustration}</div>}
+    </section>
+  );
+}

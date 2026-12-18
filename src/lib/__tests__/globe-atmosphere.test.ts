@@ -32,7 +32,7 @@ it("keeps night points off the day-facing hemisphere", () => {
   expect(night.every(point => point.z > .12 && point.opacity <= .86)).toBe(true);
 });
 
-it("centres a compact preview and keeps the heading reachable for a tall preview", () => {
-  expect(previewScrollDelta({ top: 700, height: 440 }, 0, 780)).toBe(530);
-  expect(previewScrollDelta({ top: 700, height: 900 }, 24, 780)).toBe(662);
+it("aligns the city heading with the visible viewport and leaves room for safe-area spacing", () => {
+  expect(previewScrollDelta(700, 0, 12)).toBe(688);
+  expect(previewScrollDelta(700, 24, 24)).toBe(652);
 });

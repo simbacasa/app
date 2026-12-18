@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldWarning } from "@/components/v6/field-warning";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { hidingReasons } from "@/lib/post-moderation-policy";
@@ -90,7 +91,7 @@ export function HqActions({ choices, target }: {
           <textarea className="field" rows={3} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} />
         </label>}
         {!approving && <p className="text-sm text-ink-muted">Keep the reason brief. Leave out contact details and information from identity documents.</p>}
-        {error && <p role="alert" className="field-validation-message">{error}</p>}
+        {error && <FieldWarning>{error}</FieldWarning>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => select(null)}>Cancel</button>
           <button className="btn btn-primary" disabled={busy || !canSubmit}>{moderating ? selected.label : "Confirm decision"}</button>

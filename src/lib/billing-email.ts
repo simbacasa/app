@@ -1,4 +1,4 @@
-import { renderTransactionalEmail, type EmailDesign } from "./transactional-email/render";
+import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
 import { and, eq, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
@@ -70,7 +70,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   try {
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
-    const rendered = design && renderTransactionalEmail(design, text);
+    const rendered = design && renderDeliveryEmail(design, text);
     const approvedSubject = rendered?.subject ?? subject;
     const outboundSubject = test ? `[SimbaCasa test] ${approvedSubject}` : approvedSubject;
     const response = zepto

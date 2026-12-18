@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { documentMint as mint, documentPetrol as petrol, drawMembershipPdfBrand, registerMembershipPdfFonts } from "./membership-pdf-brand";
 import PDFDocument from "pdfkit";
 import type { MembershipLocale } from "./membership-contract";
 
@@ -60,11 +60,8 @@ function readSnapshot(confirmation: Confirmation) {
   return { locale, title, summary, sections };
 }
 
-const assets = join(process.cwd(), "src/lib/membership-pdf-assets");
-const petrol = "#005253";
 const ink = "#203633";
 const muted = "#435d56";
-const mint = "#a8cdc0";
 const cream = "#f8f3e7";
 const rule = "#c9bea6";
 const margin = 47;
@@ -91,10 +88,7 @@ export function renderMembershipContract(confirmation: Confirmation, site: strin
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-  doc.registerFont("display", join(assets, "fraunces.ttf"));
-  doc.registerFont("italic", join(assets, "fraunces-italic.ttf"));
-  doc.registerFont("body", join(assets, "inter.ttf"));
-  doc.registerFont("pixel", join(assets, "vt323.ttf"));
+  registerMembershipPdfFonts(doc);
   const width = doc.page.width - 2 * margin;
   const right = margin + width;
 
@@ -211,10 +205,7 @@ export function renderMembershipContract(confirmation: Confirmation, site: strin
   for (let index = 0; index < count; index++) {
     doc.switchToPage(index);
     doc.rect(0, 0, doc.page.width, 6).fill(mint);
-    doc.image(join(assets, "wordmark.png"), margin - 3, 25, { width: 156 });
-    doc.save().circle(right - 21, 54, 19).clip();
-    doc.image(join(process.cwd(), "public/brand-mark.png"), right - 40, 35, { fit: [38, 38] });
-    doc.restore();
+    drawMembershipPdfBrand(doc, margin - 3, right - 2);
     line(margin, 91, right);
     const footer = doc.page.height - 55;
     line(margin, footer, right);

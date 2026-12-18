@@ -1,4 +1,4 @@
-import { memberEmailLanguage } from "./transactional-email/language";
+import { renewalRecoveryEmail, renewalNeedsConfirmation } from "./membership-recovery";
 import { enqueueMembershipNotice, publishingJourney, type PublishingJourney } from "./telegram-membership";
 import { membershipContractEmail } from "./membership-contract-email";
 import { membershipTermsAnnual } from "./membership-terms-monthly";
@@ -101,9 +101,9 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
     if (taxPhase === "destination-test" && (taxMode !== "stripe-tax" || crossBorderTurnoverHold(now, undefined, cents))) {
       throw new BillingConflict("unavailable");
     }
-    const [account] = await tx.select({ email: users.accountEmail, verified: users.accountEmailVerifiedAt, preference: users.websiteLanguage })
+    const [account] = await tx.select({ email: users.accountEmail, verified: users.accountEmailVerifiedAt })
       .from(users).where(eq(users.id, userId));
-    const checkoutLocale = memberEmailLanguage(account?.preference);
+    const checkoutLocale = locale;
     let previousCheckout = previous?.checkoutId ?? "first";
     if (previous?.checkoutId && !previous.subscriptionId) {
       const session = await stripe().checkout.sessions.retrieve(previous.checkoutId);
@@ -322,10 +322,13 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
           lte(publishingMemberships.startsAt, ended), like(publishingMemberships.externalRef, `renewal:${subId}:%`)));
     }
 
-    const invoiceId = invoice && ["invoice.paid", "invoice.payment_failed"].includes(event.type) ? invoice.id
+    const invoiceId = invoice && ["invoice.paid", "invoice.payment_failed", "invoice.payment_action_required"].includes(event.type) ? invoice.id
       : checkout?.payment_status === "paid" ? stripeId(checkout.invoice) : undefined;
     if (!invoiceId) return;
-    const billingInvoice = await stripe().invoices.retrieve(invoiceId);
+    const recoveryEvent = event.type === "invoice.payment_failed" || event.type === "invoice.payment_action_required";
+    const billingInvoice = await stripe().invoices.retrieve(invoiceId, recoveryEvent ? {
+      expand: ["payments.data.payment.payment_intent"],
+    } : undefined);
     if (billingInvoice.livemode || stripeId(billingInvoice.parent?.subscription_details?.subscription) !== subId) return;
     const charges = billingInvoice.lines.data.filter((line) => {
       const details = line.parent?.subscription_item_details;
@@ -375,6 +378,10 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
           });
         } else if (row.failedInvoiceId === invoiceId) {
           await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, { notice: "reactivated" });
+          await tx.insert(membershipBillingMail).values({
+            key: `recovered:${invoiceId}`, userId, kind: "publishing-notice", periodAt: start,
+            payload: renewalRecoveryEmail("renewal-recovered", invoiceId),
+          }).onConflictDoNothing();
         }
       }
       if (current.status === "active") {
@@ -392,12 +399,17 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
           key: `contract:${subId}`, userId, kind: "contract", periodAt: start, payload,
         }).onConflictDoNothing();
       }
-    } else if (event.type === "invoice.payment_failed" && billingInvoice.billing_reason === "subscription_cycle"
+    } else if (recoveryEvent && billingInvoice.billing_reason === "subscription_cycle"
+      && billingInvoice.status === "open" && stripeId(billingInvoice.customer) === customerId
       && ["past_due", "unpaid"].includes(current.status) && item.current_period_start === line.period.start) {
+      const needsConfirmation = renewalNeedsConfirmation(billingInvoice, event.type);
+      if (event.type === "invoice.payment_action_required" && !needsConfirmation) return;
       await tx.update(membershipBilling).set({ graceUntil: renewalGraceEnd(start), failedInvoiceId: invoiceId, failedPeriodAt: start })
         .where(eq(membershipBilling.userId, userId));
-      await enqueueMembershipNotice(tx, userId, `failed:${invoiceId}`, { notice: "failed" });
-      await tx.insert(membershipBillingMail).values({ key: `failed:${invoiceId}`, userId, kind: "failed", periodAt: start })
+      if (!needsConfirmation) await enqueueMembershipNotice(tx, userId, `failed:${invoiceId}`, { notice: "failed" });
+      await tx.insert(membershipBillingMail).values({ key: `failed:${invoiceId}`, userId, kind: "failed", periodAt: start,
+        ...(needsConfirmation ? { payload: renewalRecoveryEmail("renewal-confirmation-required", invoiceId) } : {}),
+      })
         .onConflictDoNothing();
     }
   });
@@ -436,9 +448,8 @@ export async function manageRecurringMembership(userId: string, action: BillingA
       .where(eq(membershipBillingEvents.key, `withdrawal-pending:${row.subscriptionId}`));
     if (withdrawing) throw new BillingConflict("processing");
     if (action.kind === "portal") {
-      const [person] = await tx.select({ preference: users.websiteLanguage }).from(users).where(eq(users.id, userId));
       const session = await stripe().billingPortal.sessions.create({
-        customer: row.customerId, locale: memberEmailLanguage(person?.preference), return_url: siteUrl(`/profile/membership?billing=returned&lang=${row.locale}`),
+        customer: row.customerId, locale: row.locale, return_url: siteUrl(`/profile/membership?billing=returned&lang=${row.locale}`),
       });
       return { url: session.url };
     }

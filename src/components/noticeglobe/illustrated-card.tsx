@@ -16,6 +16,12 @@ function fallbackScene<T extends { country: string }>(catalogue: readonly T[], p
   return pool[hash % pool.length];
 }
 
+export function illustratedDestination(name: string, country?: string) {
+  const scene = illustrations.find(scene => (!country || scene.country === country)
+    && noticeGlobeCityKey(scene.city, scene.country) === noticeGlobeCityKey(name, scene.country));
+  return scene ? { name: scene.city, country: scene.country } : null;
+}
+
 export function illustratedScene(place: Place, category: Category, de: boolean) {
   const key = noticeGlobeCityKey(place.name, place.country);
   const home = illustrations.find(scene => noticeGlobeCityKey(scene.city, scene.country) === key)

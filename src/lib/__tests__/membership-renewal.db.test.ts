@@ -39,13 +39,13 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
   };
   const checkout = {
     id: "cs_test_renewal", url: "https://checkout.stripe.test/demo", status: "open",
-    consent: { terms_of_service: "accepted" },
+    consent: { terms_of_service: "accepted" }, locale: "de",
     metadata: {} as Record<string, string>,
   };
   const subscriptionEvent = (id: string, type: string, object: unknown) =>
     ({ id, type, livemode: false, data: { object } }) as Stripe.Event;
   const invoice = (id: string, status: string, from: number, until: number, subscriptionId = "sub_demo") => ({
-    id, object: "invoice", status, amount_paid: status === "paid" ? 2500 : 0, currency: "eur",
+    id, object: "invoice", customer: "cus_demo", status, amount_paid: status === "paid" ? 2500 : 0, currency: "eur",
     billing_reason: from === start ? "subscription_create" : "subscription_cycle",
     parent: { subscription_details: { subscription: subscriptionId } },
     lines: { data: [{ period: { start: from, end: until }, parent: { subscription_item_details: {
@@ -68,6 +68,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     };
     api.checkout.sessions.create.mockImplementation(async (params) => {
       checkout.metadata = params.metadata;
+      checkout.locale = params.locale;
       subscription.metadata = params.subscription_data.metadata;
       return checkout;
     });
@@ -229,6 +230,17 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     subscription.status = "past_due";
     subscription.items.data[0].current_period_start = renewal;
     subscription.items.data[0].current_period_end = next;
+    const authentication = {
+      ...invoice("in_action", "open", renewal, next),
+      payments: { data: [{ status: "open", payment: { payment_intent: { status: "requires_action" } } }] },
+    };
+    api.invoices.retrieve.mockResolvedValue(authentication);
+    await processRenewalEvent(subscriptionEvent("evt_action_failed", "invoice.payment_failed", authentication));
+    await processRenewalEvent(subscriptionEvent("evt_action_required", "invoice.payment_action_required", authentication));
+    expect(await sql`select payload->'design'->>'scenario' as scenario from membership_billing_mail where key = 'failed:in_action'`)
+      .toEqual([{ scenario: "renewal-confirmation-required" }]);
+    expect(await sql`select key from membership_billing_events where key = 'telegram:failed:in_action'`).toEqual([]);
+
     const failure = invoice("in_renewal", "open", renewal, next);
     api.invoices.retrieve.mockResolvedValue(failure);
     await processRenewalEvent(subscriptionEvent("evt_failed", "invoice.payment_failed", failure));
@@ -243,6 +255,8 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     await processRenewalEvent(subscriptionEvent("evt_recovered", "invoice.paid", paid));
     expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(true);
     expect((await billingFor(userId))?.graceUntil).toBeNull();
+    expect(await sql`select payload->'design'->>'scenario' as scenario from membership_billing_mail where key = 'recovered:in_renewal'`)
+      .toEqual([{ scenario: "renewal-recovered" }]);
     expect(await sql`select details->>'notice' as notice from membership_billing_events
       where user_id=${userId} and key in ('telegram:failed:in_renewal', 'telegram:recovered:in_renewal') order by key`)
       .toEqual([{ notice: "failed" }, { notice: "reactivated" }]);

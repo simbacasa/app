@@ -1,0 +1,4 @@
+/* Each ranked group must finish paging before the illustrated card appears. */
+.detailed:has([data-progressive-more]) [data-explore-easter-egg] {
+  display: none;
+}

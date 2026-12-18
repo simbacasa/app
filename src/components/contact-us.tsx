@@ -5,16 +5,17 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
 import { supportTopicKeys, supportTopics, type SupportContext, type SupportTopic } from "@/lib/support-topics";
 
-export function ContactUs({ email, topic = "general", context, className = "v6-link inline-flex min-h-11 items-center" }: {
+export function ContactUs({ email, topic = "general", context, label = "Contact us", className = "v6-link inline-flex min-h-11 items-center" }: {
   email?: string | null;
   topic?: SupportTopic;
   context?: SupportContext;
   className?: string;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return <>
-    <button ref={trigger} className={className} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>Contact us</button>
+    <button ref={trigger} className={className} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{label}</button>
     {open && <ContactWindow email={email} topic={topic} context={context} onClose={() => {
       setOpen(false);
       requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));

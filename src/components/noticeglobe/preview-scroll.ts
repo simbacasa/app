@@ -1,8 +1,5 @@
-/** Keep the title reachable when the card is taller than the viewport. */
-export function previewScrollDelta(panel: { top: number; height: number }, top: number, bottom: number) {
-  const margin = 14;
-  const offset = Math.max(margin, (bottom - top - panel.height) / 2);
-  return panel.top - (top + offset);
+export function previewScrollDelta(panelTop: number, visibleTop: number, margin: number) {
+  return panelTop - visibleTop - margin;
 }
 
 export function scrollToGlobePreview(panel: HTMLElement, duration: number, pin?: { y: number }) {
@@ -17,7 +14,7 @@ export function scrollToGlobePreview(panel: HTMLElement, duration: number, pin?:
   const visibleTop = Math.max(top, bounds?.top ?? top);
   const visibleBottom = Math.min(bottom, bounds?.bottom ?? bottom, taskbarTop);
   const delta = pin ? pin.y - (visibleTop + (visibleBottom - visibleTop) * .44)
-    : previewScrollDelta(panel.getBoundingClientRect(), visibleTop, visibleBottom);
+    : previewScrollDelta(panel.getBoundingClientRect().top, visibleTop, parseFloat(getComputedStyle(panel).scrollMarginTop) || 12);
 
   const scrollbox = scroller ?? document.scrollingElement;
   const start = scrollbox?.scrollTop ?? window.scrollY;

@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       await sendMembershipMail(new Date(), userId);
     });
   }
-  if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "invoice.payment_failed",
+  if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "invoice.payment_failed", "invoice.payment_action_required",
     "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
     const userId = await processRenewalEvent(event);
     if (userId) after(async () => {

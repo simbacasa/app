@@ -1,6 +1,6 @@
-import { memberEmailLanguage } from "./transactional-email/language";
+import { communityLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
-import { communityMessagePayload, sendCommunityMessage } from "./telegram-direct";
+import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
 import { createHash } from "node:crypto";
 import { sendAccountEmail } from "./billing-email";
 import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
@@ -100,13 +100,12 @@ export async function onMemberApproved(userId: string) {
       const notice = launchWaiverAt(person) ? "freeJoining" : "joiningContribution";
       const tasks = [sendCommunityMessage(userId, "community-joining-request", notice)];
       if (person.accountEmail && person.communityApprovedAt) {
-        const locale = memberEmailLanguage(person.websiteLanguage);
-        const de = locale === "de";
+        const locale = communityLanguage;
         const copy = emailCatalogue["ready-to-join"][locale];
-        const url = siteUrl(de ? "/join/activate?lang=de" : "/join/activate");
+        const url = siteUrl("/join/activate");
         const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
         tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.subject, `${copy.intro}\n\n${url}`,
-          { scenario: "ready-to-join", locale: de ? "de" : "en", actionUrl: url }).then(() => undefined));
+          { scenario: "ready-to-join", locale, actionUrl: url }).then(() => undefined));
       }
       const deliveries = await Promise.allSettled(tasks);
       if (deliveries.some(result => result.status === "rejected")) console.warn("Ready-to-join delivery needs review.");
@@ -261,7 +260,7 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
 
 export interface TelegramUpdate {
   update_id: number;
-  message?: { chat: { id: number; type: string }; text?: string; from?: { id: number; language_code?: string } };
+  message?: { chat: { id: number; type: string }; text?: string; from?: { id: number } };
   chat_join_request?: { chat: { id: number }; from: { id: number }; user_chat_id: number };
 }
 
@@ -296,13 +295,11 @@ export async function handleUpdate(update: TelegramUpdate) {
   if (message && message.chat.type === "private") {
     // Pressing Start means the bot may write to them: remember it.
     if (message.from && message.text?.startsWith("/start")) {
-      const code = message.from.language_code?.split("-")[0]?.toLowerCase();
-      await getDb().update(users).set({ botDmStatus: "ok",
-        ...(code === "en" || code === "de" ? { telegramLanguage: code } : {}),
-      }).where(eq(users.telegramId, message.from.id));
+      await getDb().update(users).set({ botDmStatus: "ok" })
+        .where(eq(users.telegramId, message.from.id));
     }
     await botCall("sendMessage",
-      communityMessagePayload(message.chat.id, "connected", false));
+      englishCommunityMessage(message.chat.id, "connected"));
   }
 }
 

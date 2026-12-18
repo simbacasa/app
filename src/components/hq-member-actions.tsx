@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldWarning } from "@/components/v6/field-warning";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -95,7 +96,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
             <textarea name="notes" aria-label="Internal note" className="field mt-2" rows={2} maxLength={500} />
           </details>
         ) : <p className="text-sm text-ink-muted">Keep it brief. Leave out contact details and information from identity documents.</p>}
-        {error && <p role="alert" className="field-validation-message">{error}</p>}
+        {error && <FieldWarning>{error}</FieldWarning>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
           <button className={deleting ? "btn btn-danger" : "btn btn-primary"} disabled={busy}>{selected.label}</button>

@@ -142,7 +142,6 @@ export async function MemberProfile({ id, lang, owner, next }: {
         isBanned={owner.isBanned}
         canInvite={onboardingReady(owner)}
         accountEmail={owner.accountEmail}
-        emailLanguage={owner.websiteLanguage}
         pendingEmail={pendingEmail}
         suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}

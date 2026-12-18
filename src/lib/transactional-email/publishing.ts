@@ -1,5 +1,6 @@
 import { membershipNoticeCopy, type MembershipNotice, type NoticeDetails } from "../telegram-membership-copy";
-import type { EmailScenario } from "./render";
+import { bilingualDelivery, communityLanguage, isContractualEmail } from "./language";
+import type { EmailDesign, EmailLanguage, EmailScenario } from "./render";
 
 const publishingScenarios: Partial<Record<MembershipNotice, EmailScenario>> = {
   ending: "membership-ending",
@@ -14,6 +15,25 @@ const publishingScenarios: Partial<Record<MembershipNotice, EmailScenario>> = {
 
 export function publishingEmailScenario(kind: MembershipNotice) {
   return publishingScenarios[kind];
+}
+
+export function publishingEmailPayload(kind: MembershipNotice, details: NoticeDetails | undefined,
+  siteUrl: (path: string) => string, delayedRestoration = false) {
+  const scenario = publishingEmailScenario(kind);
+  const variant = (locale: EmailLanguage) => {
+    const de = locale === "de";
+    const copy = membershipNoticeCopy(kind, de, details);
+    const action = new URL(siteUrl(copy.path));
+    if (de) action.searchParams.set("lang", "de");
+    return { subject: copy.heading, text: `${publishingEmailBody(kind, de, details, delayedRestoration)}\n\n${action.href}`,
+      actionUrl: action.href };
+  };
+  const english = variant(communityLanguage);
+  const design: EmailDesign | undefined = scenario ? {
+    scenario, locale: communityLanguage, actionUrl: english.actionUrl,
+    ...(isContractualEmail(scenario) ? { delivery: bilingualDelivery(variant) } : {}),
+  } : undefined;
+  return { subject: english.subject, text: english.text, design };
 }
 
 /** Email has its own editorial copy. Telegram wording stays in telegram-membership-copy. */

@@ -1,15 +1,35 @@
+import { bilingualDelivery } from "./transactional-email/language";
+import { membershipTermsAnnual } from "./membership-terms-monthly";
 import type { EmailDesign } from "./transactional-email/render";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBillingMail } from "@/db/schema";
 import type { Executor } from "./post-limits";
-import { billingDate, contribution, type MembershipLocale } from "./membership-contract";
+import { billingDate, contribution, MEMBERSHIP_TERMS_VERSION, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 
-export function membershipContractEmail({ locale, reference, version, terms, amountCents, interval, startsAt, renewsAt }: {
+type ContractDetails = {
   locale: MembershipLocale; reference: string; version: string; terms: string;
   amountCents: number; interval: "month" | "year"; startsAt: Date; renewsAt: Date;
-}) {
+};
+
+function contractTerms(locale: MembershipLocale) {
+  return membershipTermsAnnual[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n");
+}
+
+export function membershipContractEmail(details: ContractDetails) {
+  const original = contractVariant(details);
+  // Only provide a second rendering of the terms when the accepted snapshot
+  // matches this edition. Never substitute newer terms for earlier contracts.
+  if (details.version !== MEMBERSHIP_TERMS_VERSION || details.terms !== contractTerms(details.locale)) return original;
+  const delivery = bilingualDelivery(locale => {
+    const variant = contractVariant({ ...details, locale, terms: contractTerms(locale) });
+    return { text: variant.text, summary: variant.design.summary, actionUrl: variant.design.actionUrl };
+  });
+  return { ...original, design: { ...original.design, delivery } };
+}
+
+function contractVariant({ locale, reference, version, terms, amountCents, interval, startsAt, renewsAt }: ContractDetails) {
   const de = locale === "de";
   const amount = contribution(amountCents, locale);
   return {
@@ -43,11 +63,11 @@ export function membershipContractEmail({ locale, reference, version, terms, amo
 export async function queueRefundEmail(db: Executor, userId: string, locale: MembershipLocale,
   refund: { id: string; status: string | null; amount: number } | null,
   details: { reference: string; recipient?: string; withdrawal?: boolean }) {
-  if (refund?.status !== "succeeded" || process.env.STRIPE_MEMBERSHIP_REFUND_EMAILS === "1") return;
-  const de = locale === "de";
-  const amount = contribution(refund.amount, locale);
-  const subject = de ? "Bestätigung deiner SimbaCasa-Erstattung" : "Your SimbaCasa refund";
-  const text = [
+  if (refund?.status !== "succeeded") return;
+  const delivery = bilingualDelivery(locale => {
+    const de = locale === "de";
+    const amount = contribution(refund.amount, locale);
+    const text = [
     details.withdrawal
       ? (de ? "Dein Widerruf wurde bearbeitet. Die betroffene Mitgliedschaft wurde beendet."
         : "Your withdrawal has been processed and the relevant membership has ended.")
@@ -57,10 +77,14 @@ export async function queueRefundEmail(db: Executor, userId: string, locale: Mem
     `${de ? "Erstattungsnummer" : "Refund reference"}: ${refund.id}`,
     de ? "Die Erstattung geht an das ursprünglich verwendete Zahlungsmittel. Die Gutschrift kann einige Tage dauern."
       : "The refund goes to the original payment method. It may take a few days to appear.",
-  ].join("\n");
+    ].join("\n");
+    return { text };
+  });
+  const subject = locale === "de" ? "Bestätigung deiner SimbaCasa-Erstattung" : "Your SimbaCasa refund";
+  const text = delivery[locale].text;
   await db.insert(membershipBillingMail).values({
     key: `refund:${refund.id}`, userId, kind: "refund", periodAt: new Date(),
-    payload: { subject, text, recipient: details.recipient || undefined, design: { scenario: "refund-confirmed", locale } },
+    payload: { subject, text, recipient: details.recipient || undefined, design: { scenario: "refund-confirmed", locale, delivery } },
   }).onConflictDoNothing();
 }
 

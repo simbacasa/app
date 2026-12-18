@@ -37,7 +37,7 @@ type Raw = Record<string, string | string[] | undefined>;
  * Explore shows its newest-first board instead. A member with a search post
  * gets homes ranked by fit with it unless they ask for newest.
  */
-export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount?: (count: number) => React.ReactNode }) {
+export async function HomesResults({ raw, renderCount, empty, illustratedTail }: { raw: Raw; renderCount?: (count: number) => React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
 
   const viewer = await currentUser().catch(() => null);
   const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
@@ -116,7 +116,7 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   if (raw.sort === "newest") exact.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
   const nearMisses = results.nearMisses.map(approximatePin);
   if (raw.sort === "newest") nearMisses.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
-  const nothing = exact.length === 0 && nearMisses.length === 0;
+  if (exact.length === 0 && nearMisses.length === 0) return <>{renderCount?.(0)}{empty}</>;
   // Who's hosting is members-only, like on the listing page.
   const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
   const contactRow = (id: number) => (
@@ -145,7 +145,6 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
   // One list by fit: the exact matches (100%), then the close ones, best first.
   if (raw.sort !== "newest") restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
-  const place = typeof raw.city === "string" ? raw.city : scope.area || scope.city;
   const locale = raw.lang === "de" ? "de" : "en";
   const copy = explorePublishingCopy[locale];
   const renderCard = (listing: ResultListing & { near?: NearMiss }) => {
@@ -199,57 +198,49 @@ export async function HomesResults({ raw, renderCount }: { raw: Raw; renderCount
              </div>
            }>
       <div className="min-w-0">
-        {!nothing && <details className="mb-4 hidden lg:block">
+        <details className="mb-4 hidden lg:block">
           <summary className="v6-link min-h-11 cursor-pointer content-center">{locale === "de" ? "Auf der Karte ansehen" : "Show on map"}</summary>
           <div className="h-[min(60vh,32rem)]"><SearchResultsMap exact={exact} nearMisses={nearMisses} /></div>
-        </details>}
-          {/* Phones: the map is a view you open from here, not a floating button. */}
-          <MobileMapToggle exact={exact} nearMisses={nearMisses} />
-          {nothing ? (
-            <>
-              <EmptyState swapOnly={swapOnly} title={place ? copy.noMatches("homes", place) : undefined} />
-              {!mine && <PublishInvitation kind="search" prefill={prefill} locale={raw.lang === "de" ? "de" : "en"} />}
-            </>
-          ) : (
-            <>
-              {bothWays.size > 0 && (
-                <section aria-labelledby="both-ways" className="mb-12">
-                  <SectionHead id="both-ways" title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
-                    note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
-                  <ProgressiveList grid noun="homes">{[...twoWayExact, ...twoWayNear].map(renderCard)}</ProgressiveList>
-                </section>
-              )}
+        </details>
+        {/* Phones: the map is a view you open from here, not a floating button. */}
+        <MobileMapToggle exact={exact} nearMisses={nearMisses} />
+        {bothWays.size > 0 && (
+          <section aria-labelledby="both-ways" className="mb-12">
+            <SectionHead id="both-ways" title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
+              note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
+            <ProgressiveList grid noun="homes">{[...twoWayExact, ...twoWayNear].map(renderCard)}</ProgressiveList>
+          </section>
+        )}
 
-              <section aria-labelledby="fits">
-                <SectionHead id="fits" title={exact.length === 0
-                    ? "Nothing fits those dates exactly."
-                    : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
-                  note={exact.length === 0
-                    ? nearMisses.length > 0 ? "But some come close: see below." : null
-                    : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
-                {restExact.length > 0 && (
-                  <div className="mt-2">
-                    <ProgressiveList grid noun="homes">{restExact.map(renderCard)}</ProgressiveList>
-                  </div>
-                )}
-              </section>
-
-              {restNear.length > 0 && (
-                <section aria-labelledby="close" className="mt-8 border-t border-dashed border-line-strong pt-5">
-                  <h2 id="close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
-                  <p className="mt-1 max-w-prose text-sm text-ink-muted">
-                    Best fit first. Each one says what doesn&apos;t fit; hosts are sometimes flexible, so it can be worth asking.
-                  </p>
-                  <div className="mt-2">
-                    <ProgressiveList grid initial={6} step={6} noun="near matches">{restNear.map(renderCard)}</ProgressiveList>
-                  </div>
-                </section>
-              )}
-              {exact.length === 0 && !mine && <PublishInvitation kind="search" prefill={prefill} locale={raw.lang === "de" ? "de" : "en"} />}
-            </>
+        <section aria-labelledby="fits">
+          <SectionHead id="fits" title={exact.length === 0
+              ? "Nothing fits those dates exactly."
+              : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
+            note={exact.length === 0
+              ? nearMisses.length > 0 ? "But some come close: see below." : null
+              : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
+          {restExact.length > 0 && (
+            <div className="mt-2">
+              <ProgressiveList grid noun="homes">{restExact.map(renderCard)}</ProgressiveList>
+            </div>
           )}
+        </section>
+
+        {restNear.length > 0 && (
+          <section aria-labelledby="close" className="mt-8 border-t border-dashed border-line-strong pt-5">
+            <h2 id="close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
+            <p className="mt-1 max-w-prose text-sm text-ink-muted">
+              Best fit first. Each one says what doesn&apos;t fit; hosts are sometimes flexible, so it can be worth asking.
+            </p>
+            <div className="mt-2">
+              <ProgressiveList grid initial={6} step={6} noun="near matches">{restNear.map(renderCard)}</ProgressiveList>
+            </div>
+          </section>
+        )}
+        {exact.length === 0 && !mine && <PublishInvitation kind="search" prefill={prefill} locale={raw.lang === "de" ? "de" : "en"} />}
       </div>
     </Shell>
+    {illustratedTail}
     </>
   );
 }
@@ -271,18 +262,5 @@ function SectionHead({ id, title, note }: {
       <h2 id={id} className="v6-h2">{title}</h2>
       {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
     </header>
-  );
-}
-
-function EmptyState({ swapOnly, title }: { swapOnly: boolean; title?: string }) {
-  return (
-    <div className="max-w-lg py-6">
-      <p className="v6-h2">{swapOnly ? "No swap offers fit this search." : title ?? "Nothing here just yet."}</p>
-      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
-        {swapOnly ? "Adjust your dates or turn off Swap possible to see more homes." :
-          "Try widening the dates or raising the budget."}
-      </p>
-      <Link href="/explore?sort=newest" className="v6-link mt-3 inline-flex min-h-11 items-center">Search something else</Link>
-    </div>
   );
 }

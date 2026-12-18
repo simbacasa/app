@@ -1,10 +1,13 @@
-import { hqPageAdmin, hqCanWrite, recordHqOutcome, requireHqWrite } from "@/lib/hq-session";
+import { InvoiceOverview } from "@/components/invoice-overview";
+import { invoiceFilters, type InvoiceFilters } from "@/lib/invoice-list";
+import { hasDownloadableInvoice } from "@/lib/membership-invoice-records";
+import { hqFreshOwner, hqPageAdmin, hqCanWrite, recordHqOutcome, requireHqWrite } from "@/lib/hq-session";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { completeMembershipContact } from "@/lib/membership-support";
-import { asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, membershipSupportContacts, users } from "@/db/schema";
+import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipSupportContacts, users } from "@/db/schema";
 import { membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution } from "@/lib/membership-contract";
 import { MembershipAdminException } from "@/components/membership-admin-exception";
@@ -12,9 +15,21 @@ import { MembershipAdminException } from "@/components/membership-admin-exceptio
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Membership admin · SimbaCasa", robots: { index: false } };
 
-export default async function MembershipAdminPage({ searchParams }: { searchParams: Promise<{ member?: string; q?: string }> }) {
+export default async function MembershipAdminPage({ searchParams }: { searchParams: Promise<{ member?: string; q?: string; tab?: string } & InvoiceFilters> }) {
   const admin = await hqPageAdmin(true);
-  const { member, q } = await searchParams;
+  const params = await searchParams;
+  const { member, q } = params;
+  if (params.tab === "invoices") {
+    const filters: InvoiceFilters = {};
+    for (const key of invoiceFilters) {
+      const value = params[key];
+      if (typeof value === "string" && value.trim()) filters[key] = value.trim().slice(0, 100);
+    }
+    return <div className="mx-auto max-w-6xl px-5 py-8">
+      <Link href="/admin/membership" className="v6-link">Back to Membership</Link>
+      <InvoiceOverview filters={filters} canExport={hqFreshOwner(admin)} />
+    </div>;
+  }
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const db = getDb();
   const support = await db.select({ id: users.id, name: users.name, requestedAt: membershipSupportContacts.requestedAt,
@@ -62,11 +77,15 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       .from(housingRequests).where(eq(housingRequests.seekerId, owner.id)).orderBy(desc(housingRequests.id)).limit(50),
     db.select().from(listingPublicationEntitlements).where(eq(listingPublicationEntitlements.userId, owner.id))
       .orderBy(desc(listingPublicationEntitlements.id)).limit(75),
+    db.select({ key: membershipBillingMail.key, period: membershipBillingMail.periodAt }).from(membershipBillingMail)
+      .where(and(eq(membershipBillingMail.userId, owner.id), eq(membershipBillingMail.kind, "contract")))
+      .orderBy(desc(membershipBillingMail.periodAt)),
   ]) : null;
 
   return <div className="mx-auto max-w-4xl px-5 py-8">
     <Link href="/admin" className="v6-link">Back to Admin</Link>
     <h1 className="v6-h1 mt-4">Membership</h1>
+    <Link href="/admin/membership?tab=invoices" className="v6-link">Invoices</Link>
     <section id="membership-support-queue" className="my-6" aria-labelledby="membership-support-queue-title">
       <h2 id="membership-support-queue-title" className="v6-h2 text-petrol">Private membership contact requests</h2>
       <p className="mt-2 text-sm">Contact the member privately. Use an approved secure channel for any evidence. This queue records only the request and whether the team has made contact.</p>
@@ -98,9 +117,18 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
     {owner && details && <section className="card space-y-4 p-5">
       <h2 className="v6-h2">{owner.name ?? owner.id}</h2>
       <h3 className="font-medium">Payment and publishing history</h3>
+      <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
       <ul className="text-sm">{details[0].map((row) => <li key={row.id}>
         {row.source} · {row.amountCents === null ? "No payment amount" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
+        {hasDownloadableInvoice(row.externalRef) && <> · <a className="v6-link" href={`/api/admin/membership/invoices/${row.id}`}>Invoice PDF</a>
+          {" · "}<a className="v6-link" href={`/api/admin/membership/invoices/${row.id}?original=1`}>Stripe invoice</a></>}
       </li>)}</ul>
+      {details[5].length > 0 && <><h3 className="font-medium">Contract confirmations</h3>
+        <ul className="text-sm">{details[5].map(record => <li key={record.key}>
+          <a className="v6-link" href={`/api/admin/membership/invoices/contract?${new URLSearchParams({ member: owner.id, key: record.key })}`}>
+            Download confirmation · {billingDate(record.period, "en")}
+          </a>
+        </li>)}</ul></>}
       <h3 className="font-medium">Posts and launch protection</h3>
       <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
         (index === 0 ? details[2] : details[3]).map((row) => {

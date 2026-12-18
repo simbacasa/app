@@ -1,12 +1,11 @@
-import { memberEmailLanguage } from "./transactional-email/language";
-import { publishingEmailBody, publishingEmailScenario } from "./transactional-email/publishing";
+import { publishingEmailPayload } from "./transactional-email/publishing";
 import { reconcileListingVisibility } from "./membership-visibility";
 import { and, eq, or, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
-import { housingRequests, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, publicationAttempts, users } from "@/db/schema";
+import { housingRequests, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, publicationAttempts } from "@/db/schema";
 import { isBotConfigured } from "./telegram-api";
 import { sendCommunityMessage } from "./telegram-direct";
-import { membershipNoticeCopy, type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
+import { type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
 import { withPostOwnerLock, type Executor } from "./post-limits";
 import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
 import { siteUrl } from "./bot";
@@ -88,15 +87,10 @@ async function decide(key: string) {
     }
     details.decision ??= details.notice;
     if (details.notice === "reactivated" || details.notice === "restored") {
-      const [member] = await tx.select({ locale: users.websiteLanguage }).from(users).where(eq(users.id, event.userId));
-      const locale = memberEmailLanguage(member?.locale);
-      const copy = membershipNoticeCopy(details.decision, locale === "de", details);
-      const scenario = publishingEmailScenario(details.decision);
       // The email dispatcher applies the existing staging allowlist and delivery deduplication.
       await tx.insert(membershipBillingMail).values({
         userId: event.userId, key: `mail:${event.key}`, kind: "publishing-notice", periodAt: new Date(),
-        payload: { subject: copy.heading, text: `${publishingEmailBody(details.decision, locale === "de", details, details.notice === "restored")}\n\n${siteUrl(copy.path)}`,
-          design: scenario ? { scenario, locale, actionUrl: siteUrl(copy.path) } : undefined },
+        payload: publishingEmailPayload(details.decision, details, siteUrl, details.notice === "restored"),
       }).onConflictDoNothing();
     }
     await tx.update(membershipBillingEvents).set({ details }).where(eq(membershipBillingEvents.key, key));

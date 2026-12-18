@@ -1059,6 +1059,47 @@ button.globeMarker:is(:hover, :active, :focus) {
   image-rendering: pixelated;
 }
 
+.cityArtworkLink {
+  position: relative;
+  display: block;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.cityArtworkLink .cityArtwork {
+  margin-bottom: 0;
+}
+
+.cityArtworkCaption {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  padding: 2px 6px;
+  border: 1px solid var(--member-edge, #005253);
+  background: var(--member-cream, #f5ecdd);
+  color: var(--member-edge, #005253);
+  font: 1rem/1.1 var(--font-vt323), monospace;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cityArtworkLink:focus-visible {
+  outline: 2px solid var(--member-edge, #005253);
+  outline-offset: 2px;
+}
+
+.cityArtworkLink:focus-visible .cityArtworkCaption {
+  text-decoration: underline;
+}
+
+@media (hover: hover) {
+  .cityArtworkLink:hover .cityArtworkCaption {
+    background: var(--pastel-seafoam, #a8cdc0);
+    text-decoration: underline;
+  }
+}
+
 .approvedSearchLion {
   display: block;
   flex: none;
@@ -1235,8 +1276,131 @@ button.clusterFanPin {
   min-block-size: 16rem;
 }
 
-@media (max-width: 479px) {
-  .listingSlot[data-postings] { min-block-size: 24rem; }
+.backToGlobe {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@media (max-width: 979px) {
+  /* Changes below the title must not re-anchor the page to a card or footer. */
+  :global(html):has(.discoveryLayout[data-open="true"]),
+  :global(#app-scroll):has(.discoveryLayout[data-open="true"]) {
+    overflow-anchor: none;
+  }
+
+  .postcardWindow,
+  .discoveryLayout .stage {
+    scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+
+  .postcardBody {
+    padding: 0 8px 2px;
+  }
+
+  .postcardBody > .cityArtworkLink {
+    width: calc(100% + 16px);
+    max-width: none;
+    margin: 0 -8px 6px;
+  }
+
+  .postcardTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0 0 6px;
+  }
+
+  .postcardTabs button {
+    min-height: 44px;
+    padding: 3px 4px;
+    line-height: 1.1;
+  }
+
+  .postcardCard {
+    gap: 0;
+  }
+
+  .postcardCard article[data-discovery-card] {
+    display: grid;
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    gap: 8px;
+    align-items: start;
+    padding: 6px !important;
+  }
+
+  .postcardCard article[data-discovery-card="search"] {
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  }
+
+  .postcardCard [data-postcard-copy] {
+    align-self: start;
+    overflow-wrap: anywhere;
+  }
+
+  .postcardCard [data-postcard-copy] > :first-child {
+    padding-top: 0;
+  }
+
+  .postcardCard [data-postcard-meta] {
+    margin-top: 4px;
+    column-gap: 8px;
+  }
+
+  .postcardCard :global(.public-card-title) {
+    font-size: clamp(1.05rem, 3.8vw, 1.25rem);
+    line-height: 1.15;
+  }
+
+  .listingSlot,
+  .listingSlot[data-postings] {
+    min-block-size: 0;
+  }
+
+  .listingSlot[aria-busy="true"] {
+    min-block-size: 9.5rem;
+  }
+
+  .postcardArrows {
+    gap: 4px;
+    margin-top: 0;
+  }
+
+  .postcardFooter {
+    column-gap: 6px;
+    margin-top: 4px;
+  }
+
+  .postcardFooter > a {
+    flex: 1 1 8rem;
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .emptyPostcard {
+    gap: 3px;
+    margin-top: 8px;
+  }
+
+  .emptyPostcard h4 {
+    font-size: 1.1rem;
+  }
+
+  .communityActivity {
+    gap: 4px;
+    padding: 5px 0 0;
+  }
+
+  .visitorInvitation {
+    gap: 2px;
+    padding-block: 0;
+  }
+}
+
+@media (max-width: 299px) {
+  .postcardCard article[data-discovery-card] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .discoveryLayout:has(.postcardWindow[data-transitioning]) {

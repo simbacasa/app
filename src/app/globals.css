@@ -1038,8 +1038,8 @@
   .v6-rule { border-top: 1px solid #E8E1D6; }
 }
 
-[data-validation-error] {
-  outline: 2px solid var(--color-delete);
+[data-validation-error]:not(:is(input:not([type="checkbox"], [type="radio"]), select, textarea)) {
+  outline: 1px solid var(--color-delete);
   outline-offset: 2px;
 }
 
@@ -1711,14 +1711,42 @@
 
 .field-validation-message {
   display: block;
+  min-inline-size: 0;
   margin-block-start: 0.375rem;
-  color: var(--color-delete);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  border: 1px solid var(--color-delete);
+  border-radius: 0;
+  background: #f5efe3;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
 }
 
-.field:is([data-validation-error], [aria-invalid="true"]) {
+.field-validation-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  background: var(--color-delete);
+  color: var(--color-background);
+  font: 1rem/1 var(--font-retro);
+}
+
+.field-validation-title svg { flex: none; }
+
+.field-validation-body {
+  display: block;
+  padding: 0.375rem 0.5rem;
+  font: normal 0.875rem/1.35 var(--font-sans);
+}
+
+:is(.field[aria-invalid="true"], input, select, textarea)[data-validation-error],
+.field[aria-invalid="true"] {
   border-color: var(--color-delete);
+}
+
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea)[data-validation-error]:focus-visible {
+  outline: 1px solid var(--color-delete);
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 .completion-banner {
@@ -2015,13 +2043,15 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .completion-banner[data-play="true"][data-scene="membership"] .completion-celebrate .simba-mascot-sprite {
-    animation: mascot-hop .55s ease-in-out .62s both;
-  }
-  .completion-banner[data-play="true"][data-scene="membership"] .completion-celebrate .simba-rays {
-    animation: mascot-rays .8s ease-out .67s both;
-  }
+.completion-thank-you {
+  position: absolute;
+  z-index: 2;
+  bottom: -.6rem;
+  left: 50%;
+  translate: -50% 0;
+  width: 5rem;
+  height: 5rem;
+  image-rendering: pixelated;
 }
 
 .status-notice {
@@ -2051,17 +2081,9 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   --notice-border: #987138;
 }
 
-.status-notice--error,
-.field-validation-message {
+.status-notice--error {
   --notice-bg: #f1ddd4;
   --notice-border: #9a634a;
-}
-
-.field-validation-message {
-  padding: .3rem .5rem;
-  border-inline-start: 2px solid var(--notice-border);
-  background: var(--notice-bg);
-  color: var(--color-petrol-deep);
 }
 
 .status-notice__icon {

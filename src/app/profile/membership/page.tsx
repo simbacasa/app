@@ -15,10 +15,11 @@ import { PersonalMembership } from "@/components/personal-membership";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 
-export default async function ProfileMembership({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; lang?: string }> }) {
-  const [user, { checkout, billing: portal, lang }] = await Promise.all([currentUser(), searchParams]);
+export default async function ProfileMembership({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; lang?: string; recover?: string }> }) {
+  const [user, { checkout, billing: portal, lang, recover }] = await Promise.all([currentUser(), searchParams]);
+  const invoice = typeof recover === "string" && /^in_[A-Za-z0-9_]+$/.test(recover) ? recover : null;
   if (!user || user.isBanned) {
-    const resume = new URLSearchParams({ ...(checkout ? { checkout } : {}), ...(portal ? { billing: portal } : {}), lang: membershipLocale(lang) });
+    const resume = new URLSearchParams({ ...(checkout ? { checkout } : {}), ...(portal ? { billing: portal } : {}), ...(invoice ? { recover: invoice } : {}), lang: membershipLocale(lang) });
     redirect(`/sign-in?${new URLSearchParams({ next: `/profile/membership?${resume}` })}`);
   }
   let membership = await loadPersonalMembership(user.id);
@@ -28,6 +29,9 @@ export default async function ProfileMembership({ searchParams }: { searchParams
   }
   const { available, billing, payments } = membership;
   const locale = membershipLocale(lang);
+  if (invoice && billing?.failedInvoiceId === invoice && ["past_due", "unpaid"].includes(billing.status)) {
+    redirect(`/api/membership/recover?${new URLSearchParams({ invoice, lang: locale })}`);
+  }
   const now = new Date();
   const paidTerm = checkout === "returned" && billing?.status === "active" && billing.subscriptionId
     ? payments.find(payment => payment.source === "payment" && payment.amountCents && payment.amountCents > 0

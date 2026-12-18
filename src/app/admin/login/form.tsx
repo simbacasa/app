@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldWarning } from "@/components/v6/field-warning";
 import { useActionState, useState } from "react";
 import { signInHq } from "./actions";
 
@@ -18,7 +19,7 @@ export function HqLoginForm() {
         <button type="button" className="btn btn-secondary shrink-0" aria-controls="hq-password" onClick={() => show(!shown)}>{shown ? "Hide" : "Show"}</button>
       </div>
     </div>
-    {error && <p role="alert" className="field-validation-message">{error}</p>}
+    {error && <FieldWarning>{error}</FieldWarning>}
     <button className="btn btn-primary w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     <details className="text-sm text-ink-muted">
       <summary className="cursor-pointer">Need to reset your test password?</summary>

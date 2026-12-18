@@ -42,7 +42,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
       description: de ? "Unsere günstigste Mitgliedschaft." : "Our most affordable membership." },
     { key: "mighty", label: "Mighty Roar", artwork: "/brand/membership/happy-roar.png", animation: "/brand/membership/happy-roar.webm",
       description: de ? "Unser Vorschlag für deinen Jahresbeitrag." : "Our suggested annual contribution." },
-    { key: "custom", label: "Supporter Roar", artwork: "/brand/membership/thank-you.png", animation: "/brand/membership/thank-you.webm",
+    { key: "custom", label: "Supporter Roar", artwork: "/brand/membership/supporter-roar-centred.png", animation: "/brand/membership/supporter-roar-centred.webm",
       description: de ? "Für alle, die etwas mehr beitragen möchten." : "For those who would like to give a little extra." },
   ] as const;
 
@@ -62,6 +62,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
         const selected = key === option;
         const showAmount = selected && key === "custom";
         const animate = selected && playing === key;
+        const artworkPosition = `absolute left-1/2 -translate-x-1/2 ${key === "custom" ? "-top-3 size-20" : "-top-4 size-[5.75rem]"}`;
         const stopAnimation = () => setPlaying(current => current === key ? null : current);
         const background = selected ? "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]" : "bg-paper";
         const price = (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
@@ -102,8 +103,8 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
               {artwork && animation ? (
                 <>
                   <Image src={artwork} alt="" width={512} height={512}
-                    className={`absolute -top-4 left-1/2 size-[5.75rem] -translate-x-1/2 ${animate ? "motion-safe:invisible" : ""}`} />
-                  {animate && <video aria-hidden="true" className="absolute -top-4 left-1/2 size-[5.75rem] -translate-x-1/2 motion-reduce:hidden"
+                    className={`${artworkPosition} ${animate ? "motion-safe:invisible" : ""}`} />
+                  {animate && <video aria-hidden="true" className={`${artworkPosition} motion-reduce:hidden`}
                     src={animation} poster={artwork} width={512} height={512}
                     autoPlay muted playsInline onEnded={stopAnimation} onError={stopAnimation} />}
                 </>

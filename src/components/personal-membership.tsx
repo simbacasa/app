@@ -5,7 +5,7 @@ import { readContractConfirmation } from "@/lib/membership-contract-email";
 import { ContactUs } from "@/components/contact-us";
 import { Notification } from "@/components/v6/notification";
 import { membershipTaxNote } from "@/lib/membership-tax";
-import { hasInvoiceReference } from "@/lib/stripe-membership";
+import { hasDownloadableInvoice } from "@/lib/membership-invoice-records";
 import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import Link from "next/link";
 import { MembershipManagement } from "@/components/membership-management";
@@ -117,10 +117,13 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               </> : nextPayment && <p className="text-sm text-ink-muted">{nextPayment}</p>}
             </section>
             {failed && <Notification tone="action" announce="off">{freePosting
-              ? (de ? "Die Zahlung ist fehlgeschlagen. Während unseres Starts kannst du weiterhin kostenlos veröffentlichen." : "Your payment failed. Posting is still free during our launch.")
-              : grace ? (de ? `Die Zahlung ist fehlgeschlagen. Neue Beiträge brauchen eine bestätigte Zahlung. Für bestehende Beiträge gilt die siebentägige Übergangsfrist.` : `Your payment failed. New posts require a confirmed payment. Existing eligible posts have a seven-day grace period.`)
+              ? (de ? "Deine Verlängerungszahlung ist offen. Während unseres Starts kannst du weiterhin kostenlos veröffentlichen." : "Your renewal payment is outstanding. Posting is still free during our launch.")
+              : grace ? (de ? `Deine Verlängerungszahlung ist offen. Neue Beiträge brauchen eine bestätigte Zahlung. Für bestehende Beiträge gilt die siebentägige Übergangsfrist.` : `Your renewal payment is outstanding. New posts require a confirmed payment. Existing eligible posts have a seven-day grace period.`)
                 : (de ? "Neue Beiträge sind pausiert. Geschützte Startbeiträge bleiben sichtbar." : "New publishing is paused. Protected launch posts stay visible.")}</Notification>}
             {failed && terminationDue && <p>{de ? "Ohne Zahlung endet die Mitgliedschaft am" : "If unpaid, membership ends on"} {billingDate(terminationDue, locale)}.</p>}
+            {failed && billing.failedInvoiceId && !billingPreview && <a className="v6-link inline-flex min-h-11 items-center" href={`/api/membership/recover?${new URLSearchParams({ invoice: billing.failedInvoiceId, lang: locale })}`}>
+              {de ? "Offene Rechnung bei Stripe öffnen" : "Open outstanding invoice on Stripe"}
+            </a>}
             {membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={billing.contributionCents} paidCents={paidCents}
               renewal={renewalAt ? billingDate(renewalAt, locale) : ""}
               canReactivate={Boolean(cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
@@ -202,8 +205,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
                     {contribution(payment.amountCents, locale)}
                   </span>
                 )}
-                {!billingPreview && hasInvoiceReference(payment.externalRef) && (
-                  <a className="v6-link text-sm" href={`/api/membership/invoices/${payment.id}`}>{de ? "Rechnung als PDF" : "Download invoice PDF"}</a>
+                {!billingPreview && hasDownloadableInvoice(payment.externalRef) && (
+                  <><a className="v6-link text-sm" href={`/api/membership/invoices/${payment.id}`}>{de ? "Rechnung als PDF" : "Download invoice PDF"}</a>{" · "}<a className="v6-link text-sm" href={`/api/membership/invoices/${payment.id}?original=1`}>{de ? "Original bei Stripe" : "Original Stripe invoice"}</a></>
                 )}
               </li>
             ))}

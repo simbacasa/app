@@ -1,5 +1,4 @@
-import { memberEmailLanguage } from "./transactional-email/language";
-import { publishingEmailBody, publishingEmailScenario } from "./transactional-email/publishing";
+import { publishingEmailPayload } from "./transactional-email/publishing";
 import { experienceNotices } from "./home-sharing-experiences";
 import { experiencesEnabled } from "./pilot-flags";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
@@ -10,10 +9,10 @@ import { toDayNumber, todayInBerlin } from "./dates";
 import { inFreeLaunch } from "./community-activation-policy";
 import { siteUrl } from "./bot";
 import { billingEmailConfigured } from "./billing-email";
-import { membershipTestEmails, type MembershipLocale } from "./membership-contract";
+import { membershipTestEmails } from "./membership-contract";
 import { affectedPaidPosts, graceDate } from "./telegram-membership";
-import { communityMessagePayload, telegramPrefersGerman } from "./telegram-direct";
-import { membershipNoticeCopy, type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
+import { englishCommunityMessage } from "./telegram-direct";
+import { type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
 import { feedbackRemindersDue, type FeedbackReminder } from "./stay-feedback";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
@@ -23,7 +22,7 @@ const DAY_MS = 86_400_000;
 
 /* ---------------------------------------------------------------- sending */
 
-interface Outgoing { userId: string; telegramId: number; key: string; text?: string; link?: string; kind?: MembershipNotice; details?: NoticeDetails; locale?: MembershipLocale }
+interface Outgoing { userId: string; telegramId: number; key: string; text?: string; link?: string; kind?: MembershipNotice; details?: NoticeDetails }
 
 type SendResult = "sent" | "blocked" | "retry" | "skipped";
 
@@ -44,7 +43,7 @@ async function sendOnce(message: Outgoing, now: Date): Promise<SendResult> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await botCall("sendMessage", message.kind
-        ? communityMessagePayload(message.telegramId, message.kind, await telegramPrefersGerman(message.userId), message.details)
+        ? englishCommunityMessage(message.telegramId, message.kind, message.details)
         : { chat_id: message.telegramId, text: message.text, parse_mode: "HTML",
           link_preview_options: { is_disabled: true },
           ...(message.link ? { reply_markup: { inline_keyboard: [[{ text: "Share your experience ›", url: message.link }]] } } : {}),
@@ -141,7 +140,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   const stillActionable = new Date(now.getTime() - 6 * DAY_MS);
   const missedAdvanceAndExpiry = and(unsent(endKey), unsent(expiredKey));
   const hiddenKey = sql`'membership-posts-hidden:' || ${m.id}`;
-  const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId, locale: channel === "email" ? users.websiteLanguage : membershipBilling.locale,
+  const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId,
   })
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
@@ -174,7 +173,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
     }
     if (!count) continue;
     const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : "ending";
-    out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind, locale: memberEmailLanguage(row.locale),
+    out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind,
       details: { count, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
   }
   return out;
@@ -205,13 +204,10 @@ async function queuePublishingEmails(now: Date) {
   if (billingEmailConfigured() && membershipTestEmails().length) {
     const due = await membershipMessages(now, MAX_SENDS_PER_RUN, "email");
     if (due.length) {
-      await getDb().insert(membershipBillingMail).values(due.map(message => {
-        const copy = membershipNoticeCopy(message.kind!, message.locale === "de", message.details);
-        const scenario = publishingEmailScenario(message.kind!);
-        return { userId: message.userId, key: message.key, kind: "publishing-notice" as const, periodAt: now,
-          payload: { subject: copy.heading, text: `${publishingEmailBody(message.kind!, message.locale === "de", message.details)}\n\n${siteUrl(copy.path)}`,
-            design: scenario ? { scenario, locale: message.locale === "de" ? "de" as const : "en" as const, actionUrl: siteUrl(copy.path) } : undefined } };
-      })).onConflictDoNothing();
+      await getDb().insert(membershipBillingMail).values(due.map(message => ({
+        userId: message.userId, key: message.key, kind: "publishing-notice" as const, periodAt: now,
+        payload: publishingEmailPayload(message.kind!, message.details, siteUrl),
+      }))).onConflictDoNothing();
     }
   }
 }

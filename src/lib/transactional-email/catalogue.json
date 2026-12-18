@@ -478,5 +478,53 @@
       "placement": "heading",
       "preheader": "Deine Wohnungssuche ist jetzt auf dem NoticeGlobe."
     }
+  },
+  "renewal-confirmation-required": {
+    "en": {
+      "label": "Renewal payment confirmation required",
+      "subject": "🦁 Confirm your renewal payment",
+      "heading": "Confirm your renewal payment",
+      "intro": "",
+      "action": "Confirm payment",
+      "lion": "",
+      "window": "Confirm your renewal payment",
+      "placement": "none",
+      "preheader": "Confirm your renewal payment"
+    },
+    "de": {
+      "label": "Renewal payment confirmation required",
+      "subject": "🦁 Bestätige deine Verlängerungszahlung",
+      "heading": "Bestätige deine Verlängerungszahlung",
+      "intro": "",
+      "action": "Zahlung bestätigen",
+      "lion": "",
+      "window": "Bestätige deine Verlängerungszahlung",
+      "placement": "none",
+      "preheader": "Bestätige deine Verlängerungszahlung"
+    }
+  },
+  "renewal-recovered": {
+    "en": {
+      "label": "Renewal payment recovered",
+      "subject": "🦁 Your membership payment went through",
+      "heading": "Your membership payment went through",
+      "intro": "",
+      "action": "Manage membership",
+      "lion": "",
+      "window": "Your membership payment went through",
+      "placement": "none",
+      "preheader": "Your membership payment went through"
+    },
+    "de": {
+      "label": "Renewal payment recovered",
+      "subject": "🦁 Deine Mitgliedschaftszahlung war erfolgreich",
+      "heading": "Deine Mitgliedschaftszahlung war erfolgreich",
+      "intro": "",
+      "action": "Mitgliedschaft verwalten",
+      "lion": "",
+      "window": "Deine Mitgliedschaftszahlung war erfolgreich",
+      "placement": "none",
+      "preheader": "Deine Mitgliedschaftszahlung war erfolgreich"
+    }
   }
 }

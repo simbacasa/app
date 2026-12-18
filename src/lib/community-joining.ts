@@ -1,4 +1,3 @@
-import { memberEmailLanguage } from "./transactional-email/language";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -51,7 +50,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
     const approvalAt = person.communityApprovedAt!;
     const [previous] = await tx.select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
     if (previous?.paidAt) throw new JoiningCheckoutError("already-paid");
-    const checkoutLocale = memberEmailLanguage(person.websiteLanguage);
+    const checkoutLocale = locale;
     const client = stripe();
     const taxMode = joiningTaxMode();
     if (previous) {

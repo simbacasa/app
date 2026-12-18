@@ -1,3 +1,4 @@
+import { FieldWarning } from "@/components/v6/field-warning";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationNotice } from "@/components/application-notice";
@@ -29,9 +30,9 @@ export default function NotificationReview() {
         <label className="label" htmlFor="notification-review-date">Move-out date</label>
         <input id="notification-review-date" className="field" placeholder="DD/MM/YYYY"
           aria-invalid="true" aria-describedby="notification-review-date-error" />
-        <span id="notification-review-date-error" className="field-validation-message">
+        <FieldWarning id="notification-review-date-error" announce={false}>
           Move-out needs to be after move-in.
-        </span>
+        </FieldWarning>
       </div>
     </section>
     <section className="space-y-3" aria-labelledby="german-feedback" lang="de">

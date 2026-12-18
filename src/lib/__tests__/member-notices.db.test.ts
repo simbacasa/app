@@ -320,7 +320,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(bodies()).toEqual([expect.stringContaining("one of your posts is back online")]);
   });
 
-  it("restores eligible posts without Telegram and queues a bilingual email once", async () => {
+  it("restores eligible posts without Telegram and queues an email once", async () => {
     const offer = await paidOffer(false);
     const suspended = await paidOffer(false);
     await db`update listings set status='paused', paused_reason='membership_expiry' where id=${offer}`;
@@ -336,7 +336,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       { status: "published" }, { status: "hidden" },
     ]);
     expect(await db`select payload->>'text' as text from membership_billing_mail where user_id=${member}`).toEqual([
-      { text: expect.stringContaining("einer deiner Beiträge ist wieder online") },
+      { text: expect.stringContaining("One of your posts is back online") },
     ]);
     expect(bodies()).toHaveLength(0);
   });
@@ -376,7 +376,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await db`select id from publishing_memberships where user_id=${member}`).toEqual([]);
   });
 
-  it("queues the German grace email once when no advance warning was sent", async () => {
+  it("queues the bilingual grace email once when no advance warning was sent", async () => {
     enableTestBillingMail();
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
     await db`insert into membership_billing (user_id,status,email,locale,consent_version,consent_at,contribution_cents,billing_interval)
@@ -389,8 +389,8 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await sendMemberNotices(end);
     await sendMemberNotices(shift(end, 4));
     await sendMemberNotices(shift(end, 4));
-    expect(await db`select payload->>'subject' as subject from membership_billing_mail where user_id=${member} order by key`).toEqual([
-      { subject: "Deine Beiträge sind noch online." },
+    expect(await db`select payload->'design'->'delivery'->'en'->>'subject' as en, payload->'design'->'delivery'->'de'->>'subject' as de from membership_billing_mail where user_id=${member} order by key`).toEqual([
+      { en: "Your posts are still online.", de: "Deine Beiträge sind noch online." },
     ]);
   });
 

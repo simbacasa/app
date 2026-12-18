@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { communityMessagePayload, telegramPrefersGerman } from "./telegram-direct";
+import { englishCommunityMessage } from "./telegram-direct";
 import { claimInvitationNotice, currentInvitationNotice, pendingInvitationNotices, releaseInvitationNotice } from "./invites";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
@@ -23,8 +23,8 @@ export async function sendInvitationNotices(limit = 100) {
     }
 
     try {
-      await botCall("sendMessage", communityMessagePayload(
-        invitation.telegramId, "invitation", await telegramPrefersGerman(invitation.inviterId),
+      await botCall("sendMessage", englishCommunityMessage(
+        invitation.telegramId, "invitation",
       ));
       result.sent++;
     } catch (error) {

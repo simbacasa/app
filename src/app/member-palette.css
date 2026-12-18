@@ -67,7 +67,7 @@
     --notice-bg: color-mix(in srgb, var(--member-reminder) 48%, var(--member-ivory));
   }
 
-  & :is(.status-notice--error, .field-validation-message) {
+  & .status-notice--error {
     --notice-bg: color-mix(in srgb, var(--member-error) 58%, var(--member-ivory));
     --notice-border: var(--member-error-ink);
   }

@@ -1,3 +1,7 @@
+import { ExploreEmptyResults } from "@/components/explore/empty-results";
+import emptyStyles from "@/components/explore/empty-results.module.css";
+import { IllustratedCard, illustratedDestination } from "@/components/noticeglobe/illustrated-card";
+import { RetroError } from "@/components/v6/retro-error";
 import { requireVerifiedMarketplace } from "@/lib/access";
 import { notFound, redirect } from "next/navigation";
 import { exploreHref } from "@/lib/explore-href";
@@ -58,7 +62,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const tab: "homes" | "people" = raw.tab === "people" ? "people" : "homes";
   const locale = raw.lang === "de" ? "de" : "en";
   const copy = explorePublishingCopy[locale];
-  const shown = Math.min(240, Math.max(PAGE, Number(raw.n) || PAGE));
+  const requested = typeof raw.n === "string" ? Number(raw.n) : 0;
+  const shown = Number.isSafeInteger(requested) ? Math.max(PAGE, requested) : PAGE;
   const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
@@ -93,10 +98,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     }
   }
 
-  const [homes, searches] = await Promise.all([
-    tab === "homes" ? exploreHomes(true).catch(() => [] as ExploreHome[]) : [],
-    tab === "people" ? listMemberSearches().catch(() => []) : [],
+  const [loadedHomes, loadedSearches] = await Promise.all([
+    tab === "homes" ? exploreHomes(true).catch(() => null) : [],
+    tab === "people" ? listMemberSearches().catch(() => null) : [],
   ]);
+  const unavailable = loadedHomes === null || loadedSearches === null;
+  const homes = loadedHomes ?? [];
+  const searches = loadedSearches ?? [];
   // Names are for approved members; everything else for anyone signed in.
   const people = searches.filter(({ request }) => request.seekerId !== viewer?.id)
     .sort((a, b) => b.request.createdAt - a.request.createdAt || b.request.id - a.request.id);
@@ -166,7 +174,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     return q ? `/explore?${q}` : "/explore";
   };
 
-  const selectedLocation = scope.area || selectedCity;
   const filterCount = [
     tab === "people" && Number.isInteger(guests) && guests >= 1 && guests <= 20, scope.districts.length > 0, roomTypes.length > 0,
     tab === "homes" && raw.anmeldung === "1", tab === "homes" && raw.pets === "1",
@@ -179,19 +186,45 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const renderCount = (count: number) => (
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-ink-muted" aria-live="polite">{copy.resultsCount(tab, count)}</p>
-      <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}
-        fit={canSortByFit && count > 0 ? href({ sort: "fit" }) : undefined} />
+      {count > 0 && <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}
+        fit={canSortByFit ? href({ sort: "fit" }) : undefined} />}
     </div>
   );
 
+  const illustratedPlace = selectedCity ? illustratedDestination(selectedCity, selectedCountry) : null;
+  const illustration = illustratedPlace && (
+    <div data-explore-easter-egg className="flex min-w-0 flex-col">
+      <IllustratedCard place={illustratedPlace} category={tab === "homes" ? "home" : "search"} de={de} />
+    </div>
+  );
+  const matchesLocation = (place: { city: string; country: string }) =>
+    cityMatches(place.city, place.country) && inPicked(place, picked)
+    && (!selectedCity || place.city.toLowerCase() === selectedCity.toLowerCase())
+    && (!selectedCountry || place.country === selectedCountry);
+  const hasRealPostsInLocation = tab === "homes"
+    ? homes.some(matchesLocation)
+    : searches.some(({ request }) => matchesLocation(request));
+  const hasFilters = Boolean(filterCount || length || raw.checkIn || raw.checkOut || raw.mine || raw.offer
+    || scope.area || raw.bbox || (selectedCity && selectedCountry && Number.isFinite(price) && price >= 0));
+  const reset = new URLSearchParams(tab === "people" ? { tab } : {});
+  if (de) reset.set("lang", "de");
+  if (selectedCity) reset.set("boardCity", selectedCity);
+  if (selectedCountry) reset.set(selectedCity ? "boardCountry" : "country", selectedCountry);
+  if (!selectedCity && picked.continent) reset.set("continent", picked.continent);
+  const resetHref = reset.size ? `/explore?${reset}` : "/explore";
+  const noMatches = hasRealPostsInLocation || (!selectedCity && hasFilters);
+  const emptyResults = <ExploreEmptyResults tab={tab} city={selectedCity} locale={locale} prefill={prefill}
+    resetHref={noMatches ? resetHref : undefined} illustration={illustration} />;
+  const illustratedTail = illustration && <div className="mt-4 max-w-sm">{illustration}</div>;
+
   // The detailed result views keep exact and near matches grouped by their existing rules.
-  const results = tab === "homes"
-    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, renderCount }) : null)
-    : await PeopleResults({ raw, renderCount, viewer, searches });
+  const results = unavailable ? null : tab === "homes"
+    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, renderCount, empty: emptyResults, illustratedTail }) : null)
+    : await PeopleResults({ raw, renderCount, viewer, searches, empty: emptyResults, illustratedTail });
 
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
-  const noFitPost = byFit && !hasOwn && !results;
+  const noFitPost = byFit && !hasOwn && !results && cards.length > 0;
   const fitPrompt = noFitPost && (
     <section lang={locale} aria-labelledby="fit-publishing-title" className="mt-5 max-w-2xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
       <WindowTitleBar label={<h2 id="fit-publishing-title">{tab === "homes" ? copy.searchTitle : copy.offerTitle}</h2>} />
@@ -269,12 +302,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <DetailedSearch key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters} locale={locale}
           initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount} canFilterSwaps={canFilterSwaps} />
       </div>
-      {results ? (
-        <>
-          {fitPrompt}
-          {results}
-        </>
-      ) : (
+      {unavailable ? <div className="mt-4"><RetroError>{de ? "Beiträge sind gerade nicht verfügbar." : "Posts are temporarily unavailable."}</RetroError></div>
+      : results ? <div className={emptyStyles.detailed}>{results}</div> : (
       <>
       {renderCount(cards.length)}
       {fitPrompt}
@@ -285,6 +314,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             {cards.slice(0, shown).map((c) => (
               <div key={c.key} className="flex min-w-0 flex-col">{c.node}</div>
             ))}
+            {cards.length <= shown && illustration}
           </div>
           {cards.length > shown && (
             <div className="mt-6 text-center">
@@ -294,21 +324,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             </div>
           )}
         </>
-      ) : (
-        <div className="mt-3 max-w-xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
-          <WindowTitleBar label={copy.emptyTitleBar} />
-          <div className="px-4 py-3">
-            <p className="text-[1.0625rem] font-medium [overflow-wrap:anywhere]">{length ? (de ? "Keine passenden Ergebnisse für diese Aufenthaltsdauer." : "Nothing fits that length of stay yet.") : copy.emptyTitle(tab, selectedLocation)}</p>
-            {noFitPost ? (
-              <p className="mt-1 text-sm text-ink-muted">{tab === "homes" ? copy.noHomeBody : copy.noGuestBody}</p>
-            ) : (
-              <PublishingQuickStart kind={publishKind} prefill={prefill} className="v6-link mt-1 inline-flex min-h-11 items-center text-left text-sm">
-                {tab === "homes" ? copy.noHomeBody : copy.noGuestBody}
-              </PublishingQuickStart>
-            )}
-          </div>
-        </div>
-      )}
+      ) : emptyResults}
       </>
       )}
     </div>

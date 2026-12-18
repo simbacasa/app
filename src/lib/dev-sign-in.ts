@@ -23,6 +23,8 @@ export const DEV_TEST_MEMBERS = [
 ] as const;
 
 export const LOCAL_OFFER_TEST_MEMBERS = [
+  { id: "demo_approved_unpaid_robin", label: "Robin", note: "Approved · joining contribution unpaid" },
+  { id: "demo_approved_unconfirmed_ellis", label: "Ellis", note: "Approved · free activation unconfirmed" },
   { id: "demo_host_mira", label: "Mira", note: "Approved demo host" },
   { id: "demo_host_jules", label: "Jules", note: "Approved demo host" },
   { id: "demo_host_lina", label: "Lina", note: "Approved demo host" },

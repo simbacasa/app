@@ -1,8 +1,14 @@
 import catalogue from "./catalogue.json";
+import { isContractualEmail } from "./language";
 
 export type EmailScenario = keyof typeof catalogue;
 export type EmailLanguage = "en" | "de";
-export type EmailDesign = { scenario: EmailScenario; locale: EmailLanguage; actionUrl?: string; summary?: readonly { label: string; value: string }[] };
+type EmailFields = { actionUrl?: string; summary?: readonly { label: string; value: string }[] };
+export type EmailDesign = EmailFields & {
+  scenario: EmailScenario;
+  locale: EmailLanguage;
+  delivery?: Record<EmailLanguage, EmailFields & { text: string }>;
+};
 export const emailCatalogue = catalogue;
 export const emailAlias = ({ scenario, locale }: EmailDesign) => `sc_${scenario.replaceAll("-", "_")}_${locale}`;
 
@@ -78,8 +84,8 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = assets) {
 <!--[if mso]><table role="presentation" width="560"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;border-collapse:separate">
 <tr><td align="center" style="padding:0 0 18px"><img class="logo" src="${assetOrigin}/wordmark.png" width="175" alt="SimbaCasa" style="display:block;width:175px;height:auto;margin:auto;border:0;color:#A9C9BF;font:italic bold 25px Georgia,serif"></td></tr>
-<tr><td class="paper" bgcolor="#FAF5E9" style="background-color:#FAF5E9;border:1px solid #014E4C;border-radius:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="window-bar" bgcolor="#87B8B5" style="background-color:#87B8B5;border-bottom:1px solid #014E4C;color:#123E3C;font:bold 14px/1.4 Courier New,monospace;padding:10px 15px">${escape(copy.window)}</td></tr>${postcard}
-<tr><td class="content" style="padding:24px 27px 25px">${headingBlock}${content}</td></tr></table></td></tr>
+<tr><td class="paper" bgcolor="#FAF5E9" style="background-color:#FAF5E9;border:1px solid #014E4C;border-radius:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><!--language:start--><tr><td class="window-bar" bgcolor="#87B8B5" style="background-color:#87B8B5;border-bottom:1px solid #014E4C;color:#123E3C;font:bold 14px/1.4 Courier New,monospace;padding:10px 15px">${escape(copy.window)}</td></tr>${postcard}
+<tr><td class="content" style="padding:24px 27px 25px">${headingBlock}${content}</td></tr><!--language:end--></table></td></tr>
 <tr><td class="muted" align="center" style="font:13px/1.7 Arial,sans-serif;color:#5B6B69;padding:17px 4px 0">${de ? "Fragen? Antworte einfach auf diese E-Mail." : "Questions? Just reply to this email."}<br><a class="text-link" href="mailto:hello@simbacasa.com" style="color:#014E4C">hello@simbacasa.com</a> · <a class="text-link" href="https://simbacasa.com" style="color:#014E4C">simbacasa.com</a></td></tr>
 <tr><td class="muted" align="center" style="font:italic 14px/1.5 Georgia,serif;color:#5B6B69;padding:8px 0 0">${de ? "In Berlin geboren. Überall zu Hause." : "Born in Berlin. At home in the world."}</td></tr>
 </table><!--[if mso]></td></tr></table><![endif]-->
@@ -102,4 +108,34 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
     });
   const plain = (design.scenario === "verify-email" || design.scenario === "ready-to-join") && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
   return { html, text: plain, subject: copy.subject, preheader: copy.preheader, fields };
+}
+
+
+/** Production delivery may combine two versions without changing the saved contract or receipt. */
+export function renderDeliveryEmail(design: EmailDesign, text: string, assetOrigin?: string) {
+  if (!isContractualEmail(design.scenario)) return renderTransactionalEmail(design, text, assetOrigin);
+  const localised = (locale: EmailLanguage) => {
+    const variant = design.delivery?.[locale];
+    // Older queued records have only the accepted wording in one language.
+    // Keep those facts verbatim and use a localised pointer in the other section.
+    const original = locale === design.locale;
+    const fallback = locale === "de"
+      ? "Die Angaben zu diesem Vorgang stehen oben in der englischen Fassung."
+      : "The details for this notice are in the German section below.";
+    return renderTransactionalEmail({
+      scenario: design.scenario, locale,
+      actionUrl: variant?.actionUrl ?? design.actionUrl,
+      summary: variant?.summary ?? (original ? design.summary : undefined),
+    }, variant?.text ?? (original ? text : fallback), assetOrigin);
+  };
+
+  const english = localised("en");
+  const german = localised("de");
+  const germanRows = german.html.split("<!--language:start-->")[1].split("<!--language:end-->")[0];
+  return { ...english,
+    html: english.html.replace("<!--language:end-->", () => `</table></td></tr>
+      <tr lang="de"><td class="paper" bgcolor="#FAF5E9" style="border:1px solid #014E4C">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${germanRows}<!--language:end-->`),
+    text: `${english.text}\n\nDeutsch\n\n${german.text}`,
+  };
 }

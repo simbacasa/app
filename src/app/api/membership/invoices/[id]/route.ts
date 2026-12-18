@@ -2,10 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { publishingMemberships } from "@/db/schema";
 import { authErrorResponse, requireUser } from "@/lib/session";
-import { membershipInvoiceUrl } from "@/lib/stripe-membership";
+import { invoiceDownload, invoiceForPayment, invoiceHeaders } from "@/lib/membership-invoice-records";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const headers = invoiceHeaders;
   try {
     const user = await requireUser();
     const id = Number((await params).id);
@@ -14,9 +14,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }
     const [payment] = await getDb().select({ reference: publishingMemberships.externalRef })
       .from(publishingMemberships).where(and(eq(publishingMemberships.id, id), eq(publishingMemberships.userId, user.id)));
-    const url = payment?.reference && await membershipInvoiceUrl(user.id, payment.reference);
-    if (!url) return new Response("No invoice is available for this payment.", { status: 404, headers });
-    return new Response(null, { status: 303, headers: { ...headers, Location: url } });
+    const invoice = payment?.reference && await invoiceForPayment(user.id, payment.reference);
+    if (!invoice) return new Response("No invoice is available for this payment.", { status: 404, headers });
+    return await invoiceDownload(invoice, new URL(request.url).searchParams.get("original") === "1");
   } catch (error) {
     return authErrorResponse(error) ?? new Response("We couldn’t open your invoice. Please try again later.", { status: 502, headers });
   }

@@ -1,6 +1,5 @@
 "use client";
 
-import { NotificationLanguage } from "@/components/notification-language";
 
 import { objectToInvitationVisibility } from "@/app/profile/invitation-privacy";
 import Image from "next/image";
@@ -44,9 +43,9 @@ export function EditProfileTrigger({ profile, next, photograph = false, de = fal
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, emailLanguage, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, invitationHidden }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, invitationHidden }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
-  accountEmail: string | null; emailLanguage: User["websiteLanguage"]; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
+  accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
   membershipContent?: ReactNode; membershipTitle: string; invitationHidden?: boolean;
 }) {
   const router = useRouter();
@@ -124,7 +123,6 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
               <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Konto-E-Mail verwalten" : "Manage account email"}</summary>
               <AccountEmailForm address={accountEmail ?? undefined} pending={pendingEmail} initialAddress={suggestedEmail} de={de} />
             </details>
-            <NotificationLanguage language={emailLanguage} german={de} />
           </section>
           <section aria-labelledby="account-verification">
             <h3 id="account-verification" className="v6-h2">{de ? "Identitätsprüfung" : "Identity verification"}</h3>

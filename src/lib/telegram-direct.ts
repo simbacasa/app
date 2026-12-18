@@ -1,14 +1,9 @@
-import { generalInterfaceLanguage } from "./interface-language";
 import { membershipNoticeCopy, type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { botNotices, users } from "@/db/schema";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 import { communityMessageKinds, telegramCommunityCopy, type CommunityMessage } from "./telegram-community-copy";
-
-export async function telegramPrefersGerman(_userId: string): Promise<boolean> {
-  return generalInterfaceLanguage() === "de";
-}
 
 export function communityMessagePayload(chatId: number, kind: CommunityMessage | MembershipNotice, de: boolean,
   details?: NoticeDetails) {
@@ -25,6 +20,10 @@ export function communityMessagePayload(chatId: number, kind: CommunityMessage |
   };
 }
 
+export function englishCommunityMessage(chatId: number, kind: CommunityMessage | MembershipNotice, details?: NoticeDetails) {
+  return communityMessagePayload(chatId, kind, false, details);
+}
+
 /** A confirmed send and an ambiguous send both retain their claims. */
 export async function sendCommunityMessage(userId: string, noticeKey: string, kind: CommunityMessage | MembershipNotice,
   options: { details?: NoticeDetails; firstPaidActivation?: boolean } = {}) {
@@ -34,13 +33,12 @@ export async function sendCommunityMessage(userId: string, noticeKey: string, ki
     const [person] = await db.select({ id: users.telegramId, banned: users.isBanned, status: users.botDmStatus })
       .from(users).where(eq(users.id, userId));
     if (!person?.id || person.banned || person.status === "blocked") return;
-    const de = await telegramPrefersGerman(userId);
     const [claim] = await db.insert(botNotices).values({ userId, noticeKey, outcome: "sending" })
       .onConflictDoNothing().returning({ userId: botNotices.userId });
     if (!claim) return;
     const key = and(eq(botNotices.userId, userId), eq(botNotices.noticeKey, noticeKey));
     try {
-      await botCall("sendMessage", communityMessagePayload(person.id, kind, de, options.details));
+      await botCall("sendMessage", englishCommunityMessage(person.id, kind, options.details));
       await db.update(botNotices).set({ outcome: "sent" }).where(key);
       const sticker = ({
         welcome: process.env.TELEGRAM_WELCOME_STICKER_ID,
