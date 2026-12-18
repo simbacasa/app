@@ -12,10 +12,10 @@ import { MembershipManagement } from "@/components/membership-management";
 import { declarationDetails } from "@/lib/membership-declaration-prefill";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
 import type { billingFor, membershipHistory } from "@/lib/membership-renewal";
-import { cancelsAtPeriodEnd, billingDate, contribution, plannedTermination, renewalTestEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
+import { billingDate, contribution, renewalTestEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
 import { membershipCopy } from "@/lib/membership-copy";
 import { ManageMembership } from "@/components/manage-membership";
-import { personalMembership, contributionName } from "@/lib/personal-membership";
+import { personalMembership } from "@/lib/personal-membership";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { LionSeal } from "@/components/v6/lion-seal";
 import type { User } from "@/db/schema";
@@ -46,23 +46,23 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const lastPaidEnd = paidHistory.find(period => period.endsAt <= now)?.endsAt;
   const graceEndsAt = lastPaidEnd && new Date(lastPaidEnd.getTime() + LISTING_GRACE_DAYS * 86_400_000);
   const grace = !current && graceEndsAt && graceEndsAt > now;
-  let termination = billing?.cancelAt ?? billing?.renewalAt ?? now;
-  if (billing?.billingInterval === "year" && !cancelsAtPeriodEnd(billing.consentVersion) && billing.startsAt && !billing.cancelAt) {
-    const initialEnd = new Date(billing.startsAt);
-    initialEnd.setUTCFullYear(initialEnd.getUTCFullYear() + 1);
-    termination = plannedTermination(now, billing.firstTermEndsAt ?? initialEnd);
-  }
-
-  const billsAgain = billing?.renewalAt ? termination > billing.renewalAt : false;
-  const refund = current && termination < current.endsAt
-    ? unusedContribution(current.amountCents ?? 0, current.startsAt, current.endsAt, termination) : 0;
+  const cancelAt = billing?.cancelAt;
+  const renewalAt = billing?.renewalAt;
+  const expectedPaymentAt = !failed && renewalAt && renewalAt > now ? renewalAt : undefined;
+  const scheduledForRenewal = expectedPaymentAt && scheduled && scheduled.subscriptionId === billing?.subscriptionId &&
+    scheduled.effectiveAt <= expectedPaymentAt ? scheduled : undefined;
+  const nextPaymentCents = scheduledForRenewal?.contributionCents ?? billing?.contributionCents;
+  const furtherPayment = cancelAt && expectedPaymentAt && expectedPaymentAt < cancelAt;
+  const noFurtherPayment = cancelAt && renewalAt && renewalAt > now && renewalAt >= cancelAt;
+  const refund = cancelAt && current && cancelAt < current.endsAt
+    ? unusedContribution(current.amountCents ?? 0, current.startsAt, current.endsAt, cancelAt) : 0;
   const terminationDue = billing?.failedPeriodAt ? unpaidEndsAt(billing.failedPeriodAt) : null;
-
-  const contributionHeading = billing?.billingInterval === "year"
-    ? (de ? "Dein Jahresbeitrag" : "Your annual contribution")
-    : (de ? "Dein Beitrag" : "Your contribution");
   const communityOnly = !billingActive && !processing && !current;
-  const month = de ? "Monat" : "month";
+  const intervalLabel = billing?.billingInterval === "month" ? (de ? "Monat" : "month") : (de ? "Jahr" : "year");
+  const nextPayment = expectedPaymentAt && nextPaymentCents !== undefined
+    ? (de ? `Nächste Zahlung: ${contribution(nextPaymentCents, locale)} am ${billingDate(expectedPaymentAt, locale)}.`
+      : `Next payment: ${contribution(nextPaymentCents, locale)} on ${billingDate(expectedPaymentAt, locale)}.`)
+    : null;
   const secondaryLinkClass = "v6-link inline-flex min-h-11 items-center text-sm";
   const termsLink = <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className={secondaryLinkClass}>
     {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
@@ -81,51 +81,62 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
     ? await readContractConfirmation(user.id, billing.subscriptionId).catch(() => null) : null;
   return (
     <MembershipManagement details={declarationDetails(user, billing, payments, locale)} locale={locale}>
-    <div className={communityOnly ? "space-y-2" : "space-y-4"} lang={locale}>
-      {billingActive && <p className="font-retro text-xl text-petrol">{contributionHeading}</p>}
-      <section className={communityOnly ? "space-y-2" : "space-y-4"}>
+    <div className={communityOnly ? "space-y-2" : "space-y-3"} lang={locale}>
+      <section className={communityOnly ? "space-y-2" : "space-y-3"}>
         {billingActive && billing && paidCents !== null ? (
           <>
-            <section aria-labelledby="membership-summary" className="space-y-3">
+            <section aria-labelledby="membership-summary" className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="v6-h1 text-petrol">{contribution(paidCents, locale)} <span className="font-sans text-sm font-normal">/ {billing.billingInterval === "month" ? month : de ? "Jahr" : "year"}</span></p>
-                  <h3 id="membership-summary" className="text-sm font-semibold text-petrol">{billing.billingInterval === "month" ? contributionName(paidCents) : de ? "Jahresmitgliedschaft" : "Annual membership"}</h3>
-                </div>
+                <h3 id="membership-summary" className="v6-h1 text-petrol">
+                  {contribution(paidCents, locale)} <span className="font-sans text-sm font-normal">/ {intervalLabel}</span>
+                </h3>
                 <LionSeal size={48} />
               </div>
-              <p className="text-sm font-semibold text-petrol">{failed ? (de ? "Zahlung offen" : "Payment due") : billing.cancelAt
-                ? (de ? `Aktiv bis ${billingDate(billing.cancelAt, locale)}` : `Active until ${billingDate(billing.cancelAt, locale)}`)
-                : (de ? "Aktiv" : "Active")}</p>
-              <dl className="grid grid-cols-2 gap-3">
-                <MembershipFact label={de ? "Automatische Verlängerung" : "Automatic renewal"} value={billing.cancelAt ? (de ? "Aus" : "Off") : (de ? "An" : "On")} />
-                {billing.cancelAt ? <MembershipFact label={de ? "Endet am" : "Ends on"} value={billingDate(billing.cancelAt, locale)} />
-                  : billing.renewalAt && <MembershipFact label={de ? "Nächste Zahlung" : "Next payment"} value={billingDate(billing.renewalAt, locale)} />}
-                {billing.startsAt && <MembershipFact label={de ? "Zahlende Mitgliedschaft seit" : "Paid membership started"} value={billingDate(billing.startsAt, locale)} />}
-                {scheduled && <MembershipFact label={de ? "Geplanter Beitrag" : "Scheduled contribution"}
-                  value={`${contribution(scheduled.contributionCents, locale)} / ${scheduled.billingInterval === "year" ? (de ? "Jahr" : "year") : (de ? "Monat" : "month")} · ${billingDate(scheduled.effectiveAt, locale)}`} />}
-                {!billing.cancelAt && !failed && billing.contributionCents !== paidCents && <MembershipFact label={de ? "Nächster Beitrag" : "Next contribution"} value={contribution(billing.contributionCents, locale)} />}
-              </dl>
+              {cancelAt && <p className="text-sm font-semibold text-petrol">
+                {de ? "Aktiv bis" : "Active until"} {billingDate(cancelAt, locale)}
+              </p>}
+              {failed && <p className="text-sm font-semibold text-petrol">{de ? "Zahlung offen" : "Payment due"}</p>}
+              {cancelAt ? <>
+                <p className="text-sm text-ink-muted">
+                  {de ? "Die automatische Verlängerung ist ausgeschaltet." : "Auto-renewal is off."}
+                  {" "}{furtherPayment ? nextPayment : !failed && noFurtherPayment
+                    ? (de ? "Es ist keine weitere Zahlung vorgesehen." : "No further payment is scheduled.")
+                    : null}
+                </p>
+                {!failed && <p className="text-sm text-ink-muted">
+                  {de ? "Du kannst bis zum Vertragsende weiter veröffentlichen."
+                    : "You can keep publishing until your membership ends."}
+                </p>}
+                {furtherPayment && <p className="text-sm text-ink-muted">
+                  {de ? "Ungenutzte vorausbezahlte Tage werden nach Vertragsende erstattet."
+                    : "Unused prepaid days will be refunded after your membership ends."}
+                </p>}
+                {refund > 0 && <p className="text-sm text-ink-muted">
+                  {de ? "Voraussichtliche Erstattung" : "Expected refund"} · {contribution(refund, locale)}.
+                </p>}
+              </> : nextPayment && <p className="text-sm text-ink-muted">{nextPayment}</p>}
             </section>
-            {billing.cancelAt && <p>{de ? "Die automatische Verlängerung ist ausgeschaltet. Dein Konto, Profil und deine Verifizierung bleiben aktiv." : "Automatic renewal is off. Your account, profile and verification stay active."}</p>}
-            {billing.cancelAt && <p>{billsAgain
-              ? (de ? "Eine weitere Jahreszahlung ist vorgesehen. Ungenutzte Tage werden nach Vertragsende erstattet." : "One annual payment is still scheduled. Unused prepaid days will be refunded after termination.")
-              : (de ? "Es ist keine weitere Zahlung vorgesehen. Du kannst bis zum Vertragsende veröffentlichen." : "No further payment is scheduled. Publishing access continues until termination.")}
-               {" "}{de ? "Berechtigte Beiträge bleiben sichtbar und können vermittelt werden." : "Eligible live posts stay visible and matchable."}
-              {refund > 0 && <> {de ? "Voraussichtliche Erstattung" : "Expected refund"} · {contribution(refund, locale)}.</>}
-            </p>}
             {failed && <Notification tone="action" announce="off">{freePosting
               ? (de ? "Die Zahlung ist fehlgeschlagen. Während unseres Starts kannst du weiterhin kostenlos veröffentlichen." : "Your payment failed. Posting is still free during our launch.")
               : grace ? (de ? `Die Zahlung ist fehlgeschlagen. Neue Beiträge brauchen eine bestätigte Zahlung. Für bestehende Beiträge gilt die siebentägige Übergangsfrist.` : `Your payment failed. New posts require a confirmed payment. Existing eligible posts have a seven-day grace period.`)
                 : (de ? "Neue Beiträge sind pausiert. Geschützte Startbeiträge bleiben sichtbar." : "New publishing is paused. Protected launch posts stay visible.")}</Notification>}
             {failed && terminationDue && <p>{de ? "Ohne Zahlung endet die Mitgliedschaft am" : "If unpaid, membership ends on"} {billingDate(terminationDue, locale)}.</p>}
-            {taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}
             {renewalTestEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={billing.contributionCents} paidCents={paidCents}
-              renewal={billing.renewalAt ? billingDate(billing.renewalAt, locale) : ""}
-              cancelled={Boolean(billing.cancelAt)} canAdjust={!billing.cancelAt && !failed}
-              onHold={billing.status === "unpaid"}
-              preview={billingPreview}
-              hasPaymentHistory={paidHistory.length > 0} billingEmail={billing.email} />}
+              renewal={renewalAt ? billingDate(renewalAt, locale) : ""}
+              canReactivate={Boolean(cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
+              canAdjust={!cancelAt && !failed} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
+            <details>
+              <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Rechnungsdetails" : "Billing details"}</summary>
+              <dl className="space-y-2">
+                <MembershipFact label={de ? "Rechnungs-E-Mail" : "Billing email"} value={billing.email} />
+                {billing.startsAt && <MembershipFact label={de ? "Zahlende Mitgliedschaft seit" : "Paid membership started"} value={billingDate(billing.startsAt, locale)} />}
+                {scheduled && scheduled.subscriptionId === billing.subscriptionId && !scheduledForRenewal && !cancelAt && (
+                  <MembershipFact label={de ? "Geplanter Beitrag" : "Scheduled contribution"}
+                    value={`${contribution(scheduled.contributionCents, locale)} · ${billingDate(scheduled.effectiveAt, locale)}`} />
+                )}
+              </dl>
+              {taxNote && <p className="mt-2 text-sm text-ink-muted">{taxNote}</p>}
+            </details>
 
           </>
         ) : processing ? (
@@ -219,7 +230,7 @@ function MembershipFact({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-sm text-ink-muted">{label}</dt>
-      <dd className="mt-1 font-medium">{value}</dd>
+      <dd className="mt-1 break-words font-medium">{value}</dd>
     </div>
   );
 }

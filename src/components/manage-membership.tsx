@@ -3,7 +3,7 @@
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { Notification } from "@/components/v6/notification";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { membershipCopy } from "@/lib/membership-copy";
 import { contribution, type MembershipLocale } from "@/lib/membership-contract";
@@ -12,15 +12,14 @@ import { BackChevron } from "./v6/back-link";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
-export function ManageMembership({ interval = "month", locale, cents, paidCents, renewal, cancelled, canAdjust, onHold, preview, hasPaymentHistory, billingEmail }: {
+export function ManageMembership({ interval = "month", locale, cents, paidCents, renewal, canReactivate, canAdjust, preview, hasPaymentHistory }: {
   locale: MembershipLocale; cents: number; paidCents: number; renewal: string;
   interval?: "month" | "year";
-  cancelled: boolean; canAdjust: boolean; onHold: boolean; preview: boolean; hasPaymentHistory: boolean; billingEmail?: string;
+  canReactivate: boolean; canAdjust: boolean; preview: boolean; hasPaymentHistory: boolean;
 }) {
   const copy = membershipCopy[locale];
   const de = locale === "de";
   const router = useRouter();
-  const emailId = useId();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -118,7 +117,13 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {canReactivate && <button className="btn btn-primary min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
+        <button className="btn btn-secondary min-h-11" disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
+          {de ? "Zahlungsdaten verwalten" : "Manage payment details"}
+        </button>
+      </div>
       {canAdjust && (
         <details className="group">
           <summary className="btn btn-secondary !bg-[var(--special-seafoam)] flex w-full cursor-pointer list-none justify-between gap-3 [&::-webkit-details-marker]:hidden">
@@ -134,13 +139,6 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           </div>
         </details>
       )}
-      {billingEmail && <p id={emailId} className="break-all text-sm text-ink-muted">
-        {de ? "Rechnungs-E-Mail" : "Billing email"} · {billingEmail}
-      </p>}
-      <div className="flex flex-wrap gap-3">
-        <button className="btn btn-secondary" disabled={busy} aria-expanded={preview ? previewOpen : undefined} aria-describedby={billingEmail ? emailId : undefined} onClick={openPaymentPortal}>{de ? "Zahlungsdaten verwalten" : "Manage payment details"}</button>
-        {!onHold && cancelled && <button className="btn btn-secondary" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
-      </div>
       {previewOpen && (
         <section className="border border-petrol" aria-labelledby="sample-payment-title">
           <WindowTitleBar label={<h2 id="sample-payment-title">Payment management demo</h2>} />

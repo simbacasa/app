@@ -1,4 +1,3 @@
-import { redactPropertyAddress } from "@/lib/property-address";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { SavedPostEditor } from "@/components/saved-post-editor";
 import { notFound, redirect } from "next/navigation";
@@ -33,12 +32,7 @@ export default async function EditListingPage({ params, searchParams }: { params
         <DeleteButton returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />
       </div>
       <div className="mt-8">
-        <ListingForm fromMyPosts={from} existing={{
-          ...editable,
-          title: redactPropertyAddress(listing.title),
-          description: listing.description ? redactPropertyAddress(listing.description) : null,
-          summary: listing.summary ? redactPropertyAddress(listing.summary) : null,
-        }} />
+        <ListingForm fromMyPosts={from} existing={editable} />
       </div>
     </SavedPostEditor>
   );

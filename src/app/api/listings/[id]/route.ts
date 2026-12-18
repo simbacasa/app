@@ -1,6 +1,6 @@
-import { redactPropertyAddress } from "@/lib/property-address";
+import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
-import { offerCorrection } from "@/lib/listing-edit-entitlement";
+import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
@@ -86,14 +86,16 @@ export async function PUT(
     const geo = await geocodePublicLocation(parsed.data.publicLocation);
     if (!geo.ok) return Response.json({ error: geo.message }, { status: 400 });
 
+    // Exact addresses written into the text come out before the post is saved.
+    const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),
       isFreeCorrection: async (tx) => {
         const current = await getListing(id, tx);
-        return Boolean(current && offerCorrection(current, { ...parsed.data, publicLocation: {
+        return Boolean(current && offerCorrection(current, { ...data, publicLocation: {
           city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
-        } }));
+        } }, addresses));
       },
     }, async (tx, freeCorrection) => {
       await tx.select({ id: listings.id }).from(listings).where(eq(listings.id, id)).for("update");
@@ -101,12 +103,12 @@ export async function PUT(
       if (!current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
       const originalCopy = current.correctionBaseline ?? current;
       const baseline = freeCorrection ? {
-        title: redactPropertyAddress(originalCopy.title),
-        description: originalCopy.description ? redactPropertyAddress(originalCopy.description) : null,
-        summary: originalCopy.summary ? redactPropertyAddress(originalCopy.summary) : null,
+        title: comparableCopy(originalCopy.title, addresses),
+        description: comparableCopy(originalCopy.description, addresses),
+        summary: comparableCopy(originalCopy.summary, addresses),
       } : null;
       await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
-      return saveListing(parsed.data, geo.result, user.id, id, tx);
+      return saveListing(data, geo.result, user.id, id, tx);
     });
     if (saved === false) {
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
