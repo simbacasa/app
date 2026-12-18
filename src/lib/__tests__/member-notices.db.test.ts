@@ -42,7 +42,6 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "test-provider");
     vi.stubEnv("APP_ENV", "staging");
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
-    vi.stubEnv("STAGING_TELEGRAM_TEST_CHAT_IDS", "990001");
   }
   async function activateFounder() {
     await db`update users set community_activated_at='2026-12-03', community_activation_required=true where id=${member}`;
@@ -233,7 +232,6 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
 
     const email = "hello@simbacasa.com";
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", email);
-    vi.stubEnv("STAGING_TELEGRAM_TEST_CHAT_IDS", "990001");
     const applicant = "itest_telegram_reapplicant";
     const operator = "itest_telegram_operator";
     await createUser(db, operator, { isAdmin: true });
