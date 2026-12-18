@@ -10,6 +10,7 @@ import { LISTING_PAST_START_MESSAGE, validNewListingDates } from "@/lib/listing-
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
 import { activeOfferInCity, findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
 import { geocodePublicLocation } from "@/lib/geo";
+import { removeAddressesFromListing } from "@/lib/address-check";
 import { requireUser, requirePublisher, authErrorResponse } from "@/lib/session";
 
 export async function GET(request: Request) {
@@ -74,10 +75,12 @@ export async function POST(request: Request) {
       return Response.json({ error: geo.message }, { status: 400 });
     }
 
+    // Exact addresses written into the text come out before the post is saved.
+    const { listing: data } = await removeAddressesFromListing(parsed.data);
     const { id, created } = await publishOnce("offer", user.id, attempt,
-      (tx) => saveListing({ ...parsed.data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
+      (tx) => saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(async () => {
-      await notifyNewPublication(user.id, "offer", id, parsed.data.title, attempt);
+      await notifyNewPublication(user.id, "offer", id, data.title, attempt);
     });
     return Response.json({ id, created });
   } catch (error) {

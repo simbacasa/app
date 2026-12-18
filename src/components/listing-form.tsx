@@ -1,7 +1,5 @@
 "use client";
 
-import { redactPropertyAddress } from "@/lib/property-address";
-
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { AccordionSummary } from "@/components/v6/accordion-summary";
@@ -211,10 +209,10 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     const { values } = draft;
     setPersonalHome(values.personalHome === true);
     setAuthorisedToRent(values.authorisedToRent === true);
-    if (typeof values.sourceText === "string") setSourceText(redactPropertyAddress(values.sourceText));
-    if ("title" in values) setTitle(redactPropertyAddress(values.title as string));
-    if ("description" in values) setDescription(redactPropertyAddress(values.description as string));
-    if ("summary" in values) setSummary(redactPropertyAddress(values.summary as string));
+    if (typeof values.sourceText === "string") setSourceText(values.sourceText);
+    if ("title" in values) setTitle(values.title as string);
+    if ("description" in values) setDescription(values.description as string);
+    if ("summary" in values) setSummary(values.summary as string);
     if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
     if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
     if ("addressCity" in values) setAddressCity(values.addressCity as typeof addressCity);
@@ -345,17 +343,17 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
       const publicDetails = {
         ...propertyDetails,
-        floor: propertyDetails.floor ? redactPropertyAddress(propertyDetails.floor) : null,
-        sharedLiving: roomType === "shared" && propertyDetails.sharedLiving ? redactPropertyAddress(propertyDetails.sharedLiving) : null,
+        floor: propertyDetails.floor || null,
+        sharedLiving: roomType === "shared" && propertyDetails.sharedLiving ? propertyDetails.sharedLiving : null,
       };
-      const publicCosts = redactPropertyAddress(mandatoryCosts.trim());
+      const publicCosts = mandatoryCosts.trim();
       const payload = JSON.stringify({
         personalHome,
         authorisedToRent,
-        title: redactPropertyAddress(title),
-        description: redactPropertyAddress(description) || undefined,
-        summary: redactPropertyAddress(summary) || undefined,
-        swapDestination: offerSwap ? redactPropertyAddress(swapDestination.trim()) : null,
+        title,
+        description: description || undefined,
+        summary: summary || undefined,
+        swapDestination: offerSwap ? swapDestination.trim() : null,
         publicLocation,
         fixedStayCents: fixedStay ? Math.round(Number(fixedStay) * 100) : null,
         priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
@@ -387,7 +385,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ personalHome, authorisedToRent, title: redactPropertyAddress(title), description: redactPropertyAddress(description), summary: redactPropertyAddress(summary), offerSwap, swapDestination: redactPropertyAddress(swapDestination), addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, mandatoryCosts: publicCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ personalHome, authorisedToRent, title, description, summary, offerSwap, swapDestination, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, mandatoryCosts: publicCosts, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);

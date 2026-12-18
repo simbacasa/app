@@ -1,4 +1,5 @@
-import { searchCorrection } from "@/lib/listing-edit-entitlement";
+import { removeAddressesFromSearch } from "@/lib/address-check";
+import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
@@ -104,21 +105,23 @@ export async function PUT(
     if (toDayNumber(parsed.data.checkOut) <= todayInBerlin()) {
       return Response.json({ error: "Add dates that have not passed." }, { status: 400 });
     }
+    // Exact addresses written into the note come out before the search is saved.
+    const { search: data, addresses } = await removeAddressesFromSearch(parsed.data);
     // Saving reopens the search, so a closed or found one counts against the limit again.
     const saved = await publishWithinLimit("search", user.id,
       {
         postId: id, isAlreadyActive: (tx) => isActive(tx, id),
         isFreeCorrection: async (tx) => {
           const current = await getRequest(id, tx);
-          return Boolean(current && searchCorrection(current, parsed.data));
+          return Boolean(current && searchCorrection(current, data, addresses));
         },
       },
       async (tx, freeCorrection) => {
         const current = await getRequest(id, tx);
         if (!current || current.seekerId !== user.id) return false;
-        const baseline = freeCorrection ? current.correctionBaseline ?? { note: current.note } : null;
+        const baseline = freeCorrection ? { note: comparableCopy((current.correctionBaseline ?? current).note, addresses) } : null;
         await tx.update(housingRequests).set({ correctionBaseline: baseline }).where(eq(housingRequests.id, id));
-        return updateRequest(id, parsed.data, user.id, tx);
+        return updateRequest(id, data, user.id, tx);
       });
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });

@@ -1,4 +1,4 @@
-import { redactPropertyAddress } from "./property-address";
+import { looksLikeAddress, redactAddressLabelsAndCoordinates } from "./property-address";
 import { utilityStatuses } from "./utilities";
 /**
  * "Create with AI": turn an old Telegram post into a filled-in listing form.
@@ -120,9 +120,9 @@ Rules:
 - minNights/maxNights: only if the post states a minimum or maximum stay; convert weeks and months to nights (a month is 30 nights).
 ${REVIEW_INSTRUCTIONS}`;
 
-/** Remove common contact details before sending text to the provider. */
+/** Remove common contact details, lines labelled as the address and map coordinates before sending text to the provider. */
 export function redactListingContactDetails(post: string): string {
-  return redactPropertyAddress(post)
+  return redactAddressLabelsAndCoordinates(post)
     .replace(/https?:\/\/[^\s]+/gi, "[link removed]")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email removed]")
     .replace(/(?<![\w@])@[a-z\d_]{3,}/gi, "[handle removed]")
@@ -139,10 +139,10 @@ export async function draftFromPost(post: string, reportUsage?: ReportUsage): Pr
   const draft = await extractDraft(post, ProviderOfferDraft, SYSTEM, reportUsage);
   return draft ? {
     ...draft,
-    title: redactPropertyAddress(draft.title),
+    title: redactAddressLabelsAndCoordinates(draft.title),
     city: scrubLocationHint(draft.city),
     neighbourhood: scrubLocationHint(draft.neighbourhood),
-    mandatoryCosts: draft.mandatoryCosts ? redactPropertyAddress(draft.mandatoryCosts) : null,
+    mandatoryCosts: draft.mandatoryCosts ? redactAddressLabelsAndCoordinates(draft.mandatoryCosts) : null,
     utilitiesIncluded: draft.utilityStatus === null ? null : draft.utilityStatus === "included",
     flatmateCount: null,
     propertyDetails: {
@@ -158,7 +158,7 @@ export async function searchDraftFromPost(post: string, reportUsage?: ReportUsag
 }
 
 function scrubLocationHint(text: string | null | undefined): string | null {
-  return text && redactPropertyAddress(text) === text ? text : null;
+  return text && !looksLikeAddress(text) ? text : null;
 }
 
 async function extractDraft<T extends { description: string; reviewExcerpts: string[]; periods: { start: string; end: string }[] }>(

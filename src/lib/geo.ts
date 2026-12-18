@@ -1,5 +1,5 @@
 import { areasFor } from "./areas";
-import { redactPropertyAddress } from "./property-address";
+import { looksLikeAddress } from "./property-address";
 /** City and neighbourhood lookup via Photon and OpenStreetMap. */
 /** Where the map opens when there's nothing else to show: most of the board is Berlin. */
 export const DEFAULT_CENTER = { lat: 52.52, lng: 13.405 } as const;
@@ -74,7 +74,7 @@ export function boxAround(lat: number, lng: number, km = 15): Bbox {
 
 /** City suggestions for the search and request forms. */
 export async function suggestPlaces(query: string, limit = 6): Promise<PlaceSuggestion[]> {
-  if (query.trim().length < 2 || redactPropertyAddress(query) !== query) return [];
+  if (query.trim().length < 2 || looksLikeAddress(query)) return [];
   const features = await photon({ q: query, limit: String(limit), layer: "city" });
   const candidates = (features ?? []).filter(({ geometry, properties }) =>
     Number.isFinite(geometry?.coordinates?.[0]) && Number.isFinite(geometry?.coordinates?.[1])
