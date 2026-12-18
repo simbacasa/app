@@ -28,7 +28,7 @@ Roll back application code first if necessary. Stop the new Checkout and reconci
 ## Test configuration
 
 - Explicit start and exclusive end dates 42 calendar days apart, interpreted in MEMBERSHIP_LAUNCH_TIMEZONE. Enable MEMBERSHIP_FREE_JOINING=true and MEMBERSHIP_FREE_PUBLISHING=true separately. No launch dates are assumed.
-- Existing recurring Stripe test credentials and webhook signing secret, MEMBERSHIP_RENEWAL_TEST=1, one active recurring membership product, EUR inclusive prices with simbacasa_monthly_5 and simbacasa_annual_30. Existing compatible prices can be reused.
+- Existing recurring Stripe test credentials and webhook signing secret, MEMBERSHIP_PAYMENTS=sandbox, one active recurring membership product, EUR inclusive prices with simbacasa_monthly_5 and simbacasa_annual_30. Existing compatible prices can be reused.
 - In Stripe test mode only, create or identify the separate one-time EUR inclusive €7 joining price and set STRIPE_COMMUNITY_JOINING_PRICE and COMMUNITY_JOINING_TEST=1. No live Stripe settings were changed.
 - Set up the Telegram bot and grant it administrator access to the existing group. Use test recipients and an isolated group for message delivery tests.
 - Configure approved tax settings and confirm actual invoices. Product and legal review must approve the joining withdrawal and refund process, invoicing, VAT classification, provider roles, ID evidence retention, cancellation disclosures and marketplace classification before production.

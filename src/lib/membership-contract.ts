@@ -6,8 +6,15 @@ export function cancelsAtPeriodEnd(version: string | null | undefined) {
 }
 export type MembershipLocale = "en" | "de";
 
-export function renewalTestEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.MEMBERSHIP_RENEWAL_TEST === "1"
+/**
+ * Annual membership payments switch, set with MEMBERSHIP_PAYMENTS:
+ * - "off" (or unset): no membership checkout, billing changes, refunds or renewal handling.
+ * - "sandbox": all of that, but only with a Stripe test key (sk_test_/rk_test_), the webhook
+ *   secret and the membership product. Used locally and on staging.
+ * Live payments are not built yet, so any other value, or a live key, counts as "off".
+ */
+export function membershipPaymentsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.MEMBERSHIP_PAYMENTS === "sandbox"
     && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "")
     && Boolean(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_MEMBERSHIP_PRODUCT);
 }

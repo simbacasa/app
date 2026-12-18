@@ -7,7 +7,7 @@ import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
-import { renewalTestEnabled } from "@/lib/membership-contract";
+import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -116,7 +116,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       ((SELECT count(*) FROM listings WHERE status='paused' AND paused_reason='membership_expiry') +
        (SELECT count(*) FROM housing_requests WHERE status='paused' AND paused_reason='membership_expiry'))::int
   ` : [];
-  const testWithdrawalReviewsEnabled = renewalTestEnabled();
+  const testWithdrawalReviewsEnabled = membershipPaymentsEnabled();
   const declarations = owner ? await getDb().select().from(membershipDeclarations)
     .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;

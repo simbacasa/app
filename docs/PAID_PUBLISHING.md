@@ -69,7 +69,7 @@ support one-time withdrawals.
 ## Test setup
 
 Apply the ordered migrations through `0059_essential_billing_email.sql` with `scripts/migrate.mjs` to an isolated
-database. Set `MEMBERSHIP_RENEWAL_TEST=1`, a test-only Stripe key,
+database. Set `MEMBERSHIP_PAYMENTS=sandbox`, a test-only Stripe key,
 `STRIPE_MEMBERSHIP_PRODUCT`, the test `STRIPE_WEBHOOK_SECRET` and
 `BETTER_AUTH_URL`. Configure payment methods and receipts in Stripe's test
 customer portal and point the test Checkout terms URL at the monthly draft on a publicly reachable development preview (`/terms#monthly-membership`). Keep the live Checkout Terms URL on the approved published terms.

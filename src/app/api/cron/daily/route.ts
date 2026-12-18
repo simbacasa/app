@@ -9,7 +9,7 @@ import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
 import { closeUnpaidRenewals, reconcileRecurringMemberships } from "@/lib/membership-renewal";
 import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
-import { renewalTestEnabled } from "@/lib/membership-contract";
+import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { billingEmailDeliveryCounts } from "@/lib/billing-email";
 import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
 import { expireListingPeriods } from "@/lib/listing-lifecycle";
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
   const publicationSummary = await step("sendDailyPublicationSummary", sendDailyPublicationSummary, null);
-  const billingTestEnabled = renewalTestEnabled();
+  const billingTestEnabled = membershipPaymentsEnabled();
   const declarations = billingTestEnabled ? await step("retryDeclarationConfirmations", retryDeclarationConfirmations, null) : 0;
   const membershipEmails = await step("sendMembershipMail", () => sendMembershipMail(), null);
   const membershipEmailDelivery = billingTestEnabled ? await step("billingEmailDeliveryCounts", billingEmailDeliveryCounts, null) : {};

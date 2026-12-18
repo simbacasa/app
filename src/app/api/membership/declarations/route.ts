@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { createHash } from "node:crypto";
 import { getDb } from "@/db";
 import { membershipBillingEvents, membershipDeclarations } from "@/db/schema";
-import { renewalTestEnabled } from "@/lib/membership-contract";
+import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { membershipDeclarationPrefill } from "@/lib/membership-declaration-prefill";
 import { sendMembershipMail } from "@/lib/membership-mail";
 import { confirmDeclaration, declarationReceipt, processDeclaration } from "@/lib/membership-declaration";
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   } catch {
     // The declaration has already been received. Preserve its timestamp and receipt.
   }
-  if (renewalTestEnabled() && row.kind === "cancel" && !row.effectiveAt) after(async () => {
+  if (membershipPaymentsEnabled() && row.kind === "cancel" && !row.effectiveAt) after(async () => {
     const processed = await processDeclaration(accepted);
     if (processed.effectiveAt) await sendMembershipMail(new Date(), row.accountUserId ?? undefined);
   });

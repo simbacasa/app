@@ -56,7 +56,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
   beforeAll(async () => {
     await cleanup(sql);
     await createUser(sql, userId);
-    vi.stubEnv("MEMBERSHIP_RENEWAL_TEST", "1");
+    vi.stubEnv("MEMBERSHIP_PAYMENTS", "sandbox");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_mock");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_mock");
     vi.stubEnv("STRIPE_MEMBERSHIP_PRODUCT", "prod_mock");

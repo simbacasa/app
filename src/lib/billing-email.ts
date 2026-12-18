@@ -4,10 +4,10 @@ import { and, eq, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches } from "@/db/schema";
-import { isStagingEmailEnvironment, membershipTestInbox, renewalTestEnabled } from "./membership-contract";
+import { isStagingEmailEnvironment, membershipTestInbox, membershipPaymentsEnabled } from "./membership-contract";
 
 export function billingEmailConfigured() {
-  return renewalTestEnabled() && emailProviderConfigured();
+  return membershipPaymentsEnabled() && emailProviderConfigured();
 }
 
 function emailProviderConfigured() {

@@ -12,7 +12,7 @@ import { MembershipManagement } from "@/components/membership-management";
 import { declarationDetails } from "@/lib/membership-declaration-prefill";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
 import type { billingFor, membershipHistory } from "@/lib/membership-renewal";
-import { billingDate, contribution, renewalTestEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
+import { billingDate, contribution, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
 import { membershipCopy } from "@/lib/membership-copy";
 import { ManageMembership } from "@/components/manage-membership";
 import { personalMembership } from "@/lib/personal-membership";
@@ -77,7 +77,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
       {standalone && footer}
     </section>
   );
-  const contract = renewalTestEnabled() && !billingPreview && billing?.subscriptionId
+  const contract = membershipPaymentsEnabled() && !billingPreview && billing?.subscriptionId
     ? await readContractConfirmation(user.id, billing.subscriptionId).catch(() => null) : null;
   return (
     <MembershipManagement details={declarationDetails(user, billing, payments, locale)} locale={locale}>
@@ -121,7 +121,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               : grace ? (de ? `Die Zahlung ist fehlgeschlagen. Neue Beiträge brauchen eine bestätigte Zahlung. Für bestehende Beiträge gilt die siebentägige Übergangsfrist.` : `Your payment failed. New posts require a confirmed payment. Existing eligible posts have a seven-day grace period.`)
                 : (de ? "Neue Beiträge sind pausiert. Geschützte Startbeiträge bleiben sichtbar." : "New publishing is paused. Protected launch posts stay visible.")}</Notification>}
             {failed && terminationDue && <p>{de ? "Ohne Zahlung endet die Mitgliedschaft am" : "If unpaid, membership ends on"} {billingDate(terminationDue, locale)}.</p>}
-            {renewalTestEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={billing.contributionCents} paidCents={paidCents}
+            {membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={billing.contributionCents} paidCents={paidCents}
               renewal={renewalAt ? billingDate(renewalAt, locale) : ""}
               canReactivate={Boolean(cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
               canAdjust={!cancelAt && !failed} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}

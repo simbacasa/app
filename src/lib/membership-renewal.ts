@@ -10,7 +10,7 @@ import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
-import { MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
+import { MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
@@ -78,7 +78,7 @@ async function recurringPrice(cents: number, interval: MembershipInterval): Prom
 
 export async function startRenewalCheckout(userId: string, cents: number, locale: MembershipLocale, consent: unknown, interval: MembershipInterval = "year", journey?: PublishingJourney, selectedOption?: unknown) {
   if (interval !== "year" || !isRecurringContribution(cents, interval, selectedOption)) throw new BillingConflict("amountError");
-  if (!renewalTestEnabled() || consent !== MEMBERSHIP_TERMS_VERSION) throw new BillingConflict("consent");
+  if (!membershipPaymentsEnabled() || consent !== MEMBERSHIP_TERMS_VERSION) throw new BillingConflict("consent");
   const option = annualContributionOption(cents, selectedOption);
   return getDb().transaction(async (tx) => {
     await billingLock(tx, userId);
@@ -258,7 +258,7 @@ async function subscriptionState(db: Executor, row: Billing, subscription: Strip
 }
 
 export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "livemode" | "type" | "data">) {
-  if (!renewalTestEnabled() || event.livemode) return;
+  if (!membershipPaymentsEnabled() || event.livemode) return;
   const object = event.data.object;
   const invoice = object.object === "invoice" ? object as Stripe.Invoice : null;
   const checkout = object.object === "checkout.session" ? object as Stripe.Checkout.Session : null;
@@ -404,7 +404,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
 
 /** Stripe Portal writes billing details to the Stripe Customer, never the public member profile. */
 export async function syncBillingEmail(customerId: string) {
-  if (!renewalTestEnabled()) return;
+  if (!membershipPaymentsEnabled()) return;
   const [owner] = await getDb().select({ userId: membershipBilling.userId }).from(membershipBilling)
     .where(eq(membershipBilling.customerId, customerId));
   if (!owner) return;
@@ -425,7 +425,7 @@ export async function syncBillingEmail(customerId: string) {
 type BillingAction = { kind: "amount"; cents: number; interval?: MembershipInterval } | { kind: "cancel"; declaration?: true } | { kind: "reactivate" | "portal" };
 
 export async function manageRecurringMembership(userId: string, action: BillingAction) {
-  if (!renewalTestEnabled()) throw new BillingConflict("unavailable");
+  if (!membershipPaymentsEnabled()) throw new BillingConflict("unavailable");
   return getDb().transaction(async (tx) => {
     await billingLock(tx, userId);
     const row = await billingFor(userId, tx);
@@ -524,7 +524,7 @@ export async function closeBillingBeforeAccountDeletion(userId: string, db: Exec
 
 /** An open invoice must be voided before the subscription is ended for non-payment. */
 export async function closeUnpaidRenewals(now = new Date()) {
-  if (!renewalTestEnabled()) return 0;
+  if (!membershipPaymentsEnabled()) return 0;
   const db = getDb();
   const candidates = await db.select().from(membershipBilling)
     .where(and(isNotNull(membershipBilling.failedInvoiceId),
@@ -572,7 +572,7 @@ export async function closeUnpaidRenewals(now = new Date()) {
 
 /** Recover missed Stripe events from current, test-mode provider state. */
 export async function reconcileRecurringMemberships(now = new Date(), limit = 30) {
-  if (!renewalTestEnabled()) return { checked: 0, failed: 0 };
+  if (!membershipPaymentsEnabled()) return { checked: 0, failed: 0 };
   const db = getDb();
   const candidates = await db.select({
     userId: membershipBilling.userId, checkoutId: membershipBilling.checkoutId,

@@ -1,7 +1,7 @@
 import { confirmationStage } from "../listing-reconfirmation";
 import { limitedTextCorrection, priceIsUnchangedOrLower } from "../listing-edit-entitlement";
 import { describe, expect, it } from "vitest";
-import { contribution, plannedTermination, renewalGraceEnd, renewalTestEnabled, unpaidEndsAt, unusedContribution } from "../membership-contract";
+import { contribution, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "../membership-contract";
 import { reminderKind } from "../membership-mail";
 import { chargingStartDay } from "../publishing-rights";
 import { amountToCents } from "../stripe-membership";
@@ -11,11 +11,14 @@ describe("annual membership test contract", () => {
     "validates the contribution %s", (amount, cents) => expect(amountToCents(amount)).toBe(cents),
   );
 
-  it("only enables recurring payments with a test key and explicit configuration", () => {
-    const env = { MEMBERSHIP_RENEWAL_TEST: "1", STRIPE_SECRET_KEY: "rk_test_example", STRIPE_WEBHOOK_SECRET: "whsec_example", STRIPE_MEMBERSHIP_PRODUCT: "prod_example" };
-    expect(renewalTestEnabled(env)).toBe(true);
-    expect(renewalTestEnabled({ ...env, STRIPE_SECRET_KEY: "rk_live_example" })).toBe(false);
-    expect(renewalTestEnabled({ ...env, MEMBERSHIP_RENEWAL_TEST: "" })).toBe(false);
+  it("enables membership payments only in sandbox mode with a test key and full configuration", () => {
+    const env = { MEMBERSHIP_PAYMENTS: "sandbox", STRIPE_SECRET_KEY: "rk_test_example", STRIPE_WEBHOOK_SECRET: "whsec_example", STRIPE_MEMBERSHIP_PRODUCT: "prod_example" };
+    expect(membershipPaymentsEnabled(env)).toBe(true);
+    expect(membershipPaymentsEnabled({ ...env, STRIPE_SECRET_KEY: "rk_live_example" })).toBe(false);
+    expect(membershipPaymentsEnabled({ ...env, MEMBERSHIP_PAYMENTS: "off" })).toBe(false);
+    expect(membershipPaymentsEnabled({ ...env, MEMBERSHIP_PAYMENTS: undefined })).toBe(false);
+    expect(membershipPaymentsEnabled({ ...env, MEMBERSHIP_PAYMENTS: "live" })).toBe(false);
+    expect(membershipPaymentsEnabled({ ...env, MEMBERSHIP_PAYMENTS: "1" })).toBe(false);
   });
 
   it("uses the first term end or one calendar month after that term", () => {

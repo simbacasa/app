@@ -14,7 +14,7 @@ vi.mock("@/lib/publishing-extraction-limit", () => ({ prunePublishingExtractions
 vi.mock("@/lib/membership-turnover", () => ({ turnoverReview: () => ({ missing: false, stale: false, level: "none", years: [] }) }));
 vi.mock("@/lib/membership-renewal", () => ({ closeUnpaidRenewals: ok("closeUnpaidRenewals"), reconcileRecurringMemberships: ok("reconcileRecurringMemberships") }));
 vi.mock("@/lib/membership-declaration", () => ({ retryDeclarationConfirmations: ok("retryDeclarationConfirmations") }));
-vi.mock("@/lib/membership-contract", () => ({ renewalTestEnabled: () => false }));
+vi.mock("@/lib/membership-contract", () => ({ membershipPaymentsEnabled: () => false }));
 vi.mock("@/lib/billing-email", () => ({ billingEmailDeliveryCounts: ok("billingEmailDeliveryCounts") }));
 vi.mock("@/lib/membership-mail", () => ({ sendBillingEmail: ok("sendBillingEmail"), sendMembershipMail: ok("sendMembershipMail") }));
 vi.mock("@/lib/listing-lifecycle", () => ({ expireListingPeriods: ok("expireListingPeriods", [{ id: 1, kind: "offer" }, { id: 2, kind: "search" }]) }));

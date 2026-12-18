@@ -2,7 +2,7 @@ import { LegalLanguageSelector } from "./legal-language-selector";
 import type { LegalLanguage } from "@/lib/legal-language";
 import { CookieSettings } from "@/components/analytics-consent";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
-import { renewalTestEnabled } from "@/lib/membership-contract";
+import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { Fragment, type ReactNode } from "react";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { HistoryBack } from "@/components/v6/history-back";
@@ -95,7 +95,7 @@ function Linked({ text, de }: { text: string; de: boolean }) {
     if (part.startsWith("https://")) return <a key={i} className="v6-link break-words" href={part}>{part}</a>;
     if (!part.startsWith("simbacasa.com/")) return <Fragment key={i}>{part}</Fragment>;
     const href = part.slice("simbacasa.com".length);
-    if (renewalTestEnabled() && (href === "/membership/withdraw" || href === "/membership/cancel")) {
+    if (membershipPaymentsEnabled() && (href === "/membership/withdraw" || href === "/membership/cancel")) {
       return <MembershipDeclarationLink key={i} className="v6-link" de={de} withdraw={href.endsWith("withdraw")}>{part}</MembershipDeclarationLink>;
     }
     return <a key={i} className="v6-link" href={de && href.startsWith("/membership/") ? `${href}?lang=de` : href}>{part}</a>;

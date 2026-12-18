@@ -6,7 +6,7 @@ import { MembershipCelebration } from "@/components/v6/membership-celebration";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
 import { RecurringMembershipCheckout } from "@/components/recurring-membership-checkout";
-import { renewalTestEnabled } from "@/lib/membership-contract";
+import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { membershipCopy, membershipLocale } from "@/lib/membership-copy";
 import { billingFor, membershipHistory } from "@/lib/membership-renewal";
 import { ANNUAL_CONTRIBUTION_EUROS, recurringContributionCents } from "@/lib/membership-contribution";
@@ -49,7 +49,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const freePosting = inFreeLaunch(new Date(), "publishing");
   const [viewer, { paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
   const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
-  const recurring = renewalTestEnabled();
+  const recurring = membershipPaymentsEnabled();
   const locale = membershipLocale(lang);
   const uiLocale = generalInterfaceLanguage();
   const de = uiLocale === "de";
