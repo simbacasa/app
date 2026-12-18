@@ -20,7 +20,7 @@ export async function membershipDeclarationPrefill(locale: MembershipLocale) {
 }
 
 export function declarationDetails(
-  member: Pick<NonNullable<Awaited<ReturnType<typeof currentUser>>>, "name" | "email" | "emailVerified">,
+  member: Pick<NonNullable<Awaited<ReturnType<typeof currentUser>>>, "name" | "email" | "emailVerified" | "accountEmail" | "accountEmailVerifiedAt">,
   billing: Awaited<ReturnType<typeof billingFor>>,
   payments: Awaited<ReturnType<typeof membershipHistory>>,
   locale: MembershipLocale,
@@ -44,7 +44,7 @@ export function declarationDetails(
     : legacy ? de ? "Befristete Mitgliedschaft" : "Fixed-term membership" : undefined;
   return {
     name: member.name || undefined,
-    email: billing?.email || (member.emailVerified && !member.email.endsWith(".invalid") ? member.email : undefined),
+    email: billing?.email || (member.accountEmailVerifiedAt ? member.accountEmail : undefined) || (member.emailVerified && !member.email.endsWith(".invalid") ? member.email : undefined),
     contractRef: billing?.subscriptionId ?? legacy?.externalRef ?? undefined,
     contractLabel,
     price: billing?.subscriptionId ? contribution(currentPayment?.amountCents ?? billing.contributionCents, locale)

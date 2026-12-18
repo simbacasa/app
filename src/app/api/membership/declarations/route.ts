@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (body?.useAccountDetails === true && (!prefill || (body.expectedContractRef && body.expectedContractRef !== prefill.contractRef))) {
     return Response.json({ code: "details-changed" }, { status: 409 });
   }
-  const name = (prefill?.name ?? (typeof body?.name === "string" ? body.name : "")).trim();
+  const name = (typeof body?.name === "string" ? body.name : prefill?.name ?? "").trim();
   const reference = typeof body?.contractRef === "string" ? body.contractRef.trim() : "";
   const details = typeof body?.contractDetails === "string" ? body.contractDetails.trim() : "";
   const contractRef = prefill?.contractRef || reference || details;

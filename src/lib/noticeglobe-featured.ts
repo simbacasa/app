@@ -28,16 +28,16 @@ const aliases: Record<string, string> = {
   "US:new york city": "new york", "TR:i̇stanbul": "istanbul",
 };
 
-function key(name: string, country: string) {
+export function noticeGlobeCityKey(name: string, country: string) {
   const lower = name.normalize("NFC").trim().toLowerCase();
   return country + ":" + (aliases[country + ":" + lower] ?? lower);
 }
 
 /** Keep genuine activity and canonical coordinates when a featured destination already has posts. */
 export function includeFeaturedDestinations(cities: readonly GlobeCity[], restricted = false): FeaturedGlobeCity[] {
-  const activity = new Map(cities.map(city => [key(city.name, city.country), city]));
+  const activity = new Map(cities.map(city => [noticeGlobeCityKey(city.name, city.country), city]));
   const featured = (restricted ? publicFeaturedDestinations : featuredDestinations).map(([name, country, lat, lng]): FeaturedGlobeCity => {
-    const id = key(name, country);
+    const id = noticeGlobeCityKey(name, country);
     const city = activity.get(id);
     activity.delete(id);
     return city ? { ...city, featured: true } : {

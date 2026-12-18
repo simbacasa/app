@@ -3,7 +3,6 @@
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { Notification } from "@/components/v6/notification";
-import { useMembershipDeclaration } from "./membership-management";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { membershipCopy } from "@/lib/membership-copy";
@@ -23,7 +22,6 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
   const router = useRouter();
   const emailId = useId();
   const [busy, setBusy] = useState(false);
-  const openDeclaration = useMembershipDeclaration();
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [portalNotice, setPortalNotice] = useState("");
@@ -179,8 +177,6 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           {portalNotice}
         </Notification>
       )}
-      {!cancelled && openDeclaration && <button className="min-h-11 font-retro text-lg text-[#874c31] underline underline-offset-2"
-        disabled={busy} onClick={() => openDeclaration("cancel")}>{de ? "Mitgliedschaft kündigen" : "Cancel membership"}</button>}
       {status && <Notification tone="success">{status}</Notification>}
       {error && <RetroError>{error}</RetroError>}
     </div>

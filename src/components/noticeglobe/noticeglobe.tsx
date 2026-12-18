@@ -16,6 +16,7 @@ import { PlaceInput, placeToParams } from "@/components/place-input";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { cities as fixtureCities, sampleActivity, type Activity } from "./fixtures";
 import { drawGlobe, globeSize, projectVisibleDestination, type View, type GlobePalette } from "./projection";
+import { IllustratedCard } from "./illustrated-card";
 import { ShootingStar } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
 import { fanPositions } from "./cluster-layout";
@@ -171,7 +172,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const pointers = useRef(new Map<number, {x: number; y: number}>());
   const labels = { all: de ? "Alle" : "All", home: de ? "Zuhause" : "Homes", search: de ? "Suchende" : "People looking" };
 
-  const latestLabels = { home: de ? "Neueste Angebote" : "Latest homes", search: de ? "Neueste Gesuche" : "Latest searches" };
+  const cityTabLabels = { home: de ? "Wohnangebote" : "Home offers", search: de ? "Wohnungssuchende" : "Home seekers" };
 
   const activity = useMemo(() => (live || review?.state === "empty" || review?.state === "unavailable" ? [] : sampleActivity).filter(item => {
     // Local fixtures exercise both single-category empty states.
@@ -399,8 +400,13 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     ? !cards.home.length && cards.search.length > 0
     : markerCity?.searches && !markerCity.homes;
   const activeTab = tab ?? (searchOnly ? "search" : "home");
-  const postcards = cards?.[activeTab] ?? [];
-  const hasPostings = cards ? postcards.length > 0
+  const genuineCards = cards?.[activeTab] ?? [];
+  const illustratedCard = live && place && (live.activity || (!live.restricted && cards))
+    ? <IllustratedCard key="illustration" place={place} category={activeTab} de={de} />
+    : null;
+  const postcards = illustratedCard && cards && !live?.activity ? [...genuineCards, illustratedCard] : genuineCards;
+  const visibleSlide = Math.min(slide, postcards.length - 1);
+  const hasPostings = cards ? genuineCards.length > 0
     : Boolean(activeTab === "home" ? markerCity?.homes : markerCity?.searches);
   const cityLink = new URLSearchParams({ tab: activeTab === "home" ? "homes" : "people" });
   if (place) {
@@ -776,25 +782,31 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>
           {live && (live.activity || !live.restricted) && <CityPostcard
             paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={live.activity ? !live.activity.counts || (!live.activity.counts.homes && !live.activity.counts.searches) : Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />}
-          {live?.activity ? (
-            <CommunityActivity de={de} activity={live.activity} loaded={Boolean(loaded)} onBrowse={() => openDirectory(true)} />
-          ) : <>
+          {live?.activity && <CommunityActivity de={de} activity={live.activity} loaded={Boolean(loaded)} />}
+
           <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
             {(["home", "search"] as const).map(kind => <button key={kind} type="button"
               className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind}
-              onClick={() => { setTab(kind); setSlide(0); }}>{latestLabels[kind]}</button>)}
+              onClick={() => { setTab(kind); setSlide(0); }}>{cityTabLabels[kind]}</button>)}
           </div>
-          <div className={styles.listingSlot} data-postings={hasPostings || undefined} aria-busy={Boolean(live && !loaded)}>
+          {live?.activity ? <>
+            <div className={styles.postcardCard}>{illustratedCard}</div>
+            <CommunityAccess de={de} activity={live.activity} />
+          </> : <div className={styles.listingSlot} data-postings={hasPostings || undefined} aria-busy={Boolean(live && !loaded)}>
           {postcards.length ? (
             <div className={styles.postcardCard} aria-live="polite">
-              {postcards[Math.min(slide, postcards.length - 1)]}
+              {postcards.map((card, index) => <div key={index} className={styles.postcardSlide}
+                inert={index !== visibleSlide} aria-hidden={index !== visibleSlide || undefined}>
+                {card}
+              </div>)}
             </div>
           ) : live && !loaded ? <span className="sr-only" role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</span>
           : !cards ? <p role="status">{de ? "Beiträge sind gerade nicht verfügbar." : "Listings are temporarily unavailable."}</p>
-          : <EmptyListingCategory de={de} city={place.name} tab={activeTab}
-              both={!cards.home.length && !cards.search.length} prefill={publishParams.toString()}
-              preview={live?.reviewOnly} />}
+          : null}
 
+          {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={place.name} tab={activeTab}
+            both={!live && !cards.home.length && !cards.search.length} prefill={publishParams.toString()}
+            preview={live?.reviewOnly} />}
 
           {cards && (
             <div className={styles.postcardFooter}>
@@ -809,8 +821,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                 : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>}
             </div>
           )}
-          </div>
-          </>}
+          </div>}
         </div>
       </section>}
       </div>
@@ -868,47 +879,39 @@ function EmptyListingCategory({ de, city, tab, both, prefill, preview }: {
   </div>;
 }
 
-function CommunityActivity({ de, activity, loaded, onBrowse }: {
-  de: boolean; activity: CityActivity; loaded: boolean; onBrowse: () => void;
-}) {
-  const { application } = activity;
-  const canSeeCounts = activity.counts !== undefined;
+function CommunityActivity({ de, activity, loaded }: { de: boolean; activity: CityActivity; loaded: boolean }) {
+  if (activity.counts === undefined) return null;
   const counts = loaded ? activity.counts : undefined;
-  const empty = counts?.homes === 0 && counts.searches === 0;
   const number = new Intl.NumberFormat(de ? "de-DE" : "en-GB");
+  return <div className={styles.compactActivity} aria-busy={!loaded}>
+    {!loaded && <span className="sr-only" role="status">{de ? "Aktivitäten werden geladen …" : "Loading city activity…"}</span>}
+    {counts === null && <p role="status">{de ? "Aktivitäten sind gerade nicht verfügbar." : "City activity is temporarily unavailable."}</p>}
+    {counts && <dl className={styles.compactCounters}>
+      <div>
+        <MarkerArt kind="home" size={22} />
+        <dt>{de ? "Angebote" : "Homes shared"}</dt>
+        <dd>{number.format(counts.homes)}</dd>
+      </div>
+      <div>
+        <span aria-hidden="true" className={styles.approvedSearchLion} />
+        <dt>{de ? "Wohnungssuchende" : "People looking"}</dt>
+        <dd>{number.format(counts.searches)}</dd>
+      </div>
+    </dl>}
+  </div>;
+}
+
+function CommunityAccess({ de, activity }: { de: boolean; activity: CityActivity }) {
+  const { application } = activity;
   return <div className={styles.communityActivity}>
-    {canSeeCounts && <div className={styles.countSlot} aria-busy={!loaded}>
-      {!loaded && <span className="sr-only" role="status">{de ? "Aktivitäten werden geladen …" : "Loading city activity…"}</span>}
-      {counts === null && <p role="status">{de ? "Aktivitäten sind gerade nicht verfügbar." : "City activity is temporarily unavailable."}</p>}
-      {counts && !empty && <dl className={styles.activityCounters}>
-        {counts.homes > 0 && <div>
-          <MarkerArt kind="home" size={40} />
-          <dt>{de ? "Angebote" : "Homes shared"}</dt>
-          <dd>{number.format(counts.homes)}</dd>
-        </div>}
-        {counts.searches > 0 && <div>
-          <span aria-hidden="true" className={styles.approvedSearchLion} />
-          <dt>{de ? "Wohnungssuchende" : "People looking"}</dt>
-          <dd>{number.format(counts.searches)}</dd>
-        </div>}
-      </dl>}
-      {empty && <>
-        <h4>{de ? "Hier hat noch niemand gebrüllt." : "Not a roar here yet."}</h4>
-        <button className="v6-link font-retro min-h-11" type="button" onClick={onBrowse}>
-          {de ? "Andere Stadt entdecken" : "Discover another city"}
-        </button>
-      </>}
-    </div>}
-    {!application && !canSeeCounts && <div className={styles.visitorInvitation}>
+    {!application && activity.counts === undefined && <div className={styles.visitorInvitation}>
       <p className="display">{de ? "SimbaCasa ist eine ausgewählte Gemeinschaft." : "SimbaCasa is a curated community."}</p>
       <p className="font-retro">
-        {de ? "Kennst du jemanden aus dem Rudel?" : "Know someone in the pride?"}<br />
-        {de ? "Bitte um eine Einladung." : "Ask them to invite you."}
+        {de ? "Kennst du jemanden aus dem Rudel? Bitte um eine Einladung." : "Know someone in the pride? Ask them to invite you."}
       </p>
-      <span aria-hidden="true" className={`${styles.approvedSearchLion} ${styles.visitorInvitationLion}`} />
     </div>}
     {application && <div className={styles.communityAction}>
-      <p>{application.message}</p>
+      {application.message && <p>{application.message}</p>}
       <Link prefetch={false} href={application.href} className="btn btn-primary">{application.label}</Link>
     </div>}
   </div>;

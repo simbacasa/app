@@ -1,3 +1,4 @@
+import { paintPostcardSky, type PostcardSky } from "./postcard-sky";
 import { paintPostcardMoon } from "./city-life";
 import type { PixelBox } from "./city-cultural-art";
 import type { CityArtwork } from "./city-registry";
@@ -264,21 +265,24 @@ const artwork: Record<Reference, (p:Paint)=>void> = {
   },
 };
 
-export function drawReferenceScene(box: PixelBox, city: Reference, light: PostcardLight, season: PostcardSeason, blossoms = false) {
+export function drawReferenceScene(box: PixelBox, city: Reference, light: PostcardLight, season: PostcardSeason, blossoms = false, atmosphere?: PostcardSky) {
   const night=light==="night";
   const sky=night?"#39566d":light==="evening"?"#d9b3a5":light==="morning"?"#c8dcd3"
     :season==="summer"?"#a8d1d6":season==="winter"?"#c5d6dc":"#b4d7da";
   const p={box,night,season,blossoms,sky,ink:night?"#435d62":"#526f69",trim:night?"#c1b399":"#ecddbb",lit:"#f1cb85"};
-  box(0,0,180,60,sky);
-  const horizons = night ? "#567589" : season==="autumn" ? "#e1c4aa" : season==="summer" ? "#d4dfcb" : "#c5dcd5";
-  box(0,16,180,24,horizons);
-  drawTwilightSky(box, light);
+  if (atmosphere) paintPostcardSky(box, 180, 60, 33, atmosphere);
+  else {
+    box(0,0,180,60,sky);
+    const horizons = night ? "#567589" : season==="autumn" ? "#e1c4aa" : season==="summer" ? "#d4dfcb" : "#c5dcd5";
+    box(0,16,180,24,horizons);
+    drawTwilightSky(box, light);
+  }
   if(night){
     for(const [x,y] of [[8,7],[37,5],[67,10],[83,5],[120,8],[148,6],[171,12]])box(x,y,1,1,"#e8d4a0");
     paintPostcardMoon(box, 144 + city.length, 6);
   }else{
-    box(142,9,18,1,"#e1e9db");box(145,8,10,1,"#e1e9db");
-    box(23,7,13,1,"#deebdf");box(27,6,7,1,"#deebdf");
+    box(142,9,18,1,atmosphere?.cloudEdge ?? "#e1e9db");box(145,8,10,1,atmosphere?.cloud ?? "#e1e9db");
+    box(23,7,13,1,atmosphere?.cloudEdge ?? "#deebdf");box(27,6,7,1,atmosphere?.cloud ?? "#deebdf");
     if(season==="summer") {box(164,4,5,5,"#f1dab0");box(165,3,3,7,"#f1dab0");}
   }
   artwork[city](p);

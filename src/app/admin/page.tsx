@@ -116,7 +116,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       ((SELECT count(*) FROM listings WHERE status='paused' AND paused_reason='membership_expiry') +
        (SELECT count(*) FROM housing_requests WHERE status='paused' AND paused_reason='membership_expiry'))::int
   ` : [];
-  const declarations = owner && renewalTestEnabled() ? await getDb().select().from(membershipDeclarations)
+  const testWithdrawalReviewsEnabled = renewalTestEnabled();
+  const declarations = owner ? await getDb().select().from(membershipDeclarations)
     .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;
 
@@ -382,7 +383,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       )}
 
       {declarations.length > 0 && <section className="mt-12">
-        <h2 className="text-xl font-medium">Test membership declarations</h2>
+        <h2 className="text-xl font-medium">Membership declarations</h2>
         <ul className="mt-3 space-y-3">
           {declarations.map((entry) => <li key={entry.id} className="card break-words p-4">
             <p className="font-medium">{entry.kind} · {entry.name}</p>
@@ -391,7 +392,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
             {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
-            {canWrite && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
+            {canWrite && testWithdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
           </li>)}
         </ul>
       </section>}

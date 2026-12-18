@@ -54,7 +54,7 @@ export function LivingNoticeGlobeReview() {
   const actions = {
     visitor: null,
     invited: { message: de ? "Jede Begegnung fängt irgendwo an." : "Every connection starts somewhere.", label: de ? "Teil der Community werden" : "Join the community", href: "#controls" },
-    applicant: { message: de ? "Du bist einem neuen Zuhause einen Schritt näher." : "You're one step closer to home.", label: de ? "Antragsstatus ansehen" : "View Application Status", href: "#controls" },
+    applicant: { message: "", label: de ? "Antragsstatus ansehen" : "View Application Status", href: "#controls" },
     verification: { message: de ? "Dein Antrag wurde angenommen. Bestätige jetzt deine Identität." : "Your application is approved. Confirm your identity to continue.", label: de ? "Identität bestätigen" : "Verify my identity", href: "#controls" },
     member: null,
   };

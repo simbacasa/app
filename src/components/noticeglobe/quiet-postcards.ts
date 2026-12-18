@@ -1,3 +1,4 @@
+import { paintPostcardSky, type PostcardSky } from "./postcard-sky";
 import { paintPostcardMoon } from "./city-life";
 import type { PixelBox } from "./city-cultural-art";
 import { postcardComposition } from "./postcard-grid";
@@ -273,20 +274,23 @@ function capeTown({ box, night, ink, lit, season, balanced }: Paint) {
 
 const compositions = { Berlin: berlin, Rome: rome, Amsterdam: amsterdam, Kyoto: kyoto, "Cape Town": capeTown };
 
-export function paintQuietPostcard(box: PixelBox, city: QuietCity, light: PostcardLight, season: PostcardSeason, balanced = false, finishBerlin = false) {
+export function paintQuietPostcard(box: PixelBox, city: QuietCity, light: PostcardLight, season: PostcardSeason, balanced = false, finishBerlin = false, atmosphere?: PostcardSky) {
   const night = light === "night";
-  box(0, 0, 270, 90, night ? "#405d72" : "#b9d1cc");
-  box(0, 23, 270, 52, night ? "#466476" : "#bfd3ca");
-  box(0, 42, 270, 33, night ? "#4e6c79" : "#c6d6c6");
-  drawTwilightSky(postcardComposition(box), light);
+  if (atmosphere) paintPostcardSky(box, 270, 90, 50, atmosphere);
+  else {
+    box(0, 0, 270, 90, night ? "#405d72" : "#b9d1cc");
+    box(0, 23, 270, 52, night ? "#466476" : "#bfd3ca");
+    box(0, 42, 270, 33, night ? "#4e6c79" : "#c6d6c6");
+    drawTwilightSky(postcardComposition(box), light);
+  }
   if (night) {
     paintPostcardMoon(box, 234, 13);
     for (const [x,y] of [[20,12],[99,9],[213,7],[254,26]]) box(x,y,1,1,"#d4c9a7");
   }
   if (balanced && !night) {
     for (const [x,y,w] of [[15,14,32],[120,8,39],[222,18,24]]) {
-      box(x,y,w,2,"#d2dacf");
-      box(x+7,y-2,w-14,2,"#d9dfd0");
+      box(x,y,w,2,atmosphere?.cloudEdge ?? "#d2dacf");
+      box(x+7,y-2,w-14,2,atmosphere?.cloud ?? "#d9dfd0");
     }
   }
   compositions[city]({ box, night, season, balanced, finishBerlin, ink: night ? "#40595c" : "#63776b", lit: "#e5bd80" });

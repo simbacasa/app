@@ -1,3 +1,4 @@
+import { postcardSky } from "./postcard-sky";
 import { seasonalFrontage, seasonalGardens, seasonalMotion, seasonalSky, winterFinish } from "./postcard-seasonal-atmosphere";
 import { paintResidentialArchitecture, paintResidentialStudy, residentialArchitecture } from "./residential-architecture";
 import { lionAsset, lionCell, lionSize, nativePixel, postcardCompactHeight, postcardHeight, postcardWidth, smallLionSize } from "./postcard-grid";
@@ -88,10 +89,11 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
         light = lighting ?? postcardLocalLight(now, city.zone, lat, lng);
         localSeason = season ?? postcardSeason(now, city.zone, lat, lng, world.climate, city.landmark ? city.art : undefined);
         bloom = city.landmark ? postcardBloom(city.art, postcardMonth(now, city.zone, lng), season) : undefined;
-        const scenePaint = refineSeason ? seasonalSky(backdrop, light, localSeason, world.climate, polish) : backdrop;
+        const sky = previousAtmosphere ? undefined : postcardSky(now, lat, lng, localSeason, world.climate, lighting);
+        const scenePaint = refineSeason && !sky ? seasonalSky(backdrop, light, localSeason, world.climate, false) : backdrop;
         if (architectureStudy) paintResidentialStudy(backdrop, city.art, light, localSeason);
-        else if (quietCity) paintQuietPostcard(scenePaint, quietCity, light, localSeason, balanced, architectural && finishing);
-        else drawPostcardArtwork(scenePaint, city.art, light, city.landmark, city.seed, world, localSeason, bloom, previousArtwork);
+        else if (quietCity) paintQuietPostcard(scenePaint, quietCity, light, localSeason, balanced, architectural && finishing, sky);
+        else drawPostcardArtwork(scenePaint, city.art, light, city.landmark, city.seed, world, localSeason, bloom, previousArtwork, sky);
         if (architectural && city.landmark && !architectureStudy) {
           paintResidentialArchitecture(backdrop, city.art, light, localSeason, previousArchitecture, polish, finishing);
           const fronts = residentialArchitecture[city.art]?.[1] ?? [];
