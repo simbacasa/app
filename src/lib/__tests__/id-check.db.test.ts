@@ -316,18 +316,43 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect((await status()).id_check_status).toBe("none");
   });
 
-  it("keeps unreviewed photos until an admin looks at them, however long that takes", async () => {
+  it("hides expired evidence immediately and queues its deletion without rejecting the application", async () => {
     const [doc, selfie] = [await uploadKey(), await uploadKey()];
     r2.sizes.set(doc, MB);
     r2.sizes.set(selfie, MB);
     expect((await submit(doc, selfie)).status).toBe(200);
-    await sql`UPDATE users SET id_submitted_at = now() - interval '90 days' WHERE id = 'itest_id'`;
+    await sql`UPDATE users SET id_submitted_at = now() - interval '7 days 1 minute' WHERE id = 'itest_id'`;
     await createUser(sql, "itest_admin", { isAdmin: true });
-    const { pendingIdChecks, reviewIdCheck } = await import("@/lib/id-check");
-    expect((await pendingIdChecks()).map((p) => p.id)).toContain("itest_id");
-    expect(r2.deleted).toEqual([]);
-    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(true);
+    const { expirePendingIdentityEvidence, pendingIdChecks, readPendingIdPhoto, reviewIdCheck } = await import("@/lib/id-check");
+    expect((await pendingIdChecks()).map(p => p.id)).not.toContain("itest_id");
+    expect(await readPendingIdPhoto("itest_admin", "itest_id", "doc")).toBeNull();
+    expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(false);
+    expect(await expirePendingIdentityEvidence()).toBe(1);
+    expect(await expirePendingIdentityEvidence()).toBe(0);
+    expect(await status()).toMatchObject({ id_check_status: "none", id_doc_key: null });
+    await (await import("@/lib/account-deletion")).processDeletionCleanup();
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
+  });
+
+  it("withdraws only the signed-in person's pending evidence and exposes overdue failures to HQ", async () => {
+    const [doc, selfie] = [await uploadKey(), await uploadKey()];
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    r2.failDeletion.add(doc);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    const route = await import("@/app/api/id-check/withdraw/route");
+    const withdraw = (origin: string) => route.POST(new Request("http://localhost/api/id-check/withdraw", {
+      method: "POST", headers: { origin }, body: new URLSearchParams({ lang: "de" }),
+    }));
+    expect((await withdraw("https://elsewhere.example")).status).toBe(403);
+    expect((await withdraw("http://localhost")).headers.get("location")).toBe("http://localhost/verify?lang=de");
+    expect(await status()).toMatchObject({ id_check_status: "none", id_doc_key: null });
+    expect(r2.deleted).toEqual([selfie]);
+    const { overdueIdentityCleanupCount } = await import("@/lib/id-check");
+    expect(await overdueIdentityCleanupCount(new Date(Date.now() + 25 * 60 * 60 * 1000))).toBeGreaterThan(0);
+    r2.failDeletion.clear();
+    await (await import("@/lib/account-deletion")).processDeletionCleanup();
+    expect(r2.deleted).toContain(doc);
   });
 
   it("keeps a saved verification decision and retries only the image that failed to delete", async () => {

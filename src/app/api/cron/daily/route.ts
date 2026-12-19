@@ -1,3 +1,6 @@
+import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
+import { queueAgedSandboxEvidence } from "@/lib/identity-provider";
+import { expirePendingIdentityEvidence } from "@/lib/id-check";
 import { retrySupportNotifications } from "@/lib/support-notifications";
 import { pruneSupportRateLimits } from "@/lib/support-rate";
 import { expireHqSafetyFlags } from "@/lib/hq-member-safety";
@@ -32,12 +35,12 @@ export async function GET(request: Request) {
   // Each step runs on its own: one failure is logged and reported, and the
   // later steps (deletion cleanup, notices, emails) still run.
   const failed: string[] = [];
-  async function step<T>(name: string, run: () => Promise<T>, fallback: T): Promise<T> {
+  async function step<T>(name: string, run: () => Promise<T>, fallback: T, logDetails = true): Promise<T> {
     try {
       return await run();
     } catch (error) {
       failed.push(name);
-      console.error(`daily cron: ${name} failed`, error);
+      console.error(`daily cron: ${name} failed`, logDetails ? error : undefined);
       return fallback;
     }
   }
@@ -58,7 +61,10 @@ export async function GET(request: Request) {
   // Reconciliation can restore posts after the original reactivation notice.
   await step("dispatchMembershipNoticesAfterVisibility", () => dispatchMembershipNotices(), undefined);
   const telegram = await step("retryTelegramPosts", retryTelegramPosts, null);
-  const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null);
+  const expiredIdentityEvidence = await step("expirePendingIdentityEvidence", expirePendingIdentityEvidence, null, false);
+  const sandboxEvidenceQueued = await step("queueAgedSandboxEvidence", queueAgedSandboxEvidence, null, false);
+  const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null, false);
+  await step("reconcileStripeIdentity", reconcileStripeIdentity, null, false);
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
   const notices = await step("sendMemberNotices", sendMemberNotices, null);
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
@@ -81,6 +87,6 @@ export async function GET(request: Request) {
   }, false);
   await Promise.allSettled([retrySupportNotifications(), pruneSupportRateLimits()]);
   return Response.json({
-    failed, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
+    failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
   }, { status: failed.length ? 500 : 200 });
 }

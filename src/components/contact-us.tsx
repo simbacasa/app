@@ -9,6 +9,7 @@ export function ContactUs({ email, topic = "general", context, label = "Contact 
   email?: string | null;
   topic?: SupportTopic;
   context?: SupportContext;
+  label?: string;
   className?: string;
   label?: string;
 }) {

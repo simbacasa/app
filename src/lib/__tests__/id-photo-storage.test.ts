@@ -31,6 +31,18 @@ describe("private ID photo storage", () => {
       .rejects.toThrow(/isn't available/);
   });
 
+  it("does not issue hosted upload URLs even when the private bucket is configured", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("R2_BUCKET", "photos");
+    vi.stubEnv("R2_ID_BUCKET", "private-ids");
+    vi.stubEnv("R2_ACCOUNT_ID", "synthetic");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "synthetic");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "synthetic");
+    expect(idPhotoUploadsAvailable()).toBe(false);
+    await expect(createIdPhotoUpload("u_anna", "image/jpeg")).rejects.toThrow(/isn't available/);
+  });
+
   it("allows explicit development storage without generating any public URL", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VERCEL_ENV", "");

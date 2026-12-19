@@ -651,13 +651,14 @@ export const telegramPosts = pgTable("telegram_posts", {
 /** See drizzle/migrations/0014_account_deletion.sql and src/lib/account-deletion.ts. */
 export const deletionCleanup = pgTable("deletion_cleanup", {
   id: serial("id").primaryKey(),
-  kind: text("kind", { enum: ["telegram_post", "r2_object"] }).notNull(),
+  kind: text("kind", { enum: ["telegram_post", "r2_object", "didit_sandbox", "stripe_identity_sandbox"] }).notNull(),
   ref: text("ref").notNull(),
   bucket: text("bucket", { enum: ["photos", "id"] }),
   attempts: integer("attempts").notNull().default(0),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   doneAt: timestamp("done_at", { withTimezone: true }),
+  providerRequestedAt: timestamp("provider_requested_at", { withTimezone: true }),
 });
 
 /* ------------------------------------------- annual publishing membership */
@@ -859,3 +860,51 @@ export const hqMemberSafetyFlags = pgTable("hq_member_safety_flags", {
     (${t.retainedAt} IS NOT NULL AND ${t.memberId} IS NULL AND (${t.telegramDigest} IS NOT NULL OR ${t.emailDigest} IS NOT NULL) AND length(trim(${t.context})) > 0)`),
   check("hq_safety_context_length", sql`length(${t.context}) <= 500`),
 ]);
+
+export const identityProviderAttempts = pgTable("identity_provider_attempts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  sessionRef: text("session_ref").notNull(),
+  status: text("status", { enum: ["pending", "verified", "inconclusive", "expired"] }).notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  supersededAt: timestamp("superseded_at", { withTimezone: true }),
+  providerApplicationId: uuid("provider_application_id"),
+  hostedStartKey: text("hosted_start_key"),
+  evidenceCleanupQueuedAt: timestamp("evidence_cleanup_queued_at", { withTimezone: true }),
+  failureReason: text("failure_reason", { enum: ["retryable", "unsupported-document", "consent-declined", "human-review", "cancelled"] }),
+  providerObservedAt: timestamp("provider_observed_at", { withTimezone: true }),
+  hostedRetries: integer("hosted_retries").notNull().default(0),
+  evidenceCleanupCompletedAt: timestamp("evidence_cleanup_completed_at", { withTimezone: true }),
+}, t => [
+  uniqueIndex("identity_provider_attempts_provider_session_ref_key").on(t.provider, t.sessionRef),
+  uniqueIndex("identity_provider_current_attempt").on(t.userId).where(sql`${t.supersededAt} IS NULL`),
+  check("identity_provider_attempts_status_check", sql`${t.status} IN ('pending', 'verified', 'inconclusive', 'expired')`),
+  check("identity_provider_attempts_hosted_retries_check", sql`${t.hostedRetries} >= 0`),
+  check("identity_provider_attempts_check", sql`${t.expiresAt} > ${t.createdAt}`),
+]);
+
+export const identityProviderEvents = pgTable("identity_provider_events", {
+  attemptId: uuid("attempt_id").notNull().references(() => identityProviderAttempts.id, { onDelete: "cascade" }),
+  eventRef: text("event_ref").notNull(),
+  status: text("status", { enum: ["pending", "verified", "inconclusive", "expired"] }).notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.attemptId, t.eventRef] }),
+  check("identity_provider_events_status_check", sql`${t.status} IN ('pending', 'verified', 'inconclusive', 'expired')`),
+]);
+
+
+export const identitySandboxRequests = pgTable("identity_sandbox_requests", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  fallbackReason: text("fallback_reason", { enum: ["technical", "unsupported-document"] }),
+  fallbackAttemptId: uuid("fallback_attempt_id").references(() => identityProviderAttempts.id, { onDelete: "set null" }),
+  manualRequestedAt: timestamp("manual_requested_at", { withTimezone: true }),
+});
+
+export const identitySandboxRouting = pgTable("identity_sandbox_routing", {
+  id: integer("id").primaryKey(),
+  primaryProvider: text("primary_provider", { enum: ["didit-sandbox", "stripe-sandbox"] }).notNull(),
+});

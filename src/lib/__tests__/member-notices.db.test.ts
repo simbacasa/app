@@ -238,7 +238,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       const [initial] = await db`select account_email, account_email_verified_at, community_approved_at, community_activated_at,
         community_launch_waived_at from users where id=${id}`;
       expect(Object.values(initial)).toEqual([null, null, null, null, null]);
-      await db`update users set member_status='pending', id_check_status='submitted', account_email_required=true,
+      await db`update users set member_status='pending', id_check_status='submitted', id_submitted_at=${new Date()}, account_email_required=true,
         community_activation_required=true, community_entry_source='telegram', join_requested_at=${submission} where id=${id}`;
       await onApplicationSubmitted(id);
       const challenge = await requestAccountEmail(id, email);

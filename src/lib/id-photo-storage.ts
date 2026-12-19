@@ -32,7 +32,8 @@ function privateR2Bucket(): string | null {
 }
 
 export function idPhotoUploadsAvailable(): boolean {
-  return localIdStoreEnabled() || privateR2Bucket() !== null;
+  // Hosted collection is on hold pending approval of a lawful verification route.
+  return localIdStoreEnabled() || (process.env.NODE_ENV === "test" && privateR2Bucket() !== null);
 }
 
 function bucketFor(key: string): string {
@@ -61,6 +62,7 @@ async function diskPath(key: string, create = false): Promise<string> {
 }
 
 export async function createIdPhotoUpload(userId: string, contentType: PhotoType) {
+  if (!idPhotoUploadsAvailable()) throw new IdStorageUnavailableError();
   const local = localIdStoreEnabled();
   const key = idCheckKey(userId, contentType, local);
   if (local) return { key, uploadUrl: `/api/id-check/upload?key=${encodeURIComponent(key)}` };

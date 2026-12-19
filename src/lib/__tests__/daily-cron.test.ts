@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls: string[] = [];
 const ok = (name: string, value: unknown = 0) => vi.fn(async () => { calls.push(name); return value; });
 
+vi.mock("@/lib/id-check", () => ({ expirePendingIdentityEvidence: ok("expirePendingIdentityEvidence") }));
+vi.mock("@/lib/identity-provider", () => ({ queueAgedSandboxEvidence: ok("queueAgedSandboxEvidence") }));
+vi.mock("@/lib/stripe-identity-events", () => ({ reconcileStripeIdentity: ok("reconcileStripeIdentity") }));
 vi.mock("@/lib/support-notifications", () => ({ retrySupportNotifications: ok("retrySupportNotifications") }));
 vi.mock("@/lib/support-rate", () => ({ pruneSupportRateLimits: ok("pruneSupportRateLimits") }));
 vi.mock("@/lib/hq-member-safety", () => ({ expireHqSafetyFlags: vi.fn(async () => { throw new Error("db down"); }) }));
@@ -37,7 +40,10 @@ describe("daily cron", () => {
     expect(response.status).toBe(500);
     expect(body.failed).toEqual(["expireHqSafetyFlags", "syncExpiredPost:1"]);
     expect(calls).toContain("syncSearchPost");
+    expect(calls).toContain("expirePendingIdentityEvidence");
+    expect(calls).toContain("queueAgedSandboxEvidence");
     expect(calls).toContain("processDeletionCleanup");
+    expect(calls).toContain("reconcileStripeIdentity");
     expect(calls).toContain("sendMembershipMail");
     expect(calls).toContain("retrySupportNotifications");
   });

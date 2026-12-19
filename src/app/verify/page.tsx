@@ -1,4 +1,10 @@
 import { ContactUs } from "@/components/contact-us";
+import { cookies } from "next/headers";
+import { HostedIdentityWindow } from "@/components/hosted-identity-window";
+import { identitySandboxChoices, identitySandboxTester } from "@/lib/identity-sandbox-routing";
+import { stripeIdentityProvider } from "@/lib/hosted-identity-policy";
+import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
+import { syncStripeIdentity } from "@/lib/stripe-identity-events";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { ApplicationFollowupForm } from "@/components/application-followup-form";
 import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
@@ -21,11 +27,11 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Identification · SimbaCasa" };
 
 export default async function VerifyPage({ searchParams }: {
-  searchParams: Promise<{ next?: string; lang?: string; followup?: string }>;
+  searchParams: Promise<{ next?: string; lang?: string; followup?: string; sandbox?: string; stripeReturn?: string }>;
 }) {
   const query = await searchParams;
   const requested = onboardingReturnPath(query.next);
-  const de = query.lang === "de";
+  const de = (query.lang ?? (query.stripeReturn === "1" ? (await cookies()).get("simbacasa-identity-lang")?.value : undefined)) === "de";
   const language: Record<string, string> = de ? { lang: "de" } : {};
   const user = await currentUser();
   if (!user) {
@@ -61,18 +67,43 @@ export default async function VerifyPage({ searchParams }: {
       </div>
     );
   }
+  const withdrawal = (
+    <form action="/api/id-check/withdraw" method="post" className="mt-3">
+      <input type="hidden" name="lang" value={de ? "de" : "en"} />
+      <button type="submit" className="v6-link min-h-11 text-sm">
+        {de ? "Identitätsnachweise zurückziehen" : "Withdraw identity evidence"}
+      </button>
+    </form>
+  );
   const pending = user.idCheckStatus === "submitted";
   if (pending && user.memberStatus === "pending" && user.applicationFollowupRequestedAt && !user.applicationFollowupAnsweredAt) {
-    return <ApplicationFollowupForm question={user.applicationFollowupQuestion}
-      requestedAt={user.applicationFollowupRequestedAt} de={de} retry={query.followup === "retry"} returnTo="verify" />;
+    return <>
+      <ApplicationFollowupForm question={user.applicationFollowupQuestion}
+        requestedAt={user.applicationFollowupRequestedAt} de={de} retry={query.followup === "retry"} returnTo="verify" />
+      <div className="mx-auto max-w-xl px-5 pb-8">{withdrawal}</div>
+    </>;
   }
   if (pending) {
     return (
       <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
         <BackToSimbaCasa de={de} />
         <ApplicationTransmission de={de} emailConfirmed={Boolean(user.accountEmailVerifiedAt)} emailHref={verifyEmail ? verificationLink : undefined} />
+        {withdrawal}
       </div>
     );
+  }
+  if (identitySandboxTester(user.id)) {
+    let choices = await identitySandboxChoices(user.id);
+    if (query.stripeReturn === "1" && choices.attempt?.provider === stripeIdentityProvider && !choices.attempt.evidenceCleanupQueuedAt) {
+      const config = stripeIdentitySandboxConfig();
+      if (config?.scope === choices.attempt.providerApplicationId) {
+        try {
+          await syncStripeIdentity(config, choices.attempt.sessionRef, `return-${Date.now()}`);
+          choices = await identitySandboxChoices(user.id);
+        } catch { /* The authenticated webhook or worker can reconcile later. */ }
+      }
+    }
+    return <HostedIdentityWindow choices={choices} german={de} unavailable={query.sandbox === "unavailable"} />;
   }
   const showUpload = idPhotoUploadsAvailable();
   return (

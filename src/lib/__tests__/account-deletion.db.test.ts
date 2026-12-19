@@ -87,7 +87,7 @@ describe.skipIf(!hasTestDatabase)("account deletion (database, fake Telegram + R
     expect(await sql`SELECT 1 FROM users WHERE id = 'itest_del'`).toHaveLength(0);
     const open = await sql`SELECT last_error FROM deletion_cleanup WHERE done_at IS NULL`;
     expect(open).toHaveLength(5);
-    expect(open[0].last_error).toMatch(/403/);
+    expect(open.map(({ last_error }) => last_error)).toContain("Identity photo deletion failed.");
     tg.failR2(false);
     const retry = await processDeletionCleanup();
     expect(retry).toEqual({ done: 5, failed: 0 });

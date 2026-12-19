@@ -9,17 +9,88 @@
  * Photos are stored separately and read only through the authenticated admin
  * route, which logs every successful read. Upload keys are scoped to members.
  */
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { deletionCleanup, idCheckViews, users, type User } from "@/db/schema";
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
-import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
+import { idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
 import { onboardingReturnPath } from "./onboarding-return";
 import { launchWaiverAt } from "./community-activation-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
+
+const pendingEvidenceAge = 7 * 24 * 60 * 60 * 1000;
+const cleanupAlertAge = 24 * 60 * 60 * 1000;
+
+type IdentityTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+async function queueEvidenceCleanup(tx: IdentityTransaction, keys: (string | null)[]) {
+  const refs = [...new Set(keys.filter((key): key is string => Boolean(key)))];
+  if (!refs.length) return [];
+  const tasks = await tx.insert(deletionCleanup).values(refs.map(ref => ({
+    kind: "r2_object" as const, bucket: "id" as const, ref,
+  }))).returning({ id: deletionCleanup.id });
+  return tasks.map(task => task.id);
+}
+
+async function startEvidenceCleanup(ids: number[]) {
+  if (!ids.length) return;
+  try {
+    const { processDeletionCleanup } = await import("./account-deletion");
+    await processDeletionCleanup(ids);
+  } catch {
+    console.warn("Verification photo cleanup remains queued for retry.");
+  }
+}
+
+function olderThanPendingWindow(now: Date) {
+  return new Date(now.getTime() - pendingEvidenceAge);
+}
+
+function expiredSubmissions(now: Date) {
+  return and(eq(users.idCheckStatus, "submitted"),
+    or(isNull(users.idSubmittedAt), lte(users.idSubmittedAt, olderThanPendingWindow(now))));
+}
+
+export async function expirePendingIdentityEvidence(now = new Date()) {
+  const db = getDb();
+  const candidates = await db.select({ id: users.id }).from(users).where(expiredSubmissions(now));
+  let expired = 0;
+  for (const candidate of candidates) {
+    const result = await db.transaction(async tx => {
+      const [person] = await tx.select().from(users)
+        .where(and(eq(users.id, candidate.id), expiredSubmissions(now))).for("update");
+      if (!person) return false;
+      await queueEvidenceCleanup(tx, [person.idDocKey, person.idSelfieKey]);
+      await tx.update(users).set({ idCheckStatus: "none", idDocKey: null, idSelfieKey: null, idSubmittedAt: null, updatedAt: now })
+        .where(eq(users.id, person.id));
+      return true;
+    });
+    if (result) expired++;
+  }
+  return expired;
+}
+
+export async function withdrawPendingIdentityEvidence(userId: string) {
+  const ids = await getDb().transaction(async tx => {
+    const [person] = await tx.select().from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted"))).for("update");
+    if (!person) return [];
+    const tasks = await queueEvidenceCleanup(tx, [person.idDocKey, person.idSelfieKey]);
+    await tx.update(users).set({ idCheckStatus: "none", idDocKey: null, idSelfieKey: null, idSubmittedAt: null, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+    return tasks;
+  });
+  await startEvidenceCleanup(ids);
+}
+
+export async function overdueIdentityCleanupCount(now = new Date()) {
+  const [result] = await getDb().select({ total: count() }).from(deletionCleanup)
+    .where(and(or(eq(deletionCleanup.bucket, "id"), eq(deletionCleanup.kind, "didit_sandbox"), eq(deletionCleanup.kind, "stripe_identity_sandbox")), isNull(deletionCleanup.doneAt),
+      lte(deletionCleanup.createdAt, new Date(now.getTime() - cleanupAlertAge))));
+  return result.total;
+}
 
 export async function submitIdCheck(
   user: User, docKey: string, selfieKey: string, next?: string,
@@ -28,7 +99,8 @@ export async function submitIdCheck(
   if (!isOwnIdCheckKey(user.id, docKey) || !isOwnIdCheckKey(user.id, selfieKey) || docKey === selfieKey) {
     return { ok: false, message: "Upload both photos again." };
   }
-  return getDb().transaction(async (tx) => {
+  let cleanup: number[] = [];
+  const outcome = await getDb().transaction(async (tx): Promise<{ ok: true } | { ok: false; message: string }> => {
     const [person] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
     if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified") {
       return { ok: false, message: "This account cannot submit another ID check." };
@@ -38,18 +110,23 @@ export async function submitIdCheck(
       return { ok: true };
     }
 
+    const [queuedForDeletion] = await tx.select({ id: deletionCleanup.id }).from(deletionCleanup)
+      .where(and(eq(deletionCleanup.bucket, "id"), isNull(deletionCleanup.doneAt),
+        or(eq(deletionCleanup.ref, docKey), eq(deletionCleanup.ref, selfieKey)))).limit(1);
+    if (queuedForDeletion) return { ok: false, message: "Upload two new photos to replace your submission." };
+
     const sizes = await Promise.all([idPhotoSize(docKey), idPhotoSize(selfieKey)]);
     if (sizes.some((size) => size === null)) return { ok: false, message: "Upload both photos again." };
     const previous = [person.idDocKey, person.idSelfieKey];
     if (sizes.some((size) => size! > MAX_ID_PHOTO_BYTES)) {
-      await Promise.all([docKey, selfieKey].filter((key) => !previous.includes(key)).map(deleteIdPhoto));
+      cleanup = await queueEvidenceCleanup(tx, [docKey, selfieKey].filter(key => !previous.includes(key)));
       return { ok: false, message: `Each photo must be ${MAX_ID_PHOTO_MB} MB or smaller.` };
     }
     if (previous.includes(docKey) || previous.includes(selfieKey)) {
       return { ok: false, message: "Upload two new photos to replace your submission." };
     }
 
-    await deleteIdPhotos(person);
+    cleanup = await queueEvidenceCleanup(tx, previous);
     const now = new Date();
     const submittedAt = person.joinRequestedAt ?? (person.memberStatus === "pending" ? now : null);
     const waiver = person.communityActivationRequired && launchWaiverAt({ ...person, joinRequestedAt: submittedAt });
@@ -62,6 +139,8 @@ export async function submitIdCheck(
     }).where(eq(users.id, user.id));
     return { ok: true };
   });
+  await startEvidenceCleanup(cleanup);
+  return outcome;
 }
 
 /** Mark someone checked (or not), and delete their photos either way. */
@@ -75,13 +154,11 @@ export async function reviewIdCheck(
     if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return null;
     if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return null;
     const now = new Date();
+    if (!person.idSubmittedAt || person.idSubmittedAt <= olderThanPendingWindow(now)) return null;
     const newApproval = decision === "verified" && person.communityActivationRequired;
     if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
     if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource)) return null;
-    const keys = [person.idDocKey, person.idSelfieKey].filter((key): key is string => Boolean(key));
-    const tasks = keys.length ? await tx.insert(deletionCleanup).values(keys.map(ref => ({
-      kind: "r2_object" as const, bucket: "id" as const, ref,
-    }))).returning({ id: deletionCleanup.id }) : [];
+    const tasks = await queueEvidenceCleanup(tx, [person.idDocKey, person.idSelfieKey]);
     const waiver = newApproval ? launchWaiverAt(person) : null;
     const activate = decision === "verified" && !person.communityActivationRequired;
     await tx.update(users).set({
@@ -99,24 +176,11 @@ export async function reviewIdCheck(
         } : {}),
       } : {}),
     }).where(eq(users.id, userId));
-    return tasks.map(task => task.id);
+    return tasks;
   });
   if (!queued) return false;
-  if (queued.length) {
-    try {
-      const { processDeletionCleanup } = await import("./account-deletion");
-      await processDeletionCleanup(queued);
-    } catch {
-      console.warn("Verification photo cleanup remains queued for retry.");
-    }
-  }
+  await startEvidenceCleanup(queued);
   return true;
-}
-
-async function deleteIdPhotos(person: Pick<User, "idDocKey" | "idSelfieKey">) {
-  for (const key of [person.idDocKey, person.idSelfieKey]) {
-    if (key) await deleteIdPhoto(key);
-  }
 }
 
 /** Queue metadata only. The admin endpoint authenticates and logs each photo read. */
@@ -126,7 +190,7 @@ export async function pendingIdChecks() {
     applicationProfile: users.applicationProfile, memberStatus: users.memberStatus,
     inviterName: sql<string | null>`(SELECT inviter.name FROM users inviter WHERE inviter.id = ${users.invitedById})`,
   }).from(users)
-    .where(and(eq(users.idCheckStatus, "submitted"), isNotNull(users.idDocKey), isNotNull(users.idSelfieKey)))
+    .where(and(eq(users.idCheckStatus, "submitted"), gt(users.idSubmittedAt, olderThanPendingWindow(new Date())), isNotNull(users.idDocKey), isNotNull(users.idSelfieKey)))
     .orderBy(users.idSubmittedAt);
   return rows.map((row) => {
     const url = `/api/admin/id-photos/${encodeURIComponent(row.id)}`;
@@ -138,7 +202,8 @@ export async function pendingIdChecks() {
 export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie", localOnly = false) {
   return getDb().transaction(async (tx) => {
     const [submission] = await tx.select({ key: slot === "doc" ? users.idDocKey : users.idSelfieKey })
-      .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
+      .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted"),
+        gt(users.idSubmittedAt, olderThanPendingWindow(new Date()))))
       .for("share");
     if (!submission?.key || (localOnly && !isLocalIdPhotoKey(submission.key))) return null;
     const contentType = idPhotoContentType(submission.key);

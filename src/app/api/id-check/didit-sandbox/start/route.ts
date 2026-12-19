@@ -1,0 +1,30 @@
+import { allowStripeAfterDiditRefusal, diditIdentityAllowed } from "@/lib/identity-sandbox-routing";
+import { applicationFormOrigin } from "@/lib/application-form-origin";
+import { DiditSandboxCreateRefused, createSandboxHostedSession, diditProvider, diditSandboxConfig } from "@/lib/didit-sandbox";
+import { startHostedIdentityAttempt } from "@/lib/identity-provider";
+import { canSubmitIdentity } from "@/lib/onboarding-progress";
+import { currentUser } from "@/lib/session";
+
+export async function POST(request: Request) {
+  const config = diditSandboxConfig();
+  if (!config) return new Response(null, { status: 404 });
+  const origin = applicationFormOrigin(request);
+  if (!origin) return new Response(null, { status: 403 });
+  const user = await currentUser();
+  if (!user || !config.testers.has(user.id) || !canSubmitIdentity(user) || user.idCheckStatus === "submitted") {
+    return new Response(null, { status: 403 });
+  }
+  const callback = new URL("/verify", origin);
+  if ((await request.formData()).get("lang") === "de") callback.searchParams.set("lang", "de");
+  try {
+    const hosted = await startHostedIdentityAttempt(user.id, diditProvider, config.applicationId, key => createSandboxHostedSession(config, key, callback),
+      (tx, current) => diditIdentityAllowed(tx, user.id, current));
+    if (hosted) return new Response(null, { status: 303, headers: {
+      Location: hosted.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+    } });
+  } catch (error) {
+    if (error instanceof DiditSandboxCreateRefused) await allowStripeAfterDiditRefusal(user.id).catch(() => undefined);
+    callback.searchParams.set("sandbox", "unavailable");
+  }
+  return Response.redirect(callback, 303);
+}

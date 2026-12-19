@@ -1,5 +1,12 @@
+import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
+import { identitySandboxOverview, identitySandboxStats } from "@/lib/identity-sandbox-overview";
+import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
+import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
+import { sandboxIdentityEnvironment } from "@/lib/hosted-identity-policy";
 import { HqSupportControls } from "@/components/hq-support-controls";
 import { supportTopics } from "@/lib/support-topics";
+import { diditSandboxConfig } from "@/lib/didit-sandbox";
+import { currentIdentityProviderStatuses } from "@/lib/identity-provider";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
@@ -19,7 +26,7 @@ import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/adm
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdReviewActions, HqIdPhotos } from "@/components/join-review-actions";
-import { pendingIdChecks } from "@/lib/id-check";
+import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
 import { referralOptions, type ApplicationProfile } from "@/lib/application-profile";
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
 import { AvatarZoom } from "@/components/avatar-zoom";
@@ -53,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .where(tab === "feedback" ? eq(supportRequests.topic, "feedback") : ne(supportRequests.topic, "feedback"))
     .orderBy(desc(supportRequests.createdAt)).limit(100) : [];
 
-  const [requests, idChecks, members, matchingMembers, rows, feedback] = await Promise.all([
+  const [requests, idChecks, members, matchingMembers, rows, feedback, overdueIdentityCleanup] = await Promise.all([
     pendingJoinRequests(),
     pendingIdChecks(),
     allMembers(true, { include: member }),
@@ -77,6 +84,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .orderBy(desc(reports.createdAt))
       .limit(100) : Promise.resolve([]),
     owner ? feedbackForAdmin() : Promise.resolve([]),
+    owner ? overdueIdentityCleanupCount() : 0,
   ]);
   const [metrics] = owner ? await getSql()`
     SELECT
@@ -132,21 +140,33 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
+  const showSandboxIdentity = canReadIdentity && sandboxIdentityEnvironment();
+  const identityOverview = showSandboxIdentity ? await identitySandboxOverview(members.map(({ person }) => person.id)) : null;
+  const [identityStats, identityPrimary] = showSandboxIdentity
+    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary()]) : [[], "didit-sandbox"];
+  const stripeSettings = stripeIdentitySandboxConfig();
   const checks = new Map(idChecks.map(check => [check.id, check]));
   const requested = new Set(requests.map(({ person }) => person.id));
   const pending = new Map(requests.map(row => [row.person.id, row]));
   for (const { person, inviter } of members) {
     const check = checks.get(person.id);
-    if (check && !pending.has(person.id)) pending.set(person.id, { person: { ...person, applicationProfile: check.applicationProfile }, inviter });
+    const hosted = identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id);
+    if ((check || hosted) && !pending.has(person.id)) {
+      pending.set(person.id, { person: { ...person, applicationProfile: check?.applicationProfile ?? null }, inviter });
+    }
   }
   const queue = [...pending.values()].map(({ person, inviter }) => {
     const idCheck = checks.get(person.id);
     const community = requested.has(person.id);
     return { person, inviter, idCheck, community, date: new Date(person.joinRequestedAt ?? idCheck?.idSubmittedAt ?? person.createdAt) };
   }).filter(({ person, idCheck, community }) => who(person).toLowerCase().includes(query)
-    && (application !== "identity" || idCheck) && (application !== "community" || community))
+    && (application !== "identity" || idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)) && (application !== "community" || community))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  const sandboxTesters = diditSandboxConfig()?.testers;
+  const providerStatuses = canReadIdentity
+    ? await currentIdentityProviderStatuses(queue.map(entry => entry.person.id))
+    : new Map();
   const [flags, matches] = await Promise.all([
     owner ? listHqSafetyFlags() : [],
     matchHqSafetyFlags(queue.filter(entry => entry.community).map(entry => entry.person.id)),
@@ -164,6 +184,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="v6-h1 text-petrol">Community overview.</h1>
+      {overdueIdentityCleanup > 0 && <p role="status" className="mt-3 border border-line p-3 text-sm">
+        {overdueIdentityCleanup} identity evidence deletion tasks have been unresolved for at least 24 hours. Check the private cleanup queue.
+      </p>}
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="#applications">{requests.length}</Link></dd></div>
         <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="#verification">{idChecks.length}</Link></dd></div>
@@ -194,6 +217,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </details>}
 
       <section id="applications">
+        {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary}
+          canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditSandboxConfig()
+            && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
         <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
           <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
@@ -232,6 +258,24 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </p>)}
               </div>}
               <ApplicationDetails application={person.applicationProfile} de={deReports} />
+              {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview}
+                canReview={recentMfa && identitySandboxTester(person.id)}
+                stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}
+              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && canReadIdentity && recentMfa &&
+                <form action="/api/admin/didit-sandbox/review" method="post" className="mt-2 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="userId" value={person.id} />
+                  <label>
+                    <span className="label">Sandbox review justification</span>
+                    <select className="field" name="reason">
+                      {providerStatuses.get(person.id) === "verified"
+                        ? <option value="provider-result-verified">Verified provider result reviewed</option>
+                        : <><option value="more-evidence-needed">Insufficient evidence</option>
+                            <option value="technical-retry">Technical retry needed</option></>}
+                    </select>
+                  </label>
+                  <button type="submit" className="btn btn-secondary">Record sandbox review</button>
+                </form>}
+
               {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
               {person.applicationFollowupRequestedAt && <div className="mt-3 space-y-1 text-sm">
                 <p className="font-medium">{person.applicationFollowupAnsweredAt ? "Additional information received" : "Waiting for additional information"}</p>

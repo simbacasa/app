@@ -1,3 +1,6 @@
+import { redactStripeIdentity } from "./stripe-identity-sandbox";
+import { deleteSandboxSession } from "./didit-sandbox";
+import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./identity-provider";
 /**
  * Account deletion (P0-G), spec ch. 16: "account deletion must remove active
  * posts and unnecessary data".
@@ -105,8 +108,9 @@ export async function deleteAccount(userId: string, hq?: {
       ? await tx.insert(deletionCleanup).values(tasks).returning({ id: deletionCleanup.id })
       : [];
 
+    const sandboxTasks = await queueSandboxAccountCleanup(tx, userId);
     await tx.delete(users).where(eq(users.id, userId));
-    return { offers: offers.length, searches: searches.length, taskIds: queued.map((q) => q.id) };
+    return { offers: offers.length, searches: searches.length, taskIds: [...queued.map((q) => q.id), ...sandboxTasks] };
   });
 
   if (!plan) return { deleted: false, offersRemoved: 0, searchesRemoved: 0, queued: 0, cleanedUp: 0, stillQueued: 0 };
@@ -129,20 +133,35 @@ export async function processDeletionCleanup(onlyIds?: number[]): Promise<{ done
       if (task.kind === "telegram_post") {
         const outcome = await syncTelegramPost(task.ref as PostKey, null);
         if (outcome === "held_unknown") throw new Error("a send of this post had no answer; an admin must check the group");
+      } else if (task.kind === "didit_sandbox") {
+        await deleteSandboxSession(task.ref);
+        await finishHostedEvidenceCleanup(task.kind, task.ref);
+        done++;
+        continue;
+      } else if (task.kind === "stripe_identity_sandbox") {
+        const outcome = await redactStripeIdentity(task.ref);
+        if (outcome === "confirmed") {
+          await finishHostedEvidenceCleanup(task.kind, task.ref);
+          done++;
+        } else if (outcome === "requested" && !task.providerRequestedAt) {
+          await db.update(deletionCleanup).set({ providerRequestedAt: new Date(), lastError: null })
+            .where(and(eq(deletionCleanup.id, task.id), isNull(deletionCleanup.doneAt)));
+        }
+        continue;
       } else if (task.bucket === "id") {
         await deleteIdPhoto(task.ref);
       } else {
         await deletePhoto(task.ref, requireEnv("R2_BUCKET"));
       }
-      await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1, ...(task.bucket === "id" ? { ref: "" } : {}) })
-        .where(eq(deletionCleanup.id, task.id));
+      await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1, ...((task.bucket === "id") ? { ref: "" } : {}) })
+        .where(and(eq(deletionCleanup.id, task.id), isNull(deletionCleanup.doneAt)));
       done++;
     } catch (error) {
       failed++;
       await db.update(deletionCleanup).set({
         attempts: task.attempts + 1,
-        lastError: task.bucket === "id" ? "Identity photo deletion failed." : (error instanceof Error ? error.message : String(error)).slice(0, 500),
-      }).where(eq(deletionCleanup.id, task.id));
+        lastError: task.kind === "didit_sandbox" ? "Didit sandbox deletion failed." : task.kind === "stripe_identity_sandbox" ? "Stripe Identity redaction could not be confirmed." : task.bucket === "id" ? "Identity photo deletion failed." : (error instanceof Error ? error.message : String(error)).slice(0, 500),
+      }).where(and(eq(deletionCleanup.id, task.id), isNull(deletionCleanup.doneAt)));
       console.warn(`Deletion cleanup #${task.id} (${task.kind}) failed; will retry.`);
     }
   }

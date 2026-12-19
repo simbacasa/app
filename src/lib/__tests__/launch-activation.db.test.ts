@@ -121,7 +121,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     for (const [id, waived] of [["itest_followup_waived", true], ["itest_followup_paid", false]] as const) {
       await createUser(db, id);
       await db`UPDATE users SET community_activation_required=true, account_email_required=true,
-        account_email_verified_at=now(), member_status='pending', id_check_status='submitted',
+        account_email_verified_at=now(), member_status='pending', id_check_status='submitted', id_submitted_at=${new Date()},
         community_entry_source='telegram', join_requested_at=${approvedAt},
         community_launch_waived_at=${waived ? approvedAt : null} WHERE id=${id}`;
       expect(await requestApplicationInformation(id, "Could you tell us a little more?")).toBe(true);
@@ -156,7 +156,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
       ] as const) {
         const submittedAt = beforeCutoff ? before : cutoff;
         await createUser(db, id);
-        await db`UPDATE users SET member_status='pending', id_check_status='submitted',
+        await db`UPDATE users SET member_status='pending', id_check_status='submitted', id_submitted_at=${new Date()},
           community_activation_required=true, account_email_required=true, community_entry_source='telegram',
           join_requested_at=${submittedAt}, onboarding_completed_at=NULL,
           onboarding_profile_at=${submittedAt}, house_rules_accepted_at=${submittedAt} WHERE id=${id}`;
