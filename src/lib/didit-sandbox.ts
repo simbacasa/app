@@ -7,15 +7,28 @@ const validitySeconds = 3600;
 const endpoint = "https://verification.didit.me/v3/session/";
 const uuid = z.string().uuid();
 
+/**
+ * Who may use the Didit sandbox: a comma-separated list of user ids, or "*" for every user.
+ * "*" was chosen by Ezequiel on 19 Dec 2026 so new staging accounts can test the whole flow;
+ * it is only reachable where sandboxIdentityEnvironment() allows (local development and hosted staging).
+ */
+export function sandboxTesters(value: string | undefined): { has(userId: string): boolean } | null {
+  const ids = (value ?? "").split(",").map(id => id.trim()).filter(Boolean);
+  if (ids.length === 1 && ids[0] === "*") return { has: userId => !!userId };
+  if (!ids.length || ids.includes("*")) return null;
+  const set = new Set(ids);
+  return { has: userId => set.has(userId) };
+}
+
 export function diditSandboxConfig(env = process.env) {
 
   const apiKey = env.DIDIT_SANDBOX_API_KEY;
   const application = uuid.safeParse(env.DIDIT_SANDBOX_APPLICATION_ID);
   const workflow = uuid.safeParse(env.DIDIT_SANDBOX_WORKFLOW_ID);
   const webhookSecret = env.DIDIT_SANDBOX_WEBHOOK_SECRET;
-  const testers = new Set((env.DIDIT_SANDBOX_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  const testers = sandboxTesters(env.DIDIT_SANDBOX_USER_IDS);
   if (!sandboxIdentityEnvironment(env) || env.DIDIT_SANDBOX_ENABLED !== "true"
-    || !apiKey?.startsWith("sk_test_") || !webhookSecret || !workflow.success || !application.success || !testers.size) return null;
+    || !apiKey?.startsWith("sk_test_") || !webhookSecret || !workflow.success || !application.success || !testers) return null;
   return { apiKey, applicationId: application.data, workflowId: workflow.data, webhookSecret, testers };
 }
 
