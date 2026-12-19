@@ -46,7 +46,7 @@ const membershipDetails = {
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
   const startDay = chargingStartDay();
-  const freePosting = inFreeLaunch(new Date(), "publishing");
+  const freePosting = inFreeLaunch(new Date());
   const [viewer, { paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
   const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
   const recurring = membershipPaymentsEnabled();

@@ -102,10 +102,7 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
   afterAll(async () => { await cleanup(sql); await sql.end(); });
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-11-30");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", CHARGING);
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", CHARGING);
     await cleanup(sql);
     currentUserId = "itest_paid";
     await createUser(sql, currentUserId);
@@ -241,7 +238,7 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
   });
 
   it("requires paid publishing when the launch period is unconfigured", async () => {
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "");
+    vi.stubEnv("CHARGING_STARTS", "");
     setClock(BEFORE);
     await refused(await api.create("offer"));
   });

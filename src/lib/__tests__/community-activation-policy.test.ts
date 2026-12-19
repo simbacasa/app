@@ -22,20 +22,15 @@ describe("community activation", () => {
     expect(communityActivationPending(base)).toBe(true);
   });
 
-  it("keeps the joining cutoff separate from approval and publishing, across Berlin daylight saving", () => {
-    const env = {
-      MEMBERSHIP_LAUNCH_START: "2027-02-20", MEMBERSHIP_LAUNCH_END: "2027-04-03",
-      MEMBERSHIP_LAUNCH_TIMEZONE: "Europe/Berlin", MEMBERSHIP_FREE_JOINING: "true",
-    };
-    expect(inFreeLaunch(new Date("2027-02-19T22:59:59Z"), "joining", env)).toBe(false);
-    expect(inFreeLaunch(new Date("2027-02-19T23:00:00Z"), "joining", env)).toBe(true);
-    expect(inFreeLaunch(new Date("2027-04-02T21:59:59Z"), "joining", env)).toBe(true);
-    expect(inFreeLaunch(new Date("2027-04-02T22:00:00Z"), "joining", env)).toBe(false);
-    expect(inFreeLaunch(base.joinRequestedAt, "joining", env)).toBe(true);
-    expect(inFreeLaunch(approvedAt, "joining", env)).toBe(false);
-    expect(inFreeLaunch(base.joinRequestedAt, "publishing", env)).toBe(false);
-    expect(inFreeLaunch(base.joinRequestedAt, "publishing", { ...env, MEMBERSHIP_FREE_PUBLISHING: "true" })).toBe(true);
-    expect(inFreeLaunch(base.joinRequestedAt, "joining", { ...env, MEMBERSHIP_LAUNCH_END: "2027-04-04" })).toBe(false);
+  it("treats everything before CHARGING_STARTS as the free launch, across Berlin daylight saving", () => {
+    const env = { CHARGING_STARTS: "2027-04-03" };
+    expect(inFreeLaunch(new Date("2026-10-01T12:00:00Z"), env)).toBe(true);
+    expect(inFreeLaunch(new Date("2027-04-02T21:59:59Z"), env)).toBe(true);
+    expect(inFreeLaunch(new Date("2027-04-02T22:00:00Z"), env)).toBe(false);
+    expect(inFreeLaunch(base.joinRequestedAt, env)).toBe(true);
+    expect(inFreeLaunch(approvedAt, env)).toBe(false);
+    expect(inFreeLaunch(base.joinRequestedAt, {})).toBe(false);
+    expect(inFreeLaunch(base.joinRequestedAt, { CHARGING_STARTS: "soon" })).toBe(false);
   });
 });
 

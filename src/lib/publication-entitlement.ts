@@ -5,7 +5,7 @@ import { inFreeLaunch } from "./community-activation-policy";
 import type { Executor, PostKind } from "./post-limits";
 
 export async function publicationEntitlement(db: Executor, userId: string, now: Date) {
-  if (inFreeLaunch(now, "publishing")) {
+  if (inFreeLaunch(now)) {
     return { source: "launch" as const, paymentId: null, subscriptionId: null };
   }
   const payment = await activePublishingPeriod(db, userId, now);

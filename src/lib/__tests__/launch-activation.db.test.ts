@@ -143,10 +143,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
   });
 
   it("preserves a missing waiver through either approval order and still allows €0 after the cutoff", async () => {
-    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-10-25");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2026-12-06");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", "2026-12-06");
     const before = new Date("2026-12-05T22:59:59Z");
     const cutoff = new Date("2026-12-05T23:00:00Z");
     const operator = "itest_waiver_operator";

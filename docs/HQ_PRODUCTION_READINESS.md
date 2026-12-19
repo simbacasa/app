@@ -113,7 +113,7 @@ Use **hq.simbacasa.com on the existing Next.js application and production databa
 | --- | --- |
 | Existing member runtime | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED` for migrations, `CRON_SECRET` |
 | Existing Telegram | `TELEGRAM`, `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_GROUP_ID`, `TELEGRAM_GROUP_INVITE_LINK`, `TELEGRAM_LISTINGS_TOPIC_ID`, `TELEGRAM_TOPICS` |
-| Existing Stripe and entitlements | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRODUCT`, project tax settings, `MEMBERSHIP_LAUNCH_START`, `MEMBERSHIP_LAUNCH_END` or existing `CHARGING_STARTS` |
+| Existing Stripe and entitlements | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRODUCT`, project tax settings, `CHARGING_STARTS` |
 | Existing R2 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ID_BUCKET`, `NEXT_PUBLIC_PHOTOS_BASE_URL` for the public listing-photo host only |
 | Local test only | `HQ_SYNTHETIC_TEST`, `ID_PHOTOS_LOCAL_DISK`, existing demo-account flags. Keep the 8-character reset exception local. Do not enable `ENABLE_LOCAL_TEST_SIGN_IN` or `TEST_SIGN_IN_CODE` in production. |
 | Proposed HQ | `HQ_ORIGIN`, `HQ_ACCESS_MODE`, `HQ_WRITE_ENABLED`, provider issuer/client configuration, and separate HQ session/signing material where the authentication library needs it. If using TOTP, configure key management for the encrypted seeds. Final names depend on architecture approval. |

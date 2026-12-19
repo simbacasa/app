@@ -1,4 +1,6 @@
 import type { User } from "@/db/schema";
+import { todayInBerlin } from "./dates";
+import { chargingStartDay } from "./publishing-rights";
 
 export const JOINING_CENTS = 500;
 
@@ -17,23 +19,15 @@ export function eligibleForActivation(user: Approval): boolean {
       && user.communityEntrySource && user.communityApprovedAt && user.joinRequestedAt);
 }
 
-export function inFreeLaunch(date: Date, purpose: "joining" | "publishing", env: Record<string, string | undefined> = process.env): boolean {
-  const flag = purpose === "joining" ? "MEMBERSHIP_FREE_JOINING" : "MEMBERSHIP_FREE_PUBLISHING";
-  if (env[flag] !== "true") return false;
-  const start = env.MEMBERSHIP_LAUNCH_START;
-  const end = env.MEMBERSHIP_LAUNCH_END;
-  const timezone = env.MEMBERSHIP_LAUNCH_TIMEZONE;
-  if (!start || !end || !timezone || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false;
-  const startTime = Date.parse(start);
-  const endTime = Date.parse(end);
-  if (endTime - startTime !== 42 * 86_400_000 || new Date(startTime).toISOString().slice(0, 10) !== start
-    || new Date(endTime).toISOString().slice(0, 10) !== end) return false;
+/**
+ * The free launch is everything before CHARGING_STARTS, a Berlin date: joining
+ * and publishing are free until then and paid from that day on. With no date
+ * (or a malformed one), nothing is free.
+ */
+export function inFreeLaunch(date: Date, env: Record<string, string | undefined> = process.env): boolean {
   try {
-    const parts = new Intl.DateTimeFormat("en", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
-      .formatToParts(date);
-    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value;
-    const day = `${get("year")}-${get("month")}-${get("day")}`;
-    return day >= start && day < end;
+    const start = chargingStartDay(env);
+    return start !== null && todayInBerlin(date) < start;
   } catch {
     return false;
   }
@@ -43,5 +37,5 @@ export function inFreeLaunch(date: Date, purpose: "joining" | "publishing", env:
 export function launchWaiverAt(user: Pick<User, "communityLaunchWaivedAt" | "joinRequestedAt">,
   env: Record<string, string | undefined> = process.env): Date | null {
   return user.communityLaunchWaivedAt
-    ?? (user.joinRequestedAt && inFreeLaunch(user.joinRequestedAt, "joining", env) ? user.joinRequestedAt : null);
+    ?? (user.joinRequestedAt && inFreeLaunch(user.joinRequestedAt, env) ? user.joinRequestedAt : null);
 }

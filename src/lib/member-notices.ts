@@ -86,16 +86,11 @@ const notYetSent = (key: ReturnType<typeof sql> | string) => notExists(
 );
 
 async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
-  const cutoff = process.env.MEMBERSHIP_LAUNCH_END;
-  const start = process.env.MEMBERSHIP_LAUNCH_START;
-  if (!cutoff || !start) return [];
+  const cutoff = process.env.CHARGING_STARTS?.trim();
+  if (!cutoff) return [];
   let days: number;
   try { days = toDayNumber(cutoff) - todayInBerlin(now); } catch { return []; }
   if (days > 7 || days < -6) return [];
-  const startMoment = new Date(`${start}T12:00:00Z`);
-  const publishing = inFreeLaunch(startMoment, "publishing");
-  const joining = inFreeLaunch(startMoment, "joining");
-  if (!publishing && !joining) return [];
   const key = `launch-transition:${cutoff}:${days > 0 ? "before" : "after"}`;
   const db = getDb();
   const rows = await db.select({
@@ -107,9 +102,9 @@ async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
       and(eq(users.memberStatus, "pending"), or(isNotNull(users.invitedById), eq(users.communityEntrySource, "invitation"))))))
     .orderBy(users.id).limit(limit);
   return rows.flatMap(row => {
-    const founder = publishing && row.activatedAt && inFreeLaunch(row.activatedAt, "publishing");
-    const invited = joining && !row.activatedAt && (row.invitedBy || row.source === "invitation");
-    const protectedApplication = Boolean(row.waived && row.submittedAt && inFreeLaunch(row.submittedAt, "joining"));
+    const founder = row.activatedAt && inFreeLaunch(row.activatedAt);
+    const invited = !row.activatedAt && (row.invitedBy || row.source === "invitation");
+    const protectedApplication = Boolean(row.waived && row.submittedAt && inFreeLaunch(row.submittedAt));
     const kind = founder ? (days > 0 ? "founding" : "transition") : invited
       ? (days > 0 && !row.submittedAt ? "cutoff" : days > 0 && protectedApplication ? "protected" : null) : null;
     return kind ? [{ userId: row.userId, telegramId: row.telegramId!, key, kind,

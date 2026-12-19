@@ -196,7 +196,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     ]);
     body = <><dl className="space-y-2 border border-line bg-paper p-4">
       <div><dt className="font-medium">Environment</dt><dd>Synthetic local test. Password-only HQ access is disabled in production.</dd></div>
-      <div><dt className="font-medium">Launch posting entitlement</dt><dd>{inFreeLaunch(new Date(), "publishing") ? "Active" : "Inactive"}</dd></div>
+      <div><dt className="font-medium">Launch posting entitlement</dt><dd>{inFreeLaunch(new Date()) ? "Active" : "Inactive"}</dd></div>
       <div><dt className="font-medium">Sessions</dt><dd>Four-hour expiry. Sign out revokes the current session.</dd></div>
       <div><dt className="font-medium">Team access</dt><dd>Owners manage operations. Reviewers review applications and identity checks.</dd></div>
     </dl>

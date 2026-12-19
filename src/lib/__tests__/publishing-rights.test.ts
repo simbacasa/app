@@ -8,10 +8,10 @@ import { chargingStartDay, chargingHasStarted } from "../publishing-rights";
 const at = (iso: string) => new Date(iso);
 
 describe("charging start", () => {
-  it("is free while CHARGING_STARTS is unset", () => {
+  it("charges when CHARGING_STARTS is unset: nothing is free without a date", () => {
     expect(chargingStartDay({})).toBeNull();
     expect(chargingStartDay({ CHARGING_STARTS: "  " })).toBeNull();
-    expect(chargingHasStarted(at("2030-01-01T12:00:00Z"), null)).toBe(false);
+    expect(chargingHasStarted(at("2030-01-01T12:00:00Z"), null)).toBe(true);
   });
 
   it("refuses a malformed date", () => {
@@ -52,9 +52,9 @@ describe("advance notice of paid publishing", () => {
 
 describe("free-period sentence", () => {
   const start = toDayNumber("2027-03-01");
-  it("promises six free weeks while no date is set", () => {
+  it("promises nothing free while no date is set", () => {
     expect(freePeriodText(new Date("2027-02-01T12:00:00Z"), null)).toBe(
-      "Posting a home or a home search is free for the first 6 weeks after launch.");
+      "Posting a home or a home search needs a membership.");
   });
   it("names the date while it is ahead", () => {
     expect(freePeriodText(new Date("2027-02-28T22:59:00Z"), start)).toContain("1 Mar 2027");

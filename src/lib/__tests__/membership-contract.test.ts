@@ -35,8 +35,9 @@ describe("annual membership test contract", () => {
     expect(reminderKind(new Date("2027-07-25T12:00:00Z"), renewal)).toBeNull();
   });
 
-  it("uses a single 42-day launch window and formats localized contributions", () => {
-    expect(chargingStartDay({ MEMBERSHIP_LAUNCH_START: "2027-01-01" })).toBe(chargingStartDay({ CHARGING_STARTS: "2027-02-12" }));
+  it("takes the launch end from CHARGING_STARTS alone and formats localized contributions", () => {
+    expect(chargingStartDay({ CHARGING_STARTS: "2027-02-12", MEMBERSHIP_LAUNCH_START: "2027-01-01" }))
+      .toBe(chargingStartDay({ CHARGING_STARTS: "2027-02-12" }));
     expect(contribution(1250, "en")).toBe("€12.50");
     expect(contribution(1250, "de")).toBe("12,50 €");
   });

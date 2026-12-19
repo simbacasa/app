@@ -46,10 +46,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     await cleanup(sql);
     currentUserId = "itest_limits";
     await createUser(sql, currentUserId);
-    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", fromDayNumber(todayInBerlin() - 10));
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", fromDayNumber(todayInBerlin() + 32));
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", fromDayNumber(todayInBerlin() + 32));
   });
 
   const activeOffers = async () => Number((await sql`SELECT count(*) AS n FROM listings

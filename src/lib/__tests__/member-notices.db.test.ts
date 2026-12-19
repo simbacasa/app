@@ -28,11 +28,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
   afterAll(async () => { await cleanup(db); await db.end(); });
 
   function configureLaunch() {
-    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
-    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", start);
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", cutoff);
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", cutoff);
   }
   function enableTestBillingMail() {
     vi.stubEnv("MEMBERSHIP_PAYMENTS", "sandbox");

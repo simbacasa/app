@@ -118,10 +118,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     ["2027-01-11T22:59:59Z", true],
     ["2027-01-11T23:00:00Z", false],
   ])("holds the joining-waiver decision made at submission %s", async (submitted, waived) => {
-    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", "2027-01-12");
     await createUser(sql, "itest_waiver_hq", { isAdmin: true });
     await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
       account_email_verified_at=now(), community_entry_source='telegram' WHERE id='itest_id'`;
@@ -143,10 +140,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
   });
 
   it.each([false, true])("supports parallel email confirmation (email first: %s)", async emailFirst => {
-    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", "2027-01-12");
     vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
     await createUser(sql, "itest_parallel_hq", { isAdmin: true });
     await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
@@ -184,10 +178,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     ["telegram", "email-first"], ["telegram", "hq-first"], ["telegram", "rejected"],
   ] as const)("runs the %s journey with a synthetic Telegram session (%s)", async (route, order) => {
     vi.stubEnv("TELEGRAM_GROUP_ID", "-101234");
-    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", "2027-01-12");
     vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
     await createUser(sql, "itest_flow_inviter", { isAdmin: true });
     await sql`update users set invite_code='itest-flow-invite' where id='itest_flow_inviter'`;

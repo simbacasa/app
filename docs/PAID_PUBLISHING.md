@@ -10,9 +10,9 @@ German draft terms are pending legal review.
 
 Community approval and ID verification are free and separate from billing.
 Publishing a home offer and publishing a search use the same server gate.
-`MEMBERSHIP_LAUNCH_START` is a Berlin date; the end is 42 days later.
-`MEMBERSHIP_LAUNCH_END` can specify that same end date explicitly. Existing
-`CHARGING_STARTS` remains a compatibility fallback. Announce the approved start of paid
+`CHARGING_STARTS` (YYYY-MM-DD, Berlin) is the one launch setting: joining and
+publishing are free before that day and paid from it. With no date, nothing is
+free. Announce the approved start of paid
 publishing to the community. The existing public date notice and Telegram
 launch announcements still use the configured date.
 

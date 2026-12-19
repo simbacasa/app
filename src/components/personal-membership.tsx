@@ -36,7 +36,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const copy = membershipCopy[locale];
   const now = new Date();
   const { current, paidHistory, billingActive, failed, paidCents } = personalMembership(billing, payments, now);
-  const freePosting = process.env.NODE_ENV === "development" && launchPreview !== undefined ? launchPreview : inFreeLaunch(now, "publishing");
+  const freePosting = process.env.NODE_ENV === "development" && launchPreview !== undefined ? launchPreview : inFreeLaunch(now);
   const billingContact = process.env.MEMBERSHIP_BILLING_CONTACT;
   const billingPreview = process.env.NODE_ENV === "development" && billing?.subscriptionId === "sub_preview";
   const scheduled = billing?.subscriptionId && !billingPreview ? await scheduledMembershipChange(user.id).catch(() => undefined) : undefined;

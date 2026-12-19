@@ -457,8 +457,6 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     await createUser(sql, owner);
     const offer = await createListing(sql, owner, "published");
     const search = await createRequest(sql, owner, "open");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "");
     vi.stubEnv("CHARGING_STARTS", "2026-01-01");
     for (const [kind, postId] of [["offer", offer], ["search", search]] as const) {
       expect(await reconfirmAvailability(kind, postId, owner)).toBe(true);
