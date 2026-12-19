@@ -56,8 +56,9 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
         : "A little trust goes a long way. To keep SimbaCasa a safe community, we ask everyone to verify their identity."],
     processing: [de ? "Wir prüfen deine Identität." : "We’re checking your identity.",
       de ? "Du musst im Moment nichts weiter tun." : "You don’t need to do anything else right now."],
-    verified: [de ? "Identität bestätigt!" : "Identity verified!",
-      de ? "Deine Identitätsprüfung ist abgeschlossen." : "Your identity check is complete."],
+    verified: [de ? "Danke!" : "Thank you!",
+      de ? "Wir haben deine Verifizierung erhalten. Wir prüfen jetzt deine Bewerbung und melden uns, sobald es Neuigkeiten gibt."
+        : "We’ve received your verification. We’re now reviewing your application and will let you know as soon as there’s news."],
     preparing: [de ? "Wir bereiten deinen nächsten Versuch vor." : "We’re preparing your next attempt.",
       de ? "Schau in Kürze wieder vorbei oder frage eine manuelle Prüfung an." : "Please check back shortly, or request manual verification."],
     retry: [de ? "Versuchen wir es noch einmal." : "Let’s try that again.", retryMessage],
@@ -115,9 +116,6 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
         {(screen === "verified" || screen === "processing" || backAction) && <Link className={styles.primary} href={applicationHref}>
           {de ? "Zu meiner Bewerbung" : "View my application"}
         </Link>}
-        {showActions && (didit || stripeAvailable) && <p className={styles.note}>{de
-          ? "Sandbox-Test · Bitte nur Beispieldaten verwenden."
-          : "Sandbox test · Use sample data only."}</p>}
         {showActions && didit && <IdentityStartForm action="/api/id-check/didit-sandbox/start" lang={lang}
           label={startLabel} buttonClassName={styles.primary} />}
         {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
@@ -135,10 +133,6 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
         </form>}
         <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}
           label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />
-        {attempt && !attempt.evidenceCleanupQueuedAt && <form action={stripeAttempt ? "/api/id-check/stripe-sandbox/withdraw" : "/api/id-check/didit-sandbox/withdraw"} method="post">
-          <input type="hidden" name="lang" value={lang} />
-          <button type="submit" className="v6-link min-h-11">{de ? "Sandbox-Nachweise löschen" : "Delete sandbox evidence"}</button>
-        </form>}
         <LegalLanguageSelector locale={lang} />
       </div>
     </section>

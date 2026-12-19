@@ -79,7 +79,6 @@
 .primary:active:not(:disabled) { box-shadow: inset 2px 2px #00525326, inset -2px -2px #ffffff9b; }
 .primary:disabled { cursor: progress; }
 .help { justify-self: center; min-height: 44px; font-size: 14px; }
-.note { color: #526963; font-size: 13px; }
 
 @media (min-width: 640px) {
   .content { padding: 22px 27px 25px; }
