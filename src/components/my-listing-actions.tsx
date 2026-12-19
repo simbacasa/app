@@ -21,7 +21,7 @@ import type { Block } from "@/lib/matching";
 interface Candidate { id: string; name: string | null; image: string | null; telegramHandle: string | null }
 
 /**
- * A place's buttons on My Posts. "Mark as taken" is gold: the one action we
+ * A place's buttons on My Posts. Recording agreed dates is the action we
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
@@ -75,7 +75,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
         )}
         {status === "published" && !expired ? (
           <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-butter">
-            Mark dates as taken
+            {connectionCopy[language].providerTitle}
           </button>
         ) : status === "taken" && !expired && blocks.length > 0 ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">

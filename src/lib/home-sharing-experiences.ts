@@ -8,6 +8,7 @@ export const experienceReview = z.object({
   recommendation: z.enum(["absolutely", "maybe", "no"]),
   body: z.string().trim().max(1000),
 });
+export const confirmedExperienceReview = experienceReview.extend({ stayHappened: z.literal(true) });
 export type ExperienceReview = z.infer<typeof experienceReview>;
 type Period = { id: number; starts_on: number | null; ends_on: number | null; cancelled_at: Date | null };
 type ArrangementPeriod = Period & {

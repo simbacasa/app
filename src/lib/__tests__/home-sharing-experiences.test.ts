@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { experienceReview, experienceWindow } from "../home-sharing-experiences";
+import { confirmedExperienceReview, experienceReview, experienceWindow } from "../home-sharing-experiences";
 
 const period = (id: number, end: number | null, cancelled = false) => ({
   id, starts_on: end === null ? null : end - 3, ends_on: end, cancelled_at: cancelled ? new Date() : null,
@@ -22,4 +22,12 @@ it("drops cancelled periods without hiding completed periods", () => {
 it("accepts a negative recommendation without requiring a reflection", () => {
   expect(experienceReview.safeParse({ answers: ["yes", "partly", "no", "yes"], recommendation: "no", body: "" }).success).toBe(true);
   expect(experienceReview.safeParse({ answers: ["yes"], recommendation: "absolutely", body: "" }).success).toBe(false);
+});
+
+
+it("requires the reviewer to confirm the stay before submitting", () => {
+  const review = { answers: ["yes", "partly", "no", "yes"], recommendation: "maybe", body: "" };
+  expect(confirmedExperienceReview.safeParse(review).success).toBe(false);
+  expect(confirmedExperienceReview.safeParse({ ...review, stayHappened: false }).success).toBe(false);
+  expect(confirmedExperienceReview.safeParse({ ...review, stayHappened: true }).success).toBe(true);
 });

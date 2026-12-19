@@ -105,7 +105,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
       </>
       <EntryHeading icon="my-posts">Fill in the details.</EntryHeading>
       <p className="text-sm text-ink-muted">Create your post step by step using our form.</p>
-      <button type="button" disabled={busy} className="btn btn-secondary w-full" onClick={() => {
+      <button type="button" disabled={busy} className="btn btn-primary w-full" onClick={() => {
         setReview(null);
         onReview?.(false);
         onManual?.();

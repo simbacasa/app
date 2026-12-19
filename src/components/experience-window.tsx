@@ -15,16 +15,19 @@ const questions = {
 const answerChoices = [["yes", "Yes"], ["partly", "Partly"], ["no", "No"]] as const;
 const recommendationChoices = [["absolutely", "Absolutely"], ["maybe", "Maybe"], ["no", "No"]] as const;
 
-export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHost, reviewOpen, initial, published, reportHref }: {
+export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reportHref }: {
   id: string; viewerId: string; name: string; image: string | null; city: string | null;
   dates: { id: number; label: string; cancelled: boolean; upcoming: boolean }[];
-  asHost: boolean; reviewOpen: boolean; initial?: ExperienceReview; published: boolean; reportHref: string;
+  asHost: boolean; reviewOpen: boolean; reviewDeadline: string | null; reviewOpensOn: string | null; initial?: ExperienceReview; published: boolean; reportHref: string;
 }) {
   const router = useRouter();
   const key = `experience-draft:${viewerId}:${id}`;
   const [draft, setDraft] = useState<{ answers: string[]; recommendation: string; body: string }>(
     initial ?? { answers: ["", "", "", ""], recommendation: "", body: "" },
   );
+  const answerKey = `${key}:stay-happened`;
+  const [stayHappened, setStayHappened] = useState<boolean | null>(initial ? true : null);
+  const showReview = reviewOpen && stayHappened === true;
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,8 +38,16 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
     try {
       const data = sessionStorage.getItem(key);
       if (data) setDraft(JSON.parse(data));
+      const answer = sessionStorage.getItem(answerKey);
+      if (answer === "yes" || answer === "no") setStayHappened(answer === "yes");
     } catch { /* The form also works without browser storage. */ }
-  }, [key, reviewOpen]);
+  }, [answerKey, key, reviewOpen]);
+
+  function answerStay(happened: boolean) {
+    setStayHappened(happened);
+    setError("");
+    try { sessionStorage.setItem(answerKey, happened ? "yes" : "no"); } catch {}
+  }
 
   function update(value: typeof draft) {
     setDraft(value);
@@ -44,13 +55,13 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
   }
 
   async function send(period?: number) {
-    if (busy) return;
+    if (busy || (period === undefined && !showReview)) return;
     setBusy(true);
     setError("");
     try {
       const response = await fetch(`/api/experiences/${id}`, {
         method: period ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(period ? { period } : draft),
+        body: JSON.stringify(period ? { period } : { ...draft, stayHappened: true }),
       });
       if (!response.ok) {
         const result = await response.json().catch(() => null);
@@ -70,15 +81,15 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
   }
 
   return <RetroDialog title="Your home-sharing experience" onClose={() => router.push("/my-listings")} busy={busy} lockScroll wide
-    footer={reviewOpen && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
+    footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
       disabled={busy || draft.answers.some(answer => !answer) || !draft.recommendation}>Share your experience ›</button> : undefined}>
     {status ? <div className="space-y-3">
       <h1 className="v6-h2">Thanks for sharing your experience.</h1>
       <p>Your experience helps us build a community where everyone can feel a little more at home.</p>
-      <p role="status">{status === "published" ? "Your experience has been published." : "Your experience is awaiting publication. You can edit it from My Posts until it is published."}</p>
+      <p role="status">{status === "published" ? "Your experience has been published." : `Your review stays private until you’ve both submitted. If only you submit, it becomes visible to approved members on ${reviewDeadline}. You can edit it from My Posts until it’s published.`}</p>
       <Link href="/my-listings" className="btn btn-primary">My Posts</Link>
     </div> : <div className="space-y-4">
-      <h1 className="v6-h2">{asHost ? "How was sharing your home?" : "How was your stay?"}</h1>
+      <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
       <div className="flex items-start gap-3">
         <div className="border border-line bg-paper p-1 pb-2"><Avatar size={44} name={name} image={image} /></div>
         <div><p>{name}{city && ` · ${city}`}</p>
@@ -91,7 +102,23 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
           </li>)}</ul>
         </div>
       </div>
-      {reviewOpen ? <form id="experience-review" className="space-y-3" onSubmit={event => { event.preventDefault(); void send(); }}>
+      {reviewOpen && stayHappened === null && <section className="space-y-2" aria-labelledby="stay-happened">
+        <h2 id="stay-happened" className="v6-h2">Did this stay happen?</h2>
+        <p className="text-sm text-ink-muted">You can write a review if the stay took place.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-primary" onClick={() => answerStay(true)}>Yes, it took place</button>
+          <button type="button" className="btn btn-secondary" onClick={() => answerStay(false)}>No, it didn’t</button>
+        </div>
+      </section>}
+      {reviewOpen && stayHappened === false && <div className="space-y-2">
+        <p role="status">There’s no review to write if the stay didn’t take place.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/my-listings" className="btn btn-primary">Back to My Posts</Link>
+          <button type="button" className="v6-link min-h-11" onClick={() => answerStay(true)}>It did take place</button>
+        </div>
+      </div>}
+      {showReview && <form id="experience-review" className="space-y-3" onSubmit={event => { event.preventDefault(); void send(); }}>
+        <p className="text-sm text-ink-muted">Submit before {reviewDeadline} (Berlin time). Your review stays private until you’ve both submitted. If only you submit, approved members can see it on {reviewDeadline}.</p>
         <p className="text-sm text-ink-muted">The first four answers are for the SimbaCasa team only. Approved members can see your recommendation and any reflection after publication, along with your first name and photo.</p>
         {questions[asHost ? "host" : "guest"].map((question, index) => <fieldset key={question}>
           <legend className="text-sm font-medium">{question}</legend>
@@ -112,7 +139,11 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
           <textarea className="field mt-2" rows={3} maxLength={1000} value={draft.body}
             onChange={event => update({ ...draft, body: event.target.value })} placeholder="What would you like to share about your experience?" />
         </label>
-      </form> : <p>{published ? "Your experience has been published." : "The review window is closed or has yet to open."}</p>}
+      </form>}
+      {!reviewOpen && <p>{published ? "Your experience has been published."
+        : reviewOpensOn ? `You can write a review from ${reviewOpensOn}, once the stay ends.`
+        : reviewDeadline ? `The review window closed on ${reviewDeadline}.`
+        : "A review is available only after a stay with recorded dates."}</p>}
       {error && <RetroError>{error}</RetroError>}
       <p className="text-sm"><Link href={reportHref} className="v6-link">Something didn&apos;t feel right?</Link>{" "}Only the SimbaCasa team can see confidential feedback.</p>
     </div>}
