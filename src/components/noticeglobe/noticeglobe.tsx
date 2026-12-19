@@ -872,7 +872,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
 
 export function NoticeGlobeMarketplace({ de }: { de: boolean }) {
   return (
-    <nav className={styles.marketplaceLinks} aria-label={de ? "Entdecken" : "Explore marketplace"}>
+    <nav className={styles.marketplaceLinks} aria-label={de ? "Entdecken" : "Explore homes and searches"}>
       <Link className="btn btn-primary" href={de ? "/explore?tab=homes&lang=de" : "/explore?tab=homes"}>{de ? "Alle Angebote ansehen ›" : "See all homes ›"}</Link>
       <Link className="btn btn-primary" href={de ? "/explore?tab=people&lang=de" : "/explore?tab=people"}>{de ? "Alle Gesuche ansehen ›" : "See all searches ›"}</Link>
     </nav>

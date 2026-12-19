@@ -197,7 +197,7 @@ describe("near misses", () => {
     const near = scoreNearMiss(host({ maxNights: 14 }), search("2026-03-05", "2026-03-25"))!;
     const s = near.shortfalls[0];
     expect(s.kind).toBe("hostMaxStay");
-    expect(explainShortfall(s)).toBe("Host hosts max 14 nights, you want 20");
+    expect(explainShortfall(s)).toBe("Available for up to 14 nights, you want 20");
   });
 
   it("reports being over budget in euros", () => {

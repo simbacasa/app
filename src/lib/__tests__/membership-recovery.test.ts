@@ -32,16 +32,16 @@ describe("membership renewal recovery", () => {
     expect(renewalHostedInvoice(invoice, { ...expected, subscriptionId: "sub_other" })).toBeNull();
   });
 
-  it("renders distinct bilingual confirmation and recovery messages with the resumable link", () => {
+  it("renders distinct single-language confirmation and recovery messages with the resumable link", () => {
     vi.stubEnv("BETTER_AUTH_URL", "https://staging.simbacasa.com");
     const pending = renewalRecoveryEmail("renewal-confirmation-required", invoice.id);
     const email = renderDeliveryEmail(pending.design, pending.text);
     expect(email.html).toContain("Confirm payment");
-    expect(email.html).toContain("Zahlung bestätigen");
-    expect(email.html).toContain("/profile/membership?lang=de&amp;recover=in_test");
+    expect(email.html).not.toContain("Zahlung bestätigen");
+    expect(email.html).toContain("/profile/membership?lang=en&amp;recover=in_test");
     const recovered = renewalRecoveryEmail("renewal-recovered", invoice.id);
     const confirmation = renderDeliveryEmail(recovered.design, recovered.text);
-    expect(confirmation.text).toContain("Deine Verlängerungszahlung ist eingegangen");
+    expect(confirmation.text).toContain("Your renewal payment went through");
     expect(confirmation.text).not.toContain("recover=in_test");
   });
 });

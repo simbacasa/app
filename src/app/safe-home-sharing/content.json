@@ -1,26 +1,26 @@
 {
   "en": {
     "title": "Share a home with care.",
-    "intro": "A guide for hosts and guests arranging a stay directly with each other. The country-specific guidance focuses on Berlin and Germany.",
-    "host": "For hosts",
-    "guest": "For guests",
-    "hostdesc": "Prepare your home for a guest.",
-    "guestdesc": "Prepare for your stay.",
+    "intro": "A guide to sharing and finding a home, whether for a few days, a few months or longer. The country-specific guidance focuses on Berlin and Germany.",
+    "host": "Sharing a home",
+    "guest": "Looking for a home",
+    "hostdesc": "Prepare your home for someone new.",
+    "guestdesc": "Find a place that feels right for you.",
     "check": "Your checklist",
-    "readyhost": "Ready to host?",
-    "readyguest": "Ready to stay?",
+    "readyhost": "Ready to share?",
+    "readyguest": "Ready to move in?",
     "copy": "Download checklist",
     "reset": "Reset checklist",
     "complete": "Checklist complete!",
     "showdetails": "Show more",
     "hidedetails": "Show less",
     "practical": "Practical guidance",
-    "steps": "Arranging your stay",
+    "steps": "Making an arrangement",
     "handover": "Handover record",
     "handintro": "An optional record for arrival and departure. Keep a copy with your agreement. Nothing is submitted to SimbaCasa.",
     "fields": [
       "Property address",
-      "Host and guest names",
+      "Names of both parties",
       "Date and time",
       "Rooms and inventory",
       "Existing or new damage",
@@ -31,7 +31,7 @@
       "Both parties’ acknowledgments"
     ],
     "handgroups": [
-      "About the stay",
+      "About the arrangement",
       "Condition and keys",
       "Before you part ways"
     ],
@@ -40,7 +40,7 @@
     "deposit": "Deposits",
     "insurance": "Insurance",
     "sources": "Sources for the German guidance",
-    "notice": "For stays outside Germany, check the local rules.",
+    "notice": "For arrangements outside Germany, check local rules.",
     "checklists": {
       "host": [
         {
@@ -54,9 +54,9 @@
           "detail": "Share the dates, rooms included, shared spaces, everyone who will be living there, rent, utilities, mandatory fees and any separate deposit. Share the exact address privately for the viewing and agreement."
         },
         {
-          "title": "Get to know your guest",
+          "title": "Get to know each other",
           "summary": "Arrange a viewing or a live walkthrough before agreeing.",
-          "detail": "Arrange a viewing or a live walkthrough and talk through the stay. Exchange the details you need for the agreement. Keep identity documents out of private chats and shared folders."
+          "detail": "Arrange a viewing or a live walkthrough and talk through the arrangement. Exchange the details you need for the agreement. Keep identity documents out of private chats and shared folders."
         },
         {
           "title": "Put your agreement in writing",
@@ -71,14 +71,14 @@
         {
           "title": "Check your insurance",
           "summary": "Confirm that your specific rental, sublet or swap is covered.",
-          "detail": "Ask your insurer whether the specific rental, sublet or swap is covered, including belongings, damage caused by the guest and any relevant exclusions."
+          "detail": "Ask your insurer whether the specific rental, sublet or swap is covered, including belongings, damage during the rental or swap and any relevant exclusions."
         }
       ],
       "guest": [
         {
           "title": "See the home before paying",
-          "summary": "Verify the home and the host’s right to offer it.",
-          "detail": "Visit in person if possible. If you’re arranging it remotely, ask for a live walkthrough and independently confirm the home and the host’s right to offer it. Pause if you can’t verify either."
+          "summary": "Verify the home and check that it can be offered.",
+          "detail": "Visit in person if possible. If you’re arranging it remotely, ask for a live walkthrough and independently verify the home and ask for proof that it can be offered. Pause if you can’t verify either."
         },
         {
           "title": "Check costs and who you pay",
@@ -92,11 +92,11 @@
         },
         {
           "title": "Check your insurance",
-          "summary": "Confirm cover for this stay, including property damage and lost keys.",
-          "detail": "Ask your liability insurer whether damage to rented space, furnishings and loss of entrusted keys are covered for this exact stay. Check limits, deductibles and exclusions."
+          "summary": "Confirm cover for this arrangement, including property damage and lost keys.",
+          "detail": "Ask your liability insurer whether damage to rented space, furnishings and loss of entrusted keys are covered for this rental, sublet or swap. Check limits, deductibles and exclusions."
         },
         {
-          "title": "Check in and out together",
+          "title": "Go through move-in and move-out together",
           "summary": "Document the condition, return the keys and keep your records.",
           "detail": "Record existing damage and the keys received. Report problems promptly and keep the signed agreement, handover records and payment receipts."
         }
@@ -141,12 +141,12 @@
           "title": "What to share before you agree",
           "items": [
             {
-              "label": "Hosts:",
-              "body": "Confirm you have any permission you need to share the home. Explain what’s private or shared, who else lives there, the full cost and any deposit, and any house rules that affect the stay."
+              "label": "If you’re sharing a home:",
+              "body": "Confirm you have any permission you need to share the home. Explain what’s private or shared, who else lives there, the full cost and any deposit, and any house rules that affect the arrangement."
             },
             {
-              "label": "Guests:",
-              "body": "Confirm who’s staying and for which dates. Mention anything you need to agree on in advance, such as bringing a pet, having visitors or arriving late."
+              "label": "If you’re looking for a home:",
+              "body": "Confirm who will live there and for which dates. Mention anything you need to agree on in advance, such as bringing a pet, having visitors or arriving late."
             },
             {
               "label": "Both:",
@@ -157,7 +157,7 @@
       },
       {
         "title": "Agree in writing before paying",
-        "body": "Sign the agreement before paying. Both parties keep a copy with names, property address, dates, itemised costs, payment schedule, deposit terms, cancellation arrangements and a contact for urgent issues. For a swap, record both homes, stays, key arrangements and any money exchanged."
+        "body": "Sign the agreement before paying. Both parties keep a copy with names, property address, dates, itemised costs, payment schedule, deposit terms, cancellation arrangements and a contact for urgent issues. For a swap, record both homes, dates, key arrangements and any money exchanged."
       },
       {
         "title": "Walk through the home together",
@@ -169,7 +169,7 @@
       },
       {
         "title": "Before you part ways",
-        "body": "Compare against the move-in record, return the keys and record any points of disagreement. The host provides an itemised explanation and supporting evidence for any proposed deduction and returns any undisputed balance once it can reasonably be released. Ordinary wear from agreed use is not damage."
+        "body": "Compare against the move-in record, return the keys and record any points of disagreement. If you propose a deduction, explain each item, provide supporting evidence and return any undisputed balance once it can reasonably be released. Ordinary wear from agreed use is not damage."
       }
     ],
     "deposits": [
@@ -178,7 +178,7 @@
         "body": "Decide together whether a deposit is needed. Write down what it secures, the amount, when payments are due, how funds are held and how you’ll confirm return or explain deductions. For swaps, agree this for each home independently if any security is used."
       },
       {
-        "title": "For stays in Germany",
+        "title": "For rentals and swaps in Germany",
         "body": "For German residential tenancies where § 551 BGB applies, cash security is generally capped at three months’ rent excluding separately stated operating costs. The tenant is entitled to three equal monthly instalments, the first due at the start of the tenancy. Money paid as security must be kept separate from the landlord’s own assets. Check the rules for the specific arrangement before agreeing a different process."
       },
       {
@@ -190,16 +190,16 @@
         "body": "SimbaCasa does not collect, hold or release these funds. Keep payment arrangements between the parties documented."
       }
     ],
-    "insuranceIntro": "A deposit is security held under the agreement. Insurance depends on the policy and the incident. Ask for written confirmation before the stay.",
-    "insuranceOutro": "SimbaCasa does not provide insurance for member-arranged stays under this proposed procedure.",
+    "insuranceIntro": "A deposit is security held under the agreement. Insurance depends on the policy and the incident. Ask for written confirmation before move-in.",
+    "insuranceOutro": "SimbaCasa does not provide insurance for arrangements between members under this proposed procedure.",
     "insuranceDetails": [
       {
-        "title": "Host’s home, contents or landlord insurer",
-        "body": "Does this exact paid sublet or unpaid swap affect cover? Are accidental damage to belongings, theft during a stay or damage caused by occupants covered? Does the insurer need advance notice?"
+        "title": "Home, contents or landlord insurance",
+        "body": "Does this exact paid sublet or unpaid swap affect cover? Are accidental damage to belongings, theft during the rental or swap or damage caused by occupants covered? Does the insurer need advance notice?"
       },
       {
-        "title": "Guest’s liability insurer",
-        "body": "Does the policy cover rented-property damage, movable furnishings and lost entrusted keys for these dates, this country and this type of stay?"
+        "title": "Personal liability insurance",
+        "body": "Does the policy cover rented-property damage, movable furnishings and lost entrusted keys for these dates, this country and this type of rental or swap?"
       },
       {
         "title": "Both insurers",
@@ -255,26 +255,26 @@
   },
   "de": {
     "title": "Ein Zuhause teilen – mit einem guten Gefühl.",
-    "intro": "Ein Leitfaden für Gastgeber:innen und Gäste, die ihren Aufenthalt direkt miteinander vereinbaren. Die länderspezifischen Hinweise beziehen sich auf Berlin und Deutschland.",
-    "host": "Für Gastgeber:innen",
-    "guest": "Für Gäste",
-    "hostdesc": "Bereite dein Zuhause für Gäste vor.",
-    "guestdesc": "Bereite dich auf deinen Aufenthalt vor.",
+    "intro": "Ein Leitfaden für alle, die ein Zuhause teilen oder suchen – für ein paar Tage, ein paar Monate oder länger. Die länderspezifischen Hinweise beziehen sich auf Berlin und Deutschland.",
+    "host": "Ein Zuhause teilen",
+    "guest": "Ein Zuhause suchen",
+    "hostdesc": "Mach dein Zuhause für jemanden bereit.",
+    "guestdesc": "Finde einen Ort, an dem du dich wohlfühlst.",
     "check": "Deine Checkliste",
-    "readyhost": "Bereit für deine Gäste?",
-    "readyguest": "Bereit für deinen Aufenthalt?",
+    "readyhost": "Bereit zum Teilen?",
+    "readyguest": "Bereit zum Einziehen?",
     "copy": "Checkliste herunterladen",
     "reset": "Checkliste zurücksetzen",
     "complete": "Checkliste abgehakt!",
     "showdetails": "Mehr anzeigen",
     "hidedetails": "Weniger anzeigen",
     "practical": "Praktische Hinweise",
-    "steps": "Den Aufenthalt vereinbaren",
+    "steps": "Eine Vereinbarung treffen",
     "handover": "Übergabeprotokoll",
     "handintro": "Ein freiwilliges Protokoll für Ein- und Auszug. Bewahrt eine Kopie mit eurer Vereinbarung auf. Nichts wird an SimbaCasa übermittelt.",
     "fields": [
       "Adresse der Unterkunft",
-      "Namen von Gastgeber:in und Gast",
+      "Namen beider Parteien",
       "Datum und Uhrzeit",
       "Räume und Inventar",
       "Bestehende oder neue Schäden",
@@ -285,7 +285,7 @@
       "Bestätigung beider Parteien"
     ],
     "handgroups": [
-      "Zum Aufenthalt",
+      "Zur Vereinbarung",
       "Zustand und Schlüssel",
       "Zum Abschluss"
     ],
@@ -294,7 +294,7 @@
     "deposit": "Kaution",
     "insurance": "Versicherung",
     "sources": "Quellen zu den Hinweisen für Deutschland",
-    "notice": "Bei Aufenthalten in anderen Ländern gelten die örtlichen Regeln.",
+    "notice": "Bei Vereinbarungen in anderen Ländern gelten die örtlichen Regeln.",
     "checklists": {
       "host": [
         {
@@ -308,7 +308,7 @@
           "detail": "Nenne Zeitraum, Zimmer, Gemeinschaftsräume, weitere Bewohner:innen, Miete, Nebenkosten, Pflichtgebühren und eine separate Kaution. Teile die genaue Adresse privat zur Besichtigung und Vereinbarung."
         },
         {
-          "title": "Lerne deinen Gast kennen",
+          "title": "Lernt euch kennen",
           "summary": "Vereinbart vorab eine Besichtigung oder einen Live-Rundgang.",
           "detail": "Vereinbart eine Besichtigung oder einen Live-Rundgang. Tauscht die Angaben aus, die ihr für den Vertrag benötigt. Sendet keine Ausweisdokumente über private Chats oder gemeinsame Ordner."
         },
@@ -325,7 +325,7 @@
         {
           "title": "Prüfe deinen Versicherungsschutz",
           "summary": "Kläre den Schutz für genau diese Vermietung, Untervermietung oder diesen Tausch.",
-          "detail": "Frage nach Schutz für genau diese Vermietung, Untervermietung oder diesen Tausch, einschließlich Hausrat, Schäden durch Gäste und Ausschlüssen."
+          "detail": "Frage nach Schutz für genau diese Vermietung, Untervermietung oder diesen Tausch, einschließlich Hausrat, Schäden während der Miete oder des Tauschs und Ausschlüssen."
         }
       ],
       "guest": [
@@ -346,8 +346,8 @@
         },
         {
           "title": "Prüfe deinen Versicherungsschutz",
-          "summary": "Kläre, ob Schäden und Schlüsselverlust bei diesem Aufenthalt abgedeckt sind.",
-          "detail": "Frage nach Schäden an Mieträumen, Einrichtung und Verlust überlassener Schlüssel für genau diesen Aufenthalt, einschließlich Grenzen, Selbstbeteiligung und Ausschlüssen."
+          "summary": "Kläre, ob Schäden und Schlüsselverlust bei dieser Vereinbarung abgedeckt sind.",
+          "detail": "Frage nach Schäden an Mieträumen, Einrichtung und Verlust überlassener Schlüssel für genau diese Miete oder diesen Tausch, einschließlich Grenzen, Selbstbeteiligung und Ausschlüssen."
         },
         {
           "title": "Macht Ein- und Auszug gemeinsam",
@@ -391,11 +391,11 @@
     "procedure": [
       {
         "title": "Lernt euch kennen",
-        "body": "Klärt Berechtigung und notwendige Erlaubnis, Räume, Daten und Bewohner:innen. Beim Tausch prüft jede Seite beide Rollen für das eigene Zuhause."
+        "body": "Klärt Berechtigung und notwendige Erlaubnis, Räume, Daten und Bewohner:innen. Beim Tausch geht ihr die Punkte für beide Wohnungen durch."
       },
       {
         "title": "Haltet eure Vereinbarung vor der Zahlung schriftlich fest",
-        "body": "Unterschreibt die Vereinbarung vor der Zahlung. Beide behalten eine Kopie mit Namen, Adresse, Daten, einzelnen Kosten, Zahlungsplan, Kaution, Stornierung und Notfallkontakt. Beim Tausch beide Zuhause, Aufenthalte, Schlüssel und Geldflüsse festhalten."
+        "body": "Unterschreibt die Vereinbarung vor der Zahlung. Beide behalten eine Kopie mit Namen, Adresse, Daten, einzelnen Kosten, Zahlungsplan, Kaution, Stornierung und Notfallkontakt. Beim Tausch beide Wohnungen, Zeiträume, Schlüssel und Zahlungen festhalten."
       },
       {
         "title": "Geht gemeinsam durch die Räume",
@@ -406,7 +406,7 @@
         "body": "Informiert euch zeitnah, dokumentiert den Vorfall und klärt Reparaturen oder Einigungen möglichst vorher mit der Versicherung. Bei akuter Gefahr bringt euch in Sicherheit und kontaktiert den örtlichen Notdienst."
       },
       {
-        "title": "Vor der Abreise",
+        "title": "Vor dem Auszug",
         "body": "Vergleicht das Protokoll, gebt die Schlüssel zurück und dokumentiert Streitpunkte. Begründet mögliche Abzüge einzeln mit Belegen und gebt unstrittige Beträge zurück, sobald sie vernünftigerweise freigegeben werden können. Normale Abnutzung durch vereinbarte Nutzung ist kein Schaden."
       }
     ],
@@ -416,7 +416,7 @@
         "body": "Vereinbart, ob eine Kaution nötig ist. Haltet Zweck, Betrag, Fälligkeit, Verwahrung, Rückzahlung und Abzüge schriftlich fest. Beim Tausch jede Unterkunft getrennt betrachten."
       },
       {
-        "title": "Für Aufenthalte in Deutschland",
+        "title": "Für Vermietung, Untervermietung und Tausch in Deutschland",
         "body": "Für deutsche Wohnraummietverhältnisse, auf die § 551 BGB Anwendung findet, ist die Barkaution grundsätzlich auf drei Monatsmieten ohne gesondert ausgewiesene Betriebskosten begrenzt. Mieter:innen dürfen in drei gleichen monatlichen Raten zahlen, die erste zu Mietbeginn. Die Sicherheit ist getrennt vom Vermögen der Vermieterseite anzulegen. Prüft die Regeln für eure konkrete Vereinbarung."
       },
       {
@@ -428,16 +428,16 @@
         "body": "SimbaCasa nimmt diese Gelder nicht entgegen, verwahrt sie nicht und gibt sie nicht frei."
       }
     ],
-    "insuranceIntro": "Eine Kaution ist eine vertragliche Sicherheit. Versicherungsschutz hängt von der Police und dem Vorfall ab. Lasst euch den Schutz vor dem Aufenthalt schriftlich bestätigen.",
-    "insuranceOutro": "SimbaCasa bietet für direkt vereinbarte Aufenthalte im Rahmen dieses Verfahrens keine Versicherung an.",
+    "insuranceIntro": "Eine Kaution ist eine vertragliche Sicherheit. Versicherungsschutz hängt von der Police und dem Vorfall ab. Lasst euch den Schutz vor dem Einzug schriftlich bestätigen.",
+    "insuranceOutro": "SimbaCasa bietet für direkt zwischen Mitgliedern getroffene Vereinbarungen im Rahmen dieses Verfahrens keine Versicherung an.",
     "insuranceDetails": [
       {
-        "title": "Für Gastgeber:innen",
+        "title": "Hausrat-, Gebäude- oder Vermieterversicherung",
         "body": "Deckt die Hausrat-, Gebäude- oder Vermieterversicherung genau diese bezahlte Untervermietung oder diesen unbezahlten Tausch ab? Wie sind Schäden, Diebstahl und Anzeigepflichten geregelt?"
       },
       {
-        "title": "Für Gäste",
-        "body": "Deckt die Privathaftpflicht Mietschäden, bewegliche Einrichtung und Verlust überlassener Schlüssel für Zeitraum, Land und Art des Aufenthalts ab?"
+        "title": "Privathaftpflichtversicherung",
+        "body": "Deckt die Privathaftpflicht Mietschäden, bewegliche Einrichtung und Verlust überlassener Schlüssel für Zeitraum, Land und Art der Vereinbarung ab?"
       },
       {
         "title": "Für beide",

@@ -1,4 +1,4 @@
-import { bilingualDelivery, communityLanguage } from "./transactional-email/language";
+import { communityEmailLanguage } from "./transactional-email/language";
 import type { EmailDesign, EmailScenario } from "./transactional-email/render";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -66,7 +66,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
   let sent = 0;
   for (const { message, member, scheduled, dispatchState } of queue) {
     const { kind, periodAt, key, payload } = message;
-    const locale = communityLanguage;
+    const locale = communityEmailLanguage;
     const manage = siteUrl("/profile/membership");
     const scenario: EmailScenario | undefined = ({
       contract: "membership-contract", refund: "refund-confirmed", cancelled: "cancellation-confirmed",
@@ -107,7 +107,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       continue;
     }
     if (!member || kind === "contract" || kind === "refund" || kind === "cancellation-date" || kind === "publishing-notice") continue;
-    const delivery = bilingualDelivery(locale => {
+    const edition = (locale: "en" | "de") => {
       const language = locale === "de" ? "?lang=de" : "";
       const actionUrl = siteUrl(`/profile/membership${language}`);
       const cancel = siteUrl(`/membership/cancel${language}`);
@@ -137,10 +137,13 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
           ? `Deine Mitgliedschaft zum Veröffentlichen endet am ${billingDate(periodAt, locale)}. Dein Community-Konto bleibt aktiv.`
           : `Your publishing membership ends on ${date}. Your community account stays active.`;
       }
-      return { text: `${body}\n\n${actionUrl}\n${cancel}`, actionUrl };
-    });
-    const finalDesign = design && { ...design, delivery };
-    if (await sendBillingEmail(key, member.email, "SimbaCasa membership notice", delivery.en.text, finalDesign)) {
+      return { text: `${body}\n\n${actionUrl}${isReminder ? `\n${cancel}` : `\n${locale === "de" ? "Vertrag kündigen" : "Cancel your contract"}: ${cancel}`}`, actionUrl };
+    };
+    const variant = edition(locale);
+    const finalDesign = design && { ...design, actionUrl: variant.actionUrl,
+      ...(isReminder || kind === "failed" || kind === "failed-7" || kind === "ended-unpaid" || kind === "cancelled"
+        ? { delivery: { en: variant, de: edition("de") } } : {}) };
+    if (await sendBillingEmail(key, member.email, "SimbaCasa membership notice", variant.text, finalDesign)) {
       await db.update(membershipBillingMail).set({ sentAt: now }).where(eq(membershipBillingMail.key, key));
       sent++;
     }

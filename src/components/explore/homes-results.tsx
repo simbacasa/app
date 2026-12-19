@@ -218,7 +218,7 @@ export async function HomesResults({ raw, renderCount, empty, illustratedTail }:
               : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
             note={exact.length === 0
               ? nearMisses.length > 0 ? "But some come close: see below." : null
-              : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, as the hosts posted them.`} />
+              : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, based on the published dates.`} />
           {restExact.length > 0 && (
             <div className="mt-2">
               <ProgressiveList grid noun="homes">{restExact.map(renderCard)}</ProgressiveList>
@@ -230,7 +230,7 @@ export async function HomesResults({ raw, renderCount, empty, illustratedTail }:
           <section aria-labelledby="close" className="mt-8 border-t border-dashed border-line-strong pt-5">
             <h2 id="close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
             <p className="mt-1 max-w-prose text-sm text-ink-muted">
-              Best fit first. Each one says what doesn&apos;t fit; hosts are sometimes flexible, so it can be worth asking.
+              Best fit first. Each one says what doesn&apos;t fit; dates and other details can sometimes be flexible, so it can be worth asking.
             </p>
             <div className="mt-2">
               <ProgressiveList grid initial={6} step={6} noun="near matches">{restNear.map(renderCard)}</ProgressiveList>

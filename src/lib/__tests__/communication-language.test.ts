@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { communityLanguage, isContractualEmail } from "../transactional-email/language";
+import { emailPurpose } from "../transactional-email/language";
 import { emailCatalogue, renderDeliveryEmail, type EmailScenario } from "../transactional-email/render";
 import { publishingEmailPayload } from "../transactional-email/publishing";
 import { englishCommunityMessage } from "../telegram-direct";
@@ -8,30 +8,47 @@ import { MEMBERSHIP_TERMS_VERSION } from "../membership-contract";
 import { membershipTermsAnnual } from "../membership-terms-monthly";
 
 describe("automated communication languages", () => {
-  it("keeps all routine catalogue messages English and retains the German source templates", () => {
-    for (const [scenario, variants] of Object.entries(emailCatalogue)) {
-      expect(variants.de.subject).toBeTruthy();
-      if (isContractualEmail(scenario as EmailScenario)) continue;
-      const mail = renderDeliveryEmail({ scenario: scenario as EmailScenario, locale: communityLanguage }, "English fixture text");
-      expect(mail.subject).toBe(variants.en.subject);
-      expect(mail.html).not.toContain('lang="de"');
-      expect(mail.text).not.toContain("\nDeutsch\n");
+  it("uses only the English edition for all launch scenarios with an English delivery", () => {
+    const scenarios = Object.keys(emailCatalogue) as EmailScenario[];
+    expect(Object.keys(emailPurpose).sort()).toEqual([...scenarios].sort());
+    for (const scenario of scenarios) {
+      const mail = renderDeliveryEmail({ scenario, locale: "en", delivery: {
+        en: { text: "English edition" }, de: { text: "DE_ONLY_MARKER" },
+      } }, "English original");
+      expect(mail.subject).toBe(emailCatalogue[scenario].en.subject);
+      expect(mail.html).toContain('<html lang="en">');
+      expect(mail.html).not.toContain('<tr lang="de">');
+      expect(mail.html).not.toContain("DE_ONLY_MARKER");
+      expect(mail.text).not.toContain("DE_ONLY_MARKER");
     }
   });
 
-  it("combines contractual variants in one email, English first, with both sets of facts", () => {
-    for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
-      if (!isContractualEmail(scenario)) continue;
-      const mail = renderDeliveryEmail({ scenario, locale: "de",
-        delivery: { en: { text: "Payment and contract facts in English" }, de: { text: "Angaben zum Vertrag und zur Zahlung" } },
-      }, "Original archived confirmation");
-      expect(mail.subject).toBe(emailCatalogue[scenario].en.subject);
-      expect(mail.text).toBe("Payment and contract facts in English\n\nDeutsch\n\nAngaben zum Vertrag und zur Zahlung");
-      expect(mail.html).toContain('<html lang="en">');
-      expect(mail.html).toContain('<tr lang="de">');
-      expect(mail.html.indexOf("Payment and contract facts in English")).toBeLessThan(mail.html.indexOf("Angaben zum Vertrag und zur Zahlung"));
-      expect(mail.html.match(/<html/g)).toHaveLength(1);
-    }
+  it("uses saved English variants and holds German-only historical community mail for review", () => {
+    const email = renderDeliveryEmail({ scenario: "posts-grace", locale: "de",
+      delivery: { en: { text: "Your posts stay visible until 18 January." }, de: { text: "Deine Beiträge bleiben sichtbar." } },
+    }, "Deine Beiträge bleiben sichtbar.");
+    expect(email.text).toContain("18 January");
+    expect(email.html).toContain('<html lang="en">');
+    expect(email.html).not.toContain("Deine Beiträge");
+    expect(() => renderDeliveryEmail({ scenario: "posts-grace", locale: "de" }, "Deine Beiträge bleiben sichtbar."))
+      .toThrow("requires an English version");
+  });
+
+  it("uses the complete English declaration when one was saved alongside the German record", () => {
+    const record = "Vorgang: WD-42";
+    const email = renderDeliveryEmail({ scenario: "withdrawal-received", locale: "de", delivery: {
+      en: { text: "Reference: WD-42" }, de: { text: record },
+    } }, record);
+    expect(email.text).toBe("Reference: WD-42");
+    expect(email.html).toContain('<html lang="en">');
+    expect(email.html).not.toContain(record);
+  });
+
+  it("keeps historical German-only declarations intact without a placeholder", () => {
+    const email = renderDeliveryEmail({ scenario: "withdrawal-received", locale: "de" }, "Vorgang: WD-42");
+    expect(email.text).toBe("Vorgang: WD-42");
+    expect(email.html).toContain('<html lang="de">');
+    expect(email.html).not.toContain("English section");
   });
 
   it("retains the original contract language and wording for downloads, separate from the email editions", () => {
@@ -43,14 +60,25 @@ describe("automated communication languages", () => {
     expect(contract.text).not.toContain("Confirmation of your membership");
     expect(contract.design.locale).toBe("de");
     const email = renderDeliveryEmail(contract.design, contract.text);
-    expect(email.text).toContain("Confirmation of your membership");
+    expect(email.text).not.toContain("Confirmation of your membership");
+    expect(email.html).toContain('<html lang="de">');
+    expect(email.html.match(/sub_demo_only/g)).toHaveLength(1);
+    expect(email.html.match(/\/membership\/cancel/g)).toHaveLength(1);
+    expect(email.html.match(/\/membership\/withdraw/g)).toHaveLength(1);
+    expect(email.text).toContain("/membership/withdraw?lang=de");
+    const { contractTerms, ...legacyDesign } = contract.design;
+    expect(contractTerms).toBe(terms);
+    expect(renderDeliveryEmail(legacyDesign, contract.text).html).toBe(email.html);
     expect(email.text).toContain(terms);
 
     const historical = membershipContractEmail({ ...details, version: "historic-fixture", terms: "Ursprüngliche historische Vertragsfassung." });
     expect(historical.design).not.toHaveProperty("delivery");
-    const historicEmail = renderDeliveryEmail(historical.design, historical.text);
+    const historicEmail = renderDeliveryEmail({ ...historical.design,
+      delivery: { en: { text: "Newer English translation" }, de: { text: "Neuere deutsche Vertragsfassung" } },
+    }, historical.text);
     expect(historicEmail.text).toContain("Ursprüngliche historische Vertragsfassung.");
-    expect(historicEmail.text).not.toContain(membershipTermsAnnual.en[0][1]);
+    expect(historicEmail.text).not.toContain("Newer English translation");
+    expect(historicEmail.text).not.toContain("Neuere deutsche Vertragsfassung");
   });
 
   it("keeps publishing and Telegram copy natural without translating member-written content", () => {

@@ -7,6 +7,10 @@ import { AccountEmailForm } from "@/components/account-email-form";
 import { ApplicationFollowupForm } from "@/components/application-followup-form";
 import { ApplicationTransmission } from "@/components/v6/application-transmission";
 import { CompletionBanner } from "@/components/v6/completion-banner";
+import { ApplicationScene } from "@/components/v6/application-scene";
+import { RetroError } from "@/components/v6/retro-error";
+import { CommunityActivationWindow } from "@/components/community-activation-window";
+import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 const states = {
@@ -14,6 +18,9 @@ const states = {
   regular: ["Personal application", "Deine Bewerbung"],
   identity: ["Confirm your identity", "Deine Identität bestätigen"],
   pending: ["Application received", "Bewerbung eingegangen"],
+  "free-activation": ["Free activation", "Kostenlose Aktivierung"],
+  "paid-activation": ["Joining contribution", "Beitrittsbeitrag"],
+  "profile-active": ["Profile active", "Profil aktiv"],
   "pending-confirmed": ["Email confirmed · review pending", "E-Mail bestätigt · Prüfung läuft"],
   "approved-email": ["Your application was approved.", "Deine Bewerbung wurde angenommen.", "Confirm your email address to continue.", "Bestätige deine E-Mail-Adresse, um fortzufahren."],
   welcome: ["Welcome home, Alex!", "Willkommen, Alex!", "You’re now part of SimbaCasa.", "Du bist jetzt Teil von SimbaCasa.", "Explore the community", "SimbaCasa entdecken"],
@@ -51,15 +58,23 @@ export default async function OnboardingReview({ searchParams }: {
       <Link className="v6-link" href={`?state=${state}&lang=${de ? "en" : "de"}`}>{de ? "English" : "Deutsch"}</Link>
     </div>
     {state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
-      state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
+      state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
+      state === "free-activation" || state === "paid-activation" || state === "profile-active" ?
+        <CommunityActivationWindow de={de} launch active={state === "profile-active"}>
+          {state === "profile-active" ? <p>{de ? "Dein Konto ist aktiv." : "Your account is active."}</p> :
+            <div inert><JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
+        </CommunityActivationWindow> :
       state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
         <section className="special-window border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
           <WindowTitleBar label="SimbaCasa" />
+          {state === "invitation" && <ApplicationScene scene="invitation" />}
+          {(state === "identity" || state === "identity-retry") && <ApplicationScene scene="identity" />}
+          {state === "approved-email" && <ApplicationScene scene="email" />}
           {state === "welcome" && <CompletionBanner scene="welcome" locale={de ? "de" : "en"} />}
           <div className="space-y-4 p-5 sm:p-8">
             {(state === "identity" || state === "identity-retry") && <p className="font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>}
             <h1 className="v6-h2 text-petrol">{title}</h1>
-            {text && <p className="text-sm text-ink-muted">{text}</p>}
+            {text && (state === "identity-retry" ? <RetroError>{text}</RetroError> : <p className="text-sm text-ink-muted">{text}</p>)}
             {state === "identity" || state === "identity-retry" ? <div inert><IdCheckForm de={de} backHref={review("regular")} next={review("pending")} /></div> : null}
             {state === "approved-email" && <div inert><AccountEmailForm pending="alex@example.invalid" de={de} /></div>}
             {state === "followup" && <div inert><ApplicationFollowupForm question={de ? "Was möchtest du über deine Pläne erzählen?" : "What would you like to tell us about your plans?"} requestedAt={new Date("2026-12-16T12:00:00Z")} de={de} retry={false} returnTo="join" /></div>}

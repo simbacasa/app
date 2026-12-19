@@ -312,7 +312,7 @@ export function explainShortfall(s: Shortfall, currency = "EUR"): string {
     case "hostMinStay":
       return `Host wants ${s.hostMinNights}+ nights, you want ${s.wantedNights}`;
     case "hostMaxStay":
-      return `Host hosts max ${plural(s.hostMaxNights, "night")}, you want ${s.wantedNights}`;
+      return `Available for up to ${plural(s.hostMaxNights, "night")}, you want ${s.wantedNights}`;
     case "overBudget":
     {
       // overByCents is per night; say it in the unit the budget was given in.

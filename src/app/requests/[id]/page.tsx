@@ -227,7 +227,7 @@ async function Matches({ results, locale, viewer }: {
         <section className="mt-10">
           <h2 className="v3-title text-[1.75rem]">Not quite, but close.</h2>
           <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
-            These don&apos;t fit your request as posted. Hosts here are often
+            These don&apos;t fit your request as posted. Members are often
             flexible, so it&apos;s worth saying hello.
           </p>
           <div className="mt-3 space-y-3">

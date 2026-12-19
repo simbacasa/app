@@ -1,4 +1,3 @@
-import { bilingualDelivery } from "./transactional-email/language";
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
@@ -35,6 +34,14 @@ export function declarationReceipt(row: Declaration): string {
   ].filter(Boolean).join("\n");
 }
 
+function declarationEditions(row: Declaration) {
+  const edition = (locale: "en" | "de") => ({
+    text: declarationReceipt({ ...row, locale }),
+    actionUrl: siteUrl(`/profile/membership?lang=${locale}`),
+  });
+  return { en: edition("en"), de: edition("de") };
+}
+
 export async function processDeclaration(row: Declaration) {
   const db = getDb();
   if (row.kind === "cancel" && !row.effectiveAt && !row.desiredDate && /^sub_[A-Za-z0-9]+$/.test(row.contractRef)) {
@@ -60,8 +67,7 @@ export async function processDeclaration(row: Declaration) {
                     scenario: "cancellation-confirmed",
                     locale: row.locale,
                     actionUrl: siteUrl(`/profile/membership?lang=${row.locale}`),
-                    delivery: bilingualDelivery(locale => ({ text: declarationReceipt({ ...revised, locale }),
-                      actionUrl: siteUrl(`/profile/membership?lang=${locale}`) })),
+                    delivery: declarationEditions(revised),
                   },
                 },
               }).onConflictDoNothing();
@@ -81,8 +87,7 @@ export async function confirmDeclaration(row: Declaration) {
   if (row.email && !row.confirmedAt && await sendBillingEmail(`declaration:${row.id}`, row.email,
     row.kind === "withdraw" ? (row.locale === "de" ? "Eingangsbestätigung deines Widerrufs" : "We received your withdrawal")
       : (row.locale === "de" ? "Eingangsbestätigung deiner Kündigung" : "We received your cancellation"), declarationReceipt(row),
-    { scenario: row.kind === "withdraw" ? "withdrawal-received" : "cancellation-received", locale: row.locale,
-      delivery: bilingualDelivery(locale => ({ text: declarationReceipt({ ...row, locale }) })) })) {
+    { scenario: row.kind === "withdraw" ? "withdrawal-received" : "cancellation-received", locale: row.locale, delivery: declarationEditions(row) })) {
     row = { ...row, confirmedAt: new Date() };
     await getDb().update(membershipDeclarations).set({ confirmedAt: row.confirmedAt }).where(eq(membershipDeclarations.id, row.id));
   }

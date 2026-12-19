@@ -344,7 +344,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {/* Private feedback after stays: only admins ever see this (docs/STAY_FEEDBACK.md). */}
       <h2 id="stay-feedback" className="mt-12 scroll-mt-6 text-xl font-medium tracking-tight">After stays</h2>
       <p className="mt-1 text-sm text-ink-soft">
-        Private check-ins from hosts and guests. Never shown to the other person.
+        Private check-ins from both members. Each response is visible only to the team.
         {openFlags > 0 && <span className="font-medium text-delete"> {openFlags} open {openFlags === 1 ? "flag" : "flags"}.</span>}
       </p>
       {feedback.length === 0 ? (

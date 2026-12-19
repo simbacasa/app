@@ -7,6 +7,7 @@ import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/appli
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
+import { ApplicationScene } from "./v6/application-scene";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { ContactUs } from "./contact-us";
 import { RetroError } from "./v6/retro-error";
@@ -91,6 +92,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
 
   return <section lang={de ? "de" : "en"} className="special-window border border-petrol-deep bg-paper text-left shadow-[3px_3px_0_var(--color-line-strong)]">
     <WindowTitleBar label={de ? "Bei SimbaCasa bewerben" : "Apply to join SimbaCasa"} />
+    <ApplicationScene scene="application" />
     <form ref={formRef} className="space-y-4 p-4 sm:p-5" onSubmit={submit} onChange={(event) => {
       if (viewerId) applicationDraft = { viewerId, fields: new FormData(event.currentTarget) };
     }}>

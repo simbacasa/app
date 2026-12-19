@@ -354,7 +354,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       {locationInToolbar && <button type="button" className="btn btn-secondary min-h-11" onClick={resetFilters}>Reset filters</button>}
       <button type="submit" disabled={invalid || missingCurrency}
               className={`btn btn-primary !flex !min-h-12 ${locationInToolbar ? "" : "w-full"} ${compact ? "lg:!hidden" : ""}`}>
-        {publishing ? "Continue" : locationInToolbar ? (people ? "Show searches" : "Show homes") : people ? "Search for guests" : "Search homes"}
+        {publishing ? "Continue" : locationInToolbar ? (people ? "Show searches" : "Show homes") : people ? "Find home seekers" : "Search homes"}
       </button>
       </div>}
     </form>

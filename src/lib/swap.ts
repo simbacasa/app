@@ -82,7 +82,7 @@ export function findBothWays(
       Math.max(o.checkIn, s.checkIn, stay.checkIn) < Math.min(o.checkOut, s.checkOut, stay.checkOut)
       && distanceM({ lat: o.lat, lng: o.lng }, { lat: s.cityLat, lng: s.cityLng }) <= SEARCH_RADIUS_M);
     if (!offer) continue;
-    const who = s.hostFirstName ?? "The host";
+    const who = s.hostFirstName ?? "This member";
     found.set(s.listingId, {
       listingId: s.listingId,
       reason: `${who} is looking for a place in ${s.city}, ${formatRange(s.checkIn, s.checkOut)}. Your place is there.`,

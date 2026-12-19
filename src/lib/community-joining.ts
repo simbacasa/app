@@ -4,13 +4,13 @@ import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { communityJoiningPayments, users } from "@/db/schema";
 import { siteUrl } from "./bot";
-import { eligibleForActivation, JOINING_CENTS, launchWaiverAt } from "./community-activation-policy";
+import { eligibleForActivation, JOINING_CENTS, launchWaiverAt, MAX_JOINING_CENTS } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
 import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
 import { stripe } from "./stripe-membership";
 
-export { JOINING_CENTS } from "./community-activation-policy";
+export { JOINING_CENTS, parseJoiningAmount } from "./community-activation-policy";
 const LEGACY_JOINING_CENTS = 700;
 export const JOINING_PURPOSE = "community-joining";
 
@@ -22,23 +22,11 @@ export function joiningCheckoutEnabled(env = process.env) {
 
 export class JoiningCheckoutError extends Error {}
 
-/** Stripe can't charge less than €0.50, so a paid contribution is €0.50 to €5. €0 joins without checkout. */
-export const MIN_PAID_JOINING_CENTS = 50;
-
-/** Parse a euro amount such as "5", "2.50" or "2,50" into cents, or null when it isn't one. */
-export function parseJoiningAmount(value: unknown): number | null {
-  const text = typeof value === "string" ? value.trim().replace(",", ".") : "";
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return null;
-  const cents = Math.round(Number(text) * 100);
-  return cents <= JOINING_CENTS ? cents : null;
-}
-
-function validPaidAmount(cents: number) {
-  return Number.isInteger(cents) && cents >= MIN_PAID_JOINING_CENTS && cents <= JOINING_CENTS;
-}
+const MIN_PAID_JOINING_CENTS = 100;
+const HISTORICAL_MIN_PAID_JOINING_CENTS = 50;
 
 export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null, cents: number = JOINING_CENTS) {
-  if (!validPaidAmount(cents)) throw new JoiningCheckoutError("amount");
+  if (cents % 100 !== 0 || cents < MIN_PAID_JOINING_CENTS || cents > MAX_JOINING_CENTS) throw new JoiningCheckoutError("amount");
   if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
   return getDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
@@ -113,8 +101,11 @@ export async function recordJoiningPayment(session: Stripe.Checkout.Session, pai
   const userId = session.client_reference_id;
   const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
   // The chosen amount is signed into the session metadata. Older sessions without one settle at the original €7.
-  const chosen = Number(session.metadata?.joiningAmount);
-  const expectedAmount = session.metadata?.joiningAmount && validPaidAmount(chosen) ? chosen : LEGACY_JOINING_CENTS;
+  const amount = session.metadata?.joiningAmount;
+  const expectedAmount = amount === undefined ? LEGACY_JOINING_CENTS : Number(amount);
+  // Accept in-flight checkouts created before whole-euro contributions were introduced.
+  if (!Number.isInteger(expectedAmount) || (amount !== undefined
+    && (expectedAmount < HISTORICAL_MIN_PAID_JOINING_CENTS || expectedAmount > MAX_JOINING_CENTS))) return null;
   if (!userId || !paymentIntentId || session.livemode || session.metadata?.purpose !== JOINING_PURPOSE
     || session.mode !== "payment" || session.payment_status !== "paid" || session.currency !== "eur"
     || session.amount_total !== expectedAmount) return null;

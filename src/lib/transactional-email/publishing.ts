@@ -1,5 +1,5 @@
 import { membershipNoticeCopy, type MembershipNotice, type NoticeDetails } from "../telegram-membership-copy";
-import { bilingualDelivery, communityLanguage, isContractualEmail } from "./language";
+import { communityEmailLanguage } from "./language";
 import type { EmailDesign, EmailLanguage, EmailScenario } from "./render";
 
 const publishingScenarios: Partial<Record<MembershipNotice, EmailScenario>> = {
@@ -28,12 +28,12 @@ export function publishingEmailPayload(kind: MembershipNotice, details: NoticeDe
     return { subject: copy.heading, text: `${publishingEmailBody(kind, de, details, delayedRestoration)}\n\n${action.href}`,
       actionUrl: action.href };
   };
-  const english = variant(communityLanguage);
+  const locale = communityEmailLanguage;
+  const selected = variant(locale);
   const design: EmailDesign | undefined = scenario ? {
-    scenario, locale: communityLanguage, actionUrl: english.actionUrl,
-    ...(isContractualEmail(scenario) ? { delivery: bilingualDelivery(variant) } : {}),
+    scenario, locale, actionUrl: selected.actionUrl,
   } : undefined;
-  return { subject: english.subject, text: english.text, design };
+  return { subject: selected.subject, text: selected.text, design };
 }
 
 /** Email has its own editorial copy. Telegram wording stays in telegram-membership-copy. */

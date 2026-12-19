@@ -1,6 +1,10 @@
+import { renewalRecoveryEdition } from "../src/lib/membership-recovery";
+import { membershipTermsAnnual } from "../src/lib/membership-terms-monthly";
+import { MEMBERSHIP_TERMS_VERSION } from "../src/lib/membership-contract";
+import { emailPurpose } from "../src/lib/transactional-email/language";
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { renderEmailTemplate, renderTransactionalEmail, emailAlias, emailCatalogue, type EmailDesign, type EmailScenario } from "../src/lib/transactional-email/render";
+import { renderEmailTemplate, renderDeliveryEmail, renderTransactionalEmail, emailAlias, emailCatalogue, type EmailDesign, type EmailScenario } from "../src/lib/transactional-email/render";
 
 const destination = process.argv[2];
 if (!destination) throw new Error("Provide an output directory.");
@@ -14,6 +18,7 @@ async function exportCollection() {
   for (const [scenario, variants] of Object.entries(emailCatalogue)) {
     for (const locale of ["en", "de"] as const) {
       const copy = variants[locale];
+      if (locale === "de" && emailPurpose[scenario as EmailScenario] === "community") continue;
       const design: EmailDesign = { scenario: scenario as EmailScenario, locale };
       const alias = emailAlias(design);
       const de = locale === "de";
@@ -51,9 +56,25 @@ async function exportCollection() {
         "posts-paused": "/my-listings",
         "posts-restored": "/my-listings",
       } as Record<string, string>)[scenario] ?? "/profile/membership";
-      const result = renderTransactionalEmail({ ...design, summary: scenario === "membership-contract"
-        ? [{ label: locale === "de" ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax", value: locale === "de" ? "20,00 €" : "€20.00" },
-          { label: locale === "de" ? "Vertragsreferenz" : "Contract reference", value: "SC-DEMO-000000000000000000000000000000000042" }] : undefined, actionUrl: "https://simbacasa.com" + examplePath }, previewText, "./assets");
+      const contract = scenario === "membership-contract";
+      const contractTerms = contract ? membershipTermsAnnual[locale].map(([heading, body]) => `${heading}\n${body}`).join("\n\n") : undefined;
+      const summary = contract ? [
+        { label: de ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax", value: amounts },
+        { label: de ? "Beginn" : "Membership starts", value: de ? "15. Januar 2027" : "15 January 2027" },
+        { label: de ? "Erste Verlängerung" : "First renewal", value: de ? "15. Januar 2028" : "15 January 2028" },
+        { label: de ? "Vertragsreferenz" : "Contract reference", value: reference },
+        { label: de ? "Bedingungen" : "Terms version", value: MEMBERSHIP_TERMS_VERSION },
+      ] : undefined;
+      const text = summary ? [...summary.map(({ label, value }) => `${label}: ${value}`), "", contractTerms].join("\n") : previewText;
+      const url = new URL(examplePath, "https://simbacasa.com");
+      if (de) url.searchParams.set("lang", "de");
+      const recovery = scenario === "renewal-confirmation-required" || scenario === "renewal-recovered"
+        ? renewalRecoveryEdition(scenario, "in_preview_only", locale) : undefined;
+      const previewDesign = recovery?.design ?? { ...design, summary, contractTerms, actionUrl: url.href };
+      const retainedGerman = locale === "de" && emailPurpose[design.scenario] !== "contract";
+      const result = (retainedGerman ? renderTransactionalEmail : renderDeliveryEmail)(previewDesign,
+        recovery?.text ?? text, "./assets");
+      await writeFile(join(output, alias + ".txt"), result.text);
       // The design preview is offline. No actions, tracking or provider calls are enabled.
       const preview = result.html.replace(/ href="[^"]*"/g, ' aria-disabled="true"');
       const plain = scenario === "verify-email" || scenario === "ready-to-join"
@@ -74,7 +95,7 @@ iframe{display:block;width:100%;height:940px;border:1px solid #d8cfbe;background
 @media(max-width:720px){.pair{grid-template-columns:1fr}}
 </style>
 <h1>SimbaCasa · Transactional emails</h1>
-<p>20 scenarios in English and German. Sample records are fictional and links are disabled.</p>
+<p>English launch emails and retained German contractual editions for review. Sample records are fictional and links are disabled.</p>
 <div class="controls"><label>Scenario<select id="scenario"></select></label><label>Appearance<select id="appearance"><option value="">Light</option><option value="dark">Dark simulation</option><option value="blocked">Images hidden</option></select></label></div>
 <div id="previews"></div>
 <script>
@@ -82,7 +103,7 @@ const items=${JSON.stringify(items).replaceAll("<", "\\u003c")};
 const selector=document.getElementById("scenario"), appearance=document.getElementById("appearance"), previews=document.getElementById("previews");
 const scenarios=items.filter(item=>item.locale==="en");
 for(const item of scenarios) selector.add(new Option(item.label,item.scenario));
-selector.add(new Option("All 20 scenarios","all"));
+selector.add(new Option("All " + scenarios.length + " scenarios","all"));
 function render(){
  previews.replaceChildren();
  for(const entry of scenarios.filter(item=>selector.value==="all"||item.scenario===selector.value)){
@@ -91,11 +112,12 @@ function render(){
   const pair=document.createElement("div");pair.className="pair";section.append(pair);previews.append(section);
   for(const item of items.filter(item=>item.scenario===entry.scenario)){
    const article=document.createElement("article");article.lang=item.locale;pair.append(article);
-   const name=item.locale==="de"?"Deutsch":"English";
+   const name=item.locale==="de"?"Deutsch · Vertragsprüfung":"English";
    const h=document.createElement("h3");h.textContent=name;article.append(h);
    for(const [css,value] of [["subject",item.subject],["preheader",item.preheader]]){
     const p=document.createElement("p");p.className=css;p.textContent=value;article.append(p);
    }
+   const plain=document.createElement("a");plain.textContent="Plain text";plain.href=item.alias+".txt";article.append(plain);
    const frame=document.createElement("iframe");frame.title=entry.label+" · "+name;frame.setAttribute("sandbox","allow-same-origin");article.append(frame);
    frame.onload=async()=>{const doc=frame.contentDocument;if(!doc)return;await doc.fonts.ready;frame.style.height=Math.ceil(doc.body.getBoundingClientRect().height+2)+"px";};
    let html=item.preview.replace(/@media [(]prefers-color-scheme:dark[)] [{]([\\s\\S]*?)\\n[}]/,(_,rules)=>appearance.value==="dark"?rules:"");

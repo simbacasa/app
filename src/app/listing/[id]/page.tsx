@@ -81,7 +81,7 @@ export default async function ListingPage({ params, searchParams }: {
   ]) : [[], 0] as const;
   const experiences = reviews.length > 0 && (
     <OfferExperiences counts={experienceCounts(reviews)}>
-      <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this host"} showAll />
+      <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this member"} showAll />
     </OfferExperiences>
   );
   const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} locale={locale} />} />;

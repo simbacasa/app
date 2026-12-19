@@ -1,9 +1,9 @@
 import catalogue from "./catalogue.json";
-import { isContractualEmail } from "./language";
+import { communityEmailLanguage, emailPurpose, recordedEmailLanguage } from "./language";
 
 export type EmailScenario = keyof typeof catalogue;
 export type EmailLanguage = "en" | "de";
-type EmailFields = { actionUrl?: string; summary?: readonly { label: string; value: string }[] };
+type EmailFields = { contractTerms?: string; actionUrl?: string; summary?: readonly { label: string; value: string }[] };
 export type EmailDesign = EmailFields & {
   scenario: EmailScenario;
   locale: EmailLanguage;
@@ -40,15 +40,16 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = assets) {
   const heading = `<h1 class="heading" style="font:normal 32px/1.15 Georgia,Times New Roman,serif;color:#014E4C;margin:0 ${copy.placement === "heading" ? "0 0 0" : "0 15px"}">${escape(copy.heading)}</h1>`;
   const headingBlock = copy.placement === "heading" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr><td valign="middle" style="padding:0 12px 0 0">${heading}</td><td valign="middle" width="112">${picture}</td></tr></table>` : heading;
   const button = copy.action ? `{{#action_url}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 13px;"><tr><td class="action-cell" align="center" bgcolor="#A9C9BF" style="background-color:#A9C9BF;border:1px solid #014E4C;border-radius:0;mso-padding-alt:13px 15px;"><a class="action-link" href="{{action_url}}" style="display:block;padding:13px 15px;color:#102624;text-decoration:none;font:bold 15px/22px Courier New,monospace">${escape(copy.action)}</a></td></tr></table>{{/action_url}}` : "";
-  const delivery = `<div class="body-copy${record.has(scenario) ? " record-box" : ""}" style="${paragraph}${record.has(scenario) ? "margin:16px 0 17px;padding:12px 14px;border:1px solid #D5CDB8;background:#F0E7D5;" : "margin:0 0 17px;"}">{{#message_lines}}{{line}}<br>{{/message_lines}}</div>`;
+  const contract = scenario === "membership-contract";
+  const termsHeading = contract ? `<h2 class="body-copy" style="${paragraph}margin:0 0 12px;font-weight:bold">${de ? "Vertragsbedingungen" : "Membership terms"}</h2>` : "";
+  const delivery = `<div class="body-copy${record.has(scenario) ? " record-box" : ""}" style="${paragraph}${record.has(scenario) ? "margin:16px 0 17px;padding:12px 14px;border:1px solid #D5CDB8;background:#F0E7D5;" : "margin:0 0 17px;"}">${termsHeading}{{#message_lines}}{{line}}<br>{{/message_lines}}</div>`;
   const accountAction = scenario === "verify-email" || scenario === "ready-to-join";
   const lead = scenario === "membership-contract" || accountAction
     ? copy.intro.split("\n\n").map(line => `<p class="body-copy" style="${paragraph}margin:0 0 16px">${escape(line.replace(/([.!?])(?=[A-ZÄÖÜ])/g, "$1 "))}</p>`).join("") : "";
   const summary = scenario === "membership-contract" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:22px 0 15px;table-layout:fixed">{{#summary}}<tr><td class="summary-cell body-copy" style="padding:10px 8px 10px 0;border-bottom:1px solid #D5CDB8;${paragraph}">{{label}}</td><td class="summary-cell body-copy" style="padding:10px 0 10px 8px;border-bottom:1px solid #D5CDB8;${paragraph}font-weight:bold">{{value}}</td></tr>{{/summary}}</table>` : "";
   const contractualLinks = scenario === "membership-contract" || scenario.startsWith("renewal-reminder") ? `<p class="muted" style="font:14px/1.6 Arial,sans-serif;color:#5B6B69;margin:22px 0 0"><a class="text-link" style="color:#014E4C" href="{{site_url}}/membership/cancel${de ? "?lang=de" : ""}">${de ? "Vertrag kündigen" : "Cancel your contract"}</a>${scenario === "membership-contract" ? ` · <a class="text-link" style="color:#014E4C" href="{{site_url}}/membership/withdraw${de ? "?lang=de" : ""}">${de ? "Vertrag widerrufen" : "Withdraw from your contract"}</a>` : ""}</p>` : "";
-  const verificationFallback = `{{#action_url}}<p class="muted" style="font:13px/1.6 Arial,sans-serif;color:#5B6B69;margin:0 0 15px">${de ? "Button funktioniert nicht?" : "Button not working?"} <a class="text-link" style="color:#014E4C;text-decoration:underline" href="{{action_url}}">${de ? "Link öffnen" : "Open the link"}</a>.</p>{{/action_url}}`;
   const cancellation = scenario === "cancellation-confirmed";
-  const content = cancellation ? `${delivery}<div style="padding:0 0 2px">${picture}</div>${button}` : accountAction ? `${lead}${button}${verificationFallback}`
+  const content = cancellation ? `${delivery}<div style="padding:0 0 2px">${picture}</div>${button}` : accountAction ? `${lead}${button}`
     : record.has(scenario) ? `${lead}${summary}${button}${delivery}${contractualLinks}` : `${delivery}${button}${contractualLinks}`;
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escape(copy.subject)}</title><style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
@@ -92,11 +93,86 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = assets) {
 </td></tr></table></body></html>`;
 }
 
+function historicalContractTerms(text: string) {
+  // Previously queued confirmations wrap the saved terms in a fixed plain-text envelope.
+  const envelope = /^(?:Confirmation of your membership|Bestätigung deiner Mitgliedschaft)\r?\n(?:[^\r\n]+\r?\n){5}\r?\n([\s\S]*?)\r?\n\r?\n(?:Manage your membership|Mitgliedschaft verwalten): https?:\/\/[^\r\n]+\r?\n(?:Cancel your contract|Vertrag kündigen): https?:\/\/[^\r\n]+\r?\n(?:Withdraw from your contract|Vertrag widerrufen): https?:\/\/[^\r\n]+\r?\n(?:Contact|Kontakt): hello@simbacasa\.com$/;
+  return envelope.exec(text)?.[1];
+}
+
+function renderContractTerms(terms: string) {
+  return terms.split(/\r?\n\r?\n/).map(section => {
+    const [heading, ...lines] = section.split(/\r?\n/);
+    const title = lines.length ? `<strong>${escape(heading)}</strong><br>` : "";
+    const body = lines.length ? lines.map(escape).join("<br>") : escape(heading);
+    return `<p style="margin:0 0 12px">${title}${body}</p>`;
+  }).join("");
+}
+
+const webLinks = /https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)]/g;
+
+function linkKey(value: string) {
+  try {
+    const url = new URL(value);
+    url.searchParams.delete("lang");
+    url.searchParams.sort();
+    return url.href;
+  } catch {
+    return value;
+  }
+}
+
+function renderMessageLines(lines: string[], links: Map<string, { url: string; label: string }>, locale: EmailLanguage) {
+  const seen = new Set(links.keys());
+  return lines.flatMap(line => {
+    const urls = [...line.matchAll(webLinks)];
+    const standalone = urls.length === 1 && line.trim() === urls[0][0];
+    const labelPrefix = urls.length === 1 && line.match(/^([^:]+): https?:\/\//)?.[1];
+    if ((standalone || labelPrefix) && urls[0].index! + urls[0][0].length === line.trimEnd().length) {
+      const url = urls[0][0];
+      const key = linkKey(url);
+      if (seen.has(key)) return [];
+      if (!safeAction(url)) return [escape(line) + "<br>"];
+      seen.add(key);
+      const label = labelPrefix || (locale === "de" ? "Link öffnen" : "Open the link");
+      return [`<a class="text-link" style="color:#014E4C;text-decoration:underline" href="${escape(url)}">${escape(label)}</a><br>`];
+    }
+    let position = 0;
+    let html = "";
+    for (const match of urls) {
+      const url = match[0];
+      const index = match.index!;
+      const key = linkKey(url);
+      const label = links.get(key)?.label || (locale === "de" ? "Link öffnen" : "Open the link");
+      html += escape(line.slice(position, index));
+      html += seen.has(key) ? escape(label) : safeAction(url)
+        ? `<a class="text-link" style="color:#014E4C;text-decoration:underline" href="${escape(url)}">${escape(label)}</a>`
+        : escape(url);
+      seen.add(key);
+      position = index + url.length;
+    }
+    return [html + escape(line.slice(position)) + "<br>"];
+  }).join("").replace(/(?:<br>)+$/, "");
+}
+
 export function renderTransactionalEmail(design: EmailDesign, text: string, assetOrigin?: string) {
   const copy = catalogue[design.scenario][design.locale];
-  const actionUrl = safeAction(design.actionUrl);
+  const actionUrl = copy.action ? safeAction(design.actionUrl) : "";
+  const origin = new URL(process.env.BETTER_AUTH_URL ?? "https://simbacasa.com").origin;
+  const de = design.locale === "de";
+  const links = new Map<string, { url: string; label: string }>();
+  const addLink = (url: string, label: string) => links.set(linkKey(url), { url, label });
+  if (actionUrl) addLink(actionUrl, copy.action);
+  if (design.scenario === "membership-contract" || design.scenario.startsWith("renewal-reminder")) {
+    addLink(`${origin}/membership/cancel${de ? "?lang=de" : ""}`, de ? "Vertrag kündigen" : "Cancel your contract");
+  }
+  if (design.scenario === "membership-contract") {
+    addLink(`${origin}/membership/withdraw${de ? "?lang=de" : ""}`, de ? "Vertrag widerrufen" : "Withdraw from your contract");
+  }
+  const terms = design.scenario === "membership-contract"
+    ? design.contractTerms ?? (design.summary?.length ? historicalContractTerms(text) : undefined)
+    : undefined;
   const fields = { message_lines: text.split(/\r?\n/).map(line => ({ line })), action_url: actionUrl,
-    summary: design.summary ?? [], site_url: new URL(process.env.BETTER_AUTH_URL ?? "https://simbacasa.com").origin };
+    summary: design.summary ?? [], site_url: origin };
   const html = renderEmailTemplate(design, assetOrigin)
     .replace(/{{#action_url}}([\s\S]*?){{\/action_url}}/g, (_, content: string) => actionUrl ? content : "")
     .replace(/{{#message_lines}}[\s\S]*?{{\/message_lines}}|{{#summary}}([\s\S]*?){{\/summary}}|{{action_url}}|{{site_url}}/g, (placeholder, summaryRow: string | undefined) => {
@@ -104,38 +180,33 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
         (_, field: "label" | "value") => escape(row[field]))).join("");
       if (placeholder === "{{action_url}}") return escape(actionUrl);
       if (placeholder === "{{site_url}}") return escape(fields.site_url);
-      return fields.message_lines.map(({ line }) => `${escape(line)}<br>`).join("");
+      if (terms !== undefined) return renderContractTerms(terms);
+      const lines = fields.message_lines.map(({ line }) => line);
+      if (lines[0]?.trim() === copy.heading) lines.shift();
+      return renderMessageLines(lines, links, design.locale);
     });
-  const plain = (design.scenario === "verify-email" || design.scenario === "ready-to-join") && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
+  const plainBody = (design.scenario === "verify-email" || design.scenario === "ready-to-join") && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
+  const included = new Set([...plainBody.matchAll(webLinks)].map(([url]) => linkKey(url)));
+  const missingLinks = [...links].filter(([key]) => !included.has(key)).map(([, link]) => `${link.label}: ${link.url}`);
+  const plain = missingLinks.length ? `${plainBody.trimEnd()}\n\n${missingLinks.join("\n")}` : plainBody;
   return { html, text: plain, subject: copy.subject, preheader: copy.preheader, fields };
 }
 
 
-/** Production delivery may combine two versions without changing the saved contract or receipt. */
+/** Select one edition. The accepted contract snapshot is always authoritative. */
 export function renderDeliveryEmail(design: EmailDesign, text: string, assetOrigin?: string) {
-  if (!isContractualEmail(design.scenario)) return renderTransactionalEmail(design, text, assetOrigin);
-  const localised = (locale: EmailLanguage) => {
-    const variant = design.delivery?.[locale];
-    // Older queued records have only the accepted wording in one language.
-    // Keep those facts verbatim and use a localised pointer in the other section.
-    const original = locale === design.locale;
-    const fallback = locale === "de"
-      ? "Die Angaben zu diesem Vorgang stehen oben in der englischen Fassung."
-      : "The details for this notice are in the German section below.";
-    return renderTransactionalEmail({
-      scenario: design.scenario, locale,
-      actionUrl: variant?.actionUrl ?? design.actionUrl,
-      summary: variant?.summary ?? (original ? design.summary : undefined),
-    }, variant?.text ?? (original ? text : fallback), assetOrigin);
-  };
+  const purpose = emailPurpose[design.scenario];
+  const recorded = recordedEmailLanguage(design.locale);
+  if (purpose === "contract") return renderTransactionalEmail({ ...design, locale: recorded }, text, assetOrigin);
 
-  const english = localised("en");
-  const german = localised("de");
-  const germanRows = german.html.split("<!--language:start-->")[1].split("<!--language:end-->")[0];
-  return { ...english,
-    html: english.html.replace("<!--language:end-->", () => `</table></td></tr>
-      <tr lang="de"><td class="paper" bgcolor="#FAF5E9" style="border:1px solid #014E4C">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${germanRows}<!--language:end-->`),
-    text: `${english.text}\n\nDeutsch\n\n${german.text}`,
-  };
+  const english = design.delivery?.en;
+  if (english) {
+    return renderTransactionalEmail({ ...design, ...english, locale: communityEmailLanguage }, english.text, assetOrigin);
+  }
+  if (recorded === "de" && purpose === "community") {
+    // The dispatch worker already puts rendering failures into manual review.
+    // A translated shell cannot safely recover facts from a German-only queue item.
+    throw new Error("Email requires an English version before delivery.");
+  }
+  return renderTransactionalEmail({ ...design, locale: recorded }, text, assetOrigin);
 }

@@ -1,40 +1,42 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import { SAMPLES } from "@/components/v3/kit";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { chargingHasStarted, publishingNow } from "@/lib/publishing-rights";
+import { inFreeLaunch, JOINING_CENTS, launchWaiverAt } from "@/lib/community-activation-policy";
+import { joiningCheckoutEnabled } from "@/lib/community-joining";
+import { ANNUAL_CONTRIBUTION_EUROS } from "@/lib/membership-contribution";
+import { currentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "About · SimbaCasa",
-  description: "A shared idea of home. What began as a small community in Berlin has grown into a network of thousands of people finding and sharing homes.",
+  description: "Born in Berlin, SimbaCasa is a home-sharing community with around 17,000 people. This website is our community’s new digital home.",
 };
 
 const TRUST = [
   [
     ["Knowing who you're sharing with.", "Wissen, mit wem du dein Zuhause teilst."],
-    ["Every member goes through an identity check as part of the application process before their account is activated.", "Alle Mitglieder bestätigen ihre Identität im Rahmen der Bewerbung, bevor ihr Konto aktiviert wird."],
+    ["New members go through an application and identity verification process before joining our community.", "Wer neu dazukommt, bewirbt sich und bestätigt seine Identität, bevor das Konto aktiviert wird."],
     "/landing/trust-identity-card.png",
     "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_55%,var(--color-background))]",
   ],
   [
-    ["Creating a connection.", "Miteinander ins Gespräch kommen."],
-    ["Personal profiles and direct conversations give you a glimpse of the people behind the posts. You decide who you feel comfortable sharing with.", "Persönliche Profile und direkte Gespräche geben dir einen Eindruck davon, wer hinter den Beiträgen steckt. Du entscheidest, mit wem du gerne ein Zuhause teilst."],
+    ["People behind the posts.", "Die Menschen hinter den Beiträgen."],
+    ["Get to know other members through their profiles and direct conversations. You decide who you feel comfortable sharing your home with.", "Persönliche Profile und direkte Gespräche geben dir einen Eindruck davon, wer hinter den Beiträgen steckt. Du entscheidest, mit wem du gerne ein Zuhause teilst."],
     "/landing/community-together.png",
     "bg-[var(--pastel-butter,#f4dfa1)]",
   ],
   [
     ["Keeping rent fair.", "Auf faire Mieten achten."],
-    ["We believe in fair rents and transparent conditions. Members can flag overpriced offers for our team to review.", "Wir setzen uns für faire Mieten und transparente Bedingungen ein. Mitglieder können überteuerte Angebote melden, damit unser Team sie prüft."],
+    ["We believe in fair rents and transparent agreements. Members can report overpriced offers for our team to review.", "Wir setzen uns für faire Mieten und transparente Bedingungen ein. Mitglieder können überteuerte Angebote melden, damit unser Team sie prüft."],
     "/landing/community-key.png",
     "bg-[var(--pastel-butter,#f4dfa1)]",
   ],
   [
     ["Looking out for each other.", "Aufeinander achten."],
-    ["If something doesn't feel right, reach out to us. We all have a part to play in caring for our community.", "Wenn sich etwas für dich nicht richtig anfühlt, melde dich bei uns. Wir alle können dazu beitragen, dass es unserer Community gut geht."],
+    ["Trust is something we build together. If something doesn't feel right, let us know.", "Vertrauen entsteht gemeinsam. Wenn sich etwas für dich nicht richtig anfühlt, sag uns Bescheid."],
     "/landing/trust-hand-and-heart.png",
     "bg-[color-mix(in_srgb,var(--pastel-peach,#eac1a5)_55%,var(--color-background))]",
   ],
@@ -43,21 +45,28 @@ const TRUST = [
 const editorialBody = "text-pretty text-[0.9375rem] leading-relaxed text-ink-soft";
 const editorialSubheading = "display text-xl leading-snug text-petrol";
 
-const sofaPreview = "/landing/about-preview/retro-sofa-1200.webp";
-
 export default async function AboutPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const de = (await searchParams).lang === "de";
   const language = de ? 1 : 0;
-  const chargingStarted = chargingHasStarted(publishingNow());
+  const now = publishingNow();
+  const viewer = await currentUser().catch(() => null);
+  const waived = inFreeLaunch(now) || Boolean(viewer && launchWaiverAt(viewer));
+  const joiningAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
+    style: "currency", currency: "EUR", maximumFractionDigits: 0,
+  }).format(JOINING_CENTS / 100);
+  const joiningCopy = waived || !joiningCheckoutEnabled()
+    ? de ? "Der Beitritt ist kostenlos." : "Joining the community is free."
+    : de
+      ? `Der Beitritt ist kostenlos. Wer möchte, kann einmalig etwas beitragen. Wir schlagen ${joiningAmount} vor.`
+      : `Joining the community is free. If you’d like to contribute, we suggest a one-time contribution of ${joiningAmount}.`;
+  const annualAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
+    style: "currency", currency: "EUR", maximumFractionDigits: 0,
+  }).format(ANNUAL_CONTRIBUTION_EUROS.happy);
+  const chargingStarted = chargingHasStarted(now);
+  const freeLaunch = inFreeLaunch(now);
   const publishingCopy = de
-    ? chargingStarted
-      ? "Wenn du eigene Angebote oder Gesuche veröffentlichen möchtest, kannst du deinen Jahresbeitrag ab 20 € selbst wählen."
-      : "Wenn du nach unserer kostenlosen Startphase eigene Angebote oder Gesuche veröffentlichen möchtest, kannst du deinen Jahresbeitrag ab 20 € selbst wählen."
-    : chargingStarted
-      ? "If you want to publish your own offers or searches, you can choose your annual contribution starting at €20."
-      : "If you want to publish your own offers or searches after our free launch, you can choose your annual contribution starting at €20.";
-  const showSofa = process.env.NODE_ENV === "development"
-    && existsSync(join(process.cwd(), "public", sofaPreview));
+    ? `${chargingStarted ? "" : freeLaunch ? "In den ersten sechs Wochen kannst du kostenlos veröffentlichen. Danach gilt: " : "Veröffentlichen ist derzeit kostenlos. Sobald die kostenpflichtige Mitgliedschaft beginnt, gilt: "}Wenn du eigene Angebote oder Gesuche veröffentlichen möchtest, kannst du einen Jahresbeitrag ab ${annualAmount} wählen. Alle erhalten dieselben Vorteile, unabhängig davon, wie viel sie beitragen.`
+    : `${chargingStarted ? "" : freeLaunch ? "Publishing is free for the first six weeks. After that: " : "Publishing is currently free. When paid publishing begins: "}If you would like to publish your own offers or searches, you can choose an annual contribution starting at ${annualAmount}. Everyone receives the same membership benefits, regardless of how much they contribute.`;
   return (
     <div lang={de ? "de" : "en"} className="mx-auto max-w-6xl px-5 pt-4 lg:px-6">
       <HistoryBack fallback={de ? "/?lang=de" : "/"} />
@@ -68,24 +77,16 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
             <h1 id="about-story" className="v6-display mt-2 text-balance text-petrol !text-[clamp(2rem,1.35rem+3vw,3.25rem)]">{de ? "Eine gemeinsame Idee von Zuhause." : "A shared idea of home."}</h1>
             <div className={`mt-4 max-w-[55ch] space-y-3 ${editorialBody}`}>
               <p>{de ? "SimbaCasa begann mit einer einfachen Idee: Wie wäre es, wenn wir über eine Gemeinschaft ein Zuhause finden könnten?" : "SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?"}</p>
-              <p>{de ? "Aus einer kleinen Berliner Gruppe wurde eine Gemeinschaft von Tausenden, die einander ihre Türen öffnen und sich bei der Wohnungssuche helfen." : "What started as a small group in Berlin grew organically into a community of thousands, opening their doors and helping each other find a place to stay."}</p>
-              <p>{de ? "Wir möchten es leichter machen, ein Zuhause zu finden und zu teilen, und dabei den Zusammenhalt bewahren, der uns zusammengebracht hat." : "We want to make it easier to find and share homes, build trust and give the community room to grow. Along the way, we want to keep the spirit that brought us together."}</p>
+              <p>{de ? "Aus einer kleinen Berliner Gruppe ist eine Gemeinschaft von rund 17.000 Menschen gewachsen. Sie öffnen einander ihre Türen und helfen sich, ein Zuhause zu finden." : "What started as a small group in Berlin grew organically into a community of around 17,000 people, opening their doors and helping each other find a place to call home."}</p>
+              <p>{de ? "Heute reicht unsere Gemeinschaft weit über Berlin hinaus und verbindet Menschen und Wohnraum auf der ganzen Welt." : "Today, our community extends far beyond Berlin, connecting people and homes across the world."}</p>
+              <p>{de ? "Mit SimbaCasa wächst auch die Art, wie wir miteinander in Kontakt bleiben. Auf unserer eigenen Website wollen wir es leichter machen, ein Zuhause zu finden und zu teilen. Dabei soll bleiben, was uns von Anfang an verbunden hat." : "As SimbaCasa grows, so does the way we connect. With a home of our own, we want to make finding and sharing homes easier while keeping the spirit that brought us together in the first place."}</p>
             </div>
           </div>
           <figure className="min-w-0 px-1 md:-translate-y-3">
             <div className="landing-polaroid">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {showSofa ? <img
-                src={sofaPreview}
-                srcSet={`/landing/about-preview/retro-sofa-640.webp 640w, ${sofaPreview} 1200w`}
-                sizes="(min-width: 72rem) 490px, (min-width: 48rem) 46vw, calc(100vw - 3.5rem)"
-                width={1200}
-                height={775}
-                style={{ aspectRatio: "auto", height: "auto" }}
-                alt={de ? "Drei Freunde entspannen auf einem roten Sofa in einem Wohnzimmer im Retro-Stil." : "Three friends relaxing on a red sofa in a retro living room."}
-              /> : <img src={SAMPLES.cooking.src} alt={de ? "Freunde kochen gemeinsam in einer Wohnung." : SAMPLES.cooking.alt} />}
+              <img src={SAMPLES.dinner.src} alt={de ? "Freunde essen gemeinsam an einem Tisch in einer Wohnung." : SAMPLES.dinner.alt} />
             </div>
-            {!showSofa && <figcaption className="mt-3 text-center text-xs text-ink-muted">{de ? "Beispielfoto zur Illustration." : "Sample photograph for illustration."}</figcaption>}
           </figure>
         </section>
 
@@ -95,8 +96,8 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
             <h2 id="about-spirit" className="v6-h1 text-balance text-petrol">{de ? "Was SimbaCasa ausmacht." : "The spirit of SimbaCasa."}</h2>
             <div className={`mt-3 max-w-prose space-y-2 ${editorialBody}`}>
               <p>{de ? "Löwen leben im Rudel. Sie passen aufeinander auf und sind gemeinsam stärker." : "Lions live in prides. They look out for one another and find strength in being together."}</p>
-              <p>{de ? "Unser Löwe mit seiner Sonnenmähne verbindet zwei Dinge, die uns wichtig sind: die Wärme eines Zuhauses und die Kraft einer Gemeinschaft." : "Our lion, with its mane of sun rays, brings together two things we believe in: the warmth of a home and the strength of a community."}</p>
-              <p>{de ? "Beides gehört zum Kern von SimbaCasa." : "Both are at the heart of SimbaCasa."}</p>
+              <p>{de ? "Unser Löwe mit seiner Sonnenmähne verbindet zwei Dinge, die uns wichtig sind: die Wärme eines Zuhauses und die Kraft einer Gemeinschaft." : "Our lion, with its mane of sun rays, represents two things close to our hearts: the warmth of a home and the strength of a community."}</p>
+              <p>{de ? "Denn manchmal kommt es bei der Suche nach einem Zuhause genauso auf die Menschen an wie auf den Ort." : "Because sometimes, finding a home is as much about the people as it is about the place."}</p>
             </div>
           </div>
         </section>
@@ -119,20 +120,20 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           </ul>
         </section>
 
-        <section lang={de ? "de" : "en"} aria-labelledby="about-how-it-works">
+        <section lang={de ? "de" : "en"} aria-labelledby="about-how-it-works" className="max-md:text-center">
           <h2 id="about-how-it-works" className="v6-h1 text-petrol">{de ? "So funktioniert’s." : "How it works."}</h2>
           <ol className="mt-6 grid gap-x-8 gap-y-5 md:grid-cols-3 md:gap-y-1 lg:gap-x-12">
             {(de ? [
-              ["Werde Teil der Gemeinschaft", "Bewirb dich über eine Einladung und bestätige deine Identität, um Teil von SimbaCasa zu werden."],
+              ["Werde Teil der Gemeinschaft", "Bewirb dich über unsere bestehende Telegram-Community oder lass dich persönlich von einem Mitglied einladen."],
               ["Finde oder teile ein Zuhause", "Entdecke Wohnangebote, veröffentliche ein Gesuch oder teile dein eigenes Zuhause."],
-              ["Nimm Kontakt auf", "Vernetze dich mit anderen Mitgliedern und vereinbart euren Aufenthalt direkt miteinander."],
+              ["Nimm Kontakt auf", "Nimm Kontakt zu anderen Mitgliedern auf und vereinbart die Details direkt miteinander."],
             ] : [
-              ["Join the community", "Apply through an invitation and complete your identity verification to become part of SimbaCasa."],
-              ["Find or share a home", "Explore home offers, post a search or share your own place."],
-              ["Get in touch", "Connect with other members and arrange your stay directly with each other."],
+              ["Join the pride.", "Apply through our existing Telegram community or receive a personal invitation from a member."],
+              ["Find or share a home.", "Discover homes, publish your own offer or let the community know what you're looking for."],
+              ["Make a connection.", "Get in touch with other members and agree on the details directly with each other."],
             ]).map(([title, detail]) => <li key={title} className="md:row-span-2 md:grid md:grid-rows-subgrid">
               <h3 className={editorialSubheading}>{title}</h3>
-              <p className={`max-w-[52ch] max-md:mt-1 ${editorialBody}`}>{detail}</p>
+              <p className={`max-w-[52ch] max-md:mx-auto max-md:mt-1 ${editorialBody}`}>{detail}</p>
             </li>)}
           </ol>
         </section>
@@ -143,13 +144,10 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
             {de ? "ein besserer Ort für alle." : "a better place for all."}
           </h2>
           <div className={`mx-auto mt-4 max-w-[43rem] space-y-3 ${editorialBody}`}>
-            <p>
-              {de
-                ? "Wir möchten, dass SimbaCasa für alle zugänglich bleibt. Sobald du Teil der Community bist, kannst du Wohnangebote entdecken und andere Mitglieder ohne Jahresmitgliedschaft kontaktieren."
-                : "We want SimbaCasa to remain accessible to everyone. Once you join the community, you can explore homes and get in touch with other members without an annual membership."}
-              {" "}{publishingCopy}
-            </p>
-            <p>{de ? "Dein Beitrag hilft uns, SimbaCasa unabhängig und zugänglich zu halten." : "Your contribution helps us keep SimbaCasa independent and accessible."}</p>
+            <p>{de ? "Wir möchten, dass SimbaCasa unabhängig, fair und zugänglich bleibt." : "We want SimbaCasa to remain independent, fair and accessible."}</p>
+            <p>{joiningCopy} {de ? "Sobald dein Konto aktiviert ist, kannst du ohne laufende Mitgliedschaft mit anderen Mitgliedern in Kontakt treten." : "Once your account is activated, you can connect with other members without an ongoing membership."}</p>
+            <p>{publishingCopy}</p>
+            <p>{de ? "Wir verlangen keine Provision auf eure Miete. Eure Beiträge helfen uns, SimbaCasa zu betreuen und weiterzuentwickeln." : "We don't take a commission on your rent. Your contributions help us look after and continue developing SimbaCasa."}</p>
           </div>
           <Link href={de ? "/membership?lang=de" : "/membership"} className="btn mt-5 min-h-11 !rounded-none !border-petrol bg-[var(--pastel-seafoam,#a8cdc0)] text-petrol hover:bg-petrol-tint">{de ? "So funktioniert die Mitgliedschaft" : "How membership works"}</Link>
         </section>

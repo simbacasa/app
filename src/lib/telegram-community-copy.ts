@@ -51,12 +51,12 @@ const messages = {
     ["Kleine Neuigkeiten aus deiner Runde! 🦁", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
   ],
   connectedGuest: [
-    ["You found a home! ☀️", "Happy for you. Make yourself at home.", "My connections", "/profile"],
-    ["Du hast ein Zuhause gefunden! ☀️", "Wir freuen uns für dich. Fühl dich wie zu Hause.", "Meine Kontakte", "/profile"],
+    ["A home found. ☀️", "Happy for you. Make yourself at home.", "My connections", "/profile"],
+    ["Ein Zuhause gefunden. ☀️", "Wir freuen uns für dich. Fühl dich wie zu Hause.", "Meine Kontakte", "/profile"],
   ],
   connectedHost: [
-    ["Your home found someone! 🦁", "Thanks for sharing a little part of your world.", "My posts", "/my-listings"],
-    ["Jemand hat dein Zuhause gefunden! 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],
+    ["A home shared. 🦁", "Thanks for sharing a little part of your world.", "My posts", "/my-listings"],
+    ["Ein Zuhause geteilt. 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],
   ],
   offer: [
     ["Your home is on the Noticeboard! 🏠", "", "View my post", "/listing/"],

@@ -1,4 +1,4 @@
-import { communityLanguage } from "./transactional-email/language";
+import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, ne, or, sql } from "drizzle-orm";
@@ -49,11 +49,12 @@ export function requestAccountEmail(userId: string, email: string) {
 }
 
 export async function sendAccountEmailLink(email: string, token: string) {
+  const locale = communityEmailLanguage;
   const url = siteUrl(`/account-email/confirm?token=${encodeURIComponent(token)}`);
-  const copy = emailCatalogue["verify-email"][communityLanguage];
+  const copy = emailCatalogue["verify-email"][locale];
   return sendAccountEmail(`verify-account:${hash(token)}`, email,
     copy.subject, `${copy.intro}\n\n${url}`,
-    { scenario: "verify-email", locale: communityLanguage, actionUrl: url });
+    { scenario: "verify-email", locale, actionUrl: url });
 }
 
 export async function verifyAccountEmail(token: string, onVerified?: (userId: string) => void) {

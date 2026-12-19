@@ -372,7 +372,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await db`select id from publishing_memberships where user_id=${member}`).toEqual([]);
   });
 
-  it("queues the bilingual grace email once when no advance warning was sent", async () => {
+  it("queues the grace email once when no advance warning was sent", async () => {
     enableTestBillingMail();
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
     await db`insert into membership_billing (user_id,status,email,locale,consent_version,consent_at,contribution_cents,billing_interval)
@@ -385,8 +385,8 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await sendMemberNotices(end);
     await sendMemberNotices(shift(end, 4));
     await sendMemberNotices(shift(end, 4));
-    expect(await db`select payload->'design'->'delivery'->'en'->>'subject' as en, payload->'design'->'delivery'->'de'->>'subject' as de from membership_billing_mail where user_id=${member} order by key`).toEqual([
-      { en: "Your posts are still online.", de: "Deine Beiträge sind noch online." },
+    expect(await db`select payload->'design'->>'locale' as locale, payload->>'subject' as subject, payload->'design'->'delivery' as delivery from membership_billing_mail where user_id=${member} order by key`).toEqual([
+      { locale: "en", subject: "Your posts are still online.", delivery: null },
     ]);
   });
 

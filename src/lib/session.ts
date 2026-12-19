@@ -122,7 +122,7 @@ export class IdCheckRequiredError extends Error {
   }
 }
 class ContactVerificationRequiredError extends Error {
-  constructor() { super("Verify your ID to contact the host."); }
+  constructor() { super("Verify your ID to get in touch."); }
 }
 
 export class ForbiddenError extends Error {

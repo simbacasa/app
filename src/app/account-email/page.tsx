@@ -5,6 +5,7 @@ import { currentUser } from "@/lib/session";
 import { billingFor } from "@/lib/membership-renewal";
 import { pendingAccountEmail } from "@/lib/account-email";
 import { AccountEmailForm } from "@/components/account-email-form";
+import { ApplicationScene } from "@/components/v6/application-scene";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 export const metadata = { robots: { index: false }, referrer: "no-referrer" as const };
@@ -24,6 +25,7 @@ export default async function AccountEmailPage({ searchParams }: { searchParams:
   const suggested = billing?.email || (account?.emailVerified && !account.email.endsWith(".invalid") ? account.email : undefined);
   return <section data-focused-screen className="special-window mx-auto my-6 w-[calc(100%-1.5rem)] max-w-md border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]" lang={de ? "de" : "en"}>
     <WindowTitleBar label="SimbaCasa" />
+    <ApplicationScene scene="email" />
     <div className="space-y-4 p-5">
       <h1 className="v6-h2 text-petrol">{de ? "Deine Konto-E-Mail" : "Your account email"}</h1>
       {query.status === "verified" && <p role="status">{de ? "Deine E-Mail-Adresse ist bestätigt." : "Your email address is verified."}</p>}

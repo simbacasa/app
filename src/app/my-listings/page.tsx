@@ -93,14 +93,14 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
       {feedback.length > 0 && (
         <section aria-label="After your stays" className="mb-12 space-y-3">
           {feedback.map((s) => {
-            const name = s.other.name ?? (s.asHost ? "your guest" : "your host");
+            const name = s.other.name ?? "the other member";
             return (
               <article key={s.id} className="card p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <Avatar name={s.other.name} image={s.other.image} size={40} />
                   <div className="min-w-0">
                     <h2 className="display text-[1.375rem] leading-tight text-ink">How did the stay with {name} go?</h2>
-                    <p className="text-sm text-ink-muted truncate">{s.asHost ? "Your guest at" : "Your stay at"} {s.listingTitle}</p>
+                    <p className="text-sm text-ink-muted truncate">Arrangement for {s.listingTitle}</p>
                   </div>
                 </div>
                 <div className="mt-4"><StayFeedbackForm stayId={s.id} onSavedHref={withMyPostsOrigin("/my-listings?feedback=sent", from)} /></div>
@@ -119,7 +119,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                 <div className="flex items-center gap-3">
                   <Avatar name={s.other.name} image={s.other.image} size={36} />
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{s.other.name ?? "Your " + (s.asHost ? "guest" : "host")}</p>
+                    <p className="font-medium truncate">{s.other.name ?? "The other member"}</p>
                     <p className="text-sm text-ink-soft truncate">
                       {s.asHost ? "Stayed at" : "Your stay at"} {s.listingTitle}
                     </p>

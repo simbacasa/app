@@ -259,7 +259,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <Moment title={tab === "people" ? "Your home is up." : "Your search is up."} className="mt-5 max-w-xl">
           {tab === "people"
             ? "Here's who's looking, best fit with your home first. Only members can get in touch."
-            : "Here are the homes, best fit with your search first. Hosts can find your search too."}{" "}
+            : "Homes that best fit your search appear first. Members with a suitable home can find your search too."}{" "}
           <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
             {tab === "people" ? "See your post" : "See your search"}
           </Link>

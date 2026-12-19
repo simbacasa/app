@@ -1,4 +1,4 @@
-import { communityLanguage } from "./transactional-email/language";
+import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
 import { createHash } from "node:crypto";
@@ -100,7 +100,7 @@ export async function onMemberApproved(userId: string) {
       const notice = launchWaiverAt(person) ? "freeJoining" : "joiningContribution";
       const tasks = [sendCommunityMessage(userId, "community-joining-request", notice)];
       if (person.accountEmail && person.communityApprovedAt) {
-        const locale = communityLanguage;
+        const locale = communityEmailLanguage;
         const copy = emailCatalogue["ready-to-join"][locale];
         const url = siteUrl("/join/activate");
         const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
@@ -184,7 +184,7 @@ export async function onCommunityActivated(userId: string) {
 async function nameOf(userId: string): Promise<string> {
   const [row] = await getDb().select({ name: users.name, handle: users.telegramHandle })
     .from(users).where(eq(users.id, userId)).limit(1);
-  return row?.name ?? row?.handle ?? "Your host"; // handles are stored with their @
+  return row?.name ?? row?.handle ?? "The member you connected with"; // handles are stored with their @
 }
 
 /** Notify both people once a successful stay is recorded. */

@@ -4,7 +4,7 @@ import { reviewIdCheck } from "../id-check";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, parseJoiningAmount, recordJoiningPayment } from "../community-joining";
+import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, recordJoiningPayment } from "../community-joining";
 import * as stripeMembership from "../stripe-membership";
 import { reconcileListingVisibility } from "../membership-visibility";
 
@@ -245,17 +245,10 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     const [untouched] = await db`SELECT status FROM listings WHERE id=${archived}`;
     expect(untouched.status).toBe("archived");
   });
-  it("parses a chosen amount from €0 to €5", () => {
-    expect(parseJoiningAmount("5")).toBe(500);
-    expect(parseJoiningAmount("2,50")).toBe(250);
-    expect(parseJoiningAmount("0")).toBe(0);
-    expect(parseJoiningAmount("0.5")).toBe(50);
-    for (const bad of ["5.01", "-1", "abc", "", "1.234", null]) expect(parseJoiningAmount(bad)).toBeNull();
-  });
-
   it("settles a paid checkout at the chosen amount and rejects a mismatch or one below €0.50", async () => {
     for (const [id, cents, paid, activates] of [
       ["itest_chosen_250", "250", 250, true],
+      ["itest_chosen_1200", "1200", 1200, true],
       ["itest_chosen_mismatch", "250", 500, false],
       ["itest_chosen_tiny", "10", 10, false],
     ] as const) {
@@ -289,12 +282,13 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_synthetic");
     vi.stubEnv("STRIPE_COMMUNITY_JOINING_PRICE", "price_test_joining");
     try {
-      await expect(beginJoiningCheckout(id, "en", null, 20)).rejects.toThrow("amount");
-      await expect(beginJoiningCheckout(id, "en", null, 600)).rejects.toThrow("amount");
-      expect(await beginJoiningCheckout(id, "en", null, 250)).toBe("https://checkout.stripe.test/chosen");
+      await expect(beginJoiningCheckout(id, "en", null, 150)).rejects.toThrow("amount");
+      await expect(beginJoiningCheckout(id, "en", null, 50)).rejects.toThrow("amount");
+      await expect(beginJoiningCheckout(id, "en", null, 100_000_000)).rejects.toThrow("amount");
+      expect(await beginJoiningCheckout(id, "en", null, 1200)).toBe("https://checkout.stripe.test/chosen");
       expect(create).toHaveBeenCalledWith(expect.objectContaining({
-        line_items: [{ price_data: { currency: "eur", product: "prod_test_joining", unit_amount: 250, tax_behavior: "inclusive" }, quantity: 1 }],
-        metadata: expect.objectContaining({ joiningAmount: "250" }),
+        line_items: [{ price_data: { currency: "eur", product: "prod_test_joining", unit_amount: 1200, tax_behavior: "inclusive" }, quantity: 1 }],
+        metadata: expect.objectContaining({ joiningAmount: "1200" }),
       }), expect.anything());
     } finally {
       stripe.mockRestore();

@@ -32,7 +32,7 @@ describe("approved transactional email collection", () => {
             expect(rendered.text).toContain(actionUrl);
           } else {
             expect(rendered.html).toContain("SC-42");
-            expect(rendered.text).toBe(message);
+            expect(rendered.text).toContain(message);
           }
           const noAction = renderTransactionalEmail({ scenario, locale }, message);
           expect(noAction.html).not.toContain('href=""');
@@ -74,23 +74,38 @@ describe("approved transactional email collection", () => {
     }
   });
 
-  it("keeps a labelled fallback link and the full link in the plain-text verification email", () => {
+  it("uses one action and keeps the full link in the plain-text verification email", () => {
     vi.stubEnv("BETTER_AUTH_URL", "https://simbacasa.com");
     try {
       const url = "https://simbacasa.com/account-email/confirm?token=synthetic";
       const result = renderTransactionalEmail({ scenario: "verify-email", locale: "en", actionUrl: url }, "Example");
-      expect(result.html).toContain(`href="${url}">Open the link</a>`);
+      expect(result.html.split(`href="${url}"`)).toHaveLength(2);
       expect(result.html).not.toContain(`>${url}<`);
       expect(result.text).toContain(url);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("keeps one copy of each reminder action and cancellation link in HTML", () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://simbacasa.com");
+    try {
+      const actionUrl = "https://simbacasa.com/profile/membership";
+      const cancel = "https://simbacasa.com/membership/cancel?lang=en";
+      const body = `Your renewal is on 1 January.\n\n${actionUrl}\nCancel: ${cancel}`;
+      const result = renderTransactionalEmail({ scenario: "renewal-reminder-7", locale: "en", actionUrl }, body);
+      expect(result.html.split(`href="${actionUrl}"`)).toHaveLength(2);
+      expect(result.html.split('href="https://simbacasa.com/membership/cancel"')).toHaveLength(2);
+      expect(result.html).not.toContain(`>${actionUrl}<`);
+      expect(result.text).toBe(body);
     } finally { vi.unstubAllEnvs(); }
   });
 
   it("keeps the original contract text and escapes untrusted records in HTML", () => {
     const text = 'Contract reference: SC-42\nName: <img src=x onerror=alert(1)>\n{{action_url}}';
     const result = renderTransactionalEmail({ scenario: "membership-contract", locale: "en" }, text);
-    expect(result.text).toBe(text);
+    expect(result.text.startsWith(text)).toBe(true);
+    expect(result.text).toContain("/membership/withdraw");
     expect(result.html).toContain("Contract reference: SC-42<br>Name: &lt;img");
-    expect(result.html).toContain("{{action_url}}<br>");
+    expect(result.html).toContain("{{action_url}}");
     expect(result.html).not.toContain("<img src=x");
   });
 

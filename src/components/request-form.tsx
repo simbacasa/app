@@ -490,7 +490,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       </details>
 
       <Section title="About your stay"
-               hint="Optional. Why you're coming, what you'll be doing, anything a host should know. Your profile already says who you are.">
+               hint="Optional. Tell members what brings you here or what would make a home work for you. Your profile already introduces you.">
         <div>
           <textarea suppressHydrationWarning id="note" className="field min-h-28" value={note} maxLength={REQUEST_NOTE_MAX}
                     aria-label="About your stay" onChange={(e) => setNote(e.target.value)}

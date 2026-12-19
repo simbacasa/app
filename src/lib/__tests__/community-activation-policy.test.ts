@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { communityActivationPending, eligibleForActivation, inFreeLaunch } from "../community-activation-policy";
+import { communityActivationPending, eligibleForActivation, inFreeLaunch, parseJoiningAmount } from "../community-activation-policy";
 import { isRecurringContribution, recurringContributionCents } from "../membership-contribution";
 
 const approvedAt = new Date("2027-04-04T11:00:00Z");
@@ -46,4 +46,13 @@ describe("recurring contributions", () => {
     expect(recurringContributionCents("5.50", "month")).toBeNull();
     expect(recurringContributionCents("30,50", "year")).toBeNull();
   });
+});
+
+it("accepts zero or whole-euro joining contributions including amounts above €5", () => {
+  for (const euros of [0, 1, 2, 3, 4, 5, 6, 20, 999999]) {
+    expect(parseJoiningAmount(String(euros))).toBe(euros * 100);
+  }
+  for (const invalid of ["0.50", "1.5", "2,50", "5.01", "1000000", "-1", "", null]) {
+    expect(parseJoiningAmount(invalid)).toBeNull();
+  }
 });

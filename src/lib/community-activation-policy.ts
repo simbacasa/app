@@ -3,6 +3,15 @@ import { todayInBerlin } from "./dates";
 import { chargingStartDay } from "./publishing-rights";
 
 export const JOINING_CENTS = 500;
+export const MAX_JOINING_CENTS = 99_999_900;
+
+/** A voluntary contribution is zero or a whole-euro amount within the checkout limit. */
+export function parseJoiningAmount(value: unknown): number | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!/^\d+$/.test(text)) return null;
+  const cents = Number(text) * 100;
+  return cents <= MAX_JOINING_CENTS ? cents : null;
+}
 
 type Activation = Partial<Pick<User, "communityActivationRequired" | "communityActivatedAt" | "communityEntrySource">>;
 type Approval = Pick<User, "isBanned" | "memberStatus" | "idCheckStatus" | "accountEmailVerifiedAt"

@@ -1,18 +1,32 @@
-import type { EmailDesign, EmailLanguage, EmailScenario } from "./render";
+import type { EmailLanguage, EmailScenario } from "./render";
 
-export const communityLanguage = "en" as const;
+export const communityEmailLanguage = "en" as const;
 
-const contractualScenarios = new Set<EmailScenario>([
-  "membership-contract", "renewal-reminder-30", "renewal-reminder-7",
-  "renewal-confirmation-required", "renewal-recovered", "payment-failed", "payment-failed-reminder", "unpaid-ended",
-  "membership-reactivated", "membership-ending", "membership-ended-posts", "posts-grace",
-  "cancellation-received", "cancellation-confirmed", "withdrawal-received", "refund-confirmed",
-]);
+export const emailPurpose = {
+  "verify-email": "community",
+  "ready-to-join": "community",
+  "membership-contract": "contract",
+  "renewal-reminder-30": "disclosure-review",
+  "renewal-reminder-7": "disclosure-review",
+  "membership-reactivated": "community",
+  "membership-ending": "community",
+  "membership-ended-posts": "community",
+  "payment-failed": "disclosure-review",
+  "payment-failed-reminder": "disclosure-review",
+  "refund-confirmed": "declaration",
+  "unpaid-ended": "disclosure-review",
+  "cancellation-received": "declaration",
+  "cancellation-confirmed": "declaration",
+  "withdrawal-received": "declaration",
+  "posts-grace": "community",
+  "posts-paused": "community",
+  "posts-restored": "community",
+  "reactivated-combined-offer": "community",
+  "reactivated-combined-search": "community",
+  "renewal-confirmation-required": "disclosure-review",
+  "renewal-recovered": "disclosure-review",
+} as const satisfies Record<EmailScenario, "community" | "contract" | "declaration" | "disclosure-review">;
 
-export function isContractualEmail(scenario: EmailScenario) {
-  return contractualScenarios.has(scenario);
-}
-
-export function bilingualDelivery(variant: (locale: EmailLanguage) => NonNullable<EmailDesign["delivery"]>["en"]) {
-  return { en: variant("en"), de: variant("de") };
+export function recordedEmailLanguage(locale?: string | null): EmailLanguage {
+  return locale === "de" ? "de" : "en";
 }

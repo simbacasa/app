@@ -38,8 +38,8 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   return <CommunityActivationWindow de={de} launch>
       <p>{de ? "Deine Bewerbung wurde angenommen. Schön, dass du da bist!" : "Your application has been approved. We're happy to have you with us!"}</p>
       {checkout
-        ? <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst auch weniger geben, bis 0 €."
-          : "To join, we suggest a one-time contribution of €5. You're welcome to give less, even nothing."}</p>
+        ? <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst kostenlos beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
+          : "To join, we suggest a one-time contribution of €5. You can join for free or choose a whole-euro contribution of €1 or more."}</p>
         : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
           : "Contributions aren't available right now. You can join for free."}</p>}
       {checkout && vatNote && <p className="text-sm text-ink-muted">{vatNote}</p>}
@@ -47,8 +47,8 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
       {pending && <p role="status">{de ? "Die Zahlungsbestätigung steht noch aus. Lade diese Seite später erneut."
         : "The payment confirmation is still pending. Check this page again in a moment."}</p>}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
-      {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen Betrag zwischen 0,50 € und 5 €."
-        : "Please choose €0 or an amount between €0.50 and €5."}</p>}
+      {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag ab 1 €."
+        : "Please choose €0 or a whole-euro amount of €1 or more."}</p>}
       {query.status === "unavailable" && <ContactUs topic="account" context="activation" />}
       {query.status === "unavailable" && joiningCheckoutEnabled() &&
         <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}

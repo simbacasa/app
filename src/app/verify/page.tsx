@@ -14,6 +14,7 @@ import { currentUser } from "@/lib/session";
 import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { IdCheckForm } from "@/components/id-check-form";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
+import { ApplicationScene } from "@/components/v6/application-scene";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 export const dynamic = "force-dynamic";
@@ -77,33 +78,38 @@ export default async function VerifyPage({ searchParams }: {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
       <BackToSimbaCasa de={de} />
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>
-        <LegalLanguageSelector locale={de ? "de" : "en"} />
-      </div>
-      <h1 className="v6-h1">{de ? "Deine Identität bestätigen" : "Confirm your identity"}</h1>
-      <p className="mt-3 max-w-prose text-body text-ink-muted">
-        {de ? "Wir prüfen die Identität aller Mitglieder, damit du weißt, mit wem du in Kontakt bist. Nur das SimbaCasa-Team sieht dein Ausweisfoto und Selfie. Beide bleiben privat."
-          : "We check everyone’s identity so you know who you’re connecting with. Only the SimbaCasa team can see your ID photo and selfie. Both stay private."}
-      </p>
-      {!showUpload && (
-        <Link href="/legal#id-photos" className="v6-link mt-1 inline-flex min-h-11 items-center text-sm">
-          {de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
-        </Link>
-      )}
+      <section className="special-window border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="identity-check-heading">
+        <WindowTitleBar label="SimbaCasa" />
+        {showUpload && <ApplicationScene scene="identity" />}
+        <div className="px-4 py-4 sm:p-5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>
+            <LegalLanguageSelector locale={de ? "de" : "en"} />
+          </div>
+          <h1 id="identity-check-heading" className="v6-h1">{de ? "Deine Identität bestätigen" : "Confirm your identity"}</h1>
+          <p className="mt-3 max-w-prose text-body text-ink-muted">
+            {de ? "Wir prüfen die Identität aller Mitglieder, damit du weißt, mit wem du in Kontakt bist. Nur das SimbaCasa-Team sieht dein Ausweisfoto und Selfie. Beide bleiben privat."
+              : "We check everyone’s identity so you know who you’re connecting with. Only the SimbaCasa team can see your ID photo and selfie. Both stay private."}
+          </p>
+          {!showUpload && (
+            <Link href="/legal#id-photos" className="v6-link mt-1 inline-flex min-h-11 items-center text-sm">
+              {de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
+            </Link>
+          )}
 
-      <div className="mt-4">
-        {user.idCheckStatus === "rejected" && (
-          <RetroError title={de ? "Bitte versuche es noch einmal" : "Please try again"} className="mb-4">
-            {de ? "Wir konnten deine Identität anhand der letzten Fotos nicht bestätigen. Du kannst neue Fotos senden." : "We couldn’t confirm your identity from the last photos. You can send new ones."}
-          </RetroError>
-        )}
-        {showUpload ? <IdCheckForm backHref={user.onboardingCompletedAt ? next : `${join}&step=profile`} next={next} de={de} /> : (
-          <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
-        )}
-        {(!showUpload || user.idCheckStatus === "rejected") && <ContactUs topic="technical" context="identity" email={user.accountEmail} />}
-      </div>
-
+          <div className="mt-4">
+            {user.idCheckStatus === "rejected" && (
+              <RetroError title={de ? "Bitte versuche es noch einmal" : "Please try again"} className="mb-4">
+                {de ? "Wir konnten deine Identität anhand der letzten Fotos nicht bestätigen. Du kannst neue Fotos senden." : "We couldn’t confirm your identity from the last photos. You can send new ones."}
+              </RetroError>
+            )}
+            {showUpload ? <IdCheckForm backHref={user.onboardingCompletedAt ? next : `${join}&step=profile`} next={next} de={de} /> : (
+              <RetroError title="Upload unavailable">{ID_UPLOAD_UNAVAILABLE}</RetroError>
+            )}
+            {(!showUpload || user.idCheckStatus === "rejected") && <ContactUs topic="technical" context="identity" email={user.accountEmail} />}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

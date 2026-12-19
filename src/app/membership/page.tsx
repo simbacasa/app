@@ -1,6 +1,5 @@
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
-import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { Notification } from "@/components/v6/notification";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -14,7 +13,7 @@ import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { formatDay, todayInBerlin } from "@/lib/dates";
-import { chargingStartDay } from "@/lib/publishing-rights";
+import { chargingHasStarted, publishingNow } from "@/lib/publishing-rights";
 import { currentUser } from "@/lib/session";
 import { isStripeConfigured, membershipEnd } from "@/lib/stripe-membership";
 
@@ -23,21 +22,17 @@ export const dynamic = "force-dynamic";
 
 const membershipDetails = {
   en: [
-    ["What can I do without an annual membership?", "Applying and browsing are free. Once your verified account is activated, you can explore homes, contact members and invite friends."],
-    ["When do I need a Roaring Membership?", "Publishing is free during our first six weeks. Afterwards, you'll need an active membership to publish new offers or searches, relist them or make major changes such as adding photos or changing dates.\nPosts published during the free launch remain free to maintain and edit for as long as they remain eligible. The seven-day grace period also applies to eligible paid posts."],
+    ["Which changes to a post need a Roaring Membership?", "Once paid publishing starts, you need an active Roaring Membership to relist a post or make major changes such as adding photos or changing dates. Eligible posts from the free launch can still be maintained and edited for free."],
     ["Does paying more give me more benefits?", "No. All three contribution options include the same membership benefits. How much you contribute is up to you."],
     ["Where does my contribution go?", "Your contribution helps us run and improve SimbaCasa, look after our community and keep home sharing fair and accessible."],
-    ["What if I can't afford the membership?", "Get in touch with us. We'll look at your situation together, privately and individually."],
     ["Can I change my contribution?", "Of course. You can change your contribution in your membership settings. The new amount takes effect at your next renewal."],
     ["Can I cancel my membership?", "Yes. You can cancel through your membership settings. Your membership remains active until the end of your paid period and won't renew."],
     ["What happens to my posts when my membership ends?", "Eligible paid posts remain visible for another seven days. Afterwards, they're hidden but kept saved for you. You can still edit eligible posts during those seven days, and eligible posts can go live again when you renew your membership.\nPosts protected by our free-launch conditions remain visible while eligible, and your verified community access continues."],
   ],
   de: [
-    ["Was kann ich ohne Jahresmitgliedschaft tun?", "Die Bewerbung und das Stöbern sind kostenlos. Sobald dein verifiziertes Konto aktiviert ist, kannst du nach einem Zuhause suchen, Mitglieder kontaktieren und Freunde einladen."],
-    ["Wann brauche ich eine Roaring Membership?", "In den ersten sechs Wochen kannst du kostenlos veröffentlichen. Danach brauchst du eine aktive Mitgliedschaft, um Angebote oder Gesuche neu oder erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen.\nBeiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos pflegen und bearbeiten, solange sie die üblichen Voraussetzungen erfüllen. Für berechtigte Beiträge aus der bezahlten Mitgliedschaft gilt die siebentägige Übergangsfrist."],
+    ["Für welche Änderungen brauche ich eine Roaring Membership?", "Sobald das Veröffentlichen kostenpflichtig wird, brauchst du eine aktive Roaring Membership, um einen Beitrag erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen. Beiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos pflegen und bearbeiten, solange sie die üblichen Voraussetzungen erfüllen."],
     ["Habe ich mehr Vorteile, wenn ich mehr zahle?", "Nein. Alle drei Beiträge bieten dieselben Vorteile. Wie viel du beiträgst, entscheidest du."],
     ["Wofür wird mein Beitrag verwendet?", "Dein Beitrag hilft uns, SimbaCasa zu betreiben und weiterzuentwickeln, uns um die Community zu kümmern und das Teilen von Wohnraum fair und zugänglich zu halten."],
-    ["Was, wenn ich mir die Mitgliedschaft nicht leisten kann?", "Melde dich bei uns. Wir schauen uns deine Situation gemeinsam mit dir an, vertraulich und individuell."],
     ["Kann ich meinen Beitrag ändern?", "Klar. Du kannst deinen Beitrag in den Einstellungen deiner Mitgliedschaft ändern. Der neue Betrag gilt ab der nächsten Verlängerung."],
     ["Kann ich meine Mitgliedschaft kündigen?", "Ja. Du kannst in den Einstellungen deiner Mitgliedschaft kündigen. Sie bleibt bis zum Ende des bezahlten Zeitraums aktiv und verlängert sich danach nicht."],
     ["Was passiert mit meinen Beiträgen, wenn meine Mitgliedschaft endet?", "Berechtigte Beiträge aus der bezahlten Mitgliedschaft bleiben noch sieben Tage sichtbar. Danach werden sie ausgeblendet und bleiben für dich gespeichert. Du kannst berechtigte Beiträge in diesen sieben Tagen weiter bearbeiten. Wenn du deine Mitgliedschaft erneuerst, können sie wieder online gehen.\nGeschützte Beiträge aus der kostenlosen Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen. Dein Zugang zur verifizierten Community bleibt bestehen."],
@@ -45,8 +40,7 @@ const membershipDetails = {
 };
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
-  const startDay = chargingStartDay();
-  const freePosting = inFreeLaunch(new Date());
+  const launchEnded = chargingHasStarted(publishingNow());
   const [viewer, { paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
   const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
   const recurring = membershipPaymentsEnabled();
@@ -87,7 +81,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </p>
           <p className="mt-2 max-w-prose text-pretty leading-relaxed text-ink-muted">
             {de ? "Mit deinem Beitrag hilfst du uns, SimbaCasa unabhängig, fair und zugänglich zu halten und eine Community aufzubauen, in der wir einander vertrauen können."
-              : "Your contribution helps us keep SimbaCasa independent, fair and accessible, while growing a community built on trust."}
+              : "Your contribution helps us keep SimbaCasa independent, fair and accessible and look after the community we’ve built together."}
           </p>
         </div>
         <LionSeal size={104} className="col-start-2 row-start-1 !size-10 sm:row-span-2 sm:!size-20 lg:!size-[6.5rem]" />
@@ -128,32 +122,33 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       </section>
 
       <section aria-labelledby="membership-community" className="mt-8 max-w-prose border-t border-line pt-5">
-        <h2 id="membership-community" className="v6-h2 text-petrol">{de ? "Teil der Community sein" : "Being part of the pride"}</h2>
+        <h2 id="membership-community" className="v6-h2 text-petrol">{de ? "Teil der Community sein" : "Being part of the pride."}</h2>
         <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
-          <p>{de ? "Sobald dein Konto aktiviert ist, kannst du nach einem Zuhause suchen, Mitglieder kontaktieren und Freunde einladen. Eine Jahresmitgliedschaft brauchst du dafür nicht."
-            : "Once your account is activated, you can explore homes, connect with members and invite friends without an annual membership."}</p>
+          <p>{de ? "Als verifiziertes Mitglied von SimbaCasa kannst du nach einem Zuhause suchen, mit anderen Mitgliedern in Kontakt treten und Freunde einladen. Dafür brauchst du keine Jahresmitgliedschaft."
+            : "Once you're a verified member of SimbaCasa, you can explore homes, connect with other members and invite friends without an annual membership."}</p>
+          <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst kostenlos beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
+            : "When joining the community, we suggest a one-time contribution of €5. You can join for free or choose a whole-euro contribution of €1 or more."}</p>
           <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
-            : "A Roaring Membership lets you publish your own home offers and searches."}</p>
-          <p>{de ? "Für die Aktivierung deines verifizierten Kontos schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst auch weniger geben, bis 0 €."
-            : "To activate your verified account, we suggest a one-time contribution of €5. You're welcome to give less, even nothing."}</p>
+            : "A Roaring Membership allows you to publish your own home offers and searches."}</p>
         </div>
 
-        <h3 className="v6-h2 mt-5 text-petrol">{de ? "Unser Geschenk zum Start" : "Our launch gift"}</h3>
+        <h3 className="v6-h2 mt-5 text-petrol">{de ? "Unser Geschenk zum Start" : "Our launch gift."}</h3>
         <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
-          <p>{de ? "In den ersten sechs Wochen ist das Veröffentlichen kostenlos. Für berechtigte Bewerbungen aus der Startphase entfällt auch der Beitrittsbeitrag."
-            : "During our first six weeks, publishing is free. We're also waiving the joining contribution for eligible launch applicants."}</p>
-          <p>{de ? "Wenn deine Bewerbung die Voraussetzungen erfüllt und vor Ende der Startphase eingeht, entfällt der Beitrag auch bei einer späteren Zusage."
-            : "If you qualify and submit your application before the cutoff, the waiver still applies if you're approved later."}</p>
-          {freePosting && startDay !== null && <p>{de ? `Für neue Beiträge brauchst du ab dem ${formatDay(startDay, locale)} eine Jahresmitgliedschaft.`
-            : `New posts require an annual membership from ${formatDay(startDay, locale)}.`}</p>}
+          <p>{launchEnded
+            ? de ? "In den ersten sechs Wochen war das Veröffentlichen kostenlos. Für neue Beiträge brauchst du jetzt eine Roaring Membership."
+              : "Publishing was free for our first six weeks. New posts now need a Roaring Membership."
+            : de ? "Zum Start dieses neuen Kapitels von SimbaCasa kannst du in den ersten sechs Wochen kostenlos veröffentlichen."
+              : "To celebrate this new chapter of SimbaCasa, publishing is free for the first six weeks."}</p>
+          <p>{de ? "Beiträge aus dieser Zeit bleiben kostenlos, solange sie die üblichen Voraussetzungen erfüllen."
+            : "Any posts published during this period remain free for as long as they remain eligible."}</p>
         </div>
       </section>
 
       <section aria-labelledby="membership-hardship" className="mt-8 max-w-prose border-t border-line pt-5">
         <h2 id="membership-hardship" className="v6-h2 text-petrol">{de ? "Geld sollte kein Hindernis sein." : "Money shouldn't stand in the way."}</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          {de ? "Wenn du dir die Mitgliedschaft nicht leisten kannst, melde dich bei uns. Wir schauen, was wir tun können. Vielleicht bitten wir dich um einen Nachweis zu deiner finanziellen Situation."
-            : "If you can't afford the membership, please reach out to us. We'll see what we can do. We may ask for proof of your financial situation."}
+          {de ? "Wenn du dir eine Roaring Membership nicht leisten kannst, melde dich bei uns. Wir schauen gemeinsam, was möglich ist."
+            : "If you can't afford a Roaring Membership, get in touch with us. We'll see what we can do, together."}
         </p>
         <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/membership/support?lang=${locale}`}>
           {de ? "Kontakt aufnehmen" : "Get in touch"}
