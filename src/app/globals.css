@@ -1104,10 +1104,12 @@
 }
 
 .landing-nav-row {
-  --landing-nav-gutter: clamp(1rem, 3vw, 2rem);
-  inline-size: 100%;
-  block-size: var(--landing-masthead, 3.5rem);
-  padding-inline: var(--landing-nav-gutter);
+  --landing-nav-gutter: var(--landing-gutter, 0.75rem);
+  inline-size: calc(100% - 2 * var(--landing-nav-gutter));
+  max-inline-size: var(--landing-window-width, 62rem);
+  min-block-size: var(--landing-masthead, 3.5rem);
+  align-items: flex-end;
+  padding-block-start: 0.375rem;
 }
 
 .landing-page {
@@ -1154,7 +1156,7 @@
 
 .landing-hero {
   position: relative;
-  padding: clamp(0.35rem, 1vw, 0.85rem) var(--landing-gutter) clamp(2.5rem, 5vw, 4.5rem);
+  padding: 1.25rem var(--landing-gutter) clamp(2.5rem, 5vw, 4.5rem);
 }
 
 .landing-landscape {

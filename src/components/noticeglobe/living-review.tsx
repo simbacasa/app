@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { featuredDestinations, publicFeaturedDestinations } from "@/lib/noticeglobe-featured";
 import { GlobeCanvas, NoticeGlobe } from "./noticeglobe";
 import { reviewDestinations } from "./city-registry";
@@ -24,17 +24,14 @@ const levels = [
 ] as const;
 type ReviewLevel = typeof levels[number][0];
 
-const sample = {
-  home: [<article key="home"><h4>A sunny flat near the park</h4><p>12–26 September · €700 / month</p><span>Sample home preview</span></article>],
-  search: [<article key="search"><h4>Room or entire home</h4><p>September · 1 person · up to €900</p><span>Sample search preview</span></article>],
-};
-
 const orbitView = { lat: 18, lng: 0 };
 const daySun = { lat: 18, lng: 0 };
 const nightSun = { lat: -18, lng: 180 };
 const ignoreOrbitFailure = () => undefined;
 
-export function LivingNoticeGlobeReview() {
+export function LivingNoticeGlobeReview({ sampleCards }: {
+  sampleCards: Record<"en" | "de", Record<"home" | "search", ReactNode[]>>;
+}) {
   const berlin = places.findIndex(place => place.name === "Berlin");
   const [start, setStart] = useState({ index: berlin, revision: 0 });
   const [destination, setDestination] = useState<PlaceSuggestion | null>(places[berlin]);
@@ -47,6 +44,7 @@ export function LivingNoticeGlobeReview() {
   const homes = posts === "both" || posts === "home";
   const searches = posts === "both" || posts === "search";
   const [playing, setPlaying] = useState(true);
+  const sample = sampleCards[de ? "de" : "en"];
   const restricted = level !== "member";
   const counts = level === "applicant" || level === "verification"
     ? { homes: homes ? 4 : 0, searches: searches ? 2 : 0 }

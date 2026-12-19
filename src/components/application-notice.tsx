@@ -8,7 +8,7 @@ export function applicationNotice(user: User | null) {
   if (eligibleForActivation(user)) return "activation";
   if (user.memberStatus === "rejected") return "rejected";
   if (user.idCheckStatus === "submitted" ||
-      (user.memberStatus === "pending" && !user.invitedById && user.joinRequestedAt)) {
+      (user.memberStatus === "pending" && user.joinRequestedAt)) {
     return "application-review";
   }
   return null;
@@ -33,7 +33,7 @@ export function ApplicationNotice({ notice, href = "/join", locale = "en" }: {
     </Notification>;
   }
   return <Notification icon="transmission" announce="off" action={
-    <Link href={href}>{de ? "Status ansehen" : "View status"} <span aria-hidden="true">›</span></Link>
+    <Link href={href}>{de ? "Status ansehen" : "View application status"} <span aria-hidden="true">›</span></Link>
   }>
     <strong>{de ? "Jetzt sind wir dran!" : "Over to us!"}</strong>{" "}
     {de ? "Wir prüfen deinen Antrag." : "Your application is under review."}

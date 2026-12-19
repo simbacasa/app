@@ -401,10 +401,14 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     : markerCity?.searches && !markerCity.homes;
   const activeTab = tab ?? (searchOnly ? "search" : "home");
   const genuineCards = cards?.[activeTab] ?? [];
-  const illustratedCard = live && place && (live.activity || (!live.restricted && cards))
-    ? <IllustratedCard key="illustration" place={place} category={activeTab} de={de} />
-    : null;
-  const postcards = illustratedCard && cards && !live?.activity ? [...genuineCards, illustratedCard] : genuineCards;
+  const categories = (["home", "search"] as const).map(kind => {
+    const listings = cards?.[kind] ?? [];
+    const illustration = live && place && (live.activity || (!live.restricted && cards))
+      ? <IllustratedCard key="illustration" place={place} category={kind} de={de} />
+      : null;
+    return { kind, postcards: illustration ? [...listings, illustration] : listings };
+  });
+  const postcards = categories[activeTab === "home" ? 0 : 1].postcards;
   const visibleSlide = Math.min(slide, postcards.length - 1);
   const hasPostings = cards ? genuineCards.length > 0
     : Boolean(activeTab === "home" ? markerCity?.homes : markerCity?.searches);
@@ -826,21 +830,24 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind}
               onClick={() => { setTab(kind); setSlide(0); }}>{cityTabLabels[kind]}</button>)}
           </div>
-          {live?.activity ? <>
-            <div className={styles.postcardCard}>{illustratedCard}</div>
-            <CommunityAccess de={de} activity={live.activity} />
-          </> : <div className={styles.listingSlot} data-postings={hasPostings || undefined} aria-busy={Boolean(live && !loaded)}>
+          <div className={live?.activity ? undefined : styles.listingSlot}
+            data-postings={hasPostings || undefined} aria-busy={live?.activity ? undefined : Boolean(live && !loaded)}>
           {postcards.length ? (
             <div className={styles.postcardCard} aria-live="polite">
-              {postcards.map((card, index) => <div key={index} className={styles.postcardSlide}
-                inert={index !== visibleSlide} aria-hidden={index !== visibleSlide || undefined}>
-                {card}
-              </div>)}
+              {categories.flatMap(({ kind, postcards: categoryCards }) => categoryCards.map((card, index) => {
+                const activeCategory = kind === activeTab;
+                const visible = activeCategory && index === visibleSlide;
+                return <div key={`${kind}-${index}`} className={styles.postcardSlide}
+                  data-inactive-category={!activeCategory || undefined} inert={!visible} aria-hidden={!visible || undefined}>
+                  {card}
+                </div>;
+              }))}
             </div>
-          ) : live && !loaded ? <span className="sr-only" role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</span>
+          ) : !live?.activity && (live && !loaded ? <span className="sr-only" role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</span>
           : !cards ? <p role="status">{de ? "Beiträge sind gerade nicht verfügbar." : "Listings are temporarily unavailable."}</p>
-          : null}
+          : null)}
 
+          {live?.activity && <CommunityAccess de={de} activity={live.activity} />}
           {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={place.name} tab={activeTab}
             prefill={publishParams.toString()}
             preview={live?.reviewOnly} />}
@@ -858,7 +865,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                 : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>}
             </div>
           )}
-          </div>}
+          </div>
           <a className={`v6-link font-retro ${styles.backToGlobe}`} href="#noticeglobe-map" onClick={returnToGlobe}>
             {de ? "‹ Zurück zum Globus" : "‹ Back to the globe"}
           </a>

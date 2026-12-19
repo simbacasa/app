@@ -6,7 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { ApplicationScene } from "./v6/application-scene";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { SignInForm } from "./sign-in-form";
-import { isTelegramConfigured } from "@/lib/env";
+import { isLocalPreviewWithoutDatabase, isTelegramConfigured } from "@/lib/env";
 import { getDevTestMembers, isLocalDemoSignInEnabled } from "@/lib/dev-sign-in";
 
 type EntryProps = {
@@ -52,6 +52,11 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
 }
 
 async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
+  if (isLocalPreviewWithoutDatabase()) {
+    return <p className="text-sm text-ink-muted">{props.de
+      ? "Die Anmeldung ist in dieser lokalen Vorschau ohne Datenbank nicht verfügbar."
+      : "Sign-in requires a database and is unavailable in this local preview."}</p>;
+  }
   const choices = getDevTestMembers();
   let testMembers: typeof choices = [];
   if (choices.length) {

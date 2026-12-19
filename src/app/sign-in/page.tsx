@@ -1,3 +1,4 @@
+import { isLocalPreviewWithoutDatabase } from "@/lib/env";
 import { TelegramInterruption } from "@/components/telegram-interruption";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { redirect } from "next/navigation";
@@ -17,7 +18,7 @@ export default async function SignInPage({ searchParams }: {
   const destination = fromWelcome ? (lang === "de" ? "/explore?lang=de" : "/explore") : onboardingReturnPath(next);
   const publishing = publishingReturnPath(destination);
   const reconnectPublisher = reconnect === "telegram" ? publishing : null;
-  const viewer = reconnectPublisher ? null : await currentUser();
+  const viewer = reconnectPublisher || isLocalPreviewWithoutDatabase() ? null : await currentUser();
   if (viewer && activation) redirect(activation);
   if (viewer && publishing) redirect(publishing);
   if (viewer && onboardingReady(viewer)) redirect(destination ?? (lang === "de" ? "/?lang=de" : "/"));

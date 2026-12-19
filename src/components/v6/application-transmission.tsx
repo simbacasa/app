@@ -23,10 +23,10 @@ export function ApplicationTransmission({ previewPlay = false, de = false, email
       <WindowTitleBar label="SimbaCasa" />
       <ApplicationScene scene={fresh || previewPlay ? "submitted" : "waiting"} />
       <div className="space-y-3 px-4 py-4 text-center sm:px-6">
-        <h1 id="application-transmission-heading" className="v6-h2 text-petrol">{de ? "Schön, dich kennenzulernen!" : "Lovely to meet you!"}</h1>
+        <h1 id="application-transmission-heading" className="v6-h2 text-petrol">{de ? "Mach es dir gemütlich." : "Make yourself comfortable."}</h1>
         <div className="mx-auto max-w-[42ch] space-y-2 text-sm text-ink-muted">
-          <p role="status">{de ? "Deine Bewerbung ist bei uns angekommen. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
-            : "Your application has reached us. We'll send you an update on Telegram once we've reviewed it."}</p>
+          <p role="status">{de ? "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
+            : "Your application is with us. We'll be in touch on Telegram once we've had a chance to review it."}</p>
           {(identityConfirmed || !identityHref) && <p>{identityConfirmed ? (de ? "Deine Identität ist bestätigt." : "Your identity is verified.")
             : (de ? "Die Fotos für deine Identitätsprüfung sind eingegangen." : "We’ve received the photos for your identity check.")}</p>}
           {(emailHref || emailConfirmed) && <p>{emailHref ? (de ? "Du kannst deine E-Mail-Adresse bestätigen, während wir deine Bewerbung prüfen." : "You can confirm your email while we review your application.")

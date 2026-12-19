@@ -35,7 +35,6 @@ export default async function HomePage({ searchParams }: {
   searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
 }) {
   const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
-  const previousLayout = process.env.NODE_ENV === "development" && (homepage === "refined" || homepage === "final");
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
     : process.env.NODE_ENV === "development" && homepage
@@ -61,7 +60,7 @@ export default async function HomePage({ searchParams }: {
 
   return (
     <div className="landing-page" data-public-home={showCommunity ? "" : undefined}>
-      <Front signedIn={signedIn} admitted={admitted} welcomeAction={welcomeAction} showInvitation={showCommunity && !application && !invitation} action={action} locale={locale} compositionPreview={!previousLayout} />
+      <Front admitted={admitted} welcomeAction={welcomeAction} showInvitation={showCommunity && !application && !invitation} action={action} locale={locale} />
       {globeViewer?.memberStatus === "rejected" && (
         <div className="landing-account-notice"><ApplicationNotice notice="rejected" locale={locale} /></div>
       )}
@@ -84,23 +83,13 @@ function homepageWelcomeAction(viewer: User | null, locale: "en" | "de", applica
   const href = application?.href ?? (de ? "/join?lang=de" : "/join");
   if (viewer?.isBanned || viewer?.memberStatus === "rejected") return null;
   if (!viewer) return { href, label: de ? "Teil der Community werden" : "Join the community" };
-  if (viewer.memberStatus === "member") {
-    return {
-      href, label: de ? "Konto aktivieren" : "Activate your account",
-      note: href.startsWith("/join/activate") ? undefined : application?.message,
-    };
-  }
-  return {
-    href,
-    label: viewer.joinRequestedAt
-      ? (de ? "Bewerbungsstatus ansehen" : "View application status")
-      : (de ? "Bewerbung vervollständigen" : "Complete your application"),
-  };
+  if (application) return { href, label: application.label, note: application.message };
+  return { href, label: de ? "Teil der Community werden" : "Join the community" };
 }
 
-function Front({ signedIn, admitted, welcomeAction, showInvitation, action, compositionPreview, locale }: {
-  signedIn: boolean; admitted: boolean; showInvitation: boolean; welcomeAction: ReturnType<typeof homepageWelcomeAction>;
-  action?: string; compositionPreview: boolean; locale: "en" | "de";
+function Front({ admitted, welcomeAction, showInvitation, action, locale }: {
+  admitted: boolean; showInvitation: boolean; welcomeAction: ReturnType<typeof homepageWelcomeAction>;
+  action?: string; locale: "en" | "de";
 }) {
   const de = locale === "de";
   return (
@@ -112,7 +101,7 @@ function Front({ signedIn, admitted, welcomeAction, showInvitation, action, comp
       </picture>
       <div className="landing-atmosphere-tints" aria-hidden="true" />
 
-      <div className={`landing-welcome ${compositionPreview ? signedIn ? "-top-2 sm:-top-5" : "-top-2 sm:-top-4" : ""}`}>
+      <div className="landing-welcome">
         <WindowTitleBar label={de ? "Willkommen bei SimbaCasa" : "Welcome to SimbaCasa"} className="landing-welcome-title"
           icon={<Link href="/" aria-label="SimbaCasa home" className="inline-flex min-h-8 shrink-0 items-center focus-visible:outline-background">
             <LionSeal size={28} />

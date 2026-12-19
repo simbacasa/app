@@ -1326,13 +1326,14 @@ button.clusterFanPin {
 
   .postcardCard article[data-discovery-card] {
     display: grid;
-    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
     gap: 8px;
     align-items: start;
     padding: 6px !important;
   }
 
-  .postcardCard article[data-discovery-card="search"] {
+  .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) {
     grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
   }
 
@@ -1401,7 +1402,7 @@ button.clusterFanPin {
 }
 
 @media (max-width: 299px) {
-  .postcardCard article[data-discovery-card] {
+  .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1454,8 +1455,15 @@ button.clusterFanPin {
   display: grid;
 }
 
+/* On narrow screens the hidden cards still size the shared carousel row. */
 .postcardSlide[inert] {
   visibility: hidden;
+}
+
+@media (min-width: 980px) {
+  .postcardSlide[data-inactive-category] {
+    display: none;
+  }
 }
 
 .compactCounters {

@@ -3,7 +3,7 @@ import { eligibleForActivation } from "./community-activation-policy";
 import { accountEmailNeeded, hasAcceptedOnboarding, canResumeApplication } from "./onboarding-progress";
 
 type Applicant = Parameters<typeof eligibleForActivation>[0] & Pick<User,
-  "onboardingProfileAt" | "houseRulesAcceptedAt" | "onboardingCompletedAt" | "accountEmailRequired" | "communityLaunchWaivedAt" | "invitedById"
+  "onboardingProfileAt" | "houseRulesAcceptedAt" | "onboardingCompletedAt" | "accountEmailRequired" | "communityLaunchWaivedAt" | "invitedById" | "applicationFollowupRequestedAt" | "applicationFollowupAnsweredAt"
 >;
 
 export type NoticeGlobeApplicationAction = { message: string; label: string; href: string };
@@ -18,25 +18,32 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
     message: message[de ? 1 : 0], label: label[de ? 1 : 0], href: de ? `${path}?lang=de` : path,
   });
   if (viewer?.memberStatus === "rejected" || viewer?.isBanned) return null;
+  if (viewer?.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt) {
+    return action("/join", ["We have a follow-up question about your application.", "Wir haben eine Rückfrage zu deiner Bewerbung."],
+      ["View application status", "Antragsstatus ansehen"]);
+  }
+  if (viewer?.joinRequestedAt && (viewer.memberStatus === "pending"
+    || (viewer.communityActivationRequired && !viewer.communityApprovedAt && !viewer.communityActivatedAt))) {
+    return action("/join", ["Your application is with us. We'll be in touch on Telegram once we've reviewed it.",
+      "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."],
+      ["View application status", "Antragsstatus ansehen"]);
+  }
   if (viewer?.memberStatus === "member") {
     if (eligibleForActivation(viewer)) {
       return action("/join/activate", ["Your application is approved. You can now activate your account.", "Dein Antrag wurde angenommen. Jetzt kannst du dein Konto aktivieren."],
-        ["Activate my account", "Konto aktivieren"]);
+        ["Activate your account", "Konto aktivieren"]);
     }
     if (hasAcceptedOnboarding(viewer) && viewer.idCheckStatus !== "verified") {
       return viewer.idCheckStatus === "submitted"
         ? action("/verify", ["We're reviewing your identity check.", "Wir prüfen gerade deine Identität."], ["Check my verification", "Stand der Prüfung ansehen"])
-        : action("/verify", ["Your application is approved. Confirm your identity to continue.", "Dein Antrag wurde angenommen. Bestätige jetzt deine Identität."],
+        : action("/verify", ["Confirm your identity to continue.", "Bestätige deine Identität, um weiterzumachen."],
           ["Verify my identity", "Identität bestätigen"]);
     }
     if (hasAcceptedOnboarding(viewer) && accountEmailNeeded(viewer)) {
       return action("/account-email", ["Confirm your email address to continue.", "Bestätige deine E-Mail-Adresse, um weiterzumachen."], ["Confirm my email", "E-Mail-Adresse bestätigen"]);
     }
-    return action("/join", ["Your application is approved. Finish setting up your account.", "Dein Antrag wurde angenommen. Schließ jetzt die Einrichtung deines Kontos ab."],
+    return action("/join", ["Finish setting up your account.", "Schließ die Einrichtung deines Kontos ab."],
       ["Complete my profile", "Profil vervollständigen"]);
-  }
-  if (viewer?.joinRequestedAt) {
-    return action("/join", ["", ""], ["View Application Status", "Antragsstatus ansehen"]);
   }
   if ((!viewer || !canResumeApplication(viewer)) && !verifiedInvite) return null;
   const joinPath = verifiedInvite ? `/join/${encodeURIComponent(verifiedInvite)}` : "/join";

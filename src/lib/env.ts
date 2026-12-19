@@ -57,3 +57,8 @@ export function isTelegramOn(): boolean {
 export function isTelegramConfigured(): boolean {
   return isTelegramOn() && Boolean(process.env.TELEGRAM_CLIENT_ID && process.env.TELEGRAM_CLIENT_SECRET);
 }
+
+
+export function isLocalPreviewWithoutDatabase() {
+  return process.env.NODE_ENV === "development" && !process.env.VERCEL_ENV && !process.env.DATABASE_URL;
+}

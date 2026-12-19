@@ -15,6 +15,7 @@ describe("public NoticeGlobe", () => {
       invitedById: "member", communityEntrySource: "invitation", communityApprovedAt: null,
       communityActivatedAt: null, communityActivationRequired: true, communityLaunchWaivedAt: null,
       accountEmailRequired: false, accountEmailVerifiedAt: null,
+      applicationFollowupRequestedAt: null, applicationFollowupAnsweredAt: null,
     } as const;
     const at = new Date();
     expect(noticeGlobeApplicationAction(null, "de", "valid-code"))
@@ -23,9 +24,14 @@ describe("public NoticeGlobe", () => {
     expect(noticeGlobeApplicationAction({ ...invited, onboardingProfileAt: at }, "en"))
       .toMatchObject({ label: "Continue application" });
     expect(noticeGlobeApplicationAction({ ...invited, joinRequestedAt: at }, "en"))
-      .toMatchObject({ label: "View Application Status" });
+      .toMatchObject({ label: "View application status" });
+    expect(noticeGlobeApplicationAction({ ...invited, memberStatus: "member", joinRequestedAt: at, idCheckStatus: "verified" }, "en"))
+      .toMatchObject({ label: "View application status", href: "/join",
+        message: "Your application is with us. We'll be in touch on Telegram once we've reviewed it." });
+    expect(noticeGlobeApplicationAction({ ...invited, joinRequestedAt: at, applicationFollowupRequestedAt: at }, "en"))
+      .toMatchObject({ label: "View application status", message: "We have a follow-up question about your application." });
     expect(noticeGlobeApplicationAction({ ...invited, memberStatus: "member", joinRequestedAt: at,
-      onboardingProfileAt: at, houseRulesAcceptedAt: at }, "en"))
+      onboardingProfileAt: at, houseRulesAcceptedAt: at, communityApprovedAt: at }, "en"))
       .toMatchObject({ label: "Verify my identity" });
     expect(noticeGlobeApplicationAction({ ...invited, memberStatus: "member", joinRequestedAt: at,
       communityApprovedAt: at, accountEmailVerifiedAt: at, idCheckStatus: "verified" }, "de"))
