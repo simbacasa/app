@@ -26,25 +26,36 @@ export const SAMPLE_CONTACTS = [
 
 const DAY = 86_400_000;
 
-export async function addSampleContacts(sql: Sql) {
+/**
+ * The sample members, set up like members who joined before the account
+ * email and community activation steps existed. scripts/seed.ts calls this
+ * before creating listings, because some of them host one.
+ */
+export async function addSampleMembers(sql: Sql) {
   for (const p of SAMPLE_CONTACTS) {
     await sql`INSERT INTO users (id, email, email_verified, name, telegram_handle, bio,
-                member_status, is_admin, is_banned, id_check_status, created_at, updated_at)
+                member_status, is_admin, is_banned, id_check_status,
+                account_email_required, community_activation_required, created_at, updated_at)
               VALUES (${p.id}, ${p.id + "@users.telegram.invalid"}, true, ${p.name}, ${p.telegram}, ${p.bio},
-                'member', false, false, 'none', now(), now())
+                'member', false, false, 'none', false, false, now(), now())
               ON CONFLICT (id) DO NOTHING`;
   }
+}
 
-  const places = await sql<{ id: number }[]>`
-    SELECT l.id FROM listings l
+export async function addSampleContacts(sql: Sql) {
+  await addSampleMembers(sql);
+
+  const places = await sql<{ id: number; host_id: string }[]>`
+    SELECT l.id, l.host_id FROM listings l
     WHERE NOT EXISTS (SELECT 1 FROM contact_reveals r WHERE r.listing_id = l.id)
     ORDER BY l.id`;
   let added = 0;
-  for (const { id } of places) {
+  for (const { id, host_id } of places) {
     // Deterministic: the same places get the same people on every run.
     const count = 1 + (id % 3);
     for (let k = 0; k < count; k++) {
       const person = SAMPLE_CONTACTS[(id * 3 + k * 5) % SAMPLE_CONTACTS.length];
+      if (person.id === host_id) continue; // nobody asks for their own home
       const daysAgo = 2 + ((id + k * 4) % 10);
       await sql`INSERT INTO contact_reveals (viewer_id, listing_id, revealed_at)
                 VALUES (${person.id}, ${id}, ${Date.now() - daysAgo * DAY - k * 3_600_000})`;

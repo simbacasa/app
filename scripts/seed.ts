@@ -1,5 +1,5 @@
 /**
- * Development seed: ~30 Berlin listings covering the interesting cases.
+ * Development seed: 22 Berlin listings covering the interesting cases.
  *   npm run db:seed
  *
  * Dates are generated relative to TODAY, deliberately. Search clamps check-in
@@ -8,7 +8,7 @@
  */
 import "dotenv/config";
 import postgres from "postgres";
-import { addSampleContacts } from "./sample-contacts";
+import { addSampleContacts, addSampleMembers, SAMPLE_CONTACTS } from "./sample-contacts";
 import { sampleListingPhotos } from "./sample-listing-photos";
 import { seedRefusal } from "../src/lib/seed-guard";
 
@@ -49,6 +49,20 @@ const HOSTS = [
 ] as const;
 /** Only approved members post; Finn is still waiting. */
 const MEMBERS = HOSTS.filter((h) => h.status === "member");
+
+/**
+ * Who hosts the listings. A member can have two live offers at once
+ * (MAX_ACTIVE_LISTINGS), so nobody gets more than that. The approved test
+ * sign-in accounts (src/lib/dev-sign-in.ts) get one each, which leaves room
+ * to try posting another. Eli and the sample members, who can't sign in,
+ * host two each so the board still looks lived in.
+ */
+const TEST_SIGN_IN = new Set(["u_anna", "u_ben", "u_cleo", "u_dara"]);
+const OTHER_HOSTS = [...MEMBERS.filter((m) => !TEST_SIGN_IN.has(m.id)).map((m) => m.id), ...SAMPLE_CONTACTS.map((p) => p.id)];
+const LISTING_HOSTS = [
+  ...MEMBERS.filter((m) => TEST_SIGN_IN.has(m.id)).map((m) => m.id),
+  ...OTHER_HOSTS, ...OTHER_HOSTS,
+];
 
 
 const KIEZ = [
@@ -108,23 +122,35 @@ async function main() {
   for (const h of HOSTS) {
     const profileAt = h.bio ? new Date() : null;
     const completeAt = profileAt && ID_CHECKED.has(h.id) ? profileAt : null;
+    // Approved members are set up like members who joined before the account
+    // email and community activation steps existed (migrations 0060 and
+    // 0061), so they go straight in. Pending people take today's path: Finn
+    // came through Cleo's invitation and Gil through the Telegram group, so
+    // both start at the join form rather than the Telegram group check.
+    const member = h.status === "member";
+    const entrySource = member ? null : h.invitedBy ? "invitation" : "telegram";
     await sql`INSERT INTO users (id, email, email_verified, name, image, telegram_handle,
                 bio, member_status, invite_code, invited_by_id, join_requested_at,
                 is_admin, is_banned, id_check_status, id_checked_at,
-                onboarding_profile_at, house_rules_accepted_at, onboarding_completed_at, created_at, updated_at)
+                onboarding_profile_at, house_rules_accepted_at, onboarding_completed_at,
+                account_email_required, community_activation_required, community_entry_source,
+                created_at, updated_at)
               VALUES (${h.id}, ${h.email}, true, ${h.name}, ${SAMPLE_PORTRAITS.get(h.id) ?? null}, ${h.telegram},
                 ${h.bio}, ${h.status}, ${h.invite}, ${h.invitedBy},
                 ${h.invitedBy ? new Date() : null}, ${h.admin}, false,
                 ${ID_CHECKED.has(h.id) ? "verified" : "none"}, ${ID_CHECKED.has(h.id) ? new Date() : null},
-                ${profileAt}, ${h.id === "u_dara" ? profileAt : null}, ${completeAt}, now(), now())`;
+                ${profileAt}, ${h.id === "u_dara" ? profileAt : null}, ${completeAt},
+                ${!member}, ${!member}, ${entrySource},
+                now(), now())`;
   }
+  await addSampleMembers(sql);
 
   let blockCount = 0;
   let flexCount = 0;
   let photoCount = 0;
 
-  for (let i = 1; i <= 30; i++) {
-    const host = MEMBERS[i % MEMBERS.length];
+  for (let i = 1; i <= LISTING_HOSTS.length; i++) {
+    const hostId = LISTING_HOSTS[i - 1];
     const [area, baseLat, baseLng] = KIEZ[i % KIEZ.length];
     const lat = baseLat + (rand() - 0.5) * 0.024;
     const lng = baseLng + (rand() - 0.5) * 0.036;
@@ -169,7 +195,7 @@ async function main() {
         max_guests, flinta_only, deposit_cents, anmeldung, pets_allowed,
         min_nights, max_nights, status,
         created_at, updated_at)
-      VALUES (${host.id}, ${title}, ${description}, ${summary}, ${address}, ${lat}, ${lng},
+      VALUES (${hostId}, ${title}, ${description}, ${summary}, ${address}, ${lat}, ${lng},
         ST_MakePoint(${lng}, ${lat})::geography,
         ${priceNight}, ${priceWeek}, ${priceMonth},
         ${perNight}, ${shared ? "shared" : "whole_flat"},
@@ -209,7 +235,7 @@ async function main() {
     }
   }
 
-  console.log(`Seeded 30 listings, ${photoCount} sample photos, ${blockCount} availability blocks, ${flexCount} flexible days.`);
+  console.log(`Seeded ${LISTING_HOSTS.length} listings, ${photoCount} sample photos, ${blockCount} availability blocks, ${flexCount} flexible days.`);
   console.log(`Availability starts ${new Date(DAY0 * MS_PER_DAY).toISOString().slice(0, 10)}.`);
   // Members who asked for each place's contact, so "Mark as taken" has guests to pick.
   const contacts = await addSampleContacts(sql);
