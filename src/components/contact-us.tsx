@@ -11,7 +11,6 @@ export function ContactUs({ email, topic = "general", context, label = "Contact 
   context?: SupportContext;
   label?: string;
   className?: string;
-  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
