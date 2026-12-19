@@ -3,7 +3,7 @@ import { todayInBerlin } from "./dates";
 import { chargingStartDay } from "./publishing-rights";
 
 export const JOINING_CENTS = 500;
-export const MAX_JOINING_CENTS = 99_999_900;
+export const MAX_JOINING_CENTS = 100_000;
 
 /** A voluntary contribution is zero or a whole-euro amount within the checkout limit. */
 export function parseJoiningAmount(value: unknown): number | null {

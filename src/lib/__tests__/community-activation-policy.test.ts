@@ -48,11 +48,11 @@ describe("recurring contributions", () => {
   });
 });
 
-it("accepts zero or whole-euro joining contributions including amounts above €5", () => {
-  for (const euros of [0, 1, 2, 3, 4, 5, 6, 20, 999999]) {
+it("accepts zero or whole-euro joining contributions from €1 up to €1,000", () => {
+  for (const euros of [0, 1, 2, 3, 4, 5, 6, 20, 1000]) {
     expect(parseJoiningAmount(String(euros))).toBe(euros * 100);
   }
-  for (const invalid of ["0.50", "1.5", "2,50", "5.01", "1000000", "-1", "", null]) {
+  for (const invalid of ["0.50", "1.5", "2,50", "5.01", "1001", "1000000", "-1", "", null]) {
     expect(parseJoiningAmount(invalid)).toBeNull();
   }
 });

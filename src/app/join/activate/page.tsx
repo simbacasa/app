@@ -47,8 +47,8 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
       {pending && <p role="status">{de ? "Die Zahlungsbestätigung steht noch aus. Lade diese Seite später erneut."
         : "The payment confirmation is still pending. Check this page again in a moment."}</p>}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
-      {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag ab 1 €."
-        : "Please choose €0 or a whole-euro amount of €1 or more."}</p>}
+      {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."
+        : "Please choose €0 or a whole-euro amount from €1 to €1,000."}</p>}
       {query.status === "unavailable" && <ContactUs topic="account" context="activation" />}
       {query.status === "unavailable" && joiningCheckoutEnabled() &&
         <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
