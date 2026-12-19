@@ -1,5 +1,4 @@
 import { includeFeaturedDestinations } from "@/lib/noticeglobe-featured";
-import { NOTICEGLOBE_PREVIEW_LIMIT, noticeGlobePreviewIds } from "@/lib/noticeglobe-preview-policy";
 import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
 import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
@@ -231,18 +230,11 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, post
     ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
   ) > .36);
   const cards = location && !aggregateOnly && !distinctCity ? await (async () => {
-    const limit = restricted ? NOTICEGLOBE_PREVIEW_LIMIT : 12;
-    const [foundHomes, foundPeople] = await Promise.all([
+    const limit = 12;
+    const [homes, people] = await Promise.all([
       recentHomes(limit, undefined, false, { ...location, requireAvailableData: true }),
       listMemberSearches({ location: `city:${location.name}`, country: location.country, limit }),
     ]);
-    const previews = [
-      ...foundHomes.map(post => ({ kind: "home" as const, id: post.id, at: post.createdAt })),
-      ...foundPeople.map(({ request }) => ({ kind: "search" as const, id: request.id, at: request.createdAt })),
-    ];
-    const allowed = restricted ? noticeGlobePreviewIds(previews) : null;
-    const homes = foundHomes.filter(post => !allowed || allowed.has(`home:${post.id}`));
-    const people = foundPeople.filter(({ request }) => !allowed || allowed.has(`search:${request.id}`));
     const hosts = !restricted && canSeeNames(viewer)
       ? await hostsForListings(homes.map(home => home.id)).catch(() => new Map())
       : new Map();
