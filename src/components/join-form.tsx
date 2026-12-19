@@ -15,7 +15,7 @@ import { RetroError } from "./v6/retro-error";
 // Keep unsaved answers in this tab's memory while the applicant visits the homepage.
 let applicationDraft: { viewerId: string; fields: FormData } | undefined;
 
-export function JoinForm({ viewerId, code, continueHref, de = false, referred = false, defaultApplication, defaultEmail, defaultAccepted, firstName }: {
+export function JoinForm({ viewerId, code, continueHref, de = false, referred = false, defaultApplication, defaultEmail, confirmedEmail, defaultAccepted, firstName }: {
   viewerId?: string;
   code: string | null;
   continueHref: string;
@@ -23,6 +23,8 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
   referred?: boolean;
   defaultApplication: ApplicationProfile | null;
   defaultEmail?: string;
+  /** Already confirmed: shown as text and kept as it is. */
+  confirmedEmail?: string;
   defaultAccepted?: boolean;
   firstName?: string;
 }) {
@@ -68,7 +70,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
     try {
       const response = await fetch("/api/join", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-          step: "application", code, de, motivation: form.get("motivation"), email: form.get("email"), socialUrl, accepted: form.has("accepted"),
+          step: "application", code, de, motivation: form.get("motivation"), email: confirmedEmail ?? form.get("email"), socialUrl, accepted: form.has("accepted"),
         }),
       });
       if (!response.ok) {
@@ -101,11 +103,17 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
       <h1 className="v6-h2 text-petrol"><label htmlFor="application-motivation">{de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?"}</label></h1>
       <textarea id="application-motivation" className="field min-h-24" name="motivation" defaultValue={defaultApplication?.motivation}
         placeholder={de ? "Erzähl uns ein wenig über dich und warum du dabei sein möchtest." : "Tell us a little about yourself and why you'd like to join."} maxLength={APPLICATION_MOTIVATION_MAX} required />
-      <label className="block">
-        <span className="label">{de ? "E-Mail-Adresse" : "Email address"}</span>
-        <input className="field" name="email" type="email" autoComplete="email" defaultValue={defaultEmail} aria-describedby="application-email-hint" maxLength={254} required />
-      </label>
-      <p id="application-email-hint" className="text-sm italic text-ink-muted">{de ? "Wir nutzen sie zur Bestätigung deines Kontos. Andere Mitglieder sehen sie nicht." : "We use it to confirm your account. Other members can’t see it."}</p>
+      {confirmedEmail ? <div>
+        <p className="label">{de ? "E-Mail-Adresse" : "Email address"}</p>
+        <p className="break-words">{confirmedEmail}</p>
+        <p className="text-sm italic text-ink-muted">{de ? "Bestätigt. Andere Mitglieder sehen sie nicht." : "Confirmed. Other members can’t see it."}</p>
+      </div> : <>
+        <label className="block">
+          <span className="label">{de ? "E-Mail-Adresse" : "Email address"}</span>
+          <input className="field" name="email" type="email" autoComplete="email" defaultValue={defaultEmail} aria-describedby="application-email-hint" maxLength={254} required />
+        </label>
+        <p id="application-email-hint" className="text-sm italic text-ink-muted">{de ? "Wir nutzen sie zur Bestätigung deines Kontos. Andere Mitglieder sehen sie nicht." : "We use it to confirm your account. Other members can’t see it."}</p>
+      </>}
       <div>
         <label className="block" htmlFor="application-social-url">
           <span className="label">{de ? "Social Media oder persönliche Website (freiwillig)" : "Social media or personal website (optional)"}</span>

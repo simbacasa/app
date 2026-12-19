@@ -30,7 +30,10 @@ export async function submitCommunityApplication(user: User, input: z.infer<type
     const [current] = await tx.select().from(users).where(and(eq(users.id, user.id), eq(users.isBanned, false),
       ne(users.memberStatus, "rejected"), isNull(users.onboardingCompletedAt))).for("update");
     if (!current) return { status: "unavailable" } as const;
-    const delivery = await prepareAccountEmail(tx, current, input.email);
+    // The application keeps an address that is already confirmed.
+    const delivery = current.accountEmail && current.accountEmailVerifiedAt
+      ? { status: "verified" } as const
+      : await prepareAccountEmail(tx, current, input.email);
     if (delivery.status === "unavailable" || delivery.status === "wait") return delivery;
     const now = new Date();
     const [saved] = await tx.update(users).set({

@@ -85,11 +85,14 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     return <BotMessagesStep bot={await botUsername()} retryHref={`${here}?${retry}`} retried={step === "messages"} de={de} />;
   }
 
+  // The application shows a confirmed address as text and keeps it.
+  const confirmedEmail = viewer.accountEmailVerifiedAt ? viewer.accountEmail ?? undefined : undefined;
+
   if (needsInvite && (referred || membership === "member") && !failed) {
     return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
       <BackToSimbaCasa de={de} />
       <JoinForm viewerId={viewer.id} de={de} referred code={code} continueHref={continueHref} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
-        defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
+        defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} confirmedEmail={confirmedEmail} />
     </div>;
   }
   const profileHref = `${here}?${new URLSearchParams({ next: returnTo, step: "profile", ...language })}`;
@@ -130,7 +133,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       ) : !viewer.onboardingProfileAt || revisitProfile || (accountEmailNeeded(viewer) && !viewer.houseRulesAcceptedAt) ? (
         <>
           <JoinForm viewerId={viewer.id} de={de} referred={referred} code={code} continueHref={continueHref} firstName={viewer.name?.trim().split(/\s+/)[0]} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)}
-            defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} />
+            defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} confirmedEmail={confirmedEmail} />
         </>
       ) : !viewer.houseRulesAcceptedAt || revisitRules ? (
         <>
