@@ -46,7 +46,7 @@ export function billingRecipientsExist() {
 
 export async function sendAccountEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   if (!accountEmailDeliveryAvailable(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, !productionAccountEmail(), design);
+  return sendTransactionalEmail(key, to, subject, text, design);
 }
 
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
@@ -56,11 +56,13 @@ export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgCol
 
 export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   if (!billingEmailConfigured() || !billingEmailAllowed(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, true, design);
+  return sendTransactionalEmail(key, to, subject, text, design);
 }
 
 // Callers decide who may receive mail: sendBillingEmail and sendAccountEmail.
-async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean, design?: EmailDesign) {
+// Subjects are sent exactly as written, with no test mark, so staging mail matches production
+// (decided by Ezequiel on 19 Dec 2026: staging testers know they are on staging).
+async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)
@@ -82,18 +84,17 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
     const rendered = design && renderDeliveryEmail(design, text);
     const approvedSubject = rendered?.subject ?? subject;
-    const outboundSubject = test ? `[SimbaCasa test] ${approvedSubject}` : approvedSubject;
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
         body: JSON.stringify({ from: { address: from, name: "SimbaCasa" }, to: [{ email_address: { address: to } }],
-          subject: outboundSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
+          subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })
       : await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ from, to: [to], subject: outboundSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ from, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
       });
     if (response.ok) {
       state = "accepted";

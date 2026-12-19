@@ -265,7 +265,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       await Promise.all([onMemberApproved(id), onMemberApproved(id)]);
       expect(mails).toHaveLength(index + 1);
       expect(mails[index]).toMatchObject({
-        subject: "[SimbaCasa test] 🦁 Your application was approved!",
+        subject: "🦁 Your application was approved!",
         htmlbody: expect.stringContaining("/join/activate"),
         to: [{ email_address: { address: email } }],
       });

@@ -53,8 +53,8 @@ export function undeliverableAddress(email: string): boolean {
  *
  * Hosted staging: every member, the way production will once payments are live. Decided by
  * Ezequiel on 19 Dec 2026 so staging behaves like production and testers see their own billing
- * emails. They are still marked "[SimbaCasa test]" in the subject, and ".invalid" addresses are
- * skipped. STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS is no longer needed on hosted staging.
+ * emails, exactly as production will send them. ".invalid" addresses (placeholders for accounts
+ * without an email) are skipped, since no inbox exists behind them. STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS is no longer needed on hosted staging.
  *
  * Everywhere else (local development, and production while payments are sandbox-only): only the
  * test inboxes from membershipTestEmails().
