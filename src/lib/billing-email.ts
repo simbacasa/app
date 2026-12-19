@@ -1,10 +1,13 @@
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
-import { and, eq, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches } from "@/db/schema";
-import { isStagingEmailEnvironment, membershipTestInbox, membershipPaymentsEnabled } from "./membership-contract";
+import {
+  billingEmailAllowed, billingEmailsToEveryone, isHostedStaging, isStagingEmailEnvironment, membershipPaymentsEnabled,
+  membershipTestEmails, membershipTestInbox, undeliverableAddress,
+} from "./membership-contract";
 
 export function billingEmailConfigured() {
   return membershipPaymentsEnabled() && emailProviderConfigured();
@@ -19,19 +22,26 @@ function productionAccountEmail() {
 }
 
 /**
- * Hosted staging (a Vercel preview, or APP_ENV=staging): testers sign up with their own addresses.
- * Limiting it to the one test inbox would let only one staging account ever confirm its email.
- * Billing emails keep their test-inbox list (sendBillingEmail).
+ * Account emails. Production needs its on-switch; hosted staging sends to anyone, because testers
+ * sign up with their own addresses; local development only to test inboxes.
+ * Billing emails follow billingEmailAllowed() in membership-contract.ts.
  */
-function hostedStaging() {
-  return process.env.VERCEL_ENV === "preview" || process.env.APP_ENV === "staging";
+export function accountEmailDeliveryAvailable(to: string) {
+  if (!emailProviderConfigured() || undeliverableAddress(to)) return false;
+  if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
+  return isHostedStaging() || membershipTestInbox(to);
 }
 
-/** Production needs its on-switch; hosted staging sends to anyone; local development only to test inboxes. */
-export function accountEmailDeliveryAvailable(to: string) {
-  if (!emailProviderConfigured()) return false;
-  if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
-  return hostedStaging() || membershipTestInbox(to);
+/** SQL version of billingEmailAllowed(), for picking queued billing emails. */
+export function billingRecipientCondition(email: SQLWrapper) {
+  return billingEmailsToEveryone()
+    ? sql`lower(${email}) not like '%.invalid'`
+    : inArray(email, membershipTestEmails());
+}
+
+/** Whether any address at all may receive billing emails here. */
+export function billingRecipientsExist() {
+  return billingEmailsToEveryone() || membershipTestEmails().length > 0;
 }
 
 export async function sendAccountEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
@@ -45,7 +55,7 @@ export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgCol
 }
 
 export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
-  if (!billingEmailConfigured() || !membershipTestInbox(to)) return false;
+  if (!billingEmailConfigured() || !billingEmailAllowed(to)) return false;
   return sendTransactionalEmail(key, to, subject, text, true, design);
 }
 

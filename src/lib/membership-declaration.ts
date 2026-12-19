@@ -3,10 +3,10 @@ import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipDeclarations } from "@/db/schema";
-import { billingDate, membershipTestEmails } from "./membership-contract";
+import { billingDate } from "./membership-contract";
 import { manageRecurringMembership } from "./membership-renewal";
 import { siteUrl } from "./bot";
-import { billingDispatchReady, sendBillingEmail } from "./billing-email";
+import { billingDispatchReady, billingRecipientCondition, sendBillingEmail } from "./billing-email";
 
 type Declaration = typeof membershipDeclarations.$inferSelect;
 
@@ -94,7 +94,7 @@ export async function retryDeclarationConfirmations() {
   const dispatch = alias(billingEmailDispatches, "declaration_mail_dispatch");
   const confirmations = await db.select({ declaration: membershipDeclarations }).from(membershipDeclarations)
     .leftJoin(dispatch, eq(dispatch.key, sql`'declaration:' || ${membershipDeclarations.id}`))
-    .where(and(isNull(membershipDeclarations.confirmedAt), inArray(membershipDeclarations.email, membershipTestEmails()),
+    .where(and(isNull(membershipDeclarations.confirmedAt), billingRecipientCondition(membershipDeclarations.email),
       or(isNull(dispatch.key), billingDispatchReady(dispatch, new Date()))))
     .orderBy(membershipDeclarations.submittedAt).limit(10);
   const cancellations = await db.select({ declaration: membershipDeclarations }).from(membershipDeclarations)

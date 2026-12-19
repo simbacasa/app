@@ -1,0 +1,40 @@
+# Runs staging's daily job (/api/cron/daily) at the same time as production.
+#
+# Why: Vercel only runs cron jobs (vercel.json "crons") on production deployments, so without
+# this staging never runs renewal reminders, grace-period endings, notices or ID-photo cleanup,
+# and problems in those steps would only show up in production. Decided 19 Dec 2026 so staging
+# behaves like production.
+#
+# Needs the repository secret STAGING_CRON_SECRET, equal to CRON_SECRET on Vercel Preview (staging).
+# It is staging's own secret, never production's. GitHub only runs schedules from the default
+# branch (main), so this file must be on main to run on its own; "Run workflow" starts it by hand.
+# The logs are public (public repo), so they show only the HTTP status and names of failed steps.
+name: Staging daily cron
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: staging-daily-cron
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call staging /api/cron/daily
+        env:
+          CRON_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "STAGING_CRON_SECRET is not set"; exit 1; fi
+          status=$(curl -sS -o body.json -w '%{http_code}' --max-time 300 \
+            -H "Authorization: Bearer $CRON_SECRET" https://staging.simbacasa.com/api/cron/daily)
+          echo "HTTP $status"
+          jq -r '"Failed steps: " + ((.failed // []) | if length == 0 then "none" else join(", ") end)' body.json 2>/dev/null || true
+          rm -f body.json
+          [ "$status" = "200" ]

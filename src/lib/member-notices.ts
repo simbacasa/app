@@ -8,8 +8,7 @@ import { botNotices, membershipBilling, membershipBillingMail, publishingMembers
 import { toDayNumber, todayInBerlin } from "./dates";
 import { inFreeLaunch } from "./community-activation-policy";
 import { siteUrl } from "./bot";
-import { billingEmailConfigured } from "./billing-email";
-import { membershipTestEmails } from "./membership-contract";
+import { billingEmailConfigured, billingRecipientCondition, billingRecipientsExist } from "./billing-email";
 import { affectedPaidPosts, graceDate } from "./telegram-membership";
 import { englishCommunityMessage } from "./telegram-direct";
 import { type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
@@ -145,7 +144,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
     .where(and(channel === "telegram" ? reachable() : and(eq(users.memberStatus, "member"), eq(users.isBanned, false),
-      inArray(sql`lower(${membershipBilling.email})`, membershipTestEmails()),
+      billingRecipientCondition(sql`lower(${membershipBilling.email})`),
       isBotConfigured() ? or(isNull(users.telegramId), eq(users.botDmStatus, "blocked")) : undefined),
       eq(m.source, "payment"), gt(m.endsAt, new Date(now.getTime() - 14 * DAY_MS)),
       lte(m.endsAt, new Date(now.getTime() + 7 * DAY_MS)),
@@ -201,7 +200,7 @@ async function stayFeedbackMessages(now: Date, limit: number): Promise<Outgoing[
 export interface NoticeRun { sent: number; blocked: number; retry: number }
 
 async function queuePublishingEmails(now: Date) {
-  if (billingEmailConfigured() && membershipTestEmails().length) {
+  if (billingEmailConfigured() && billingRecipientsExist()) {
     const due = await membershipMessages(now, MAX_SENDS_PER_RUN, "email");
     if (due.length) {
       await getDb().insert(membershipBillingMail).values(due.map(message => ({

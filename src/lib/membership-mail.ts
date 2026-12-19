@@ -4,11 +4,11 @@ import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } fro
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges, publishingMemberships } from "@/db/schema";
-import { billingDate, contribution, membershipTestEmails, renewalGraceEnd, unpaidEndsAt } from "./membership-contract";
+import { billingDate, contribution, renewalGraceEnd, unpaidEndsAt } from "./membership-contract";
 import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
 import { todayInBerlin } from "./dates";
 import { siteUrl } from "./bot";
-import { billingDispatchReady, billingEmailConfigured, sendBillingEmail } from "./billing-email";
+import { billingDispatchReady, billingEmailConfigured, billingRecipientCondition, sendBillingEmail } from "./billing-email";
 
 export { sendBillingEmail } from "./billing-email";
 
@@ -60,7 +60,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
       onlyUserId ? eq(membershipBillingMail.userId, onlyUserId) : undefined,
       or(isNotNull(membershipBillingMail.payload),
         notInArray(membershipBillingMail.kind, ["contract", "refund", "cancellation-date", "publishing-notice"])),
-      inArray(sql`lower(coalesce(${membershipBillingMail.payload}->>'recipient', ${membershipBilling.email}))`, membershipTestEmails()),
+      billingRecipientCondition(sql`lower(coalesce(${membershipBillingMail.payload}->>'recipient', ${membershipBilling.email}))`),
       or(isNull(dispatch.key), billingDispatchReady(dispatch, now))))
     .orderBy(membershipBillingMail.periodAt).limit(onlyUserId ? 5 : 50);
   let sent = 0;

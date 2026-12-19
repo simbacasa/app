@@ -45,3 +45,9 @@ it("sends nothing without an email provider", () => {
   env({ NODE_ENV: "production", VERCEL_ENV: "preview", ZEPTOMAIL_SEND_TOKEN: "" });
   expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
 });
+
+it("never sends account emails to reserved .invalid addresses", () => {
+  env({ VERCEL_ENV: "preview" });
+  expect(accountEmailDeliveryAvailable("tg_123@users.telegram.invalid")).toBe(false);
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
+});

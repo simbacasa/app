@@ -38,6 +38,36 @@ export function membershipTestInbox(email: string, env: Record<string, string | 
   return membershipTestEmails(env).includes(email.trim().toLowerCase());
 }
 
+/** Hosted staging: the staging Vercel preview, or APP_ENV=staging. */
+export function isHostedStaging(env: Record<string, string | undefined> = process.env): boolean {
+  return env.VERCEL_ENV === "preview" || env.APP_ENV === "staging";
+}
+
+/** Addresses on the reserved ".invalid" domain (seeded and Telegram-only accounts) can never receive mail. */
+export function undeliverableAddress(email: string): boolean {
+  return /\.invalid$/i.test(email.trim());
+}
+
+/**
+ * Who receives billing emails (contract, invoices, renewal, payment and cancellation notices).
+ *
+ * Hosted staging: every member, the way production will once payments are live. Decided by
+ * Ezequiel on 19 Dec 2026 so staging behaves like production and testers see their own billing
+ * emails. They are still marked "[SimbaCasa test]" in the subject, and ".invalid" addresses are
+ * skipped. STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS is no longer needed on hosted staging.
+ *
+ * Everywhere else (local development, and production while payments are sandbox-only): only the
+ * test inboxes from membershipTestEmails().
+ */
+export function billingEmailsToEveryone(env: Record<string, string | undefined> = process.env): boolean {
+  return isHostedStaging(env);
+}
+
+export function billingEmailAllowed(email: string, env: Record<string, string | undefined> = process.env): boolean {
+  if (billingEmailsToEveryone(env)) return !undeliverableAddress(email);
+  return membershipTestInbox(email, env);
+}
+
 export function billingDate(date: Date, locale: MembershipLocale): string {
   return date.toLocaleDateString(locale === "de" ? "de-DE" : "en-GB", {
     timeZone: "Europe/Berlin", day: "numeric", month: "long", year: "numeric",
