@@ -1073,33 +1073,14 @@ button.globeMarker:is(:hover, :active, :focus) {
   margin-bottom: 0;
 }
 
-.cityArtworkCaption {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  max-width: calc(100% - 12px);
-  padding: 2px 6px;
-  border: 1px solid var(--member-edge, #005253);
-  background: var(--member-cream, #f5ecdd);
-  color: var(--member-edge, #005253);
-  font: 1rem/1.1 var(--font-vt323), monospace;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
 .cityArtworkLink:focus-visible {
   outline: 2px solid var(--member-edge, #005253);
   outline-offset: 2px;
 }
 
-.cityArtworkLink:focus-visible .cityArtworkCaption {
-  text-decoration: underline;
-}
-
 @media (hover: hover) {
-  .cityArtworkLink:hover .cityArtworkCaption {
-    background: var(--pastel-seafoam, #a8cdc0);
-    text-decoration: underline;
+  .cityArtworkLink:hover .cityArtwork {
+    filter: brightness(1.04);
   }
 }
 
@@ -1285,13 +1266,13 @@ button.clusterFanPin {
   align-items: center;
 }
 
-@media (max-width: 979px) {
-  /* Changes below the title must not re-anchor the page to a card or footer. */
-  :global(html):has(.discoveryLayout[data-open="true"]),
-  :global(#app-scroll):has(.discoveryLayout[data-open="true"]) {
-    overflow-anchor: none;
-  }
+/* Keep the city window positioned as its cards load or change. */
+:global(html):has(.discoveryLayout[data-open="true"]),
+:global(#app-scroll):has(.discoveryLayout[data-open="true"]) {
+  overflow-anchor: none;
+}
 
+@media (max-width: 979px) {
   .postcardWindow,
   .discoveryLayout .stage {
     scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px));

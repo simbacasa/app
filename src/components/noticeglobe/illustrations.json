@@ -1,5 +1,5 @@
 [
-  {"city": "Berlin", "country": "DE", "art": 1, "home": ["A little Altbau with soul", "The landline still works. Nobody knows why."], "de": {"home": ["Ein kleiner Altbau mit Seele", "Das Festnetz geht noch. Keiner weiß, warum."]}},
+  {"city": "Berlin", "country": "DE", "art": 1, "home": ["A little Altbau with soul", "The phone has a cord. How refreshing."], "de": {"home": ["Ein kleiner Altbau mit Seele", "Das Telefon hat ein Kabel. Wie erfrischend."]}},
   {"city": "Hamburg", "country": "DE", "art": 2, "home": ["The old brick apartment", "Smart TV. From 1998."], "de": {"home": ["Die alte Backsteinwohnung", "Smart-TV. Baujahr 1998."]}},
   {"city": "Munich", "country": "DE", "art": 3, "home": ["A room under the roof", "The alarm clock is purely decorative."], "de": {"home": ["Ein Zimmer unterm Dach", "Der Wecker steht nur zur Deko da."]}},
   {"city": "Paris", "country": "FR", "art": 4, "home": ["Windows wide open", "Excellent natural light. Terrible for vampires."], "de": {"home": ["Die Fenster stehen weit offen", "Viel Tageslicht. Für Vampire eher ungünstig."]}},

@@ -554,7 +554,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, []);
 
   const destinationLabel = place?.label;
-  const listingCount = genuineCards.length;
   useEffect(() => {
     const panel = cityPicker.current;
     if (!panelOpen || initialPreview || opening || closing || !panel) return;
@@ -569,14 +568,18 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         if (desktop.matches && panel) cancelFit = fitDesktopGlobePreview(panel, reduced ? 0 : 320);
       });
     }
-    scheduleFit();
+    const observer = new ResizeObserver(scheduleFit);
+    observer.observe(panel);
+    const scrollArea = panel.closest("#app-scroll");
+    if (scrollArea) observer.observe(scrollArea);
     window.addEventListener("resize", scheduleFit);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", scheduleFit);
       cancelAnimationFrame(frame);
       cancelFit?.();
     };
-  }, [panelOpen, initialPreview, opening, closing, destinationLabel, activeTab, loaded, listingCount, reduced]);
+  }, [panelOpen, initialPreview, opening, closing, destinationLabel, reduced]);
 
   function openDirectory(moveFocus = false) {
     flushSync(() => setShowDirectory(true));
@@ -818,10 +821,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Fenster schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
         <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>
           {live && (live.activity || !live.restricted) &&
-            <Link href={`/explore?${cityLink}`} prefetch={false} className={styles.cityArtworkLink}>
+            <Link href={`/explore?${cityLink}`} prefetch={false} className={styles.cityArtworkLink}
+              aria-label={de ? `${place.name} entdecken` : `Explore ${place.name}`}>
               <CityPostcard
                 paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={live.activity ? !live.activity.counts || (!live.activity.counts.homes && !live.activity.counts.searches) : Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />
-              <span className={styles.cityArtworkCaption}>{de ? `${place.name} entdecken ›` : `Explore ${place.name} ›`}</span>
             </Link>}
           {live?.activity && <CommunityActivity de={de} activity={live.activity} loaded={Boolean(loaded)} />}
 

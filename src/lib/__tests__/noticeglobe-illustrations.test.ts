@@ -53,7 +53,8 @@ describe("Noticeglobe illustrations", () => {
     const amsterdam = { name: "Amsterdam", country: "NL" };
     const home = illustratedScene(berlin, "home", false);
     const destination = illustratedScene(amsterdam, "search", false);
-    expect(home.host).toEqual({ title: "Fritz", art: destination.art });
+    expect(home.host).toEqual({ title: "Oskar", art: destination.art });
+    expect(home.caption).toBe("The phone has a cord. How refreshing.");
     expect(destination.title).toBe(home.host.title);
     expect(destination.caption).toBe("Looking for a home with respectable acoustics.");
   });

@@ -6,8 +6,9 @@ type PreviewBounds = { top: number; bottom: number };
 
 export function desktopPreviewScrollDelta(panel: PreviewBounds, visible: PreviewBounds, topMargin: number) {
   // A taller panel starts at the top and remains in the normal page scroll.
-  const toTop = panel.top - visible.top;
-  if (panel.bottom - panel.top > visible.bottom - visible.top) return Math.max(0, toTop - topMargin);
+  const top = visible.top + topMargin;
+  const toTop = panel.top - top;
+  if (panel.bottom - panel.top > visible.bottom - top) return toTop;
   return toTop < 0 ? toTop : Math.max(0, panel.bottom - visible.bottom);
 }
 
