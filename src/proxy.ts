@@ -28,10 +28,11 @@ export function proxy(request: NextRequest) {
         // Leave the Location fragment empty so browsers carry over old deep links.
         return NextResponse.redirect(url);
       }
-      const homepageTranslationPreview = process.env.NODE_ENV === "development" && path === "/" && requested === "de";
+      const localizedPreview = process.env.NODE_ENV === "development"
+        && ((path === "/" && requested === "de") || path === "/hosted-identity-review");
       const consolidatedLegal = path === "/legal" || path === "/legal/";
       const localizedEntry = (path === "/about" || path === "/join") && (requested === "en" || requested === "de");
-      if (!homepageTranslationPreview && !consolidatedLegal && !localizedEntry && !isContractualPage(path) && requested !== null) {
+      if (!localizedPreview && !consolidatedLegal && !localizedEntry && !isContractualPage(path) && requested !== null) {
         url.searchParams.delete("lang");
         return NextResponse.redirect(url);
       }

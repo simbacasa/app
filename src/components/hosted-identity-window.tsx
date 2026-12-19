@@ -56,9 +56,9 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
         : "A little trust goes a long way. To keep SimbaCasa a safe community, we ask everyone to verify their identity."],
     processing: [de ? "Wir prüfen deine Identität." : "We’re checking your identity.",
       de ? "Du musst im Moment nichts weiter tun." : "You don’t need to do anything else right now."],
-    verified: [de ? "Danke!" : "Thank you!",
-      de ? "Wir haben deine Verifizierung erhalten. Wir prüfen jetzt deine Bewerbung und melden uns, sobald es Neuigkeiten gibt."
-        : "We’ve received your verification. We’re now reviewing your application and will let you know as soon as there’s news."],
+    verified: [de ? "Deine Identität ist bestätigt." : "Identity verified",
+      de ? "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
+        : "Your application is with us. We’ll be in touch on Telegram once we’ve had a chance to review it."],
     preparing: [de ? "Wir bereiten deinen nächsten Versuch vor." : "We’re preparing your next attempt.",
       de ? "Schau in Kürze wieder vorbei oder frage eine manuelle Prüfung an." : "Please check back shortly, or request manual verification."],
     retry: [de ? "Versuchen wir es noch einmal." : "Let’s try that again.", retryMessage],

@@ -138,8 +138,12 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       <BackToSimbaCasa de={de} />
       {blocked ? (
         <>
-          <h1 className="v6-h1">{de ? "Du kannst gerade nicht fortfahren." : "You can’t continue right now."}</h1>
+          <h1 className="v6-h1">{viewer.isBanned
+            ? (de ? "Du kannst gerade nicht fortfahren." : "You can’t continue right now.")
+            : (de ? "Deine Bewerbung wurde nicht angenommen." : "Your application wasn’t approved.")}</h1>
           <p className="mt-3 text-body text-ink-muted">{de ? "Wenn du glaubst, dass ein Fehler vorliegt, melde dich gern bei uns." : "If you think this is a mistake, please get in touch with the SimbaCasa team."}</p>
+          <ContactUs topic="account" context="application" email={viewer.accountEmail}
+            label={de ? "Kontaktiere uns" : "Contact us"} className="btn btn-primary mt-4" />
         </>
       ) : !viewer.onboardingProfileAt || revisitProfile || (accountEmailNeeded(viewer) && !viewer.houseRulesAcceptedAt) ? (
         <>

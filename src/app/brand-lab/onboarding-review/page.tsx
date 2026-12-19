@@ -11,6 +11,7 @@ import { ApplicationScene } from "@/components/v6/application-scene";
 import { RetroError } from "@/components/v6/retro-error";
 import { CommunityActivationWindow } from "@/components/community-activation-window";
 import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
+import { ContactUs } from "@/components/contact-us";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 const states = {
@@ -30,7 +31,7 @@ const states = {
   "telegram-retry": ["Telegram didn’t connect.", "Telegram konnte nicht verbunden werden.", "Your invitation is still here. You can try again.", "Deine Einladung ist noch da. Du kannst es erneut versuchen.", "Try Telegram again", "Telegram erneut verbinden"],
   "identity-retry": ["Please try again", "Bitte versuche es noch einmal", "We couldn’t confirm your identity from the last photos. You can send new ones.", "Wir konnten deine Identität anhand der letzten Fotos nicht bestätigen. Du kannst neue Fotos senden."],
   followup: ["A question about your application", "Eine Frage zu deiner Bewerbung"],
-  rejected: ["You can’t continue right now.", "Du kannst gerade nicht fortfahren.", "If you think this is a mistake, get in touch with the SimbaCasa team.", "Wenn du glaubst, dass ein Fehler vorliegt, melde dich gern bei uns."],
+  rejected: ["Your application wasn’t approved.", "Deine Bewerbung wurde nicht angenommen.", "If you think this is a mistake, get in touch with the SimbaCasa team.", "Wenn du glaubst, dass ein Fehler vorliegt, melde dich gern bei uns."],
   "sign-in": ["Welcome back.", "Schön, dass du wieder da bist.", "Sign in with the Telegram account you already use.", "Melde dich mit deinem bisherigen Telegram-Konto an.", "Sign in with Telegram", "Mit Telegram anmelden"],
 } as const;
 
@@ -78,6 +79,8 @@ export default async function OnboardingReview({ searchParams }: {
             {state === "identity" || state === "identity-retry" ? <div inert><IdCheckForm de={de} backHref={review("regular")} next={review("pending")} /></div> : null}
             {state === "approved-email" && <div inert><AccountEmailForm pending="alex@example.invalid" de={de} /></div>}
             {state === "followup" && <div inert><ApplicationFollowupForm question={de ? "Was möchtest du über deine Pläne erzählen?" : "What would you like to tell us about your plans?"} requestedAt={new Date("2026-12-16T12:00:00Z")} de={de} retry={false} returnTo="join" /></div>}
+            {state === "rejected" && <ContactUs topic="account" context="application"
+              label={de ? "Kontaktiere uns" : "Contact us"} className="btn btn-primary" />}
             {action && <Link className="btn btn-primary" href={state === "welcome" ? "/#noticeglobe-heading" : review("regular")}>{action}</Link>}
           </div>
         </section>}

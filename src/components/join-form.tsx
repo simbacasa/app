@@ -120,7 +120,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
         </label>
         <input id="application-social-url" className="field" name="socialUrl" inputMode="url" autoCapitalize="none" spellCheck={false}
           defaultValue={defaultApplication?.socialUrl ?? ""} maxLength={APPLICATION_SOCIAL_LINK_MAX}
-          placeholder={de ? "Instagram, LinkedIn, Website..." : "Instagram, LinkedIn, website..."} aria-describedby="application-social-hint" />
+          placeholder={de ? "Link zu deinem Profil oder deiner Website" : "Paste a link to your profile or website"} aria-describedby="application-social-hint" />
         <p id="application-social-hint" className="mt-1 text-sm italic text-ink-muted">
           {de ? "So können wir dich noch ein bisschen besser kennenlernen." : "Another way for us to get to know you."}
         </p>
