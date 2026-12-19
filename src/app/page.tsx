@@ -18,7 +18,6 @@ import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
 import { HomeDoors } from "@/components/home-doors";
-import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { listMemberSearches } from "@/lib/requests";
@@ -133,9 +132,11 @@ function Front({ admitted, welcomeAction, showInvitation, action, locale }: {
             )}
           </div>
 
-          <figure className="landing-polaroid">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={SAMPLES.dinner.src} alt={SAMPLES.dinner.alt} />
+          <figure className="landing-magazine-art">
+            <Image src="/landing/homepage-magazine-candid-v3.webp"
+              alt={de ? "Illustration von Freunden an einem niedrigen Tisch in einer Berliner Wohnung." : "Ink illustration of friends gathered around a low table in a Berlin flat."}
+              width={1254} height={1254} sizes="(max-width: 540px) 82vw, (max-width: 760px) 448px, (max-width: 1050px) 41vw, 420px"
+              loading="eager" />
           </figure>
         </div>
       </div>
