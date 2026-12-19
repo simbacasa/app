@@ -7,7 +7,7 @@ import { ApplicationScene } from "./application-scene";
 
 export const applicationSavedKey = "simbacasa:onboarding-submitted";
 
-export function ApplicationTransmission({ previewPlay = false, de = false, emailHref, emailConfirmed = false, identityConfirmed = false }: { previewPlay?: boolean; de?: boolean; emailHref?: string; emailConfirmed?: boolean; identityConfirmed?: boolean }) {
+export function ApplicationTransmission({ previewPlay = false, de = false, emailHref, emailConfirmed = false, identityConfirmed = false, identityHref }: { previewPlay?: boolean; de?: boolean; emailHref?: string; emailConfirmed?: boolean; identityConfirmed?: boolean; identityHref?: string }) {
   const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
@@ -27,12 +27,13 @@ export function ApplicationTransmission({ previewPlay = false, de = false, email
         <div className="mx-auto max-w-[42ch] space-y-2 text-sm text-ink-muted">
           <p role="status">{de ? "Deine Bewerbung ist bei uns angekommen. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
             : "Your application has reached us. We'll send you an update on Telegram once we've reviewed it."}</p>
-          <p>{identityConfirmed ? (de ? "Deine Identität ist bestätigt." : "Your identity is verified.")
-            : (de ? "Die Fotos für deine Identitätsprüfung sind eingegangen." : "We’ve received the photos for your identity check.")}</p>
+          {(identityConfirmed || !identityHref) && <p>{identityConfirmed ? (de ? "Deine Identität ist bestätigt." : "Your identity is verified.")
+            : (de ? "Die Fotos für deine Identitätsprüfung sind eingegangen." : "We’ve received the photos for your identity check.")}</p>}
           {(emailHref || emailConfirmed) && <p>{emailHref ? (de ? "Du kannst deine E-Mail-Adresse bestätigen, während wir deine Bewerbung prüfen." : "You can confirm your email while we review your application.")
             : (de ? "Deine E-Mail-Adresse ist bestätigt." : "Your email address is confirmed.")}</p>}
         </div>
         <div className="flex flex-col items-center">
+          {identityHref && <Link href={identityHref} className="btn btn-primary">{de ? "Identitätsprüfung ansehen" : "View my identity check"}</Link>}
           {emailHref && <Link href={emailHref} className="btn btn-primary">{de ? "E-Mail-Adresse bestätigen" : "Confirm your email"}</Link>}
           <Link href={de ? "/legal?lang=de#id-photos" : "/legal#id-photos"} className="v6-link inline-flex min-h-11 items-center text-sm">
             {de ? "So gehen wir mit deinen Ausweisfotos um" : "How we handle your ID photos"}

@@ -103,7 +103,7 @@ export default async function VerifyPage({ searchParams }: {
         } catch { /* The authenticated webhook or worker can reconcile later. */ }
       }
     }
-    return <HostedIdentityWindow choices={choices} german={de} unavailable={query.sandbox === "unavailable"} />;
+    return <HostedIdentityWindow choices={choices} german={de} applicationHref={`/join?${new URLSearchParams({ next, ...language, step: "status" })}`} unavailable={query.sandbox === "unavailable"} />;
   }
   const showUpload = idPhotoUploadsAvailable();
   return (

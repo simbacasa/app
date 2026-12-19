@@ -21,7 +21,7 @@ import { ShootingStar } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
 import { fanPositions } from "./cluster-layout";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming } from "./postcard-transition";
-import { scrollToGlobePreview } from "./preview-scroll";
+import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
 import dynamic from "next/dynamic";
 
@@ -548,6 +548,31 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       globeAnimations.current.forEach(animation => animation.cancel());
     };
   }, []);
+
+  const destinationLabel = place?.label;
+  const listingCount = genuineCards.length;
+  useEffect(() => {
+    const panel = cityPicker.current;
+    if (!panelOpen || initialPreview || opening || closing || !panel) return;
+
+    const desktop = matchMedia("(min-width: 980px)");
+    let frame = 0;
+    let cancelFit: (() => void) | undefined;
+    function scheduleFit() {
+      cancelAnimationFrame(frame);
+      cancelFit?.();
+      if (desktop.matches) frame = requestAnimationFrame(() => {
+        if (desktop.matches && panel) cancelFit = fitDesktopGlobePreview(panel, reduced ? 0 : 320);
+      });
+    }
+    scheduleFit();
+    window.addEventListener("resize", scheduleFit);
+    return () => {
+      window.removeEventListener("resize", scheduleFit);
+      cancelAnimationFrame(frame);
+      cancelFit?.();
+    };
+  }, [panelOpen, initialPreview, opening, closing, destinationLabel, activeTab, loaded, listingCount, reduced]);
 
   function openDirectory(moveFocus = false) {
     flushSync(() => setShowDirectory(true));

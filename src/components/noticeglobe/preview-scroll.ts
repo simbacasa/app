@@ -2,19 +2,40 @@ export function previewScrollDelta(panelTop: number, visibleTop: number, margin:
   return panelTop - visibleTop - margin;
 }
 
+type PreviewBounds = { top: number; bottom: number };
+
+export function desktopPreviewScrollDelta(panel: PreviewBounds, visible: PreviewBounds, topMargin: number) {
+  // A taller panel starts at the top and remains in the normal page scroll.
+  const toTop = panel.top - visible.top;
+  if (panel.bottom - panel.top > visible.bottom - visible.top) return Math.max(0, toTop - topMargin);
+  return toTop < 0 ? toTop : Math.max(0, panel.bottom - visible.bottom);
+}
+
 export function scrollToGlobePreview(panel: HTMLElement, duration: number, pin?: { y: number }) {
+  return scrollPreview(panel, duration, (element, { top, bottom }) => pin
+    ? pin.y - (top + (bottom - top) * .44)
+    : previewScrollDelta(element.top, top, parseFloat(getComputedStyle(panel).scrollMarginTop) || 12));
+}
+
+export function fitDesktopGlobePreview(panel: HTMLElement, duration: number) {
+  const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(panel);
+  return scrollPreview(panel, duration, (element, { top, bottom }) => desktopPreviewScrollDelta(
+    element, { top, bottom: bottom - parseFloat(scrollMarginBottom) }, parseFloat(scrollMarginTop),
+  ));
+}
+
+function scrollPreview(panel: HTMLElement, duration: number, offset: (panel: DOMRect, visible: PreviewBounds) => number) {
   const viewport = window.visualViewport;
   const top = viewport?.offsetTop ?? 0;
   const bottom = top + (viewport?.height ?? window.innerHeight);
-  const taskbar = document.querySelector(".app-taskbar");
+  const taskbar = panel.closest(".app-shell")?.querySelector(".app-taskbar")?.getBoundingClientRect();
   const shell = panel.closest<HTMLElement>("#app-scroll");
   const scroller = shell && ["auto", "scroll"].includes(getComputedStyle(shell).overflowY) ? shell : null;
   const bounds = scroller?.getBoundingClientRect();
-  const taskbarTop = taskbar?.getBoundingClientRect().top ?? bottom;
-  const visibleTop = Math.max(top, bounds?.top ?? top);
-  const visibleBottom = Math.min(bottom, bounds?.bottom ?? bottom, taskbarTop);
-  const delta = pin ? pin.y - (visibleTop + (visibleBottom - visibleTop) * .44)
-    : previewScrollDelta(panel.getBoundingClientRect().top, visibleTop, parseFloat(getComputedStyle(panel).scrollMarginTop) || 12);
+  const delta = offset(panel.getBoundingClientRect(), {
+    top: Math.max(top, bounds?.top ?? top),
+    bottom: Math.min(bottom, bounds?.bottom ?? bottom, taskbar?.height ? taskbar.top : bottom),
+  });
 
   const scrollbox = scroller ?? document.scrollingElement;
   const start = scrollbox?.scrollTop ?? window.scrollY;

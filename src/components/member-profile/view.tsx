@@ -1,3 +1,4 @@
+import { supportPreviewEnabled } from "@/lib/support-preview";
 import { ReportButton } from "@/components/report-button";
 import { cookies } from "next/headers";
 import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
@@ -114,8 +115,10 @@ export async function MemberProfile({ id, lang, owner, next }: {
     searches: isSelf ? "Homes I’m looking for." : `Homes ${firstName} is looking for.`,
   };
 
+  const showSupport = Boolean(owner && !owner.isBanned && supportPreviewEnabled());
+
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6" lang={locale}>
+    <div className={`mx-auto max-w-3xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6${showSupport ? " lg:max-w-5xl" : ""}`} lang={locale}>
       {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
       {/* One profile for everyone: host today, seeker tomorrow, same page. */}
       <header className="grid grid-cols-[clamp(6.75rem,32vw,9rem)_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
@@ -137,6 +140,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
         </div>
       </header>
       {owner && <ProfileAccountActions
+        supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
         telegramHandle={owner.telegramHandle}
         telegramLinked={Boolean(owner.telegramId)}
         isBanned={owner.isBanned}

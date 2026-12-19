@@ -95,7 +95,7 @@ export function CompletionBanner({ scene, play = false, approvalStamp, previewTi
   );
 }
 
-function MembershipThankYou({ play }: { play: boolean }) {
+export function MembershipThankYou({ play, className = "completion-thank-you" }: { play: boolean; className?: string }) {
   const poster = "/brand/membership/thank-you.png";
   const [showVideo, setShowVideo] = useState(false);
 
@@ -111,9 +111,9 @@ function MembershipThankYou({ play }: { play: boolean }) {
 
   // Keep the video mounted at its natural end so the last pose stays visible.
   return play && showVideo
-    ? <video className="completion-thank-you" src="/brand/membership/thank-you.webm" poster={poster}
+    ? <video className={className} src="/brand/membership/thank-you.webm" poster={poster}
       width={512} height={512} autoPlay muted playsInline onError={() => setShowVideo(false)} />
-    : <Image className="completion-thank-you" src={poster} alt="" width={512} height={512} unoptimized />;
+    : <Image className={className} src={poster} alt="" width={512} height={512} unoptimized />;
 }
 
 function House({ side, open = false }: { side: "left" | "right"; open?: boolean }) {

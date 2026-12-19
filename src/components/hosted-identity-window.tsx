@@ -1,3 +1,8 @@
+import Link from "next/link";
+import { ApplicationScene } from "@/components/v6/application-scene";
+import { RetroError } from "@/components/v6/retro-error";
+import { IdentityStartForm } from "@/components/identity-start-form";
+import styles from "./hosted-identity-window.module.css";
 import { ContactUs } from "@/components/contact-us";
 import { BackToSimbaCasa } from "@/components/v6/back-link";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
@@ -7,8 +12,8 @@ import type { identitySandboxChoices } from "@/lib/identity-sandbox-routing";
 
 type Choices = Awaited<ReturnType<typeof identitySandboxChoices>>;
 
-export function HostedIdentityWindow({ choices, german, unavailable }: {
-  choices: Choices; german: boolean; unavailable: boolean;
+export function HostedIdentityWindow({ choices, german, unavailable, applicationHref }: {
+  choices: Choices; german: boolean; unavailable: boolean; applicationHref: string;
 }) {
   const { attempt, request, stripe, didit } = choices;
   const de = german;
@@ -17,61 +22,124 @@ export function HostedIdentityWindow({ choices, german, unavailable }: {
   const status = expired ? "expired" : attempt?.status;
   const failure = attempt?.failureReason;
   const manual = Boolean(request?.manualRequestedAt);
-  const title = de ? "Deine Identität bestätigen" : "Verify your identity";
-  const copy = manual
-    ? (de ? "Die manuelle Prüfung wurde angefragt. Deine Bewerbung bleibt offen." : "Manual review requested. Your application remains pending.")
-    : status === "verified"
-    ? (de ? "Der Sandbox-Test war erfolgreich. Bewerbung und Aktivierung werden getrennt geprüft." : "The sandbox check succeeded. Application approval and activation are separate steps.")
-    : failure === "human-review"
-    ? (de ? "Das Team muss das Ergebnis prüfen. Deine Bewerbung bleibt offen." : "The team needs to review this result. Your application remains pending.")
-    : failure === "consent-declined"
-    ? (de ? "Du hast den automatisierten Abgleich abgelehnt. Du kannst eine manuelle Prüfung anfragen." : "You declined automated matching. You can request manual verification.")
-    : failure === "unsupported-document"
-    ? (de ? "Dieses Dokument wird nicht unterstützt. Versuche ein anderes Dokument oder kontaktiere uns." : "This document isn’t supported. Try another document or contact us.")
-    : status === "inconclusive"
-    ? (de ? "Die Prüfung konnte nicht abgeschlossen werden. Deine Bewerbung bleibt offen." : "The check couldn’t be completed. Your application remains pending.")
-    : status === "expired"
-    ? (failure === "cancelled" ? (de ? "Die Prüfung wurde abgebrochen." : "The verification was cancelled.")
-      : (de ? "Diese Verifizierungssitzung ist abgelaufen." : "This verification session has expired."))
-    : status === "pending"
-    ? (de ? "Deine Prüfung ist noch offen." : "Your verification is pending.")
-    : (de ? "Verwende für diesen Sandbox-Test nur Beispieldaten." : "Use sample data only for this sandbox test.");
-  const retry = status === "inconclusive" || status === "expired";
-  const startLabel = retry ? (de ? "Erneut versuchen" : "Try again") : title;
-  const showActions = !manual && status !== "verified" && failure !== "human-review" && failure !== "consent-declined";
   const stripeAttempt = attempt?.provider === stripeIdentityProvider;
-  const cleanup = attempt?.evidenceCleanupQueuedAt && !attempt.evidenceCleanupCompletedAt;
-  return <div className="mx-auto max-w-xl px-5 pt-6 pb-10 sm:pt-12" lang={lang}>
-    <BackToSimbaCasa de={de} />
-    <section className="special-window border border-petrol-deep bg-paper">
-      <WindowTitleBar label={title} action={<LegalLanguageSelector locale={lang} />} />
-      <div className="space-y-3 p-4 sm:p-5">
-        <h1 className="v6-h1">{title}</h1>
-        <p role="status" className="text-body text-ink-muted">{copy}</p>
-        {unavailable && <p role="status" className="text-sm">{de ? "Die Verifizierung ist vorübergehend nicht verfügbar." : "Verification is temporarily unavailable."}</p>}
-        {cleanup && <p className="text-sm">{de ? "Die Löschung der Nachweise steht noch aus." : "Evidence deletion is still pending."}</p>}
-        {showActions && didit && <form action="/api/id-check/didit-sandbox/start" method="post">
-          <input type="hidden" name="lang" value={lang} />
-          <button type="submit" className="btn btn-primary">{startLabel}</button>
-        </form>}
-        {showActions && stripe && !cleanup && <form action="/api/id-check/stripe-sandbox/start" method="post" className="space-y-2">
-          <input type="hidden" name="lang" value={lang} />
-          <label className="flex items-start gap-2 text-sm">
+  const cleanup = Boolean(attempt?.evidenceCleanupQueuedAt && !attempt.evidenceCleanupCompletedAt);
+  const retry = status === "expired" || status === "inconclusive";
+  const stripeResume = stripeAttempt && attempt && status === "inconclusive" && !cleanup
+    && !attempt?.evidenceCleanupQueuedAt && Boolean(attempt?.hostedStartKey)
+    && attempt.expiresAt > new Date() && (failure === "retryable" || failure === "unsupported-document");
+  const stripeAvailable = stripe && !cleanup && (!stripeAttempt || !retry
+    || stripeResume || Boolean(attempt?.evidenceCleanupCompletedAt) || failure === "cancelled");
+  const preparing = retry && cleanup && !didit && !stripeAvailable
+    && Boolean(stripeAttempt || (request?.fallbackReason && request.fallbackAttemptId === attempt?.id));
+  const screen = manual ? "manual"
+    : status === "verified" ? "verified"
+    : failure === "human-review" ? "review"
+    : failure === "consent-declined" ? "consent"
+    : status === "pending" ? "processing"
+    : preparing ? "preparing"
+    : unavailable ? "unavailable"
+    : retry ? "retry"
+    : "start";
+  const retryMessage = failure === "cancelled"
+    ? (de ? "Deine Verifizierung wurde unterbrochen." : "Your verification was interrupted.")
+    : status === "expired"
+    ? (de ? "Deine Verifizierungssitzung ist abgelaufen." : "Your verification session has expired.")
+    : failure === "unsupported-document"
+    ? (de ? "Dieses Dokument wird nicht unterstützt. Versuche es mit einem anderen Ausweisdokument oder frage eine manuelle Prüfung an."
+      : "This document isn’t supported. Please try another identity document or request manual verification.")
+    : (de ? "Wir konnten deine Identität nicht bestätigen." : "We couldn’t complete your identity check.");
+
+  const [title, description] = {
+    start: [de ? "Deine Identität bestätigen" : "Verify your identity",
+      de ? "Ein bisschen Vertrauen macht viel aus. Damit SimbaCasa eine sichere Gemeinschaft bleibt, bitten wir alle, ihre Identität zu bestätigen."
+        : "A little trust goes a long way. To keep SimbaCasa a safe community, we ask everyone to verify their identity."],
+    processing: [de ? "Wir prüfen deine Identität." : "We’re checking your identity.",
+      de ? "Du musst im Moment nichts weiter tun." : "You don’t need to do anything else right now."],
+    verified: [de ? "Identität bestätigt!" : "Identity verified!",
+      de ? "Deine Identitätsprüfung ist abgeschlossen." : "Your identity check is complete."],
+    preparing: [de ? "Wir bereiten deinen nächsten Versuch vor." : "We’re preparing your next attempt.",
+      de ? "Schau in Kürze wieder vorbei oder frage eine manuelle Prüfung an." : "Please check back shortly, or request manual verification."],
+    retry: [de ? "Versuchen wir es noch einmal." : "Let’s try that again.", retryMessage],
+    review: [de ? "Wir schauen genauer hin." : "We’ll take a closer look.",
+      de ? "Unser Team muss deine Verifizierung prüfen. Wir melden uns, sobald es Neuigkeiten gibt."
+        : "Our team needs to review your verification. We’ll let you know when there’s an update."],
+    manual: [de ? "Wir melden uns bei dir." : "We’ll be in touch.",
+      de ? "Deine Anfrage für eine manuelle Prüfung ist angekommen. Wir melden uns mit den nächsten Schritten."
+        : "Your request for manual verification has been received. We’ll let you know about the next steps."],
+    consent: [de ? "Du hast die Wahl." : "You can choose manual verification.",
+      de ? "Wenn du keinen automatisierten Abgleich möchtest, kannst du eine manuelle Prüfung anfragen."
+        : "If you’d prefer to skip automated matching, you can request a manual check."],
+    unavailable: [de ? "Verifizierung vorübergehend nicht verfügbar" : "Verification temporarily unavailable",
+      de ? "Wir konnten deine Verifizierung gerade nicht starten. Versuche es später noch einmal oder frage eine manuelle Prüfung an."
+        : "We couldn’t start your verification right now. Please try again later or request manual verification."],
+  }[screen];
+  const startLabel = screen === "start" ? (de ? "Meine Identität bestätigen" : "Verify my identity")
+    : (de ? "Erneut versuchen" : "Try again");
+  const showActions = screen === "start" || screen === "retry" || screen === "unavailable";
+  const poster = {
+    start: null,
+    processing: "identity-processing",
+    verified: "identity-verified",
+    retry: "identity-retry",
+    preparing: "identity-processing",
+    review: null,
+    manual: null,
+    consent: "identity-retry",
+    unavailable: "identity-retry",
+  }[screen];
+  const showManual = showActions || screen === "consent" || screen === "preparing";
+  const manualPrimary = showManual && (!showActions || (!didit && !stripeAvailable));
+  const backAction = screen === "review" || screen === "manual";
+  return <div className="mx-auto w-full max-w-[510px] px-3 pt-3 pb-8 sm:px-[18px] sm:pt-8" lang={lang}>
+    {!backAction && <BackToSimbaCasa de={de} />}
+    <section className={`special-window ${styles.window}`} aria-labelledby="hosted-identity-heading">
+      <WindowTitleBar label={de ? "Deine Bewerbung" : "Your application"} className={styles.titleBar}
+        action={<span className="shrink-0 font-retro text-base sm:text-lg">{de ? "Schritt 2 von 2" : "Step 2 of 2"}</span>} />
+      <div className={styles.art}>{poster
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={`/brand/application-journey/${poster}.png`} alt="" width={270} height={90} />
+        : <ApplicationScene scene={backAction ? "waiting" : "identity"} />}</div>
+      <div className={styles.content}>
+        <h1 id="hosted-identity-heading" className={styles.heading}>{title}</h1>
+        {screen === "unavailable"
+          ? <RetroError>{description}</RetroError>
+          : <p className={styles.description}>{description}</p>}
+        {screen === "start" && (didit || stripe) && <div className={styles.requirements}>
+          <h2>{de ? "Das brauchst du:" : "You’ll need:"}</h2>
+          <ul>
+            <li><span className={styles.icon} aria-hidden="true"><span className={styles.idIcon} /></span>{de ? "Ein gültiges Ausweisdokument" : "A valid identity document"}</li>
+            <li><span className={styles.icon} aria-hidden="true"><span className={styles.selfieIcon} /></span>{de ? "Ein kurzes Selfie" : "A quick selfie"}</li>
+          </ul>
+        </div>}
+        {(screen === "verified" || screen === "processing" || backAction) && <Link className={styles.primary} href={applicationHref}>
+          {de ? "Zu meiner Bewerbung" : "View my application"}
+        </Link>}
+        {showActions && (didit || stripeAvailable) && <p className={styles.note}>{de
+          ? "Sandbox-Test · Bitte nur Beispieldaten verwenden."
+          : "Sandbox test · Use sample data only."}</p>}
+        {showActions && didit && <IdentityStartForm action="/api/id-check/didit-sandbox/start" lang={lang}
+          label={startLabel} buttonClassName={styles.primary} />}
+        {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
+          label={stripeAttempt || !didit ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}
+          buttonClassName={didit ? "btn btn-secondary w-full" : styles.primary}>
+          <label className={styles.consentRow}>
             <input type="checkbox" name="automatedMatching" value="yes" required />
-            {de ? "Ich stimme dem automatisierten Gesichtsabgleich in diesem Sandbox-Test zu."
-              : "I agree to automated facial matching for this sandbox test."}
+            <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
+              : "I agree to an automated comparison of my selfie with the photo on my ID."}</span>
           </label>
-          <button type="submit" className="btn btn-primary">{stripeAttempt ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}</button>
-        </form>}
-        {!manual && status !== "verified" && <form action="/api/id-check/manual-review" method="post">
+        </IdentityStartForm>}
+        {showManual && <form action="/api/id-check/manual-review" method="post">
           <input type="hidden" name="lang" value={lang} />
-          <button type="submit" className="v6-link min-h-11">{de ? "Manuelle Prüfung anfragen" : "Request manual verification"}</button>
+          <button type="submit" className={manualPrimary ? styles.primary : "v6-link min-h-11"}>{de ? "Manuelle Prüfung anfragen" : "Request manual verification"}</button>
         </form>}
+        <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}
+          label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />
         {attempt && !attempt.evidenceCleanupQueuedAt && <form action={stripeAttempt ? "/api/id-check/stripe-sandbox/withdraw" : "/api/id-check/didit-sandbox/withdraw"} method="post">
           <input type="hidden" name="lang" value={lang} />
           <button type="submit" className="v6-link min-h-11">{de ? "Sandbox-Nachweise löschen" : "Delete sandbox evidence"}</button>
         </form>}
-        <ContactUs context="identity" topic="technical" label={de ? "Kontakt aufnehmen" : "Contact us"} />
+        <LegalLanguageSelector locale={lang} />
       </div>
     </section>
   </div>;

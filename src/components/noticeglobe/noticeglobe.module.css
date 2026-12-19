@@ -810,8 +810,11 @@ button.globeMarker:is(:hover, :active, :focus) {
   .postcardWindow {
     grid-column: 2;
     grid-row: 2;
+    --postcard-taskbar-clearance: 20px;
     width: 100%;
     margin-top: 8px;
+    margin-bottom: var(--postcard-taskbar-clearance);
+    scroll-margin-block: 12px var(--postcard-taskbar-clearance);
   }
 }
 

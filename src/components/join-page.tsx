@@ -2,6 +2,7 @@ import { ContactUs } from "@/components/contact-us";
 import { ApplicationFollowupForm } from "./application-followup-form";
 import { eligibleForActivation } from "@/lib/community-activation-policy";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
+import { identitySandboxTester } from "@/lib/identity-sandbox-routing";
 import { pendingAccountEmail } from "@/lib/account-email";
 import { TelegramInterruption } from "./telegram-interruption";
 import Link from "next/link";
@@ -72,6 +73,16 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   const publishing = publishingReturnPath(returnTo);
   if (publishing && !viewer.isBanned && viewer.memberStatus === "member"
     && (!viewer.communityActivationRequired || viewer.communityActivatedAt) && hasAcceptedOnboarding(viewer) && !accountEmailNeeded(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
+
+  if (step === "status" && viewer.joinRequestedAt && canSubmitIdentity(viewer) && identitySandboxTester(viewer.id)) {
+    const verifyHref = `/verify?${new URLSearchParams({ next: returnTo, ...language })}`;
+    return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
+      <BackToSimbaCasa de={de} />
+      <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)}
+        identityConfirmed={viewer.idCheckStatus === "verified"} identityHref={verifyHref}
+        emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({ next: entry, ...language })}` : undefined} />
+    </div>;
+  }
 
   if (canSubmitIdentity(viewer) && viewer.idCheckStatus === "submitted") {
     redirect(`/verify?${new URLSearchParams({ next: returnTo, ...language })}`);

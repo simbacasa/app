@@ -13,6 +13,7 @@ import { MembershipWindowTitle } from "@/components/membership-management";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { Avatar } from "@/components/avatar";
 import { LionSeal } from "@/components/v6/lion-seal";
+import styles from "@/components/support-simbacasa.module.css";
 import { AccountEmailForm } from "@/components/account-email-form";
 import type { User } from "@/db/schema";
 import { RetroError } from "@/components/v6/retro-error";
@@ -43,10 +44,10 @@ export function EditProfileTrigger({ profile, next, photograph = false, de = fal
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, invitationHidden }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, invitationHidden, supportHref }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
-  membershipContent?: ReactNode; membershipTitle: string; invitationHidden?: boolean;
+  membershipContent?: ReactNode; membershipTitle: string; invitationHidden?: boolean; supportHref?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -90,8 +91,8 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     none: de ? "Identität noch nicht bestätigt" : "Identity not verified",
   }[verificationStatus];
 
-  return <aside aria-label={de ? "Profilmenü" : "Profile actions"} className="mt-3 w-full text-sm sm:mt-4">
-    <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-4">
+  return <aside aria-label={de ? "Profilmenü" : "Profile actions"} className={`mt-3 w-full text-sm sm:mt-4 ${supportHref ? styles.profileActions : ""}`}>
+    <div className={supportHref ? styles.profileGrid : "grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-4"}>
       {!isBanned && <>
         <MyPostsLink className={actionClass}><Icon name="my-posts" /> {de ? "Meine Beiträge" : "My Posts"}</MyPostsLink>
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
@@ -103,6 +104,11 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
       </>}
       <button type="button" ref={trigger} aria-haspopup="dialog" className={actionClass}
         onClick={() => setOpen(true)}><Icon name="settings" /> {settingsTitle}</button>
+      {!isBanned && supportHref && <Link href={supportHref}
+        className={`${actionClass}${canInvite ? ` ${styles.profileAction}` : ""}`}>
+        <span className={styles.pixelHeart} aria-hidden="true" />
+        {de ? "SimbaCasa unterstützen" : "Support SimbaCasa"}
+      </Link>}
     </div>
 
     {membershipOpen && membershipContent && <RetroDialog title={declarationTitle ?? membershipTitle} lockScroll seafoam onClose={() => {
