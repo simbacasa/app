@@ -177,18 +177,19 @@ export function PhotoUploader({
         </div>}
       </div>}
 
-      <label className="btn btn-secondary cursor-pointer">
-        <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} multiple hidden
-               disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
-               onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-        {busy ? "Uploading…" : "+ Add photographs"}
-      </label>
-
-      <label className="btn btn-secondary ml-2 cursor-pointer sm:hidden">
-        <input type="file" accept="image/*" capture="environment" hidden disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
-          onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
-        Take a photograph
-      </label>
+      <div className="flex flex-wrap gap-2">
+        <label className="btn btn-secondary cursor-pointer">
+          <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} multiple hidden
+                 disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
+                 onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+          {busy ? "Uploading…" : "+ Add photographs"}
+        </label>
+        <label className="btn btn-secondary cursor-pointer sm:hidden">
+          <input type="file" accept="image/*" capture="environment" hidden disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
+            onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
+          Take a photograph
+        </label>
+      </div>
       {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
       {failed.length > 0 && <div className="mt-2 flex gap-3">
         <button type="button" className="v6-link min-h-11" onClick={() => void addFiles(failed)}>Retry failed uploads</button>

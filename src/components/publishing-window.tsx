@@ -87,7 +87,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const showChoices = !kind || (pending && !showTuning);
   const sizeEntry = showTuning && !ready;
   return (
-    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} centerCompact compactFooter lockScroll bodyClassName={published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "p-4 sm:p-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} centerCompact compactFooter lockScroll bodyClassName={published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-4 p-4 sm:p-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
         <StepProgress focusRef={stepLabel} publishing step={step}
@@ -132,7 +132,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => step === 0 ? setEntryVisible(true) : setStep(0)}>
           ‹ Back
         </button>
-        <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>
+        <button type="submit" form={formId} className="btn btn-primary max-[359px]:w-full" disabled={busy}>
           {busy ? "Publishing…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue ›"}
         </button>
       </> : <button type="button" className="btn btn-secondary ml-auto" onClick={close}>Close</button>, footer)}

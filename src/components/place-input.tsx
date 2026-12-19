@@ -28,7 +28,11 @@ export function PlaceInput({
   const [text, setText] = useState(place?.label ?? initialText ?? "");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
-  const [highlighted, setHighlighted] = useState(-1);
+  const [keyboardChoice, setKeyboardChoice] = useState<PlaceSuggestion | null>(null);
+  // Keep the keyboard choice with the same place when results arrive in a new order.
+  const choiceIndex = keyboardChoice ? suggestions.findIndex(candidate =>
+    candidate.label === keyboardChoice.label && candidate.lat === keyboardChoice.lat && candidate.lng === keyboardChoice.lng) : -1;
+  const highlighted = suggestions.length ? Math.max(0, choiceIndex) : -1;
   const boxRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -40,7 +44,6 @@ export function PlaceInput({
       const matches = localPlaces.filter(candidate => candidate.label.toLowerCase().includes(query.toLowerCase()));
       setSuggestions(matches);
       setOpen(matches.length > 0);
-      setHighlighted(-1);
       return;
     }
     const matchingKnownPlaces = knownPlaces?.filter(candidate =>
@@ -48,7 +51,6 @@ export function PlaceInput({
     if (matchingKnownPlaces.length) {
       setSuggestions(matchingKnownPlaces);
       setOpen(true);
-      setHighlighted(-1);
     }
     const controller = new AbortController();
     request.current = controller;
@@ -61,7 +63,6 @@ export function PlaceInput({
         const places = body.places?.length ? body.places : matchingKnownPlaces;
         setSuggestions(places);
         setOpen(places.length > 0);
-        setHighlighted(-1);
       } catch {
         if (!controller.signal.aborted && !matchingKnownPlaces.length) setSuggestions([]);
       }
@@ -78,6 +79,7 @@ export function PlaceInput({
         request.current?.abort();
         setQuery("");
         setOpen(false);
+        setKeyboardChoice(null);
       }
     };
     document.addEventListener("mousedown", onDown);
@@ -89,6 +91,7 @@ export function PlaceInput({
     setQuery("");
     setOpen(false);
     setSuggestions([]);
+    setKeyboardChoice(null);
   }
 
   function choose(p: PlaceSuggestion) {
@@ -100,7 +103,7 @@ export function PlaceInput({
   const clear = onClear ?? (place ? () => onChange(null) : undefined);
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && onSubmitText && (!open || (highlighted < 0 && suggestions.length !== 1))) {
+    if (e.key === "Enter" && onSubmitText && (!open || suggestions.length === 0)) {
       e.preventDefault();
       closeSuggestions();
       onSubmitText(text.trim());
@@ -115,13 +118,13 @@ export function PlaceInput({
     if (!open || suggestions.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlighted((h) => (h + 1) % suggestions.length);
+      setKeyboardChoice(suggestions[(highlighted + 1) % suggestions.length]);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlighted((h) => h <= 0 ? suggestions.length - 1 : h - 1);
-    } else if (e.key === "Enter" && (highlighted >= 0 || suggestions.length === 1)) {
+      setKeyboardChoice(suggestions[(highlighted + suggestions.length - 1) % suggestions.length]);
+    } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(suggestions[Math.max(0, highlighted)]);
+      choose(suggestions[highlighted]);
     }
   }
 
@@ -144,6 +147,7 @@ export function PlaceInput({
             setQuery(nextQuery);
             setSuggestions([]);
             setOpen(false);
+            setKeyboardChoice(null);
           }
           setText(value);
           onEdit?.();
@@ -172,7 +176,6 @@ export function PlaceInput({
                 type="button"
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => choose(s)}
-                onMouseEnter={() => setHighlighted(i)}
                 id={`${id}-place-${i}`}
                 tabIndex={-1}
                 role="option"
