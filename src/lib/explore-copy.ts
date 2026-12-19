@@ -7,9 +7,6 @@ export const explorePublishingCopy = {
     filters: "Filters",
     newestSort: "Newest",
     bestMatch: "Best match",
-    resultsCount: (tab: "homes" | "people", count: number) => tab === "homes"
-      ? count === 0 ? "0 homes found" : `${count} ${count === 1 ? "home" : "homes"}`
-      : count === 0 ? "0 home searches found" : `${count} ${count === 1 ? "home search" : "home searches"}`,
     emptyTitle: (tab: "homes" | "people", place: string) => tab === "homes"
       ? place ? `No homes in ${place} yet.` : "No homes up here yet."
       : place ? `No home searches in ${place} yet.` : "Nobody’s looking here right now.",
@@ -41,9 +38,6 @@ export const explorePublishingCopy = {
     filters: "Filter",
     newestSort: "Neueste",
     bestMatch: "Beste Treffer",
-    resultsCount: (tab: "homes" | "people", count: number) => tab === "homes"
-      ? count === 0 ? "Keine Angebote gefunden" : `${count} ${count === 1 ? "Angebot" : "Angebote"}`
-      : count === 0 ? "Keine Gesuche gefunden" : `${count} ${count === 1 ? "Gesuch" : "Gesuche"}`,
     emptyTitle: (tab: "homes" | "people", place: string) => tab === "homes"
       ? place ? `Noch keine Angebote in ${place}.` : "Hier gibt es noch keine Angebote."
       : place ? `Noch keine Gesuche in ${place}.` : "Hier sucht gerade niemand.",

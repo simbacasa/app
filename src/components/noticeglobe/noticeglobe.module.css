@@ -1067,10 +1067,22 @@ button.globeMarker:is(:hover, :active, :focus) {
   display: block;
   margin-bottom: 10px;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .cityArtworkLink .cityArtwork {
   margin-bottom: 0;
+  transition: filter 120ms ease-out;
+}
+
+.cityArtworkLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--color-gold, #fda52f);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
 }
 
 .cityArtworkLink:focus-visible {
@@ -1078,9 +1090,40 @@ button.globeMarker:is(:hover, :active, :focus) {
   outline-offset: 2px;
 }
 
+.cityArtworkLink:focus-visible::after {
+  opacity: 1;
+}
+
+.cityArtworkLink:focus-visible .cityArtwork {
+  filter: brightness(1.05) saturate(1.08);
+}
+
 @media (hover: hover) {
+  .cityArtworkLink:hover::after {
+    opacity: 1;
+  }
+
   .cityArtworkLink:hover .cityArtwork {
-    filter: brightness(1.04);
+    filter: brightness(1.05) saturate(1.08);
+  }
+}
+
+.cityArtworkLink:active::after {
+  box-shadow: inset 2px 2px 0 var(--member-edge, #005253),
+    inset 0 0 0 2px var(--color-gold, #fda52f);
+  opacity: 1;
+  transition: none;
+}
+
+.cityArtworkLink:active .cityArtwork {
+  filter: brightness(.97) saturate(1.04);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cityArtworkLink::after,
+  .cityArtworkLink .cityArtwork {
+    transition: none;
   }
 }
 

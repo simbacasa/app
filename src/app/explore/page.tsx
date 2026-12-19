@@ -183,11 +183,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit !== null));
   const sortByFit = byFit || (tab === "homes" && dateSelected && raw.sort !== "newest");
-  const renderCount = (count: number) => (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm text-ink-muted" aria-live="polite">{copy.resultsCount(tab, count)}</p>
-      {count > 0 && <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}
-        fit={canSortByFit ? href({ sort: "fit" }) : undefined} />}
+  const sortControl = (
+    <div className="mt-2 flex justify-end">
+      <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}
+        fit={canSortByFit ? href({ sort: "fit" }) : undefined} />
     </div>
   );
 
@@ -219,8 +218,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   // The detailed result views keep exact and near matches grouped by their existing rules.
   const results = unavailable ? null : tab === "homes"
-    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, renderCount, empty: emptyResults, illustratedTail }) : null)
-    : await PeopleResults({ raw, renderCount, viewer, searches, empty: emptyResults, illustratedTail });
+    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, sortControl, empty: emptyResults, illustratedTail }) : null)
+    : await PeopleResults({ raw, sortControl, viewer, searches, empty: emptyResults, illustratedTail });
 
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
@@ -305,7 +304,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       {unavailable ? <div className="mt-4"><RetroError>{de ? "Beiträge sind gerade nicht verfügbar." : "Posts are temporarily unavailable."}</RetroError></div>
       : results ? <div className={emptyStyles.detailed}>{results}</div> : (
       <>
-      {renderCount(cards.length)}
+      {cards.length > 0 && sortControl}
       {fitPrompt}
 
       {cards.length > 0 ? (

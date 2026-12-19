@@ -102,7 +102,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                   <path d="M0 0h8v1H7v1H6v1H5v2H3V3H2V2H1V1H0z" />
                 </svg>
               </summary>
-            <div className="absolute right-0 top-full z-40 mt-1 w-[min(16.5rem,calc(100vw-2*var(--landing-nav-gutter,1.25rem)))] border border-petrol-deep bg-background">
+            <div className="landing-nav-menu absolute right-0 top-full z-40 mt-1 w-[min(16.5rem,calc(100vw-2*var(--landing-nav-gutter,1.25rem)))] border border-petrol-deep bg-background">
               <WindowTitleBar label={locale === "de" ? "Menü" : "Menu"} icon={menuHouse}
                 className="min-h-9 !bg-[var(--pastel-seafoam,#a8cdc0)] !text-petrol-deep" />
               <nav aria-label={locale === "de" ? "Menü" : "Menu"} className="grid max-h-[60dvh] overflow-y-auto">

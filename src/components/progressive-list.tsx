@@ -8,8 +8,8 @@ import { Children, useState, type ReactNode } from "react";
  * the page (searches are capped server-side); this only paces the reading.
  */
 export function ProgressiveList({
-  children, initial = 8, step = 8, noun = "places", grid = false,
-}: { children: ReactNode; initial?: number; step?: number; noun?: string; grid?: boolean }) {
+  children, initial = 8, step = 8, noun = "places", grid = false, hideCounts = false,
+}: { children: ReactNode; initial?: number; step?: number; noun?: string; grid?: boolean; hideCounts?: boolean }) {
   const items = Children.toArray(children);
   const [shown, setShown] = useState(initial);
   const rest = items.length - shown;
@@ -21,8 +21,8 @@ export function ProgressiveList({
         <div data-progressive-more className="mt-5 flex justify-center">
           <button type="button" onClick={() => setShown((n) => n + step)}
                   className="btn btn-secondary">
-            Show {Math.min(step, rest)} more {noun}
-            <span className="text-ink-muted font-normal">· {rest} left</span>
+            {hideCounts ? "Show more" : <>Show {Math.min(step, rest)} more {noun}
+              <span className="text-ink-muted font-normal">· {rest} left</span></>}
           </button>
         </div>
       )}

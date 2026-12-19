@@ -72,9 +72,9 @@ async function ownOffers(userId: string) {
  * with it, with the meter; "Newest" or their own filters switch that off.
  * Signed-in people see the whole search; names and getting in touch are for members.
  */
-export async function PeopleResults({ raw, renderCount, viewer, searches, empty, illustratedTail }: {
+export async function PeopleResults({ raw, sortControl, viewer, searches, empty, illustratedTail }: {
   raw: Raw;
-  renderCount?: (count: number) => React.ReactNode;
+  sortControl?: React.ReactNode;
   viewer: User | null;
   searches: Row[];
   empty: React.ReactNode;
@@ -106,7 +106,7 @@ export async function PeopleResults({ raw, renderCount, viewer, searches, empty,
   const ranked = offer ? byFit([...exact, ...near]) : exact;
   // Nothing to filter or rank by: Explore shows its newest-first board.
   if (!filtered && !offer) return null;
-  if ((offer ? ranked.length : exact.length + near.length) === 0) return <>{renderCount?.(0)}{empty}</>;
+  if ((offer ? ranked.length : exact.length + near.length) === 0) return <>{empty}</>;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
   const locale = raw.lang === "de" ? "de" : "en";
@@ -119,9 +119,9 @@ export async function PeopleResults({ raw, renderCount, viewer, searches, empty,
   const copy = explorePublishingCopy[raw.lang === "de" ? "de" : "en"];
   return (
     <>
-    {renderCount?.(offer ? ranked.length : exact.length + near.length)}
+    {sortControl}
     <div className="pb-10">
-      <section aria-labelledby="people-fit" className="mt-8">
+      <section aria-labelledby={ranked.length === 0 && !offer ? "people-fit" : undefined} className="mt-4">
         {offer ? (
           <div className="mb-4 border-y border-dashed border-line-strong py-3 text-sm">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -139,28 +139,23 @@ export async function PeopleResults({ raw, renderCount, viewer, searches, empty,
             )}
           </div>
         ) : null}
-        <h2 id="people-fit" className="v6-h2">
-          {offer
-            ? ranked.length === 0 ? "Nobody's search fits your home yet." : `${ranked.length} ${ranked.length === 1 ? "person" : "people"} near your dates.`
-            : !filtered
-            ? exact.length === 0 ? "No open home searches yet." : `${exact.length} ${exact.length === 1 ? "member is" : "members are"} looking.`
-            : exact.length === 0 ? place ? copy.noMatches("people", place) : "Nobody fits that exactly."
-            : `${exact.length} ${exact.length === 1 ? "person fits" : "people fit"}.`}
-        </h2>
-        <p className="mt-1.5 max-w-prose text-sm text-ink-muted">
-          {offer
-            ? `Best fit first, for ${formatRange(c.checkIn!, c.checkOut!)} in ${offer.city}. Each one says what doesn't fit.`
-            : !filtered ? "Newest first."
-            : exact.length === 0 ? null
-            : <>{dated ? `Their whole stay is inside ${formatRange(c.checkIn!, c.checkOut!)}, ${nights} ${nights === 1 ? "night" : "nights"}` : "Their search fits what you entered"}
-                {place ? `, looking in or near ${place}` : ""}.</>}
-        </p>
+        {ranked.length === 0 && !offer && (
+          <h2 id="people-fit" className="v6-h2">{place ? copy.noMatches("people", place) : "Nobody fits that exactly."}</h2>
+        )}
+        {(offer || exact.length > 0) && (
+          <p className="max-w-prose text-sm text-ink-muted">
+            {offer
+              ? `Best fit first, for ${formatRange(c.checkIn!, c.checkOut!)} in ${offer.city}. Each one says what doesn't fit.`
+              : <>{dated ? `Their whole stay is inside ${formatRange(c.checkIn!, c.checkOut!)}, ${nights} ${nights === 1 ? "night" : "nights"}` : "Their search fits what you entered"}
+                  {place ? `, looking in or near ${place}` : ""}.</>}
+          </p>
+        )}
         {ranked.length === 0 && !offer && (
           <PublishInvitation kind="offer" prefill={postPrefillQuery({ ...raw, city: raw.city ?? (scope.city || undefined) })}
             locale={raw.lang === "de" ? "de" : "en"} />
         )}
         {ranked.length > 0 && (
-          <div className="mt-4"><ProgressiveList noun="people" grid>{ranked.map((m) => card(m, Boolean(offer)))}</ProgressiveList></div>
+          <div className="mt-4"><ProgressiveList hideCounts grid>{ranked.map((m) => card(m, Boolean(offer)))}</ProgressiveList></div>
         )}
       </section>
 
@@ -171,7 +166,7 @@ export async function PeopleResults({ raw, renderCount, viewer, searches, empty,
             {raw.sort === "newest" ? "Newest first. " : "Best fit first. "}Each one says what doesn&apos;t fit; plans are sometimes flexible, so it can be worth asking.
           </p>
           <div className="mt-4">
-            <ProgressiveList initial={5} step={5} noun="near matches" grid>{(raw.sort === "newest" ? near : byFit(near)).map((m) => card(m, true))}</ProgressiveList>
+            <ProgressiveList hideCounts initial={5} step={5} grid>{(raw.sort === "newest" ? near : byFit(near)).map((m) => card(m, true))}</ProgressiveList>
           </div>
         </section>
       )}

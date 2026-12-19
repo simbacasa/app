@@ -37,7 +37,7 @@ type Raw = Record<string, string | string[] | undefined>;
  * Explore shows its newest-first board instead. A member with a search post
  * gets homes ranked by fit with it unless they ask for newest.
  */
-export async function HomesResults({ raw, renderCount, empty, illustratedTail }: { raw: Raw; renderCount?: (count: number) => React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
+export async function HomesResults({ raw, sortControl, empty, illustratedTail }: { raw: Raw; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
 
   const viewer = await currentUser().catch(() => null);
   const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
@@ -116,7 +116,7 @@ export async function HomesResults({ raw, renderCount, empty, illustratedTail }:
   if (raw.sort === "newest") exact.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
   const nearMisses = results.nearMisses.map(approximatePin);
   if (raw.sort === "newest") nearMisses.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
-  if (exact.length === 0 && nearMisses.length === 0) return <>{renderCount?.(0)}{empty}</>;
+  if (exact.length === 0 && nearMisses.length === 0) return <>{empty}</>;
   // Who's hosting is members-only, like on the listing page.
   const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
   const contactRow = (id: number) => (
@@ -160,7 +160,7 @@ export async function HomesResults({ raw, renderCount, empty, illustratedTail }:
   };
   return (
     <>
-    {renderCount?.(exact.length + nearMisses.length)}
+    {sortControl}
     <Shell searchActions={
              <div className="mt-3 flex max-w-3xl flex-wrap items-start gap-x-4 gap-y-2">
                {ownSearches.length > 0 && (
@@ -205,23 +205,23 @@ export async function HomesResults({ raw, renderCount, empty, illustratedTail }:
         {/* Phones: the map is a view you open from here, not a floating button. */}
         <MobileMapToggle exact={exact} nearMisses={nearMisses} />
         {bothWays.size > 0 && (
-          <section aria-labelledby="both-ways" className="mb-12">
-            <SectionHead id="both-ways" title={`${bothWays.size === 1 ? "One home fits" : `${bothWays.size} homes fit`} both ways.`}
+          <section className="mb-12">
+            <SectionHead
               note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
-            <ProgressiveList grid noun="homes">{[...twoWayExact, ...twoWayNear].map(renderCard)}</ProgressiveList>
+            <ProgressiveList hideCounts grid>{[...twoWayExact, ...twoWayNear].map(renderCard)}</ProgressiveList>
           </section>
         )}
 
-        <section aria-labelledby="fits">
+        <section aria-labelledby={exact.length === 0 ? "fits" : undefined}>
           <SectionHead id="fits" title={exact.length === 0
               ? "Nothing fits those dates exactly."
-              : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} your dates.`}
+              : undefined}
             note={exact.length === 0
               ? nearMisses.length > 0 ? "But some come close: see below." : null
               : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, based on the published dates.`} />
           {restExact.length > 0 && (
             <div className="mt-2">
-              <ProgressiveList grid noun="homes">{restExact.map(renderCard)}</ProgressiveList>
+              <ProgressiveList hideCounts grid>{restExact.map(renderCard)}</ProgressiveList>
             </div>
           )}
         </section>
@@ -233,7 +233,7 @@ export async function HomesResults({ raw, renderCount, empty, illustratedTail }:
               Best fit first. Each one says what doesn&apos;t fit; dates and other details can sometimes be flexible, so it can be worth asking.
             </p>
             <div className="mt-2">
-              <ProgressiveList grid initial={6} step={6} noun="near matches">{restNear.map(renderCard)}</ProgressiveList>
+              <ProgressiveList hideCounts grid initial={6} step={6}>{restNear.map(renderCard)}</ProgressiveList>
             </div>
           </section>
         )}
@@ -255,12 +255,12 @@ function Shell({ children, searchActions }: { children: React.ReactNode; searchA
 }
 
 function SectionHead({ id, title, note }: {
-  id: string; title: string; note: string | null;
+  id?: string; title?: string; note: string | null;
 }) {
   return (
     <header>
-      <h2 id={id} className="v6-h2">{title}</h2>
-      {note && <p className="mt-1.5 text-sm text-ink-muted max-w-prose">{note}</p>}
+      {title && <h2 id={id} className="v6-h2">{title}</h2>}
+      {note && <p className={`text-sm text-ink-muted max-w-prose${title ? " mt-1.5" : ""}`}>{note}</p>}
     </header>
   );
 }

@@ -4,7 +4,7 @@ import { contactCopy } from "@/lib/contact-copy";
 import { contactGateHref, searchContactGateHref } from "@/lib/member-gate";
 import { RetroError } from "@/components/v6/retro-error";
 import { TelegramIcon } from "@/components/v6/telegram-icon";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import type { RevealedContact } from "@/lib/contact";
 
@@ -24,7 +24,6 @@ export function ContactReveal(props: ContactSource & {
 }) {
   const { contactName, overview, fullWidth, locale = "en", supportingText, available = true,
     signedIn, member, onboardingAccepted, idCheckStatus } = props;
-  const [contact, setContact] = useState<RevealedContact | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const copy = contactCopy[locale];
@@ -66,19 +65,37 @@ export function ContactReveal(props: ContactSource & {
     </div>;
   }
 
-  const channel = contact?.channels[0];
   const icon = <TelegramIcon className={overview ? "shrink-0 text-petrol" : "shrink-0 text-gold"} />;
 
-  async function reveal() {
+  async function openContact(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    if (loading) return;
+
     setLoading(true);
     setError(null);
     try {
       const response = await fetch(`/api${destination.replace(/^\/listing\//, "/listings/")}/contact`, { method: "POST" });
-      const body = await response.json() as { error?: string } & RevealedContact;
-      if (!response.ok) setError(body.error ?? "Couldn’t load that just now.");
-      else setContact(body);
+      if (response.status === 409) {
+        setError(copy.missingUsername);
+        return;
+      }
+
+      const body = await response.json() as { error?: string } & Partial<RevealedContact>;
+      if (!response.ok) {
+        setError(body.error ?? copy.openError);
+        return;
+      }
+
+      const channel = body.channels?.find(({ method }) => method === "telegram");
+      if (!channel) {
+        setError(copy.missingUsername);
+        return;
+      }
+
+      // Navigate in this tab after the authorised lookup, without relying on a popup.
+      window.location.assign(channel.url);
     } catch {
-      setError("Couldn’t load that just now. Try again.");
+      setError(copy.openError);
     } finally {
       setLoading(false);
     }
@@ -86,13 +103,10 @@ export function ContactReveal(props: ContactSource & {
 
   return (
     <div className="min-w-0 space-y-2">
-      {channel
-        ? <a href={channel.url} target="_blank" rel="noopener noreferrer" className={buttonClass}>
-            {icon}{locale === "de" ? "Telegram öffnen" : "Open Telegram"}
-          </a>
-        : <button type="button" onClick={reveal} disabled={loading} className={buttonClass}>
-            {icon}{loading ? "Opening contact…" : buttonLabel}
-          </button>}
+      <button type="button" onClick={openContact} disabled={loading} aria-busy={loading}
+        className={`relative z-10 ${buttonClass}`}>
+        {icon}{buttonLabel}
+      </button>
       {supportingText && <p className={`text-sm text-ink-soft ${fullWidth ? "text-center italic" : ""}`}>{supportingText}</p>}
       {error && <RetroError>{error}</RetroError>}
     </div>
