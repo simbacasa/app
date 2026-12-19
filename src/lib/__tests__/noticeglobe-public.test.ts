@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cityArtwork } from "@/components/noticeglobe/city-registry";
-import { canSeeNoticeGlobeCounts, noticeGlobeApplicationAction } from "../noticeglobe-application";
+import { noticeGlobeCityApplication, noticeGlobeApplicationAction } from "../noticeglobe-application";
 
 describe("public NoticeGlobe", () => {
   it("does not offer an application action to signed-out visitors in either language", () => {
@@ -20,6 +20,13 @@ describe("public NoticeGlobe", () => {
     const at = new Date();
     expect(noticeGlobeApplicationAction(null, "de", "valid-code"))
       .toMatchObject({ label: "Teil der Community werden", href: "/join/valid-code?lang=de" });
+    expect(noticeGlobeCityApplication(invited, "en", null)).toMatchObject({
+      message: "Your invitation is waiting.", href: "/join",
+    });
+    expect(noticeGlobeCityApplication({ ...invited, joinRequestedAt: at }, "en", null)).toMatchObject({
+      heading: "Make yourself comfortable.", href: "/join",
+      message: "Your application is with us. We'll be in touch on Telegram once we've had a chance to review it.",
+    });
     expect(noticeGlobeApplicationAction(invited, "en")).toMatchObject({ label: "Join the community" });
     expect(noticeGlobeApplicationAction({ ...invited, onboardingProfileAt: at }, "en"))
       .toMatchObject({ label: "Continue application" });
@@ -36,17 +43,6 @@ describe("public NoticeGlobe", () => {
     expect(noticeGlobeApplicationAction({ ...invited, memberStatus: "member", joinRequestedAt: at,
       communityApprovedAt: at, accountEmailVerifiedAt: at, idCheckStatus: "verified" }, "de"))
       .toMatchObject({ label: "Konto aktivieren" });
-  });
-
-  it("requires a recorded submission before revealing counters, including for a signed-in applicant", () => {
-    const pending = { joinRequestedAt: null, memberStatus: "pending", isBanned: false } as const;
-    expect(canSeeNoticeGlobeCounts(null)).toBe(false);
-    expect(canSeeNoticeGlobeCounts(pending)).toBe(false);
-    const submitted = { ...pending, joinRequestedAt: new Date() };
-    expect(canSeeNoticeGlobeCounts(submitted)).toBe(true);
-    expect(canSeeNoticeGlobeCounts({ ...submitted, memberStatus: "member" })).toBe(true);
-    expect(canSeeNoticeGlobeCounts({ ...submitted, memberStatus: "rejected" })).toBe(false);
-    expect(canSeeNoticeGlobeCounts({ ...submitted, isBanned: true })).toBe(false);
   });
 
   it("resolves specific, regional and stable generic scenery without reusing landmarks in another city", () => {

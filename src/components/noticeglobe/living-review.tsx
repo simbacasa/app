@@ -1,5 +1,6 @@
 "use client";
 
+import { applicationWaitingCopy } from "@/lib/noticeglobe-application";
 import { useState, type ReactNode } from "react";
 import { featuredDestinations, publicFeaturedDestinations } from "@/lib/noticeglobe-featured";
 import { GlobeCanvas, NoticeGlobe } from "./noticeglobe";
@@ -46,17 +47,14 @@ export function LivingNoticeGlobeReview({ sampleCards }: {
   const [playing, setPlaying] = useState(true);
   const sample = sampleCards[de ? "de" : "en"];
   const restricted = level !== "member";
-  const counts = level === "applicant" || level === "verification"
-    ? { homes: homes ? 4 : 0, searches: searches ? 2 : 0 }
-    : undefined;
   const actions = {
     visitor: null,
-    invited: { message: de ? "Jede Begegnung fängt irgendwo an." : "Every connection starts somewhere.", label: de ? "Teil der Community werden" : "Join the community", href: "#controls" },
-    applicant: { message: "", label: de ? "Antragsstatus ansehen" : "View Application Status", href: "#controls" },
+    invited: { message: de ? "Jede Begegnung fängt irgendwo an." : "Your invitation is waiting.", label: de ? "Teil der Community werden" : "Join the community", href: "#controls" },
+    applicant: { ...applicationWaitingCopy[de ? "de" : "en"], label: de ? "Antragsstatus ansehen" : "View application status", href: "#controls" },
     verification: { message: de ? "Dein Antrag wurde angenommen. Bestätige jetzt deine Identität." : "Your application is approved. Confirm your identity to continue.", label: de ? "Identität bestätigen" : "Verify my identity", href: "#controls" },
     member: null,
   };
-  const activity = restricted ? { counts, application: actions[level] } : undefined;
+  const activity = restricted ? { application: actions[level] } : undefined;
 
   return <section className="mx-auto max-w-7xl px-4 py-6" aria-labelledby="living-review-title">
     <h1 id="living-review-title" className="text-3xl">The Living NoticeGlobe</h1>
@@ -92,7 +90,7 @@ export function LivingNoticeGlobeReview({ sampleCards }: {
     </div>
     <div className="mx-auto">
       <NoticeGlobe key={start.revision} de={de} onDestinationChange={setDestination} live={{
-        cities: places.map((place, index) => ({ ...place, featured: (restricted ? publicFeaturedDestinations : featuredDestinations).some(([name]) => name === place.name), homes: index === selected && homes, searches: index === selected && searches })), selected: start.index, loaded: destination, unavailable: false, restricted, activity,
+        cities: places.map((place, index) => ({ ...place, featured: (restricted ? publicFeaturedDestinations : featuredDestinations).some(([name]) => name === place.name), homes: !restricted && index === selected && homes, searches: !restricted && index === selected && searches })), selected: start.index, loaded: destination, unavailable: false, restricted, activity,
         cards: restricted ? null : { home: homes ? sample.home : [], search: searches ? sample.search : [] },
         postcardLighting: light, postcardSeason: season, reviewOnly: true, sceneryPaused: !playing,
       }} />

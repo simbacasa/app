@@ -2,9 +2,9 @@ import { includeFeaturedDestinations } from "@/lib/noticeglobe-featured";
 import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
 import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
-import { canSeeNoticeGlobeCounts, noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
+import { noticeGlobeCityApplication, noticeGlobeApplicationAction, type NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { boxAround } from "@/lib/geo";
-import { noticeGlobeCities, noticeGlobeCityActivity, type GlobeFilter } from "@/lib/noticeglobe";
+import { noticeGlobeCities, type GlobeFilter } from "@/lib/noticeglobe";
 import { ApplicationNotice } from "@/components/application-notice";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import type { User } from "@/db/schema";
@@ -69,7 +69,7 @@ export default async function HomePage({ searchParams }: {
         : admitted && noticeboardPreview === "classic"
           ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} />
           : <Suspense fallback={null}>
-            <MemberNoticeGlobe viewer={globeViewer} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng}
+            <MemberNoticeGlobe viewer={globeViewer} invitation={invitation} inviteCode={invitation ? invite : undefined} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng}
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
@@ -196,13 +196,12 @@ async function MemberNoticeboard({ artwork, viewer, locale }: {
   return <Noticeboard artwork={artwork} homes={homes} people={people} viewer={viewer} hosts={hosts} locale={locale} />;
 }
 
-async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, postcardLighting, quietArtwork }: {
-  viewer: User | null; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night" | "morning" | "evening"; quietArtwork?: boolean | "balanced" | "architecture";
+async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city, country, lat, lng, postcardLighting, quietArtwork }: {
+  viewer: User | null; invitation: NoticeGlobeApplicationAction | null; inviteCode?: string; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night" | "morning" | "evening"; quietArtwork?: boolean | "balanced" | "architecture";
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";
-  const aggregateOnly = restricted;
-  const activeCities = await noticeGlobeCities({ aggregateOnly }).catch(() => null);
+  const activeCities = restricted ? [] : await noticeGlobeCities().catch(() => null);
   const cities = includeFeaturedDestinations(activeCities ?? [], restricted);
   const latitude = lat ? Number(lat) : NaN;
   const longitude = lng ? Number(lng) : NaN;
@@ -218,7 +217,7 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, post
     canonical.lat - coordinates.lat,
     ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
   ) > .36);
-  const cards = location && !aggregateOnly && !distinctCity ? await (async () => {
+  const cards = location && !restricted && !distinctCity ? await (async () => {
     const limit = 12;
     const [homes, people] = await Promise.all([
       recentHomes(limit, undefined, false, { ...location, requireAvailableData: true }),
@@ -251,15 +250,8 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, post
         bbox: boxAround(coordinates.lat, coordinates.lng) }
     : undefined;
 
-  const maySeeCounts = canSeeNoticeGlobeCounts(viewer);
-  const counts = aggregateOnly && maySeeCounts && location && activeCities ? (
-    distinctCity ? { homes: 0, searches: 0 }
-      : canonical ? { homes: canonical.homes, searches: canonical.searches }
-      : await noticeGlobeCityActivity(location).catch(() => null)
-  ) : null;
-  const activity = aggregateOnly ? {
-    counts: maySeeCounts ? counts : undefined,
-    application: noticeGlobeApplicationAction(viewer, locale),
+  const activity = restricted ? {
+    application: noticeGlobeCityApplication(viewer, locale, invitation),
     submittedAt: viewer?.memberStatus === "pending" ? viewer.joinRequestedAt?.getTime() : undefined,
   } : undefined;
   return <section className="landing-noticeboard">
@@ -267,7 +259,7 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, post
       cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
       selected: selected < 0 || distinctCity ? null : selected,
-      loaded: location, destination, cards, activity, restricted, postcardLighting, quietArtwork, unavailable: activeCities === null,
+      loaded: location, destination, cards, activity, restricted, inviteCode, postcardLighting, quietArtwork, unavailable: activeCities === null,
     }} />
 
   </section>;

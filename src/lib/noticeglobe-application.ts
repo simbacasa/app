@@ -8,8 +8,36 @@ type Applicant = Parameters<typeof eligibleForActivation>[0] & Pick<User,
 
 export type NoticeGlobeApplicationAction = { message: string; label: string; href: string };
 
-export function canSeeNoticeGlobeCounts(viewer: Pick<User, "joinRequestedAt" | "memberStatus" | "isBanned"> | null): boolean {
-  return Boolean(viewer?.joinRequestedAt && !viewer.isBanned && viewer.memberStatus !== "rejected");
+export const applicationWaitingCopy = {
+  en: {
+    heading: "Make yourself comfortable.",
+    message: "Your application is with us. We'll be in touch on Telegram once we've had a chance to review it.",
+  },
+  de: {
+    heading: "Mach es dir gemütlich.",
+    message: "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram.",
+  },
+};
+
+export function noticeGlobeCityApplication(
+  viewer: Applicant | null, locale: "en" | "de", invitation: NoticeGlobeApplicationAction | null,
+): (NoticeGlobeApplicationAction & { heading?: string }) | null {
+  const action = invitation ?? noticeGlobeApplicationAction(viewer, locale);
+  if (!action) return null;
+  if (viewer?.joinRequestedAt && awaitingManualReview(viewer)
+    && !(viewer.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt)) {
+    return { ...action, ...applicationWaitingCopy[locale] };
+  }
+  if (invitation || (viewer?.memberStatus === "pending" && viewer.invitedById
+    && !viewer.joinRequestedAt && !viewer.onboardingProfileAt && !viewer.houseRulesAcceptedAt)) {
+    return { ...action, message: locale === "de" ? "Deine Einladung wartet auf dich." : "Your invitation is waiting." };
+  }
+  return action;
+}
+
+function awaitingManualReview(viewer: Applicant) {
+  return viewer.memberStatus === "pending"
+    || (viewer.communityActivationRequired && !viewer.communityApprovedAt && !viewer.communityActivatedAt);
 }
 
 export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "en" | "de", verifiedInvite?: string): NoticeGlobeApplicationAction | null {
@@ -22,8 +50,7 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
     return action("/join", ["We have a follow-up question about your application.", "Wir haben eine Rückfrage zu deiner Bewerbung."],
       ["View application status", "Antragsstatus ansehen"]);
   }
-  if (viewer?.joinRequestedAt && (viewer.memberStatus === "pending"
-    || (viewer.communityActivationRequired && !viewer.communityApprovedAt && !viewer.communityActivatedAt))) {
+  if (viewer?.joinRequestedAt && awaitingManualReview(viewer)) {
     return action("/join", ["Your application is with us. We'll be in touch on Telegram once we've reviewed it.",
       "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."],
       ["View application status", "Antragsstatus ansehen"]);
