@@ -66,7 +66,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
     finally { setBusy(false); }
   }
 
-  if (connection) return <ConnectionConfirmation host={false} partial={connection.partial} onClose={() => setConnection(null)} />;
+  if (connection) return <ConnectionConfirmation host={false} partial={connection.partial} language={language} onClose={() => setConnection(null)} />;
 
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.

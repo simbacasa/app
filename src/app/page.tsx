@@ -1,10 +1,13 @@
+import { includeFeaturedDestinations } from "@/lib/noticeglobe-featured";
+import { NOTICEGLOBE_PREVIEW_LIMIT, noticeGlobePreviewIds } from "@/lib/noticeglobe-preview-policy";
 import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
-import { NoticeGlobe, NoticeGlobeMarketplace } from "@/components/noticeglobe/noticeglobe";
+import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
+import { canSeeNoticeGlobeCounts, noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { boxAround } from "@/lib/geo";
-import { noticeGlobeCities, type GlobeFilter } from "@/lib/noticeglobe";
-import { applicationNotice, ApplicationNotice } from "@/components/application-notice";
-import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
+import { noticeGlobeCities, noticeGlobeCityActivity, type GlobeFilter } from "@/lib/noticeglobe";
+import { ApplicationNotice } from "@/components/application-notice";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import type { User } from "@/db/schema";
 import { hostsForListings } from "@/lib/search";
 import { LionSeal } from "@/components/v6/lion-seal";
@@ -14,7 +17,7 @@ import Image from "next/image";
 import { recentHomes } from "@/lib/showcase";
 import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
-import { TelegramEntry } from "@/components/telegram-entry";
+import { findInviter } from "@/lib/invites";
 import { HomeDoors } from "@/components/home-doors";
 import { SAMPLES } from "@/components/v3/kit";
 import { HomeRow } from "@/components/v6/home-row";
@@ -30,9 +33,9 @@ export const metadata = {
 };
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ lang?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string }>;
+  searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
 }) {
-  const { lang, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase } = await searchParams;
+  const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
   const previousLayout = process.env.NODE_ENV === "development" && (homepage === "refined" || homepage === "final");
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
@@ -42,46 +45,76 @@ export default async function HomePage({ searchParams }: {
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
   const signedIn = viewer !== null && !viewer.isBanned;
-  const admitted = signedIn && !awaitingMarketplaceAdmission(viewer);
-  const notice = applicationNotice(viewer);
+  const admitted = signedIn && onboardingReady(viewer);
+  const globeViewer = viewer;
+  const application = admitted ? null : noticeGlobeApplicationAction(viewer, locale);
+  const mayUseInvite = !admitted && !application && !viewer?.isBanned
+    && (!viewer || viewer.memberStatus === "pending");
+  const inviter = mayUseInvite && typeof invite === "string" ? await findInviter(invite).catch(() => null) : null;
+  const invitation = inviter && invite && inviter.id !== viewer?.id
+    ? noticeGlobeApplicationAction(viewer, locale, invite)
+    : null;
+  const welcomeAction = homepageWelcomeAction(viewer, locale, invitation ?? application);
+  const showCommunity = !admitted && !viewer?.joinRequestedAt && viewer?.memberStatus !== "member"
+    && viewer?.memberStatus !== "rejected" && !viewer?.isBanned;
   const finalGlobeReview = admitted && process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
 
 
   return (
-    <div className="landing-page">
-      <Front signedIn={signedIn} action={action} locale={locale} compositionPreview={!previousLayout} />
-      {notice && (
-        <div className="landing-account-notice">
-          <ApplicationNotice notice={notice} locale={locale}
-            href={viewer?.idCheckStatus === "submitted" && !admitted ? "/verify" : "/join"} />
-        </div>
+    <div className="landing-page" data-public-home={showCommunity ? "" : undefined}>
+      <Front signedIn={signedIn} admitted={admitted} welcomeAction={welcomeAction} showInvitation={showCommunity && !application && !invitation} action={action} locale={locale} compositionPreview={!previousLayout} />
+      {globeViewer?.memberStatus === "rejected" && (
+        <div className="landing-account-notice"><ApplicationNotice notice="rejected" locale={locale} /></div>
       )}
-      {signedIn ? (
-        finalGlobeReview ? <section className="landing-noticeboard"><RefinedNoticeGlobe inHomepage searchParams={Promise.resolve({ lang, city: globeCity, state: globeState, globePalette, offerLayout, imageCase, marker: globeMarker })} /></section> :
-        admitted && noticeboardPreview !== "classic" ? <Suspense fallback={<section className="landing-noticeboard py-4">
-          <NoticeGlobeMarketplace de={locale === "de"} />
-        </section>}>
-          <MemberNoticeGlobe viewer={viewer} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng} />
-        </Suspense> :
-          admitted ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} /> : null
-      ) : <Community locale={locale} visitor={!viewer} />}
+      {finalGlobeReview
+        ? <section className="landing-noticeboard"><RefinedNoticeGlobe inHomepage searchParams={Promise.resolve({ lang, city: globeCity, state: globeState, globePalette, offerLayout, imageCase, marker: globeMarker })} /></section>
+        : admitted && noticeboardPreview === "classic"
+          ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} />
+          : <Suspense fallback={null}>
+            <MemberNoticeGlobe viewer={globeViewer} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng}
+              quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
+              postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
+          </Suspense>}
+      {showCommunity && <Community locale={locale} />}
     </div>
   );
 }
 
-function Front({ signedIn, action, compositionPreview, locale }: {
-  signedIn: boolean; action?: string; compositionPreview: boolean; locale: "en" | "de";
+function homepageWelcomeAction(viewer: User | null, locale: "en" | "de", application: ReturnType<typeof noticeGlobeApplicationAction>) {
+  const de = locale === "de";
+  const href = application?.href ?? (de ? "/join?lang=de" : "/join");
+  if (viewer?.isBanned || viewer?.memberStatus === "rejected") return null;
+  if (!viewer) return { href, label: de ? "Teil der Community werden" : "Join the community" };
+  if (viewer.memberStatus === "member") {
+    return {
+      href, label: de ? "Konto aktivieren" : "Activate your account",
+      note: href.startsWith("/join/activate") ? undefined : application?.message,
+    };
+  }
+  return {
+    href,
+    label: viewer.joinRequestedAt
+      ? (de ? "Bewerbungsstatus ansehen" : "View application status")
+      : (de ? "Bewerbung vervollständigen" : "Complete your application"),
+  };
+}
+
+function Front({ signedIn, admitted, welcomeAction, showInvitation, action, compositionPreview, locale }: {
+  signedIn: boolean; admitted: boolean; showInvitation: boolean; welcomeAction: ReturnType<typeof homepageWelcomeAction>;
+  action?: string; compositionPreview: boolean; locale: "en" | "de";
 }) {
+  const de = locale === "de";
   return (
-    <section className="landing-hero" aria-labelledby="landing-title">
+    <section className="landing-hero" aria-labelledby="landing-title" lang={locale}>
       <picture className="landing-landscape" aria-hidden="true">
         <source media="(max-width: 639px)" srcSet="/landing/brushy-peak-mobile.webp" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/landing/brushy-peak-wide.webp" alt="" fetchPriority="high" />
       </picture>
+      <div className="landing-atmosphere-tints" aria-hidden="true" />
 
       <div className={`landing-welcome ${compositionPreview ? signedIn ? "-top-2 sm:-top-5" : "-top-2 sm:-top-4" : ""}`}>
-        <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title"
+        <WindowTitleBar label={de ? "Willkommen bei SimbaCasa" : "Welcome to SimbaCasa"} className="landing-welcome-title"
           icon={<Link href="/" aria-label="SimbaCasa home" className="inline-flex min-h-8 shrink-0 items-center focus-visible:outline-background">
             <LionSeal size={28} />
           </Link>} />
@@ -92,10 +125,24 @@ function Front({ signedIn, action, compositionPreview, locale }: {
               <span>Feeling Home,</span>{" "}
               <span>Wherever You Are!</span>
             </h1>
-            <HomeDoors className="landing-actions" resume={action} locale={locale}
-              shareAuth={signedIn ? undefined : (
-                <TelegramEntry embedded next="/join?next=%2Fnew" errorReturn="/sign-in?next=%2Fnew" failed={false} />
-              )} />
+            <div className="landing-welcome-copy">
+              <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>
+              {showInvitation && <p className="landing-welcome-invitation">
+                {de ? "Kennst du jemanden aus der Community? Bitte um " : <>
+                  <span className="landing-invitation-question">Know someone in the pride?</span>{" "}Ask them to{" "}
+                </>}
+                <span className="landing-welcome-signature">
+                  {de ? "eine Einladung." : "invite you."}
+                  <Image src="/brand/mascot/lion-welcome-bow.svg" alt="" width={34} height={20} />
+                </span>
+              </p>}
+              {welcomeAction?.note && !admitted && <p className="text-sm text-ink-muted">{welcomeAction.note}</p>}
+            </div>
+            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : welcomeAction && (
+              <div className="landing-community-actions">
+                <Link href={welcomeAction.href} prefetch={false} className="btn btn-primary home-welcome-action !min-h-12">{welcomeAction.label}</Link>
+              </div>
+            )}
           </div>
 
           <figure className="landing-polaroid">
@@ -108,29 +155,28 @@ function Front({ signedIn, action, compositionPreview, locale }: {
   );
 }
 
-function Community({ locale, visitor }: { locale: "en" | "de"; visitor: boolean }) {
+function Community({ locale }: { locale: "en" | "de" }) {
   const de = locale === "de";
   return (
     <section id="principles" aria-labelledby="community-title" className="landing-community mx-auto max-w-6xl scroll-mt-6 px-5 py-7 text-center md:py-10">
       <h2 id="community-title" className="v6-display text-petrol text-[clamp(1.875rem,1.4rem+2vw,2.875rem)]">{de ? "Eine Welt, die wir teilen." : "A world we share."}</h2>
-      <p className="mx-auto mt-2 max-w-xl text-pretty text-ink-muted">
+      <p className="landing-community-lead mx-auto mt-2 max-w-xl text-pretty text-ink-muted">
         {de ? "Eine Gemeinschaft, in der wir einander Türen öffnen." : "A curated community opening doors for each other."}
       </p>
-      <ul className="mx-auto mt-5 grid w-fit gap-2 text-left sm:w-full sm:max-w-2xl sm:grid-cols-3 sm:text-center">
+      <ul className="mx-auto mt-5 grid w-fit gap-3 text-left sm:w-full sm:max-w-2xl sm:grid-cols-3 sm:text-center">
         {[
           [de ? "Von Zuhause zu Zuhause" : "Home to Home", de ? "Mehr als nur einen Raum teilen." : "Sharing more than just a space.", "/landing/welcome-house.png"],
           [de ? "Von Mensch zu Mensch" : "People to People", de ? "Eine Gemeinschaft, die auf Vertrauen baut." : "A community built on trust.", "/landing/community-together.png"],
           [de ? "Fair und zugänglich" : "Fair & Accessible", de ? "Bezahlbarer Wohnraum in Reichweite." : "Living spaces within reach.", "/landing/community-key.png"],
         ].map(([title, detail, icon]) => (
-          <li key={title} className="flex items-center gap-2 sm:flex-col">
+          <li key={title} className="flex items-center gap-2.5 sm:flex-col">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={icon} width={28} height={28} alt="" className="shrink-0 [image-rendering:pixelated]" />
-            <div><h3 className="v6-h2 text-lg text-petrol">{title}</h3><p className="mt-0.5 text-sm text-ink-muted">{detail}</p></div>
+            <div><h3 className="landing-community-principle v6-h2 text-petrol">{title}</h3><p className="landing-community-detail mt-0.5 text-ink-muted">{detail}</p></div>
           </li>
         ))}
       </ul>
-      <div className={`flex flex-wrap items-center justify-center gap-x-6 gap-y-3 ${visitor ? "mt-8" : "mt-3"}`}>
-        {visitor && <Link href={de ? "/join?lang=de" : "/join"} className="btn btn-primary min-h-11">{de ? "Mitglied werden" : "Join the community"}</Link>}
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
         <HouseRulesTrigger label={de ? "Unsere Hausregeln" : "Our House Rules"} />
       </div>
     </section>
@@ -162,44 +208,60 @@ async function MemberNoticeboard({ artwork, viewer, locale }: {
   return <Noticeboard artwork={artwork} homes={homes} people={people} viewer={viewer} hosts={hosts} locale={locale} />;
 }
 
-async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng }: {
-  viewer: User; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string;
+async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng, postcardLighting, quietArtwork }: {
+  viewer: User | null; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night" | "morning" | "evening"; quietArtwork?: boolean | "balanced" | "architecture";
 }) {
-  const cities = await noticeGlobeCities().catch(() => null);
-  const requested = Boolean(city && country);
-  const localBerlin = !requested ? cities?.find(place => place.name.toLowerCase() === "berlin" && place.country === "DE"
-    && (place.homes || place.searches)) : undefined;
-  const newest = (place: NonNullable<typeof cities>[number]) =>
-    Math.max(place.latestHomeAt ?? -Infinity, place.latestSearchAt ?? -Infinity);
-  const defaultCity = requested ? undefined : localBerlin ?? cities?.filter(place => place.homes || place.searches)
-    .reduce<NonNullable<typeof cities>[number] | undefined>((latest, place) =>
-      !latest || newest(place) > newest(latest) ? place : latest, undefined);
-  const selected = cities?.findIndex(place => requested
-    ? place.name.toLowerCase() === city?.toLowerCase() && place.country === country
-    : place === defaultCity) ?? -1;
+  const restricted = !viewer || !onboardingReady(viewer);
+  const de = locale === "de";
+  const aggregateOnly = restricted;
+  const activeCities = await noticeGlobeCities({ aggregateOnly }).catch(() => null);
+  const cities = includeFeaturedDestinations(activeCities ?? [], restricted);
   const latitude = lat ? Number(lat) : NaN;
   const longitude = lng ? Number(lng) : NaN;
   const coordinates = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { lat: latitude, lng: longitude } : undefined;
   const location = city && city.length <= 80 && country && /^[A-Z]{2}$/.test(country)
     ? { name: city, country, ...coordinates }
-    : defaultCity ? { name: defaultCity.name, country: defaultCity.country, lat: defaultCity.lat, lng: defaultCity.lng } : null;
+    : null;
+  const selected = location
+    ? cities?.findIndex(place => place.name.toLowerCase() === location.name.toLowerCase() && place.country === location.country) ?? -1
+    : -1;
   const canonical = cities?.[selected];
   const distinctCity = Boolean(canonical && coordinates && Math.hypot(
     canonical.lat - coordinates.lat,
     ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
   ) > .36);
-  const cards = location ? distinctCity ? { home: [], search: [] } : await (async () => {
-    const [homes, people] = await Promise.all([
-      recentHomes(12, undefined, false, { ...location, requireAvailableData: true }),
-      listMemberSearches({ location: `city:${location.name}`, country: location.country, limit: 12 }),
+  const cards = location && !aggregateOnly && !distinctCity ? await (async () => {
+    const limit = restricted ? NOTICEGLOBE_PREVIEW_LIMIT : 12;
+    const [foundHomes, foundPeople] = await Promise.all([
+      recentHomes(limit, undefined, false, { ...location, requireAvailableData: true }),
+      listMemberSearches({ location: `city:${location.name}`, country: location.country, limit }),
     ]);
-    const hosts = canSeeNames(viewer)
+    const previews = [
+      ...foundHomes.map(post => ({ kind: "home" as const, id: post.id, at: post.createdAt })),
+      ...foundPeople.map(({ request }) => ({ kind: "search" as const, id: request.id, at: request.createdAt })),
+    ];
+    const allowed = restricted ? noticeGlobePreviewIds(previews) : null;
+    const homes = foundHomes.filter(post => !allowed || allowed.has(`home:${post.id}`));
+    const people = foundPeople.filter(({ request }) => !allowed || allowed.has(`search:${request.id}`));
+    const hosts = !restricted && canSeeNames(viewer)
       ? await hostsForListings(homes.map(home => home.id)).catch(() => new Map())
       : new Map();
+    const detailHref = (path: string) => {
+      const localized = de ? `${path}?lang=de` : path;
+      return localized;
+    };
     return {
-      home: homes.map(home => <HomeRow key={home.id} home={home} locale={locale} discovery homepageHost={hosts.get(home.id) ?? null} />),
-      search: people.map(({ request, member }) => <PersonRow key={request.id} request={request} member={member} viewer={viewer}
-        locale={locale} discovery homepage />),
+      home: homes.map(home => {
+        const path = `/listing/${home.id}`;
+        const host = hosts.get(home.id) ?? null;
+        return <HomeRow key={home.id} home={viewer ? home : { ...home, coverPhotoKey: null, photoKeys: [] }}
+          locale={locale} discovery previewOnly={restricted} homepageHost={host} href={detailHref(path)} />;
+      }),
+      search: people.map(({ request, member }) => {
+        const path = `/requests/${request.id}`;
+        return <PersonRow key={request.id} request={request} member={member} viewer={restricted ? null : viewer}
+          locale={locale} discovery previewOnly={restricted} homepage href={detailHref(path)} />;
+      }),
     };
   })().catch(() => null) : null;
 
@@ -208,19 +270,25 @@ async function MemberNoticeGlobe({ viewer, locale, city, country, lat, lng }: {
         bbox: boxAround(coordinates.lat, coordinates.lng) }
     : undefined;
 
-  const automatic = Boolean(defaultCity && cards && (cards.home.length || cards.search.length));
-  const initialTab = automatic ? (localBerlin ? "home"
-    : cards?.search.length && (!cards.home.length
-      || (defaultCity?.latestSearchAt ?? -Infinity) > (defaultCity?.latestHomeAt ?? -Infinity))
-      ? "search" : "home") : undefined;
-
+  const maySeeCounts = canSeeNoticeGlobeCounts(viewer);
+  const counts = aggregateOnly && maySeeCounts && location && activeCities ? (
+    distinctCity ? { homes: 0, searches: 0 }
+      : canonical ? { homes: canonical.homes, searches: canonical.searches }
+      : await noticeGlobeCityActivity(location).catch(() => null)
+  ) : null;
+  const activity = aggregateOnly ? {
+    counts: maySeeCounts ? counts : undefined,
+    application: noticeGlobeApplicationAction(viewer, locale),
+    submittedAt: viewer?.memberStatus === "pending" ? viewer.joinRequestedAt?.getTime() : undefined,
+  } : undefined;
   return <section className="landing-noticeboard">
     <NoticeGlobe de={locale === "de"} live={{
-      cities: (cities ?? []).map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, ...place }) =>
+      cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
-      selected: selected < 0 || distinctCity || (!requested && !automatic) ? null : selected,
-      loaded: location, destination, cards, automatic, initialTab, unavailable: cities === null,
+      selected: selected < 0 || distinctCity ? null : selected,
+      loaded: location, destination, cards, activity, restricted, postcardLighting, quietArtwork, unavailable: activeCities === null,
     }} />
+
   </section>;
 }
 

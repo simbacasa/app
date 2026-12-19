@@ -72,11 +72,13 @@ async function ownOffers(userId: string) {
  * with it, with the meter; "Newest" or their own filters switch that off.
  * Signed-in people see the whole search; names and getting in touch are for members.
  */
-export async function PeopleResults({ raw, renderCount, viewer, searches }: {
+export async function PeopleResults({ raw, renderCount, viewer, searches, empty, illustratedTail }: {
   raw: Raw;
   renderCount?: (count: number) => React.ReactNode;
   viewer: User | null;
   searches: Row[];
+  empty: React.ReactNode;
+  illustratedTail?: React.ReactNode;
 }) {
   const length = readStayLength(raw);
   const today = todayInBerlin();
@@ -104,6 +106,7 @@ export async function PeopleResults({ raw, renderCount, viewer, searches }: {
   const ranked = offer ? byFit([...exact, ...near]) : exact;
   // Nothing to filter or rank by: Explore shows its newest-first board.
   if (!filtered && !offer) return null;
+  if ((offer ? ranked.length : exact.length + near.length) === 0) return <>{renderCount?.(0)}{empty}</>;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
   const locale = raw.lang === "de" ? "de" : "en";
@@ -173,6 +176,7 @@ export async function PeopleResults({ raw, renderCount, viewer, searches }: {
         </section>
       )}
     </div>
+    {illustratedTail}
     </>
   );
 }

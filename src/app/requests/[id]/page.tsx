@@ -1,7 +1,9 @@
+import { HiddenPostNotice } from "@/components/hidden-post-notice";
+import { ReportButton } from "@/components/report-button";
 import { completedExperienceCount } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
 import { amenityLabels } from "@/lib/property-details";
-import { requireMarketplaceAdmission } from "@/lib/access";
+import { requireVerifiedMarketplace } from "@/lib/access";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
@@ -54,10 +56,9 @@ export default async function RequestPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!Number.isInteger(id) || viewer?.isBanned) notFound();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/requests/${id}`, from) })}`);
-  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/requests/${id}`, from));
+  requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/requests/${id}`, from), locale === "de");
   const existing = await getRequest(id);
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
-  // Signed-in people see the whole search, as on Explore → People. Names and photos follow the member visibility rule.
   const showMemberDetails = Boolean(viewer);
   const request = isOwner ? existing : await getActiveSearchForDetail(id);
   if (!request) notFound();
@@ -121,7 +122,7 @@ export default async function RequestPage({ params, searchParams }: {
   const facts: OverviewFact[] = [
     { icon: "pin", label: copy.preferredLocation, text: preferredPlaces },
     { icon: "calendar", label: copy.requestedDates, text: `${dates} · ${copy.nights(nights)}` },
-    { icon: "room", label: copy.homeType, text: copy.roomTypes[request.roomType] },
+    { icon: "pixel-house", label: copy.homeType, text: copy.roomTypes[request.roomType] },
     { icon: "people", text: copy.people(request.guests) },
   ];
   if (showMemberDetails) {
@@ -139,7 +140,8 @@ export default async function RequestPage({ params, searchParams }: {
           {isOwner ? "Back to My Posts" : "Back to People"}
         </BackLink>
       </div>
-      {isOwner && justPosted && (
+      {status === "hidden" && <HiddenPostNotice locale={locale} />}
+      {isOwner && justPosted && status === "open" && (
         <Moment title="Your search is up." className="mb-6 max-w-md">
           Your search is on Explore → People. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
         </Moment>
@@ -152,7 +154,7 @@ export default async function RequestPage({ params, searchParams }: {
               <h1 className="v6-h1 mt-1 [overflow-wrap:anywhere]">{copy.lookingIn(request.city)}</h1>
               {budget && <p className="mt-1 text-sm font-medium text-petrol">{copy.upTo} {budget}</p>}
             </div>
-            <RequestStatusBadge status={status} />
+            <RequestStatusBadge status={status} de={locale === "de"} />
           </header>
           {isOwner && <div className="mt-3"><MemberContactRow kind="search" locale={locale} member={seekerIdentity} /></div>}
 
@@ -170,7 +172,7 @@ export default async function RequestPage({ params, searchParams }: {
           {swap && (
             <p className="mt-4 text-sm font-medium text-petrol">Swap possible · {dates}</p>
           )}
-          {isOwner && (
+          {isOwner && status !== "hidden" && (
             <div className="mt-4 border-t border-line pt-4">
               <RequestActions from={typeof from === "string" ? from : null} id={request.id} status={status} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut <= todayInBerlin()} />
             </div>
@@ -178,7 +180,9 @@ export default async function RequestPage({ params, searchParams }: {
         </div>
         {!isOwner && (
           <ListingContactSection kind="search" member={seekerIdentity} locale={locale} experienceCount={experienceCount}
-            contact={status === "open" ? <ContactReveal {...contactProps} fullWidth /> : undefined} />
+            contact={status === "open" ? <ContactReveal {...contactProps} fullWidth /> : undefined}>
+            <ReportButton listingId={request.id} kind="search" locale={locale} />
+          </ListingContactSection>
         )}
       </div>
 
@@ -223,7 +227,7 @@ async function Matches({ results, locale, viewer }: {
         <section className="mt-10">
           <h2 className="v3-title text-[1.75rem]">Not quite, but close.</h2>
           <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
-            These don&apos;t fit your request as posted. Hosts here are often
+            These don&apos;t fit your request as posted. Members are often
             flexible, so it&apos;s worth saying hello.
           </p>
           <div className="mt-3 space-y-3">

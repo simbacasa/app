@@ -1,9 +1,9 @@
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
 import { after } from "next/server";
-import { syncSearchPost } from "@/lib/bot";
 import { requestSchema } from "@/lib/validation";
 import { saveRequest } from "@/lib/requests";
+import { removeAddressesFromSearch } from "@/lib/address-check";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
 import { SwapListingError } from "@/lib/swap";
@@ -28,9 +28,11 @@ export async function POST(request: Request) {
       );
     }
 
+    // Exact addresses written into the note come out before the search is saved.
+    const { search: data } = await removeAddressesFromSearch(parsed.data);
     const { id, created } = await publishOnce("search", user.id, attempt,
-      (tx) => saveRequest(parsed.data, user.id, tx));
-    if (created) after(() => Promise.all([syncSearchPost(id), notifyNewPublication(user.id, "search", id, undefined, attempt)]));
+      (tx) => saveRequest(data, user.id, tx));
+    if (created) after(() => notifyNewPublication(user.id, "search", id, undefined, attempt));
     return Response.json({ id, created });
   } catch (error) {
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });

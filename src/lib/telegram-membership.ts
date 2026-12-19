@@ -1,12 +1,14 @@
+import { publishingEmailPayload } from "./transactional-email/publishing";
 import { reconcileListingVisibility } from "./membership-visibility";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
-import { housingRequests, listings, membershipBillingEvents, publicationAttempts } from "@/db/schema";
+import { housingRequests, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, publicationAttempts } from "@/db/schema";
 import { isBotConfigured } from "./telegram-api";
 import { sendCommunityMessage } from "./telegram-direct";
 import { type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
-import type { Executor } from "./post-limits";
+import { withPostOwnerLock, type Executor } from "./post-limits";
 import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
+import { siteUrl } from "./bot";
 import { todayInBerlin } from "./dates";
 
 export type PublishingJourney = { attempt: string; kind: "offer" | "search" };
@@ -46,13 +48,16 @@ export async function affectedPaidPosts(userId: string, at: Date) {
 
 /** Freeze the message choice under the event lock before either caller sends. */
 async function decide(key: string) {
-  return getDb().transaction(async tx => {
+  const [owner] = await getDb().select({ userId: membershipBillingEvents.userId })
+    .from(membershipBillingEvents).where(eq(membershipBillingEvents.key, key));
+  if (!owner) return null;
+  return withPostOwnerLock(owner.userId, async tx => {
     const [event] = await tx.select().from(membershipBillingEvents).where(eq(membershipBillingEvents.key, key)).for("update");
     if (!event) return null;
     const details = event.details as EventDetails;
     if (details.decision) return { ...event, details };
     if (details.notice === "reactivated") {
-      const restored = await reconcileListingVisibility(new Date(), event.userId);
+      const restored = await reconcileListingVisibility(new Date(), event.userId, tx);
       if (restored.length) {
         details.decision = "restored";
         details.count = restored.length;
@@ -81,21 +86,29 @@ async function decide(key: string) {
       }
     }
     details.decision ??= details.notice;
+    if (details.notice === "reactivated" || details.notice === "restored") {
+      // The email dispatcher applies the existing staging allowlist and delivery deduplication.
+      await tx.insert(membershipBillingMail).values({
+        userId: event.userId, key: `mail:${event.key}`, kind: "publishing-notice", periodAt: new Date(),
+        payload: publishingEmailPayload(details.decision, details, siteUrl, details.notice === "restored"),
+      }).onConflictDoNothing();
+    }
     await tx.update(membershipBillingEvents).set({ details }).where(eq(membershipBillingEvents.key, key));
     return { ...event, details };
   });
 }
 
 export async function dispatchMembershipNotices(userId?: string) {
-  if (!isBotConfigured()) return;
+  const telegram = isBotConfigured();
   try {
     const db = getDb();
     const rows = await db.select({ key: membershipBillingEvents.key }).from(membershipBillingEvents)
       .where(and(eq(membershipBillingEvents.kind, "telegram-membership"),
         userId ? eq(membershipBillingEvents.userId, userId) : undefined,
         sql`${membershipBillingEvents.createdAt} > now() - interval '7 days'`,
-        sql`exists (select 1 from users u where u.id=${membershipBillingEvents.userId} and not u.is_banned
-          and u.telegram_id is not null and u.bot_dm_status <> 'blocked')`,
+        or(sql`${membershipBillingEvents.details}->>'notice' IN ('reactivated', 'restored') AND ${membershipBillingEvents.details}->>'decision' IS NULL`,
+          telegram ? sql`exists (select 1 from users u where u.id=${membershipBillingEvents.userId} and not u.is_banned
+          and u.telegram_id is not null and u.bot_dm_status <> 'blocked')` : undefined),
         sql`not exists (select 1 from bot_notices b where b.user_id=${membershipBillingEvents.userId}
           and b.notice_key=${membershipBillingEvents.key})`))
       .orderBy(membershipBillingEvents.createdAt).limit(100);
@@ -106,10 +119,10 @@ export async function dispatchMembershipNotices(userId?: string) {
       if (details.notice === "cancelled" && details.end && await affectedPaidPosts(result.userId, new Date(details.end))) {
         details.grace = graceDate(new Date(details.end)).toISOString();
       }
-      await sendCommunityMessage(result.userId, row.key, details.decision ?? details.notice, {
+      if (telegram) await sendCommunityMessage(result.userId, row.key, details.decision ?? details.notice, {
         details, firstPaidActivation: details.notice === "paid",
       });
-      if (details.restored?.length) {
+      if (telegram && details.notice === "reactivated" && details.restored?.length) {
         const { syncListingPost, syncSearchPost } = await import("./bot");
         for (const post of details.restored) {
           if (post.kind === "offer") await syncListingPost(post.id);
@@ -118,7 +131,7 @@ export async function dispatchMembershipNotices(userId?: string) {
       }
     }
   } catch {
-    console.warn("Telegram membership notifications could not be dispatched");
+    console.warn("Membership restoration or notification could not be processed");
   }
 }
 

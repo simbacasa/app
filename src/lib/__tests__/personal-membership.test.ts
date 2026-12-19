@@ -36,8 +36,8 @@ it("distinguishes community access, remaining access, expiration, and failed pay
   expect(personalMembershipLabel(personalMembership(null, [adminGrant], now), null, true, "en")).toBe("Publishing access until 1 January 2027");
 });
 
-it("uses the configured six-week launch boundary", () => {
-  const end = chargingStartDay({ MEMBERSHIP_LAUNCH_START: "2026-12-12" });
+it("uses the configured launch boundary", () => {
+  const end = chargingStartDay({ CHARGING_STARTS: "2027-01-23" });
   expect(chargingHasStarted(now, end)).toBe(false);
   expect(chargingHasStarted(new Date("2027-01-23T12:00:00Z"), end)).toBe(true);
 });

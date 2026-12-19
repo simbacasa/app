@@ -1,3 +1,5 @@
+import type { EmailDesign } from "@/lib/transactional-email/render";
+import type { ReportCategory } from "@/lib/report-categories";
 import type { UtilityStatus } from "@/lib/utilities";
 import type { HomeAmenity, PropertyDetails } from "@/lib/property-details";
 import { sql } from "drizzle-orm";
@@ -282,6 +284,7 @@ export const listings = pgTable("listings", {
   correctionBaseline: jsonb("correction_baseline").$type<{ title: string; description: string | null; summary: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation", "pricing_review", "membership_expiry"] }),
+  hiddenByMemberSuspension: boolean("hidden_by_member_suspension").notNull().default(false),
 
 
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
@@ -397,13 +400,38 @@ export const contactReveals = pgTable("contact_reveals", {
   index("idx_reveals_listing").on(t.listingId),
 ]);
 
+export const supportRequests = pgTable("support_requests", {
+  id: uuid("id").primaryKey(),
+  accountId: text("account_id").references(() => users.id, { onDelete: "cascade" }),
+  replyEmail: text("reply_email").notNull(),
+  topic: text("topic", { enum: ["general", "account", "technical", "concern", "feedback"] }).notNull(),
+  message: text("message").notNull(),
+  context: text("context", { enum: ["application", "identity", "activation", "membership"] }),
+  status: text("status", { enum: ["new", "in-progress", "resolved"] }).notNull().default("new"),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+}, (t) => [index("idx_support_requests_date").on(t.createdAt)]);
+
+export const supportRateLimits = pgTable("support_rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("idx_support_rate_expiry").on(t.expiresAt)]);
+
 export const reports = pgTable("reports", {
   id: serial("id").primaryKey(),
   /** Null once the reporter deleted their account: the report itself is kept. */
   reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
-  listingId: integer("listing_id")
-    .notNull()
-    .references(() => listings.id, { onDelete: "cascade" }),
+  listingId: integer("listing_id").references(() => listings.id, { onDelete: "cascade" }),
+  requestId: integer("request_id").references((): AnyPgColumn => housingRequests.id, { onDelete: "cascade" }),
+  reportedMemberId: text("reported_member_id").references(() => users.id, { onDelete: "set null" }),
+  memberReport: boolean("member_report").notNull().default(false),
+  inProgress: boolean("in_progress").notNull().default(false),
+  internalNotes: text("internal_notes").notNull().default(""),
+  notificationQueued: boolean("notification_queued").notNull().default(false),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  category: text("category").$type<ReportCategory>(),
   reason: text("reason").notNull(),
   status: text("status", { enum: ["open", "actioned", "dismissed"] })
     .notNull()
@@ -413,6 +441,17 @@ export const reports = pgTable("reports", {
 }, (t) => [
   index("idx_reports_status").on(t.status, t.createdAt),
   uniqueIndex("uq_reports_reporter_listing").on(t.reporterId, t.listingId),
+  uniqueIndex("uq_reports_reporter_request").on(t.reporterId, t.requestId),
+  index("idx_reports_category_date").on(t.category, t.createdAt),
+  uniqueIndex("uq_reports_member_reporter").on(t.reporterId, t.reportedMemberId).where(sql`${t.memberReport}`),
+  check("report_one_target", sql`(${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 0)
+    OR (NOT ${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 1)`),
+  check("report_category_matches_target", sql`
+    ${t.category} IS NULL
+    OR (${t.listingId} IS NOT NULL AND ${t.category} IN ('scam', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))
+    OR (${t.requestId} IS NOT NULL AND ${t.category} IN ('scam', 'misleading_search', 'commercial_search', 'inappropriate_search', 'other'))
+  `),
+  check("report_other_requires_details", sql`${t.category} IS DISTINCT FROM 'other' OR ${t.reason} ~ '[^[:space:]]'`),
 ]);
 
 /* --------------------------------------------------------------- requests */
@@ -467,12 +506,13 @@ export const housingRequests = pgTable("housing_requests", {
   /** An optional published home the seeker offers as a swap. */
   swapListingId: integer("swap_listing_id").references(() => listings.id, { onDelete: "set null" }),
 
-  status: text("status", { enum: ["open", "paused", "found", "closed"] }).notNull().default("open"),
+  status: text("status", { enum: ["open", "paused", "found", "closed", "expired", "hidden"] }).notNull().default("open"),
   launchEntitled: boolean("launch_entitled").notNull().default(false),
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
   correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation", "membership_expiry"] }),
+  hiddenByMemberSuspension: boolean("hidden_by_member_suspension").notNull().default(false),
 
   /** The bot's post about it in the group, so it can be taken down. */
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
@@ -692,12 +732,18 @@ export const membershipBillingEvents = pgTable("membership_billing_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const membershipSupportContacts = pgTable("membership_support_contacts", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  contactedAt: timestamp("contacted_at", { withTimezone: true }),
+});
+
 export const membershipBillingMail = pgTable("membership_billing_mail", {
   key: text("key").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date"] }).notNull(),
+  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date", "publishing-notice"] }).notNull(),
   periodAt: timestamp("period_at", { withTimezone: true }).notNull(),
-  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string }>(),
+  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string; design?: EmailDesign }>(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
 
@@ -790,3 +836,26 @@ export const membershipScheduledChanges = pgTable("membership_scheduled_changes"
   contributionCents: integer("contribution_cents").notNull(),
   effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
 });
+
+/** Private HQ safety records. Only explicitly retained records hold lookup digests. */
+export const hqMemberSafetyFlags = pgTable("hq_member_safety_flags", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  memberId: text("member_id").unique().references(() => users.id, { onDelete: "cascade" }),
+  telegramDigest: text("telegram_digest"),
+  emailDigest: text("email_digest"),
+  reason: text("reason", { enum: ["fraud", "serious_safety", "house_rules", "repeated_misconduct", "verification", "other"] }).notNull(),
+  context: text("context").notNull().default(""),
+  actorId: text("actor_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  retainedAt: timestamp("retained_at", { withTimezone: true }),
+}, t => [
+  index("hq_safety_telegram").on(t.telegramDigest).where(sql`${t.telegramDigest} IS NOT NULL`),
+  index("hq_safety_email").on(t.emailDigest).where(sql`${t.emailDigest} IS NOT NULL`),
+  index("hq_safety_expiry_idx").on(t.expiresAt),
+  check("hq_safety_reason", sql`${t.reason} IN ('fraud', 'serious_safety', 'house_rules', 'repeated_misconduct', 'verification', 'other')`),
+  check("hq_safety_expiry", sql`${t.expiresAt} > ${t.createdAt} AND ${t.expiresAt} <= ${t.createdAt} + interval '24 months'`),
+  check("hq_safety_retention", sql`(${t.retainedAt} IS NULL AND ${t.memberId} IS NOT NULL AND ${t.telegramDigest} IS NULL AND ${t.emailDigest} IS NULL) OR
+    (${t.retainedAt} IS NOT NULL AND ${t.memberId} IS NULL AND (${t.telegramDigest} IS NOT NULL OR ${t.emailDigest} IS NOT NULL) AND length(trim(${t.context})) > 0)`),
+  check("hq_safety_context_length", sql`length(${t.context}) <= 500`),
+]);

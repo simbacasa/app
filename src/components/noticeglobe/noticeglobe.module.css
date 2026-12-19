@@ -626,7 +626,7 @@
   margin: 0 0 8px;
 }
 
-.globeMarker {
+button.globeMarker {
   position: absolute;
   display: flex;
   align-items: center;
@@ -634,13 +634,32 @@
   gap: 2px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 3px;
+  padding: 0;
   transform: translate(-50%, -50%);
+  appearance: none;
+  border: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: inherit;
+  cursor: pointer;
 }
 
-.globeMarker[data-selected="true"] img {
-  filter: drop-shadow(0 1px 0 #fff0c8) drop-shadow(0 -1px 0 #fff0c8);
+button.globeMarker:is(:hover, :active, :focus) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.globeMarker:focus-visible img {
+  filter: drop-shadow(1px 0 #fff7db) drop-shadow(-1px 0 #fff7db)
+    drop-shadow(0 1px #fff7db) drop-shadow(0 -1px #fff7db) drop-shadow(0 0 2px #004d4d);
+}
+
+.globeMarker:focus-visible .microPin {
+  filter: drop-shadow(0 0 2px #fff3cc) drop-shadow(0 0 1px #005253);
 }
 
 .clusterCue {
@@ -709,6 +728,25 @@
 
 .postcardBody {
   padding: 10px 12px;
+}
+
+.communityActivity {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 9px 0 2px;
+  text-align: center;
+}
+
+.communityAction {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: .9rem;
+}
+
+.postcardWindow :global(a.btn-primary) {
+  text-decoration: none;
 }
 
 .postcardTabs,
@@ -837,13 +875,32 @@
   opacity: .55;
 }
 
+.destinationToggle {
+  min-height: 44px;
+}
+
+@media (max-width: 639px) {
+  .destinationToggle {
+    min-width: 64px;
+    padding-inline: 8px;
+    font-size: 1.05rem;
+  }
+}
+
+:global(.landing-page[data-public-home]) .destinationToggle {
+  min-width: 72px;
+  padding-inline: 8px;
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+  text-underline-offset: 0.22em;
+}
+
 .destinationInput {
   grid-column: 1 / -1;
   justify-self: center;
   width: min(100%, 340px);
   max-width: 340px;
   min-width: 0;
-  margin: 0 auto 6px;
+  margin: 12px auto 8px;
 }
 
 .destinationInput input {
@@ -888,6 +945,10 @@
     gap: 12px;
     align-items: start;
   }
+
+  .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
+    display: flex;
+  }
 }
 
 @media (min-width: 980px) {
@@ -918,7 +979,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"] {
+  /* Lion seeker cards use the same layout as the room cards, so both pictures match. */
+  .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
+    display: grid;
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  }
+
+  :global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"],
+  :global([data-offer-layout="vertical"]) .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -930,4 +998,491 @@
   .postcardArrows {
     margin-top: 0;
   }
+}
+
+.stage > canvas.thread {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: none;
+  width: 100%;
+  height: 100%;
+}
+
+.nightLights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nightLights span {
+  position: absolute;
+  translate: -50% -50%;
+  width: 2.5px;
+  height: 2.5px;
+  color: #fff3d4;
+  --light-min: .82;
+}
+
+.nightLights span[data-gold="true"] { color: #ffda84; }
+
+.nightLights span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  box-shadow: 0 0 2px 1px color-mix(in srgb, currentColor 32%, transparent);
+  opacity: .9;
+}
+
+.nightLights[data-baseline="true"] span { width: 1.5px; height: 1.5px; --light-min: .64; }
+.nightLights[data-baseline="true"] span::before { box-shadow: none; opacity: .8; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .nightLights span::before {
+    animation: night-light var(--shimmer-time) ease-in-out var(--shimmer-delay) infinite alternate paused;
+  }
+  .nightLights[data-shimmering="true"] span::before { animation-play-state: running; }
+}
+
+@keyframes night-light {
+  from { opacity: var(--light-min); }
+  to { opacity: .99; }
+}
+
+.cityArtwork {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 10px;
+  background: #acd5dd;
+  image-rendering: pixelated;
+}
+
+.cityArtworkLink {
+  position: relative;
+  display: block;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.cityArtworkLink .cityArtwork {
+  margin-bottom: 0;
+}
+
+.cityArtworkCaption {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  padding: 2px 6px;
+  border: 1px solid var(--member-edge, #005253);
+  background: var(--member-cream, #f5ecdd);
+  color: var(--member-edge, #005253);
+  font: 1rem/1.1 var(--font-vt323), monospace;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cityArtworkLink:focus-visible {
+  outline: 2px solid var(--member-edge, #005253);
+  outline-offset: 2px;
+}
+
+.cityArtworkLink:focus-visible .cityArtworkCaption {
+  text-decoration: underline;
+}
+
+@media (hover: hover) {
+  .cityArtworkLink:hover .cityArtworkCaption {
+    background: var(--pastel-seafoam, #a8cdc0);
+    text-decoration: underline;
+  }
+}
+
+.approvedSearchLion {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: url("/brand-lab/noticeglobe/pin-search.png?v=approved-mane") center 35% / 140% auto no-repeat;
+  image-rendering: pixelated;
+  clip-path: polygon(10% 27%, 20% 12%, 43% 5%, 68% 9%, 88% 23%, 96% 42%, 90% 62%, 75% 78%, 52% 96%, 33% 83%, 14% 64%, 4% 43%);
+}
+
+.cityArtworkPlaceholder {
+  width: 100%;
+  aspect-ratio: 270 / 90;
+  margin-bottom: 10px;
+  background: #acd5dd;
+}
+
+[data-compact-scene="true"] > .cityArtworkPlaceholder {
+  aspect-ratio: 270 / 60;
+}
+
+.emptyPostcardActions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.globeMarker[data-secondary] {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.microPin {
+  display: block;
+  width: auto;
+  height: 15px;
+  image-rendering: pixelated;
+  flex: none;
+  pointer-events: none;
+}
+
+.globeMarker[data-selected="true"] .pinStack {
+  animation: promote-pin 240ms cubic-bezier(.2, .75, .3, 1) both;
+  transform-origin: center bottom;
+}
+
+.globeMarker[data-secondary] .microPin {
+  animation: settle-micro-pin 170ms ease-out both;
+  transform-origin: center bottom;
+}
+
+.markerTooltip[data-below] {
+  top: calc(100% + 3px);
+  bottom: auto;
+}
+
+.markerTooltip[data-below]::after {
+  top: -5px;
+  bottom: auto;
+  transform: translateX(-50%) rotate(180deg);
+}
+
+.clusterFan {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.clusterLinks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: cluster-links-in 240ms ease-out both;
+}
+
+.clusterLinks line {
+  stroke: #005253;
+  stroke-opacity: .63;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+button.clusterFanPin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: min(40px, var(--fan-spacing, 40px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: cluster-fan-out 240ms cubic-bezier(.2, .75, .3, 1) both;
+}
+
+.clusterFanPin .clusterName {
+  position: absolute;
+  left: calc(50% + 10px);
+  width: max-content;
+  max-width: var(--fan-label-width, 130px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 6px;
+  border: 1px solid #005253;
+  background: var(--member-cream, #f5ecdd);
+  color: #005253;
+  font: 1.1rem/1.05 var(--font-retro);
+}
+
+.clusterFanPin[data-side="left"] .clusterName {
+  left: auto;
+  right: calc(50% + 10px);
+}
+
+.clusterFanPin:focus-visible .clusterName {
+  outline: 2px solid #005253;
+  outline-offset: 2px;
+}
+
+@keyframes cluster-fan-out {
+  from { transform: translate(calc(-50% + var(--fan-x)), calc(-50% + var(--fan-y))); opacity: 0; }
+  to { transform: translate(-50%, -50%); opacity: 1; }
+}
+
+@keyframes cluster-links-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes promote-pin {
+  from { transform: scale(.48); }
+  to { transform: scale(1); }
+}
+
+@keyframes settle-micro-pin {
+  from { transform: scale(1.3); }
+  to { transform: scale(1); }
+}
+
+@media (max-width: 480px) {
+  .microPin { height: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globeMarker[data-selected] .pinStack,
+  .globeMarker[data-secondary] .microPin,
+  .clusterLinks,
+  button.clusterFanPin { animation: none; }
+  button.clusterFanPin { transform: translate(-50%, -50%); }
+}
+
+.globeMarker[data-selected="true"]:not(:focus-visible) img {
+  filter: drop-shadow(1px 0 #f7d185) drop-shadow(-1px 0 #f7d185) drop-shadow(0 1px #f7d185) drop-shadow(0 -1px #f7d185);
+}
+
+:global(html):has(.discoveryLayout[data-motion]),
+:global(#app-scroll):has(.discoveryLayout[data-motion]) {
+  overflow-anchor: none;
+}
+
+.listingSlot {
+  min-block-size: 9.5rem;
+}
+
+.listingSlot[data-postings] {
+  min-block-size: 16rem;
+}
+
+.backToGlobe {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@media (max-width: 979px) {
+  /* Changes below the title must not re-anchor the page to a card or footer. */
+  :global(html):has(.discoveryLayout[data-open="true"]),
+  :global(#app-scroll):has(.discoveryLayout[data-open="true"]) {
+    overflow-anchor: none;
+  }
+
+  .postcardWindow,
+  .discoveryLayout .stage {
+    scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+
+  .postcardBody {
+    padding: 0 8px 2px;
+  }
+
+  .postcardBody > .cityArtworkLink {
+    width: calc(100% + 16px);
+    max-width: none;
+    margin: 0 -8px 6px;
+  }
+
+  .postcardTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0 0 6px;
+  }
+
+  .postcardTabs button {
+    min-height: 44px;
+    padding: 3px 4px;
+    line-height: 1.1;
+  }
+
+  .postcardCard {
+    gap: 0;
+  }
+
+  .postcardCard article[data-discovery-card] {
+    display: grid;
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    gap: 8px;
+    align-items: start;
+    padding: 6px !important;
+  }
+
+  .postcardCard article[data-discovery-card="search"] {
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  }
+
+  .postcardCard [data-postcard-copy] {
+    align-self: start;
+    overflow-wrap: anywhere;
+  }
+
+  .postcardCard [data-postcard-copy] > :first-child {
+    padding-top: 0;
+  }
+
+  .postcardCard [data-postcard-meta] {
+    margin-top: 4px;
+    column-gap: 8px;
+  }
+
+  .postcardCard :global(.public-card-title) {
+    font-size: clamp(1.05rem, 3.8vw, 1.25rem);
+    line-height: 1.15;
+  }
+
+  .listingSlot,
+  .listingSlot[data-postings] {
+    min-block-size: 0;
+  }
+
+  .listingSlot[aria-busy="true"] {
+    min-block-size: 9.5rem;
+  }
+
+  .postcardArrows {
+    gap: 4px;
+    margin-top: 0;
+  }
+
+  .postcardFooter {
+    column-gap: 6px;
+    margin-top: 4px;
+  }
+
+  .postcardFooter > a {
+    flex: 1 1 8rem;
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .emptyPostcard {
+    gap: 3px;
+    margin-top: 8px;
+  }
+
+  .emptyPostcard h4 {
+    font-size: 1.1rem;
+  }
+
+  .communityActivity {
+    gap: 4px;
+    padding: 5px 0 0;
+  }
+
+  .visitorInvitation {
+    gap: 2px;
+    padding-block: 0;
+  }
+}
+
+@media (max-width: 299px) {
+  .postcardCard article[data-discovery-card] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.discoveryLayout:has(.postcardWindow[data-transitioning]) {
+  overflow: clip;
+  overflow-clip-margin: 8px;
+}
+
+.postcardWindow[data-transitioning] {
+  position: relative;
+  z-index: 4;
+  will-change: transform, opacity;
+}
+
+.visitorInvitation {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 3px 4px 5px;
+  color: var(--petrol);
+  text-align: center;
+}
+
+.visitorInvitation p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.visitorInvitation p:first-child {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+}
+
+.visitorInvitation p:nth-child(2) {
+  font-size: 0.9375rem;
+}
+
+.illustratedCard[data-illustrated-card] {
+  background: var(--member-cream);
+}
+
+.illustratedImage {
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.postcardSlide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: grid;
+}
+
+.postcardSlide[inert] {
+  visibility: hidden;
+}
+
+.compactCounters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 .5rem;
+}
+
+.compactCounters > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding: .2rem .35rem;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+
+.compactCounters > div + div {
+  border-inline-start: 1px solid #00525330;
+}
+
+.compactCounters dd {
+  order: -1;
+  margin: 0;
+  font: 1.35rem / 1 var(--font-retro), monospace;
+}
+
+.compactCounters .approvedSearchLion {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
 }

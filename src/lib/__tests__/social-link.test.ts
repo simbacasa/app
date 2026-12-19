@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normaliseSocialLink, socialLabel } from "../social-link";
+import { normaliseApplicationSocialLink, normaliseSocialLink, socialLabel } from "../social-link";
 
 describe("profile social link", () => {
   it("accepts an Instagram @name or bare name", () => {
@@ -32,5 +32,23 @@ describe("profile social link", () => {
     expect(socialLabel("http://instagram.com/anna")).toBeNull();
     expect(socialLabel("https://evil.example/anna")).toBeNull();
     expect(socialLabel(null)).toBeNull();
+  });
+});
+
+describe("private application link", () => {
+  it.each([
+    ["  ", null],
+    ["instagram.com/alex", "https://instagram.com/alex"],
+    ["https://alex.example.com", "https://alex.example.com/"],
+    ["http://alex.example.com/about", "http://alex.example.com/about"],
+  ])("normalises %s", (input, url) => {
+    expect(normaliseApplicationSocialLink(input)).toEqual({ url });
+  });
+
+  it.each(["banana", "@alex", "https://instagram.com/", "javascript:alert(1)",
+    "ftp://alex.example.com", "https://user:pass@alex.example.com", "https://127.0.0.1",
+    "https://example.com\\@evil.com", "https://alex.example.com/invalid link",
+  ])("rejects %s", input => {
+    expect(normaliseApplicationSocialLink(input)).toHaveProperty("error");
   });
 });

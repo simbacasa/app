@@ -4,31 +4,19 @@ import { housingRequests, listings, membershipBilling, publishingMemberships } f
 import { toDayNumber, todayInBerlin } from "./dates";
 import type { Executor, PostKind } from "./post-limits";
 
-/** The Berlin day number charging starts on, or null while everything is free. Throws on a malformed setting. */
+/**
+ * The Berlin day paid joining and publishing begin (CHARGING_STARTS, YYYY-MM-DD),
+ * or null when no date is set. Everything before it is the free launch.
+ * Throws on a malformed setting.
+ */
 export function chargingStartDay(env: Record<string, string | undefined> = process.env): number | null {
-  const launch = env.MEMBERSHIP_LAUNCH_START?.trim();
-  const configured = (env.MEMBERSHIP_LAUNCH_END || env.CHARGING_STARTS || "").trim();
-  if (launch) {
-    const end = toDayNumber(launch) + 42;
-    if (configured && toDayNumber(configured) !== end) throw new Error("The launch publishing window must be six weeks.");
-    return end;
-  }
+  const configured = env.CHARGING_STARTS?.trim();
   return configured ? toDayNumber(configured) : null;
 }
 
-export function launchPublicationSource(day: number, env: Record<string, string | undefined> = process.env) {
-  const start = env.MEMBERSHIP_LAUNCH_START?.trim();
-  const end = chargingStartDay(env);
-  return (!start || todayWithinLaunch(day, toDayNumber(start), end)) ? "launch" as const : "legacy" as const;
-}
-
-function todayWithinLaunch(day: number, start: number, end: number | null) {
-  return day >= start && (end === null || day < end);
-}
-
-/** Does publishing or editing at `now` need a membership? */
+/** Does publishing or editing at `now` need a membership? Yes once the date has come, or when none is set. */
 export function chargingHasStarted(now: Date, startDay: number | null = chargingStartDay()): boolean {
-  return startDay !== null && todayInBerlin(now) >= startDay;
+  return startDay === null || todayInBerlin(now) >= startDay;
 }
 
 export class PublishingMembershipRequiredError extends Error {

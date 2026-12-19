@@ -1,3 +1,5 @@
+import { currentUser } from "@/lib/session";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import { notFound } from "next/navigation";
 
 /**
@@ -5,7 +7,9 @@ import { notFound } from "next/navigation";
  * hidden on the production deployment so sample imagery and fixtures are
  * never presented publicly.
  */
-export default function BrandLabLayout({ children }: { children: React.ReactNode }) {
+export default async function BrandLabLayout({ children }: { children: React.ReactNode }) {
   if (process.env.VERCEL_ENV === "production") notFound();
+  const viewer = await currentUser();
+  if (viewer && !onboardingReady(viewer)) notFound();
   return <>{children}</>;
 }

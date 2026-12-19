@@ -47,8 +47,8 @@ const mastheadWater = {
   night: { base: [6, 63, 80], shade: [3, 10, 12], reflection: [25, 30, 34] },
 } as const;
 
-export function paintMastheadWater(frame: ImageData, phase: number, atmosphere: MastheadAtmosphere, cloudStyle: keyof typeof cloudVisibility = "current") {
-  if (atmosphere === "daytime") return paintMastheadClouds(frame, phase, cloudStyle);
+export function paintMastheadWater(frame: ImageData, phase: number, atmosphere: MastheadAtmosphere, cloudStyle: keyof typeof cloudVisibility = "current", skyCloud?: string) {
+  if (atmosphere === "daytime") return paintMastheadClouds(frame, phase, cloudStyle, skyCloud);
 
   const { base, shade, reflection } = mastheadWater[atmosphere];
   for (let row = 0; row < WATER_HEIGHT; row++) {
@@ -105,8 +105,9 @@ const compositionClouds = [
 
 const cloudVisibility = { current: 1, refined: 1.23, final: 1.42, composition: 1.58 } as const;
 
-function paintMastheadClouds(frame: ImageData, phase: number, style: keyof typeof cloudVisibility) {
+function paintMastheadClouds(frame: ImageData, phase: number, style: keyof typeof cloudVisibility, skyCloud?: string) {
   frame.data.fill(0);
+  const tint = skyCloud && [1, 3, 5].map(i => Number.parseInt(skyCloud.slice(i, i + 2), 16));
   const formations = style === "composition" ? compositionClouds : style === "final" ? finalClouds : clouds;
   for (const { x, y, drift, shift, opacity, rows } of formations) {
     const offset = Math.round(drift * Math.sin((phase + shift) * Math.PI * 2));
@@ -114,7 +115,7 @@ function paintMastheadClouds(frame: ImageData, phase: number, style: keyof typeo
       const colour = step === 0 ? cloudColours.cream : step === 1 ? cloudColours.blue : cloudColours.turquoise;
       const edge = step === 0 ? .62 : step === rows.length - 1 ? .75 : 1;
       const alpha = Math.min(255, Math.round(opacity * cloudVisibility[style] * edge));
-      const rgba = [...colour, alpha];
+      const rgba = [...(tint ? colour.map((channel, i) => Math.round(channel * .34 + tint[i] * .66)) : colour), alpha];
       for (let pixel = 0; pixel < width; pixel++) {
         const col = (x + inset + offset + pixel + WATER_WIDTH) % WATER_WIDTH;
         frame.data.set(rgba, ((y + step) * WATER_WIDTH + col) * 4);

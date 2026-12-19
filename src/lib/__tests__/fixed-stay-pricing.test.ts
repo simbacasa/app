@@ -10,8 +10,7 @@ const fixed = { cents: amount, startDay: toDayNumber(start), endDay: toDayNumber
 
 const listing = {
   title: "Synthetic flat",
-  address: "Synthetic street, Berlin",
-  lat: 52.52, lng: 13.405,
+  publicLocation: { city: "Berlin", country: "DE", neighbourhood: null },
   fixedStayCents: amount,
   priceNightCents: null, priceWeekCents: null, priceMonthCents: null,
   roomType: "whole_flat", flatmateCount: null, maxGuests: 2,

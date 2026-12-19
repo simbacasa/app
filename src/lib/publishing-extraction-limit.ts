@@ -26,7 +26,7 @@ export async function beginPublishingExtraction(publisherId: string, fingerprint
 }
 
 export function extractionFingerprint(kind: string, redactedPost: string): string {
-  return createHash("sha256").update("review-excerpts-v1\0").update(kind).update("\0").update(redactedPost).digest("hex");
+  return createHash("sha256").update("coarse-location-v2\0").update(kind).update("\0").update(redactedPost).digest("hex");
 }
 
 export async function finishPublishingExtraction(id: number, draft: unknown) {

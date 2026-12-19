@@ -1,11 +1,11 @@
 import { invitationHistory, inviteUrl, personalInviteCode } from "@/lib/invites";
-import { authErrorResponse, requireApprovedMember } from "@/lib/session";
+import { authErrorResponse, requireActivatedMember } from "@/lib/session";
 
 const headers = { "Cache-Control": "private, no-store" };
 const error = (message: string, status: number) => Response.json({ error: message }, { status, headers });
 
 async function invitationResponse(replace = false) {
-  const user = await requireApprovedMember();
+  const user = await requireActivatedMember();
   const code = await personalInviteCode(user.id, replace);
   const history = await invitationHistory(user.id);
   return Response.json({

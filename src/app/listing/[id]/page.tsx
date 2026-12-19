@@ -1,3 +1,5 @@
+import { HiddenPostNotice } from "@/components/hidden-post-notice";
+import { countryName } from "@/lib/explore-locations";
 import { experienceCounts } from "@/components/experience-breakdown";
 import { OfferExperiences } from "@/components/offer-experiences";
 import { ExperienceStories } from "@/components/experience-stories";
@@ -11,7 +13,7 @@ import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
-import { requireMarketplaceAdmission, canSeeNames, withoutIdentity } from "@/lib/access";
+import { requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
@@ -26,6 +28,7 @@ import { listingDetailCopy, listingDetailRate, listingStayLength } from "@/lib/l
 import { ListingFacts, ListingStory, type OverviewFact } from "@/components/listing-overview";
 import { formatFixedStayPrice, formatMoney, quotedRates } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
+import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-guide";
 import { ContactReveal } from "@/components/contact-reveal";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
@@ -54,18 +57,19 @@ export default async function ListingPage({ params, searchParams }: {
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/listing/${id}`, from) })}`);
   if (viewer.isBanned) notFound();
-  requireMarketplaceAdmission(viewer, withMyPostsOrigin(`/listing/${id}`, from));
+  requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/listing/${id}`, from), locale === "de");
   const listing = await getListing(id);
-  if (!listing || listing.status === "hidden" || listing.status === "draft") notFound();
+  if (!listing || listing.status === "draft") notFound();
 
   const isOwner = viewer?.id === listing.hostId;
+  if (!isOwner && listing.status === "hidden") notFound();
   const [eligibleOwner] = await getDb().select({ availableOnTelegram: contactAvailableSql() }).from(users)
     .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
   if (!eligibleOwner && !isOwner) notFound();
   const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
     .innerJoin(users, eq(listings.hostId, users.id)).where(and(eq(listings.id, id), liveOfferFilter())).limit(1) : [];
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
-  if (!isOwner && (listing.status === "paused" || (listing.status === "published" && !live))) notFound();
+  if (!isOwner && !live) notFound();
   // Signed-in people see the whole post (never the street address); who's
   // hosting, contacting them and their member page are for members.
   const member = isOwner || canSeeNames(viewer);
@@ -77,10 +81,10 @@ export default async function ListingPage({ params, searchParams }: {
   ]) : [[], 0] as const;
   const experiences = reviews.length > 0 && (
     <OfferExperiences counts={experienceCounts(reviews)}>
-      <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this host"} showAll />
+      <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this member"} showAll />
     </OfferExperiences>
   );
-  const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} />} />;
+  const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} locale={locale} />} />;
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
@@ -184,8 +188,8 @@ export default async function ListingPage({ params, searchParams }: {
     && !normalized(description).includes(normalized(summary)));
   const distinctSummary = summary && (!description || !normalized(description).includes(normalized(summary))) ? listing.summary : null;
   const neighbourhood = listing.neighbourhood?.trim();
-  const titleMentionsArea = neighbourhood && listing.title.toLocaleLowerCase().includes(neighbourhood.toLocaleLowerCase());
-  const place = [listing.city, titleMentionsArea || neighbourhood?.toLocaleLowerCase() === listing.city.toLocaleLowerCase() ? null : neighbourhood].filter(Boolean).join(", ");
+  const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
+    ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const infoFrame = "border border-petrol/45 bg-paper px-4 py-4 sm:px-5";
 
   return (
@@ -196,6 +200,7 @@ export default async function ListingPage({ params, searchParams }: {
           {searchUrl ? "Back to results" : isOwner ? "Back to My Posts" : "Back to Find a home"}
         </BackLink>
       </div>
+      {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.
@@ -243,7 +248,13 @@ export default async function ListingPage({ params, searchParams }: {
           className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
           experienceCount={experienceCount}
           experiences={experiences && <div className="hidden lg:block">{experiences}</div>}
-          contact={!isOwner && live ? <ContactReveal {...contactProps} available={hasTelegram} fullWidth /> : undefined}
+          contact={!isOwner && live ? <>
+            <ContactReveal {...contactProps} available={hasTelegram} fullWidth />
+            <Link href={homeSharingGuideHref(locale)}
+              className="v6-link inline-flex min-h-11 items-center text-sm">
+              {homeSharingGuideName[locale]}
+            </Link>
+          </> : undefined}
           supporting={<div className="hidden lg:block">{contactNotes}</div>}>
           {isOwner ? (
             <div className="space-y-2">

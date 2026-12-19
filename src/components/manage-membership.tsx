@@ -3,8 +3,7 @@
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { Notification } from "@/components/v6/notification";
-import { useMembershipDeclaration } from "./membership-management";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { membershipCopy } from "@/lib/membership-copy";
 import { contribution, type MembershipLocale } from "@/lib/membership-contract";
@@ -13,17 +12,15 @@ import { BackChevron } from "./v6/back-link";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
-export function ManageMembership({ interval = "month", locale, cents, paidCents, renewal, cancelled, canAdjust, onHold, preview, hasPaymentHistory, billingEmail }: {
+export function ManageMembership({ interval = "month", locale, cents, paidCents, renewal, canReactivate, canAdjust, preview, hasPaymentHistory }: {
   locale: MembershipLocale; cents: number; paidCents: number; renewal: string;
   interval?: "month" | "year";
-  cancelled: boolean; canAdjust: boolean; onHold: boolean; preview: boolean; hasPaymentHistory: boolean; billingEmail?: string;
+  canReactivate: boolean; canAdjust: boolean; preview: boolean; hasPaymentHistory: boolean;
 }) {
   const copy = membershipCopy[locale];
   const de = locale === "de";
   const router = useRouter();
-  const emailId = useId();
   const [busy, setBusy] = useState(false);
-  const openDeclaration = useMembershipDeclaration();
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [portalNotice, setPortalNotice] = useState("");
@@ -47,7 +44,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
 <h1>SimbaCasa sample receipt</h1>
 <p>Demo only. No payment was made.</p>
 <dl>
-  <dt>Membership</dt><dd>SimbaCasa Monthly Membership</dd>
+  <dt>Membership</dt><dd>SimbaCasa ${interval === "year" ? "Annual" : "Monthly"} Membership</dd>
   <dt>Sample payment</dt><dd>${amount}</dd>
 </dl>
 </html>`;
@@ -120,7 +117,13 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {canReactivate && <button className="btn btn-primary min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
+        <button className="btn btn-secondary min-h-11" disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
+          {de ? "Zahlungsdaten verwalten" : "Manage payment details"}
+        </button>
+      </div>
       {canAdjust && (
         <details className="group">
           <summary className="btn btn-secondary !bg-[var(--special-seafoam)] flex w-full cursor-pointer list-none justify-between gap-3 [&::-webkit-details-marker]:hidden">
@@ -128,7 +131,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
             <span className="shrink-0 -rotate-90 group-open:rotate-90"><BackChevron /></span>
           </summary>
           <div className="mt-4">
-            <MembershipPicker initialInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
+            <MembershipPicker fixedInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
               beforeAction={(amount) => <p className="mt-4 text-sm">
                 {de ? "Aktueller Beitrag" : "Current contribution"} {contribution(paidCents, locale)} · {de ? "Neuer Beitrag" : "New contribution"} {contribution(Math.round(amount * 100), locale)}
                 <br />{de ? "Gültig ab" : "Applies from"} {renewal}. {copy.today}
@@ -136,13 +139,6 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           </div>
         </details>
       )}
-      {billingEmail && <p id={emailId} className="break-all text-sm text-ink-muted">
-        {de ? "Rechnungs-E-Mail" : "Billing email"} · {billingEmail}
-      </p>}
-      <div className="flex flex-wrap gap-3">
-        <button className="btn btn-secondary" disabled={busy} aria-expanded={preview ? previewOpen : undefined} aria-describedby={billingEmail ? emailId : undefined} onClick={openPaymentPortal}>{de ? "Zahlungsdaten verwalten" : "Manage payment details"}</button>
-        {!onHold && cancelled && <button className="btn btn-secondary" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
-      </div>
       {previewOpen && (
         <section className="border border-petrol" aria-labelledby="sample-payment-title">
           <WindowTitleBar label={<h2 id="sample-payment-title">Payment management demo</h2>} />
@@ -164,7 +160,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
             <details className="border-t border-line pt-3">
               <summary className="v6-link cursor-pointer">View sample receipt</summary>
               <div className="mt-3 space-y-1 bg-gold-tint p-3">
-                <p className="font-medium">SimbaCasa Monthly Membership</p>
+                <p className="font-medium">SimbaCasa {interval === "year" ? "Annual" : "Monthly"} Membership</p>
                 <p>Sample payment · {contribution(paidCents, locale)}</p>
                 <button type="button" className="v6-link inline-flex min-h-11 items-center" onClick={downloadSampleReceipt}>
                   Download sample receipt
@@ -179,8 +175,6 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           {portalNotice}
         </Notification>
       )}
-      {!cancelled && openDeclaration && <button className="min-h-11 font-retro text-lg text-[#874c31] underline underline-offset-2"
-        disabled={busy} onClick={() => openDeclaration("cancel")}>{de ? "Mitgliedschaft kündigen" : "Cancel membership"}</button>}
       {status && <Notification tone="success">{status}</Notification>}
       {error && <RetroError>{error}</RetroError>}
     </div>

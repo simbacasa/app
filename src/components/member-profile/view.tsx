@@ -1,5 +1,9 @@
-import { requireMarketplaceAdmission } from "@/lib/access";
-import { homeTypeCopy } from "@/lib/home-type-copy";
+import { ReportButton } from "@/components/report-button";
+import { cookies } from "next/headers";
+import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
+import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
+import { requireVerifiedMarketplace } from "@/lib/access";
+import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { requestPeriods } from "@/lib/request-periods";
 import { MemberListingRow } from "@/components/member-listing-row";
 import { todayInBerlin } from "@/lib/dates";
@@ -25,7 +29,6 @@ import { experiencesEnabled } from "@/lib/pilot-flags";
 import { profilePromptKeys, profilePrompts, profilePromptsDe } from "@/lib/profile-prompts";
 import { socialLabel } from "@/lib/social-link";
 
-import { notificationConnection } from "@/lib/bot-messages";
 import type { User } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
@@ -42,11 +45,9 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const viewer = owner ?? await currentUser();
   if (!viewer) redirect(`/sign-in?next=/members/${id}`);
 
-  if (!owner) requireMarketplaceAdmission(viewer, `/members/${encodeURIComponent(id)}`);
-
+  if (viewer.isBanned && !owner) notFound();
   const isSelf = viewer.id === id;
-  // Profiles are for approved members, like the rest of the full details.
-  if (!isSelf && viewer.memberStatus !== "member") redirect("/join");
+  if (!isSelf) requireVerifiedMarketplace(viewer, `/members/${encodeURIComponent(id)}`, de);
 
   if (isSelf && !owner) redirect(`/profile${de ? "?lang=de" : ""}`);
   const person = await getPublicProfile(id);
@@ -90,10 +91,12 @@ export async function MemberProfile({ id, lang, owner, next }: {
       .orderBy(availabilityBlocks.startDay),
   ]) : [[], []];
   const localeQuery = de ? "?lang=de" : "";
-  const searchTitles = homeTypeCopy[locale].options;
+  const searchTitles = publishedSearchHomeTypes[locale];
+  const application = owner && !onboardingReady(owner) ? noticeGlobeApplicationAction(owner, locale) : null;
 
   const billing = billingInformation?.billing ?? null;
   const membershipPayments = billingInformation?.payments ?? [];
+  const membershipLocale = owner ? legalLanguage((await cookies()).get(legalLanguageCookie)?.value ?? locale) : locale;
   const editableProfile = owner && !owner.isBanned ? {
     name: owner.name, bio: owner.bio, socialUrl: owner.socialUrl, profileAnswers: owner.profileAnswers, image: owner.image,
   } : null;
@@ -137,19 +140,21 @@ export async function MemberProfile({ id, lang, owner, next }: {
         telegramHandle={owner.telegramHandle}
         telegramLinked={Boolean(owner.telegramId)}
         isBanned={owner.isBanned}
-        canInvite={owner.memberStatus === "member" && !owner.isBanned}
+        canInvite={onboardingReady(owner)}
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
         suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
-        language={owner.websiteLanguage}
         de={de}
-        membershipTitle={de ? "Deine Mitgliedschaft" : "Your membership"}
-        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={locale} />}
+        membershipTitle={membershipLocale === "de" ? "Deine Mitgliedschaft" : "Your membership"}
+        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={membershipLocale} />}
         invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
-        notifications={owner.memberStatus === "member" && !owner.isBanned ? await notificationConnection(owner, "/profile") : undefined}
       />}
-      {owner && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
+      {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>
+        <p className="text-sm">{application.message}</p>
+        <Link href={application.href} className="v6-link inline-flex min-h-11 items-center">{application.label}</Link>
+      </section>}
+      {owner && !application && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
         <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link mt-3 inline-flex min-h-11 items-center">
           {onboardingReady(owner) ? (de ? "Dort weitermachen, wo du aufgehört hast" : "Pick up where you left off") : (de ? "Stand deiner Bewerbung" : "Application status")}
         </Link>
@@ -242,6 +247,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
         {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
         <ExperienceStories reviews={reviews} ownProfile={isSelf} />
       </section>}
+      {!isSelf && <ReportButton kind="member" memberId={id} />}
     </div>
   );
 }

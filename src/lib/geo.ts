@@ -1,14 +1,6 @@
-import { areasFor, normaliseNeighbourhoods } from "./areas";
-/**
- * Geocoding: address suggestions while a host types, city suggestions for
- * searches, and a check of the address when a listing is saved. Worldwide.
- *
- * Uses Photon (photon.komoot.io), built on OpenStreetMap data and meant for
- * search-as-you-type. Nominatim, used before, forbids autocomplete in its
- * usage policy and started refusing our requests. Photon asks for fair use:
- * the forms debounce, and requests go through our server.
- */
-
+import { areasFor } from "./areas";
+import { looksLikeAddress } from "./property-address";
+/** City and neighbourhood lookup via Photon and OpenStreetMap. */
 /** Where the map opens when there's nothing else to show: most of the board is Berlin. */
 export const DEFAULT_CENTER = { lat: 52.52, lng: 13.405 } as const;
 
@@ -21,15 +13,6 @@ export interface GeocodeResult {
   publicLocation?: { cityProviderId?: string; neighbourhood: string | null; cityLat: number; cityLng: number };
   city: string;
   /** ISO 3166-1 alpha-2, e.g. "DE". */
-  country: string;
-}
-
-export interface AddressSuggestion {
-  /** What the host sees and what gets stored as the listing's address. */
-  label: string;
-  lat: number;
-  lng: number;
-  city: string;
   country: string;
 }
 
@@ -82,62 +65,6 @@ async function photon(params: Record<string, string>): Promise<PhotonFeature[] |
   return body.features ?? [];
 }
 
-/** The city an address is in. Small places have no city, only a name. */
-function cityOf(p: PhotonFeature["properties"]): string | null {
-  return p.city ?? (p.osm_key === "place" ? p.name : null) ?? p.locality ?? p.state ?? null;
-}
-
-async function addressSearch(query: string, limit: number): Promise<AddressSuggestion[] | null> {
-  // Ask for extra: results without a usable street or city get dropped.
-  const features = await photon({ q: query, limit: String(limit * 2) });
-  if (features === null) return null;
-  const seen = new Set<string>();
-  const out: AddressSuggestion[] = [];
-  for (const f of features) {
-    const [lng, lat] = f.geometry?.coordinates ?? [];
-    const city = cityOf(f.properties);
-    const country = f.properties.countrycode?.toUpperCase();
-    if (lat === undefined || !city || !country) continue;
-    // A whole city or country isn't an address.
-    if (f.properties.osm_key === "place" && ["city", "town", "country", "state"].includes(f.properties.osm_value ?? "")) continue;
-    const label = photonLabel(f.properties, city);
-    if (!label || seen.has(label)) continue;
-    seen.add(label);
-    out.push({ label, lat, lng, city, country });
-    if (out.length === limit) break;
-  }
-  return out;
-}
-
-/**
- * "Weserstraße 10, Neukölln, Berlin": street, district and city, so the
- * address makes sense to someone in another country too.
- */
-export function photonLabel(p: PhotonFeature["properties"], city: string): string | null {
-  const area = p.district ?? p.locality;
-  const street = p.street
-    ? [p.street, p.housenumber].filter(Boolean).join(" ")
-    : p.osm_key === "highway" ? p.name : null;
-  const place = street ?? p.name;
-  if (!place) return null;
-  // A named place (a park, a station) also gets its street, if known.
-  const parts = street && p.name && p.osm_key !== "highway" && p.osm_key !== "place" && p.osm_key !== "building"
-    ? [p.name, street, area, city] : [place, area, city];
-  const unique = parts.filter((x, i): x is string => Boolean(x) && parts.indexOf(x) === i);
-  return unique.join(", ");
-}
-
-/**
- * Address suggestions for the listing form.
- *
- * Picking a suggestion fixes the exact coordinates, so we never have to guess
- * from free text at save time — which is where wrong pins come from.
- */
-export async function suggestAddresses(query: string, limit = 6): Promise<AddressSuggestion[]> {
-  if (query.trim().length < 3) return [];
-  return (await addressSearch(query, limit)) ?? [];
-}
-
 /** A box around a point, for places OpenStreetMap gives no outline for. */
 export function boxAround(lat: number, lng: number, km = 15): Bbox {
   const dLat = km / 111;
@@ -147,11 +74,11 @@ export function boxAround(lat: number, lng: number, km = 15): Bbox {
 
 /** City suggestions for the search and request forms. */
 export async function suggestPlaces(query: string, limit = 6): Promise<PlaceSuggestion[]> {
-  if (query.trim().length < 2) return [];
+  if (query.trim().length < 2 || looksLikeAddress(query)) return [];
   const features = await photon({ q: query, limit: String(limit), layer: "city" });
   const candidates = (features ?? []).filter(({ geometry, properties }) =>
     Number.isFinite(geometry?.coordinates?.[0]) && Number.isFinite(geometry?.coordinates?.[1])
-    && properties.name && properties.countrycode);
+    && properties.name && properties.countrycode && !properties.street && !properties.housenumber);
   const out: PlaceSuggestion[] = [];
   const seen = new Set<string>();
   for (const { geometry, properties } of candidates) {
@@ -179,22 +106,7 @@ export type GeocodeOutcome =
   | { ok: true; result: GeocodeResult }
   | { ok: false; reason: "not_found" | "unavailable"; message: string };
 
-/**
- * Resolve a free-text address to coordinates. Used on save: a picked
- * suggestion's label finds itself again.
- */
-export async function geocodeAddress(address: string): Promise<GeocodeOutcome> {
-  const hits = await addressSearch(address, 1);
-  if (hits === null) {
-    return { ok: false, reason: "unavailable", message: "Could not reach the address lookup service. Please try again." };
-  }
-  if (hits.length === 0) {
-    return { ok: false, reason: "not_found", message: "We couldn't find that address. Try adding the street number and city, or pick a suggestion." };
-  }
-  const { lat, lng, label, city, country } = hits[0];
-  return { ok: true, result: { lat, lng, displayName: label, city, country } };
-}
-
+/** Resolve only a confirmed city and an optional known neighbourhood. */
 export async function geocodePublicLocation(input: {
   city: string; country: string; providerId?: string; neighbourhood: string | null;
 }): Promise<GeocodeOutcome> {
@@ -206,7 +118,7 @@ export async function geocodePublicLocation(input: {
   if (!city) {
     return { ok: false, reason: "not_found", message: "Choose a city from the suggestions." };
   }
-  const district = input.neighbourhood ? normaliseNeighbourhoods([input.neighbourhood], areas)[0] ?? null : null;
+  const district = areas.find(area => input.neighbourhood?.trim().toLowerCase() === area.toLowerCase()) ?? null;
   const features = district && areas.includes(district) ? await photon({ q: `${district}, ${city.name}`, limit: "10" }) : [];
   const locality = features?.find(({ properties: p, geometry }) =>
     p.countrycode === city.country && p.name?.toLowerCase() === district?.toLowerCase() &&

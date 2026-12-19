@@ -27,7 +27,7 @@ import { todayInBerlin } from "./dates";
 import type { Executor, Tx } from "./post-limits";
 
 /** "offer:12" is the post in the place's topic; "offer:12:swap" its copy in Home Swapping. */
-export type PostKey = `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap`;
+export type PostKey = `digest:${number}` | `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap`;
 
 export const searchKey = (requestId: number) => `search:${requestId}` as const;
 
@@ -237,7 +237,7 @@ async function save(tx: Executor, key: PostKey, values: Partial<typeof telegramP
 /** Keep listings.telegram_message_id in step, for the previous app version. */
 async function mirror(tx: Tx, key: PostKey, messageId: number | null) {
   const [kind, id, copy] = key.split(":");
-  if (copy) return; // the Home Swapping copy isn't mirrored on the post
+  if (copy || kind === "digest") return; // the Home Swapping copy isn't mirrored on the post
   if (kind === "offer") {
     await tx.update(listings).set({ telegramMessageId: messageId }).where(eq(listings.id, Number(id)));
   } else {

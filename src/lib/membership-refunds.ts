@@ -1,13 +1,13 @@
 import type Stripe from "stripe";
 import { and, eq, gt, like, lt } from "drizzle-orm";
 import { membershipBillingEvents, publishingMemberships } from "@/db/schema";
-import { renewalTestEnabled, unusedContribution, type MembershipLocale } from "./membership-contract";
+import { membershipPaymentsEnabled, unusedContribution, type MembershipLocale } from "./membership-contract";
 import { queueRefundEmail } from "./membership-contract-email";
 import { stripe } from "./stripe-membership";
 import type { Executor } from "./post-limits";
 
 export async function refundAnnualInvoice(invoiceId: string, cents: number, key: string, full = false) {
-  if (!renewalTestEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Refund is unavailable");
+  if (!membershipPaymentsEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Refund is unavailable");
   if (cents <= 0) return null;
   const invoice = await stripe().invoices.retrieve(invoiceId);
   if (invoice.livemode || invoice.status !== "paid" || invoice.currency !== "eur" || cents > invoice.amount_paid) {
@@ -26,7 +26,7 @@ export async function refundAnnualInvoice(invoiceId: string, cents: number, key:
 }
 
 export async function documentInvoiceRefund(invoiceId: string, refund: { id: string; amount: number }) {
-  if (!renewalTestEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Credit note is unavailable");
+  if (!membershipPaymentsEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Credit note is unavailable");
   for await (const note of stripe().creditNotes.list({ invoice: invoiceId, limit: 50 })) {
     if (note.status === "issued" && note.metadata?.simbacasa_refund === refund.id) return;
   }
@@ -64,7 +64,7 @@ export async function documentInvoiceRefund(invoiceId: string, refund: { id: str
 }
 
 export async function refundTestPayment(target: { payment_intent: string } | { charge: string }, cents: number, key: string, full: boolean) {
-  if (!renewalTestEnabled()) throw new Error("Refund is unavailable");
+  if (!membershipPaymentsEnabled()) throw new Error("Refund is unavailable");
   let alreadyRefunded = 0;
   for await (const refund of stripe().refunds.list({ ...target, limit: 50 })) {
     if (refund.status === "failed" || refund.status === "canceled") continue;

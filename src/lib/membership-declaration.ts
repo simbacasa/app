@@ -2,9 +2,10 @@ import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipDeclarations } from "@/db/schema";
-import { billingDate, membershipTestEmails } from "./membership-contract";
+import { billingDate } from "./membership-contract";
 import { manageRecurringMembership } from "./membership-renewal";
-import { billingDispatchReady, sendBillingEmail } from "./billing-email";
+import { siteUrl } from "./bot";
+import { billingDispatchReady, billingRecipientCondition, sendBillingEmail } from "./billing-email";
 
 type Declaration = typeof membershipDeclarations.$inferSelect;
 
@@ -33,6 +34,14 @@ export function declarationReceipt(row: Declaration): string {
   ].filter(Boolean).join("\n");
 }
 
+function declarationEditions(row: Declaration) {
+  const edition = (locale: "en" | "de") => ({
+    text: declarationReceipt({ ...row, locale }),
+    actionUrl: siteUrl(`/profile/membership?lang=${locale}`),
+  });
+  return { en: edition("en"), de: edition("de") };
+}
+
 export async function processDeclaration(row: Declaration) {
   const db = getDb();
   if (row.kind === "cancel" && !row.effectiveAt && !row.desiredDate && /^sub_[A-Za-z0-9]+$/.test(row.contractRef)) {
@@ -54,6 +63,12 @@ export async function processDeclaration(row: Declaration) {
                   subject: row.locale === "de" ? "Bestätigung deiner Kündigung" : "Your cancellation confirmation",
                   text: declarationReceipt(revised),
                   recipient: row.email || undefined,
+                  design: {
+                    scenario: "cancellation-confirmed",
+                    locale: row.locale,
+                    actionUrl: siteUrl(`/profile/membership?lang=${row.locale}`),
+                    delivery: declarationEditions(revised),
+                  },
                 },
               }).onConflictDoNothing();
             }
@@ -71,7 +86,8 @@ export async function processDeclaration(row: Declaration) {
 export async function confirmDeclaration(row: Declaration) {
   if (row.email && !row.confirmedAt && await sendBillingEmail(`declaration:${row.id}`, row.email,
     row.kind === "withdraw" ? (row.locale === "de" ? "Eingangsbestätigung deines Widerrufs" : "We received your withdrawal")
-      : (row.locale === "de" ? "Eingangsbestätigung deiner Kündigung" : "We received your cancellation"), declarationReceipt(row))) {
+      : (row.locale === "de" ? "Eingangsbestätigung deiner Kündigung" : "We received your cancellation"), declarationReceipt(row),
+    { scenario: row.kind === "withdraw" ? "withdrawal-received" : "cancellation-received", locale: row.locale, delivery: declarationEditions(row) })) {
     row = { ...row, confirmedAt: new Date() };
     await getDb().update(membershipDeclarations).set({ confirmedAt: row.confirmedAt }).where(eq(membershipDeclarations.id, row.id));
   }
@@ -83,7 +99,7 @@ export async function retryDeclarationConfirmations() {
   const dispatch = alias(billingEmailDispatches, "declaration_mail_dispatch");
   const confirmations = await db.select({ declaration: membershipDeclarations }).from(membershipDeclarations)
     .leftJoin(dispatch, eq(dispatch.key, sql`'declaration:' || ${membershipDeclarations.id}`))
-    .where(and(isNull(membershipDeclarations.confirmedAt), inArray(membershipDeclarations.email, membershipTestEmails()),
+    .where(and(isNull(membershipDeclarations.confirmedAt), billingRecipientCondition(membershipDeclarations.email),
       or(isNull(dispatch.key), billingDispatchReady(dispatch, new Date()))))
     .orderBy(membershipDeclarations.submittedAt).limit(10);
   const cancellations = await db.select({ declaration: membershipDeclarations }).from(membershipDeclarations)

@@ -5,7 +5,7 @@ import { users } from "@/db/schema";
 import { findInviter, hideInvitationHistoryEntry, invitationHistory, personalInviteCode, setPersonalInvitationsDisabled } from "../invites";
 import { sendInvitationNotices } from "../invitation-notices";
 import { botCall } from "../telegram-api";
-import { saveOnboardingProfile } from "../onboarding";
+import { acceptHouseRules, checkCommunityAccess, saveOnboardingProfile } from "../onboarding";
 
 vi.mock("../telegram-api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../telegram-api")>(),
@@ -37,7 +37,20 @@ afterAll(async () => {
   await getSql().end({ timeout: 2 });
 });
 
+it.skipIf(!enabled)("rejects an uninvited draft at the server and accepts an eligible invite", async () => {
+  const [fresh] = await getDb().select().from(users).where(eq(users.id, a));
+  const draft = { ...fresh, onboardingProfileAt: new Date(), communityEntrySource: null };
+  expect(await checkCommunityAccess(fresh)).toMatchObject({ ok: false });
+  expect(await checkCommunityAccess(draft)).toMatchObject({ ok: false });
+  expect(await checkCommunityAccess(draft, "not-a-live-invite")).toMatchObject({ ok: false });
+  expect(await acceptHouseRules(draft, null)).toMatchObject({ ok: false });
+  expect(await checkCommunityAccess(draft, "itestLegacy1")).toEqual({ ok: true });
+  const [redeemed] = await getDb().select().from(users).where(eq(users.id, a));
+  expect(redeemed).toMatchObject({ invitedById: owner, communityEntrySource: "invitation", houseRulesAcceptedAt: null });
+});
+
 it.skipIf(!enabled)("attributes two registrations to the same personal link and preserves access requirements", async () => {
+  await getDb().update(users).set({ invitedById: null, communityEntrySource: null }).where(eq(users.id, a));
   const code = await personalInviteCode(owner);
   expect(code).toBe("itestLegacy1");
   const applicants = await getDb().select().from(users).where(inArray(users.id, [a, b]));
@@ -92,4 +105,27 @@ it.skipIf(!enabled)("attributes two registrations to the same personal link and 
   await getDb().delete(users).where(eq(users.id, b));
   expect(await invitationHistory(owner)).toEqual([]);
   expect(await sendInvitationNotices()).toMatchObject({ sent: 0 });
+});
+
+it.skipIf(!enabled)("records confirmed Telegram admission independently from personal invitation attribution", async () => {
+  const [applicant] = await getDb().insert(users).values({
+    id: b, email: b + "@test.invalid", name: b, memberStatus: "pending", telegramId: 456123789,
+  }).returning();
+  vi.stubEnv("TELEGRAM_GROUP_ID", "-987654321");
+  vi.mocked(botCall).mockReset();
+  vi.mocked(botCall).mockResolvedValueOnce({ id: 33 }).mockResolvedValueOnce({ status: "administrator" })
+    .mockResolvedValueOnce({ status: "member" });
+  try {
+    expect(await checkCommunityAccess(applicant, "invalid-invitation")).toMatchObject({ ok: false });
+    expect(await checkCommunityAccess(applicant)).toEqual({ ok: true });
+    const [saved] = await getDb().select().from(users).where(eq(users.id, b));
+    expect(saved).toMatchObject({ invitedById: null, communityEntrySource: "telegram", memberStatus: "pending", idCheckStatus: "none" });
+    expect(saved.joinRequestedAt).toBeNull();
+    expect(await checkCommunityAccess(saved)).toEqual({ ok: true });
+    const [member] = await getDb().select().from(users).where(eq(users.id, owner));
+    expect(await checkCommunityAccess(member)).toEqual({ ok: true });
+    expect(await checkCommunityAccess({ ...saved, memberStatus: "rejected" })).toMatchObject({ ok: false });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

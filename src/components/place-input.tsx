@@ -9,12 +9,12 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, initialSuggestions, inlineSuggestions, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, knownPlaces, inlineSuggestions, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
   inlineSuggestions?: boolean;
-  initialSuggestions?: readonly PlaceSuggestion[];
+  knownPlaces?: readonly PlaceSuggestion[];
   onEdit?: () => void;
   onClear?: () => void;
   onSubmitText?: (text: string) => void;
@@ -43,6 +43,13 @@ export function PlaceInput({
       setHighlighted(-1);
       return;
     }
+    const matchingKnownPlaces = knownPlaces?.filter(candidate =>
+      candidate.label.toLowerCase().includes(query.toLowerCase())) ?? [];
+    if (matchingKnownPlaces.length) {
+      setSuggestions(matchingKnownPlaces);
+      setOpen(true);
+      setHighlighted(-1);
+    }
     const controller = new AbortController();
     request.current = controller;
     const timer = setTimeout(async () => {
@@ -51,19 +58,19 @@ export function PlaceInput({
         const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
-        const places = body.places?.length ? body.places : initialSuggestions?.filter(candidate => candidate.label.toLowerCase().includes(query.toLowerCase())) ?? [];
+        const places = body.places?.length ? body.places : matchingKnownPlaces;
         setSuggestions(places);
         setOpen(places.length > 0);
         setHighlighted(-1);
       } catch {
-        if (!controller.signal.aborted) setSuggestions([]);
+        if (!controller.signal.aborted && !matchingKnownPlaces.length) setSuggestions([]);
       }
     }, 400);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, localPlaces, initialSuggestions]);
+  }, [query, localPlaces, knownPlaces]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -92,20 +99,7 @@ export function PlaceInput({
 
   const clear = onClear ?? (place ? () => onChange(null) : undefined);
 
-  function showInitialSuggestions() {
-    if (!initialSuggestions?.length) return;
-    setSuggestions([...initialSuggestions]);
-    setHighlighted(-1);
-    setOpen(true);
-  }
-
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "ArrowDown" && !open && !text.trim() && initialSuggestions?.length) {
-      e.preventDefault();
-      showInitialSuggestions();
-      setHighlighted(0);
-      return;
-    }
     if (e.key === "Enter" && onSubmitText && (!open || (highlighted < 0 && suggestions.length !== 1))) {
       e.preventDefault();
       closeSuggestions();
@@ -151,12 +145,11 @@ export function PlaceInput({
             setSuggestions([]);
             setOpen(false);
           }
-          if (!nextQuery) showInitialSuggestions();
           setText(value);
           onEdit?.();
           if (place) onChange(null);
         }}
-        onFocus={() => { if (!text.trim()) showInitialSuggestions(); else if (suggestions.length > 0) setOpen(true); }}
+        onFocus={() => { if (text.trim() && suggestions.length > 0) setOpen(true); }}
         onKeyDown={onKeyDown}
         role="combobox"
         aria-controls={open ? `${id}-suggestions` : undefined}

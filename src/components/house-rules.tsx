@@ -4,7 +4,7 @@ export function HouseRulesContent({ standalone = false }: { standalone?: boolean
   const Heading = standalone ? "h1" : "h2";
   const RuleHeading = standalone ? "h2" : "h3";
   return (
-    <>
+    <div lang="en">
       <Heading className="v6-h2 text-petrol">Mi casa, su casa.</Heading>
       <p className="mt-1 text-[0.9375rem] leading-snug text-ink-muted">Five little things that make sharing a home feel right.</p>
       <ol role="list" className="mt-3 space-y-2.5">
@@ -18,6 +18,6 @@ export function HouseRulesContent({ standalone = false }: { standalone?: boolean
           </li>
         ))}
       </ol>
-    </>
+    </div>
   );
 }

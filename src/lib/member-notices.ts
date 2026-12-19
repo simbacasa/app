@@ -1,15 +1,17 @@
+import { publishingEmailPayload } from "./transactional-email/publishing";
 import { experienceNotices } from "./home-sharing-experiences";
 import { experiencesEnabled } from "./pilot-flags";
-import { and, eq, gt, isNotNull, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
-import { botNotices, membershipBilling, publishingMemberships, users } from "@/db/schema";
+import { botNotices, membershipBilling, membershipBillingMail, publishingMemberships, users } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
 import { inFreeLaunch } from "./community-activation-policy";
 import { siteUrl } from "./bot";
+import { billingEmailConfigured, billingRecipientCondition, billingRecipientsExist } from "./billing-email";
 import { affectedPaidPosts, graceDate } from "./telegram-membership";
-import { communityMessagePayload, telegramPrefersGerman } from "./telegram-direct";
-import type { MembershipNotice, NoticeDetails } from "./telegram-membership-copy";
+import { englishCommunityMessage } from "./telegram-direct";
+import { type MembershipNotice, type NoticeDetails } from "./telegram-membership-copy";
 import { feedbackRemindersDue, type FeedbackReminder } from "./stay-feedback";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
@@ -40,7 +42,7 @@ async function sendOnce(message: Outgoing, now: Date): Promise<SendResult> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await botCall("sendMessage", message.kind
-        ? communityMessagePayload(message.telegramId, message.kind, await telegramPrefersGerman(message.userId), message.details)
+        ? englishCommunityMessage(message.telegramId, message.kind, message.details)
         : { chat_id: message.telegramId, text: message.text, parse_mode: "HTML",
           link_preview_options: { is_disabled: true },
           ...(message.link ? { reply_markup: { inline_keyboard: [[{ text: "Share your experience ›", url: message.link }]] } } : {}),
@@ -84,16 +86,11 @@ const notYetSent = (key: ReturnType<typeof sql> | string) => notExists(
 );
 
 async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
-  const cutoff = process.env.MEMBERSHIP_LAUNCH_END;
-  const start = process.env.MEMBERSHIP_LAUNCH_START;
-  if (!cutoff || !start) return [];
+  const cutoff = process.env.CHARGING_STARTS?.trim();
+  if (!cutoff) return [];
   let days: number;
   try { days = toDayNumber(cutoff) - todayInBerlin(now); } catch { return []; }
   if (days > 7 || days < -6) return [];
-  const startMoment = new Date(`${start}T12:00:00Z`);
-  const publishing = inFreeLaunch(startMoment, "publishing");
-  const joining = inFreeLaunch(startMoment, "joining");
-  if (!publishing && !joining) return [];
   const key = `launch-transition:${cutoff}:${days > 0 ? "before" : "after"}`;
   const db = getDb();
   const rows = await db.select({
@@ -105,9 +102,9 @@ async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
       and(eq(users.memberStatus, "pending"), or(isNotNull(users.invitedById), eq(users.communityEntrySource, "invitation"))))))
     .orderBy(users.id).limit(limit);
   return rows.flatMap(row => {
-    const founder = publishing && row.activatedAt && inFreeLaunch(row.activatedAt, "publishing");
-    const invited = joining && !row.activatedAt && (row.invitedBy || row.source === "invitation");
-    const protectedApplication = Boolean(row.waived && row.submittedAt && inFreeLaunch(row.submittedAt, "joining"));
+    const founder = row.activatedAt && inFreeLaunch(row.activatedAt);
+    const invited = !row.activatedAt && (row.invitedBy || row.source === "invitation");
+    const protectedApplication = Boolean(row.waived && row.submittedAt && inFreeLaunch(row.submittedAt));
     const kind = founder ? (days > 0 ? "founding" : "transition") : invited
       ? (days > 0 && !row.submittedAt ? "cutoff" : days > 0 && protectedApplication ? "protected" : null) : null;
     return kind ? [{ userId: row.userId, telegramId: row.telegramId!, key, kind,
@@ -116,28 +113,46 @@ async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
 }
 
 /** Only warn about still-active paid listings with a real end to access. */
-async function membershipMessages(now: Date, limit: number): Promise<Outgoing[]> {
+async function membershipMessages(now: Date, limit: number, channel: "telegram" | "email" = "telegram"): Promise<Outgoing[]> {
   const db = getDb();
   const m = publishingMemberships;
   const next = alias(m, "next_membership");
   const endKey = sql`'membership-ending:' || ${m.id}`;
   const expiredKey = sql`'membership-ended:' || ${m.id}`;
+  const reminderKey = sql`'membership-grace-reminder:' || ${m.id}`;
+  const graceReminderCutoff = new Date(now.getTime() - 4 * DAY_MS);
+  const noEmailQueued = (key: ReturnType<typeof sql>) => notExists(
+    db.select({ one: sql`1` }).from(membershipBillingMail).where(eq(membershipBillingMail.key, key)),
+  );
+  const noTelegramDelivery = (key: ReturnType<typeof sql>) => notExists(
+    db.select({ one: sql`1` }).from(botNotices).where(and(eq(botNotices.userId, users.id),
+      eq(botNotices.noticeKey, key), ne(botNotices.outcome, "blocked"))),
+  );
+  // A queued email owns this notice. A rejected/blocked Telegram attempt can fall back to email.
+  const unsent = (key: ReturnType<typeof sql>) => and(noEmailQueued(key),
+    channel === "telegram" ? notYetSent(key) : noTelegramDelivery(key));
+  const stillActionable = new Date(now.getTime() - 6 * DAY_MS);
+  const missedAdvanceAndExpiry = and(unsent(endKey), unsent(expiredKey));
   const hiddenKey = sql`'membership-posts-hidden:' || ${m.id}`;
-  const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId })
+  const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId,
+  })
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
-    .where(and(reachable(), eq(m.source, "payment"), gt(m.endsAt, new Date(now.getTime() - 14 * DAY_MS)),
+    .where(and(channel === "telegram" ? reachable() : and(eq(users.memberStatus, "member"), eq(users.isBanned, false),
+      billingRecipientCondition(sql`lower(${membershipBilling.email})`),
+      isBotConfigured() ? or(isNull(users.telegramId), eq(users.botDmStatus, "blocked")) : undefined),
+      eq(m.source, "payment"), gt(m.endsAt, new Date(now.getTime() - 14 * DAY_MS)),
       lte(m.endsAt, new Date(now.getTime() + 7 * DAY_MS)),
       notExists(db.select({ one: sql`1` }).from(next).where(and(eq(next.userId, m.userId), gt(next.endsAt, m.endsAt)))),
-      or(and(gt(m.endsAt, now), notYetSent(endKey), or(sql`${membershipBilling.subscriptionId} is null`,
+      or(and(gt(m.endsAt, now), unsent(endKey), or(sql`${membershipBilling.subscriptionId} is null`,
         isNotNull(membershipBilling.cancelAt), eq(membershipBilling.status, "canceled"))),
-      and(lte(m.endsAt, now), gt(m.endsAt, new Date(now.getTime() - 7 * DAY_MS)), notYetSent(expiredKey)),
-      and(lte(m.endsAt, new Date(now.getTime() - 7 * DAY_MS)), notYetSent(hiddenKey)))))
+      and(lte(m.endsAt, now), lte(m.endsAt, graceReminderCutoff), gt(m.endsAt, stillActionable), missedAdvanceAndExpiry, unsent(reminderKey)),
+      and(lte(m.endsAt, new Date(now.getTime() - 7 * DAY_MS)), unsent(hiddenKey)))))
     .orderBy(m.endsAt).limit(limit);
   const out: Outgoing[] = [];
   for (const row of candidates) {
     const grace = graceDate(row.endsAt);
-    const kind = row.endsAt > now ? "ending" : grace > now ? "ended" : "hidden";
+    const kind = row.endsAt > now ? "ending" : grace <= now ? "hidden" : "graceReminder";
     let count: number;
     if (kind === "hidden") {
       const [result] = await getSql()`select count(*)::int as count from (
@@ -151,8 +166,8 @@ async function membershipMessages(now: Date, limit: number): Promise<Outgoing[]>
       count = await affectedPaidPosts(row.userId, row.endsAt > now ? row.endsAt : now);
     }
     if (!count) continue;
-    const prefix = kind === "hidden" ? "posts-hidden" : kind;
-    out.push({ userId: row.userId, telegramId: row.telegramId!, key: `membership-${prefix}:${row.id}`, kind,
+    const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : "ending";
+    out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind,
       details: { count, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
   }
   return out;
@@ -179,10 +194,25 @@ async function stayFeedbackMessages(now: Date, limit: number): Promise<Outgoing[
 
 export interface NoticeRun { sent: number; blocked: number; retry: number }
 
+async function queuePublishingEmails(now: Date) {
+  if (billingEmailConfigured() && billingRecipientsExist()) {
+    const due = await membershipMessages(now, MAX_SENDS_PER_RUN, "email");
+    if (due.length) {
+      await getDb().insert(membershipBillingMail).values(due.map(message => ({
+        userId: message.userId, key: message.key, kind: "publishing-notice" as const, periodAt: now,
+        payload: publishingEmailPayload(message.kind!, message.details, siteUrl),
+      }))).onConflictDoNothing();
+    }
+  }
+}
+
 /** Daily (cron): send whatever paid-publishing and stay-feedback messages are due. */
 export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeRun> {
   const run: NoticeRun = { sent: 0, blocked: 0, retry: 0 };
-  if (!isBotConfigured()) return run;
+  if (!isBotConfigured()) {
+    await queuePublishingEmails(now);
+    return run;
+  }
 
   // Stay feedback doesn't depend on paid publishing: it goes out either way.
   const due = await stayFeedbackMessages(now, MAX_SENDS_PER_RUN);
@@ -203,5 +233,6 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
     if (result !== "skipped") run[result]++;
     if (result === "sent") await pause(PAUSE_BETWEEN_SENDS_MS);
   }
+  await queuePublishingEmails(now);
   return run;
 }

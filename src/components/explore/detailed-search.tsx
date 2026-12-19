@@ -16,7 +16,7 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
   const [open, setOpen] = useState(initialOpen);
   const formId = useId();
   const submitLabel = locale === "de" ? (tab === "homes" ? "Angebote ansehen" : "Gesuche ansehen") : homepage
-    ? (tab === "homes" ? "Search homes" : "Search for guests")
+    ? (tab === "homes" ? "Search homes" : "Find home seekers")
     : (tab === "homes" ? "Show homes" : "Show searches");
   const defaultTriggerClass = homepage
     ? "btn btn-primary btn-everyday min-h-11 shrink-0 gap-2 whitespace-nowrap px-2.5 text-center text-sm sm:px-3"

@@ -46,10 +46,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     await cleanup(sql);
     currentUserId = "itest_limits";
     await createUser(sql, currentUserId);
-    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", fromDayNumber(todayInBerlin() - 10));
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", fromDayNumber(todayInBerlin() + 32));
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", fromDayNumber(todayInBerlin() + 32));
   });
 
   const activeOffers = async () => Number((await sql`SELECT count(*) AS n FROM listings
@@ -74,15 +71,17 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     expect(await listingPostText(offer, getDb())).toContain("Test room");
   });
 
-  it("10 concurrent reactivations of offers leave at most 2 live", async () => {
+  it("10 concurrent reactivations in the same city leave only one live", async () => {
     const { PATCH } = await import("@/app/api/listings/[id]/route");
     const ids = [];
     for (let index = 0; index < 10; index++) ids.push(await createListing(sql, currentUserId));
     const results = await Promise.all(ids.map((id) =>
       PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })));
-    expect(await activeOffers()).toBe(2);
-    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
-    expect(results.filter((r) => r.status === 409)).toHaveLength(8);
+    expect(await activeOffers()).toBe(1);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    const conflicts = results.filter((r) => r.status === 409);
+    expect(conflicts).toHaveLength(9);
+    expect(await conflicts[0].json()).toMatchObject({ code: "offer_city_limit" });
   });
 
   it("10 concurrent new searches leave at most 2 live; the third gets 409", async () => {
@@ -98,6 +97,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     const { PATCH } = await import("@/app/api/listings/[id]/route");
     const { POST } = await import("@/app/api/requests/route");
     const ids = await Promise.all([1, 2, 3].map(() => createListing(sql, currentUserId)));
+    await sql`UPDATE listings SET city = CASE id WHEN ${ids[1]} THEN 'Hamburg' ELSE 'Munich' END WHERE id IN (${ids[1]}, ${ids[2]})`;
     const replies = await Promise.all([
       ...ids.map((id) => PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })),
       ...[1, 2, 3].map(() => POST(jsonReq("POST", searchBody()))),
@@ -134,6 +134,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     const searches = await import("@/app/api/requests/route");
     const fresh = await createListing(sql, currentUserId, "archived");
     const fresh2 = await createListing(sql, currentUserId, "archived");
+    await sql`UPDATE listings SET city = 'Hamburg' WHERE id = ${fresh2}`;
     for (const id of [fresh, fresh2]) {
       const r = await offers.PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) });
       expect(r.status).toBe(200);

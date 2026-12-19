@@ -19,7 +19,8 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     include: ["src/**/*.db.test.ts"],
-    env: url ? { DATABASE_URL: url, NODE_ENV: "test" } : {},
+    // Saving a post doesn't call the Anthropic API in tests.
+    env: { ANTHROPIC_API_KEY: "", ...(url ? { DATABASE_URL: url, NODE_ENV: "test" } : {}) },
     fileParallelism: false,
     testTimeout: 60_000,
   },

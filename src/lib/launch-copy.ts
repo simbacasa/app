@@ -29,12 +29,12 @@ export function chargingNotice(now: Date = new Date(), startDay: number | null =
 }
 
 /**
- * The free-period sentence for today: the exact date while it's ahead, the
- * six-week promise while no date is set, and plain words once charging runs.
+ * The free-period sentence for today: the exact date while it's ahead, and
+ * plain words once charging runs or when no date is set (nothing is free then).
  */
 export function freePeriodText(now: Date = new Date(), startDay: number | null = chargingStartDay()): string {
-  if (startDay !== null && todayInBerlin(now) >= startDay) {
+  if (startDay === null || todayInBerlin(now) >= startDay) {
     return "Posting a home or a home search needs a membership.";
   }
-  return chargingNotice(now, startDay) ?? LAUNCH_OFFER;
+  return chargingNotice(now, startDay)!;
 }

@@ -10,6 +10,7 @@
  *    repeated (that is how duplicate group posts happen).
  */
 import { isTelegramOn } from "./env";
+import { isStagingEmailEnvironment } from "./membership-contract";
 const API = "https://api.telegram.org";
 
 export class TelegramError extends Error {
@@ -28,8 +29,27 @@ export function isBotConfigured(): boolean {
   return isTelegramOn() && Boolean(process.env.TELEGRAM_BOT_TOKEN);
 }
 
+/**
+ * The production bot's ID: the number before the colon in its token. It isn't secret, since
+ * simbacasa.com's Telegram sign-in link shows it.
+ */
+const PRODUCTION_BOT_ID = "9269403599";
+
+/**
+ * Staging and preview builds run their own test bot. Telegram only lets a bot message people who
+ * opened it and post in groups it belongs to, so they send like production does, without a list of
+ * allowed chats. The one mistake to guard against is a staging or preview build set up with the
+ * production bot. Then it would reach real members and the real group, so it sends nothing at all.
+ */
+export function productionBotOutsideProduction(env: Record<string, string | undefined> = process.env): boolean {
+  return isStagingEmailEnvironment(env) && (env.TELEGRAM_BOT_TOKEN ?? "").trim().split(":")[0] === PRODUCTION_BOT_ID;
+}
+
 /** One Bot API call. Throws TelegramError or TelegramUnreachableError. */
 export async function botCall<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
+  if (productionBotOutsideProduction()) {
+    throw new TelegramError(method, "This staging or preview build has the production bot, so it sends nothing");
+  }
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new TelegramError(method, "TELEGRAM_BOT_TOKEN isn't set");
   let response: Response;

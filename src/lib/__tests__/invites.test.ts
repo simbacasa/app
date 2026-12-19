@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { newInviteCode, inviteUrl } from "../invites";
 import { contactChannels } from "../contact";
 import { joinSchema, profileSchema } from "../validation";
+import { communityApplicationSchema } from "../community-application";
 import { lionAvatarIds, lionAvatarUrl } from "../lion-avatars";
 import { profilePortraitImage } from "../profile-portrait-image";
 
@@ -41,8 +42,14 @@ describe("asking to join", () => {
     }).success).toBe(false);
   });
 
-  it("requires a valid social link or an explicit choice to continue without one", () => {
-    for (const socialUrl of [undefined, "", "testing", "anything", "@finn", "https://example.com/finn", "https://constructor/finn"]) {
+  it("accepts an omitted or valid social link and rejects malformed links", () => {
+    const modern = { motivation: "To find a room.", email: "finn@example.com", code: null, accepted: true };
+    for (const socialUrl of [undefined, "", "https://example.com/finn"]) {
+      expect(communityApplicationSchema.safeParse({ ...modern, socialUrl }).success).toBe(true);
+    }
+    expect(joinSchema.safeParse({ ...submission, application: { ...application, socialUrl: "https://example.com/finn" } }).success).toBe(true);
+    for (const socialUrl of ["testing", "anything", "@finn", "https://constructor/finn"]) {
+      expect(communityApplicationSchema.safeParse({ ...modern, socialUrl }).success).toBe(false);
       expect(joinSchema.safeParse({ ...submission, application: { ...application, socialUrl } }).success).toBe(false);
     }
     expect(joinSchema.safeParse({

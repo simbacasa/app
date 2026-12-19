@@ -36,12 +36,19 @@ const MB = 1024 * 1024;
 function fakeStorage() {
   const sizes = new Map<string, number>();
   const deleted: string[] = [];
+  const failDeletion = new Set<string>();
   const dms: { chatId: unknown; text: string }[] = [];
+  const group = { status: "left", unavailable: false };
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const request = url instanceof Request ? url : new Request(url, init);
     const href = request.url;
     if (href.startsWith("https://api.telegram.org/bot")) {
       const params = JSON.parse(await request.text());
+      if (href.endsWith("/getMe")) return Response.json({ ok: true, result: { id: 33 } });
+      if (href.endsWith("/getChatMember")) {
+        if (group.unavailable) return new Response(null, { status: 503 });
+        return Response.json({ ok: true, result: { status: params.user_id === 33 ? "administrator" : group.status } });
+      }
       if (href.endsWith("/sendMessage")) dms.push({ chatId: params.chat_id, text: params.text });
       return Response.json({ ok: true, result: { message_id: 1 } });
     }
@@ -57,10 +64,14 @@ function fakeStorage() {
         ? new Response("mock image", { headers: { "content-type": "image/jpeg" } })
         : new Response(null, { status: 404 });
     }
-    if (request.method === "DELETE") { deleted.push(key); sizes.delete(key); return new Response(null, { status: 204 }); }
+    if (request.method === "DELETE") {
+      if (failDeletion.has(key)) return new Response(null, { status: 403 });
+      deleted.push(key); sizes.delete(key);
+      return new Response(null, { status: 204 });
+    }
     throw new Error(`unexpected ${request.method} ${href}`);
   }));
-  return { sizes, deleted, dms };
+  return { sizes, deleted, dms, failDeletion, group };
 }
 
 describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
@@ -107,10 +118,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     ["2027-01-11T22:59:59Z", true],
     ["2027-01-11T23:00:00Z", false],
   ])("holds the joining-waiver decision made at submission %s", async (submitted, waived) => {
-    vi.stubEnv("MEMBERSHIP_FREE_JOINING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-12-01");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", "2027-01-12");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", "2027-01-12");
     await createUser(sql, "itest_waiver_hq", { isAdmin: true });
     await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
       account_email_verified_at=now(), community_entry_source='telegram' WHERE id='itest_id'`;
@@ -126,7 +134,120 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     const [row] = await sql`SELECT join_requested_at, community_launch_waived_at, community_activated_at FROM users WHERE id='itest_id'`;
     expect(row.join_requested_at).toEqual(new Date(submitted));
     expect(Boolean(row.community_launch_waived_at)).toBe(waived);
-    expect(Boolean(row.community_activated_at)).toBe(waived);
+    expect(row.community_activated_at).toBeNull();
+    const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);
+  });
+
+  it.each([false, true])("supports parallel email confirmation (email first: %s)", async emailFirst => {
+    vi.stubEnv("CHARGING_STARTS", "2027-01-12");
+    vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
+    await createUser(sql, "itest_parallel_hq", { isAdmin: true });
+    await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
+      account_email_verified_at=null, community_entry_source='telegram' WHERE id='itest_id'`;
+    const doc = await uploadKey();
+    const selfie = await uploadKey();
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    const { requestAccountEmail, verifyAccountEmail } = await import("@/lib/account-email");
+    const { currentUser, requireActivatedMember, requireMarketplaceContact, requirePublisher } = await import("@/lib/session");
+    const { onboardingReady } = await import("@/lib/onboarding-progress");
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    const challenge = await requestAccountEmail("itest_id", "synthetic-onboarding@example.com");
+    if (challenge.status !== "send") throw new Error("Expected a synthetic email challenge");
+    if (emailFirst) expect(await verifyAccountEmail(challenge.token)).toBe(true);
+    await expect(requireActivatedMember()).rejects.toThrow();
+    await expect(requireMarketplaceContact()).rejects.toThrow();
+    await expect(requirePublisher()).rejects.toThrow();
+    expect(await reviewIdCheck("itest_id", "verified", "itest_parallel_hq", "pending")).toBe(true);
+    if (!emailFirst) {
+      expect(onboardingReady((await currentUser())!)).toBe(false);
+      await expect(requireActivatedMember()).rejects.toThrow();
+      expect(await verifyAccountEmail(challenge.token)).toBe(true);
+    }
+    expect(onboardingReady((await currentUser())!)).toBe(false);
+    const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);
+    await expect(requireActivatedMember()).resolves.toMatchObject({ id: "itest_id" });
+    expect(await verifyAccountEmail(challenge.token)).toBe(false);
+  });
+
+  it.each([
+    ["invitation", "email-first"], ["invitation", "hq-first"], ["invitation", "rejected"],
+    ["telegram", "email-first"], ["telegram", "hq-first"], ["telegram", "rejected"],
+  ] as const)("runs the %s journey with a synthetic Telegram session (%s)", async (route, order) => {
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-101234");
+    vi.stubEnv("CHARGING_STARTS", "2027-01-12");
+    vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
+    await createUser(sql, "itest_flow_inviter", { isAdmin: true });
+    await sql`update users set invite_code='itest-flow-invite' where id='itest_flow_inviter'`;
+    await sql`update users set member_status='pending', community_activation_required=true, account_email_required=true,
+      account_email_verified_at=null, community_entry_source=null, onboarding_profile_at=null,
+      house_rules_accepted_at=null where id='itest_id'`;
+    const join = await import("@/app/api/join/route");
+    const { currentUser, requireActivatedMember, requireMarketplaceContact, requirePublisher } = await import("@/lib/session");
+    const { requestAccountEmail, verifyAccountEmail } = await import("@/lib/account-email");
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    const { reviewJoinRequest } = await import("@/lib/invites");
+    const data = { step:"application", motivation:"A synthetic application", email:"test-invitation-journey@example.com", accepted:true };
+    currentUserId = "";
+    expect((await join.POST(post({ ...data, code:"itest-flow-invite" }))).status).toBe(401);
+    currentUserId = "itest_id"; // The auth mock represents a completed Telegram exchange.
+    expect((await join.POST(post({ ...data, code:null }))).status).toBe(409);
+    r2.group.unavailable = true;
+    const unavailable = await join.POST(post({ ...data, code:null }));
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toMatchObject({ code: "telegram-unavailable" });
+    r2.group.unavailable = false;
+    await sql`update users set invitations_disabled=true where id='itest_flow_inviter'`;
+    expect((await join.POST(post({ ...data, code:"itest-flow-invite" }))).status).toBe(409);
+    await sql`update users set invitations_disabled=false where id='itest_flow_inviter'`;
+    r2.group.status = route === "telegram" || order === "hq-first" ? "member" : "left";
+    expect((await join.POST(post({ ...data, code:route === "invitation" ? "itest-flow-invite" : null }))).status).toBe(200);
+    expect(await currentUser()).toMatchObject({
+      communityEntrySource: route,
+      invitedById: route === "invitation" ? "itest_flow_inviter" : null,
+    });
+    expect((await currentUser())?.joinRequestedAt).toBeNull();
+    expect((await join.POST(post({ ...data, code:null }))).status).toBe(200);
+    const doc=await uploadKey(), selfie=await uploadKey();
+    expect((await submit(doc,selfie)).status).toBe(409);
+    r2.sizes.set(doc,MB); r2.sizes.set(selfie,MB);
+    expect((await submit(doc,selfie)).status).toBe(200);
+    const submitted=(await currentUser())?.idSubmittedAt;
+    expect((await submit(doc,selfie)).status).toBe(200);
+    expect((await currentUser())?.idSubmittedAt).toEqual(submitted);
+    await expect(requireActivatedMember()).rejects.toThrow();
+    await expect(requireMarketplaceContact()).rejects.toThrow();
+    await expect(requirePublisher()).rejects.toThrow();
+    expect(await verifyAccountEmail("x".repeat(43))).toBe(false);
+    if(order==="rejected") {
+      expect(await reviewJoinRequest("itest_id","rejected","itest_flow_inviter")).toBe(true);
+      await expect(requireActivatedMember()).rejects.toThrow();
+      expect((await join.POST(post({ ...data, code:"itest-flow-invite" }))).status).toBe(409);
+      return;
+    }
+    vi.setSystemTime(new Date("2026-12-16T12:02:00Z"));
+    const challenge=await requestAccountEmail("itest_id",data.email);
+    if(challenge.status!=="send") throw new Error("Missing synthetic challenge");
+    if(order==="email-first") {
+      expect(await verifyAccountEmail(challenge.token)).toBe(true);
+      await expect(requireActivatedMember()).rejects.toThrow();
+    }
+    expect(await reviewIdCheck("itest_id","verified","itest_flow_inviter","pending")).toBe(true);
+    if(order==="hq-first") {
+      await expect(requireActivatedMember()).rejects.toThrow();
+      expect(await verifyAccountEmail(challenge.token)).toBe(true);
+    }
+    await expect(requireActivatedMember()).rejects.toThrow();
+    const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
+    expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);
+    r2.group.status = "left";
+    await expect(requireActivatedMember()).resolves.toMatchObject({ id:"itest_id" });
+    await expect(requireMarketplaceContact()).resolves.toMatchObject({ id:"itest_id" });
+    expect(await verifyAccountEmail(challenge.token)).toBe(false);
+    expect(r2.deleted).toEqual(expect.arrayContaining([doc,selfie]));
   });
 
   it("retains the original action and completes onboarding on approval", async () => {
@@ -207,6 +328,25 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(r2.deleted).toEqual([]);
     expect(await reviewIdCheck("itest_id", "verified", "itest_admin")).toBe(true);
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
+  });
+
+  it("keeps a saved verification decision and retries only the image that failed to delete", async () => {
+    const [doc, selfie] = [await uploadKey(), await uploadKey()];
+    r2.sizes.set(doc, MB);
+    r2.sizes.set(selfie, MB);
+    r2.failDeletion.add(doc);
+    expect((await submit(doc, selfie)).status).toBe(200);
+    await createUser(sql, "itest_admin", { isAdmin: true });
+    const { reviewIdCheck } = await import("@/lib/id-check");
+    expect(await reviewIdCheck("itest_id", "rejected", "itest_admin")).toBe(true);
+    expect(await status()).toMatchObject({ id_check_status: "rejected", id_doc_key: null });
+    expect(r2.deleted).toEqual([selfie]);
+    const [pending] = await sql`SELECT id, last_error FROM deletion_cleanup WHERE ref = ${doc} AND done_at IS NULL`;
+    expect(pending.last_error).toBe("Identity photo deletion failed.");
+    r2.failDeletion.clear();
+    const { processDeletionCleanup } = await import("@/lib/account-deletion");
+    expect(await processDeletionCleanup([pending.id])).toEqual({ done: 1, failed: 0 });
+    expect(await sql`SELECT ref FROM deletion_cleanup WHERE id = ${pending.id}`).toEqual([{ ref: "" }]);
   });
 
   it("rejects uploads and submissions when the private bucket is absent or points to listing photos", async () => {

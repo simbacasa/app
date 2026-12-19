@@ -55,11 +55,24 @@ export function normaliseSocialLink(input: string | null | undefined): { url: st
   return { url: url.toString() };
 }
 
-/** Onboarding requires a profile URL. */
-export function normaliseApplicationSocialLink(input: string | null) {
+export const APPLICATION_SOCIAL_LINK_MAX = 200;
+export const APPLICATION_SOCIAL_LINK_ERROR = "Enter a valid website or social media link.";
+
+export function normaliseApplicationSocialLink(input: string | null): { url: string | null } | { error: string } {
   const raw = input?.trim() ?? "";
-  if (raw && !raw.includes("/")) return { error: SOCIAL_LINK_ERROR };
-  return normaliseSocialLink(raw);
+  if (!raw) return { url: null };
+  const error = { error: APPLICATION_SOCIAL_LINK_ERROR };
+  if (raw.length > APPLICATION_SOCIAL_LINK_MAX || /[\s\\]/.test(raw)) return error;
+
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    const publicHostname = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$/i;
+    if (url.username || url.password || url.port || !publicHostname.test(url.hostname)) return error;
+    if (siteOf(url.hostname) && url.pathname === "/") return error;
+    return { url: url.toString() };
+  } catch {
+    return error;
+  }
 }
 
 /** "Instagram", "LinkedIn"… for a stored link; null if it isn't one we accept (shown as nothing). */

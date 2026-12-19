@@ -18,7 +18,7 @@ export function ProgressiveList({
     <>
       <div className={grid ? "grid gap-4 pt-3 md:grid-cols-3 md:gap-x-8 md:gap-y-6" : "divide-y divide-[#E8E1D6] border-b border-[#E8E1D6]"}>{items.slice(0, shown)}</div>
       {rest > 0 && (
-        <div className="mt-5 flex justify-center">
+        <div data-progressive-more className="mt-5 flex justify-center">
           <button type="button" onClick={() => setShown((n) => n + step)}
                   className="btn btn-secondary">
             Show {Math.min(step, rest)} more {noun}

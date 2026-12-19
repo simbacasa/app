@@ -22,7 +22,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
 
   const stay = Number.isInteger(id) ? await stayForReview(id, user.id) : null;
   if (!stay || stay.arrangementId) notFound();
-  const name = stay.other.name ?? (stay.asHost ? "your guest" : "your host");
+  const name = stay.other.name ?? "the other member";
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -33,7 +33,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
         <div className="min-w-0">
           <p className="font-medium">{name}</p>
           <p className="text-sm text-ink-soft">
-            {stay.asHost ? "Your guest at" : "Your host at"} {stay.listingTitle}
+            Arrangement for {stay.listingTitle}
           </p>
         </div>
       </div>

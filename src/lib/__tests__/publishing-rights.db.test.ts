@@ -11,8 +11,9 @@ let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/geo", async (orig) => ({
   ...(await orig<typeof import("@/lib/geo")>()),
-  geocodeAddress: async () => ({ ok: true, result: {
-    lat: 52.48, lng: 13.43, displayName: "Teststraße 1, Berlin", city: "Berlin", country: "DE",
+  geocodePublicLocation: async () => ({ ok: true, result: {
+    lat: 52.48, lng: 13.43, displayName: "Berlin", city: "Berlin", country: "DE",
+    publicLocation: { neighbourhood: null, cityLat: 52.52, cityLng: 13.405 },
   } }),
 }));
 vi.mock("@/lib/session", async (orig) => {
@@ -45,12 +46,12 @@ const jsonReq = (method: string, body: unknown) =>
 const params = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
 
 const offerBody = (title = "Room in Neukölln") => ({
-  title, description: "Bright room", address: "Teststraße 1, 12043 Berlin", lat: 52.48, lng: 13.43,
+  title, description: "Bright room", publicLocation: { city: "Berlin", country: "DE", neighbourhood: null },
   priceNightCents: null, priceWeekCents: null, priceMonthCents: 60000,
   utilitiesIncluded: true, mandatoryCosts: "None",
   roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,
   anmeldung: false, petsAllowed: false, minNights: null, maxNights: null,
-  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [`uploads/${currentUserId}/00000000-0000-4000-8000-000000000001.jpg`], fairRentPledge: true,
+  blocks: [{ start: checkIn, end: checkOut }], flexibleDays: [], photoKeys: [`uploads/${currentUserId}/00000000-0000-4000-8000-000000000001.jpg`], fairRentPledge: true, personalHome: true, authorisedToRent: true,
 });
 const searchBody = (note: string | null = null) => ({
   checkIn, checkOut, datesFlexible: false, city: "Berlin", country: "DE",
@@ -101,10 +102,7 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
   afterAll(async () => { await cleanup(sql); await sql.end(); });
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.stubEnv("MEMBERSHIP_FREE_PUBLISHING", "true");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "2026-11-30");
-    vi.stubEnv("MEMBERSHIP_LAUNCH_END", CHARGING);
-    vi.stubEnv("MEMBERSHIP_LAUNCH_TIMEZONE", "Europe/Berlin");
+    vi.stubEnv("CHARGING_STARTS", CHARGING);
     await cleanup(sql);
     currentUserId = "itest_paid";
     await createUser(sql, currentUserId);
@@ -157,6 +155,28 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       expect((await api.edit(kind, id, "edited")).status).toBe(200);
     });
 
+    it("keeps grace-period edits live until the exact cutoff and restores the same post", async () => {
+      const paidEnd = "2027-02-20T10:00:00.000Z";
+      const graceEnd = "2027-02-27T10:00:00.000Z";
+      setClock("2027-02-10T09:00:00Z");
+      await giveMembership("2027-02-01T00:00:00Z", paidEnd);
+      const id = await createdId(await api.create(kind));
+      setClock(paidEnd);
+      const { getDb } = await import("@/db");
+      const { publicationEntitlement } = await import("@/lib/publication-entitlement");
+      const { reconcileListingVisibility } = await import("@/lib/membership-visibility");
+      await expect(publicationEntitlement(getDb(), currentUserId, new Date())).rejects.toThrow("paid membership");
+      expect((await api.edit(kind, id, "Edited during grace")).status).toBe(200);
+      expect(await reconcileListingVisibility(new Date("2027-02-27T09:59:59.999Z"))).toEqual([]);
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+      expect(await reconcileListingVisibility(new Date(graceEnd))).toEqual([{ kind, id }]);
+      expect(await status(kind, id)).toBe("paused");
+      await giveMembership("2027-02-27T12:00:00Z", "2028-02-27T12:00:00Z");
+      expect(await reconcileListingVisibility(new Date("2027-02-27T12:00:00Z"), currentUserId)).toEqual([{ kind, id }]);
+      expect(await status(kind, id)).toBe(liveStatus(kind));
+      expect(await sql`select id from listing_publication_entitlements where kind=${kind} and post_id=${id}`).toHaveLength(1);
+    });
+
     it("never charges for taking a post down, but putting it back up needs a membership", async () => {
       setClock(BEFORE);
       const id = await createdId(await api.create(kind));
@@ -172,6 +192,16 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
       await giveMembership("2027-02-01T00:00:00Z", "2028-02-01T00:00:00Z", "itest_paid_other");
       await refused(await api.create(kind));
     });
+  });
+
+  it("rejects a home offer if either required community confirmation is missing", async () => {
+    const { POST } = await import("@/app/api/listings/route");
+    const noPermission = await POST(jsonReq("POST", { ...offerBody(), authorisedToRent: undefined }));
+    const notPersonal = await POST(jsonReq("POST", { ...offerBody(), personalHome: false }));
+    for (const response of [noPermission, notPersonal]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: expect.stringContaining("authorised") });
+    }
   });
 
   it("rejects new offers whose availability starts in the past", async () => {
@@ -208,7 +238,7 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
   });
 
   it("requires paid publishing when the launch period is unconfigured", async () => {
-    vi.stubEnv("MEMBERSHIP_LAUNCH_START", "");
+    vi.stubEnv("CHARGING_STARTS", "");
     setClock(BEFORE);
     await refused(await api.create("offer"));
   });

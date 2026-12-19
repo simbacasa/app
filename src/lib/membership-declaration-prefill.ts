@@ -1,7 +1,7 @@
 import { stripe } from "@/lib/stripe-membership";
 import { currentUser } from "@/lib/session";
 import { billingFor, membershipHistory } from "@/lib/membership-renewal";
-import { MEMBERSHIP_TERMS_VERSION, billingDate, contribution, plannedTermination, type MembershipLocale } from "@/lib/membership-contract";
+import { cancelsAtPeriodEnd, billingDate, contribution, plannedTermination, type MembershipLocale } from "@/lib/membership-contract";
 
 export async function membershipDeclarationPrefill(locale: MembershipLocale) {
   const member = await currentUser().catch(() => null);
@@ -20,7 +20,7 @@ export async function membershipDeclarationPrefill(locale: MembershipLocale) {
 }
 
 export function declarationDetails(
-  member: Pick<NonNullable<Awaited<ReturnType<typeof currentUser>>>, "name" | "email" | "emailVerified">,
+  member: Pick<NonNullable<Awaited<ReturnType<typeof currentUser>>>, "name" | "email" | "emailVerified" | "accountEmail" | "accountEmailVerifiedAt">,
   billing: Awaited<ReturnType<typeof billingFor>>,
   payments: Awaited<ReturnType<typeof membershipHistory>>,
   locale: MembershipLocale,
@@ -36,7 +36,7 @@ export function declarationDetails(
   const de = locale === "de";
   const initialEnd = billing?.startsAt ? new Date(billing.startsAt) : null;
   if (initialEnd) initialEnd.setUTCFullYear(initialEnd.getUTCFullYear() + 1);
-  const end = billing?.cancelAt ?? (annual && billing?.consentVersion !== MEMBERSHIP_TERMS_VERSION && initialEnd
+  const end = billing?.cancelAt ?? (annual && !cancelsAtPeriodEnd(billing?.consentVersion) && initialEnd
     ? plannedTermination(new Date(), billing?.firstTermEndsAt ?? initialEnd) : billing?.renewalAt ?? legacy?.endsAt);
   const contractLabel = billing?.subscriptionId ? annual
     ? de ? "Jahresmitgliedschaft" : "Annual membership"
@@ -44,7 +44,7 @@ export function declarationDetails(
     : legacy ? de ? "Befristete Mitgliedschaft" : "Fixed-term membership" : undefined;
   return {
     name: member.name || undefined,
-    email: billing?.email || (member.emailVerified && !member.email.endsWith(".invalid") ? member.email : undefined),
+    email: billing?.email || (member.accountEmailVerifiedAt ? member.accountEmail : undefined) || (member.emailVerified && !member.email.endsWith(".invalid") ? member.email : undefined),
     contractRef: billing?.subscriptionId ?? legacy?.externalRef ?? undefined,
     contractLabel,
     price: billing?.subscriptionId ? contribution(currentPayment?.amountCents ?? billing.contributionCents, locale)

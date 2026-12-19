@@ -1,5 +1,5 @@
 export type MembershipNotice =
-  "paid" | "cancelled" | "failed" | "ending" | "ended" | "hidden" | "reactivated" | "restored"
+  "paid" | "cancelled" | "failed" | "ending" | "ended" | "graceReminder" | "hidden" | "reactivated" | "restored"
   | "founding" | "cutoff" | "protected" | "transition" | "combinedOffer" | "combinedSearch" | "feedback";
 
 export type NoticeDetails = { id?: number; title?: string; end?: string; grace?: string; count?: number };
@@ -22,29 +22,32 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
       de ? `Deine Mitgliedschaft endet am ${end}. Du bleibst Teil unserer Community und kannst jederzeit zurückkommen.${grace ? ` Deine betroffenen Beiträge bleiben bis zum ${grace} online.` : ""}`
         : `Your membership will end on ${end}. You're still part of the pride, and you can come back whenever you like.${grace ? ` Your affected paid posts will stay online until ${grace}.` : ""}`, membership, "/profile/membership"],
     failed: [de ? "Ein kleiner Schluckauf." : "A little hiccup.",
-      de ? "Die Zahlung für deine Mitgliedschaft ist fehlgeschlagen. Hier kannst du deine Zahlungsdaten prüfen."
-        : "Your membership payment didn't go through. You can check your payment details here.", membership, "/profile/membership"],
+      de ? "Die Zahlung für deine Mitgliedschaft ist fehlgeschlagen. Hier kannst du deine Zahlungsdaten prüfen. Dein verifizierter Community-Zugang bleibt bestehen."
+        : "Your membership payment didn't go through. You can check your payment details here. Your verified community access continues.", membership, "/profile/membership"],
     ending: [de ? "Ein kurzer Hinweis." : "A little heads-up.",
-      de ? `Deine Mitgliedschaft endet am ${end}. Deine betroffenen Beiträge bleiben bis zum ${grace} online.`
-        : `Your membership ends on ${end}. Your paid posts will stay online until ${grace}.`, membership, "/profile/membership"],
+      de ? `Deine Mitgliedschaft endet am ${end}. Deine betroffenen Beiträge bleiben bis zum ${grace} online. Dein verifizierter Community-Zugang bleibt bestehen.`
+        : `Your membership ends on ${end}. Your affected paid posts will stay online until ${grace}. Your verified community access continues.`, membership, "/profile/membership"],
     ended: [de ? "Deine Mitgliedschaft ist beendet." : "Your membership has ended.",
-      de ? `Deine betroffenen Beiträge bleiben bis zum ${grace} online. Du bleibst Teil unserer Community. 🦁`
-        : `Your posts stay online until ${grace}. You're still part of the pride. 🦁`, membership, "/profile/membership"],
+      de ? `Für neue Beiträge brauchst du eine aktive Mitgliedschaft.${d.count ? ` Deine betroffenen Beiträge bleiben bis zum ${grace} online.` : ""} Dein verifizierter Community-Zugang bleibt bestehen. 🦁`
+        : `New posts need an active membership.${d.count ? ` Your affected posts stay online until ${grace}.` : ""} Your verified community access continues. 🦁`, membership, "/profile/membership"],
+    graceReminder: [de ? "Deine Beiträge sind noch online." : "Your posts are still online.",
+      de ? `Deine betroffenen Beiträge bleiben bis zum ${grace} sichtbar. Du kannst deine Jahresmitgliedschaft vorher wieder aktivieren. Dein verifizierter Community-Zugang bleibt bestehen.`
+        : `Your affected posts stay visible until ${grace}. You can reactivate your annual membership before then. Your verified community access continues.`, membership, "/profile/membership"],
     hidden: [de ? "Deine Beiträge machen eine kleine Pause." : "Your posts are taking a little break.",
-      de ? `Wir haben ${d.count} deiner Beiträge pausiert. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen.`
+      de ? `Wir haben ${d.count} deiner Beiträge pausiert. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen. Dein verifizierter Community-Zugang bleibt bestehen.`
         : (d.count === 1
-          ? "We've paused 1 of your posts. It's saved and can go back online when your membership is active and the dates are still valid."
+          ? "We've paused 1 of your posts. It's saved and can go back online when your membership is active and the dates are still valid. Your verified community access continues."
           : `We've paused ${d.count} of your posts. They're saved and can go back online when your membership is active and the dates are still valid.`), posts, "/my-listings"],
     reactivated: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
-      de ? "Deine Mitgliedschaft ist wieder aktiv." : "Your membership is active again.", membership, "/profile/membership"],
+      de ? "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Dein verifizierter Community-Zugang besteht weiter." : "Your publishing membership is active again. Your verified community access continues.", membership, "/profile/membership"],
     restored: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
-      de ? (d.count === 1 ? "Deine Mitgliedschaft ist wieder aktiv und einer deiner Beiträge ist wieder online."
-        : `Deine Mitgliedschaft ist wieder aktiv und ${d.count} deiner Beiträge sind wieder online.`)
-        : (d.count === 1 ? "Your membership is active again and one of your posts is back online."
-          : `Your membership is active again and your ${d.count} posts are back online.`), posts, "/my-listings"],
+      de ? (d.count === 1 ? "Deine Mitgliedschaft ist wieder aktiv und einer deiner Beiträge ist wieder online. Dein verifizierter Community-Zugang besteht weiter."
+        : `Deine Mitgliedschaft ist wieder aktiv und ${d.count} deiner Beiträge sind wieder online. Dein verifizierter Community-Zugang besteht weiter.`)
+        : (d.count === 1 ? "Your membership is active again and one of your posts is back online. Your verified community access continues."
+          : `Your membership is active again and your ${d.count} posts are back online. Your verified community access continues.`), posts, "/my-listings"],
     founding: [de ? "Ein neues Kapitel für SimbaCasa ☀️" : "A new chapter for SimbaCasa ☀️",
-      de ? `Danke, dass du in unseren ersten sechs Wochen dabei warst! Ab dem ${end} brauchst du für neue Beiträge eine Mitgliedschaft für 5 € im Monat oder 30 € im Jahr. Deine bereits veröffentlichten Launch-Beiträge bleiben kostenlos. Du kannst weiterhin stöbern und als verifiziertes Mitglied Kontakt aufnehmen.`
-        : `Thanks for being part of our first six weeks! From ${end}, new posts will need a membership: €5 a month or €30 a year. The posts you've already published during our launch stay free. You can still browse and connect without a membership.`, explore, "/membership"],
+      de ? `Danke, dass du in unseren ersten sechs Wochen dabei warst! Ab dem ${end} brauchst du für neue Beiträge eine Jahresmitgliedschaft ab 20 €. Deine bereits veröffentlichten Launch-Beiträge bleiben kostenlos. Du kannst weiterhin stöbern und als verifiziertes Mitglied Kontakt aufnehmen.`
+        : `Thanks for being part of our first six weeks! From ${end}, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.`, explore, "/membership"],
     cutoff: [de ? `Unsere kostenlose Startphase endet am ${end}.` : `Our free launch ends on ${end}.`,
       de ? "Reiche bis dahin deine vollständige Bewerbung ein. Dann entfällt dein Beitrittsbeitrag auch bei einer späteren Zusage."
         : "Submit your completed application before then and your joining contribution stays free, even if we approve you later.", application, "/join"],

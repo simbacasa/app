@@ -23,6 +23,8 @@ export default async function EditRequestPage({ params, searchParams }: { params
   const request = await getRequest(id);
   if (!request || request.seekerId !== user.id) notFound();
 
+  if (request.status === "hidden") redirect(withMyPostsOrigin(`/requests/${id}${query.lang === "de" ? "?lang=de" : ""}`, from));
+
   return (
     <SavedPostEditor title="Edit home search" back={postsHref} de={query.lang === "de"}>
       <div className="mt-5">

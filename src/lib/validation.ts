@@ -1,3 +1,5 @@
+import { reportCategoriesByKind } from "./report-categories";
+import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, lionAvatarsEnabled, type ProfilePortraitChange } from "./lion-avatars";
 import { matchNotificationModes } from "./match-notification-preference";
@@ -12,7 +14,7 @@ import { toDayNumber } from "./dates";
 import { areasFor, normaliseNeighbourhoods } from "./areas";
 import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
-import { normaliseApplicationSocialLink, SOCIAL_LINK_ERROR } from "./social-link";
+import { normaliseApplicationSocialLink, APPLICATION_SOCIAL_LINK_ERROR } from "./social-link";
 import { REQUEST_NOTE_MAX } from "./request-rules";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
@@ -46,7 +48,7 @@ export const joinSchema = z.object({
   application: z.object({
     motivation: z.string().trim().min(1, "Tell us a little about what brought you here.").max(APPLICATION_MOTIVATION_MAX),
     socialUrl: z.string().trim().min(1, "Add a link or choose to continue without one.").max(200)
-      .refine((value) => !("error" in normaliseApplicationSocialLink(value)), SOCIAL_LINK_ERROR).nullable(),
+      .refine((value) => !("error" in normaliseApplicationSocialLink(value)), APPLICATION_SOCIAL_LINK_ERROR).nullable(),
   }),
   profileAnswer: z.object({
     prompt: z.enum(profilePromptKeys),
@@ -65,21 +67,17 @@ export const availabilityBlockSchema = z
 
 export const listingSchema = z
   .object({
-    title: z.string().trim().min(4, "Give it a title").max(120, "Keep the title under 120 characters"),
-    description: z.string().trim().max(4000, "Keep the description under 4000 characters").optional(),
+    title: z.string().trim().min(4, "Give it a title").max(120, "Keep the title under 120 characters").transform(redactAddressLabelsAndCoordinates),
+    description: z.string().trim().max(4000, "Keep the description under 4000 characters").transform(redactAddressLabelsAndCoordinates).optional(),
     /** Shown to everyone, members or not. */
-    summary: z.string().trim().max(160, "Keep the short description under 160 characters").optional(),
-    swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").nullable().optional(),
-    address: z.string().trim().max(200),
+    summary: z.string().trim().max(160, "Keep the short description under 160 characters").transform(redactAddressLabelsAndCoordinates).optional(),
+    swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").transform(redactAddressLabelsAndCoordinates).nullable().optional(),
     publicLocation: z.object({
       city: z.string().trim().min(1).max(100),
       country: z.string().regex(/^[A-Z]{2}$/),
       providerId: z.string().regex(/^osm:[A-Z]:[0-9]+$/i).optional(),
       neighbourhood: z.string().trim().min(1).max(100).nullable(),
-    }).optional(),
-    // Captured when the host picks a suggestion, so the pin matches the text.
-    lat: z.number().min(-90).max(90).nullable(),
-    lng: z.number().min(-180).max(180).nullable(),
+    }, { error: "Choose your city from the suggestions." }),
 
     // Any combination; at least one is required (checked below).
     fixedStayCents: z.number().int().min(0).max(100_000_00).nullable().optional(),
@@ -92,10 +90,14 @@ export const listingSchema = z
     maxGuests: z.number().int().min(1, "At least one").max(20).nullable().default(null),
 
     flintaOnly: z.boolean(),
-    propertyDetails: propertyDetailsSchema.nullable().optional(),
+    propertyDetails: propertyDetailsSchema.transform(details => ({
+      ...details,
+      floor: details.floor ? redactAddressLabelsAndCoordinates(details.floor) : null,
+      sharedLiving: details.sharedLiving ? redactAddressLabelsAndCoordinates(details.sharedLiving) : null,
+    })).nullable().optional(),
     utilitiesIncluded: z.boolean().nullable().optional(),
     utilityStatus: z.enum(utilityStatuses).nullable().optional(),
-    mandatoryCosts: z.string().trim().max(500).nullable().optional(),
+    mandatoryCosts: z.string().trim().max(500).transform(redactAddressLabelsAndCoordinates).nullable().optional(),
     depositCents: z.number().int().min(0).max(100_000_00),
     anmeldung: z.boolean().default(false),
     petsAllowed: z.boolean().default(false),
@@ -106,10 +108,6 @@ export const listingSchema = z
     blocks: z.array(availabilityBlockSchema).min(1, "Add at least one period of availability"),
     flexibleDays: z.array(isoDate).max(366),
     photoKeys: z.array(z.string()),
-  })
-  .refine((listing) => listing.publicLocation || listing.address.length > 0, {
-    message: "Choose your city or confirm an existing address.",
-    path: ["address"],
   })
   .refine((listing) => (readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) !== null) === Boolean(listing.mandatoryCosts), {
     message: "Confirm whether utilities are included and describe any mandatory costs.",
@@ -167,7 +165,7 @@ export const requestSchema = z
     cityLat: z.number().min(-90).max(90),
     cityLng: z.number().min(-180).max(180),
     areas: z.array(z.string().max(60)).max(30),
-    note: z.string().trim().max(REQUEST_NOTE_MAX).nullable().transform((n) => n || null),
+    note: z.string().trim().max(REQUEST_NOTE_MAX).nullable().transform((n) => n ? redactAddressLabelsAndCoordinates(n) : null),
     roomType: z.enum(["whole_flat", "shared", "either"]),
     guests: z.number().int().min(1, "At least one").max(20),
     withChildren: z.boolean(),
@@ -202,7 +200,22 @@ export const requestSchema = z
 
 export type RequestInput = z.infer<typeof requestSchema>;
 
-export const reportSchema = z.object({
-  listingId: z.number().int().positive(),
-  reason: z.string().trim().min(10, "Tell us a little more").max(1000),
-});
+const reportFields = {
+  listingId: z.number().int().positive().max(2_147_483_647),
+  details: z.string().trim().max(1000).default(""),
+};
+
+const categorisedReport = z.discriminatedUnion("kind", [
+  z.object({ ...reportFields, kind: z.literal("offer"), category: z.enum(reportCategoriesByKind.offer) }),
+  z.object({ ...reportFields, kind: z.literal("search"), category: z.enum(reportCategoriesByKind.search) }),
+]).refine(report => report.category !== "other" || Boolean(report.details), { path: ["details"] });
+
+// An open tab from before the rollout can still submit its written offer report.
+export const reportSchema = z.union([
+  categorisedReport,
+  z.object({
+    kind: z.undefined().optional(),
+    listingId: reportFields.listingId,
+    reason: z.string().trim().min(10).max(1000),
+  }).transform(({ listingId, reason }) => ({ kind: "offer" as const, listingId, category: "other" as const, details: reason })),
+]);

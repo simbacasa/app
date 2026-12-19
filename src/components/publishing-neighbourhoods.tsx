@@ -60,25 +60,13 @@ export function OfferNeighbourhood({ options, value, onChange, de }: {
   onChange: (value: string) => void;
   de: boolean;
 }) {
-  const [custom, setCustom] = useState(Boolean(value && !options.includes(value)));
-  const manual = custom || Boolean(value && !options.includes(value));
   const label = de ? "Stadtteil" : "Neighbourhood";
-  return <div className="space-y-2">
-    <div>
-      <label className="label" htmlFor="offer-neighbourhood">{label}</label>
-      <select className="field" id="offer-neighbourhood" value={manual ? "custom" : value}
-        onChange={event => {
-          const choice = event.target.value;
-          setCustom(choice === "custom");
-          onChange(choice === "custom" ? "" : choice);
-        }}>
-        <option value="">{de ? "Kein Stadtteil angegeben" : "No neighbourhood specified"}</option>
-        {options.map(area => <option key={area}>{area}</option>)}
-        <option value="custom">{de ? "Stadtteil eingeben…" : "Enter a neighbourhood…"}</option>
-      </select>
-    </div>
-    {manual && <input className="field" aria-label={de ? "Name des Stadtteils" : "Neighbourhood name"}
-      placeholder={de ? "Name des Stadtteils" : "Neighbourhood name"} maxLength={60}
-      value={value} onChange={event => onChange(event.target.value)} />}
+  return <div>
+    <label className="label" htmlFor="offer-neighbourhood">{label}</label>
+    <select className="field" id="offer-neighbourhood" value={value}
+      onChange={event => onChange(event.target.value)}>
+      <option value="">{de ? "Kein Stadtteil angegeben" : "No neighbourhood specified"}</option>
+      {options.map(area => <option key={area}>{area}</option>)}
+    </select>
   </div>;
 }

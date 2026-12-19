@@ -29,6 +29,8 @@
  * Banned members can't reach this (requireUser refuses them), so a ban can't
  * be undone by deleting and signing up again; admins handle those cases.
  */
+import { assertHqMemberTarget, auditMemberSafety, retainSafetyFlagForDeletion } from "./hq-member-safety";
+import type { SafetyReason } from "./hq-safety-policy";
 import { billingLock, closeBillingBeforeAccountDeletion } from "./membership-renewal";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -56,13 +58,24 @@ export function ownAvatarKey(image: string | null): string | null {
   return /^avatars\/[\w.-]+$/.test(key) ? key : null;
 }
 
-export async function deleteAccount(userId: string): Promise<DeletionReport> {
+export async function deleteAccount(userId: string, hq?: {
+  actor: string;
+  reason?: string;
+  retention?: { reason: SafetyReason; context: string };
+}): Promise<DeletionReport> {
   const db = getDb();
   const plan = await db.transaction(async (tx) => {
     await billingLock(tx, userId);
     const [user] = await tx.execute<{ id: string; image: string | null; id_doc_key: string | null; id_selfie_key: string | null }>(
       sql`SELECT id, image, id_doc_key, id_selfie_key FROM users WHERE id = ${userId} FOR UPDATE`);
     if (!user) return null;
+    if (hq) {
+      await assertHqMemberTarget(tx, userId, hq.actor);
+      if (hq.retention) await retainSafetyFlagForDeletion(tx, userId, hq.actor, hq.retention);
+      if (hq.retention) await auditMemberSafety(tx, hq.actor, "hq-account-deleted");
+      else await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
+        VALUES (${hq.actor}, 'hq-account-deleted', ${hq.reason ?? null})`);
+    }
     await closeBillingBeforeAccountDeletion(userId, tx);
 
     const offers = await tx.select({ id: listings.id }).from(listings).where(eq(listings.hostId, userId));
@@ -121,14 +134,14 @@ export async function processDeletionCleanup(onlyIds?: number[]): Promise<{ done
       } else {
         await deletePhoto(task.ref, requireEnv("R2_BUCKET"));
       }
-      await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1 })
+      await db.update(deletionCleanup).set({ doneAt: new Date(), lastError: null, attempts: task.attempts + 1, ...(task.bucket === "id" ? { ref: "" } : {}) })
         .where(eq(deletionCleanup.id, task.id));
       done++;
     } catch (error) {
       failed++;
       await db.update(deletionCleanup).set({
         attempts: task.attempts + 1,
-        lastError: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+        lastError: task.bucket === "id" ? "Identity photo deletion failed." : (error instanceof Error ? error.message : String(error)).slice(0, 500),
       }).where(eq(deletionCleanup.id, task.id));
       console.warn(`Deletion cleanup #${task.id} (${task.kind}) failed; will retry.`);
     }

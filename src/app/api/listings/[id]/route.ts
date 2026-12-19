@@ -1,6 +1,6 @@
+import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
-import { notifyListingMatches } from "@/lib/match-notifications";
-import { offerCorrection } from "@/lib/listing-edit-entitlement";
+import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
@@ -16,16 +16,16 @@ import {
   saveListing, getListing, setListingStatus,
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
 } from "@/lib/listings";
-import { geocodeAddress, geocodePublicLocation, type GeocodeResult } from "@/lib/geo";
+import { geocodePublicLocation } from "@/lib/geo";
 import { deletePhoto, listingPhotoError } from "@/lib/photos";
-import { requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
+import { requireActivatedMember, requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireApprovedMember();
+    const user = await requireActivatedMember();
     const id = Number((await params).id);
     const [listing] = await getDb().select({ hostId: listings.hostId, status: listings.status })
       .from(listings).where(eq(listings.id, id)).limit(1);
@@ -83,37 +83,38 @@ export async function PUT(
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
-    // Only re-geocode when the address actually changed: it's a network call
-    // to a rate-limited service, and the old coordinates are still correct.
-    let geo: Omit<GeocodeResult, "displayName"> & { displayName?: string } = { lat: existing.lat, lng: existing.lng, city: existing.city, country: existing.country };
-    if (parsed.data.publicLocation || parsed.data.address !== existing.address) {
-      const result = await (parsed.data.publicLocation ? geocodePublicLocation(parsed.data.publicLocation) : geocodeAddress(parsed.data.address));
-      if (!result.ok) return Response.json({ error: result.message }, { status: 400 });
-      geo = result.result;
-    }
+    const geo = await geocodePublicLocation(parsed.data.publicLocation);
+    if (!geo.ok) return Response.json({ error: geo.message }, { status: 400 });
 
+    // Exact addresses written into the text come out before the post is saved.
+    const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),
       isFreeCorrection: async (tx) => {
         const current = await getListing(id, tx);
-        return Boolean(current && offerCorrection(current, parsed.data));
+        return Boolean(current && offerCorrection(current, { ...data, publicLocation: {
+          city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
+        } }, addresses));
       },
     }, async (tx, freeCorrection) => {
       await tx.select({ id: listings.id }).from(listings).where(eq(listings.id, id)).for("update");
       const current = await getListing(id, tx);
       if (!current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
-      const baseline = freeCorrection ? current.correctionBaseline ?? {
-        title: current.title, description: current.description, summary: current.summary,
+      const originalCopy = current.correctionBaseline ?? current;
+      const baseline = freeCorrection ? {
+        title: comparableCopy(originalCopy.title, addresses),
+        description: comparableCopy(originalCopy.description, addresses),
+        summary: comparableCopy(originalCopy.summary, addresses),
       } : null;
       await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
-      return saveListing(parsed.data, geo, user.id, id, tx);
+      return saveListing(data, geo.result, user.id, id, tx);
     });
     if (saved === false) {
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
     after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+      await syncListingPost(id);
     });
     return Response.json({ id });
   } catch (error) {
@@ -221,7 +222,7 @@ export async function PATCH(
             .where(and(eq(stays.listingId, id), isNull(stays.cancelledAt), or(...periods.map((period) =>
               and(lt(stays.startsOn, period.endDay), gt(stays.endsOn, period.startDay)))))).limit(1);
           if (overlappingStay) return "overlap" as const;
-          const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), mergeBlocks(previous));
+          const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), open);
           const flexible = await tx.select({ day: flexibleDays.day }).from(flexibleDays)
             .where(eq(flexibleDays.listingId, id));
           await tx.delete(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
@@ -251,6 +252,10 @@ export async function PATCH(
             return { firstStayId, periods };
           }
         } else {
+          if (guest) {
+            await tx.delete(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
+            await tx.delete(flexibleDays).where(eq(flexibleDays.listingId, id));
+          }
           await setListingStatus(id, user.id, "taken", tx);
         }
 
@@ -265,7 +270,7 @@ export async function PATCH(
       }
     }
     after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id)]);
+      await syncListingPost(id);
       if (stayId !== null) await onStayRecorded(stayId);
     });
     return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });

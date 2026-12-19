@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { readLegalLanguage } from "./legal-language-selector";
 import { useRouter } from "next/navigation";
 import { MembershipDeclarationForm, type DeclarationPrefill } from "./membership-declaration-form";
 import { useMembershipDeclaration } from "./membership-management";
@@ -28,14 +29,15 @@ export function MembershipDeclarationLink({ withdraw = false, de = false, childr
     if (openInMembership) { openInMembership(withdraw ? "withdraw" : "cancel"); return; }
     if (loading) return;
     setLoading(true);
-    try { await load(de ? "de" : "en"); }
-    catch { setDialog({ locale: de ? "de" : "en" }); }
+    const locale = de ? "de" : readLegalLanguage();
+    try { await load(locale); }
+    catch { setDialog({ locale }); }
     finally { setLoading(false); }
   }
 
   return <>
     <a href={href} className={className} aria-haspopup={openInMembership ? undefined : "dialog"} aria-busy={loading} onClick={open}>{children}</a>
-    {dialog && <MembershipDeclarationForm key={dialog.locale} {...dialog} withdraw={withdraw}
+    {dialog && <MembershipDeclarationForm {...dialog} withdraw={withdraw}
       onDismiss={(received) => { setDialog(undefined); if (received) router.refresh(); }}
       onLanguageChange={(locale) => void load(locale).catch(() => setDialog({ ...dialog, locale }))} />}
   </>;

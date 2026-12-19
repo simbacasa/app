@@ -1,37 +1,39 @@
-import { describe, it, expect } from "vitest";
-import { photonLabel, boxAround } from "../geo";
+import { afterEach, expect, it, vi } from "vitest";
+import { boxAround, geocodePublicLocation } from "../geo";
 
-describe("address labels", () => {
-  it("is street, number, district and city", () => {
-    expect(photonLabel({ street: "Weserstraße", housenumber: "10", district: "Neukölln", city: "Berlin", osm_key: "place" }, "Berlin"))
-      .toBe("Weserstraße 10, Neukölln, Berlin");
-  });
+afterEach(() => vi.unstubAllGlobals());
 
-  it("works outside Berlin", () => {
-    expect(photonLabel({ street: "Carrer de Verdi", housenumber: "10", district: "Gràcia", city: "Barcelona", osm_key: "place" }, "Barcelona"))
-      .toBe("Carrer de Verdi 10, Gràcia, Barcelona");
-  });
-
-  it("names a street on its own", () => {
-    expect(photonLabel({ name: "Sonnenallee", osm_key: "highway", district: "Neukölln" }, "Berlin"))
-      .toBe("Sonnenallee, Neukölln, Berlin");
-  });
-
-  it("puts a named place before its street", () => {
-    expect(photonLabel({ name: "Tempelhofer Feld", street: "Columbiadamm", osm_key: "leisure", district: "Tempelhof" }, "Berlin"))
-      .toBe("Tempelhofer Feld, Columbiadamm, Tempelhof, Berlin");
-  });
-
-  it("doesn't repeat a district named like the city, and gives up without a place", () => {
-    expect(photonLabel({ street: "Rua Augusta", housenumber: "1", locality: "Lisbon" }, "Lisbon")).toBe("Rua Augusta 1, Lisbon");
-    expect(photonLabel({ district: "Mitte" }, "Berlin")).toBeNull();
-  });
+it("produces a city-sized fallback bounding box", () => {
+  const box = boxAround(52.52, 13.405);
+  expect(box.north - box.south).toBeCloseTo(30 / 111, 3);
+  expect(box.east).toBeGreaterThan(13.405);
 });
 
-describe("box around a point", () => {
-  it("is about 15 km each way", () => {
-    const b = boxAround(52.52, 13.405);
-    expect(b.north - b.south).toBeCloseTo(30 / 111, 3);
-    expect(b.east).toBeGreaterThan(13.405);
-  });
+it("uses the city centre and skips a lookup for unrecognised neighbourhood text", async () => {
+  const fetchCity = vi.fn(async () => Response.json({ features: [{
+    geometry: { coordinates: [13.405, 52.52] },
+    properties: { name: "Berlin", countrycode: "DE", osm_type: "R", osm_id: 62422 },
+  }] }));
+  vi.stubGlobal("fetch", fetchCity);
+  expect(await geocodePublicLocation({ city: "Berlin", country: "DE", neighbourhood: "Weserstraße 10" }))
+    .toMatchObject({ ok: true, result: { lat: 52.52, lng: 13.405, displayName: "Berlin", publicLocation: { neighbourhood: null } } });
+  expect(fetchCity).toHaveBeenCalledTimes(1);
+});
+
+it("accepts a known neighbourhood result without using a street or house number", async () => {
+  const fetchPlaces = vi.fn()
+    .mockResolvedValueOnce(Response.json({ features: [{
+      geometry: { coordinates: [13.405, 52.52] },
+      properties: { name: "Berlin", countrycode: "DE" },
+    }] }))
+    .mockResolvedValueOnce(Response.json({ features: [{
+      geometry: { coordinates: [13.42, 52.47] },
+      properties: { name: "Neukölln", countrycode: "DE", street: "Weserstraße", housenumber: "10", osm_key: "place", osm_value: "suburb" },
+    }, {
+      geometry: { coordinates: [13.45, 52.48] },
+      properties: { name: "Neukölln", countrycode: "DE", osm_key: "place", osm_value: "suburb" },
+    }] }));
+  vi.stubGlobal("fetch", fetchPlaces);
+  expect(await geocodePublicLocation({ city: "Berlin", country: "DE", neighbourhood: "Neukölln" }))
+    .toMatchObject({ ok: true, result: { lat: 52.48, lng: 13.45, displayName: "Neukölln, Berlin" } });
 });

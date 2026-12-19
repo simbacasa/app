@@ -1,4 +1,9 @@
-export function IdPhotoPrivacy() {
+export function IdPhotoPrivacy({ de = false }: { de?: boolean }) {
+  if (de) return <>
+    <p>Wir prüfen deine Identität anhand deines Ausweisfotos und deines Selfies. Wir speichern beide Fotos privat. Nur das SimbaCasa-Team kann sie zur Prüfung öffnen. Wir halten fest, wer die Fotos wann geöffnet hat.</p>
+    <p>Wir löschen beide Fotos nach der Prüfung und auch dann, wenn du dein Konto löschst.</p>
+    <p>Das Ergebnis, den Zeitpunkt und den Namen der prüfenden Person speichern wir getrennt von den Fotos. Das gilt auch für das Zugriffsprotokoll.</p>
+  </>;
   return (
     <>
       <p>

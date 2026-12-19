@@ -11,14 +11,14 @@
  */
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { idCheckViews, users, type User } from "@/db/schema";
+import { deletionCleanup, idCheckViews, users, type User } from "@/db/schema";
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { deleteIdPhoto, idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
 import { onboardingReturnPath } from "./onboarding-return";
-import { inFreeLaunch } from "./community-activation-policy";
+import { launchWaiverAt } from "./community-activation-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 export async function submitIdCheck(
@@ -30,7 +30,7 @@ export async function submitIdCheck(
   }
   return getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
-    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified" || (person.communityActivationRequired && accountEmailNeeded(person))) {
+    if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified") {
       return { ok: false, message: "This account cannot submit another ID check." };
     }
     // A retry of the same submission keeps its original retention deadline.
@@ -51,12 +51,13 @@ export async function submitIdCheck(
 
     await deleteIdPhotos(person);
     const now = new Date();
+    const submittedAt = person.joinRequestedAt ?? (person.memberStatus === "pending" ? now : null);
+    const waiver = person.communityActivationRequired && launchWaiverAt({ ...person, joinRequestedAt: submittedAt });
     await tx.update(users).set({
       idCheckStatus: "submitted", idDocKey: docKey, idSelfieKey: selfieKey,
       onboardingReturnPath: onboardingReturnPath(next) ?? person.onboardingReturnPath,
-      ...(person.memberStatus === "pending" ? { joinRequestedAt: person.joinRequestedAt ?? now } : {}),
-      ...(person.communityActivationRequired && !person.joinRequestedAt && inFreeLaunch(now, "joining")
-        ? { communityLaunchWaivedAt: now } : {}),
+      ...(submittedAt ? { joinRequestedAt: submittedAt } : {}),
+      ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
       idSubmittedAt: now, updatedAt: now,
     }).where(eq(users.id, user.id));
     return { ok: true };
@@ -67,35 +68,49 @@ export async function submitIdCheck(
 export async function reviewIdCheck(
   userId: string, decision: "verified" | "rejected", adminId: string, expectedCommunityStatus?: "member" | "pending", localPhotosOnly = false,
 ): Promise<boolean> {
-  return getDb().transaction(async (tx) => {
+  const queued = await getDb().transaction(async (tx) => {
     const [person] = await tx.select().from(users)
       .where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted")))
       .for("update");
-    if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return false;
-    if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return false;
+    if (!person || !canSubmitIdentity(person) || (expectedCommunityStatus && person.memberStatus !== expectedCommunityStatus)) return null;
+    if (localPhotosOnly && [person.idDocKey, person.idSelfieKey].some(key => !key || !isLocalIdPhotoKey(key))) return null;
     const now = new Date();
     const newApproval = decision === "verified" && person.communityActivationRequired;
-    if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return false;
-    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource || accountEmailNeeded(person))) return false;
-    await deleteIdPhotos(person);
-    const activate = decision === "verified" && (!person.communityActivationRequired || Boolean(person.communityLaunchWaivedAt));
+    if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
+    if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource)) return null;
+    const keys = [person.idDocKey, person.idSelfieKey].filter((key): key is string => Boolean(key));
+    const tasks = keys.length ? await tx.insert(deletionCleanup).values(keys.map(ref => ({
+      kind: "r2_object" as const, bucket: "id" as const, ref,
+    }))).returning({ id: deletionCleanup.id }) : [];
+    const waiver = newApproval ? launchWaiverAt(person) : null;
+    const activate = decision === "verified" && !person.communityActivationRequired;
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
       idCheckedAt: now, idCheckedById: adminId, updatedAt: now,
       ...(decision === "verified" ? {
         idVerificationMethod: "manual" as const,
         ...(newApproval ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
+        ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
         ...(activate && !accountEmailNeeded(person) ? {
           onboardingCompletedAt: person.onboardingCompletedAt ?? now,
-          ...(newApproval ? { communityActivatedAt: person.communityActivatedAt ?? now } : {}),
         } : {}),
         ...(person.memberStatus === "pending" ? {
           memberStatus: "member" as const, reviewedById: adminId, reviewedAt: now,
         } : {}),
       } : {}),
     }).where(eq(users.id, userId));
-    return true;
+    return tasks.map(task => task.id);
   });
+  if (!queued) return false;
+  if (queued.length) {
+    try {
+      const { processDeletionCleanup } = await import("./account-deletion");
+      await processDeletionCleanup(queued);
+    } catch {
+      console.warn("Verification photo cleanup remains queued for retry.");
+    }
+  }
+  return true;
 }
 
 async function deleteIdPhotos(person: Pick<User, "idDocKey" | "idSelfieKey">) {

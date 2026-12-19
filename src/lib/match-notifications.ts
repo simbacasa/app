@@ -1,4 +1,3 @@
-import { telegramPrefersGerman } from "./telegram-direct";
 import { formatAllRates } from "./pricing";
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -148,16 +147,15 @@ async function sendMatches(memberId: string, channel: Channel, candidates: Candi
   if (!reservation) return "skipped";
 
   try {
-    const de = await telegramPrefersGerman(memberId);
     const instant = channel === "instant";
     const direct = instant && reservation.valid.every(candidate => candidate.listing.id === reservation.valid[0].listing.id);
     const path = direct ? `/listing/${reservation.valid[0].listing.id}` : `/explore?mine=${reservation.valid[0].requestId}`;
     await botCall("sendMessage", {
       chat_id: reservation.telegramId, parse_mode: "HTML",
-      text: matchNotificationText(channel, reservation.valid, de), link_preview_options: { is_disabled: true },
+      text: matchNotificationText(channel, reservation.valid, false), link_preview_options: { is_disabled: true },
       reply_markup: { inline_keyboard: [[{
-        text: instant ? (de ? "Ansehen" : "Take a look") : (de ? "Treffer entdecken" : "Explore matches"),
-        url: siteUrl(path + (de ? (direct ? "?lang=de" : "&lang=de") : "")),
+        text: instant ? "Take a look" : "Explore matches",
+        url: siteUrl(path),
       }]] },
     });
   } catch (error) {

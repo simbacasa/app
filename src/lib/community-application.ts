@@ -5,10 +5,19 @@ import { users, type User } from "@/db/schema";
 import { accountEmailInput, prepareAccountEmail } from "./account-email";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
 import { checkCommunityAccess } from "./onboarding";
+import { normaliseApplicationSocialLink } from "./social-link";
 
 export const communityApplicationSchema = z.object({
   motivation: z.string().trim().min(1).max(APPLICATION_MOTIVATION_MAX),
   email: accountEmailInput,
+  socialUrl: z.string().nullable().transform((input, ctx) => {
+    const link = normaliseApplicationSocialLink(input);
+    if ("error" in link) {
+      ctx.addIssue({ code: "custom", message: link.error });
+      return z.NEVER;
+    }
+    return link.url;
+  }).optional(),
   accepted: z.literal(true),
   code: z.string().trim().min(1).max(64).nullable(),
   de: z.boolean().optional(),
@@ -16,7 +25,7 @@ export const communityApplicationSchema = z.object({
 
 export async function submitCommunityApplication(user: User, input: z.infer<typeof communityApplicationSchema>) {
   const access = await checkCommunityAccess(user, input.code);
-  if (!access.ok) return { status: "invalid-invitation" } as const;
+  if (!access.ok) return { status: access.code ?? "invalid-invitation" } as const;
   const result = await getDb().transaction(async tx => {
     const [current] = await tx.select().from(users).where(and(eq(users.id, user.id), eq(users.isBanned, false),
       ne(users.memberStatus, "rejected"), isNull(users.onboardingCompletedAt))).for("update");
@@ -25,7 +34,11 @@ export async function submitCommunityApplication(user: User, input: z.infer<type
     if (delivery.status === "unavailable" || delivery.status === "wait") return delivery;
     const now = new Date();
     const [saved] = await tx.update(users).set({
-      applicationProfile: { socialUrl: null, ...current.applicationProfile, motivation: input.motivation },
+      applicationProfile: {
+        ...current.applicationProfile,
+        motivation: input.motivation,
+        socialUrl: input.socialUrl === undefined ? current.applicationProfile?.socialUrl ?? null : input.socialUrl,
+      },
       accountEmailRequired: true,
       onboardingProfileAt: current.onboardingProfileAt ?? now,
       houseRulesAcceptedAt: current.houseRulesAcceptedAt ?? now,

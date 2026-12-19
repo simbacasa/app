@@ -80,8 +80,8 @@ describe("findBothWays", () => {
     expect(findBothWays([], [search()], stay)).toEqual([]);
   });
 
-  it("says 'The host' when there is no name", () => {
-    expect(findBothWays([offer], [search({ hostFirstName: null })], stay)[0].reason).toMatch(/^The host is looking/);
+  it("says 'This member' when there is no name", () => {
+    expect(findBothWays([offer], [search({ hostFirstName: null })], stay)[0].reason).toMatch(/^This member is looking/);
   });
 });
 

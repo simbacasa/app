@@ -14,9 +14,18 @@ function env(values: Record<string, string>) {
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("sends to anyone on previews such as staging", () => {
+// Testers use their own addresses. With a one-inbox limit, only one staging account could confirm its email.
+it("sends to anyone on hosted staging", () => {
   env({ NODE_ENV: "production", VERCEL_ENV: "preview" });
   expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
+  env({ NODE_ENV: "production", VERCEL_ENV: "", APP_ENV: "staging" });
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
+});
+
+it("keeps local staging setups to test inboxes", () => {
+  env({ NODE_ENV: "development", VERCEL_ENV: "", STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: "hello@simbacasa.com" });
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
+  expect(accountEmailDeliveryAvailable("hello@simbacasa.com")).toBe(true);
 });
 
 it("only sends to test inboxes in local development", () => {
@@ -35,4 +44,10 @@ it("needs the on-switch in production", () => {
 it("sends nothing without an email provider", () => {
   env({ NODE_ENV: "production", VERCEL_ENV: "preview", ZEPTOMAIL_SEND_TOKEN: "" });
   expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
+});
+
+it("never sends account emails to reserved .invalid addresses", () => {
+  env({ VERCEL_ENV: "preview" });
+  expect(accountEmailDeliveryAvailable("tg_123@users.telegram.invalid")).toBe(false);
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
 });

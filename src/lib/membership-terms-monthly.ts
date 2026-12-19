@@ -20,3 +20,30 @@ export const membershipTermsMonthly = {
     ["Widerruf", "Ein wirksamer gesetzlicher Widerruf beendet die betreffende Mitgliedschaft und stoppt weitere Abbuchungen. Wir erstatten die betreffende Zahlung vollständig und ziehen für die bisherige Nutzung nichts ab. Die Widerrufsfrist beträgt grundsätzlich 14 Tage ab Online-Vertragsschluss. Maßgeblich sind die gesetzlichen Vorgaben, auch zur Belehrung. Wir deaktivieren nur Beiträge, die ausschließlich auf der widerrufenen Mitgliedschaft beruhen. Sie bleiben gespeichert und können mit einer gültigen Veröffentlichungsberechtigung erneut eingestellt werden."],
   ],
 };
+
+export const membershipTermsAnnual = {
+  en: membershipTermsMonthly.en.map(([heading, paragraph], index) => [heading, index === 0
+    ? paragraph.replace("€7", "€5").replace(
+        "HRB 293058 B. ",
+        "HRB 293058 B. SimbaCasa is a home-sharing community with a digital noticeboard where members can publish home offers and searches. Members arrange stays directly with each other. SimbaCasa handles membership payments. Members arrange bookings and pay rent directly to each other. ",
+      )
+    : index === 2
+    ? "Stripe charges your selected annual contribution in advance and renews it each year until you cancel. The standard contributions are €20 and €30 per year, or you can choose a whole-euro amount from €30. All amounts include applicable VAT. All amounts provide the same benefits. Changes apply from your next renewal without an immediate charge, refund or prorated adjustment."
+    : index === 3
+      ? paragraph.replace("Eligible members publish free during the platform’s first six weeks.", "Eligible members can publish for free during the first six weeks after launch.")
+      : index === 4
+      ? "New publications after the free launch require active publishing access. Each protected launch post can be maintained or edited without paid membership, subject to normal listing rules. Eligible paid posts can be edited during their seven-day visibility grace. Taking down or completing a post is free. A successful home connection carries no charge."
+      : paragraph]),
+  de: membershipTermsMonthly.de.map(([heading, paragraph], index) => [heading, index === 0
+    ? paragraph.replace("7 €", "5 €").replace(
+        "HRB 293058 B. ",
+        "HRB 293058 B. SimbaCasa ist eine Home-Sharing-Community mit einem digitalen Schwarzen Brett für Wohnungsangebote und Gesuche. Aufenthalte vereinbaren die Mitglieder direkt miteinander. SimbaCasa wickelt die Mitgliedsbeiträge ab. Buchungen und Mietzahlungen regeln die Mitglieder direkt untereinander. ",
+      )
+    : index === 2
+    ? "Stripe bucht deinen gewählten Jahresbeitrag im Voraus ab und verlängert die Mitgliedschaft jedes Jahr bis zur Kündigung. Du kannst 20 € oder 30 € pro Jahr oder einen eigenen vollen Eurobetrag ab 30 € wählen. Alle Beträge enthalten die jeweils geltende Mehrwertsteuer und bieten dieselben Leistungen. Änderungen gelten ab der nächsten Verlängerung ohne sofortige Abbuchung, Erstattung oder anteilige Anpassung."
+    : index === 3
+      ? paragraph.replace("Berechtigte Mitglieder können in den ersten sechs Wochen der Plattform kostenlos veröffentlichen.", "Berechtigte Mitglieder können in den ersten sechs Wochen nach dem Start kostenlos Beiträge veröffentlichen.")
+      : index === 4
+      ? "Neue Veröffentlichungen nach der Startphase brauchen eine aktive Veröffentlichungsberechtigung. Geschützte Startbeiträge kannst du nach den üblichen Beitragsregeln ohne bezahlte Mitgliedschaft pflegen und bearbeiten. Berechtigte bezahlte Beiträge kannst du während der siebentägigen Übergangsfrist bearbeiten. Beiträge zu deaktivieren oder abzuschließen bleibt kostenlos. Wenn sich über SimbaCasa ein Aufenthalt ergibt, fällt dafür keine Gebühr an."
+      : paragraph.replace("monatlichen Zahlung", "jährlichen Zahlung").replace("offene Monatsbeitrag", "offene Jahresbeitrag")]),
+};

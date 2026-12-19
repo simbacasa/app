@@ -5,7 +5,7 @@ import {
   membershipDeclarations, publishingMemberships,
 } from "@/db/schema";
 import { queueRefundEmail } from "./membership-contract-email";
-import { renewalTestEnabled } from "./membership-contract";
+import { membershipPaymentsEnabled } from "./membership-contract";
 import { clearMembershipSchedule, billingFor, billingLock } from "./membership-renewal";
 import { documentInvoiceRefund, refundAnnualInvoice, refundTestPayment } from "./membership-refunds";
 import { stripe } from "./stripe-membership";
@@ -45,7 +45,7 @@ export async function withdrawPublishedPosts(
 
 /** Staff validate the right and match the contract before approving a test withdrawal. */
 export async function approveWithdrawal(id: string, approvedBy: string) {
-  if (!renewalTestEnabled()) return null;
+  if (!membershipPaymentsEnabled()) return null;
   const db = getDb();
   const [declaration] = await db.select().from(membershipDeclarations).where(eq(membershipDeclarations.id, id));
   if (!declaration || declaration.kind !== "withdraw" || declaration.reviewedAt) return null;

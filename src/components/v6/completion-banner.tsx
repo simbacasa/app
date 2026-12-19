@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Mascot } from "@/components/brand/mascot";
 import { paintBannerWater, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
@@ -21,7 +22,8 @@ export function CompletionBanner({ scene, play = false, approvalStamp, previewTi
   previewTitle?: ReactNode;
   locale?: "en" | "de";
 }) {
-  const headline = scene === "membership" && locale === "de" ? "Zusammen ein bisschen lauter!" : wording[scene];
+  const headline = locale === "de" && scene === "membership" ? "Zusammen ein bisschen lauter!"
+    : locale === "de" && scene === "welcome" ? "Fühl dich wie zu Hause!" : wording[scene];
   const titleArtwork = process.env.NODE_ENV === "development" ? previewTitle : null;
   const water = useRef<HTMLCanvasElement>(null);
   const [freshSubmission, setFreshSubmission] = useState(false);
@@ -69,7 +71,7 @@ export function CompletionBanner({ scene, play = false, approvalStamp, previewTi
       <canvas ref={water} className="completion-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
       <div className="completion-hills" aria-hidden="true" />
       <div className="completion-stage" aria-hidden="true">
-        {scene === "membership" ? <Mascot className="completion-sitting completion-celebrate" pose="stand" rays="full" /> : scene === "connection" ? <>
+        {scene === "membership" ? <MembershipThankYou play={animate} /> : scene === "connection" ? <>
           <House side="left" /><span className="completion-path" /><House side="right" />
           <Mascot className="completion-sitting" pose="sit" rays="soft" />
         </> : <>
@@ -91,6 +93,27 @@ export function CompletionBanner({ scene, play = false, approvalStamp, previewTi
       </div>
     </div>
   );
+}
+
+function MembershipThankYou({ play }: { play: boolean }) {
+  const poster = "/brand/membership/thank-you.png";
+  const [showVideo, setShowVideo] = useState(false);
+
+  useEffect(() => {
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    setShowVideo(play && !preference.matches);
+    const stopForReducedMotion = () => {
+      if (preference.matches) setShowVideo(false);
+    };
+    preference.addEventListener("change", stopForReducedMotion);
+    return () => preference.removeEventListener("change", stopForReducedMotion);
+  }, [play]);
+
+  // Keep the video mounted at its natural end so the last pose stays visible.
+  return play && showVideo
+    ? <video className="completion-thank-you" src="/brand/membership/thank-you.webm" poster={poster}
+      width={512} height={512} autoPlay muted playsInline onError={() => setShowVideo(false)} />
+    : <Image className="completion-thank-you" src={poster} alt="" width={512} height={512} unoptimized />;
 }
 
 function House({ side, open = false }: { side: "left" | "right"; open?: boolean }) {

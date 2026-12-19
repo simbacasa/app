@@ -164,7 +164,7 @@ function FitsStamp({ flexibleNights }: { flexibleNights: number }) {
       <FitMeter percent={100} />
       {flexibleNights > 0 && (
         <span className="text-[0.8125rem] text-ink-muted"
-              title="The host marked these nights as not yet certain: worth asking about">
+              title="These dates are tentative. Get in touch to check availability.">
           {flexibleNights} {flexibleNights === 1 ? "night" : "nights"} not yet certain
         </span>
       )}

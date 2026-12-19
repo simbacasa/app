@@ -1,30 +1,52 @@
+import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
-import { and, eq, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches } from "@/db/schema";
-import { membershipTestInbox, renewalTestEnabled } from "./membership-contract";
+import {
+  billingEmailAllowed, billingEmailsToEveryone, isHostedStaging, isStagingEmailEnvironment, membershipPaymentsEnabled,
+  membershipTestEmails, membershipTestInbox, undeliverableAddress,
+} from "./membership-contract";
 
 export function billingEmailConfigured() {
-  return renewalTestEnabled() && emailProviderConfigured();
+  return membershipPaymentsEnabled() && emailProviderConfigured();
 }
 
 function emailProviderConfigured() {
   return Boolean(process.env.ZEPTOMAIL_SEND_TOKEN || (process.env.RESEND_API_KEY && process.env.MEMBERSHIP_EMAIL_FROM));
 }
 
-/** Production needs its on-switch; staging and other previews send to anyone; local development only to test inboxes. */
-export function accountEmailDeliveryAvailable(to: string) {
-  if (!emailProviderConfigured()) return false;
-  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production") {
-    return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
-  }
-  return process.env.VERCEL_ENV === "preview" || membershipTestInbox(to);
+function productionAccountEmail() {
+  return !isStagingEmailEnvironment() && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production";
 }
 
-export async function sendAccountVerificationEmail(key: string, to: string, subject: string, text: string) {
+/**
+ * Account emails. Production needs its on-switch; hosted staging sends to anyone, because testers
+ * sign up with their own addresses; local development only to test inboxes.
+ * Billing emails follow billingEmailAllowed() in membership-contract.ts.
+ */
+export function accountEmailDeliveryAvailable(to: string) {
+  if (!emailProviderConfigured() || undeliverableAddress(to)) return false;
+  if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
+  return isHostedStaging() || membershipTestInbox(to);
+}
+
+/** SQL version of billingEmailAllowed(), for picking queued billing emails. */
+export function billingRecipientCondition(email: SQLWrapper) {
+  return billingEmailsToEveryone()
+    ? sql`lower(${email}) not like '%.invalid'`
+    : inArray(email, membershipTestEmails());
+}
+
+/** Whether any address at all may receive billing emails here. */
+export function billingRecipientsExist() {
+  return billingEmailsToEveryone() || membershipTestEmails().length > 0;
+}
+
+export async function sendAccountEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   if (!accountEmailDeliveryAvailable(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, process.env.VERCEL_ENV !== "production");
+  return sendTransactionalEmail(key, to, subject, text, design);
 }
 
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
@@ -32,12 +54,15 @@ export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgCol
   return or(eq(dispatch.state, "accepted"), and(eq(dispatch.state, "retry"), lte(dispatch.retryAt, now)));
 }
 
-export async function sendBillingEmail(key: string, to: string, subject: string, text: string) {
-  if (!billingEmailConfigured() || !membershipTestInbox(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, true);
+export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
+  if (!billingEmailConfigured() || !billingEmailAllowed(to)) return false;
+  return sendTransactionalEmail(key, to, subject, text, design);
 }
 
-async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, test: boolean) {
+// Callers decide who may receive mail: sendBillingEmail and sendAccountEmail.
+// Subjects are sent exactly as written, with no test mark, so staging mail matches production
+// (decided by Ezequiel on 19 Dec 2026: staging testers know they are on staging).
+async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)
@@ -57,18 +82,19 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   try {
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
-    const outboundSubject = test ? `[SimbaCasa test] ${subject}` : subject;
+    const rendered = design && renderDeliveryEmail(design, text);
+    const approvedSubject = rendered?.subject ?? subject;
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
         body: JSON.stringify({ from: { address: from, name: "SimbaCasa" }, to: [{ email_address: { address: to } }],
-          subject: outboundSubject, textbody: text, client_reference: key,
+          subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })
       : await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ from, to: [to], subject: outboundSubject, text }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ from, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
       });
     if (response.ok) {
       state = "accepted";

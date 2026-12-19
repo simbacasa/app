@@ -9,8 +9,8 @@ import { readUtilityStatus, type UtilityStatus } from "./utilities";
  * pruneFlexibleDays(): matching assumes stored blocks are maximal contiguous
  * runs, and SQLite cannot enforce that itself.
  */
-import { eq, and, desc, getTableColumns, sql } from "drizzle-orm";
-import { getDb, getSql } from "@/db";
+import { eq, and, desc, getTableColumns } from "drizzle-orm";
+import { getDb } from "@/db";
 import {
   listings, listingCities, listingNeighbourhoods, availabilityBlocks, flexibleDays, listingPhotos, users, type Listing,
 } from "@/db/schema";
@@ -79,7 +79,7 @@ export interface FullListing {
 }
 
 // These views use latitude and longitude. Leave the PostGIS geography to spatial queries.
-const { location: _spatialLocation, ...listingReadFields } = getTableColumns(listings);
+const { location: _spatialLocation, privateAddress: _privateAddress, ...listingReadFields } = getTableColumns(listings);
 
 export async function getListing(id: number, db: Executor = getDb()): Promise<FullListing | null> {
 
@@ -193,8 +193,9 @@ export async function saveListing(
     description: input.description ?? null,
     summary: input.summary || null,
     swapDestination: input.swapDestination,
-    address: place ? geo.displayName ?? geo.city : input.address,
-    ...(place ? { cityId, neighbourhoodId, neighbourhood: place.neighbourhood, locationIsCoarse: true } : {}),
+    address: [place?.neighbourhood, geo.city].filter(Boolean).join(", "),
+    privateAddress: null,
+    cityId, neighbourhoodId, neighbourhood: place?.neighbourhood ?? null, locationIsCoarse: true,
     lat: geo.lat,
     lng: geo.lng,
     city: geo.city,
@@ -247,7 +248,6 @@ export async function saveListing(
       || flex.length !== previousFlex.length || flex.some((day, index) => day !== previousFlex[index]);
     await db.update(listings).set({
       ...values,
-      ...(place ? { privateAddress: sql`coalesce(${listings.privateAddress}, CASE WHEN NOT ${listings.locationIsCoarse} THEN ${listings.address} END)` } : {}),
       ...(datesChanged ? { availabilityConfirmedAt: new Date(now), matchChangedAt: now } : {}),
     }).where(eq(listings.id, existingId));
     id = existingId;
@@ -287,24 +287,4 @@ export async function setListingStatus(
   await db.update(listings)
     .set({ status, updatedAt: Date.now() })
     .where(and(eq(listings.id, id), eq(listings.hostId, hostId)));
-}
-
-/**
- * Hide listings whose availability has entirely passed.
- *
- * Cheaper and more predictable than filtering on every search, and it means a
- * host sees their own listing marked expired rather than silently vanishing.
- */
-export async function expireStaleListings(): Promise<number[]> {
-  const today = todayInBerlin();
-  const rows = await getSql()`
-    UPDATE listings SET status = 'archived', updated_at = ${Date.now()}
-    WHERE status = 'published'
-      AND NOT EXISTS (
-        SELECT 1 FROM availability_blocks b
-        WHERE b.listing_id = listings.id AND b.end_day > ${today}
-      )
-    RETURNING id
-  `;
-  return rows.map((r) => Number(r.id));
 }

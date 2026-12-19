@@ -6,13 +6,13 @@ const copy = {
     title: "Verified member",
     description: "This member's identity has been checked and their participation in the SimbaCasa community approved.",
     scope: "Verification helps establish identity but does not guarantee the reliability of a home-sharing arrangement.",
-    trust: "How trust works here ›",
+    trust: "A community built on trust ›",
   },
   de: {
     title: "Verifiziertes Mitglied",
     description: "Die Identität dieses Mitglieds wurde überprüft und die Aufnahme in die SimbaCasa-Community bestätigt.",
     scope: "Die Verifizierung dient der Identitätsprüfung, ist jedoch keine Garantie für die Zuverlässigkeit einer Wohnvereinbarung.",
-    trust: "So funktioniert Vertrauen bei uns ›",
+    trust: "Eine Gemeinschaft, die auf Vertrauen baut ›",
   },
 };
 
@@ -28,7 +28,7 @@ export function MemberVerification({ locale }: { locale: keyof typeof copy }) {
         <p className="font-semibold">{text.title}</p>
         <p className="mt-1 text-ink-soft">{text.description}</p>
         <p className="mt-2 text-ink-soft">{text.scope}</p>
-        <Link href="/about#trust" className="v6-link inline-flex min-h-11 items-center">{text.trust}</Link>
+        <Link href={locale === "de" ? "/about?lang=de#trust" : "/about#trust"} className="v6-link inline-flex min-h-11 items-center">{text.trust}</Link>
       </div>
     </details>
   );

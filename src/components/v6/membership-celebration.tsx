@@ -13,7 +13,7 @@ export function MembershipCelebration({ locale, periodEnd, renewalAt, cents, pla
   const de = locale === "de";
   return (
     <section className="special-window v6-moment border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]"
-      aria-label={de ? "Mitgliedschaft bestätigt" : "Membership confirmed"}>
+      lang={locale} aria-label={de ? "Mitgliedschaft bestätigt" : "Membership confirmed"}>
       <WindowTitleBar label={<h1>{de ? "Deine Roaring-Mitgliedschaft" : "Your Roaring Membership"}</h1>} />
       <CompletionBanner scene="membership" play={play} locale={locale} />
       <CompletionBody headline={de ? "Danke fürs Mitbrüllen!" : "Thank you for roaring!"} actions={<>
@@ -26,7 +26,7 @@ export function MembershipCelebration({ locale, periodEnd, renewalAt, cents, pla
           {renewalAt ? (de ? "Nächste Verlängerung am" : "Next renewal on") : (de ? "Aktiv bis" : "Active until")}{" "}
           <strong>{billingDate(renewalAt ?? periodEnd, locale)}</strong>.
         </p>
-        <p><Link href={de ? "/terms#mitgliedschaft" : "/terms#membership"} className="v6-link">{de ? "Mitgliedschaftsbedingungen" : "Membership terms"}</Link></p>
+        <p><Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link">{de ? "Mitgliedschaftsbedingungen" : "Membership terms"}</Link></p>
       </CompletionBody>
     </section>
   );

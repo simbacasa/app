@@ -1,17 +1,35 @@
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
-import { notifyListingMatches } from "@/lib/match-notifications";
 import { readUtilityStatus } from "@/lib/utilities";
 import { listingPhotoError } from "@/lib/photos";
 import { after } from "next/server";
 import { listingSchema } from "@/lib/validation";
-import { syncListingPost } from "@/lib/bot";
+import { hasHomeOfferConfirmations, homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { saveListing, activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listings";
 import { LISTING_PAST_START_MESSAGE, validNewListingDates } from "@/lib/listing-rules";
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
-import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
-import { geocodeAddress, geocodePublicLocation, type GeocodeResult } from "@/lib/geo";
-import { requirePublisher, authErrorResponse } from "@/lib/session";
+import { activeOfferInCity, findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
+import { geocodePublicLocation } from "@/lib/geo";
+import { removeAddressesFromListing } from "@/lib/address-check";
+import { requireUser, requirePublisher, authErrorResponse } from "@/lib/session";
+
+export async function GET(request: Request) {
+  try {
+    const user = await requireUser();
+    const params = new URL(request.url).searchParams;
+    const city = params.get("city")?.trim() ?? "";
+    const country = params.get("country") ?? "";
+    const id = Number(params.get("except"));
+    if (!city || city.length > 100 || !/^[A-Z]{2}$/.test(country)) {
+      return Response.json({ error: "Choose a city." }, { status: 400 });
+    }
+    const conflict = await activeOfferInCity(getDb(), user.id, city, country,
+      Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : undefined);
+    return Response.json({ conflict }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    return authErrorResponse(error) ?? Response.json({ error: "Couldn’t check city availability." }, { status: 500 });
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -26,7 +44,12 @@ export async function POST(request: Request) {
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
-    const parsed = listingSchema.safeParse(await request.json());
+    const body: unknown = await request.json();
+    if (!hasHomeOfferConfirmations(body)) {
+      const de = new URL(request.url).searchParams.get("lang") === "de";
+      return Response.json({ error: homeOfferConfirmationsCopy[de ? "de" : "en"].required }, { status: 400 });
+    }
+    const parsed = listingSchema.safeParse(body);
     if (!parsed.success) {
       return Response.json(
         { error: parsed.error.issues[0]?.message ?? "Check the form and try again." },
@@ -47,15 +70,17 @@ export async function POST(request: Request) {
     }
 
     // Geocoded once, here — never on page view. Anywhere in the world.
-    const geo = await (parsed.data.publicLocation ? geocodePublicLocation(parsed.data.publicLocation) : geocodeAddress(parsed.data.address));
+    const geo = await geocodePublicLocation(parsed.data.publicLocation);
     if (!geo.ok) {
       return Response.json({ error: geo.message }, { status: 400 });
     }
 
+    // Exact addresses written into the text come out before the post is saved.
+    const { listing: data } = await removeAddressesFromListing(parsed.data);
     const { id, created } = await publishOnce("offer", user.id, attempt,
-      (tx) => saveListing({ ...parsed.data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
+      (tx) => saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(async () => {
-      await Promise.all([syncListingPost(id), notifyListingMatches(id), notifyNewPublication(user.id, "offer", id, parsed.data.title, attempt)]);
+      await notifyNewPublication(user.id, "offer", id, data.title, attempt);
     });
     return Response.json({ id, created });
   } catch (error) {

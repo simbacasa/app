@@ -1,9 +1,13 @@
-import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
+import { InvoiceOverview } from "@/components/invoice-overview";
+import { invoiceFilters, type InvoiceFilters } from "@/lib/invoice-list";
+import { hasDownloadableInvoice } from "@/lib/membership-invoice-records";
+import { hqFreshOwner, hqPageAdmin, hqCanWrite, recordHqOutcome, requireHqWrite } from "@/lib/hq-session";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { desc, eq, ilike, or } from "drizzle-orm";
+import { completeMembershipContact } from "@/lib/membership-support";
+import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, users } from "@/db/schema";
+import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipSupportContacts, users } from "@/db/schema";
 import { membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution } from "@/lib/membership-contract";
 import { MembershipAdminException } from "@/components/membership-admin-exception";
@@ -11,11 +15,49 @@ import { MembershipAdminException } from "@/components/membership-admin-exceptio
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Membership admin · SimbaCasa", robots: { index: false } };
 
-export default async function MembershipAdminPage({ searchParams }: { searchParams: Promise<{ member?: string; q?: string }> }) {
+export default async function MembershipAdminPage({ searchParams }: { searchParams: Promise<{ member?: string; q?: string; tab?: string } & InvoiceFilters> }) {
   const admin = await hqPageAdmin(true);
-  const { member, q } = await searchParams;
+  const params = await searchParams;
+  const { member, q } = params;
+  if (params.tab === "invoices") {
+    const filters: InvoiceFilters = {};
+    for (const key of invoiceFilters) {
+      const value = params[key];
+      if (typeof value === "string" && value.trim()) filters[key] = value.trim().slice(0, 100);
+    }
+    return <div className="mx-auto max-w-6xl px-5 py-8">
+      <Link href="/admin/membership" className="v6-link">Back to Membership</Link>
+      <InvoiceOverview filters={filters} canExport={hqFreshOwner(admin)} />
+    </div>;
+  }
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const db = getDb();
+  const support = await db.select({ id: users.id, name: users.name, requestedAt: membershipSupportContacts.requestedAt,
+    email: sql<string | null>`case when ${users.accountEmailVerifiedAt} is not null then ${users.accountEmail} end`,
+    telegramHandle: users.telegramHandle,
+  }).from(membershipSupportContacts).innerJoin(users, eq(users.id, membershipSupportContacts.userId))
+    .where(isNull(membershipSupportContacts.contactedAt)).orderBy(asc(membershipSupportContacts.requestedAt)).limit(50);
+
+  async function markContacted(form: FormData) {
+    "use server";
+    const actor = await requireHqWrite(true);
+    const id = form.get("member");
+    if (typeof id === "string" && await completeMembershipContact(id)) {
+      await recordHqOutcome(actor.id, "membership-support-contacted", id);
+    }
+    redirect("/admin/membership#membership-support-queue");
+  }
+
+  const [annual] = await db.select({
+    happy: sql<number>`count(*) filter (where kind = 'renewal-consent' and details->>'option' = 'happy')`.mapWith(Number),
+    mighty: sql<number>`count(*) filter (where kind = 'renewal-consent' and details->>'option' = 'mighty')`.mapWith(Number),
+    custom: sql<number>`count(*) filter (where kind = 'renewal-consent' and details->>'option' = 'custom')`.mapWith(Number),
+    firstPayments: sql<number>`count(*) filter (where kind = 'annual-first-payment' and details->>'option' in ('happy', 'mighty', 'custom'))`.mapWith(Number),
+    renewals: sql<number>`count(*) filter (where kind = 'annual-renewal')`.mapWith(Number),
+    cancellations: sql<number>`count(*) filter (where kind = 'cancel' and details->>'interval' = 'year')`.mapWith(Number),
+    average: sql<number | null>`round(avg((details->>'amountCents')::numeric) filter (where kind in ('annual-first-payment', 'annual-renewal')))`,
+  }).from(membershipBillingEvents).where(sql`kind in ('renewal-consent', 'annual-first-payment', 'annual-renewal', 'cancel')`);
+  const checkouts = annual.happy + annual.mighty + annual.custom;
   const people = await db.select({
     id: users.id, name: users.name, approval: users.memberStatus, idCheck: users.idCheckStatus,
     billing: membershipBilling.status, amount: membershipBilling.contributionCents,
@@ -35,11 +77,38 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       .from(housingRequests).where(eq(housingRequests.seekerId, owner.id)).orderBy(desc(housingRequests.id)).limit(50),
     db.select().from(listingPublicationEntitlements).where(eq(listingPublicationEntitlements.userId, owner.id))
       .orderBy(desc(listingPublicationEntitlements.id)).limit(75),
+    db.select({ key: membershipBillingMail.key, period: membershipBillingMail.periodAt }).from(membershipBillingMail)
+      .where(and(eq(membershipBillingMail.userId, owner.id), eq(membershipBillingMail.kind, "contract")))
+      .orderBy(desc(membershipBillingMail.periodAt)),
   ]) : null;
 
   return <div className="mx-auto max-w-4xl px-5 py-8">
     <Link href="/admin" className="v6-link">Back to Admin</Link>
     <h1 className="v6-h1 mt-4">Membership</h1>
+    <Link href="/admin/membership?tab=invoices" className="v6-link">Invoices</Link>
+    <section id="membership-support-queue" className="my-6" aria-labelledby="membership-support-queue-title">
+      <h2 id="membership-support-queue-title" className="v6-h2 text-petrol">Private membership contact requests</h2>
+      <p className="mt-2 text-sm">Contact the member privately. Use an approved secure channel for any evidence. This queue records only the request and whether the team has made contact.</p>
+      {support.length ? <ul className="mt-2 divide-y divide-line">
+        {support.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+          <div>
+            <Link href={`/admin/membership?${new URLSearchParams({ member: item.id })}`} className="v6-link">{item.name ?? item.id}</Link>
+            <p>{item.email ?? (item.telegramHandle ? `Telegram · ${item.telegramHandle}` : "Use the member’s existing contact record")} · {billingDate(item.requestedAt, "en")}</p>
+          </div>
+          {hqCanWrite(admin) && <form action={markContacted}>
+            <input type="hidden" name="member" value={item.id} />
+            <button type="submit" className="btn btn-secondary">Mark contacted</button>
+          </form>}
+        </li>)}
+      </ul> : <p className="mt-2 text-sm text-ink-muted">No pending requests.</p>}
+    </section>
+    <section className="my-6" aria-labelledby="annual-membership-metrics">
+      <h2 id="annual-membership-metrics" className="v6-h2 text-petrol">Annual publishing membership</h2>
+      <p className="mt-2 text-sm">Recorded checkouts · Happy Roar {annual.happy} · Mighty Roar {annual.mighty} · Supporter Roar {annual.custom}</p>
+      <p className="mt-1 text-sm">Paid checkouts {annual.firstPayments} / {checkouts} · Renewals {annual.renewals} · Cancellations {annual.cancellations}
+        {annual.average !== null && <> · Average paid contribution {contribution(Number(annual.average), "en")}</>}
+      </p>
+    </section>
     <form className="my-4 flex flex-wrap items-end gap-3">
       <label className="grow"><span className="label">Find by name or account ID</span>
         <input className="field" name="q" defaultValue={query} /></label>
@@ -48,9 +117,18 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
     {owner && details && <section className="card space-y-4 p-5">
       <h2 className="v6-h2">{owner.name ?? owner.id}</h2>
       <h3 className="font-medium">Payment and publishing history</h3>
+      <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
       <ul className="text-sm">{details[0].map((row) => <li key={row.id}>
         {row.source} · {row.amountCents === null ? "No payment amount" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
+        {hasDownloadableInvoice(row.externalRef) && <> · <a className="v6-link" href={`/api/admin/membership/invoices/${row.id}`}>Invoice PDF</a>
+          {" · "}<a className="v6-link" href={`/api/admin/membership/invoices/${row.id}?original=1`}>Stripe invoice</a></>}
       </li>)}</ul>
+      {details[5].length > 0 && <><h3 className="font-medium">Contract confirmations</h3>
+        <ul className="text-sm">{details[5].map(record => <li key={record.key}>
+          <a className="v6-link" href={`/api/admin/membership/invoices/contract?${new URLSearchParams({ member: owner.id, key: record.key })}`}>
+            Download confirmation · {billingDate(record.period, "en")}
+          </a>
+        </li>)}</ul></>}
       <h3 className="font-medium">Posts and launch protection</h3>
       <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
         (index === 0 ? details[2] : details[3]).map((row) => {
@@ -74,7 +152,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
           {person.start && <>Started {billingDate(person.start, "en")} · </>}
           {person.cancel && <>Cancellation takes effect {billingDate(person.cancel, "en")} · </>}
           {person.renewal && <>Renewal {billingDate(person.renewal, "en")} · </>}
-          {person.grace && <>Grace through {billingDate(person.grace, "en")} · </>}
+          {person.grace && <>Payment retry window through {billingDate(person.grace, "en")} · </>}
           {person.failedInvoice && "Failed renewal on file"}
         </p>
       </li>)}

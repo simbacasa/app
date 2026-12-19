@@ -1,0 +1,32 @@
+import type { EmailLanguage, EmailScenario } from "./render";
+
+export const communityEmailLanguage = "en" as const;
+
+export const emailPurpose = {
+  "verify-email": "community",
+  "ready-to-join": "community",
+  "membership-contract": "contract",
+  "renewal-reminder-30": "disclosure-review",
+  "renewal-reminder-7": "disclosure-review",
+  "membership-reactivated": "community",
+  "membership-ending": "community",
+  "membership-ended-posts": "community",
+  "payment-failed": "disclosure-review",
+  "payment-failed-reminder": "disclosure-review",
+  "refund-confirmed": "declaration",
+  "unpaid-ended": "disclosure-review",
+  "cancellation-received": "declaration",
+  "cancellation-confirmed": "declaration",
+  "withdrawal-received": "declaration",
+  "posts-grace": "community",
+  "posts-paused": "community",
+  "posts-restored": "community",
+  "reactivated-combined-offer": "community",
+  "reactivated-combined-search": "community",
+  "renewal-confirmation-required": "disclosure-review",
+  "renewal-recovered": "disclosure-review",
+} as const satisfies Record<EmailScenario, "community" | "contract" | "declaration" | "disclosure-review">;
+
+export function recordedEmailLanguage(locale?: string | null): EmailLanguage {
+  return locale === "de" ? "de" : "en";
+}

@@ -97,9 +97,9 @@ export async function createUploadUrl(
  */
 export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
   if (isIdPhotoKey(key)) throw new Error("ID photos have no public URL.");
-  // Local sample data (scripts/seed.ts) points at the licensed images in
-  // public/samples. Never in production: real keys come from uploads.
-  if (key.startsWith("samples/") && process.env.NODE_ENV !== "production") return `/${key}`;
+  // Staging fixtures use bundled JPEGs. Uploaded photos retain their existing storage path.
+  if ((process.env.NODE_ENV !== "production" || process.env.APP_ENV === "staging" || process.env.VERCEL_ENV === "preview")
+    && /^samples\/homes\/(altbau|shared|studio)-(main|second|kitchen|bath)\.jpg$/.test(key)) return `/${key}`;
   if (isListingPhotoKey(key)) return `/api/photos/listing/${key.split("/").map(encodeURIComponent).join("/")}`;
   const base = (process.env.NEXT_PUBLIC_PHOTOS_BASE_URL ?? "").replace(/\/$/, "");
   const canTransform = !base.includes(".r2.dev");

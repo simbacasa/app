@@ -20,7 +20,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
   const de = locale === "de";
   return (
     <li>
-      <Link href={href} className="group/profile-post grid min-h-11 max-w-xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)_auto] items-center gap-2.5 py-2 sm:gap-3">
+      <Link prefetch={false} href={href} className="group/profile-post grid min-h-11 max-w-xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)_auto] items-center gap-2.5 py-2 sm:gap-3">
         {cover !== undefined ? (
           <span className="border border-line bg-paper p-1 pb-1.5 shadow-sm">
             {cover ? (

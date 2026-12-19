@@ -1,4 +1,5 @@
 import { launchEvents } from "./launch-analytics";
+import { publicPages } from "./site-analytics";
 
 export function analyticsFrame(id: string | null, preview = false) {
   if (!id && !preview) return new Response(null, { status: 404 });
@@ -6,6 +7,7 @@ export function analyticsFrame(id: string | null, preview = false) {
     const id = ${JSON.stringify(id)};
     const preview = ${preview};
     let client;
+    const publicPages = ${JSON.stringify(publicPages)};
     const launchEvents = new Set(${JSON.stringify(launchEvents)});
     function gtag(){ dataLayer.push(arguments); }
     window.dataLayer = [];
@@ -20,16 +22,19 @@ export function analyticsFrame(id: string | null, preview = false) {
       const message = event.data;
       if (!/^[a-zA-Z0-9.-]{8,70}$/.test(message.client)) return;
       const isPage = message.type === "simbacasa:page-view"
-        && /^\\/[a-z-]*$/.test(message.path) && /^[A-Za-z ]{2,32}$/.test(message.title);
+        && Object.hasOwn(publicPages, message.path) && publicPages[message.path] === message.title;
       const isLaunch = message.type === "simbacasa:launch-event" && launchEvents.has(message.name);
       if (!isPage && !isLaunch) return;
       const path = isPage ? message.path : "/";
       const title = isPage ? message.title : "SimbaCasa";
       const location = "https://simbacasa.com" + path;
+      const name = isPage ? "page_view" : message.name;
+      const fields = {page_location:location, page_referrer:"", page_title:title};
       if (preview) {
-        fetch("/brand-lab/analytics-review/collect?path=" + encodeURIComponent(path), {
-          mode: "no-cors", credentials: "omit"
-        }).then(() => parent.postMessage({ collected: message.path }, event.origin));
+        fetch("/brand-lab/analytics-review/collect", {
+          method: "POST", mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer",
+          body: JSON.stringify({event:name,client_id:message.client,...fields})
+        });
         return;
       }
       if (!client) {
@@ -45,7 +50,7 @@ export function analyticsFrame(id: string | null, preview = false) {
         script.referrerPolicy = "no-referrer";
         document.head.appendChild(script);
       }
-      gtag("event", isPage ? "page_view" : message.name, {send_to:id,page_location:location,page_referrer:"",page_title:title});
+      gtag("event", name, {send_to:id,...fields});
     });
     parent.postMessage("simbacasa:analytics-ready", "*");
   </script>`;

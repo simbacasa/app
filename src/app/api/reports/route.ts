@@ -1,37 +1,66 @@
+import { readSupportBody } from "@/lib/support-request-body";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { after } from "next/server";
 import { getDb } from "@/db";
-import { reports } from "@/db/schema";
+import { listings, reports, users } from "@/db/schema";
 import { reportSchema } from "@/lib/validation";
 import { requireUser, authErrorResponse } from "@/lib/session";
+import { onboardingReady } from "@/lib/onboarding-progress";
+import { liveOfferFilter } from "@/lib/post-discovery";
+import { getActiveSearchForDetail } from "@/lib/requests";
+import { applicationFormOrigin } from "@/lib/application-form-origin";
+import { allowSupportSubmission } from "@/lib/support-rate";
+import { notifySupport } from "@/lib/support-notifications";
+
+const memberReport = z.object({
+  kind: z.literal("member"), memberId: z.string().trim().min(1).max(128), details: z.string().trim().min(1).max(1000),
+});
+const schema = z.union([memberReport, reportSchema]);
 
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
-    const parsed = reportSchema.safeParse(await request.json());
-    if (!parsed.success) {
-      return Response.json(
-        { error: parsed.error.issues[0]?.message ?? "Check that and try again." },
-        { status: 400 },
-      );
+    if (!applicationFormOrigin(request) || !onboardingReady(user)) {
+      return Response.json({ error: "Reporting is available to activated members." }, { status: 403 });
     }
+    const parsed = schema.safeParse(await readSupportBody(request));
+    if (!parsed.success) return Response.json({ error: "Invalid report." }, { status: 400 });
 
-    try {
-      await getDb().insert(reports).values({
-        reporterId: user.id,
-        listingId: parsed.data.listingId,
-        reason: parsed.data.reason,
-        status: "open",
-        createdAt: Date.now(),
-      });
-    } catch {
-      // A unique index stops one person reporting the same listing repeatedly.
-      // Silently accept: they don't need to know, and it isn't an error for them.
-      return Response.json({ ok: true });
+    const input = parsed.data;
+    const db = getDb();
+    const [post] = input.kind === "offer"
+      ? await db.select({ owner: listings.hostId }).from(listings).innerJoin(users, eq(users.id, listings.hostId))
+        .where(and(eq(listings.id, input.listingId), liveOfferFilter()))
+      : input.kind === "search"
+        ? [await getActiveSearchForDetail(input.listingId).then(post => post ? { owner: post.seekerId } : null)]
+        : await db.select({ owner: users.id }).from(users)
+          .where(and(eq(users.id, input.memberId), eq(users.memberStatus, "member"), eq(users.isBanned, false)));
+    if (!post || post.owner === user.id) return Response.json({ error: "Unknown report target." }, { status: 404 });
+
+    const target = input.kind === "offer" ? eq(reports.listingId, input.listingId)
+      : input.kind === "search" ? eq(reports.requestId, input.listingId)
+      : and(eq(reports.memberReport, true), eq(reports.reportedMemberId, post.owner));
+    const [existing] = await db.select({ id: reports.id }).from(reports).where(and(eq(reports.reporterId, user.id), target));
+    if (existing) return Response.json({ ok: true });
+    if (!await allowSupportSubmission(request, `account:${user.id}`, "report")) {
+      return Response.json({ error: "Too many reports. Please try again later." }, { status: 429 });
     }
+    const [saved] = await db.insert(reports).values({
+      reporterId: user.id,
+      reportedMemberId: post.owner,
+      listingId: input.kind === "offer" ? input.listingId : null,
+      requestId: input.kind === "search" ? input.listingId : null,
+      memberReport: input.kind === "member",
+      category: input.kind === "member" ? null : input.category,
+      reason: input.details,
+      createdAt: Date.now(),
+      notificationQueued: true,
+    }).onConflictDoNothing().returning({ id: reports.id });
 
+    if (saved) after(() => notifySupport("report", saved.id).catch(() => undefined));
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
-      { error: "Something went wrong." }, { status: 500 },
-    );
+    return authErrorResponse(error) ?? Response.json({ error: "Something went wrong." }, { status: 500 });
   }
 }

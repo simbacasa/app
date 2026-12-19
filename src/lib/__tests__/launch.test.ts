@@ -38,7 +38,7 @@ describe("what people without an approved account see", () => {
 
 describe("posting a place", () => {
   const base = {
-    title: "Room in Neukölln", address: "Weserstraße 10, Neukölln", lat: 52.48, lng: 13.43,
+    title: "Room in Neukölln", publicLocation: { city: "Berlin", country: "DE", neighbourhood: "Neukölln" },
     priceNightCents: null, priceWeekCents: null, priceMonthCents: 60000,
     roomType: "shared", flatmateCount: 1, maxGuests: 1, flintaOnly: false, depositCents: 0,
     minNights: null, maxNights: null, blocks: [{ start: "2027-01-01", end: "2027-02-01" }],
@@ -51,7 +51,7 @@ describe("posting a place", () => {
     expect(listingSchema.safeParse({ ...ok, summary: "x".repeat(161) }).success).toBe(false);
   });
 
-  it("accepts new posts and old drafts without requiring a personal pledge", () => {
+  it("accepts city-based posts without requiring a personal pledge", () => {
     expect(listingSchema.safeParse(base).success).toBe(true);
     expect(listingSchema.safeParse({ ...base, fairRentPledge: false }).success).toBe(true);
     expect(listingSchema.safeParse({ ...base, fairRentPledge: true }).success).toBe(true);

@@ -5,13 +5,17 @@ processing before submission. Only an authenticated publisher can call the
 extraction route. The model receives the submitted text and a structured
 extraction prompt. It has no tools for publishing or reading member records.
 
-The server strips common emails, international phone numbers, labelled local numbers, possible IBANs, links and handles
-before sending the text. This is pattern-based and can miss personal data,
-including names, exact addresses, and locally formatted phone numbers. The
-form asks users to leave out private data. New offers use a confirmed city
-and, where available, a neighbourhood. An existing street address stays in
-the legacy member-owned record, or in the private address field if the owner
-changes the listing to coarse location.
+Before sending text to the provider, the server strips patterns for common
+emails, phone numbers, possible IBANs, links, handles, lines labelled as an
+address and precise coordinates. Street addresses in running text are left to
+the address check below: patterns that find them also remove ordinary text
+such as "during 3 months". Pattern-based redaction can miss unusual formats and
+names. The form asks members to leave private information out of pasted text.
+An offer uses a confirmed city and, when available, a known neighbourhood.
+Saving an existing offer replaces its address and coordinates with a coarse
+location and clears the private address field. See the [legacy rollout
+plan](HOME_SHARING_EXPERIENCES.md#legacy-location-review-and-rollout) for offers
+that have yet to be edited.
 
 The pasted text stays in the mounted form. The AI endpoint does not store raw
 input or log the text, extracted output or credentials. The extraction cache
@@ -43,6 +47,26 @@ verified for this workspace.
 Extraction responses are marked private and non-cacheable so intermediary and
 browser HTTP caches do not retain a second copy of the draft.
 
+## Address check when saving
+
+Saving a home offer or search sends its text fields to Anthropic (Claude Haiku
+5.5): an offer's title, description, short description, costs, floor,
+shared-living details and swap destination, and a search's note. Fields
+without a digit are not sent, and a post without any digit is not checked. The
+request contains only the text, without member or account identifiers. The
+model returns the exact excerpts it identifies as addresses or coordinates.
+The server replaces only excerpts that occur in the text and contain a number,
+so the rest of the text stays as the member wrote it.
+
+Validation removes lines labelled as an address and coordinates before the
+check. Without an API key, when the request fails, or after eight seconds, the
+post is saved without the check. Failures are logged by error class only. The
+check stores nothing besides the saved post.
+
+Unlike AI drafting, the check applies to every save. The privacy notice
+describes it in the posts and recipients sections. The verification steps
+above (data controls, retention, contract terms and transfers) apply to it too.
+
 ## Launch verification
 
 The public offer card uses structured facts and an existing public summary,
@@ -65,3 +89,7 @@ workspace retention are separate. The application allows reuse for one minute.
 Physical removal after expiration depends on the next extraction by the
 member or on the scheduled daily cleanup. The code review and isolated tests
 do not establish the deployment's retention, legal or data-processing status.
+
+## Local location review
+
+Use `/brand-lab/offer-location?mode=ai` to review the city confirmation and recognised neighbourhood hint with a synthetic extraction. The local preview has no Claude credentials. Production extraction and delivery have to be verified in an authorised staging environment before enabling text assistance. City-only offers display city and country and a broad city-area highlight. A recognised, resolved neighbourhood uses a smaller area highlight. No historical address backfill was run.

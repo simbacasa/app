@@ -22,13 +22,17 @@ export default async function EditListingPage({ params, searchParams }: { params
   if (!listing) notFound();
   if (listing.hostId !== user.id) notFound();
 
+  const { address: _address, lat: _lat, lng: _lng, correctionBaseline: _baseline, ...editable } = listing;
+
+  if (listing.status === "hidden") redirect(withMyPostsOrigin(`/listing/${id}${query.lang === "de" ? "?lang=de" : ""}`, from));
+
   return (
     <SavedPostEditor title="Edit home offer" back={postsHref} de={query.lang === "de"}>
       <div className="mt-5">
         <DeleteButton returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />
       </div>
       <div className="mt-8">
-        <ListingForm fromMyPosts={from} existing={listing} />
+        <ListingForm fromMyPosts={from} existing={editable} />
       </div>
     </SavedPostEditor>
   );

@@ -66,7 +66,7 @@ export async function communityInsights(period: Period) {
     raw`select
       (select count(*)::int from listings l where status='published' and not exists
         (select 1 from availability_blocks a where a.listing_id=l.id and a.end_day > ${todayInBerlin()})) as expired_offers,
-      (select count(*)::int from housing_requests where status='open' and check_out <= ${todayInBerlin()}) as expired_searches,
+      (select count(*)::int from housing_requests where status='expired' or (status in ('open','paused') and check_out <= ${todayInBerlin()})) as expired_searches,
       (select count(*)::int from listings where status in ('hidden','archived')) as hidden_or_archived,
       (select count(*)::int from housing_requests where status='closed') as closed_searches,
       (select count(*)::int from housing_requests where status='open' and check_out > ${todayInBerlin()}

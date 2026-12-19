@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { awaitingMarketplaceAdmission, hasAcceptedOnboarding, onboardingReady } from "../onboarding-progress";
+import { awaitingMarketplaceAdmission, canSubmitIdentity, needsApplicationInvitation, hasAcceptedOnboarding, marketplaceApplicationStep, onboardingReady } from "../onboarding-progress";
 import { telegramCommunityStatus } from "../telegram-community";
 
 afterEach(() => {
@@ -28,6 +28,49 @@ describe("onboarding progress", () => {
     expect(awaitingMarketplaceAdmission({ ...accepted, ...member, memberStatus: "pending" })).toBe(true);
     expect(awaitingMarketplaceAdmission({ ...accepted, ...member, isBanned: true })).toBe(true);
     expect(awaitingMarketplaceAdmission({ ...accepted, ...member })).toBe(false);
+  });
+
+  it.each([
+    ["not started", {}, "apply", false],
+    ["incomplete application", { onboardingProfileAt: at }, "continue", false],
+    ["waiting for approval", { joinRequestedAt: at, idCheckStatus: "verified" as const }, "review", false],
+    ["approved with identity pending", { memberStatus: "member" as const, idCheckStatus: "submitted" as const }, "activate", false],
+    ["approved with email pending", { ...member, onboardingCompletedAt: at, accountEmailRequired: true }, "activate", false],
+    ["approved with activation pending", { ...member, onboardingCompletedAt: at, communityActivationRequired: true, communityEntrySource: "telegram" as const }, "activate", false],
+    ["fully activated", { ...member, onboardingCompletedAt: at }, "activate", true],
+  ] as const)("checks marketplace permission for %s", (_state, progress, step, ready) => {
+    const user = {
+      ...fresh, ...member, memberStatus: "pending" as const, idCheckStatus: "none" as const,
+      joinRequestedAt: null, communityEntrySource: null, ...progress,
+    };
+    expect(marketplaceApplicationStep(user)).toBe(step);
+    expect(onboardingReady(user)).toBe(ready);
+  });
+
+  it("keeps an uninvited draft intact while requiring an invitation to progress", () => {
+    const draft = { ...fresh, ...member, memberStatus: "pending" as const, invitedById: null,
+      joinRequestedAt: null, communityEntrySource: null, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(needsApplicationInvitation(draft)).toBe(true);
+    expect(canSubmitIdentity(draft)).toBe(false);
+    expect(needsApplicationInvitation({ ...draft, invitedById: "inviter" })).toBe(false);
+    expect(canSubmitIdentity({ ...draft, invitedById: "inviter" })).toBe(true);
+    expect(needsApplicationInvitation({ ...draft, joinRequestedAt: at })).toBe(false);
+    expect(canSubmitIdentity({ ...draft, joinRequestedAt: at })).toBe(true);
+  });
+
+  it("lets confirmed group applicants apply while keeping marketplace access restricted", () => {
+    const groupOnly = { ...fresh, ...member, memberStatus: "pending" as const, communityEntrySource: "telegram" as const,
+      invitedById: null, joinRequestedAt: null, communityActivationRequired: true };
+    expect(needsApplicationInvitation(groupOnly)).toBe(false);
+    expect(canSubmitIdentity(groupOnly)).toBe(false);
+    expect(awaitingMarketplaceAdmission(groupOnly)).toBe(true);
+    const saved = { ...groupOnly, onboardingProfileAt: at, houseRulesAcceptedAt: at };
+    expect(needsApplicationInvitation(saved)).toBe(false);
+    expect(canSubmitIdentity(saved)).toBe(true);
+    expect(awaitingMarketplaceAdmission(saved)).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...saved, memberStatus: "rejected" })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...saved, memberStatus: "member", onboardingCompletedAt: at })).toBe(true);
+    expect(awaitingMarketplaceAdmission({ ...saved, memberStatus: "member", communityActivatedAt: at })).toBe(false);
   });
 
   it("recognises previously completed accounts without fabricating a rules acceptance", () => {

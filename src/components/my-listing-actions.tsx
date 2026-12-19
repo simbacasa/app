@@ -89,7 +89,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
       </div>
       {error && !asking && <RetroError className="mt-2">{error}</RetroError>}
 
-      {connection && <ConnectionConfirmation host partial={connection.partial} onClose={() => setConnection(null)} />}
+      {connection && <ConnectionConfirmation host partial={connection.partial} language={language} onClose={() => setConnection(null)} />}
       {asking && (
         <WhoIsStaying
           listingId={id}

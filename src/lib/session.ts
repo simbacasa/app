@@ -12,7 +12,7 @@ import { getAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
-import { accountEmailNeeded, canSubmitIdentity, hasAcceptedOnboarding } from "./onboarding-progress";
+import { accountEmailNeeded, canSubmitIdentity, hasAcceptedOnboarding, onboardingReady } from "./onboarding-progress";
 import { communityActivationPending } from "./community-activation-policy";
 import { idCheckRequiredToPublish } from "./pilot-flags";
 
@@ -37,6 +37,19 @@ export async function requireUser(): Promise<User> {
 export async function requireApprovedMember(): Promise<User> {
   const user = await requireUser();
   if (!isMember(user)) throw new MembershipRequiredError();
+  return user;
+}
+
+export async function requireActivatedMember(): Promise<User> {
+  const user = await requireApprovedMember();
+  if (!onboardingReady(user)) throw new OnboardingRequiredError();
+  return user;
+}
+
+export async function requireMarketplaceContact(): Promise<User> {
+  const user = await requireApprovedMember();
+  requireVerifiedContact(user);
+  if (!onboardingReady(user)) throw new OnboardingRequiredError();
   return user;
 }
 
@@ -109,7 +122,7 @@ export class IdCheckRequiredError extends Error {
   }
 }
 class ContactVerificationRequiredError extends Error {
-  constructor() { super("Verify your ID to contact the host."); }
+  constructor() { super("Verify your ID to get in touch."); }
 }
 
 export class ForbiddenError extends Error {

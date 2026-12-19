@@ -21,14 +21,14 @@ export default async function StayFeedbackPage({ params, searchParams }: { param
   if (confidential && (!isMember(user) || user.isBanned)) notFound();
   const stay = Number.isInteger(id) ? await feedbackStay(id, user.id, new Date(), confidential) : null;
   if (!stay) notFound();
-  const name = stay.other.name ?? (stay.asHost ? "your guest" : "your host");
+  const name = stay.other.name ?? "the other member";
 
   return (
     <div className="mx-auto max-w-xl px-4 py-8">
       <div className="mb-2"><BackLink href={postsHref}>Back to My Posts</BackLink></div>
       <h1 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">{confidential ? "Something didn’t feel right?" : `How did the stay with ${name} go?`}</h1>
       <p className="mt-2 text-[0.9375rem] text-ink-muted">
-        {stay.asHost ? "Your guest at" : "Your stay at"} {stay.listingTitle}
+        Arrangement for {stay.listingTitle}
         {stay.endsOn !== null && <>, until {formatDay(stay.endsOn)}</>}
       </p>
 
