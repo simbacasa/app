@@ -4,6 +4,7 @@ import postgres from "postgres";
 const migrations = [
   "0068_hq_member_safety.sql",
   "0072_support_and_reports.sql",
+  "0074_city_artwork.sql",
 ];
 const env = process.env;
 
