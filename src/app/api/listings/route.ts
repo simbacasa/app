@@ -1,3 +1,4 @@
+import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
 import { readUtilityStatus } from "@/lib/utilities";
@@ -12,6 +13,8 @@ import { activeOfferInCity, findPublicationAttempt, publicationAttempt, publishO
 import { geocodePublicLocation } from "@/lib/geo";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { requireUser, requirePublisher, authErrorResponse } from "@/lib/session";
+
+export const maxDuration = 180;
 
 export async function GET(request: Request) {
   try {
@@ -79,6 +82,7 @@ export async function POST(request: Request) {
     const { listing: data } = await removeAddressesFromListing(parsed.data);
     const { id, created } = await publishOnce("offer", user.id, attempt,
       (tx) => saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
+    if (created) after(() => enqueueArtworkForPost("offer", id));
     if (created) after(async () => {
       await notifyNewPublication(user.id, "offer", id, data.title, attempt);
     });

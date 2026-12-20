@@ -40,16 +40,16 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
   const { title, caption, art, from, host } = illustratedScene(place, category, de);
   const home = category === "home";
   const alt = home
-    ? de ? "Fiktiver Innenraum in Pixeloptik mit dem SimbaCasa-Löwen" : "Fictional pixel-art interior with the SimbaCasa lion"
+    ? de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home"
     : de ? "Fiktiver SimbaCasa-Löwe in einer Alltagsszene in Pixeloptik" : "Fictional SimbaCasa lion in an everyday pixel-art scene";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
     className={`${polaroidGridCard} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
-    <div className={`${cardPhotoFrame} w-full`}>
+    <div className={`w-full ${home ? "p-[5px] sm:p-2" : cardPhotoFrame}`}>
       {/* Lions are square; they sit centred in the same 4:3 frame as the rooms, at the same height. */}
       <div className={`relative overflow-hidden ${cardPhotoAspect}`}>
         <div className={home ? "absolute inset-0" : "absolute inset-y-0 left-1/2 aspect-square h-full -translate-x-1/2"}>
           <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/${home ? `home-${art}` : art}.webp`}
-            alt={alt} className={styles.illustratedImage} />
+            alt={alt} className={home ? styles.editorialHomeImage : styles.illustratedImage} />
         </div>
       </div>
     </div>

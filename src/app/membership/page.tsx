@@ -77,7 +77,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         <h1 className="v6-display col-start-1 row-start-1 text-balance text-petrol">{copy.title}</h1>
         <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1">
           <p className="v6-h2 text-pretty text-petrol">
-            {de ? "Ein bisschen von allen, ein besserer Ort für alle." : "A little from everyone, a better place for all."}
+            {de ? "Jeder Beitrag zählt." : "Every contribution counts."}
           </p>
           <p className="mt-2 max-w-prose text-pretty leading-relaxed text-ink-muted">
             {de ? "Mit deinem Beitrag hilfst du uns, SimbaCasa unabhängig, fair und zugänglich zu halten und eine Community aufzubauen, in der wir einander vertrauen können."

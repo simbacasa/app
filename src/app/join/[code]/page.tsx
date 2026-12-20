@@ -22,18 +22,13 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
       redirect(query.size ? `/join?${query}` : "/join");
     }
     const de = lang === "de";
-    const groupQuery = new URLSearchParams({ step: "telegram", ...(de ? { lang: "de" } : {}), ...(next ? { next } : {}) });
     return (
       <div className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-2xl font-medium tracking-tight">{de ? "Dieser Einladungslink funktioniert nicht" : "This invitation link doesn’t work"}</h1>
         <p className="mt-3 text-sm text-ink-soft">
           {de ? "Bitte die Person, die dich eingeladen hat, um einen neuen Link." : "Ask the person who invited you for a new link."}
         </p>
-        <p className="mt-4 text-sm text-ink-soft">
-          {de ? "Wenn du bereits in der SimbaCasa-Telegram-Gruppe bist, kannst du deine Mitgliedschaft prüfen lassen." : "Already in the SimbaCasa Telegram group? You can verify your group membership to apply."}
-        </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link href={`/join?${groupQuery}`} className="btn btn-primary">{de ? "Über Telegram fortfahren" : "Continue with Telegram"}</Link>
           <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link">{de ? "Unsere Welt entdecken" : "Discover our world"}</Link>
         </div>
       </div>

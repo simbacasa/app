@@ -79,7 +79,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
           : data?.code === "telegram-unavailable"
             ? (de ? "Wir konnten deine Telegram-Mitgliedschaft gerade nicht prüfen. Versuch es bitte erneut." : "We couldn’t check your Telegram group membership just now. Please try again.")
             : data?.code === "invalid-invitation"
-            ? (de ? "Für deine Bewerbung brauchst du eine gültige Einladung oder eine bestätigte Mitgliedschaft in der Telegram-Gruppe." : "You need a valid invitation or confirmed Telegram group membership to apply.")
+            ? (de ? "Für deine Bewerbung brauchst du eine gültige Einladung von einem SimbaCasa-Mitglied." : "You need a valid invitation from a SimbaCasa member to apply.")
             : data?.code === "invalid-social-url" ? linkError
             : de ? "Prüfe deine Angaben und versuch es erneut." : "Check your details and try again.");
         return;

@@ -160,7 +160,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               <h2 className="v6-h2 text-petrol">{de ? "Community-Mitglied" : "Community member"}</h2>
               <LionSeal size={48} />
             </div>
-            <h3 className="v6-h2 text-petrol">{de ? "Ein bisschen von allen, ein besserer Ort für alle." : "A little from everyone, a better place for all."}</h3>
+            <h3 className="v6-h2 text-petrol">{de ? "Jeder Beitrag zählt." : "Every contribution counts."}</h3>
             <p className="text-sm text-ink-muted">{de ? "Dein Beitrag hilft uns, SimbaCasa unabhängig, fair und zugänglich zu halten." : "Your contribution helps us keep SimbaCasa independent, fair and accessible."}</p>
             {billing?.status === "withdrawn" && <Notification announce="off">{de ? "Deine zahlende Mitgliedschaft wurde widerrufen." : "Your paid membership was withdrawn."}</Notification>}
             {billing?.status === "canceled" && <Notification announce="off">{de ? "Deine zahlende Mitgliedschaft ist beendet. Dein verifizierter Community-Zugang bleibt bestehen." : "Your paid membership has ended. Your verified community access continues."}</Notification>}

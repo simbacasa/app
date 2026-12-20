@@ -908,3 +908,35 @@ export const identitySandboxRouting = pgTable("identity_sandbox_routing", {
   id: integer("id").primaryKey(),
   primaryProvider: text("primary_provider", { enum: ["didit-sandbox", "stripe-sandbox"] }).notNull(),
 });
+
+/* -------------------------------------------------------- city artwork */
+
+const artworkBytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const cityArtworkJobs = pgTable("city_artwork_jobs", {
+  cityKey: text("city_key").primaryKey(),
+  name: text("name").notNull(),
+  country: text("country").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+  state: text("state").notNull().default("queued"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+  lease: uuid("lease"),
+  error: text("error"),
+  activeVersion: uuid("active_version").references((): AnyPgColumn => cityArtworkVersions.id),
+}, t => [check("city_artwork_jobs_state_check", sql`${t.state} in ('queued', 'running', 'ready', 'failed')`)]);
+
+export const cityArtworkVersions = pgTable("city_artwork_versions", {
+  id: uuid("id").primaryKey(),
+  cityKey: text("city_key").notNull().references(() => cityArtworkJobs.cityKey),
+  artwork: artworkBytes("artwork").notNull(),
+  origin: text("origin").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+}, t => [check("city_artwork_versions_origin_check", sql`${t.origin} in ('generated', 'manual')`)]);
+
+export const cityArtworkBudget = pgTable("city_artwork_budget", {
+  period: text("period").primaryKey(),
+  attempts: integer("attempts").notNull(),
+});

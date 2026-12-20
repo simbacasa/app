@@ -27,7 +27,6 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
       <Heading className="v6-h1 text-balance text-petrol">{invited ? (de ? "Du bist zu SimbaCasa eingeladen." : "You’ve been invited to SimbaCasa.") : groupEntry ? (de ? "Willkommen bei SimbaCasa." : "Welcome to SimbaCasa.") : (de ? "Schön, dass du da bist." : "Make yourself at home.")}</Heading>
       <p className="mt-2 text-pretty leading-relaxed text-ink-muted">
         {invited ? (de ? "Verbinde Telegram, um deine Bewerbung zu starten." : "Connect Telegram to start your application.")
-          : groupEntry ? (de ? "Verbinde Telegram, damit wir deine Mitgliedschaft in der SimbaCasa-Gruppe prüfen können." : "Connect Telegram so we can check your SimbaCasa group membership.")
           : (de ? "Melde dich mit deinem Telegram-Konto an." : "Sign in with your Telegram account.")}
       </p>
       {children}
@@ -73,9 +72,7 @@ async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
     <SignInForm {...props} telegram={isTelegramConfigured()} testMembers={testMembers}
                 testCodeRequired={!isLocalDemoSignInEnabled()}>
       <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
-        {props.groupEntry
-          ? (props.de ? "Wenn du in der Gruppe bist, kannst du dich direkt bewerben." : "If you’re in the group, you can apply directly.")
-          : (props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : "If you’ve been invited, we’ll guide you through the application.")}
+        {props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : "If you’ve been invited, we’ll guide you through the application."}
       </p>
       <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">{props.de ? "SimbaCasa kennenlernen" : "Get to know SimbaCasa"}</Link>
     </SignInForm>

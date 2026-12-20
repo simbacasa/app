@@ -1,3 +1,4 @@
+import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
 import { queueAgedSandboxEvidence } from "@/lib/identity-provider";
 import { expirePendingIdentityEvidence } from "@/lib/id-check";
@@ -27,6 +28,8 @@ import { sendMemberNotices } from "@/lib/member-notices";
  * announcement, reminder and membership-ending messages (src/lib/member-notices.ts). Vercel sends CRON_SECRET as a bearer
  * token; anyone else gets a 401.
  */
+export const maxDuration = 300;
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -86,7 +89,9 @@ export async function GET(request: Request) {
     ));
   }, false);
   await Promise.allSettled([retrySupportNotifications(), pruneSupportRateLimits()]);
+  const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
+  if (cityArtwork === "failed") failed.push("cityArtwork");
   return Response.json({
-    failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
+    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
   }, { status: failed.length ? 500 : 200 });
 }

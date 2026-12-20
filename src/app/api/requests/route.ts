@@ -1,3 +1,4 @@
+import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
 import { after } from "next/server";
@@ -8,6 +9,8 @@ import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { findPublicationAttempt, publicationAttempt, publishOnce, postLimitResponse } from "@/lib/post-limits";
 import { SwapListingError } from "@/lib/swap";
 import { requirePublisher, authErrorResponse } from "@/lib/session";
+
+export const maxDuration = 180;
 
 export async function POST(request: Request) {
   try {
@@ -32,6 +35,7 @@ export async function POST(request: Request) {
     const { search: data } = await removeAddressesFromSearch(parsed.data);
     const { id, created } = await publishOnce("search", user.id, attempt,
       (tx) => saveRequest(data, user.id, tx));
+    if (created) after(() => enqueueArtworkForPost("search", id));
     if (created) after(() => notifyNewPublication(user.id, "search", id, undefined, attempt));
     return Response.json({ id, created });
   } catch (error) {

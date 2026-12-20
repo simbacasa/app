@@ -1062,16 +1062,22 @@ button.globeMarker:is(:hover, :active, :focus) {
   image-rendering: pixelated;
 }
 
-.cityArtworkLink {
+.cityArtworkFrame {
   position: relative;
   display: block;
   margin-bottom: 10px;
+}
+
+.cityArtworkLink {
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.cityArtworkLink .cityArtwork {
+.cityArtworkFrame .cityArtwork {
   margin-bottom: 0;
+}
+
+.cityArtworkLink .cityArtwork {
   transition: filter 120ms ease-out;
 }
 
@@ -1127,15 +1133,6 @@ button.globeMarker:is(:hover, :active, :focus) {
   }
 }
 
-.approvedSearchLion {
-  display: block;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  background: url("/brand-lab/noticeglobe/pin-search.png?v=approved-mane") center 35% / 140% auto no-repeat;
-  image-rendering: pixelated;
-  clip-path: polygon(10% 27%, 20% 12%, 43% 5%, 68% 9%, 88% 23%, 96% 42%, 90% 62%, 75% 78%, 52% 96%, 33% 83%, 14% 64%, 4% 43%);
-}
 
 .cityArtworkPlaceholder {
   width: 100%;
@@ -1303,12 +1300,6 @@ button.clusterFanPin {
   min-block-size: 16rem;
 }
 
-.backToGlobe {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-}
-
 /* Keep the city window positioned as its cards load or change. */
 :global(html):has(.discoveryLayout[data-open="true"]),
 :global(#app-scroll):has(.discoveryLayout[data-open="true"]) {
@@ -1325,7 +1316,7 @@ button.clusterFanPin {
     padding: 0 8px 2px;
   }
 
-  .postcardBody > .cityArtworkLink {
+  .postcardBody > .cityArtworkFrame {
     width: calc(100% + 16px);
     max-width: none;
     margin: 0 -8px 6px;
@@ -1468,6 +1459,10 @@ button.clusterFanPin {
   background: var(--member-cream);
 }
 
+.editorialHomeImage {
+  object-fit: contain;
+}
+
 .illustratedImage {
   object-fit: cover;
   image-rendering: pixelated;
@@ -1488,36 +1483,4 @@ button.clusterFanPin {
   .postcardSlide[data-inactive-category] {
     display: none;
   }
-}
-
-.compactCounters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0 0 .5rem;
-}
-
-.compactCounters > div {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .3rem;
-  padding: .2rem .35rem;
-  font-size: .8rem;
-  overflow-wrap: anywhere;
-}
-
-.compactCounters > div + div {
-  border-inline-start: 1px solid #00525330;
-}
-
-.compactCounters dd {
-  order: -1;
-  margin: 0;
-  font: 1.35rem / 1 var(--font-retro), monospace;
-}
-
-.compactCounters .approvedSearchLion {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
 }
