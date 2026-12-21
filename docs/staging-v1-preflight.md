@@ -6,6 +6,20 @@
 
 `release/v1.0-candidate` is for GitHub review. Its Vercel Git configuration disables automatic deployment for the branch. If a hosted build is started anyway, the build hook rejects the branch before database access or the application build. The staging pull request must stay unmerged until the hosted prerequisites below are verified.
 
+## What changed since staging
+
+| Workstream | Included in [draft PR #7](https://github.com/simbacasa/app/pull/7) |
+| --- | --- |
+| Homepage, About and membership | Approved editorial artwork, copy and spacing, shared footer, balanced homepage principles, compact action dialogs and the contribution-jar membership page. |
+| Explore and NoticeGlobe | Destination-based discovery, accessible overlapping-pin menu, geographical scopes, compact Explore controls and home swap quick filter. All 35 approved home illustrations and named fictional characters remain. Imagined cards use the shared stickers and carry explicit editorial labels. |
+| Listing spreads and publishing | Distinct Home Offer and Home Search Magazine Spreads, independent listing and profile links, consistent contact sections, photo upload, crop, ordering and cover selection, and editorial review for manual and AI-assisted posting. |
+| Profiles | One sticker in compact, medium and full sizes, six solid frame colours, seven beige-backed lions, and persistent choices. The profile editor has three tabs, one live preview, photo and lion controls, and a 16-character display-name limit for user edits. Existing longer names and profile photos are preserved. |
+| Availability, pricing and matching | Finite and alternative periods, flexible and open-ended searches and offers, continuous-stay matching, mandatory accommodation costs excluding refundable deposits, original listing currencies, cross-currency budgets and stale-rate handling. |
+| Membership, onboarding and My Posts | Existing verification, contact and publishing permissions, lifecycle actions and finite expiration. Notification eligibility and retries retain their existing rules. Open-ended posts stay active while otherwise eligible. |
+| Staging infrastructure | Guarded migrations, isolated outbound configuration, provider permissions and a disabled-by-default staging daily job. |
+
+The review branch is [release/v1.0-candidate](https://github.com/simbacasa/app/tree/release/v1.0-candidate). The tested code commit is [`2b0c172b612dca27593b2a49e8cc5862b2c89a49`](https://github.com/simbacasa/app/commit/2b0c172b612dca27593b2a49e8cc5862b2c89a49). GitHub lists the current branch tip, including this handover, in [PR #7’s commit history](https://github.com/simbacasa/app/pull/7/commits).
+
 ## Local fixes and evidence
 
 - The profile editor and onboarding accept the same seven approved lion IDs in every runtime. The production-mode profile API regression test saves each ID and reads it back through an independent PostgreSQL connection. Existing photo handling, default portrait behaviour and sticker preferences are preserved.
@@ -15,18 +29,19 @@
 - Staging Stripe membership calls require sandbox mode and a test key. Live webhook events are refused. Stripe Identity retains restricted test keys and named testers. Didit requires its existing test credentials and explicit staging tester IDs. The staging daily job stays off until explicitly enabled. Recurring availability reconfirmation stays disabled.
 - The clean candidate excludes local screenshots and galleries, synthetic data, environment files, development-only experiments and handoff packages.
 
-## Verification results
+## Final local verification
 
 | Check | Result |
 | --- | --- |
-| Complete standard regression suite | 760 passed across 110 files |
-| PostgreSQL/PostGIS integration suite | 188 passed across 31 files |
-| Type checking | Passed |
-| Production build | Passed with loopback PostgreSQL and synthetic authentication configuration |
-| Migration rehearsal | Guarded refusal, ordered application and repeat no-op verified locally |
-| Hosted migration and live delivery | Pending authorised dashboard and database access |
+| Complete regression suite | 762 passed across 111 files |
+| PostgreSQL/PostGIS integration suite | 189 passed across 31 files, including legacy names and avatar persistence |
+| SQL/TypeScript matching parity | Two tests passed, including 396 offer/search comparisons and neighbourhood and radius boundary comparisons |
+| Type checking and production build | Passed on the candidate snapshot with disposable PostgreSQL and synthetic authentication configuration |
+| Browser regression | Verified the editor at 320, 390, 768 and 1440 px, including 16/17-character names, crop and removal previews, all six colours, all seven lions, keyboard tabs, touch selection and the unsaved-changes prompt. A saved colour persisted on reload and the fixture’s original colour was restored. All 35 imagined destination pairs were checked at the same widths. NoticeGlobe carousel dimensions stayed stable across desktop and narrow mobile. |
+| Migration rehearsal | Fresh database migrated through 0081. A separate 0076 rehearsal rejected unapproved migrations, applied 0077–0081 in order once approved locally, and cleanly reran without the approval setting. |
+| Release-branch deployment guard | Vercel Git exclusion verified in the candidate. A simulated release-branch build stopped before accessing the database. |
 
-The initial regression run exposed a daily-cron test mock that omitted the new staging check. The mock was corrected, and the complete rerun passed. Next.js reported that local Node runs under Rosetta, which may affect build speed. The build finished successfully. Simulated provider failures in the database suite exercised retry and ambiguity handling without external delivery.
+The first editor browser run timed out during local preview warm-up and passed on retry. Next.js reported that local Node runs under Rosetta, which may affect build speed. The tests simulated provider failures without external delivery.
 
 ## Database verification and approval
 
@@ -60,3 +75,11 @@ Use branch-scoped Preview variables. Keep provider switches off until Boris and 
 ## Hosted checks outstanding
 
 Authorised hosted database, Vercel settings and provider dashboards were unavailable from this workspace. The actual staging migration ledger, backup and provider settings therefore remain unverified. Local tests use synthetic fixtures and mocked providers. After approval and deployment, verify the exact commit in Vercel and smoke-test avatar reloading, both availability modes, staging auth and eligible sandbox checkout and identity flows. Complete controlled Telegram delivery using only the verified test bot, authorised synthetic accounts and a designated test destination. Verify dates, prices, links, duplicate prevention and retries before staging acceptance.
+
+
+## Owners and feature freeze
+
+- **Boris:** Confirm the review scope and approve the staging migration window only after Ezequiel identifies the isolated target, verifies its ledger, shares the restore rehearsal result and confirms the scheduled job pause.
+- **Ezequiel:** Review PR #7. Verify Vercel branch mapping, the staging database, and provider credentials, allowlists and webhook destinations using dashboard access. Keep the candidate unmerged and staging delivery and scheduled jobs off until the checks above are documented. Use only synthetic accounts and destinations for acceptance.
+- **After approval:** Apply the migration plan to the verified staging target, verify the deployed SHA in Vercel, smoke-test the staged app and complete controlled Stripe, Didit, Zoho and Telegram checks. Verify daily-job and retry behaviour before enabling schedules.
+- **Deferred:** Recurring 14-day reconfirmation stays disabled. Reciprocal matching for open-ended home swaps is deferred to V1.1. Historical multi-period search data remains unchanged pending a product decision about overlapping periods. The workstream is under feature freeze after code review delivery, with subsequent work focused on acceptance defects.
