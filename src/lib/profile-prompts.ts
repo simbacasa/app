@@ -23,6 +23,5 @@ export function answeredProfilePrompts(answers?: ProfileAnswers | null) {
     return typeof answer === "string" && answer.trim() ? [{ key, answer }] : [];
   });
 }
-export const PROFILE_ANSWER_MAX = 300;
 
 export const NUDGE_DISMISSED_COOKIE = "sc_profile_nudge_dismissed";

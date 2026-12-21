@@ -1,8 +1,9 @@
+import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, PROFILE_BIO_LIMIT_MESSAGE, PROFILE_BIO_MAX, profileTextLength } from "@/lib/profile-text";
 import { displayNameError } from "@/lib/display-name";
 import { validAvatarPhoto } from "@/lib/photo-validation";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users } from "@/db/schema";
+import { users, type User } from "@/db/schema";
 import { profileSchema } from "@/lib/validation";
 import { requireUser, authErrorResponse } from "@/lib/session";
 import { profilePortraitImage } from "@/lib/profile-portrait-image";
@@ -31,6 +32,16 @@ export async function PUT(request: Request) {
     const { name, bio, socialUrl, profileAnswers, profileSticker } = parsed.data;
     const nameError = name === undefined ? null : displayNameError(name, user.name);
     if (nameError) return Response.json({ error: nameError }, { status: 400 });
+    const changedBio = bio !== undefined && bio !== (user.bio ?? "").trim();
+    const changedAnswers = Object.fromEntries(Object.entries(profileAnswers ?? {})
+      .filter(([key, answer]) => answer !== (user.profileAnswers?.[key as keyof User["profileAnswers"]] ?? "").trim()));
+    if (changedBio && profileTextLength(bio) > PROFILE_BIO_MAX) {
+      return Response.json({ error: PROFILE_BIO_LIMIT_MESSAGE }, { status: 400 });
+    }
+    if (Object.values(changedAnswers).some(answer => profileTextLength(answer) > PROFILE_ANSWER_MAX)) {
+      return Response.json({ error: PROFILE_ANSWER_LIMIT_MESSAGE }, { status: 400 });
+    }
+
     let image = profilePortraitImage(parsed.data);
     const social = socialUrl === undefined ? undefined : normaliseSocialLink(socialUrl);
     if (social && "error" in social) return Response.json({ error: social.error }, { status: 400 });
@@ -52,12 +63,12 @@ export async function PUT(request: Request) {
     if (uploadedKey && image) pendingProfile = { userId: user.id, image };
     const [saved] = await getDb().update(users).set({
       ...(name !== undefined && name !== user.name?.trim() ? { name } : {}),
-      ...(bio !== undefined ? { bio: bio || null } : {}),
+      ...(changedBio ? { bio: bio || null } : {}),
       ...(image !== undefined ? { image } : {}),
       ...(profileSticker ? { profileSticker } : {}),
       ...(social ? { socialUrl: social.url } : {}),
-      ...(profileAnswers ? {
-        profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify(profileAnswers)}::jsonb`,
+      ...(Object.keys(changedAnswers).length ? {
+        profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify(changedAnswers)}::jsonb`,
       } : {}),
       updatedAt: new Date(),
     }).where(eq(users.id, user.id)).returning({ id: users.id });

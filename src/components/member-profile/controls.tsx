@@ -24,8 +24,8 @@ function Icon({ name }: { name: string }) {
   return <Image alt="" src={`/icons/navigation/${name}.png`} width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />;
 }
 
-export function EditProfileTrigger({ profile, next, photograph = false, de = false }: {
-  profile: EditableProfile; next?: string | null; photograph?: boolean; de?: boolean;
+export function EditProfileTrigger({ profile, next, photograph = false, introduction = false, de = false }: {
+  profile: EditableProfile; next?: string | null; photograph?: boolean; introduction?: boolean; de?: boolean;
 }) {
   const [open, setOpen] = useState(!photograph && Boolean(next));
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,11 +35,11 @@ export function EditProfileTrigger({ profile, next, photograph = false, de = fal
   }
   return <>
     <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? (de ? "Profilfoto hinzufügen" : "Add a profile photograph") : undefined}
-      className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : "btn btn-primary mt-3"}
+      className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : introduction ? "v6-link inline-flex min-h-11 items-center text-sm" : "btn btn-primary"}
       onClick={() => setOpen(true)}>
-      {photograph ? <ProfileSticker name={profile.name ?? "Your name"} preferences={profile.profileSticker} /> : (de ? "Profil bearbeiten" : "Edit profile")}
+      {photograph ? <ProfileSticker name={profile.name ?? "Your name"} preferences={profile.profileSticker} /> : introduction ? (de ? "Vorstellung hinzufügen" : "Add an introduction") : (de ? "Profil bearbeiten" : "Edit profile")}
     </button>
-    {open && <ProfileForm profile={profile} onClose={close} de={de} />}
+    {open && <ProfileForm profile={profile} onClose={close} de={de} initialTab={introduction ? 1 : 0} />}
   </>;
 }
 

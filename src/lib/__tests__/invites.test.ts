@@ -90,8 +90,9 @@ describe("profile", () => {
     }
   });
 
-  it("caps the description", () => {
-    expect(profileSchema.safeParse({ bio: "x".repeat(601) }).success).toBe(false);
+  it("parses a legacy introduction for comparison with the stored profile", () => {
+    const bio = "x".repeat(601);
+    expect(profileSchema.parse({ bio }).bio).toBe(bio);
   });
 });
 

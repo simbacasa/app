@@ -41,6 +41,7 @@ import { pendingAccountEmail } from "@/lib/account-email";
 import { PersonalMembership } from "@/components/personal-membership";
 import { loadPersonalMembership } from "@/lib/personal-membership";
 import { EditProfileTrigger, ProfileAccountActions } from "./controls";
+import styles from "./view.module.css";
 
 export async function MemberProfile({ id, lang, owner, next }: {
   id: string; lang?: string; owner?: User; next?: string | null;
@@ -119,36 +120,41 @@ export async function MemberProfile({ id, lang, owner, next }: {
   return (
     <div className={`mx-auto max-w-5xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6`} lang={locale}>
       {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
-      <div className="grid gap-6 bg-paper p-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-8 sm:p-7 lg:gap-12">
-        <aside className="flex min-w-0 flex-col items-center gap-3 text-center [overflow-wrap:anywhere]">
-          <div className="w-full max-w-[11.5rem]">
-            {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
-              : <ProfileSticker name={displayName} image={person.image} preferences={person.profileSticker} />}
-          </div>
-          <p className="text-sm text-ink-muted">
-            {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
-          </p>
-          {editableProfile && <EditProfileTrigger de={de} profile={editableProfile} next={next} />}
-          {!isSelf && person.memberStatus === "member" && !person.isBanned && (
-            <ContactReveal welcomeStyle available={person.availableOnTelegram} kind="profile" memberId={id}
-              contactName={firstName} locale={locale} signedIn member={isMember(viewer)}
-              onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />
-          )}
-        </aside>
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          {owner ? <h2 className="v6-h2 text-petrol">{displayName}</h2>
-            : <h1 className="v6-h1 text-petrol">{de ? `Lerne ${firstName} kennen.` : `Meet ${firstName}.`}</h1>}
-          {person.bio?.trim()
-            ? <p className="mt-3 max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>
-            : isSelf && <p className="mt-3 text-sm text-ink-muted">
-              {de ? "Du hast dich noch nicht vorgestellt. Ein paar Zeilen genügen." : "You haven't introduced yourself yet. A few lines go a long way."}
-            </p>}
-          {socialLabel(person.socialUrl) && (
-            <p className="mt-3 text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">{socialLabel(person.socialUrl)}</a></p>
-          )}
-          <ProfileQuestions answers={sharedAnswers} locale={locale} heading={locale === "de" ? `${firstName} kennenlernen.` : `Getting to know ${firstName}.`} />
+      <section className={`${styles.panel} bg-paper`} aria-labelledby="member-profile-name">
+        <div className={styles.portrait}>
+          {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
+            : <ProfileSticker name={person.name?.trim() || displayName} image={person.image} preferences={person.profileSticker} />}
         </div>
-      </div>
+        <div className={styles.details}>
+          <div className={styles.identity}>
+            {owner ? <h2 id="member-profile-name" className="v6-h2 text-petrol">{displayName}</h2>
+              : <h1 id="member-profile-name" className="v6-h1 text-petrol">{de ? `Lerne ${firstName} kennen.` : `Meet ${firstName}.`}</h1>}
+            <p className="mt-1 text-sm text-ink-muted">
+              {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
+            </p>
+            {(editableProfile || (!isSelf && person.memberStatus === "member" && !person.isBanned)) && (
+              <div className="mt-2">
+                {editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} next={next} />
+                  : <ContactReveal welcomeStyle available={person.availableOnTelegram} kind="profile" memberId={id}
+                    contactName={firstName} locale={locale} signedIn member={isMember(viewer)}
+                    onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />}
+              </div>
+            )}
+          </div>
+          {(person.bio?.trim() || editableProfile || socialLabel(person.socialUrl)) && (
+            <div className={styles.introduction}>
+              {person.bio?.trim()
+                ? <p className="max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>
+                : editableProfile && <EditProfileTrigger de={de} profile={editableProfile} introduction />}
+              {socialLabel(person.socialUrl) && (
+                <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">{socialLabel(person.socialUrl)}</a></p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+      {sharedAnswers.length > 0 && <ProfileQuestions answers={sharedAnswers} locale={locale}
+        heading={locale === "de" ? `${firstName} kennenlernen.` : `Getting to know ${firstName}.`} />}
       {owner && <ProfileAccountActions
         supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
         telegramHandle={owner.telegramHandle}
@@ -177,7 +183,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
       {(places.length > 0 || searches.length > 0) && (
       <div className={`grid gap-5 ${places.length > 0 && searches.length > 0 ? "md:grid-cols-2" : ""}`}>
       {places.length > 0 && (
-        <section className="mt-5 sm:mt-7">
+        <section className="mt-4 sm:mt-5">
           <h2 className="v6-h2">{headings.offers}</h2>
           <ul className="mt-2 space-y-1">
             {places.map((place) => {
@@ -198,7 +204,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
       )}
 
       {searches.length > 0 && (
-        <section className="mt-5 sm:mt-7">
+        <section className="mt-4 sm:mt-5">
           <h2 className="v6-h2">{headings.searches}</h2>
           <ul className="mt-2 space-y-1">
             {searches.map(({ request }) => (

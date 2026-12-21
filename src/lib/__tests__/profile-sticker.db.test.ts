@@ -22,7 +22,10 @@ it.skipIf(!hasTestDatabase)("assigns a persistent first-edition colour evenly wi
 
 const memberId = "itest_lion_portrait_save";
 vi.mock("@/lib/session", () => ({
-  requireUser: async () => ({ id: "itest_lion_portrait_save" }),
+  requireUser: async () => {
+    const [profile] = await db!`select id, name, bio, profile_answers as "profileAnswers" from users where id = ${memberId}`;
+    return profile;
+  },
   authErrorResponse: () => undefined,
 }));
 
@@ -65,4 +68,28 @@ it.skipIf(!hasTestDatabase)("validates edited display names and leaves a legacy 
   expect((await save({ name: compound })).status).toBe(200);
   const [saved] = await db!`select name from users where id = ${memberId}`;
   expect(saved.name).toBe(compound);
+});
+
+it.skipIf(!hasTestDatabase)("validates edited introductions and answers while preserving legacy fields", async () => {
+  const { PUT } = await import("@/app/api/profile/route");
+  const save = (details: object) => PUT(new Request("http://localhost/api/profile", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(details),
+  }));
+  const bio = "A\u0301".repeat(501);
+  const legacyAnswer = "界".repeat(201);
+  const answers = db!.json({ perfectSunday: legacyAnswer });
+  await db!`insert into users (id, name, email, bio, profile_answers)
+    values (${memberId}, 'Profile test', 'itest_lion_portrait_save@test.invalid', ${bio}, ${answers})
+    on conflict (id) do update set bio = excluded.bio, profile_answers = excluded.profile_answers`;
+  expect((await save({ bio, profileAnswers: { perfectSunday: legacyAnswer, homeName: "Casa" } })).status).toBe(200);
+  expect((await save({ bio: bio + "x" })).status).toBe(400);
+  expect((await save({ profileAnswers: { perfectSunday: legacyAnswer + "x" } })).status).toBe(400);
+  const [unchanged] = await db!`select bio, profile_answers from users where id = ${memberId}`;
+  expect(unchanged).toEqual({ bio, profile_answers: { perfectSunday: legacyAnswer, homeName: "Casa" } });
+
+  const replacement = "A\u0301".repeat(500);
+  const answer = "界".repeat(200);
+  expect((await save({ bio: replacement, profileAnswers: { perfectSunday: answer } })).status).toBe(200);
+  const [saved] = await db!`select bio, profile_answers from users where id = ${memberId}`;
+  expect(saved).toEqual({ bio: replacement, profile_answers: { perfectSunday: answer, homeName: "Casa" } });
 });

@@ -1,3 +1,4 @@
+import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, profileTextLength } from "./profile-text";
 import { DISPLAY_NAME_LIMIT_MESSAGE, DISPLAY_NAME_MAX, displayNameLength } from "./display-name";
 import { validFlexibleDuration } from "./flexible-search";
 import { supportedCurrencies } from "./currency";
@@ -17,7 +18,7 @@ import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "
 import { z } from "zod";
 import { toDayNumber, todayInBerlin } from "./dates";
 import { areasFor, normaliseNeighbourhoods } from "./areas";
-import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
+import { profilePromptKeys } from "./profile-prompts";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
 import { normaliseApplicationSocialLink, APPLICATION_SOCIAL_LINK_ERROR } from "./social-link";
 import { REQUEST_NOTE_MAX } from "./request-rules";
@@ -42,13 +43,13 @@ const stickerColoursKeys = Object.keys(stickerColours) as (keyof typeof stickerC
 export const profileSchema = z.object({
   profileSticker: z.object({ colour: z.enum(stickerColoursKeys), pattern: z.literal("plain").default("plain") }).optional(),
   name: z.string().trim().optional(),
-  bio: z.string().trim().max(600, "Keep it under 600 characters").optional(),
+  bio: z.string().trim().optional(),
   /** Omitted: keep the current photo. Null: remove it. */
   avatarKey: avatarKey.nullable().optional(),
   avatarId,
   /** Omitted: keep the current link. Empty: remove it. Checked by normaliseSocialLink(). */
   socialUrl: z.string().max(300).nullable().optional(),
-  profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX)).optional(),
+  profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim()).optional(),
 }).refine(({ avatarId, avatarKey }) => avatarId === undefined || avatarKey === undefined,
   "Choose either a photo or an available lion avatar.");
 
@@ -64,7 +65,7 @@ export const joinSchema = z.object({
   }),
   profileAnswer: z.object({
     prompt: z.enum(profilePromptKeys),
-    answer: z.string().trim().min(1).max(PROFILE_ANSWER_MAX),
+    answer: z.string().trim().min(1).refine(answer => profileTextLength(answer) <= PROFILE_ANSWER_MAX, PROFILE_ANSWER_LIMIT_MESSAGE),
   }).optional(),
   avatarKey: avatarKey.nullable().optional(),
   avatarId,

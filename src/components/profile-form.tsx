@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
+import { profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
 import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
+import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, PROFILE_BIO_LIMIT_MESSAGE, PROFILE_BIO_MAX, profileTextLength } from "@/lib/profile-text";
 import { ProfileSticker } from "./profile-sticker";
 import { AvatarPicker } from "./avatar-picker";
 import { UnsavedChanges } from "./unsaved-changes";
@@ -23,14 +24,14 @@ export type EditableProfile = {
 
 const tabs = ["Your sticker", "About you", "A few questions"] as const;
 
-export function ProfileForm({ profile, onClose, de = false }: { profile: EditableProfile; onClose: () => void; de?: boolean }) {
+export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { profile: EditableProfile; onClose: () => void; de?: boolean; initialTab?: 0 | 1 }) {
   const router = useRouter();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const saveLock = useRef(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState<number>(initialTab);
   const [name, setName] = useState(profile.name ?? "");
   const changedName = name.trim() !== (profile.name ?? "").trim();
   const invalidName = changedName ? displayNameError(name) : null;
@@ -56,8 +57,12 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const changedAnswers = Object.fromEntries(profilePromptKeys.flatMap(key =>
-    answers[key] !== undefined && answers[key] !== (profile.profileAnswers[key] ?? "") ? [[key, answers[key]]] : []));
-  const dirty = changedSticker || Boolean(photo) || changedName || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
+    answers[key] !== undefined && answers[key].trim() !== (profile.profileAnswers[key] ?? "").trim() ? [[key, answers[key].trim()]] : []));
+  const changedBio = bio.trim() !== (profile.bio ?? "").trim();
+  const invalidBio = changedBio && profileTextLength(bio) > PROFILE_BIO_MAX;
+  const invalidAnswers = profilePromptKeys.filter(key =>
+    changedAnswers[key] !== undefined && profileTextLength(changedAnswers[key]) > PROFILE_ANSWER_MAX);
+  const dirty = changedSticker || Boolean(photo) || changedName || changedBio || socialUrl !== (profile.socialUrl ?? "")
     || (portrait?.avatarId ? portrait.avatarId !== lionAvatarId(profile.image) : portrait?.avatarKey === null ? Boolean(profile.image) : Boolean(portrait?.avatarKey)) || Object.keys(changedAnswers).length > 0;
   const busy = saving || uploading;
 
@@ -85,11 +90,17 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
       requestAnimationFrame(() => nameInput.current?.focus());
       return;
     }
+    if (invalidBio || invalidAnswers.length) {
+      setTab(invalidBio ? 1 : 2);
+      setError(null);
+      requestAnimationFrame(() => document.getElementById(invalidBio ? `${id}-bio` : `${id}-answer-${invalidAnswers[0]}`)?.focus());
+      return;
+    }
     saveLock.current = true;
     setSaving(true);
     setError(null);
     try {
-      const details = JSON.stringify({ ...(changedName ? { name: name.trim() } : {}), bio, socialUrl, profileAnswers: changedAnswers, ...(changedSticker ? { profileSticker: sticker } : {}), ...(photo ? {} : portrait) });
+      const details = JSON.stringify({ ...(changedName ? { name: name.trim() } : {}), ...(changedBio ? { bio: bio.trim() } : {}), socialUrl, profileAnswers: changedAnswers, ...(changedSticker ? { profileSticker: sticker } : {}), ...(photo ? {} : portrait) });
       const body = photo ? new FormData() : null;
       body?.set("profile", details);
       if (body && photo) body.set("photo", photo);
@@ -174,8 +185,10 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
         <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
           <div className="space-y-4">
             <label className="block"><span className="label">A little about you</span>
-              <textarea className="field min-h-24" value={bio} maxLength={600} onChange={e => setBio(e.target.value)} />
-              <span className="block text-right text-xs text-ink-muted">{bio.length}/600</span>
+              <textarea id={`${id}-bio`} className="field min-h-24" value={bio} onChange={e => setBio(e.target.value)}
+                aria-invalid={invalidBio} aria-describedby={`${id}-bio-count${invalidBio ? ` ${id}-bio-error` : ""}`} />
+              <span id={`${id}-bio-count`} className="block text-right text-xs text-ink-muted">{profileTextLength(bio)}/{PROFILE_BIO_MAX}</span>
+              {invalidBio && <span id={`${id}-bio-error`} className="block text-sm text-petrol">{PROFILE_BIO_LIMIT_MESSAGE}</span>}
             </label>
             <label className="block"><span className="label">Instagram or other social profile (optional)</span>
               <input className="field" value={socialUrl} maxLength={200} inputMode="url" autoCapitalize="none" spellCheck={false}
@@ -187,11 +200,19 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
         <div role="tabpanel" id={`${id}-panel-2`} aria-labelledby={`${id}-tab-2`} hidden={tab !== 2}>
           <div className="space-y-3">
             <p className="text-sm text-ink-muted">A few things about you. Fill in whichever you like.</p>
-            {profilePromptKeys.map(key => <label key={key} className="block">
-              <span className="label">{(de ? profilePromptsDe : profilePrompts)[key]}</span>
-              <textarea rows={2} className="field resize-y [field-sizing:content]" maxLength={PROFILE_ANSWER_MAX}
-                value={answers[key] ?? profile.profileAnswers[key] ?? ""} onChange={e => setAnswers(edits => ({ ...edits, [key]: e.target.value }))} />
-            </label>)}
+            {profilePromptKeys.map(key => {
+              const value = answers[key] ?? profile.profileAnswers[key] ?? "";
+              const invalid = invalidAnswers.includes(key);
+              const fieldId = `${id}-answer-${key}`;
+              return <label key={key} className="block">
+                <span className="label">{(de ? profilePromptsDe : profilePrompts)[key]}</span>
+                <textarea id={fieldId} rows={2} className="field resize-y [field-sizing:content]"
+                  aria-invalid={invalid} aria-describedby={`${fieldId}-count${invalid ? ` ${fieldId}-error` : ""}`}
+                  value={value} onChange={e => setAnswers(edits => ({ ...edits, [key]: e.target.value }))} />
+                <span id={`${fieldId}-count`} className="block text-right text-xs text-ink-muted">{profileTextLength(value)}/{PROFILE_ANSWER_MAX}</span>
+                {invalid && <span id={`${fieldId}-error`} className="block text-sm text-petrol">{PROFILE_ANSWER_LIMIT_MESSAGE}</span>}
+              </label>;
+            })}
           </div>
         </div>
       </fieldset>
