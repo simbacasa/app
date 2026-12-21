@@ -1,3 +1,5 @@
+export const PROFILE_QUESTIONS_HEADING = "The little things";
+
 export const profilePrompts = {
   perfectSunday: "My perfect Sunday...",
   essentialItem: "Something I couldn't live without at home...",

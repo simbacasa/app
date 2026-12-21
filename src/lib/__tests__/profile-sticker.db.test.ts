@@ -75,7 +75,7 @@ it.skipIf(!hasTestDatabase)("validates edited introductions and answers while pr
   const save = (details: object) => PUT(new Request("http://localhost/api/profile", {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(details),
   }));
-  const bio = "A\u0301".repeat(501);
+  const bio = "A\u0301".repeat(601);
   const legacyAnswer = "界".repeat(201);
   const answers = db!.json({ perfectSunday: legacyAnswer });
   await db!`insert into users (id, name, email, bio, profile_answers)
@@ -87,7 +87,7 @@ it.skipIf(!hasTestDatabase)("validates edited introductions and answers while pr
   const [unchanged] = await db!`select bio, profile_answers from users where id = ${memberId}`;
   expect(unchanged).toEqual({ bio, profile_answers: { perfectSunday: legacyAnswer, homeName: "Casa" } });
 
-  const replacement = "A\u0301".repeat(500);
+  const replacement = "A\u0301".repeat(600);
   const answer = "界".repeat(200);
   expect((await save({ bio: replacement, profileAnswers: { perfectSunday: answer } })).status).toBe(200);
   const [saved] = await db!`select bio, profile_answers from users where id = ${memberId}`;

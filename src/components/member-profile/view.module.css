@@ -1,14 +1,14 @@
 .panel {
   display: grid;
   grid-template-columns: minmax(0, 6.25rem) minmax(0, 1fr);
-  gap: .75rem 1rem;
+  gap: .625rem .875rem;
   align-items: center;
-  padding: clamp(.75rem, 3vw, 1.5rem);
+  padding: clamp(.625rem, 2.5vw, 1.125rem);
 }
 
 .portrait {
   width: 100%;
-  max-width: 11.5rem;
+  max-width: 10rem;
   justify-self: center;
 }
 
@@ -24,14 +24,19 @@
 
 @media (min-width: 640px) {
   .panel {
-    grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
-    gap: clamp(1.5rem, 4vw, 2.5rem);
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+    gap: clamp(1rem, 3vw, 1.75rem);
+  }
+
+  .panel:not([data-has-introduction]) {
+    width: fit-content;
+    max-width: 100%;
   }
 
   .details {
     display: grid;
     min-width: 0;
-    gap: .85rem;
+    gap: .625rem;
   }
 }
 

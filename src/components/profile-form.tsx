@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
+import { PROFILE_QUESTIONS_HEADING, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
 import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
@@ -22,7 +22,7 @@ export type EditableProfile = {
   profileSticker?: StickerPreferences | null;
 };
 
-const tabs = ["Your sticker", "About you", "A few questions"] as const;
+const tabs = ["Your sticker", "About you", PROFILE_QUESTIONS_HEADING] as const;
 
 export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { profile: EditableProfile; onClose: () => void; de?: boolean; initialTab?: 0 | 1 }) {
   const router = useRouter();

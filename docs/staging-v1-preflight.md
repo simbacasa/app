@@ -13,7 +13,7 @@
 | Homepage, About and membership | Approved editorial artwork, copy and spacing, shared footer, balanced homepage principles, compact action dialogs and the contribution-jar membership page. |
 | Explore and NoticeGlobe | Destination-based discovery, accessible overlapping-pin menu, geographical scopes, compact Explore controls and home swap quick filter. All 35 approved home illustrations and named fictional characters remain. Imagined cards use the shared stickers and carry explicit editorial labels. |
 | Listing spreads and publishing | Distinct Home Offer and Home Search Magazine Spreads, independent listing and profile links, consistent contact sections, photo upload, crop, ordering and cover selection, and editorial review for manual and AI-assisted posting. |
-| Profiles | One sticker in compact, medium and full sizes, six solid frame colours, seven beige-backed lions, and persistent choices. Member Profile and My Profile share a content-sized introduction with a compact mobile identity layout. The editor counts visible characters and validates edits at 16 for display names, 500 for introductions and 200 for each optional answer. Existing longer values and profile photos are preserved. |
+| Profiles | One sticker in compact, medium and full sizes, six solid frame colours, seven beige-backed lions, and persistent choices. Member Profile and My Profile share a content-sized introduction with a compact mobile identity layout and a narrower desktop panel for sparse profiles. The optional profile section and editor tab use “The little things.” The editor counts visible characters and validates edits at 16 for display names, 600 for introductions and 200 for each optional answer. Existing longer values and profile photos are preserved. |
 | Availability, pricing and matching | Finite and alternative periods, flexible and open-ended searches and offers, continuous-stay matching, mandatory accommodation costs excluding refundable deposits, original listing currencies, cross-currency budgets and stale-rate handling. |
 | Membership, onboarding and My Posts | Existing verification, contact and publishing permissions, lifecycle actions and finite expiration. Notification eligibility and retries retain their existing rules. Open-ended posts stay active while otherwise eligible. |
 | Staging infrastructure | Guarded migrations, isolated outbound configuration, provider permissions and a disabled-by-default staging daily job. |
@@ -42,6 +42,8 @@ The review branch is [release/v1.0-candidate](https://github.com/simbacasa/app/t
 | Release-branch deployment guard | Vercel Git exclusion verified in the candidate. A simulated release-branch build stopped before accessing the database. |
 
 The first editor browser run timed out during local preview warm-up and passed on retry. Next.js reported that local Node runs under Rosetta, which may affect build speed. The tests simulated provider failures without external delivery.
+
+The final profile layout and wording follow-up was checked with the full regression suite, type checking and four focused PostgreSQL profile tests covering the restored 600-character limit and legacy content. The previous full PostgreSQL/PostGIS and production build checks are recorded above.
 
 ## Database verification and approval
 

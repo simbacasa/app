@@ -30,7 +30,7 @@ import { ExperienceBreakdown, experienceCounts } from "@/components/experience-b
 import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
-import { answeredProfilePrompts } from "@/lib/profile-prompts";
+import { PROFILE_QUESTIONS_HEADING, answeredProfilePrompts } from "@/lib/profile-prompts";
 import { ProfileQuestions } from "@/components/profile-questions";
 import { socialLabel } from "@/lib/social-link";
 
@@ -63,6 +63,8 @@ export async function MemberProfile({ id, lang, owner, next }: {
 
   const firstName = person.name?.trim().split(/\s+/)[0] || (de ? "Ein Mitglied" : "A member");
   const sharedAnswers = answeredProfilePrompts(person.profileAnswers);
+  const bio = person.bio?.trim();
+  const publicSocialLabel = socialLabel(person.socialUrl);
   const db = getDb();
   const today = todayInBerlin();
   const showExperiences = experiencesEnabled() && viewer.memberStatus === "member" && !viewer.isBanned
@@ -120,7 +122,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
   return (
     <div className={`mx-auto max-w-5xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6`} lang={locale}>
       {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
-      <section className={`${styles.panel} bg-paper`} aria-labelledby="member-profile-name">
+      <section className={`${styles.panel} bg-paper`} data-has-introduction={Boolean(bio || publicSocialLabel) || undefined} aria-labelledby="member-profile-name">
         <div className={styles.portrait}>
           {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
             : <ProfileSticker name={person.name?.trim() || displayName} image={person.image} preferences={person.profileSticker} />}
@@ -140,21 +142,20 @@ export async function MemberProfile({ id, lang, owner, next }: {
                     onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />}
               </div>
             )}
+            {!bio && editableProfile && <EditProfileTrigger de={de} profile={editableProfile} introduction />}
           </div>
-          {(person.bio?.trim() || editableProfile || socialLabel(person.socialUrl)) && (
+          {(bio || publicSocialLabel) && (
             <div className={styles.introduction}>
-              {person.bio?.trim()
-                ? <p className="max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>
-                : editableProfile && <EditProfileTrigger de={de} profile={editableProfile} introduction />}
-              {socialLabel(person.socialUrl) && (
-                <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">{socialLabel(person.socialUrl)}</a></p>
+              {bio && <p className="max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>}
+              {publicSocialLabel && (
+                <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">{publicSocialLabel}</a></p>
               )}
             </div>
           )}
         </div>
       </section>
       {sharedAnswers.length > 0 && <ProfileQuestions answers={sharedAnswers} locale={locale}
-        heading={locale === "de" ? `${firstName} kennenlernen.` : `Getting to know ${firstName}.`} />}
+        heading={locale === "de" ? `${firstName} kennenlernen.` : PROFILE_QUESTIONS_HEADING} />}
       {owner && <ProfileAccountActions
         supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
         telegramHandle={owner.telegramHandle}
