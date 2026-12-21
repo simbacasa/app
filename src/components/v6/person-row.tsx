@@ -28,7 +28,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
 } & ({ homepage: true; viewer: Parameters<typeof canSeeNames>[0] } | { homepage?: false; viewer: User | null })) {
   const de = locale === "de";
   const identity = canSeeNames(viewer) ? member : null;
-  const name = identity?.name?.trim().split(/\s+/)[0] || (de ? "Ein Mitglied" : "A member");
+  const name = identity?.name?.trim() || (de ? "Ein Mitglied" : "A member");
   const where = [...request.areas, request.city].filter(Boolean).join(", ");
   const [first, ...morePeriods] = requestPeriods(request);
   const unit = { night: "Nacht", week: "Woche", month: "Monat", total: "gesamt" };

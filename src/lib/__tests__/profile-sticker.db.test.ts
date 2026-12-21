@@ -48,3 +48,21 @@ it.skipIf(!hasTestDatabase)("saves and reloads every lion portrait in production
     vi.unstubAllEnvs();
   }
 });
+
+it.skipIf(!hasTestDatabase)("validates edited display names and leaves a legacy name intact when saving other fields", async () => {
+  const { PUT } = await import("@/app/api/profile/route");
+  const legacy = "Alexandria Magdalena Rivera Fernández";
+  await db!`insert into users (id, name, email) values (${memberId}, ${legacy}, 'itest_lion_portrait_save@test.invalid')
+    on conflict (id) do update set name = excluded.name`;
+  const save = (details: object) => PUT(new Request("http://localhost/api/profile", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(details),
+  }));
+  expect((await save({ bio: "I like reading." })).status).toBe(200);
+  expect((await save({ name: "Ána María " + "界".repeat(7) })).status).toBe(400);
+  const [unchanged] = await db!`select name, bio from users where id = ${memberId}`;
+  expect(unchanged).toEqual({ name: legacy, bio: "I like reading." });
+  const compound = "Ána María " + "界".repeat(6);
+  expect((await save({ name: compound })).status).toBe(200);
+  const [saved] = await db!`select name from users where id = ${memberId}`;
+  expect(saved.name).toBe(compound);
+});

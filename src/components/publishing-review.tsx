@@ -34,9 +34,8 @@ export function PublishingReview({ title, media, price, facts, children }: {
 
 export function ReviewSticker({ member, mini = false }: { member: ReviewMember; mini?: boolean }) {
   const name = member.name?.trim() || "A member";
-  const sticker = <ProfileSticker name={name} image={member.image} preferences={member.profileSticker}
-    mini={mini} className={mini ? "rotate-[-3deg]" : "mx-auto max-w-36 sm:max-w-44"} />;
-  return mini ? <span className="flex items-center gap-2 font-retro text-sm text-petrol">{sticker}{name}</span> : sticker;
+  return <ProfileSticker name={name} image={member.image} preferences={member.profileSticker}
+    size={mini ? "compact" : "full"} className={mini ? undefined : "mx-auto max-w-36 sm:max-w-44"} />;
 }
 
 export function ReviewPrivacy({ offer }: { offer?: boolean }) {

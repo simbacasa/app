@@ -1,3 +1,4 @@
+import { displayNameError } from "@/lib/display-name";
 import { validAvatarPhoto } from "@/lib/photo-validation";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -28,6 +29,8 @@ export async function PUT(request: Request) {
     }
 
     const { name, bio, socialUrl, profileAnswers, profileSticker } = parsed.data;
+    const nameError = name === undefined ? null : displayNameError(name, user.name);
+    if (nameError) return Response.json({ error: nameError }, { status: 400 });
     let image = profilePortraitImage(parsed.data);
     const social = socialUrl === undefined ? undefined : normaliseSocialLink(socialUrl);
     if (social && "error" in social) return Response.json({ error: social.error }, { status: 400 });
@@ -48,7 +51,7 @@ export async function PUT(request: Request) {
     }
     if (uploadedKey && image) pendingProfile = { userId: user.id, image };
     const [saved] = await getDb().update(users).set({
-      ...(name !== undefined ? { name: name || null } : {}),
+      ...(name !== undefined && name !== user.name?.trim() ? { name } : {}),
       ...(bio !== undefined ? { bio: bio || null } : {}),
       ...(image !== undefined ? { image } : {}),
       ...(profileSticker ? { profileSticker } : {}),

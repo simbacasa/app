@@ -865,8 +865,8 @@ button.globeMarker:is(:hover, :active, :focus) {
   text-decoration-thickness: 1px;
 }
 
-.postcardCard [data-postcard-copy] > [data-postcard-meta] { margin-top: auto; padding-top: 4px; }
-.postcardCard [data-postcard-meta] + [data-postcard-action] { margin-top: 0; }
+.postcardCard [data-postcard-copy] > [data-postcard-meta] { justify-content: center; margin-top: .5rem; }
+.postcardCard [data-postcard-meta] + [data-postcard-action] { align-self: center; margin-top: .25rem; }
 
 @media (max-width: 319px) {
   .postcardCard article[data-discovery-card] {

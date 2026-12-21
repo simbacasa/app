@@ -42,7 +42,7 @@
 .portrait { rotate: 2deg; }
 .offerSidebar { grid-area: sidebar; min-width: 0; display: grid; align-content: start; gap: .75rem; }
 .offerSidebar > aside:empty { display: none; }
-.offerPortrait { width: min(100%, 8.75rem); }
+.offerPortrait { width: min(100%, 8.5rem); }
 .offerIdentity { display: flex; flex-direction: column; align-items: center; text-align: center; }
 
 .priceList {
@@ -74,8 +74,6 @@
   }
   .offerSidebar[data-can-stick] { position: sticky; top: 1rem; align-self: start; }
   .offerHeader { padding-block-start: .55rem; }
-  .offerPortrait { width: clamp(4rem, 7.8vw, 7rem); }
-  .offerIdentity { flex-direction: row; text-align: start; }
 }
 
 .layout {

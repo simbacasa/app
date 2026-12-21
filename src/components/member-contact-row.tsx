@@ -20,16 +20,13 @@ export function MemberContactRow({ kind, member, locale, extra, children, overvi
 }) {
   const copy = contactCopy[locale];
   const label = kind === "offer" ? copy.sharedBy : copy.postedBy;
-  const displayName = (overview || sidebar ? member?.name?.trim().split(/\s+/)[0] : member?.name?.trim()) || copy.anonymous;
+  const displayName = member?.name?.trim() || copy.anonymous;
   const identity = (
     <>
-      <ProfileSticker mini={kind === "offer"} name={displayName} image={member?.image} preferences={member?.profileSticker}
+      <ProfileSticker size="compact" name={displayName} image={member?.image} preferences={member?.profileSticker}
         className={kind === "search" ? "max-w-20 shrink-0" : undefined} />
       <span className="preview-member-identity min-w-0 text-left [overflow-wrap:anywhere]">
         <span className="block text-xs leading-tight text-ink-muted">{label}</span>
-        {kind === "offer" && <span className="display block text-xl font-medium leading-tight text-ink underline-offset-2 group-hover/profile-link:underline group-focus-visible/profile-link:underline">
-          {displayName}
-        </span>}
       </span>
     </>
   );
@@ -37,7 +34,7 @@ export function MemberContactRow({ kind, member, locale, extra, children, overvi
     <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 ${sidebar ? "" : "border-y border-line py-1.5"} ${overview ? "preview-member-row" : ""}`}>
       <div className="flex min-w-0 flex-[1_1_7rem] items-center gap-2">
         {member ? (
-          <Link href={`/members/${member.id}`} data-artwork-link className="group/profile-link inline-flex min-h-11 min-w-0 items-center gap-1.5">
+          <Link href={`/members/${member.id}`} data-artwork-link className="group/profile-link flex min-h-11 w-full min-w-0 items-center gap-1.5">
             {identity}
           </Link>
         ) : overview ? (
@@ -93,10 +90,10 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
 
   if (compact && !actionsOnly) {
     if (!visible) return null;
-    const name = (kind === "offer" ? visible.name?.trim() : visible.name?.trim().split(/\s+/)[0]) || contactCopy[locale].anonymous;
-    return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
-      <Link href={`/members/${visible.id}`} aria-label={kind === "offer" ? name : undefined} data-artwork-link className="relative z-10 inline-flex min-h-11 min-w-0 items-center gap-1.5 text-sm text-petrol">
-        <ProfileSticker compact={kind === "offer"} name={name} image={visible.image} preferences={visible.profileSticker}
+    const name = visible.name?.trim() || contactCopy[locale].anonymous;
+    return <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+      <Link href={`/members/${visible.id}`} aria-label={kind === "offer" ? name : undefined} data-artwork-link className="relative z-10 block w-24 max-w-full text-petrol">
+        <ProfileSticker size="compact" name={name} image={visible.image} preferences={visible.profileSticker}
           className={kind === "search" ? "max-w-20 shrink-0" : undefined} />
       </Link>
       {showContact && <div className="relative z-10">{action}</div>}

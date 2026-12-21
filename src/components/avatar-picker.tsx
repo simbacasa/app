@@ -59,31 +59,28 @@ export function AvatarPicker({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Avatar name={name} image={preview} size={72} />
-        <div className="flex flex-wrap gap-2">
-          <label className="btn btn-secondary relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-petrol">
-            <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} className="sr-only" disabled={uploading}
-                   onChange={(e) => { const file = e.target.files?.[0]; if (file) void openCrop(async () => file); e.target.value = ""; }} />
-            {uploading ? (de ? "Wird geöffnet…" : "Opening…")
-              : (de ? "Foto hochladen" : "Upload a photo")}
-          </label>
-          {isPhoto && <button type="button" className="btn btn-secondary" disabled={uploading} onClick={() => {
-            if (preview) void openCrop(async () => {
-              const response = await fetch(preview);
-              if (!response.ok) throw new Error();
-              return response.blob();
-            });
-          }}>{de ? "Ausschnitt anpassen" : "Adjust crop"}</button>}
-          {isPhoto && (
-            <button type="button" onClick={() => { setPreview(null); onPhoto(null); onChange({ avatarKey: null }); }}
-              className="btn btn-secondary" disabled={uploading}>Remove</button>
-          )}
-        </div>
+      <div className="flex flex-wrap gap-2">
+        <label className="btn btn-secondary relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-petrol">
+          <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} className="sr-only" disabled={uploading}
+                 onChange={(e) => { const file = e.target.files?.[0]; if (file) void openCrop(async () => file); e.target.value = ""; }} />
+          {uploading ? (de ? "Wird geöffnet…" : "Opening…")
+            : isPhoto ? (de ? "Foto ändern" : "Change photo") : (de ? "Foto hochladen" : "Upload a photo")}
+        </label>
+        {isPhoto && <button type="button" className="btn btn-secondary" disabled={uploading} onClick={() => {
+          if (preview) void openCrop(async () => {
+            const response = await fetch(preview);
+            if (!response.ok) throw new Error();
+            return response.blob();
+          });
+        }}>{de ? "Ausschnitt anpassen" : "Adjust crop"}</button>}
+        {isPhoto && (
+          <button type="button" onClick={() => { setPreview(null); onPhoto(null); onChange({ avatarKey: null }); }}
+            className="v6-link min-h-11 px-1 text-sm" disabled={uploading}>{de ? "Foto entfernen" : "Remove photo"}</button>
+        )}
       </div>
       <div className="space-y-2">
           <p className="text-sm text-ink-muted">{caption}</p>
-          <div role="group" aria-label={caption} className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+          <div role="group" aria-label={caption} className="grid max-w-sm grid-cols-4 gap-2">
             {lionAvatarIds.map(id => (
               <button key={id} type="button"
                 disabled={uploading} aria-label={lionAvatarLabels[id]} title={lionAvatarLabels[id]}

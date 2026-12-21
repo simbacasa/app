@@ -21,12 +21,12 @@ export function ListingContactSection({ member, locale, experienceCount = 0, con
   return (
     <aside aria-label={locale === "de" ? "Kontakt zum Angebot" : "Listing contact"} className={`listing-contact-sidebar min-w-0 ${className}`}>
       {(member || children || contact) && (
-        <div className={`${styles.member} space-y-3`}>
+        <div className={`${styles.member} grid justify-items-center gap-4 text-center`}>
           {member && href && (
-            <div className="min-w-0 [overflow-wrap:anywhere]">
+            <div className="w-full min-w-0 [overflow-wrap:anywhere]">
               <Link href={href} aria-label={profileLabel} data-artwork-link className={`${styles.offerIdentity} min-h-11 max-w-full gap-3 text-petrol`}>
                 <span className={`${styles.portrait} ${styles.offerPortrait} block shrink-0`}>
-                  <ProfileSticker name={member.name?.trim() || copy.anonymous} image={member.image} preferences={member.profileSticker} />
+                  <ProfileSticker size="medium" name={member.name?.trim() || copy.anonymous} image={member.image} preferences={member.profileSticker} />
                 </span>
                 <span data-interaction-label className="font-retro text-lg">{profileLabel}</span>
               </Link>

@@ -288,8 +288,7 @@ function HostFree({ listing, locale }: { listing: ResultListing; locale: "en" | 
 function HostLine({ host }: { host: ResultHost }) {
   return (
     <Link href={`/members/${encodeURIComponent(host.id)}`} className="mt-auto pt-3 flex items-center gap-2 text-xs text-ink-muted">
-      <ProfileSticker mini name={host.name || "A member"} image={host.image} preferences={host.profileSticker} />
-      <span className="truncate">Shared by <span className="text-ink font-medium">{host.name?.trim() || "a member"}</span></span>
+      <ProfileSticker size="compact" name={host.name || "A member"} image={host.image} preferences={host.profileSticker} />
     </Link>
   );
 }

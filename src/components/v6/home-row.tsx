@@ -35,7 +35,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const destination = href ?? `/listing/${home.id}${de ? "?lang=de" : ""}`;
   const homepage = homepageHost !== undefined;
   const hostName = homepageHost?.name?.trim();
-  const portrait = hostName && <ProfileSticker compact name={hostName} image={homepageHost?.image} preferences={homepageHost?.profileSticker} />;
+  const portrait = hostName && <ProfileSticker size="compact" name={hostName} image={homepageHost?.image} preferences={homepageHost?.profileSticker} />;
   const photos = home.photoKeys?.length ? home.photoKeys : home.coverPhotoKey ? [home.coverPhotoKey] : [];
   const cover = photos[0] ? <div className={cardPhotoAspect}>
     <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
@@ -84,7 +84,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
         {homepage && hostName && <div data-postcard-meta={discovery || undefined}
           className="mt-2 flex items-center gap-2 text-sm text-petrol">
           {profileHref && !previewOnly ? <Link href={profileHref} aria-label={hostName} data-artwork-link
-            className="inline-flex min-w-0 min-h-11 items-center">{portrait}</Link>
+            className="block w-24 max-w-full">{portrait}</Link>
             : portrait}
         </div>}
         {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
@@ -93,7 +93,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
         </Link>}
       </div>
       {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}
-      {!homepage && footer && <div data-offer-footer className="mt-1">{footer}</div>}
+      {!homepage && footer && <div data-offer-footer className="mt-3 pb-2 pt-2">{footer}</div>}
     </article>
   );
 }

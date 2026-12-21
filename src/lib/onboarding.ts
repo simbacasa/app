@@ -1,3 +1,4 @@
+import { displayNameError } from "./display-name";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
@@ -24,6 +25,9 @@ export async function saveOnboardingProfile(
 ): Promise<Outcome> {
   if (user.isBanned || user.memberStatus === "rejected") return { ok: false, message: "Your request to join wasn’t approved." };
 
+  const nameError = displayNameError(profile.name, user.name);
+  if (nameError) return { ok: false, message: nameError };
+
   const social = normaliseApplicationSocialLink(profile.application.socialUrl);
   if ("error" in social) return { ok: false, message: social.error };
 
@@ -40,7 +44,7 @@ export async function saveOnboardingProfile(
   const image = profilePortraitImage(profile);
   const now = new Date();
   const [saved] = await getDb().update(users).set({
-    name: profile.name,
+    ...(profile.name.trim() !== user.name?.trim() ? { name: profile.name.trim() } : {}),
     applicationProfile: {
       ...profile.application,
       ...(user.applicationProfile?.referralSource ? { referralSource: user.applicationProfile.referralSource } : {}),

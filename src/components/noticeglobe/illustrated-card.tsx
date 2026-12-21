@@ -50,6 +50,9 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
   const { title, caption, art, from, host } = illustratedScene(place, category, de);
   const home = category === "home";
   const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
+  const label = de
+    ? (home ? "Ein erfundenes Zuhause" : "Eine erfundene Wohnsuche")
+    : (home ? "An imagined home" : "An imagined home search");
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
     className={`${home ? polaroidGridCard : profileStickerFrame} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
     {home ? <div data-postcard-media className="w-full p-[5px] sm:p-2">
@@ -64,11 +67,11 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
         {home && <h4 className="public-card-title text-petrol-deep">{title}</h4>}
         {from && <h4 className="public-card-title text-petrol-deep">{de ? `Aus ${from}` : `From ${from}`}</h4>}
         <p className="mt-1 text-sm text-ink-muted">{caption}</p>
+        <p className="mt-1 text-sm italic text-petrol">{label}</p>
       </div>
-      {home && <div data-postcard-meta className="mt-2 flex items-center gap-2 text-sm text-petrol">
-        <ProfileSticker mini name={host.title} image={`/brand/noticeglobe/illustrations/${host.art}.webp`}
+      {home && <div data-postcard-meta className="flex items-center">
+        <ProfileSticker size="compact" name={host.title} image={`/brand/noticeglobe/illustrations/${host.art}.webp`}
           preferences={characterSticker(host.art)} />
-        <span>{host.title}</span>
       </div>}
     </div>
   </article>;

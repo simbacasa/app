@@ -42,6 +42,8 @@ export function getAuth() {
 
     // Telegram is the only way in: no passwords, no email links.
     emailAndPassword: { enabled: false },
+    // Profile edits use /api/profile, where SimbaCasa validates display names and portraits.
+    disabledPaths: ["/update-user"],
 
     databaseHooks: {
       session: { create: { after: (session) => syncTelegramIdentity(session.userId) } },

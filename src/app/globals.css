@@ -2689,6 +2689,3 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 [data-offer-composition="beside"] > [data-postcard-meta] { padding-block-start: 0; }
 [data-offer-composition="beside"] > [data-postcard-action] { grid-column: 1 / -1; }
-@media (max-width: 430px) {
-  [data-postcard-copy] > [data-postcard-meta] [data-sticker-art] { max-width: 3.25rem; }
-}

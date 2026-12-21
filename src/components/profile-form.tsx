@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
 import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
+import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
 import { ProfileSticker } from "./profile-sticker";
 import { AvatarPicker } from "./avatar-picker";
 import { UnsavedChanges } from "./unsaved-changes";
@@ -20,7 +21,7 @@ export type EditableProfile = {
   profileSticker?: StickerPreferences | null;
 };
 
-const tabs = ["Your sticker", "About you", "Getting to know you"] as const;
+const tabs = ["Your sticker", "About you", "A few questions"] as const;
 
 export function ProfileForm({ profile, onClose, de = false }: { profile: EditableProfile; onClose: () => void; de?: boolean }) {
   const router = useRouter();
@@ -31,6 +32,8 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [tab, setTab] = useState(0);
   const [name, setName] = useState(profile.name ?? "");
+  const changedName = name.trim() !== (profile.name ?? "").trim();
+  const invalidName = changedName ? displayNameError(name) : null;
   const [bio, setBio] = useState(profile.bio ?? "");
   const [socialUrl, setSocialUrl] = useState(profile.socialUrl ?? "");
   const [portrait, setPortrait] = useState<ProfilePortraitChange>();
@@ -54,7 +57,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   const [error, setError] = useState<string | null>(null);
   const changedAnswers = Object.fromEntries(profilePromptKeys.flatMap(key =>
     answers[key] !== undefined && answers[key] !== (profile.profileAnswers[key] ?? "") ? [[key, answers[key]]] : []));
-  const dirty = changedSticker || Boolean(photo) || name !== (profile.name ?? "") || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
+  const dirty = changedSticker || Boolean(photo) || changedName || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
     || (portrait?.avatarId ? portrait.avatarId !== lionAvatarId(profile.image) : portrait?.avatarKey === null ? Boolean(profile.image) : Boolean(portrait?.avatarKey)) || Object.keys(changedAnswers).length > 0;
   const busy = saving || uploading;
 
@@ -76,9 +79,9 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || saveLock.current) return;
-    if (!name.trim()) {
+    if (invalidName) {
       setTab(0);
-      setError(de ? "Gib einen Anzeigenamen ein." : "Enter a display name.");
+      setError(invalidName);
       requestAnimationFrame(() => nameInput.current?.focus());
       return;
     }
@@ -86,7 +89,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
     setSaving(true);
     setError(null);
     try {
-      const details = JSON.stringify({ name, bio, socialUrl, profileAnswers: changedAnswers, ...(changedSticker ? { profileSticker: sticker } : {}), ...(photo ? {} : portrait) });
+      const details = JSON.stringify({ ...(changedName ? { name: name.trim() } : {}), bio, socialUrl, profileAnswers: changedAnswers, ...(changedSticker ? { profileSticker: sticker } : {}), ...(photo ? {} : portrait) });
       const body = photo ? new FormData() : null;
       body?.set("profile", details);
       if (body && photo) body.set("photo", photo);
@@ -129,10 +132,20 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
       <fieldset disabled={saving}>
         <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} hidden={tab !== 0}>
           <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
-            <ProfileSticker className="mx-auto w-full max-w-48 self-start" name={name.trim() || "Your name"} image={previewImage} preferences={sticker} />
+            <figure className="grid justify-items-center gap-2 self-start text-center">
+              <ProfileSticker className="max-w-48" name={name.trim() || "Your name"} image={previewImage} preferences={sticker} />
+              <figcaption className="text-sm text-ink-muted">Your live sticker preview.</figcaption>
+            </figure>
             <div className="space-y-4">
               <label className="block"><span className="label">Display name</span>
-                <input ref={nameInput} className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+                <input ref={nameInput} className="field" value={name}
+                  aria-describedby={`${id}-name-hint ${id}-name-count${invalidName ? ` ${id}-name-error` : ""}`}
+                  aria-invalid={Boolean(invalidName)} onChange={e => setName(e.target.value)} />
+                <span className="mt-1 flex justify-between gap-2 text-xs text-ink-muted">
+                  <span id={`${id}-name-hint`}>First name or nickname.</span>
+                  <span id={`${id}-name-count`}>{displayNameLength(name)}/{DISPLAY_NAME_MAX}</span>
+                </span>
+                {invalidName && <span id={`${id}-name-error`} className="mt-1 block text-sm text-petrol">{invalidName}</span>}
               </label>
 
               <fieldset>
@@ -144,7 +157,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
                       onClick={() => setSticker({ colour, pattern: "plain" })}
                       className="group grid min-h-11 min-w-0 place-items-center outline-offset-2 focus-visible:outline-2 focus-visible:outline-petrol">
                       <span aria-hidden="true"
-                        className="grid size-7 place-items-center border border-petrol font-retro text-petrol group-hover:outline group-hover:outline-offset-2 group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2"
+                        className="grid size-9 max-w-full place-items-center border border-petrol font-retro text-lg text-petrol shadow-[inset_1px_1px_#ffffff80] group-hover:outline group-hover:outline-offset-2 group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2"
                         style={{ backgroundColor: stickerColours[colour].colour }}>
                         {sticker.colour === colour ? "✓" : null}
                       </span>
@@ -152,7 +165,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
                   ))}
                 </div>
               </fieldset>
-              <div><span className="label">Profile picture</span>
+              <div><p className="label">Profile picture</p>
                 <AvatarPicker de={de} name={name || profile.name} initialImage={profile.image} onChange={setPortrait} onPhoto={setPhoto} onError={setError} onUploading={setUploading} />
               </div>
             </div>

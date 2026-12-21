@@ -1,3 +1,4 @@
+import { DISPLAY_NAME_LIMIT_MESSAGE, DISPLAY_NAME_MAX, displayNameLength } from "./display-name";
 import { validFlexibleDuration } from "./flexible-search";
 import { supportedCurrencies } from "./currency";
 import { OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit } from "./offer-title";
@@ -40,7 +41,7 @@ const stickerColoursKeys = Object.keys(stickerColours) as (keyof typeof stickerC
 /** The editable part of a profile. The Telegram @username comes from Telegram. */
 export const profileSchema = z.object({
   profileSticker: z.object({ colour: z.enum(stickerColoursKeys), pattern: z.literal("plain").default("plain") }).optional(),
-  name: z.string().trim().max(80).optional(),
+  name: z.string().trim().optional(),
   bio: z.string().trim().max(600, "Keep it under 600 characters").optional(),
   /** Omitted: keep the current photo. Null: remove it. */
   avatarKey: avatarKey.nullable().optional(),
@@ -54,7 +55,8 @@ export const profileSchema = z.object({
 /** Private introduction collected before House Rules. */
 export const joinSchema = z.object({
   code: z.string().trim().min(1).max(64).nullable(),
-  name: z.string().trim().min(1, "Enter the name you’d like us to use.").max(80),
+  name: z.string().trim().min(1, "Enter the name you’d like us to use.")
+    .refine(name => displayNameLength(name) <= DISPLAY_NAME_MAX, DISPLAY_NAME_LIMIT_MESSAGE),
   application: z.object({
     motivation: z.string().trim().min(1, "Tell us a little about what brought you here.").max(APPLICATION_MOTIVATION_MAX),
     socialUrl: z.string().trim().min(1, "Add a link or choose to continue without one.").max(200)
