@@ -64,7 +64,7 @@ export async function communityInsights(period: Period) {
     ) select count(*)::int as samples, avg(days)::float as mean,
       percentile_cont(0.5) within group (order by days) as median from durations`,
     raw`select
-      (select count(*)::int from listings l where status='published' and not exists
+      (select count(*)::int from listings l where status='published' and l.open_ended_start_day IS NULL and not exists
         (select 1 from availability_blocks a where a.listing_id=l.id and a.end_day > ${todayInBerlin()})) as expired_offers,
       (select count(*)::int from housing_requests where status='expired' or (status in ('open','paused') and check_out <= ${todayInBerlin()})) as expired_searches,
       (select count(*)::int from listings where status in ('hidden','archived')) as hidden_or_archived,

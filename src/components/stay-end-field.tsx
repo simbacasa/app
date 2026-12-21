@@ -5,7 +5,7 @@ import { stayEnd, stayUnits, type DatedPeriod, type StayUnit } from "@/lib/avail
 
 const germanUnits = { days: "Tage", weeks: "Wochen", months: "Monate", years: "Jahre" };
 
-export function AvailabilityPeriod({ period, onChange, startId, endId, min, de = false, startHint, endHint }: {
+export function AvailabilityPeriod({ period, onChange, startId, endId, min, de = false, startHint, endHint, specificOnly = false }: {
   period: DatedPeriod;
   onChange: (period: DatedPeriod) => void;
   startId?: string;
@@ -14,10 +14,11 @@ export function AvailabilityPeriod({ period, onChange, startId, endId, min, de =
   de?: boolean;
   startHint?: ReactNode;
   endHint?: ReactNode;
+  specificOnly?: boolean;
 }) {
   const name = useId();
   const [length, setLength] = useState<{ count: string; unit: StayUnit; start: string; end: string } | null>(null);
-  const byLength = length !== null && period.start === length.start && period.end === length.end;
+  const byLength = !specificOnly && length !== null && period.start === length.start && period.end === length.end;
 
   function applyLength(start: string, count: string, unit: StayUnit) {
     const end = stayEnd(start, Number(count), unit);
@@ -26,7 +27,7 @@ export function AvailabilityPeriod({ period, onChange, startId, endId, min, de =
   }
 
   return <div className="space-y-3">
-    <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+    {!specificOnly && <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
       <legend className="sr-only">{de ? "Art der Verfügbarkeit" : "Availability type"}</legend>
       <label className="inline-flex min-h-8 items-center gap-2 text-sm">
         <input type="radio" name={name} checked={!byLength} onChange={() => setLength(null)} />
@@ -40,7 +41,7 @@ export function AvailabilityPeriod({ period, onChange, startId, endId, min, de =
         }} />
         {de ? "Bestimmte Dauer" : "A certain length of time"}
       </label>
-    </fieldset>
+    </fieldset>}
     <div className="grid gap-3 min-[380px]:grid-cols-2">
       <div className="min-w-0">
         <label className="label" htmlFor={startId ?? `${name}-start`}>{de ? "Einzug" : "Move in"}</label>

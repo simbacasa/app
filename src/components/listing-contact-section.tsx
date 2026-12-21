@@ -1,64 +1,46 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Avatar } from "@/components/avatar";
+import { ProfileSticker } from "@/components/profile-sticker";
+import type { StickerPreferences } from "@/lib/profile-sticker";
+import styles from "./listing-spread.module.css";
 import { contactCopy } from "@/lib/contact-copy";
 
-export function ListingContactSection({ kind, member, locale, experienceCount = 0, experiences, contact, supporting, children, className = "" }: {
-  kind: "offer" | "search";
-  member: { id: string; name: string | null; image: string | null; idChecked: boolean } | null;
+export function ListingContactSection({ member, locale, experienceCount = 0, contact, children, className = "" }: {
+  member: { id: string; name: string | null; image: string | null; profileSticker?: StickerPreferences | null; idChecked: boolean } | null;
   locale: "en" | "de";
   experienceCount?: number;
-  experiences?: ReactNode;
   contact?: ReactNode;
-  supporting?: ReactNode;
   children?: ReactNode;
   className?: string;
 }) {
   const copy = contactCopy[locale];
   const firstName = member?.name?.trim().split(/\s+/)[0];
-  const href = member && `/members/${encodeURIComponent(member.id)}`;
+  const profileLabel = firstName ? (locale === "de" ? `${firstName} kennenlernen ›` : `Meet ${firstName} ›`) : (locale === "de" ? "Profil ansehen ›" : "View profile ›");
+  const href = member && `/members/${encodeURIComponent(member.id)}${locale === "de" ? "?lang=de" : ""}`;
 
   return (
-    <aside aria-label="Listing contact" className={`listing-contact-sidebar min-w-0 self-start space-y-3 ${member ? "pt-4" : ""} ${className}`}>
+    <aside aria-label={locale === "de" ? "Kontakt zum Angebot" : "Listing contact"} className={`listing-contact-sidebar min-w-0 ${className}`}>
       {(member || children || contact) && (
-        <div className="retro-card space-y-3 border border-petrol/70 bg-paper p-3 sm:p-4">
+        <div className={`${styles.member} space-y-3`}>
           {member && href && (
-            <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
-              <Link href={href} aria-label={`View ${firstName || "member"} profile`} className="-mt-7 ml-1 block -rotate-6">
-                <Avatar name={firstName ?? null} image={member.image} size="profile" />
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <Link href={href} aria-label={profileLabel} data-artwork-link className={`${styles.offerIdentity} min-h-11 max-w-full gap-3 text-petrol`}>
+                <span className={`${styles.portrait} ${styles.offerPortrait} block shrink-0`}>
+                  <ProfileSticker name={member.name?.trim() || copy.anonymous} image={member.image} preferences={member.profileSticker} />
+                </span>
+                <span data-interaction-label className="font-retro text-lg">{profileLabel}</span>
               </Link>
-              <div className="min-w-0 [overflow-wrap:anywhere]">
-                <p className="text-sm text-ink-muted">{kind === "offer" ? copy.sharedBy : copy.postedBy}</p>
-                <h2 className="v6-h2 text-petrol"><Link href={href}>{firstName || copy.anonymous}</Link></h2>
-                <div className="flex flex-wrap gap-x-3">
-                  <Link href={href} className="v6-link inline-flex min-h-7 items-center py-1 text-sm">View profile ›</Link>
-                  {experienceCount > 0 && (
-                    <Link href={`${href}#home-sharing-experiences`} className="v6-link inline-flex min-h-7 items-center py-1 text-sm">
-                      {experienceCount} home-sharing {experienceCount === 1 ? "experience" : "experiences"}
-                    </Link>
-                  )}
-                </div>
-              </div>
+              {experienceCount > 0 && (
+                <div><Link href={`${href}#home-sharing-experiences`} className="v6-link inline-flex min-h-7 items-center py-1 text-sm">
+                  {locale === "de" ? `${experienceCount} Wohnerfahrungen` : `${experienceCount} home-sharing ${experienceCount === 1 ? "experience" : "experiences"}`}
+                </Link></div>
+              )}
             </div>
           )}
           {children}
           {contact}
         </div>
       )}
-      {experiences}
-      {supporting}
     </aside>
-  );
-}
-
-export function ListingContactNotes({ report, className = "" }: { report?: ReactNode; className?: string }) {
-  return (
-    <div className={`px-1 text-xs text-ink-muted ${className}`}>
-      <p>Arrange rental terms and payments directly with each other.</p>
-      <div className="flex flex-wrap gap-x-4">
-        <Link href="/about#trust" className="v6-link inline-flex min-h-11 items-center text-sm">A community built on trust</Link>
-        {report}
-      </div>
-    </div>
   );
 }

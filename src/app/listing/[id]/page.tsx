@@ -1,3 +1,9 @@
+import { advertisedPrice } from "@/lib/accommodation-cost";
+import { convertIndicative } from "@/lib/exchange-rates";
+import { todayInBerlin as rateDate } from "@/lib/dates";
+import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
+import { swapListingIds } from "@/lib/swap";
+import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { HiddenPostNotice } from "@/components/hidden-post-notice";
 import { countryName } from "@/lib/explore-locations";
 import { experienceCounts } from "@/components/experience-breakdown";
@@ -14,7 +20,6 @@ import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
-import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
@@ -26,13 +31,15 @@ import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { listingDetailCopy, listingDetailRate, listingStayLength } from "@/lib/listing-detail-copy";
 import { ListingFacts, ListingStory, type OverviewFact } from "@/components/listing-overview";
+import { mandatoryCostDetails } from "@/lib/utilities";
+import { addressRegistrationLabel, addressRegistrationStatus } from "@/lib/address-registration";
 import { formatFixedStayPrice, formatMoney, quotedRates } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
-import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-guide";
+import { OfferStickySidebar } from "@/components/offer-sticky-sidebar";
 import { ContactReveal } from "@/components/contact-reveal";
 import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
-import { ListingContactNotes, ListingContactSection } from "@/components/listing-contact-section";
+import { ListingContactSection } from "@/components/listing-contact-section";
 import { contactAvailableSql } from "@/lib/contact";
 import { offerPublicArea } from "@/lib/offer-public-area";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
@@ -41,6 +48,7 @@ import { DetailFitNote } from "@/components/detail-fit-note";
 import { bestHomeFit, homeFit, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
 import { formatRange } from "@/lib/dates";
+import styles from "@/components/listing-spread.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +58,7 @@ export default async function ListingPage({ params, searchParams }: {
   const id = Number((await params).id);
   const { posted, fromSearch, lang, from } = await searchParams;
   const locale: "en" | "de" = lang === "de" ? "de" : "en";
+  const de = locale === "de";
   const justPosted = posted === "1";
   const searchUrl = typeof fromSearch === "string" && fromSearch.startsWith("/search?") ? fromSearch : null;
   if (!Number.isInteger(id)) notFound();
@@ -63,7 +72,7 @@ export default async function ListingPage({ params, searchParams }: {
 
   const isOwner = viewer?.id === listing.hostId;
   if (!isOwner && listing.status === "hidden") notFound();
-  const [eligibleOwner] = await getDb().select({ availableOnTelegram: contactAvailableSql() }).from(users)
+  const [eligibleOwner] = await getDb().select({ availableOnTelegram: contactAvailableSql(), profileSticker: users.profileSticker }).from(users)
     .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
   if (!eligibleOwner && !isOwner) notFound();
   const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
@@ -84,7 +93,6 @@ export default async function ListingPage({ params, searchParams }: {
       <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this member"} showAll />
     </OfferExperiences>
   );
-  const contactNotes = <ListingContactNotes report={!isOwner && <ReportButton listingId={listing.id} locale={locale} />} />;
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
@@ -92,34 +100,46 @@ export default async function ListingPage({ params, searchParams }: {
   if (!isOwner && live) {
     const fromUrl = wantsFromSearchUrl(searchUrl);
     if (fromUrl) {
-      const f = homeFit(listing, fromUrl);
-      if (f) fit = { fit: f, against: `with the search you came from, ${formatRange(fromUrl.checkIn, fromUrl.checkOut)}` };
+      const differentCurrency = fromUrl.budgetCurrency && fromUrl.budgetCurrency !== listing.currency;
+      const converted = differentCurrency && fromUrl.budgetCents !== null
+        ? convertIndicative(fromUrl.budgetCents, fromUrl.budgetCurrency!, listing.currency, await exchangeRateSnapshot(), rateDate())
+        : fromUrl.budgetCents;
+      const f = homeFit(listing, { ...fromUrl, budgetCents: converted ?? null,
+        budgetCurrencyUnknown: converted === undefined }, locale);
+      if (f && differentCurrency && converted !== undefined && converted !== null && f.reasons.length) {
+        f.reasons.push(de ? "Währungsumrechnung ist ungefähr." : "Currency conversion is approximate.");
+      }
+      if (f) fit = { fit: f, against: `${de ? "Verglichen mit deiner Suche" : fromUrl.browsingCriteria ? "with your current Explore filters" : "with the search you came from"}, ${formatRange(fromUrl.checkIn, fromUrl.checkOut, locale)}` };
     } else if (viewer.idCheckStatus === "verified") {
-      const best = bestHomeFit(listing, (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest));
+      const searches = (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest);
+      const rates = searches.some(search => search.maxBudgetCents !== null && search.currency !== listing.currency)
+        ? await exchangeRateSnapshot() : null;
+      const best = bestHomeFit(listing, searches, locale, rates);
       if (best) fit = { fit: best.fit, against: best.label };
     }
   }
 
+  const showSwap = Boolean(member && (listing.swapDestination || (await swapListingIds([listing.id]).catch(() => new Set<number>())).has(listing.id)));
   const rates = quotedRates(listing);
+  const advertised = advertisedPrice(listing, listing.currency, locale, true);
   const copy = listingDetailCopy[locale];
   const homeType = copy.roomTypes[listing.roomType];
-  const de = locale === "de";
   const details = listing.propertyDetails;
   const amenityNames: Record<HomeAmenity, string> = de ? {
     wifi: "WLAN", workspace: "Arbeitsplatz", elevator: "Aufzug", stepFreeEntrance: "Stufenloser Eingang",
     balcony: "Balkon", bathtub: "Badewanne", washer: "Waschmaschine", dishwasher: "Geschirrspüler", terrace: "Terrasse", garden: "Gartenzugang",
   } : amenityLabels;
   const amenityIcons: Partial<Record<HomeAmenity, OverviewFact["icon"]>> = {
-    wifi: "room", workspace: "room", garden: "heart",
+    wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "access",
+    balcony: "balcony", terrace: "balcony", bathtub: "bath", washer: "washer", dishwasher: "washer", garden: "heart",
   };
+  const registration = addressRegistrationStatus(listing.anmeldung, details);
   const facts: OverviewFact[] = [
     ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
     ...(listing.maxGuests !== null ? [{ icon: "people" as const, text: copy.sleeps(listing.maxGuests) }] : []),
-    ...(listing.anmeldung ? [{ icon: "pin" as const, text: copy.registration }] : []),
+    ...(listing.country === "DE" && registration !== "unspecified"
+      ? [{ icon: "pin" as const, text: addressRegistrationLabel(registration, locale) }] : []),
   ];
-  if (listing.country === "DE" && details?.registrationPossible === false) {
-    facts.push({ icon: "pin", text: de ? "Anmeldung nicht möglich" : "Anmeldung not possible" });
-  }
   if (details?.petPolicy === "by_agreement") {
     facts.push({ icon: "heart", text: de ? "Haustiere nach Absprache" : "Pets by agreement" });
   } else if (details?.petPolicy === "not_allowed") {
@@ -144,13 +164,19 @@ export default async function ListingPage({ params, searchParams }: {
       if (known === true || details.amenities.includes(key)) facts.push({ icon: amenityIcons[key] ?? "room", text: amenityNames[key] });
       else if (known === false) facts.push({ icon: amenityIcons[key] ?? "room", label: amenityNames[key], text: de ? "Nicht vorhanden" : "Not available" });
     }
-    if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: "room", text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
+    if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: "access", text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
   }
+
+  const hasSharedLiving = listing.roomType === "shared" && Boolean(details?.sharedLiving);
+  const inlineFacts = facts.length > 0 && facts.length <= 2 && !hasSharedLiving
+    && facts.every(({ text, label }) => text.length + (label?.length ?? 0) <= 42);
 
   const contactProps = {
     listingId: listing.id,
     contactName: member ? listing.host.name : null,
-    supportingText: "Your next home starts with a hello.",
+    telegramDraft: locale === "de"
+      ? "Hallo! Ich interessiere mich für dein Zuhause. Können wir über die Termine, die Miete und die Zahlung sprechen?"
+      : "Hi! I’m interested in your home. Could we talk about the dates, rent and how payment would work?",
     signedIn: Boolean(viewer),
     member: viewer ? isMember(viewer) : false,
     onboardingAccepted: viewer ? hasAcceptedOnboarding(viewer) : false,
@@ -160,22 +186,30 @@ export default async function ListingPage({ params, searchParams }: {
 
   const price = (
     <>
-      {listing.fixedStayPrice && <p className="font-serif text-2xl font-semibold text-petrol">
-        {formatFixedStayPrice(listing.fixedStayPrice, listing.currency)}
-      </p>}
+      {advertised.text && <p className={`monetary-amount ${styles.priceList}`}>{advertised.text}</p>}
+      {advertised.qualification && <p className="mt-1 text-sm text-ink-soft">{advertised.qualification}</p>}
       {listing.pausedReason === "pricing_review" && <p className="text-sm text-ink-soft">Review the rent for the remaining dates before sharing this home again.</p>}
-      <ul role="list" aria-label="Rental rates" className="flex flex-wrap gap-x-5 gap-y-1 font-serif text-2xl font-semibold text-petrol tabular-nums leading-snug">
-        {rates.map(([period, cents]) => (
-          <li key={period} className="whitespace-nowrap">{listingDetailRate(cents, period, listing.currency, locale)}</li>
-        ))}
-      </ul>
+      {(listing.recurringMandatoryCost || (listing.fixedStayPrice && listing.oneTimeMandatoryCostCents)) && <p className="mt-2 text-sm text-ink-soft">
+        {de ? "Miete" : "Rent"} · {listing.fixedStayPrice
+          ? formatFixedStayPrice(listing.fixedStayPrice, listing.currency, locale)
+          : rates.map(([period, cents]) => listingDetailRate(cents, period, listing.currency, locale)).join(" · ")}
+      </p>}
       {listing.utilityStatus !== null && <p className="mt-2 text-sm text-ink-soft">
         {de ? "Nebenkosten" : "Utilities"} · {de ? {
           included: "Inklusive", partly_included: "Teilweise inklusive", not_included: "Nicht inklusive",
         }[listing.utilityStatus] : utilityLabels[listing.utilityStatus]}
       </p>}
+      {listing.recurringMandatoryCost && <p className="mt-1 text-sm text-ink-soft">
+        {de ? "Verpflichtende laufende Zusatzkosten" : "Mandatory recurring costs outside rent"} ·{" "}
+        {listingDetailRate(listing.recurringMandatoryCost.cents, listing.recurringMandatoryCost.period, listing.currency, locale)}
+      </p>}
+      {listing.oneTimeMandatoryCostCents && <p className="mt-1 text-sm text-ink-soft">
+        {de ? "Einmalige verpflichtende Zusatzkosten" : "One-time mandatory charge"} · {formatMoney(listing.oneTimeMandatoryCostCents, listing.currency, true, locale)}
+      </p>}
       {listing.mandatoryCosts && <p className="mt-1 break-words text-sm text-ink-soft">
-        {de ? "Verpflichtende Zusatzkosten" : "Mandatory costs outside rent"} · {listing.mandatoryCosts}
+        {mandatoryCostDetails(listing.mandatoryCosts)
+          ? `${de ? "Verpflichtende Zusatzkosten" : "Mandatory costs outside rent"} · ${listing.mandatoryCosts}`
+          : de ? "Keine verpflichtenden Zusatzkosten" : "No additional mandatory costs"}
       </p>}
     </>
   );
@@ -190,14 +224,14 @@ export default async function ListingPage({ params, searchParams }: {
   const neighbourhood = listing.neighbourhood?.trim();
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
-  const infoFrame = "border border-petrol/45 bg-paper px-4 py-4 sm:px-5";
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pt-0 pb-6 sm:pt-6 lg:px-6 lg:pt-10">
+    <div className={styles.canvas} lang={locale}>
+    <div className={styles.page}>
       <NavTab tab={isOwner && !searchUrl ? "my-posts" : "explore"} />
       <div className="mb-2">
         <BackLink exploreReturn href={searchUrl ?? (isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore")}>
-          {searchUrl ? "Back to results" : isOwner ? "Back to My Posts" : "Back to Find a home"}
+          {searchUrl ? (de ? "Zurück zu den Ergebnissen" : "Back to results") : isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : (de ? "Zurück zur Wohnungssuche" : "Back to Find a home")}
         </BackLink>
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
@@ -215,93 +249,88 @@ export default async function ListingPage({ params, searchParams }: {
       )}
       {isOwner && viewer.idCheckStatus === "verified" && justPosted && listing.status === "published" && <WhosLooking listing={listing} />}
 
-      <div className="grid items-start gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:gap-y-0">
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+      <div className={styles.spread}>
+        <header className={styles.offerHeader}>
+          <h1 id="listing-title" className={styles.headline} data-long-title={listing.title.length > 105 ? "extra" : listing.title.length > 70 ? "long" : undefined}>{listing.title}</h1>
+          <p className="mt-2 text-sm text-ink-muted">{place} · {homeType}</p>
+        </header>
+
+        <div className={`${styles.media} ${styles.frame}`}>
           {photos.length > 0 ? (
-            <PhotoCarousel className="border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]" preserveProportions
+            <PhotoCarousel editorial preserveProportions aspectClass="aspect-[3/2]"
               urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale} />
           ) : (
-            <div className="border border-petrol bg-paper">
-              <WindowTitleBar label={locale === "de" ? "Fotos vom Zuhause" : "Home photographs"} />
-              <div className="grid aspect-video place-items-center text-sm text-ink-muted">No photos yet</div>
-            </div>
+            <div className={`${styles.emptyPhoto} text-sm text-ink-muted`}>{de ? "Noch keine Fotos" : "No photos yet"}</div>
           )}
-          <header className="mb-5 mt-5 sm:mt-6">
-            <h1 id="listing-title" className="v6-h1 text-balance [overflow-wrap:anywhere]">{listing.title}</h1>
-            <p className="mt-1.5 text-sm text-ink-muted">{place} · {homeType}</p>
-          </header>
-          <section aria-label="Price and availability" className={infoFrame + " space-y-3"}>
+        </div>
+
+
+        <OfferStickySidebar className={styles.offerSidebar}>
+          <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} min-w-0 space-y-3`}>
             <div>
-              <h2 className="mb-1 font-retro text-lg text-petrol">{locale === "de" ? "Miete" : "Rent"}</h2>
+              <h2 className="mb-1 font-retro text-lg text-petrol">{de ? "Miete" : "Rent"}</h2>
               {price}
             </div>
-            {listing.depositCents > 0 && <p className="text-sm text-ink-soft">{copy.deposit(formatMoney(listing.depositCents, listing.currency))}</p>}
+            {listing.depositCents > 0 && <p className="monetary-amount text-sm text-ink-soft">{de ? "Erstattungsfähige Kaution" : "Refundable deposit"} · {formatMoney(listing.depositCents, listing.currency, true, locale)}</p>}
             {(listing.minNights !== null || listing.maxNights !== null) && <p className="text-sm text-ink-soft">
               {listingStayLength(listing.minNights, listing.maxNights, locale)}
             </p>}
-            <AvailabilityCalendar blocks={listing.blocks} flexibleDays={listing.flexibleDays} locale={locale} popup />
-            {fit && <DetailFitNote fit={fit.fit} against={fit.against} />}
+            {inlineFacts && <ListingFacts facts={facts} />}
+            <AvailabilityCalendar blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale} popup />
+            {fit && <DetailFitNote fit={fit.fit} against={fit.against} locale={locale} />}
           </section>
-        </div>
 
-        <ListingContactSection kind="offer" locale={locale} member={member ? listing.host : null}
-          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
-          experienceCount={experienceCount}
-          experiences={experiences && <div className="hidden lg:block">{experiences}</div>}
-          contact={!isOwner && live ? <>
-            <ContactReveal {...contactProps} available={hasTelegram} fullWidth />
-            <Link href={homeSharingGuideHref(locale)}
-              className="v6-link inline-flex min-h-11 items-center text-sm">
-              {homeSharingGuideName[locale]}
-            </Link>
-          </> : undefined}
-          supporting={<div className="hidden lg:block">{contactNotes}</div>}>
-          {isOwner ? (
-            <div className="space-y-2">
-              <h2 className="v6-h2 text-petrol">This is your home offer.</h2>
-              <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full">Edit your post</Link>
-            </div>
-          ) : !live && <p className="text-sm text-ink-muted">This home is no longer available.</p>}
-        </ListingContactSection>
+          <ListingContactSection locale={locale} member={member ? { ...listing.host, profileSticker: isOwner ? viewer.profileSticker : eligibleOwner?.profileSticker } : null}
+            experienceCount={experienceCount}
+            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
+            {isOwner ? (
+              <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full">{de ? "Beitrag bearbeiten" : "Edit your post"}</Link>
+            ) : !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
+          </ListingContactSection>
+        </OfferStickySidebar>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          <section aria-labelledby="offer-details" className={infoFrame + " lg:border-t-0"}>
-            <h2 id="offer-details" className="mb-3 v6-h2">{copy.homeDetails}</h2>
-            <ListingFacts facts={facts} />
-            {listing.roomType === "shared" && listing.propertyDetails?.sharedLiving && (
-              <p className="mt-3 whitespace-pre-wrap break-words text-sm text-ink-soft">{listing.propertyDetails.sharedLiving}</p>
+        <div className={styles.article}>
+          <div className={styles.articleText}>
+            {(distinctSummary || description) && (
+              <ListingStory kind="offer" locale={locale}>
+                {[distinctSummary, description && !summaryIncludesDescription ? listing.description : null].filter(Boolean).join("\n\n")}
+              </ListingStory>
             )}
-          </section>
-          {(distinctSummary || listing.description?.trim()) && (
-            <ListingStory kind="offer" locale={locale}>
-              {[distinctSummary, description && !summaryIncludesDescription ? listing.description : null].filter(Boolean).join("\n\n")}
-            </ListingStory>
-          )}
-          {experiences && <div className="mt-5 lg:hidden">{experiences}</div>}
-          <div className="mt-3 lg:hidden">{contactNotes}</div>
-          {listing.swapDestination && (
-            <section aria-label="Swap possible" className="mt-6 max-w-xl border border-petrol bg-paper">
-              <WindowTitleBar label="Swap possible" />
-              <p className="break-words px-4 py-3 text-sm">The host would like to stay in {listing.swapDestination}.</p>
-            </section>
-          )}
-          <section className="mt-7">
-            <h2 className="v6-h2">The neighbourhood.</h2>
-            <p className="mt-1 text-sm text-ink-soft">The map shows the approximate area.</p>
-            <Suspense fallback={<div className="mt-3 h-64 border border-line bg-paper" aria-label="Loading neighbourhood map" />}>
-              <OfferNeighbourhoodMap location={{ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null }} />
+            {(!inlineFacts && (facts.length > 0 || hasSharedLiving)) && <section aria-labelledby="offer-details" className="mt-6">
+              <h2 id="offer-details" className="mb-3 v6-h2">{copy.homeDetails}</h2>
+              <ListingFacts facts={facts} />
+              {listing.roomType === "shared" && details?.sharedLiving && (
+                <p className="mt-3 whitespace-pre-wrap break-words text-sm text-ink-soft">{details.sharedLiving}</p>
+              )}
+            </section>}
+            {showSwap && (
+              <section aria-label={de ? "Wohnungstausch" : "Home swap"} className="mt-6">
+                <HomeSwapIndicator locale={locale} />
+                {listing.swapDestination && <p className="mt-1 break-words text-sm text-ink-soft">{de ? `Gesucht wird ein Zuhause in ${listing.swapDestination}.` : `The host would like to stay in ${listing.swapDestination}.`}</p>}
+              </section>
+            )}
+            {experiences && <div className="mt-6">{experiences}</div>}
+          </div>
+          <section>
+            <h2 className="v6-h2">{de ? "Die Nachbarschaft." : "The neighbourhood."}</h2>
+            <p className="mt-1 text-sm text-ink-soft">{de ? "Die Karte zeigt die ungefähre Lage." : "The map shows the approximate area."}</p>
+            <Suspense fallback={<div className="mt-3 h-64 bg-paper" aria-label={de ? "Karte wird geladen" : "Loading neighbourhood map"} />}>
+              <OfferNeighbourhoodMap locale={locale} location={{ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null }} />
             </Suspense>
           </section>
+          {!isOwner && <div><ReportButton listingId={listing.id} locale={locale} /></div>}
         </div>
       </div>
+    </div>
     </div>
   );
 }
 
-async function OfferNeighbourhoodMap({ location }: {
+async function OfferNeighbourhoodMap({ location, locale }: {
+  locale: "en" | "de";
   location: Pick<FullListing, "city" | "country" | "cityId" | "neighbourhood">;
 }) {
   const publicArea = await offerPublicArea(location);
   return publicArea ? <div className="mt-3 h-64"><ListingMapPanel publicArea={publicArea} /></div>
-    : <p className="mt-2 text-sm text-ink-muted">A map is unavailable for this location.</p>;
+    : <p className="mt-2 text-sm text-ink-muted">{locale === "de" ? "Für diesen Ort ist keine Karte verfügbar." : "A map is unavailable for this location."}</p>;
 }

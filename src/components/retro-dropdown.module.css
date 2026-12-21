@@ -1,0 +1,47 @@
+.trigger,.menu {
+  border: 1px solid #014e4c;
+  border-radius: 0;
+  background: #faf6ef;
+  color: #014e4c;
+  font: 1.125rem/1.1 var(--font-retro);
+}
+
+.trigger {
+  display: inline-flex;
+  min-height: 44px;
+  max-width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .35rem .65rem;
+  text-align: left;
+}
+
+.trigger svg { flex: none; }
+.trigger:hover,.trigger[aria-expanded=true] { background: #d7e7dc; }
+.trigger:focus-visible { outline: 2px solid #014e4c; outline-offset: 2px; }
+
+.menu {
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 2px 2px #014e4c26;
+  touch-action: pan-y;
+}
+
+.menu[popover] { position: fixed; inset: auto; margin: 0; padding: 0; }
+
+.menu button {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .35rem .6rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.menu button:hover { background: #d7e7dc; }
+.menu button[aria-selected=true] { background: #a8cdc0; }
+.menu button:focus-visible { outline: 1px solid #014e4c; outline-offset: -2px; }

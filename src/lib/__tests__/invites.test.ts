@@ -72,9 +72,10 @@ describe("profile", () => {
     expect(profileSchema.safeParse({ avatarKey: "uploads/0b6e7c1e-3f4a-4c55-9a6d-2b1f0c9e8d7a.jpg" }).success).toBe(false);
   });
 
-  it("accepts only known local lion portraits and leaves an omitted choice untouched", () => {
-    expect(profileSchema.safeParse({ avatarId: "classic" }).success).toBe(false);
-    vi.stubEnv("NODE_ENV", "development");
+  it("accepts only approved lion portraits and leaves an omitted choice untouched", () => {
+    expect(profileSchema.safeParse({ avatarId: "classic" }).success).toBe(true);
+    expect(profilePortraitImage({ avatarId: "classic" })).toBe(lionAvatarUrl("classic"));
+    vi.stubEnv("NODE_ENV", "production");
     try {
       for (const avatarId of lionAvatarIds) {
         expect(profileSchema.safeParse({ avatarId }).success).toBe(true);
@@ -83,7 +84,7 @@ describe("profile", () => {
       expect(profileSchema.safeParse({ avatarId: "../private/id" }).success).toBe(false);
       expect(profileSchema.safeParse({ avatarId: "classic", avatarKey: null }).success).toBe(false);
       expect(profilePortraitImage({})).toBeUndefined();
-      expect(profilePortraitImage({ avatarKey: null })).toBe(lionAvatarUrl("classic"));
+      expect(profilePortraitImage({ avatarKey: null })).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }

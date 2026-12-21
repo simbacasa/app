@@ -1,21 +1,27 @@
+import { neighbourhoodFitReason } from "@/lib/neighbourhood-fit";
+import { matchConfirmationReasons } from "@/lib/match-certainty";
+import { recurringCostsUnknown, unknownRecurringCostCopy } from "@/lib/accommodation-cost";
 import { currencyFor } from "@/lib/currency";
 import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
 import { PreviewContactRow } from "@/components/member-contact-row";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
+import { exploreRadius } from "@/lib/explore-radius";
 import { noticeboardScope } from "@/lib/noticeboard-search";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { OpenEndedMatches } from "@/components/open-ended-matches";
+import { formatFlexibleDuration } from "@/lib/flexible-search";
 import { runSearch, parseBbox, hostsForListings } from "@/lib/search";
 import { currentUser, isMember } from "@/lib/session";
-import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
+import { getRequestsBySeeker, isActiveRequest, SEARCH_RADIUS_M } from "@/lib/requests";
 import { ownSearchQuery } from "@/lib/own-search";
 import { fitPercent } from "@/lib/fit-meter";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { approximatePin } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
-import { toDayNumber, todayInBerlin } from "@/lib/dates";
+import { fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { budgetPerNight, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
 import { readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
 import { RetroError } from "@/components/v6/retro-error";
@@ -37,7 +43,7 @@ type Raw = Record<string, string | string[] | undefined>;
  * Explore shows its newest-first board instead. A member with a search post
  * gets homes ranked by fit with it unless they ask for newest.
  */
-export async function HomesResults({ raw, sortControl, empty, illustratedTail }: { raw: Raw; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
+export async function HomesResults({ raw, sortControl, empty, illustratedTail, locationNames }: { raw: Raw; locationNames?: readonly string[]; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
 
   const viewer = await currentUser().catch(() => null);
   const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
@@ -57,14 +63,39 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
     redirect(`/explore?${q}`);
   }
   const mine = ownSearches.find((r) => String(r.id) === raw.mine) ?? null;
-  // No dates yet: Explore shows the board.
+  const scope = noticeboardScope(raw, locationNames);
+  const radius = exploreRadius(raw);
+  const savedQuery = mine ? ownSearchQuery(mine) : null;
+  const savedLocation = Boolean(mine && raw.city === mine.city && raw.bbox === savedQuery?.get("bbox")
+    && !radius && !scope.city);
+  const near = savedLocation && mine ? { lat: mine.cityLat, lng: mine.cityLng, radiusM: SEARCH_RADIUS_M } : radius;
+  const scopedLocation = near && !scope.districts.length ? undefined : scope;
+  const filterKeys = ["maxPrice", "budgetUnit", "budgetCurrency", "roomType", "guests", "amenities",
+    "pets", "anmeldung", "flintaOnly", "furnished", "smokeFree", "utilities", "swap"] as const;
+  const hasOverrides = Boolean(mine && (!savedLocation || filterKeys.some(key => (raw[key] ?? null) !== savedQuery?.get(key))));
+  const countryForBudget = scope.country || (typeof raw.country === "string" ? raw.country : null);
+  const filterCurrency = typeof raw.budgetCurrency === "string" && /^[A-Z]{3}$/.test(raw.budgetCurrency)
+    ? raw.budgetCurrency : countryForBudget ? currencyFor(countryForBudget) : "EUR";
+  const preferredNeighbourhoods = savedLocation ? mine?.areas : undefined;
+  if (mine?.checkOut === null && !raw.checkOut) {
+    const budget = typeof raw.maxPrice === "string" && raw.maxPrice.trim() ? Number(raw.maxPrice) : NaN;
+    const guests = typeof raw.guests === "string" ? Number(raw.guests) : NaN;
+    const request = { ...mine, areas: preferredNeighbourhoods ?? [],
+      maxBudgetCents: Number.isFinite(budget) && budget >= 0 ? Math.round(budget * 100) : null,
+      budgetPeriod: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
+      currency: filterCurrency };
+    return <OpenEndedMatches request={request} locale={raw.lang === "de" ? "de" : "en"} browsing={hasOverrides}
+      filters={{ scope: scopedLocation, near, roomType: null, roomTypes: readHomeTypes(typeof raw.roomType === "string" ? raw.roomType : null),
+        guests: Number.isInteger(guests) && guests >= 1 && guests <= 20 ? guests : null, preferences: readHomePreferences(raw),
+        pets: raw.pets === "1", anmeldung: raw.anmeldung === "1", flintaOnly: raw.flintaOnly === "1",
+        swapActiveSince: swapOnly ? todayInBerlin() : undefined }} />;
+  }
   if (!raw.checkIn && !raw.checkOut) return null;
-  const scope = noticeboardScope(raw);
   const prefill = postPrefillQuery({ ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined) });
   const parsed = searchSchema.safeParse({
     checkIn: raw.checkIn, checkOut: raw.checkOut,
-    // A budget is in the searched city's currency, so it needs a city.
-    maxPrice: (raw.city || scope.city) && (scope.country || raw.country) ? raw.maxPrice ?? null : null,
+    guests: raw.guests ?? null,
+    maxPrice: raw.maxPrice ?? null,
     budgetUnit: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
     flintaOnly: raw.flintaOnly === "1",
     anmeldung: raw.anmeldung === "1", pets: raw.pets === "1",
@@ -85,14 +116,17 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
   const stay = { checkIn: toDayNumber(q.checkIn), checkOut: toDayNumber(q.checkOut) };
   const budgetUnit = q.budgetUnit ?? "night";
   const budgetCents = q.maxPrice === null ? null : Math.round(q.maxPrice * 100);
-  const country = scope.country || (typeof raw.country === "string" ? raw.country : null);
+  const budgetCurrency = filterCurrency;
   const totalBudgetCents = raw.budgetUnit === "total" ? budgetCents ?? undefined : undefined;
+  const savedDates = Boolean(savedQuery && raw.checkIn === savedQuery.get("checkIn") && raw.checkOut === savedQuery.get("checkOut"));
   const results = await runSearch({
     checkIn: toDayNumber(q.checkIn),
     checkOut: toDayNumber(q.checkOut),
+    flexibleDuration: savedDates ? mine?.flexibleDuration ?? undefined : undefined,
+    flexibleBudgetCents: savedDates && mine?.flexibleDuration ? budgetCents ?? undefined : undefined,
     guests: q.guests,
     maxPricePerNightCents: totalBudgetCents !== undefined || budgetCents === null ? null : budgetPerNight(budgetCents, budgetUnit, stay),
-    budgetCurrency: budgetCents !== null && country ? currencyFor(country) : undefined,
+    budgetCurrency: budgetCents !== null ? budgetCurrency : undefined,
     totalBudgetCents,
     budgetPeriod: totalBudgetCents === undefined ? budgetUnit : undefined,
     budgetPeriodNights: totalBudgetCents === undefined ? nightsPerPeriod(budgetUnit, stay) : undefined,
@@ -102,9 +136,11 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
     flintaOnly: q.flintaOnly,
     anmeldung: q.anmeldung,
     pets: q.pets,
-    bbox: parseBbox(q.bbox),
-    scope,
-    near: null,
+    bbox: scope.city || near ? null : parseBbox(q.bbox),
+    scope: scopedLocation,
+    preferredNeighbourhoods,
+    near,
+    excludeHostId: mine?.seekerId,
     swapOnly,
     includeGallery: Boolean(viewer && !viewer.isBanned),
   });
@@ -116,27 +152,32 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
   if (raw.sort === "newest") exact.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
   const nearMisses = results.nearMisses.map(approximatePin);
   if (raw.sort === "newest") nearMisses.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
-  if (exact.length === 0 && nearMisses.length === 0) return <>{empty}</>;
+  const unknown = (results.budgetUnknown ?? []).map(approximatePin);
+  const unconfirmed = (results.unconfirmed ?? []).map(approximatePin);
+  if (exact.length === 0 && nearMisses.length === 0 && unknown.length === 0 && unconfirmed.length === 0) return <>{empty}</>;
   // Who's hosting is members-only, like on the listing page.
-  const hosts = await hostsForListings([...exact, ...nearMisses].map((l) => l.id)).catch(() => new Map());
+  const hosts = await hostsForListings([...exact, ...nearMisses, ...unknown, ...unconfirmed].map((l) => l.id)).catch(() => new Map());
   const contactRow = (id: number) => (
     <PreviewContactRow compact kind="offer" listingId={id} member={hosts.get(id)} viewer={viewer} locale={raw.lang === "de" ? "de" : "en"} />
   );
   const nights = checkOut - checkIn;
 
   // LOCAL DRAFT, swaps: members only, like host identity.
-  const resultIds = [...exact, ...nearMisses].map((l) => l.id);
+  const resultIds = [...exact, ...nearMisses, ...unknown, ...unconfirmed].map((l) => l.id);
   const swapIds = swapOnly ? new Set(resultIds)
     : await swapListingIds(resultIds).catch(() => new Set<number>());
   const offers = full && viewer?.idCheckStatus === "verified" ? await swapOffersOf(viewer.id).catch(() => []) : [];
   const bothWays = new Map(
-    (offers.length > 0 && viewer
+    (!mine?.flexibleDuration && offers.length > 0 && viewer
       ? findBothWays(offers, await hostSearchesFor(resultIds, viewer.id).catch(() => []), { checkIn, checkOut })
       : []).map((b) => [b.listingId, b.reason]));
   const returnParams = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) {
-    if (key !== "guests" && typeof value === "string") returnParams.set(key, value);
+    if (typeof value === "string") returnParams.set(key, value);
   }
+  if (budgetCents !== null) returnParams.set("budgetCurrency", budgetCurrency);
+  if (preferredNeighbourhoods?.length) returnParams.set("preferredNeighbourhoods", preferredNeighbourhoods.join("|"));
+  if (hasOverrides || !mine) returnParams.set("criteria", "browse");
   const searchUrl = `/search?${returnParams}`;
   const twoWayExact = exact.filter((l) => bothWays.has(l.id));
   const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
@@ -147,15 +188,29 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
 
   const locale = raw.lang === "de" ? "de" : "en";
   const copy = explorePublishingCopy[locale];
-  const renderCard = (listing: ResultListing & { near?: NearMiss }) => {
-    const params = new URLSearchParams({ fromSearch: searchUrl });
+  const renderCard = (listing: ResultListing & { near?: NearMiss }, budgetUnknown = false) => {
+    const selectedStay = listing.matchingStay;
+    const source = new URLSearchParams(returnParams);
+    if (selectedStay) {
+      source.set("flexible", "1");
+      source.set("checkIn", fromDayNumber(selectedStay.checkIn));
+      source.set("checkOut", fromDayNumber(selectedStay.checkOut));
+    }
+    const params = new URLSearchParams({ fromSearch: selectedStay ? `/search?${source}` : searchUrl });
     if (locale === "de") params.set("lang", locale);
     const reasons = listing.near?.shortfalls.map(reason => explainShortfall(reason, listing.currency)) ?? [];
-    if (listing.flexibleNights > 0) reasons.push(locale === "de" ? "Einige Tage nach Absprache." : "Some dates are by agreement.");
-    const label = bothWays.get(listing.id) ?? (swapIds.has(listing.id) ? (locale === "de" ? "Tausch möglich" : "Swap possible") : null);
+    if (budgetCents !== null && recurringCostsUnknown(listing)) reasons.push(unknownRecurringCostCopy[locale]);
+    if (budgetUnknown && !recurringCostsUnknown(listing)) reasons.push(locale === "de" ? "Budgetvergleich ohne aktuelle Mietdaten oder Wechselkurse nicht möglich." : "A current rent quote and exchange rate are needed to compare this budget.");
+    if (listing.near && listing.currency !== budgetCurrency && budgetCents !== null) reasons.push(locale === "de" ? "Währungsumrechnung ist ungefähr." : "Currency conversion is approximate.");
+    if (selectedStay) reasons.push(`Possible stay: ${formatRange(selectedStay.checkIn, selectedStay.checkOut, locale)}`);
+    const confirmation = matchConfirmationReasons(listing.flexibleNights, q.guests !== null && listing.maxGuests === null, locale);
+    const districtReason = neighbourhoodFitReason(listing.neighbourhoodFit, locale);
+    if (districtReason) reasons.push(districtReason);
+    reasons.push(...confirmation);
+    const label = bothWays.get(listing.id) ?? (swapIds.has(listing.id) ? (locale === "de" ? "Offen für Wohnungstausch" : "Open to a home swap") : null);
     return <HomeRow key={listing.id} home={{ ...listing, tentativeDays: [] }} locale={locale}
       href={`/listing/${listing.id}?${params}`} footer={contactRow(listing.id)}
-      match={<MatchSummary locale={locale} fit={listing.near ? fitPercent(listing.near) : 100} unknown={listing.flexibleNights > 0}
+      match={<MatchSummary locale={locale} fit={listing.near ? fitPercent(listing.near) : budgetUnknown || confirmation.length || districtReason ? 99 : 100} unknown={budgetUnknown || confirmation.length > 0 || listing.neighbourhoodFit === "unknown"}
         reasons={reasons} label={label} />} />;
   };
   return (
@@ -198,6 +253,9 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
              </div>
            }>
       <div className="min-w-0">
+        {mine && <p className="mb-3 text-sm text-ink-muted">{hasOverrides
+          ? (locale === "de" ? "Treffer für deine aktuellen Filter" : "Matches for your current filters")
+          : (locale === "de" ? "Treffer für deine gespeicherte Suche" : "Matches for your saved search")}</p>}
         <details className="mb-4 hidden lg:block">
           <summary className="v6-link min-h-11 cursor-pointer content-center">{locale === "de" ? "Auf der Karte ansehen" : "Show on map"}</summary>
           <div className="h-[min(60vh,32rem)]"><SearchResultsMap exact={exact} nearMisses={nearMisses} /></div>
@@ -208,7 +266,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
           <section className="mb-12">
             <SectionHead
               note="Their host is looking for a place where yours is, at the same time. You could swap: ask them first, nothing is agreed until you both say yes." />
-            <ProgressiveList hideCounts grid>{[...twoWayExact, ...twoWayNear].map(renderCard)}</ProgressiveList>
+            <ProgressiveList hideCounts grid>{[...twoWayExact, ...twoWayNear].map(listing => renderCard(listing))}</ProgressiveList>
           </section>
         )}
 
@@ -218,14 +276,23 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
               : undefined}
             note={exact.length === 0
               ? nearMisses.length > 0 ? "But some come close: see below." : null
+              : mine?.flexibleDuration ? `Available for a continuous stay within your dates. Desired stay: ${formatFlexibleDuration(mine.flexibleDuration, locale)}.`
               : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, based on the published dates.`} />
           {restExact.length > 0 && (
             <div className="mt-2">
-              <ProgressiveList hideCounts grid>{restExact.map(renderCard)}</ProgressiveList>
+              <ProgressiveList hideCounts grid>{restExact.map(listing => renderCard(listing))}</ProgressiveList>
             </div>
           )}
         </section>
 
+        {unconfirmed.length > 0 && <section aria-labelledby="needs-confirmation" className="mt-8">
+          <h2 id="needs-confirmation" className="text-[1.0625rem] font-medium">{locale === "de" ? "Noch zu klären" : "Needs confirmation"}</h2>
+          <div className="mt-2"><ProgressiveList hideCounts grid>{unconfirmed.map(listing => renderCard(listing))}</ProgressiveList></div>
+        </section>}
+        {unknown.length > 0 && <section aria-labelledby="unknown-budget" className="mt-8">
+          <h2 id="unknown-budget" className="text-[1.0625rem] font-medium">{locale === "de" ? "Budgetvergleich offen" : "Budget comparison unavailable"}</h2>
+          <div className="mt-2"><ProgressiveList hideCounts grid>{unknown.map(listing => renderCard(listing, true))}</ProgressiveList></div>
+        </section>}
         {restNear.length > 0 && (
           <section aria-labelledby="close" className="mt-8 border-t border-dashed border-line-strong pt-5">
             <h2 id="close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
@@ -233,7 +300,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail }:
               Best fit first. Each one says what doesn&apos;t fit; dates and other details can sometimes be flexible, so it can be worth asking.
             </p>
             <div className="mt-2">
-              <ProgressiveList hideCounts grid initial={6} step={6}>{restNear.map(renderCard)}</ProgressiveList>
+              <ProgressiveList hideCounts grid initial={6} step={6}>{restNear.map(listing => renderCard(listing))}</ProgressiveList>
             </div>
           </section>
         )}

@@ -12,7 +12,8 @@ import type { Block } from "./matching";
 
 /** A published home for Explore: the noticeboard card plus what the fit meter needs. */
 export interface ExploreHome extends ShowcaseHome {
-  city: string; country: string;
+  neighbourhood: string | null;
+  city: string; country: string; lat: number; lng: number;
   propertyDetails: typeof listings.$inferSelect.propertyDetails;
   utilitiesIncluded: boolean | null; anmeldung: boolean; petsAllowed: boolean; flintaOnly: boolean;
   blocks: Block[]; minNights: number | null; maxNights: number | null; maxGuests: number | null;
@@ -35,12 +36,12 @@ export async function exploreHomes(includeGallery = false): Promise<ExploreHome[
   ]);
   const galleries = listingPhotoGroups(photos);
   return rows.filter((r) => galleries.has(r.id)).map((r) => ({
-    id: r.id, title: r.title, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id),
+    id: r.id, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id),
     fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
-    roomType: r.roomType, createdAt: Number(r.createdAt), city: r.city, country: r.country,
+    roomType: r.roomType, createdAt: Number(r.createdAt), city: r.city, country: r.country, lat: r.lat, lng: r.lng,
     propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: readUtilityStatus(r.utilityStatus, r.utilitiesIncluded) === "included", anmeldung: r.anmeldung,
     petsAllowed: r.petsAllowed, flintaOnly: r.flintaOnly,
-    blocks: blocks.get(r.id) ?? [], tentativeDays: tentative.get(r.id) ?? [], minNights: r.minNights, maxNights: r.maxNights, maxGuests: r.maxGuests,
+    blocks: blocks.get(r.id) ?? [], openEndedStartDay: r.openEndedStartDay, tentativeDays: tentative.get(r.id) ?? [], minNights: r.minNights, maxNights: r.maxNights, maxGuests: r.maxGuests,
     priceNightCents: r.priceNightCents, priceWeekCents: r.priceWeekCents,
   }));
 }

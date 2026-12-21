@@ -1,0 +1,44 @@
+.layout {
+  display: grid;
+  gap: 12px;
+}
+
+.heading { grid-area: heading; }
+.person {
+  grid-area: person;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0;
+  min-width: 0;
+  padding-block: 12px 0;
+}
+.copy { grid-area: content; }
+.contact {
+  grid-area: contact;
+  scroll-margin-block: 1.5rem;
+  margin-top: 12px;
+  text-align: center;
+}
+.report { grid-area: report; }
+
+.layout { grid-template-areas: "heading" "person" "content" "contact" "report"; }
+.layout[data-has-person="false"] { grid-template-areas: "heading" "content" "contact" "report"; }
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    grid-template-areas: "heading person" "content person" "content contact" "report .";
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: clamp(20px, 3.5vw, 44px);
+    row-gap: 4px;
+  }
+
+  .layout[data-has-person="false"] {
+    grid-template-areas: "heading ." "content contact" "report .";
+    grid-template-rows: auto auto auto;
+  }
+
+  .person { padding-top: 8px; }
+  .contact { align-self: start; margin-top: 0; }
+}

@@ -8,11 +8,11 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, ne, and, desc, getTableColumns, sql } from "drizzle-orm";
+import { eq, ne, and, desc, getTableColumns, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequestPeriods, housingRequests, users } from "@/db/schema";
+import { housingRequestPeriods, housingRequests, listings, users } from "@/db/schema";
 import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
-import { todayInBerlin } from "./dates";
+import { todayInBerlin, toDayNumber } from "./dates";
 import { budgetPerNight, nightsPerPeriod, totalBudgetForStay, type BudgetPeriod, type StaySpan } from "./pricing";
 import { mergeBlocks, removeBookedNights } from "./blocks";
 import type { Block } from "./matching";
@@ -28,7 +28,7 @@ export type RequestStatus = HousingRequest["status"];
 /** Treat elapsed searches as expired even before the daily cleanup. */
 export function effectiveStatus(r: Pick<HousingRequest, "status" | "checkOut">,
   today: number = todayInBerlin()): RequestStatus {
-  if ((r.status === "open" || r.status === "paused") && r.checkOut <= today) return "expired";
+  if ((r.status === "open" || r.status === "paused") && r.checkOut !== null && r.checkOut <= today) return "expired";
   return r.status;
 }
 
@@ -37,19 +37,30 @@ export const SEARCH_RADIUS_M = 25_000;
 
 /** The search a request stands for. Hard needs become hard filters. */
 export function requestToSearch(r: HousingRequest): SearchParams {
-  return {
+  if (r.checkOut === null) throw new Error("Open-ended searches do not have a dated search interval.");
+  const stay = { checkIn: r.checkIn, checkOut: r.checkOut };
+  return { ...requestHousingFilters(r),
+    flexibleDuration: r.flexibleDuration ?? undefined,
+    flexibleBudgetCents: r.flexibleDuration ? r.maxBudgetCents ?? undefined : undefined,
     checkIn: r.checkIn,
     checkOut: r.checkOut,
     guests: r.guests,
-    maxPricePerNightCents: r.budgetPeriod === "total" ? null : budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, r),
+    maxPricePerNightCents: r.budgetPeriod === "total" ? null : budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, stay),
     budgetPeriod: r.budgetPeriod === "total" ? undefined : r.budgetPeriod ?? undefined,
-    budgetPeriodNights: r.budgetPeriod && r.budgetPeriod !== "total" ? nightsPerPeriod(r.budgetPeriod, r) : undefined,
-    totalBudgetCents: totalBudgetForStay(r, r),
+    budgetPeriodNights: r.budgetPeriod && r.budgetPeriod !== "total" ? nightsPerPeriod(r.budgetPeriod, stay) : undefined,
+    totalBudgetCents: stay ? totalBudgetForStay(r, stay) : undefined,
     budgetCurrency: r.maxBudgetCents !== null ? r.currency : undefined,
+  };
+}
+
+export function requestHousingFilters(r: HousingRequest): Omit<SearchParams, "checkIn" | "checkOut" | "maxPricePerNightCents"> {
+  return {
+    guests: r.guests,
     roomType: r.roomType === "either" ? null : r.roomType,
     flintaOnly: r.flintaOnly,
     anmeldung: r.needsAnmeldung,
     preferences: { furnished: false, utilities: false, amenities: r.preferredAmenities ?? [] },
+    preferredNeighbourhoods: r.areas,
     pets: r.withPets,
     bbox: null,
     // Around the city's centre: near enough to commute, across city limits.
@@ -110,13 +121,22 @@ export async function listMemberSearchLocations() {
 }
 
 /** Open searches shared by active members, newest first. */
-export async function listMemberSearches(recent?: { location: string; limit?: number; country?: string }) {
+export async function listMemberSearches(recent?: { location: string; limit?: number; country?: string; names?: readonly string[] }) {
   const location = recent?.location ?? "";
-  const filter = location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
+  const filter = recent?.names ? inArray(sql`lower(${housingRequests.city})`, recent.names.map(name => name.toLowerCase()))
+    : location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
   const query = getDb().select({
-    request: discoveryRequestFields(),
-    member: { id: users.id, name: users.name, image: users.image,
+    request: {
+      ...discoveryRequestFields(),
+      swapListingId: sql<number | null>`(
+        select ${listings.id} from ${listings}
+        where ${listings.id} = ${housingRequests.swapListingId}
+          and ${listings.hostId} = ${housingRequests.seekerId}
+          and ${listings.status} = 'published'
+      )`,
+    },
+    member: { id: users.id, name: users.name, image: users.image, profileSticker: users.profileSticker,
       idChecked: sql<boolean>`(${users.idCheckStatus} = 'verified')`,
       contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
@@ -163,14 +183,16 @@ function requestValues(input: RequestInput) {
     country: input.country,
     cityLat: input.cityLat,
     cityLng: input.cityLng,
-    currency: currencyFor(input.country),
+    currency: input.currency ?? currencyFor(input.country),
     areas: input.areas,
     note: input.note,
     // Keep an actual interval in the legacy fields. Its end also drives expiry.
-    checkIn: last.startDay,
-    checkOut: last.endDay,
+    checkIn: last?.startDay ?? toDayNumber(input.checkIn),
+    checkOut: last?.endDay ?? null,
+    openEndedMinimumNights: input.checkOut === null ? input.openEndedMinimumNights ?? null : null,
     requestedPeriods: ranges.length > 1 ? ranges : null,
-    datesFlexible: input.datesFlexible,
+    datesFlexible: Boolean(input.flexibleDuration) || input.datesFlexible,
+    flexibleDuration: input.flexibleDuration ?? null,
     roomType: input.roomType,
     guests: input.guests,
     withChildren: input.withChildren,
@@ -178,8 +200,8 @@ function requestValues(input: RequestInput) {
     // The period is only stored alongside an amount; the schema enforces the pair.
     maxBudgetCents: input.maxBudgetCents,
     budgetPeriod: input.maxBudgetCents === null ? null : input.budgetPeriod,
-    budgetStartDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.startDay : null,
-    budgetEndDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last.endDay : null,
+    budgetStartDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last?.startDay ?? null : null,
+    budgetEndDay: input.maxBudgetCents !== null && input.budgetPeriod === "total" ? last?.endDay ?? null : null,
     needsAnmeldung: input.needsAnmeldung,
     preferredAmenities: input.preferredAmenities && [...new Set(input.preferredAmenities)],
     flintaOnly: input.flintaOnly,
@@ -220,16 +242,19 @@ export async function updateRequest(
   if (!current || current.seekerId !== seekerId) return false;
   if (current.status === "hidden") throw new SuspendedPostError();
   const requested = normaliseRequestPeriods(input);
-  if ((current.coveredPeriods ?? []).some(covered => requested.some(period =>
+  if (!current.flexibleDuration && (current.coveredPeriods ?? []).some(covered => requested.some(period =>
     period.startDay < covered.endDay && covered.startDay < period.endDay))) {
     throw new SearchPeriodError("Restore covered dates before adding them to your open periods.");
   }
   const values = requestValues(input);
   const updated = await db.update(housingRequests)
-    .set({ ...values, status: "open", updatedAt: Date.now(),
+    .set({ ...values, ...(current.flexibleDuration ? { coveredPeriods: null } : {}),
+      currency: input.currency ?? current.currency, status: "open", updatedAt: Date.now(),
       availabilityConfirmedAt: sql`case
-        when ${housingRequests.checkIn} <> ${values.checkIn} or ${housingRequests.checkOut} <> ${values.checkOut}
+        when ${housingRequests.checkIn} <> ${values.checkIn} or ${housingRequests.checkOut} is distinct from ${values.checkOut}
+          or ${housingRequests.openEndedMinimumNights} is distinct from ${values.openEndedMinimumNights}
           or ${housingRequests.requestedPeriods} is distinct from ${values.requestedPeriods ? JSON.stringify(values.requestedPeriods) : null}::jsonb
+          or ${housingRequests.flexibleDuration} is distinct from ${values.flexibleDuration ? JSON.stringify(values.flexibleDuration) : null}::jsonb
           or ${housingRequests.datesFlexible} <> ${values.datesFlexible}
         then now() else ${housingRequests.availabilityConfirmedAt} end`,
     })
@@ -247,7 +272,7 @@ export async function deleteRequest(id: number, seekerId: string): Promise<boole
 }
 
 export async function setRequestStatus(
-  id: number, seekerId: string, status: "open" | "found" | "closed",
+  id: number, seekerId: string, status: "open" | "found" | "closed" | "paused",
   db: Executor = getDb(),
 ) {
   const [updated] = await db.update(housingRequests)
@@ -267,10 +292,19 @@ export async function changeSearchPeriod(
   if (!request || request.seekerId !== seekerId) throw new SearchPeriodError("Search not found.");
   if (request.status === "hidden") throw new SuspendedPostError();
   const today = todayInBerlin();
+  if (request.checkOut === null) {
+    if (operation !== "cover_all" || !isActiveRequest(request)) throw new SearchPeriodError("Complete the open-ended search or edit its start date.");
+    await db.update(housingRequests).set({ status: "found", updatedAt: Date.now() })
+      .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)));
+    return { complete: true };
+  }
   const open = requestPeriods(request).filter(block => block.endDay > today);
   const covered = request.coveredPeriods ?? [];
   if (operation !== "restore" && !isActiveRequest(request)) {
     throw new SearchPeriodError("This search has no active dates to cover.");
+  }
+  if (request.flexibleDuration && operation === "cover") {
+    throw new SearchPeriodError("Mark the whole search as found or edit your flexible dates.");
   }
   if (operation === "cover" && (!period || !open.some(block =>
     block.startDay <= period.startDay && block.endDay >= period.endDay))) {

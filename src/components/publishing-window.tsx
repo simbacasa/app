@@ -87,21 +87,25 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const showChoices = !kind || (pending && !showTuning);
   const sizeEntry = showTuning && !ready;
   return (
-    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed compactFrame={!showForm} centerCompact compactFooter lockScroll bodyClassName={published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-4 p-4 sm:p-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-4 p-4 sm:p-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
         <StepProgress focusRef={stepLabel} publishing step={step}
           labels={[offer ? "01 Your home" : "01 Your search", "02 Review"]} />
       )}
-      footer={showFooter ? <div ref={setFooter} className="flex flex-wrap items-center justify-between gap-2" /> : undefined}>
+      footer={showFooter ? <div ref={setFooter} className={showForm && step === 1
+        ? "grid grid-cols-2 items-stretch gap-2 sm:flex sm:items-center sm:justify-between"
+        : "flex flex-wrap items-center justify-between gap-2"} /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
         <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={Boolean(requirement)}>
           <ScrollStep key={entryVisible ? "entry" : step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
+                reviewMember={ready.member}
                 wizard={{ step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />
             : <RequestForm aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
+                reviewMember={ready.member}
                 wizard={{ step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />}
           {step === 1 && !ready.hasDirectContact && <p className="mt-4 text-sm text-ink-muted">
             To receive direct messages through this post, add a Telegram username to your account.
@@ -129,10 +133,10 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         </CompletionBody>
       </>}
       {footer && createPortal(showForm ? <>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => step === 0 ? setEntryVisible(true) : setStep(0)}>
-          ‹ Back
+        <button type="button" className={`btn btn-secondary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : ""}`} disabled={busy} onClick={() => step === 0 ? setEntryVisible(true) : setStep(0)}>
+          {step === 1 ? "Back to editing" : "‹ Back"}
         </button>
-        <button type="submit" form={formId} className="btn btn-primary max-[359px]:w-full" disabled={busy}>
+        <button type="submit" form={formId} className={`btn btn-primary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : "max-[359px]:w-full"}`} disabled={busy}>
           {busy ? "Publishing…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue ›"}
         </button>
       </> : <button type="button" className="btn btn-secondary ml-auto" onClick={close}>Close</button>, footer)}

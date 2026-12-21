@@ -87,7 +87,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
           <>
             <section aria-labelledby="membership-summary" className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <h3 id="membership-summary" className="v6-h1 text-petrol">
+                <h3 id="membership-summary" className="v6-h1 monetary-amount text-petrol">
                   {contribution(paidCents, locale)} <span className="font-sans text-sm font-normal">/ {intervalLabel}</span>
                 </h3>
                 <LionSeal size={48} />
@@ -201,7 +201,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
                 </time>
                 <span className="text-sm text-ink-muted">{de ? "Bezahlt" : "Paid"}</span>
                 {payment.amountCents !== null && (
-                  <span className="shrink-0 font-semibold tabular-nums text-petrol">
+                  <span className="shrink-0 font-semibold tabular-nums monetary-amount text-petrol">
                     {contribution(payment.amountCents, locale)}
                   </span>
                 )}

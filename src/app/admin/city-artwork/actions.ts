@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSql } from "@/db";
 import { requireHqWrite, recordHqOutcome } from "@/lib/hq-session";
+import { noticeGlobeCities } from "@/lib/noticeglobe";
+import { configuredDestinations, destinationFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
+import { enqueueCityArtwork } from "@/lib/city-artwork-jobs";
 import { normaliseCityArtwork } from "@/lib/city-artwork-generator";
 
 const page = "/admin/city-artwork";
@@ -63,4 +66,32 @@ export async function changeCityArtwork(form: FormData) {
   revalidatePath(page);
   revalidatePath("/");
   redirect(`${page}?result=${changed ? "saved" : "unavailable"}`);
+}
+
+export async function changeDestinationAssignment(form: FormData) {
+  const admin = await requireHqWrite(true);
+  const locationKey = form.get("location");
+  const targetKey = form.get("destination");
+  if (typeof locationKey !== "string" || typeof targetKey !== "string") redirect(`${page}?result=invalid-assignment`);
+  const location = (await noticeGlobeCities()).find(place => destinationKey(place) === locationKey);
+  const destination = configuredDestinations.find(place => destinationKey(place) === targetKey);
+  if (!location || (targetKey && targetKey !== locationKey && destination?.country !== location.country)) {
+    redirect(`${page}?result=invalid-assignment`);
+  }
+  const db = getSql();
+  if (targetKey) {
+    await db`insert into noticeglobe_destination_assignments (location_key, destination_key)
+      values (${locationKey}, ${targetKey}) on conflict (location_key) do update set destination_key = excluded.destination_key`;
+  } else {
+    await db`delete from noticeglobe_destination_assignments where location_key = ${locationKey}`;
+  }
+  if (process.env.CITY_ARTWORK_GENERATION_ENABLED === "true" && (location.homes || location.searches)) {
+    await enqueueCityArtwork(destinationFor(location, new Map(targetKey ? [[locationKey, targetKey]] : []), location.canonicalCentre))
+      .catch(() => console.error("Could not queue destination artwork", { locationKey }));
+  }
+  await recordHqOutcome(admin.id, "noticeglobe_destination_assignment", locationKey);
+  revalidatePath(page);
+  revalidatePath("/");
+  revalidatePath("/explore");
+  redirect(`${page}?result=assignment-saved`);
 }

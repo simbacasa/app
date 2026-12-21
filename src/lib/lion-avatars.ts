@@ -25,7 +25,7 @@ export function lionAvatarId(image: string | null | undefined) {
 }
 
 export function lionPortraitSource(image: string) {
-  return lionAvatarId(image) ? `${image}?art=master` : image;
+  return lionAvatarId(image) ? `${image}?art=version-c` : image;
 }
 
 export type ProfilePortraitChange = { avatarKey?: string | null; avatarId?: LionAvatarId };

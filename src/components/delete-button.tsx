@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /**
- * A big red delete at the top of an edit page, for a place or a search.
+ * Confirm deletion in place for a home offer or search.
  * It asks once more in place, since there's no undo.
  */
-export function DeleteButton({ endpoint, what, returnHref = "/my-listings" }: { endpoint: string; what: string; returnHref?: string }) {
+export function DeleteButton({ endpoint, what, returnHref = "/my-listings", secondary = false }: { endpoint: string; what: string; returnHref?: string; secondary?: boolean }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export function DeleteButton({ endpoint, what, returnHref = "/my-listings" }: { 
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className="btn btn-delete w-full">
+      <button type="button" onClick={() => setConfirming(true)} className={secondary ? "v6-link min-h-11 text-sm" : "btn btn-delete w-full"}>
         Delete {what}
       </button>
     );

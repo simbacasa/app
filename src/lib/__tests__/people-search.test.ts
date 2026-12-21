@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { matchPeople, type PeopleRequest } from "../people-search";
+import { requestPeriods } from "../request-periods";
+import { totalNights } from "../blocks";
 import { toDayNumber } from "../dates";
 
 const d = toDayNumber;
@@ -42,7 +44,13 @@ describe("matchPeople (Explore → People)", () => {
 
   it("does not claim a price match across currencies in a People looking filter", () => {
     const criteria = { currency: "GBP", priceCents: 50000, pricePeriod: "month" as const };
-    expect(matchPeople([req()], criteria)).toEqual({ exact: [], near: [] });
+    const missing = matchPeople([req()], criteria);
+    expect(missing.exact).toHaveLength(0);
+    expect(missing.near[0]).toMatchObject({ unknown: true });
+    const date = new Date().toISOString().slice(0, 10);
+    expect(matchPeople([req()], { ...criteria, exchangeRates: {
+      source: "Frankfurter / ECB", rates: { GBP: { referenceDate: date, rate: .8 } },
+    } }).exact).toHaveLength(1);
     expect(matchPeople([req()], { ...criteria, priceCents: null }).exact).toHaveLength(1);
   });
 
@@ -57,5 +65,35 @@ describe("matchPeople (Explore → People)", () => {
     expect(matchPeople([shared], { roomType: "whole_flat" }).exact).toHaveLength(0);
     expect(matchPeople([req()], { roomType: "whole_flat" }).exact).toHaveLength(1);
     expect(matchPeople([req({ guests: 3 })], { guests: 2 })).toEqual({ exact: [], near: [] });
+  });
+});
+
+describe("requested dates and home availability", () => {
+  const block = (startDay: number, endDay: number) => ({ startDay, endDay });
+
+  it("counts unique nights in both overlapping requested periods and availability", () => {
+    const search = req({ requestedPeriods: [block(1, 23), block(18, 40)] });
+    const result = matchPeople([search], { availability: [block(1, 20), block(15, 35)] });
+    expect(totalNights(requestPeriods(search))).toBe(39);
+    expect(result.near[0]?.reasons.join(" ")).toContain("34 nights overlap");
+  });
+
+  it("compares separate requested periods against any of the home's availability blocks", () => {
+    const search = req({ requestedPeriods: [block(1, 8), block(20, 27)] });
+    expect(totalNights(requestPeriods(search))).toBe(14);
+    expect(matchPeople([search], { availability: [block(20, 27)] }).exact[0]?.request).toBe(search);
+    expect(matchPeople([search], { availability: [block(1, 8), block(20, 27)] }).exact).toHaveLength(1);
+  });
+
+  it("preserves flexible move-in preferences without treating unoffered nights as available", () => {
+    const search = { ...req({ requestedPeriods: [block(1, 8)] }), datesFlexible: true };
+    const result = matchPeople([search], { availability: [block(2, 8)] });
+    expect(result.near[0]?.request.datesFlexible).toBe(true);
+    expect(result.near[0]?.reasons.join(" ")).toContain("6 nights overlap");
+  });
+
+  it("does not count the checkout date when availability starts on that day", () => {
+    const search = req({ requestedPeriods: [block(1, 8)] });
+    expect(matchPeople([search], { availability: [block(8, 15)] })).toEqual({ exact: [], near: [] });
   });
 });

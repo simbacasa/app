@@ -6,14 +6,14 @@ export function selectedDistricts(value: Query[string] | null): string[] {
     : [];
 }
 
-export function noticeboardScope(raw: Query) {
+export function noticeboardScope(raw: Query, locationNames?: readonly string[]) {
   const clean = (value: Query[string]) => typeof value === "string" ? value.trim().slice(0, 80) : "";
   const districts = selectedDistricts(raw.districts);
   const city = clean(raw.boardCity) || (districts.length ? clean(raw.city) : "");
   const country = clean(raw.boardCountry ?? raw.country).toUpperCase();
   const area = city ? clean(raw.boardArea) : "";
   return { city, area, districts: city ? (districts.length ? districts : area ? [area] : []) : [],
-    country: city && /^[A-Z]{2}$/.test(country) ? country : "" };
+    country: city && /^[A-Z]{2}$/.test(country) ? country : "", locationNames };
 }
 
 export function noticeboardNeighbourhood(label: string): string {

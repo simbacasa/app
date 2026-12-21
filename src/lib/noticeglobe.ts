@@ -4,7 +4,7 @@ import { housingRequests, listingCities, listingPhotos, listings, users } from "
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import type { PlaceSuggestion } from "./geo";
 
-export type GlobeCity = PlaceSuggestion & { homes: number; searches: number; latestHomeAt: number | null; latestSearchAt: number | null };
+export type GlobeCity = PlaceSuggestion & { homes: number; searches: number; latestHomeAt: number | null; latestSearchAt: number | null; canonicalCentre?: boolean };
 export type GlobeFilter = "all" | "home" | "search";
 export const globeCityKey = ({ name, country }: Pick<PlaceSuggestion, "name" | "country">) =>
   `${country}:${name.toLowerCase()}`;
@@ -32,8 +32,8 @@ export async function noticeGlobeCities({ aggregateOnly = false }: { aggregateOn
     db.select({ name: listingCities.name, country: listingCities.country, lat: listingCities.lat, lng: listingCities.lng })
       .from(listingCities).orderBy(listingCities.id),
   ]);
-  const centres = new Map<string, { name: string; country: string; lat: number; lng: number }>(
-    [...canonical.reverse(), berlin].map(place => [globeCityKey(place), place]));
+  const centres = new Map<string, { name: string; country: string; lat: number; lng: number; canonicalCentre: boolean }>(
+    [...canonical.reverse(), berlin].map(place => [globeCityKey(place), { ...place, canonicalCentre: true }]));
   // Cities from before the canonical list: searches carry a public city centre,
   // homes only their own point, so prefer the search centre and coarsen the rest.
   for (const [rows, exact] of [[searches, true], [offers, false]] as const) {
@@ -41,7 +41,7 @@ export async function noticeGlobeCities({ aggregateOnly = false }: { aggregateOn
       const key = globeCityKey(row);
       const lat = Number(row.lat), lng = Number(row.lng);
       if (row.lat === null || row.lng === null || centres.has(key) || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-      centres.set(key, { name: row.name, country: row.country, lat: exact ? lat : coarse(lat), lng: exact ? lng : coarse(lng) });
+      centres.set(key, { name: row.name, country: row.country, lat: exact ? lat : coarse(lat), lng: exact ? lng : coarse(lng), canonicalCentre: exact });
     }
   }
   const activity = new Map<string, GlobeCity>();

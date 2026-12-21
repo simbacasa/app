@@ -1,4 +1,8 @@
 "use client";
+import { advertisedPrice } from "@/lib/accommodation-cost";
+import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
+
+import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { homeTypeCopy } from "@/lib/home-type-copy";
@@ -9,7 +13,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ListingsMap, type MapPin } from "./listings-map";
 import { photoUrl } from "@/lib/photos";
-import { formatAllRates } from "@/lib/pricing";
 import type { ResultListing } from "@/lib/search";
 import type { NearMiss } from "@/lib/matching";
 import { parseBbox } from "@/lib/bbox";
@@ -147,8 +150,8 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
           </div>
           <div className="min-w-0 flex-1 pr-6">
             <h3 className="font-medium text-sm leading-snug line-clamp-2">{listing.title}</h3>
-            <p className="mt-1 text-sm font-medium tabular-nums">
-              {formatAllRates(listing, listing.currency)}
+            <p className="mt-1 text-sm font-medium tabular-nums monetary-amount">
+              {formatAdvertisedPrice(listing, listing.currency, "en", true)}
             </p>
             <p className="text-xs text-ink-faint">
               {listing.maxGuests !== null && `Suitable for up to ${listing.maxGuests} · `}{homeTypeCopy.en.options[listing.roomType]}
@@ -162,27 +165,18 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
 }
 
 function toPin(l: ResultListing, isNearMiss: boolean): MapPin {
+  const price = advertisedPrice(l, l.currency);
   return {
+    advertisedPrice: price.text, costQualification: price.qualification ?? undefined,
     id: l.id, lat: l.lat, lng: l.lng, title: l.title,
     pricePerNightCents: l.pricePerNightCents, fixedStayPrice: l.fixedStayPrice, currency: l.currency, isNearMiss,
   };
 }
 
 function MapIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-         className="size-4" aria-hidden>
-      <path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 7 9 4.5Z" strokeLinejoin="round" />
-      <path d="M9 4.5v12.5M15 7v12.5" />
-    </svg>
-  );
+  return <PixelIcon name="map" size={16} className="shrink-0" />;
 }
 
 function ListIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-         className="size-4" aria-hidden>
-      <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" strokeLinecap="round" />
-    </svg>
-  );
+  return <PixelIcon name="list" size={16} className="shrink-0" />;
 }

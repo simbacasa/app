@@ -1,5 +1,8 @@
 "use client";
 
+import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { RetroDropdown } from "@/components/retro-dropdown";
+
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { SearchFilter } from "@/components/v6/search-filter";
@@ -11,12 +14,12 @@ import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
+import { formatFlexibleDuration, validFlexibleDuration, type FlexibleDuration } from "@/lib/flexible-search";
 import { normaliseRequestPeriods } from "@/lib/request-periods";
 import { scrollPageToTop } from "@/lib/app-scroll";
 import { requestPeriods } from "@/lib/request-periods";
 import { TOO_MANY_SEARCHES } from "@/lib/request-rules";
 import { orderDateInputs } from "@/lib/dates";
-import { explorePublishingCopy } from "@/lib/explore-copy";
 
 import { publishingGateFailed, publishingStep, reportPublishingIssue, type PublishingGateResponse, type PublishingSteps } from "@/lib/publishing-steps";
 
@@ -33,7 +36,7 @@ import { boxAround } from "@/lib/geo";
 import type { HousingRequest } from "@/lib/requests";
 import { REQUEST_NOTE_MAX } from "@/lib/request-rules";
 import { areasFor, normaliseNeighbourhoods } from "@/lib/areas";
-import { currencyFor, currencySymbol } from "@/lib/currency";
+import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, supportedCurrencies } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
 import { usePublishingExtraction } from "./use-publishing-extraction";
@@ -43,7 +46,10 @@ import { PlaceInput } from "./place-input";
 import { formatRange } from "@/lib/dates";
 import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
-import { StepBar, PreviewRow, PreviewNote } from "./v6/post-steps";
+import { formatRate } from "@/lib/pricing";
+import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
+import { StepBar } from "./v6/post-steps";
 
 type RoomType = "whole_flat" | "shared" | "either";
 type Period = "night" | "week" | "month" | "total";
@@ -52,11 +58,12 @@ type Period = "night" | "week" | "month" | "total";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance }: {
+export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, reviewMember }: {
   existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
+  reviewMember?: ReviewMember;
   onAdvance?: () => void;
   fromMyPosts?: string | null;
 }) {
@@ -66,8 +73,10 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const e = existing;
   const p = existing ? undefined : prefill;
 
-  const existingRanges = e ? requestPeriods(e) : [];
-  const [checkIn, setCheckIn] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : p?.from != null ? fromDayNumber(p.from) : "");
+  const existingRanges = e?.flexibleDuration ? [{ startDay: e.checkIn, endDay: e.checkOut! }] : e ? requestPeriods(e) : [];
+  const [openEnded, setOpenEnded] = useState(e?.checkOut === null);
+  const [openMinimum, setOpenMinimum] = useState(e?.openEndedMinimumNights?.toString() ?? "");
+  const [checkIn, setCheckIn] = useState(e?.checkOut === null ? fromDayNumber(e.checkIn) : existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : p?.from != null ? fromDayNumber(p.from) : "");
   const [checkOut, setCheckOut] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].endDay) : p?.until != null ? fromDayNumber(p.until) : "");
 
   function editDates(start: string, end: string) {
@@ -76,7 +85,11 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     setCheckOut(last);
   }
 
-  const [datesFlexible, setDatesFlexible] = useState(e?.datesFlexible ?? false);
+  const [flexibleMode, setFlexibleMode] = useState(Boolean(e?.flexibleDuration));
+  const [duration, setDuration] = useState<FlexibleDuration>(e?.flexibleDuration ?? {
+    unit: "month", desired: 0, minimum: null, maximum: null,
+  });
+  const [datesFlexible, setDatesFlexible] = useState(e?.flexibleDuration ? false : e?.datesFlexible ?? false);
   const [place, setPlace] = useState<PlaceSuggestion | null>(e ? {
     name: e.city, label: e.city, country: e.country, lat: e.cityLat, lng: e.cityLng,
     bbox: boxAround(e.cityLat, e.cityLng),
@@ -123,7 +136,19 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       setPlace(value.place); setSuggestedCity(value.suggestedCity); setSuggestedAreas(value.suggestedAreas);
     });
     if (draft.description) apply("note", draft.description.slice(0, REQUEST_NOTE_MAX), setNote);
-    const [first, ...others] = draft.periods;
+    if (draft.openEnded) {
+      setOpenEnded(true);
+      setFlexibleMode(false);
+      setCheckIn(draft.openEnded.start ?? "");
+      setOpenMinimum(draft.openEnded.minimumNights?.toString() ?? "");
+    } else if (draft.flexibleAvailability) {
+      const { start, end, ...stay } = draft.flexibleAvailability;
+      setFlexibleMode(true);
+      setDuration({ ...stay, desired: stay.desired ?? 0 });
+      setCheckIn(start ?? "");
+      setCheckOut(end ?? "");
+    }
+    const [first, ...others] = draft.flexibleAvailability || draft.openEnded ? [] : draft.periods;
     if (first) apply("periods", { checkIn: first.start, checkOut: first.end, extraPeriods: others }, value => {
       editDates(value.checkIn, value.checkOut); setExtraPeriods(value.extraPeriods);
     });
@@ -163,11 +188,21 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
           try { return toDayNumber(checkOut) - toDayNumber(checkIn); } catch { return 0; }
         })()
       : 0;
-  const invalidDates = Boolean(checkIn && checkOut && nights < 1);
+  const invalidDates = Boolean(!openEnded && checkIn && checkOut && nights < 1);
+  const durationInvalid = flexibleMode && Boolean(checkIn && checkOut && !invalidDates) && !validFlexibleDuration(duration, {
+    startDay: Math.max(toDayNumber(checkIn), toDayNumber(today)), endDay: toDayNumber(checkOut),
+  });
 
   const cityAreas = place ? areasFor(place.name, place.country) : [];
   // The budget is in the currency of the city searched.
-  const currency = currencyFor(place?.country);
+  const localCurrency = currencyFor(place?.country);
+  const [selectedCurrency, setCurrency] = useState(e?.currency ?? null);
+  const currency = selectedCurrency ?? localCurrency;
+  const [reviewBudgetCurrency, setReviewBudgetCurrency] = useState(false);
+  const availableCurrencies = currencyOptions([localCurrency, ...budgetCurrencies], [
+    ...(e?.currency ? [e.currency] : []),
+    ...(selectedCurrency ? [selectedCurrency] : []),
+  ]);
   const symbol = currencySymbol(currency);
 
   useEffect(() => {
@@ -176,6 +211,10 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     showEntry(false);
     const { values } = draft;
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
+    if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
+    if (typeof values.openMinimum === "string") setOpenMinimum(values.openMinimum);
+    if (typeof values.flexibleMode === "boolean") setFlexibleMode(values.flexibleMode);
+    if (values.duration) setDuration(values.duration as FlexibleDuration);
     if ("extraPeriods" in values) setExtraPeriods(values.extraPeriods as typeof extraPeriods);
     if ("checkIn" in values) setCheckIn(values.checkIn as typeof checkIn);
     if ("checkOut" in values) setCheckOut(values.checkOut as typeof checkOut);
@@ -188,6 +227,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if ("withChildren" in values) setWithChildren(values.withChildren as typeof withChildren);
     if ("withPets" in values) setWithPets(values.withPets as typeof withPets);
     if ("budget" in values) setBudget(values.budget as typeof budget);
+    if (typeof values.currency === "string" && supportedCurrencies.includes(values.currency)) setCurrency(values.currency);
     if ("budgetPeriod" in values) setBudgetPeriod(values.budgetPeriod as typeof budgetPeriod);
     if (Array.isArray(values.preferredAmenities)) setPreferredAmenities(retainedHomeFeatures.filter(key => (values.preferredAmenities as unknown[]).includes(key)));
     if ("needsAnmeldung" in values) setNeedsAnmeldung(values.needsAnmeldung as typeof needsAnmeldung);
@@ -209,23 +249,27 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       issue("place", "Pick the city from the suggestions.");
       return;
     }
-    if (!checkIn || !checkOut || invalidDates) {
+    if (!checkIn || !openEnded && (!checkOut || invalidDates)) {
       issue(!checkIn ? "checkIn" : "checkOut", "Pick a move-in date and a move-out date after it.");
       return;
     }
 
-    const invalidPeriod = extraPeriods.findIndex(({ start, end }) => !start || !end || start >= end);
+    if (durationInvalid) {
+      issue("flexible-desired", "Choose a window that fits your desired stay and check the minimum and maximum durations.");
+      return;
+    }
+    const invalidPeriod = flexibleMode || openEnded ? -1 : extraPeriods.findIndex(({ start, end }) => !start || !end || start >= end);
     if (invalidPeriod !== -1) {
       issue(`publishing-period-${invalidPeriod}-${extraPeriods[invalidPeriod].start ? "end" : "start"}`, "Enter a move-in and later move-out date for this period.");
       return;
     }
 
-    if (periodsOverlap([{ start: checkIn, end: checkOut }, ...extraPeriods])) {
+    if (!openEnded && !flexibleMode && periodsOverlap([{ start: checkIn, end: checkOut }, ...extraPeriods])) {
       issue("checkIn", "Requested periods can’t overlap.");
       return;
     }
 
-    if (budgetPeriod === "total" && budget && normaliseRequestPeriods({
+    if (!openEnded && !flexibleMode && budgetPeriod === "total" && budget && normaliseRequestPeriods({
       checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods],
     }).length !== 1) {
       issue("publishing-budget", "A total budget applies to one continuous period. Choose a recurring budget for separate periods.");
@@ -248,10 +292,13 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
       const payload = JSON.stringify({
         city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
-        checkIn, checkOut, requestedPeriods: [{ start: checkIn, end: checkOut }, ...extraPeriods], datesFlexible, areas, note: note.trim() || null, roomType,
+        checkIn, checkOut: openEnded ? null : checkOut,
+        openEndedMinimumNights: openEnded && openMinimum ? Number(openMinimum) : null,
+        requestedPeriods: flexibleMode || openEnded ? undefined : [{ start: checkIn, end: checkOut }, ...extraPeriods],
+        flexibleDuration: flexibleMode ? duration : null, datesFlexible: flexibleMode || datesFlexible, areas, note: note.trim() || null, roomType,
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
-        budgetPeriod, preferredAmenities, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
+        budgetPeriod: openEnded && budgetPeriod === "total" ? "month" : budgetPeriod, currency, preferredAmenities, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
         swapListingId: swapPlace?.id ?? null,
       });
       const response = await fetch(e ? `${endpoint}/${e.id}` : endpoint, {
@@ -264,7 +311,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -286,10 +333,10 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     }
   }
 
-  const roomLabel = homeTypeCopy.en.options[roomType];
 
   const clarifications = ([
-          (!checkIn || !checkOut || invalidDates) && { label: "Confirm your move-in and move-out dates.", target: !checkIn ? "checkIn" : "checkOut", step: 0 },
+          (!checkIn || !openEnded && (!checkOut || invalidDates)) && { label: "Confirm your move-in and move-out dates.", target: !checkIn ? "checkIn" : "checkOut", step: 0 },
+          durationInvalid && { label: "Confirm the desired stay and any minimum or maximum.", target: "flexible-desired", step: 0 },
           !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
   function hint(target: string) {
@@ -298,45 +345,31 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   }
 
   return (
-    <form aria-busy={saving} data-edit-state={e ? JSON.stringify([place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, roomType, guests, withChildren, withPets, budget, budgetPeriod, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form aria-busy={saving} data-edit-state={e ? JSON.stringify([currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
-          <h1 className="v6-h1">Ready to post?</h1>
-          <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            Visitors see the city, dates, guests, place type and budget. Approved members can also see your name, profile photo, preferred areas and personal note. Selected search details are shared
-            in the community&apos;s Telegram group without your name.
-          </p>
-          <dl className="mt-5 border-t border-[#E8E1D6]">
-            <PreviewRow label="Where">
-              {place?.name ?? "Not set"}{areas.length > 0 && <span className="block text-xs font-normal text-ink-muted">{areas.join(", ")}</span>}
-            </PreviewRow>
-            <PreviewRow label="When">
-              {checkIn && checkOut && !invalidDates ? formatRange(toDayNumber(checkIn), toDayNumber(checkOut)) : "Not set"}
-              {extraPeriods.map(({ start, end }, index) => <span className="block" key={index}>{formatRange(toDayNumber(start), toDayNumber(end))}</span>)}
-              {datesFlexible && <span className="block text-xs font-normal text-ink-muted">Dates flexible</span>}
-            </PreviewRow>
-            <PreviewRow label={homeTypeCopy.en.label}>{roomLabel}</PreviewRow>
-            <PreviewRow label="People">
-              {guests} {de ? (guests === "1" ? "Person" : "Personen") : (guests === "1" ? "person" : "people")}{withPets ? ", with a pet" : ""}
-            </PreviewRow>
-            <PreviewRow label="Budget">{budget ? `${symbol}${budget} ${budgetPeriod === "total" ? "total" : `/ ${budgetPeriod}`}` : "Any"}</PreviewRow>
-            {preferredAmenities.length > 0 && <PreviewRow label="Amenities">{preferredAmenities.map(amenity => amenityLabels[amenity]).join(" · ")}</PreviewRow>}
-            <PreviewRow label="Swap">
-              {swapPlace ? (
-                <>Your place: {swapPlace.title}<span className="block text-xs font-normal text-ink-muted">{swapPlace.city}</span></>
-              ) : "No swap"}
-            </PreviewRow>
-            <PreviewRow label="Also">
-              {[needsAnmeldung && place?.country === "DE" && "Needs Anmeldung", flintaOnly && "FLINTA housing only"]
-                .filter(Boolean).join(" · ") || "Nothing else"}
-            </PreviewRow>
-          </dl>
-          {note.trim() && <p className="mt-5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink-soft">{note}</p>}
-          {wizard?.onEditStep && <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => wizard.onEditStep?.(0)}>Edit details</button>
-          </div>}
-          <PreviewNote />
+          <PublishingReview
+            title={reviewMember?.name?.trim()
+              ? `${reviewMember.name.trim().split(/\s+/)[0]} is looking for a home in ${place?.name ?? "your chosen city"}.`
+              : `Looking for a home in ${place?.name ?? "your chosen city"}.`}
+            media={reviewMember && <ReviewSticker member={reviewMember} />}
+            price={budget && <p className="v6-h2 monetary-amount text-petrol">Up to {formatRate(Math.round(Number(budget) * 100), budgetPeriod, currency, de ? "de" : "en", budgetPeriod === "total")}</p>}
+            facts={[
+              { label: "Preferred location", icon: "pin", value: [place?.name, ...areas].filter(Boolean).join(" · ") },
+              { label: "Requested dates", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(checkIn), Number(openMinimum) || null, de ? "de" : "en") : (flexibleMode || !extraPeriods.length ? [{ start: checkIn, end: checkOut }]
+                : [{ start: checkIn, end: checkOut }, ...extraPeriods]).map(({ start, end }) => formatRange(toDayNumber(start), toDayNumber(end), de ? "de" : "en")).join(" · ") },
+              { label: "Desired stay", value: flexibleMode ? formatFlexibleDuration(duration, de ? "de" : "en") : null },
+              { label: "Home type", icon: "house", value: publishedSearchHomeTypes[de ? "de" : "en"][roomType] },
+              { label: "Number of people", icon: "people", value: `${guests} ${guests === "1" ? "person" : "people"}` },
+              { label: "Preferences", value: [...preferredAmenities.map(amenity => amenityLabels[amenity]),
+                withPets && "Travelling with a pet", needsAnmeldung && place?.country === "DE" && "Needs address registration",
+                flintaOnly && "FLINTA housing only"].filter(Boolean).join(" · ") },
+              { label: "Home swap", value: swapPlace?.title },
+            ]}>
+            {note.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{note}</p>}
+          </PublishingReview>
+          <ReviewPrivacy />
         </>
       ) : !wizard && (
         <>
@@ -360,7 +393,37 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       <div hidden={choosingMethod} className="space-y-5">
       <Section title="Availability">
         {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
-        <AvailabilityPeriod period={{ start: checkIn, end: checkOut }} min={e ? undefined : today} de={de}
+        <fieldset className="flex flex-wrap gap-4">
+          <legend className="sr-only">Availability mode</legend>
+          <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={!flexibleMode && !openEnded} onChange={() => { setOpenEnded(false); setFlexibleMode(false); }} /> Specific dates</label>
+          <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={flexibleMode} onChange={() => { setOpenEnded(false); setFlexibleMode(true); }} /> Flexible dates</label>
+          <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={openEnded} onChange={() => {
+            setOpenEnded(true);
+            setFlexibleMode(false);
+            if (budgetPeriod === "total") setBudgetPeriod("month");
+          }} /> No fixed move-out date</label>
+        </fieldset>
+        {openEnded ? <div className="space-y-3">
+          <label className="label block">{datesFlexible ? "Earliest move-in date" : "Move-in date"}
+            <input id="checkIn" type="date" className="field" required value={checkIn} onChange={event => setCheckIn(event.target.value)} />
+          </label>
+          <Check checked={datesFlexible} onChange={setDatesFlexible} label="I can move in later" />
+          <label className="label block">Minimum stay in nights (optional)
+            <input id="open-minimum" type="number" min="1" max="2147483647" step="1" className="field" value={openMinimum} onChange={event => setOpenMinimum(event.target.value)} />
+          </label>
+        </div> : flexibleMode ? <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="label min-w-0">Earliest move-in date<input id="checkIn" type="date" className="field min-w-0" min={e ? undefined : today} value={checkIn} onChange={event => setCheckIn(event.target.value)} required /></label>
+            <label className="label min-w-0">Latest move-out date<input id="checkOut" type="date" className="field min-w-0" min={checkIn || today} value={checkOut} onChange={event => setCheckOut(event.target.value)} required /></label>
+            <label className="label min-w-0">Desired stay<input id="flexible-desired" type="number" min="1" step="1" className="field min-w-0" value={duration.desired || ""} onChange={event => setDuration({ ...duration, desired: Number(event.target.value) })} required /></label>
+            <RetroDropdown label="Duration unit" value={duration.unit} onChange={unit => setDuration({ ...duration, unit: unit as FlexibleDuration["unit"] })}
+              options={[{ value: "night", label: "Nights" }, { value: "week", label: "Weeks" }, { value: "month", label: "Months" }]} />
+            <label className="label min-w-0">Minimum stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.minimum ?? ""} onChange={event => setDuration({ ...duration, minimum: event.target.value ? Number(event.target.value) : null })} /></label>
+            <label className="label min-w-0">Maximum stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.maximum ?? ""} onChange={event => setDuration({ ...duration, maximum: event.target.value ? Number(event.target.value) : null })} /></label>
+          </div>
+          {durationInvalid && duration.desired > 0 && <p className="text-sm text-ink-muted">Check that your desired stay fits between these dates and falls within your minimum and maximum.</p>}
+        </> : <>
+        <AvailabilityPeriod specificOnly period={{ start: checkIn, end: checkOut }} min={e ? undefined : today} de={de}
           startId="checkIn" endId="checkOut" startHint={hint("checkIn")} endHint={hint("checkOut")}
           onChange={({ start, end }) => { setCheckIn(start); setCheckOut(end); }} />
         {invalidDates && <RetroError title={de ? "Daten prüfen" : "Check your dates"}>
@@ -369,7 +432,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         {extraPeriods.map((period, index) => (
           <fieldset key={periodKeys[index] ?? String(index)} className="space-y-2 border-t border-line pt-3">
             <legend className="label">{de ? "Zeitraum" : "Period"} {index + 2}</legend>
-            <AvailabilityPeriod period={period} de={de} min={e ? undefined : today}
+            <AvailabilityPeriod specificOnly period={period} de={de} min={e ? undefined : today}
               startId={`publishing-period-${index}-start`} endId={`publishing-period-${index}-end`}
               onChange={value => setExtraPeriods(periods => periods.map((item, i) => i === index ? value : item))} />
             <button type="button" className="v6-link min-h-11" onClick={() => {
@@ -383,7 +446,8 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
           onClick={() => {
             setPeriodKeys([...extraPeriods.map((_, i) => periodKeys[i] ?? String(i)), crypto.randomUUID()]);
             setExtraPeriods(periods => [...periods, { start: "", end: "" }]);
-          }}>{de ? "+ Weiteren Zeitraum hinzufügen" : "+ Add another period"}</button>
+          }}>{de ? "+ Weiteren Zeitraum hinzufügen" : "+ Add an alternative period"}</button>
+        </>}
       </Section>
 
       <Section title="Where">
@@ -392,6 +456,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         {hint("place")}
         <PlaceInput key={suggestedCity} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={suggestedCity} required
           onChange={(selected) => {
+            if (budget.trim()) setCurrency(currency);
             setPlace(selected);
             const sameCity = selected?.country === place?.country && selected?.name.toLowerCase() === place?.name.toLowerCase();
             const matchesDraftCity = selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0;
@@ -412,22 +477,22 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="roomType">{homeTypeCopy.en.label}</label>
-            <select suppressHydrationWarning id="roomType" className="field" value={roomType}
-                    onChange={(e) => setRoomType(e.target.value as RoomType)}>
-              <option value="either">{homeTypeCopy.en.options.either}</option>
-              <option value="whole_flat">{homeTypeCopy.en.options.whole_flat}</option>
-              <option value="shared">{homeTypeCopy.en.options.shared}</option>
-            </select>
+            <RetroDropdown id="roomType" className="flex w-full" label={homeTypeCopy.en.label} value={roomType}
+              onChange={value => setRoomType(value as RoomType)} options={[
+                { value: "either", label: homeTypeCopy.en.options.either },
+                { value: "whole_flat", label: homeTypeCopy.en.options.whole_flat },
+                { value: "shared", label: homeTypeCopy.en.options.shared },
+              ]} />
         <div className="space-y-2">
         <Check checked={offerSwap} onChange={setOfferSwap} label={de ? "Ich bin offen für einen Wohnungstausch" : "I’m open to a home swap"} />
         {offerSwap && (ownPlaces.length > 0 ? (
           <div>
             <label className="label" htmlFor="swapListing">Which place</label>
-            <select suppressHydrationWarning id="swapListing" className="field" value={swapListingId ?? ""}
-                    onChange={(ev) => setSwapListingId(ev.target.value ? Number(ev.target.value) : null)}>
-              {ownPlaces.length > 1 && <option value="">Pick one of your places</option>}
-              {ownPlaces.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.city}</option>)}
-            </select>
+            <RetroDropdown id="swapListing" className="flex w-full" label="Which place" value={String(swapListingId ?? "")}
+              onChange={value => setSwapListingId(value ? Number(value) : null)} options={[
+                ...(ownPlaces.length > 1 ? [{ value: "", label: "Pick one of your places" }] : []),
+                ...ownPlaces.map(place => ({ value: String(place.id), label: `${place.title} · ${place.city}` })),
+              ]} />
             <p className="mt-1.5 text-xs text-ink-faint">
               Its card in the results then says &ldquo;Swap possible&rdquo;. Nothing is agreed until you both say yes.
             </p>
@@ -448,22 +513,27 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
 
       </Section>
 
-      <Section title="Budget" hint={place ? `Optional. The most you'd pay, in ${currency}.` : "Optional. The most you'd pay, in the local currency."}>
-        <div className="flex items-center gap-2">
+      <Section title="Budget" hint={`Optional. The most you'd pay, in ${currency}.`}>
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 sm:max-w-40">
             <input id="publishing-budget" suppressHydrationWarning type="number" min={0} step="0.01" className="field pr-12" value={budget}
-                   placeholder="Any" onChange={(e) => setBudget(e.target.value)}
+                   placeholder="Any" onChange={(e) => { setBudget(e.target.value); setReviewBudgetCurrency(false); }}
                    aria-label={`Maximum budget in ${currency}`} />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
           </div>
-          <select suppressHydrationWarning className="field w-auto" value={budgetPeriod} aria-label="Budget period"
-                  onChange={(e) => setBudgetPeriod(e.target.value as Period)}>
-            <option value="night">per night</option>
-            <option value="week">per week</option>
-            <option value="month">per month</option>
-            <option value="total">total stay</option>
-          </select>
+          <RetroDropdown label="Budget currency" value={currency} options={availableCurrencies} onChange={value => {
+            if (value === currency) return;
+            if (budget.trim()) {
+              setBudget("");
+              setReviewBudgetCurrency(true);
+            }
+            setCurrency(value);
+          }} />
+          <RetroDropdown label="Budget period" value={budgetPeriod} onChange={value => setBudgetPeriod(value as Period)}
+            options={[{ value: "night", label: "per night" }, { value: "week", label: "per week" },
+              { value: "month", label: "per month" }, ...(!openEnded ? [{ value: "total", label: "total stay" }] : [])]} />
         </div>
+        {reviewBudgetCurrency && <p role="status" className="mt-2 text-sm text-ink-muted">Enter your maximum budget again in {currency}.</p>}
       </Section>
 
       <details>
@@ -481,7 +551,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
           <Check checked={withPets} onChange={setWithPets} label="Coming with a pet" />
           {/* Only once a city in Germany is picked: Anmeldung is German. */}
           {place?.country === "DE" && (
-            <Check checked={needsAnmeldung} onChange={setNeedsAnmeldung} label="I need Anmeldung" />
+            <Check checked={needsAnmeldung} onChange={setNeedsAnmeldung} label={de ? "Ich benötige eine Anmeldung" : "I need address registration"} />
           )}
           <Check checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
         </div>
@@ -528,12 +598,12 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
           sometimes went nowhere, or to a stale page. */}
       <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
-          <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Edit details</button>
+          <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>
         ) : (
           <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
-          {saving ? "Posting…" : e ? "Save changes" : preview ? explorePublishingCopy.en.search : "Preview"}
+          {saving ? "Posting…" : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
         </button>
       </div>
     </form>

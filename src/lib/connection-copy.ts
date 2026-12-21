@@ -1,11 +1,12 @@
 export const connectionCopy = {
   en: {
     seekerTitle: "Found a home?",
-    seekerBody: "Mark the dates you’ve found a home for. This updates your search so you can keep looking for any dates you still need.",
+    seekerBody: "Choose the dates you’ve found a home for. Your search stays open for any dates you still need.",
+    seekerCompleteBody: "This will close your flexible search.",
     providerTitle: "Record agreed dates",
     providerBody: "Once you and your guest have agreed on dates, record them here. The dates you record will no longer show as available.",
     paymentNote: "Updating your search is free.",
-    confirmFound: "Mark as found",
+    confirmFound: "Save found dates",
     coveredDates: "Which dates are now covered?",
     fullPeriod: "The entire period",
     partialPeriod: "Only part of the period",
@@ -23,6 +24,7 @@ export const connectionCopy = {
   de: {
     seekerTitle: "Ein Zuhause gefunden?",
     seekerBody: "Markiere die Tage, für die du ein Zuhause gefunden hast. So bleibt deine Suche für die übrigen Tage aktiv.",
+    seekerCompleteBody: "Damit schließt du deine Suche mit flexiblen Terminen.",
     providerTitle: "Vereinbarte Termine eintragen",
     providerBody: "Trag hier die Termine ein, die du mit deinem Gast vereinbart hast. Diese Termine werden dann nicht mehr als verfügbar angezeigt.",
     paymentNote: "Das Aktualisieren deiner Suche ist kostenlos.",

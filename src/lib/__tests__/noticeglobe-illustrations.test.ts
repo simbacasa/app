@@ -48,6 +48,48 @@ describe("Noticeglobe illustrations", () => {
     expect(seekers).toEqual(hosts);
   });
 
+  it("keeps the approved local names and character balance", () => {
+    expect(Object.fromEntries(pride.map(lion => [lion.homeCity, lion.name]))).toEqual({
+      "Berlin": "Oskar",
+      "Hamburg": "Fiete",
+      "Munich": "Clara",
+      "Paris": "Marcel",
+      "London": "Pippa",
+      "Amsterdam": "Daan",
+      "Copenhagen": "Freja",
+      "Lisbon": "João",
+      "Barcelona": "Lola",
+      "Rome": "Gino",
+      "Istanbul": "Elif",
+      "Tokyo": "Aki",
+      "Los Angeles": "Jamie",
+      "Bangkok": "Nok",
+      "Bali": "Komang",
+      "New York": "Maya",
+      "Mexico City": "Luna",
+      "Rio de Janeiro": "Tico",
+      "Buenos Aires": "Mateo",
+      "Cape Town": "Kai",
+      "Kyoto": "Yuki",
+      "Naples": "Nina",
+      "Reykjavík": "Ari",
+      "Marrakech": "Youssef",
+      "Seoul": "Ji-eun",
+      "Singapore": "Mei Lin",
+      "Sydney": "Cleo",
+      "Vancouver": "Theo",
+      "Honolulu": "Leilani",
+      "Lima": "Bea",
+      "Santiago": "Mara",
+      "Dakar": "Amadou",
+      "Nairobi": "Amina",
+      "Mumbai": "Ravi",
+      "Auckland": "Noa",
+    });
+    expect(pride.filter(lion => lion.gender === "male")).toHaveLength(17);
+    expect(pride.filter(lion => lion.gender === "female")).toHaveLength(18);
+  });
+
   it("preserves character identity and caption between home and destination", () => {
     const berlin = { name: "Berlin", country: "DE" };
     const amsterdam = { name: "Amsterdam", country: "NL" };

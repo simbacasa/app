@@ -6,7 +6,7 @@ const d = toDayNumber;
 
 const request = (over: Partial<HousingRequest> = {}): HousingRequest => ({
   id: 1, seekerId: "u", city: "Berlin", country: "DE", currency: "EUR", note: null, cityLat: 52.52, cityLng: 13.405, areas: [],
-  checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), requestedPeriods: null, coveredPeriods: null, datesFlexible: false,
+  checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), openEndedMinimumNights: null, requestedPeriods: null, coveredPeriods: null, flexibleDuration: null, datesFlexible: false,
   roomType: "either", guests: 2, withChildren: false, withPets: false,
   preferredAmenities: [], maxBudgetCents: null, budgetPeriod: null, budgetStartDay: null, budgetEndDay: null, matchNotificationMode: "off", matchNotificationSince: null, needsAnmeldung: false, flintaOnly: false,
   status: "open", telegramMessageId: null, createdAt: 0, updatedAt: 0,
@@ -38,8 +38,8 @@ describe("budget per night", () => {
     expect(budgetPerNightCents(90000, "month")).toBe(3000);
     // With dates, a month is the calendar month: February 28 nights, March 31.
     const day = toDayNumber;
-    expect(budgetPerNightCents(100000, "month", { checkIn: day("2027-02-01"), checkOut: day("2027-03-01") })).toBe(3571);
-    expect(budgetPerNightCents(100000, "month", { checkIn: day("2027-03-01"), checkOut: day("2027-04-01") })).toBe(3226);
+    expect(budgetPerNightCents(100000, "month", { checkIn: day("2027-02-01"), checkOut: day("2027-03-01") })).toBeCloseTo(100000 / 28);
+    expect(budgetPerNightCents(100000, "month", { checkIn: day("2027-03-01"), checkOut: day("2027-04-01") })).toBeCloseTo(100000 / 31);
   });
 
   it("means no budget when either half is missing", () => {
@@ -68,8 +68,7 @@ describe("request to search", () => {
     const s = requestToSearch(request({ maxBudgetCents: 90000, budgetPeriod: "month" }));
     expect(s).toMatchObject({
       checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), guests: 2,
-      // €900/month over 14 nights in March (31 nights): €900 ÷ 31 a night.
-      maxPricePerNightCents: 2903,
     });
+    expect(s.maxPricePerNightCents).toBeCloseTo(90000 / 31);
   });
 });

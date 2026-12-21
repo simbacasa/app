@@ -1,3 +1,4 @@
+import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
 import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
@@ -11,7 +12,7 @@ import { availabilityBlocks, flexibleDays, listings, stays } from "@/db/schema";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "@/lib/blocks";
-import { listingSchema } from "@/lib/validation";
+import { listingSchemaForEdit } from "@/lib/validation";
 import {
   saveListing, getListing, setListingStatus,
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
@@ -62,7 +63,7 @@ export async function PUT(
       return Response.json({ error: HIDDEN_BY_ADMIN }, { status: 403 });
     }
 
-    const parsed = listingSchema.safeParse(await request.json());
+    const parsed = listingSchemaForEdit(existing.title).safeParse(await request.json());
     if (!parsed.success) {
       return Response.json(
         { error: parsed.error.issues[0]?.message ?? "Check the form and try again." },
@@ -73,7 +74,7 @@ export async function PUT(
     const photoError = listingPhotoError(parsed.data.photoKeys, user.id, existing.photoKeys);
     if (photoError) return Response.json({ error: photoError }, { status: 400 });
 
-    if (!parsed.data.blocks.some((block) => toDayNumber(block.end) > todayInBerlin())) {
+    if (!parsed.data.openEndedStart && !parsed.data.blocks.some((block) => toDayNumber(block.end) > todayInBerlin())) {
       return Response.json({ error: "Add availability that has not passed." }, { status: 400 });
     }
     // Saving an archived or taken place puts it back up, so then it counts
@@ -85,6 +86,10 @@ export async function PUT(
 
     const geo = await geocodePublicLocation(parsed.data.publicLocation);
     if (!geo.ok) return Response.json({ error: geo.message }, { status: 400 });
+
+    if (!await checkNewListingPhotos(parsed.data.photoKeys, existing.photoKeys)) {
+      return Response.json({ error: "One or more photographs could not be verified. Upload them again before saving." }, { status: 400 });
+    }
 
     // Exact addresses written into the text come out before the post is saved.
     const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
@@ -138,7 +143,7 @@ export async function PATCH(
       status?: string; guest?: GuestChoice; startsOn?: string | null; endsOn?: string | null; coverage?: "full" | "partial"; openBlocks?: unknown;
     };
 
-    if (status !== "taken" && status !== "published" && status !== "archived") {
+    if (status !== "taken" && status !== "published" && status !== "archived" && status !== "paused") {
       return Response.json({ error: "Unknown status." }, { status: 400 });
     }
 
@@ -187,21 +192,26 @@ export async function PATCH(
       requirePublishingOnboarding(user);
       const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
         async (tx) => {
-          const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason }).from(listings)
+          const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason, openEndedStartDay: listings.openEndedStartDay }).from(listings)
             .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update");
           if (!current || current.status === "hidden" || current.pausedReason === "pricing_review") return false;
           const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
             .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, todayInBerlin()))).limit(1);
-          if (!futureBlock) return false;
+          if (!futureBlock && current.openEndedStartDay === null) return false;
           await setListingStatus(id, user.id, status, tx);
           return true;
         });
       if (!republished) return Response.json({ error: "No available dates are left. Create a new post for other dates." }, { status: 409 });
     } else {
       const result = await withPostOwnerLock(user.id, async (tx) => {
-        const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason }).from(listings)
+        const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason, openEndedStartDay: listings.openEndedStartDay }).from(listings)
           .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update").limit(1);
         if (!current || current.status === "hidden") return false;
+        if (status === "paused") {
+          if (current.openEndedStartDay === null || current.status !== "published") return false;
+          await setListingStatus(id, user.id, status, tx);
+          return null;
+        }
         if (status === "archived") {
           await setListingStatus(id, user.id, status, tx);
           return null;

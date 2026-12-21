@@ -1,3 +1,4 @@
+import { validAvatarPhoto } from "@/lib/photo-validation";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
@@ -26,7 +27,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { name, bio, socialUrl, profileAnswers } = parsed.data;
+    const { name, bio, socialUrl, profileAnswers, profileSticker } = parsed.data;
     let image = profilePortraitImage(parsed.data);
     const social = socialUrl === undefined ? undefined : normaliseSocialLink(socialUrl);
     if (social && "error" in social) return Response.json({ error: social.error }, { status: 400 });
@@ -35,9 +36,8 @@ export async function PUT(request: Request) {
       if (!(photo instanceof File) || photo.type !== "image/jpeg" || photo.size < 4 || photo.size > 512 * 1024) {
         return Response.json({ error: "Choose a valid profile photograph." }, { status: 400 });
       }
-      const signature = new Uint8Array(await photo.slice(0, 3).arrayBuffer());
-      if (signature[0] !== 255 || signature[1] !== 216 || signature[2] !== 255) {
-        return Response.json({ error: "Choose a valid profile photograph." }, { status: 400 });
+      if (!await validAvatarPhoto(photo)) {
+        return Response.json({ error: "Choose a valid square profile photograph." }, { status: 400 });
       }
       const key = photoKey(0, "image/jpeg").replace("listings/0/", "avatars/");
       const signed = await createUploadUrl(key, "image/jpeg");
@@ -51,6 +51,7 @@ export async function PUT(request: Request) {
       ...(name !== undefined ? { name: name || null } : {}),
       ...(bio !== undefined ? { bio: bio || null } : {}),
       ...(image !== undefined ? { image } : {}),
+      ...(profileSticker ? { profileSticker } : {}),
       ...(social ? { socialUrl: social.url } : {}),
       ...(profileAnswers ? {
         profileAnswers: sql`${users.profileAnswers} || ${JSON.stringify(profileAnswers)}::jsonb`,

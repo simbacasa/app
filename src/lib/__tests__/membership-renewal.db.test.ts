@@ -483,6 +483,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     await createUser(sql, owner);
     await createUser(sql, viewer);
     const offer = await createListing(sql, owner, "published", "Zimmer am Hinterhof");
+    await sql`update listings set max_guests = 2 where id = ${offer}`;
     const search = await createRequest(sql, owner, "open");
     await sql`insert into publishing_memberships (user_id, starts_at, ends_at, source)
       values (${owner}, now() - interval '60 days', now() - interval '1 day', 'payment')`;
@@ -502,7 +503,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
 
     await sql`update users set is_banned = true where id = ${owner}`;
     const hidden = await searchHomes();
-    expect([...hidden.exact, ...hidden.nearMisses].some(({ id }) => id === offer)).toBe(false);
+    expect([...hidden.exact, ...hidden.nearMisses, ...(hidden.unconfirmed ?? [])].some(({ id }) => id === offer)).toBe(false);
     expect(await listingPostText(offer, getDb())).toBeNull();
     expect(await revealContact(offer, viewer)).toMatchObject({ ok: false, reason: "not_found" });
     expect(await revealContact(search, viewer, "search")).toMatchObject({ ok: false, reason: "not_found" });
@@ -577,7 +578,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       await onStayRecorded(stay.id);
       expect(bot.sends()).toHaveLength(2);
       expect(bot.sends().map(call => call.params.text)).toEqual(expect.arrayContaining([
-        expect.stringContaining("You found a home!"), expect.stringContaining("Your home found someone!"),
+        expect.stringContaining("A home found."), expect.stringContaining("A home shared."),
       ]));
       await sql`insert into publishing_memberships (user_id, starts_at, ends_at, source)
         values (${guest}, now() - interval '1 day', now() + interval '30 days', 'payment')`;

@@ -1,5 +1,7 @@
 "use client";
 
+import { PixelIcon } from "@/components/brand/v2/analog";
+
 import Link from "next/link";
 
 export const backLinkClass = "action-text inline-flex min-h-11 items-center gap-1.5 text-petrol";
@@ -27,7 +29,6 @@ export function BackToSimbaCasa({ de = false }: { de?: boolean }) {
 
 export function BackChevron() {
   return (
-    <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden fill="none" stroke="currentColor"
-         strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 2.5L4 6l3.5 3.5" /></svg>
+    <PixelIcon name="back" size={12} />
   );
 }

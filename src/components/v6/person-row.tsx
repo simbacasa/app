@@ -1,20 +1,24 @@
+import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { User } from "@/db/schema";
 import { canSeeNames } from "@/lib/access";
+import { formatFlexibleDuration } from "@/lib/flexible-search";
 import { compactDateRange } from "@/lib/dates";
 import { formatMoney } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
 import { type HousingRequest, type listMemberSearches } from "@/lib/requests";
-import { Avatar } from "@/components/avatar";
+import { ProfileSticker } from "@/components/profile-sticker";
+import { profileStickerFrame } from "./polaroid";
 import { PreviewContactRow } from "@/components/member-contact-row";
 import { Icon } from "@/components/v3/kit";
-import { cardPhotoFrame, polaroidGridCard } from "./polaroid";
 
-type SearchMember = Awaited<ReturnType<typeof listMemberSearches>>[number]["member"];
+type SearchMemberRow = Awaited<ReturnType<typeof listMemberSearches>>[number]["member"];
+type SearchMember = Omit<SearchMemberRow, "profileSticker"> & Partial<Pick<SearchMemberRow, "profileSticker">>;
 
 export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, previewOnly = false }: {
-  request: Pick<HousingRequest, "id" | "city" | "areas" | "checkIn" | "checkOut" | "requestedPeriods" | "coveredPeriods" | "datesFlexible" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency">;
+  request: Pick<HousingRequest, "id" | "city" | "areas" | "checkIn" | "checkOut" | "requestedPeriods" | "coveredPeriods" | "datesFlexible" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency"> & Partial<Pick<HousingRequest, "swapListingId" | "flexibleDuration" | "openEndedMinimumNights">>;
   member: SearchMember;
   href?: string;
   locale?: "en" | "de";
@@ -29,7 +33,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   const [first, ...morePeriods] = requestPeriods(request);
   const unit = { night: "Nacht", week: "Woche", month: "Monat", total: "gesamt" };
   const budget = request.maxBudgetCents !== null && request.budgetPeriod
-    ? `${formatMoney(request.maxBudgetCents, request.currency)}${request.budgetPeriod === "total" ? " " : " / "}${de ? unit[request.budgetPeriod] : request.budgetPeriod}`
+    ? `${formatMoney(request.maxBudgetCents, request.currency, request.budgetPeriod === "total", locale)}${request.budgetPeriod === "total" ? " " : " / "}${de ? unit[request.budgetPeriod] : request.budgetPeriod}`
     : null;
   const destination = href ?? `/requests/${request.id}${de ? "?lang=de" : ""}`;
   const lengths = [first, ...morePeriods].filter(Boolean).map(period => period.endDay - period.startDay);
@@ -38,48 +42,55 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   const duration = shortest > 0 && longest > 0 && Number.isFinite(shortest)
     ? `${shortest === longest ? shortest : `${shortest}–${longest}`} ${de ? (longest === 1 ? "Nacht" : "Nächte") : (longest === 1 ? "night" : "nights")}`
     : null;
-  const portrait = (
-    <span className={`relative block aspect-square w-full overflow-hidden bg-[#EEE9DF]`}>
-      <Avatar name={identity?.name ?? null} image={identity?.image ?? null} size="fill" />
-    </span>
-  );
-  const headingClass = "public-card-title text-[#99613D]";
+  const secondaryDates = request.flexibleDuration
+    ? `${de ? "Gewünschter Aufenthalt" : "Desired stay"}: ${formatFlexibleDuration(request.flexibleDuration, locale)}`
+    : [
+    morePeriods.length > 0 ? `+${morePeriods.length} ${de ? (morePeriods.length === 1 ? "Alternative" : "Alternativen") : (morePeriods.length === 1 ? "alternative period" : "alternative periods")}` : null,
+    duration,
+    request.datesFlexible ? (de ? "Flexibler Einzug" : "Flexible move-in") : null,
+  ].filter(Boolean).join(" · ");
+  const portrait = <ProfileSticker name={name} image={identity?.image} preferences={identity?.profileSticker}
+    className={discovery ? undefined : "mx-auto max-w-40"} />;
+  const headingClass = "public-card-title text-petrol-deep no-underline underline-offset-2";
   const description = publishedSearchHomeTypes[locale][request.roomType];
   return (
-    <article data-discovery-card="search" className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
-      {identity && !homepage ? <Link href={`/members/${identity.id}`} aria-label={name} className={`relative z-10 block ${cardPhotoFrame}`}>{portrait}</Link>
-        : <div className={cardPhotoFrame}>{portrait}</div>}
-      <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined}>
-        <div className="pt-2">
-          {homepage && !previewOnly ? <Link prefetch={false} href={destination} className={`${headingClass} after:absolute after:inset-0 hover:underline focus-visible:underline`}>{name}
-            <span className="sr-only"> · {description}{where ? ` · ${where}` : ""}</span>
-          </Link> : <p className={headingClass}>{name}</p>}
-        </div>
-        {homepage ? <p className="mt-2 text-sm font-semibold text-petrol">{description}</p> : (
-          <Link prefetch={false} href={destination} className="mt-2 line-clamp-2 text-sm font-semibold text-petrol after:absolute after:inset-0 hover:underline focus-visible:underline">
+    <article data-discovery-card="search" data-listing-group={!previewOnly || undefined} className={`${profileStickerFrame} relative !pb-2 sm:!pb-2`}>
+      {previewOnly ? <div data-postcard-sticker={discovery || undefined} className={discovery ? undefined : "px-2 pt-2"}>{portrait}</div>
+        : <Link href={destination} prefetch={false} tabIndex={-1} data-listing-trigger data-listing-artwork data-sticker-artwork
+          data-postcard-sticker={discovery || undefined} aria-label={`${description} · ${where}`}
+          className={`block ${discovery ? "" : "px-2 pt-2"}`}>{portrait}</Link>}
+      <div className="min-w-0" data-postcard-copy={discovery || undefined} data-seeker-copy>
+        {previewOnly ? <p className={headingClass}>{description}</p> : (
+          <Link prefetch={false} href={destination} data-listing-trigger data-listing-label
+            data-seeker-heading={!homepage || undefined} className={`block ${headingClass}`}>
             {description}
+            {homepage && where && <span className="sr-only"> · {where}</span>}
           </Link>
         )}
         {where && <p className="mt-1 truncate text-sm text-ink-muted" title={where}>{where}</p>}
+        {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
+          <Icon name="calendar" className="mt-0.5 size-4" />
+          <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale)}</span>
+        </p>}
         {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
           <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
           <span>{compactDateRange(first.startDay, first.endDay, locale)}
-            {morePeriods.length > 0 && <> · +{morePeriods.length} {de ? "weitere" : "more"}</>}
-            {duration && <> · {duration}</>}
-            {request.datesFlexible && <> · {de ? "Flexibler Einzug" : "Flexible move-in"}</>}
+            {secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
+              {discovery ? "" : " · "}{secondaryDates}
+            </span>}
           </span>
         </p>}
-        {budget && <p className="mt-1 text-sm font-semibold text-ink">{de ? "Bis" : "Up to"} {budget}</p>}
-        {discovery && !previewOnly && <div data-postcard-meta className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
-            {de ? "Mehr lesen ›" : "Read more ›"}
-          </Link>
+        {identity && request.swapListingId != null && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
+        {budget && <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}</p>}
+        {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
+          className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link font-retro">
+          {de ? "Wohnungsgesuch ansehen ›" : "View home search ›"}
+        </Link>}
+        {!homepage && match && <div className="relative z-10" data-seeker-tools>{match}</div>}
+        {!homepage && <div className="relative z-10 self-start empty:hidden" data-seeker-tools>
+          <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
         </div>}
       </div>
-      {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}
-      {!homepage && <div className="relative z-10 mt-auto self-start empty:hidden [&:not(:empty)]:pt-1">
-        <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
-      </div>}
     </article>
   );
 }

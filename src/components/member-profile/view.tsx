@@ -1,3 +1,4 @@
+import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { supportPreviewEnabled } from "@/lib/support-preview";
 import { ReportButton } from "@/components/report-button";
 import { cookies } from "next/headers";
@@ -5,10 +6,12 @@ import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
 import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { requireVerifiedMarketplace } from "@/lib/access";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { formatFlexibleDuration } from "@/lib/flexible-search";
 import { requestPeriods } from "@/lib/request-periods";
 import { MemberListingRow } from "@/components/member-listing-row";
 import { todayInBerlin } from "@/lib/dates";
-import { formatFixedStayPrice, formatRate, readFixedStayPrice } from "@/lib/pricing";
+import { formatRate, readFixedStayPrice } from "@/lib/pricing";
 import { areaOf } from "@/lib/visibility";
 import { requestFields } from "@/lib/requests";
 import { liveOfferFilter, liveSearchFilter } from "@/lib/post-discovery";
@@ -22,12 +25,13 @@ import { currentUser, isMember } from "@/lib/session";
 import { getPublicProfile } from "@/lib/members";
 import { getDb } from "@/db";
 import { availabilityBlocks, housingRequests, listingPhotos, listings, users } from "@/db/schema";
-import { AvatarZoom } from "@/components/avatar-zoom";
+import { ProfileSticker } from "@/components/profile-sticker";
 import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
 import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
-import { profilePromptKeys, profilePrompts, profilePromptsDe } from "@/lib/profile-prompts";
+import { answeredProfilePrompts } from "@/lib/profile-prompts";
+import { ProfileQuestions } from "@/components/profile-questions";
 import { socialLabel } from "@/lib/social-link";
 
 import type { User } from "@/db/schema";
@@ -57,10 +61,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
   }
 
   const firstName = person.name?.trim().split(/\s+/)[0] || (de ? "Ein Mitglied" : "A member");
-  const sharedAnswers = profilePromptKeys.flatMap((key) => {
-    const reply = person.profileAnswers[key];
-    return typeof reply === "string" && reply.trim() ? [{ key, answer: reply }] : [];
-  });
+  const sharedAnswers = answeredProfilePrompts(person.profileAnswers);
   const db = getDb();
   const today = todayInBerlin();
   const showExperiences = experiencesEnabled() && viewer.memberStatus === "member" && !viewer.isBanned
@@ -70,9 +71,11 @@ export async function MemberProfile({ id, lang, owner, next }: {
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
       id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
-      currency: listings.currency, fixedStayCents: listings.fixedStayCents,
+      currency: listings.currency, openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents,
       fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, priceNightCents: listings.priceNightCents,
       priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
+      mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded,
+      recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
     }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(eq(listings.hostId, id), liveOfferFilter(today)))
       .orderBy(desc(listings.createdAt), desc(listings.id)),
@@ -99,18 +102,14 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const membershipPayments = billingInformation?.payments ?? [];
   const membershipLocale = owner ? legalLanguage((await cookies()).get(legalLanguageCookie)?.value ?? locale) : locale;
   const editableProfile = owner && !owner.isBanned ? {
-    name: owner.name, bio: owner.bio, socialUrl: owner.socialUrl, profileAnswers: owner.profileAnswers, image: owner.image,
+    name: owner.name, bio: owner.bio, socialUrl: owner.socialUrl, profileAnswers: owner.profileAnswers, image: owner.image, profileSticker: owner.profileSticker,
   } : null;
   const returnTo = owner && onboardingReturnPath(owner.onboardingReturnPath);
   const displayName = isSelf ? person.name?.trim() || firstName : firstName;
   const headings = de ? {
-    about: isSelf ? "Ein bisschen über mich." : `Ein bisschen über ${firstName}.`,
-    prompts: isSelf ? "Kleine Dinge über mich." : `Kleine Dinge über ${firstName}.`,
     offers: isSelf ? "Wohnraum, den ich teile." : `Wohnraum, den ${firstName} teilt.`,
     searches: isSelf ? "Wohnraum, den ich suche." : `Wohnraum, den ${firstName} sucht.`,
   } : {
-    about: isSelf ? "A little about me." : `A little about ${firstName}.`,
-    prompts: isSelf ? "Little things about me." : `Little things about ${firstName}.`,
     offers: isSelf ? "Homes I’m sharing." : `Homes ${firstName} is sharing.`,
     searches: isSelf ? "Homes I’m looking for." : `Homes ${firstName} is looking for.`,
   };
@@ -118,27 +117,38 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const showSupport = Boolean(owner && !owner.isBanned && supportPreviewEnabled());
 
   return (
-    <div className={`mx-auto max-w-3xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6${showSupport ? " lg:max-w-5xl" : ""}`} lang={locale}>
+    <div className={`mx-auto max-w-5xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6`} lang={locale}>
       {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
-      {/* One profile for everyone: host today, seeker tomorrow, same page. */}
-      <header className="grid grid-cols-[clamp(6.75rem,32vw,9rem)_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
-        {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
-          : <AvatarZoom name={firstName} image={person.image} size="profile" locale={locale} />}
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          {owner ? <h2 className="v6-h1">{displayName}</h2> : <h1 className="v6-h1">{displayName}</h1>}
+      <div className="grid gap-6 bg-paper p-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-8 sm:p-7 lg:gap-12">
+        <aside className="flex min-w-0 flex-col items-center gap-3 text-center [overflow-wrap:anywhere]">
+          <div className="w-full max-w-[11.5rem]">
+            {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
+              : <ProfileSticker name={displayName} image={person.image} preferences={person.profileSticker} />}
+          </div>
           <p className="text-sm text-ink-muted">
             {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
           </p>
           {editableProfile && <EditProfileTrigger de={de} profile={editableProfile} next={next} />}
           {!isSelf && person.memberStatus === "member" && !person.isBanned && (
-            <div className="mt-3">
-              <ContactReveal kind="profile" memberId={id} contactName={firstName} locale={locale}
-                available={person.availableOnTelegram} signedIn member={isMember(viewer)}
-                onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />
-            </div>
+            <ContactReveal welcomeStyle available={person.availableOnTelegram} kind="profile" memberId={id}
+              contactName={firstName} locale={locale} signedIn member={isMember(viewer)}
+              onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />
           )}
+        </aside>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          {owner ? <h2 className="v6-h2 text-petrol">{displayName}</h2>
+            : <h1 className="v6-h1 text-petrol">{de ? `Lerne ${firstName} kennen.` : `Meet ${firstName}.`}</h1>}
+          {person.bio?.trim()
+            ? <p className="mt-3 max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>
+            : isSelf && <p className="mt-3 text-sm text-ink-muted">
+              {de ? "Du hast dich noch nicht vorgestellt. Ein paar Zeilen genügen." : "You haven't introduced yourself yet. A few lines go a long way."}
+            </p>}
+          {socialLabel(person.socialUrl) && (
+            <p className="mt-3 text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">{socialLabel(person.socialUrl)}</a></p>
+          )}
+          <ProfileQuestions answers={sharedAnswers} locale={locale} heading={locale === "de" ? `${firstName} kennenlernen.` : `Getting to know ${firstName}.`} />
         </div>
-      </header>
+      </div>
       {owner && <ProfileAccountActions
         supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
         telegramHandle={owner.telegramHandle}
@@ -164,43 +174,12 @@ export async function MemberProfile({ id, lang, owner, next }: {
         </Link>
       )}
 
-      <section className="mt-5 sm:mt-6">
-        <h2 className="v6-h2">{headings.about}</h2>
-        {person.bio ? (
-          <p className="mt-2 max-w-prose whitespace-pre-wrap text-[1rem] leading-relaxed text-ink">{person.bio}</p>
-        ) : (
-          <p className="mt-2 text-sm text-ink-muted">
-            {isSelf
-              ? (de ? "Du hast dich noch nicht vorgestellt. Ein paar Zeilen genügen." : "You haven't introduced yourself yet. A few lines go a long way.")
-              : (de ? "Noch keine Vorstellung." : "No introduction yet.")}
-          </p>
-        )}
-        {socialLabel(person.socialUrl) && (
-          <p className="mt-3 text-sm">
-            <a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">
-              {socialLabel(person.socialUrl)}
-            </a>
-          </p>
-        )}
-        {sharedAnswers.length > 0 && (
-          <div className="mt-5">
-          <h2 className="v6-h2">{headings.prompts}</h2>
-          <dl aria-label={de ? "Profilfragen" : "Profile questions"} className="mt-2 max-w-prose divide-y divide-line">
-            {sharedAnswers.map(({ key, answer }) => (
-              <div key={key} className="py-2">
-                <dt className="text-sm font-medium text-petrol">{(de ? profilePromptsDe : profilePrompts)[key]}</dt>
-                <dd className="mt-1 whitespace-pre-wrap break-words font-serif text-lg leading-relaxed text-ink-soft">{answer}</dd>
-              </div>
-            ))}
-          </dl>
-          </div>
-        )}
-      </section>
-
+      {(places.length > 0 || searches.length > 0) && (
+      <div className={`grid gap-5 ${places.length > 0 && searches.length > 0 ? "md:grid-cols-2" : ""}`}>
       {places.length > 0 && (
         <section className="mt-5 sm:mt-7">
           <h2 className="v6-h2">{headings.offers}</h2>
-          <ul className="mt-1 divide-y divide-line">
+          <ul className="mt-2 space-y-1">
             {places.map((place) => {
               const fixed = readFixedStayPrice(place);
               return (
@@ -210,9 +189,8 @@ export async function MemberProfile({ id, lang, owner, next }: {
                   periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
                     startDay: Math.max(period.startDay, today), endDay: period.endDay,
                   }))}
-                  price={fixed ? formatFixedStayPrice(fixed, place.currency) : place.priceMonthCents !== null ? formatRate(place.priceMonthCents, "month", place.currency)
-                    : place.priceWeekCents !== null ? formatRate(place.priceWeekCents, "week", place.currency)
-                    : place.priceNightCents !== null ? formatRate(place.priceNightCents, "night", place.currency) : null} locale={locale} />
+                  preferences={place.openEndedStartDay != null ? formatOpenEnded(place.openEndedStartDay, place.minNights, locale) : undefined}
+                  price={formatAdvertisedPrice({ ...place, fixedStayPrice: fixed }, place.currency, locale) || null} locale={locale} />
               );
             })}
           </ul>
@@ -222,16 +200,18 @@ export async function MemberProfile({ id, lang, owner, next }: {
       {searches.length > 0 && (
         <section className="mt-5 sm:mt-7">
           <h2 className="v6-h2">{headings.searches}</h2>
-          <ul className="mt-1 divide-y divide-line">
+          <ul className="mt-2 space-y-1">
             {searches.map(({ request }) => (
               <MemberListingRow key={request.id} href={`/requests/${request.id}${localeQuery}`}
                 title={searchTitles[request.roomType]}
                 location={[...request.areas.filter((area) => area !== request.city), request.city].join(", ")}
-                periods={requestPeriods(request).filter(period => period.endDay > today).map(period => ({ ...period, startDay: Math.max(period.startDay, today) }))}
+                periods={requestPeriods(request).filter(period => period.endDay > today).map(period => ({ ...period, startDay: request.flexibleDuration ? period.startDay : Math.max(period.startDay, today) }))}
                 preferences={[
                   `${request.guests} ${request.guests === 1 ? (de ? "Person" : "person") : (de ? "Personen" : "people")}`,
-                  request.datesFlexible && (de ? "Flexible Termine" : "Flexible dates"),
-                  request.needsAnmeldung && "Anmeldung",
+                  request.checkOut === null ? formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale) : request.flexibleDuration
+                    ? `${de ? "Gewünschter Aufenthalt" : "Desired stay"}: ${formatFlexibleDuration(request.flexibleDuration, locale)}`
+                    : request.datesFlexible && (de ? "Flexible Termine" : "Flexible dates"),
+                  request.needsAnmeldung && (de ? "Anmeldung benötigt" : "Needs address registration"),
                 ].filter(Boolean).join(" · ")}
                 price={request.maxBudgetCents !== null && request.budgetPeriod
                   ? `${de ? "Bis zu" : "Up to"} ${formatRate(request.maxBudgetCents, request.budgetPeriod, request.currency)}` : null}
@@ -239,6 +219,9 @@ export async function MemberProfile({ id, lang, owner, next }: {
             ))}
           </ul>
         </section>
+      )}
+
+      </div>
       )}
 
       {showExperiences && <section id="home-sharing-experiences" className="mt-5 scroll-mt-6 sm:mt-7">

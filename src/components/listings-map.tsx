@@ -69,6 +69,8 @@ export interface MapPin {
   title: string;
   /** Cheapest rate per night — comparable between listings priced differently. */
   pricePerNightCents: number;
+  advertisedPrice?: string;
+  costQualification?: string;
   fixedStayPrice?: { cents: number } | null;
   currency: string;
   isNearMiss?: boolean;
@@ -104,6 +106,7 @@ export function ListingsMap({
   const resizeObserver = useRef<ResizeObserver | null>(null);
   const [ready, setReady] = useState(false);
   const [tilesFailed, setTilesFailed] = useState(false);
+  const [mapUnavailable, setMapUnavailable] = useState(false);
   // Held in a ref so changing the handler doesn't force every marker to rebuild.
   const onPinClickRef = useRef(onPinClick);
   onPinClickRef.current = onPinClick;
@@ -129,6 +132,13 @@ export function ListingsMap({
   useEffect(() => {
     if (!container.current || map.current) return;
     let cancelled = false;
+
+    const testContext = document.createElement("canvas").getContext("webgl2");
+    if (!testContext) {
+      setMapUnavailable(true);
+      return;
+    }
+    testContext.getExtension("WEBGL_lose_context")?.loseContext();
 
     (async () => {
       const maplibre = await import("maplibre-gl");
@@ -170,7 +180,7 @@ export function ListingsMap({
       const observer = new ResizeObserver(() => instance.resize());
       observer.observe(container.current);
       resizeObserver.current = observer;
-    })();
+    })().catch(() => { if (!cancelled) setMapUnavailable(true); });
 
     return () => { cancelled = true; };
   }, []);
@@ -221,14 +231,15 @@ export function ListingsMap({
       }
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "simbacasa-pin";
+      el.className = "simbacasa-pin monetary-amount";
       Object.assign(el.style, MARKER_BASE_STYLE);
       el.dataset.nearMiss = pin.isNearMiss ? "1" : "";
       paintMarker(el, pin.isNearMiss ? "nearMiss" : "exact");
 
-      el.textContent = pin.fixedStayPrice ? `${formatMoney(pin.fixedStayPrice.cents, pin.currency)} total`
-        : formatMoney(pin.pricePerNightCents, pin.currency);
-      el.setAttribute("aria-label", `View listing: ${pin.title}`);
+      el.textContent = pin.advertisedPrice || (pin.fixedStayPrice ? `${formatMoney(pin.fixedStayPrice.cents, pin.currency)} total`
+        : formatMoney(pin.pricePerNightCents, pin.currency));
+      if (pin.costQualification) el.title = pin.costQualification;
+      el.setAttribute("aria-label", [`View listing: ${pin.title}`, el.textContent, pin.costQualification].filter(Boolean).join(" · "));
       el.onclick = () => {
         if (onPinClickRef.current) onPinClickRef.current(pin.id);
         else window.location.href = `/listing/${pin.id}`;
@@ -286,12 +297,15 @@ export function ListingsMap({
     <div className={`relative ${className}`}>
       {/* Plain paper ground under the map, so a missing background never reads as broken white. */}
       <div ref={container} className="size-full rounded-xl overflow-hidden border border-line bg-[#EFEBE3]" />
-      {tilesFailed && (
+      {mapUnavailable && <div role="status" className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-ink-muted">
+        The map is unavailable on this device.
+      </div>}
+      {!mapUnavailable && tilesFailed && (
         <Notification tone="error" announce="polite" className="pointer-events-none absolute inset-x-3 bottom-3">
           The map background couldn&apos;t load. {!publicArea && "The pins are still in the right places."}
         </Notification>
       )}
-      {onSearchArea && (
+      {onSearchArea && ready && !mapUnavailable && (
         <button
           type="button"
           onClick={() => {

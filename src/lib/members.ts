@@ -21,7 +21,7 @@ const inviterFields = {
 };
 
 const personFields = {
-  id: users.id, name: users.name, image: users.image, bio: users.bio, socialUrl: users.socialUrl,
+  id: users.id, name: users.name, image: users.image, profileSticker: users.profileSticker, bio: users.bio, socialUrl: users.socialUrl,
   telegramHandle: users.telegramHandle, memberStatus: users.memberStatus,
   isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt,
   idCheckedBy: sql<string | null>`(SELECT c.name FROM users c WHERE c.id = ${users.idCheckedById})`,
@@ -70,7 +70,7 @@ export async function allMembers(hqTables = false, lookup: { search?: string; in
 
 export async function getPublicProfile(id: string) {
   const [row] = await getDb()
-    .select({ id: users.id, name: users.name, image: users.image, bio: users.bio, socialUrl: users.socialUrl,
+    .select({ id: users.id, name: users.name, image: users.image, profileSticker: users.profileSticker, bio: users.bio, socialUrl: users.socialUrl,
       memberStatus: users.memberStatus, isBanned: users.isBanned, createdAt: users.createdAt,
       profileAnswers: users.profileAnswers, idCheckStatus: users.idCheckStatus, availableOnTelegram: contactAvailableSql() })
     .from(users).where(eq(users.id, id)).limit(1);

@@ -46,9 +46,12 @@ export function offerCorrection(before: FullListing, after: ListingInput, addres
     && (before.neighbourhood ?? "").toLowerCase() === (after.publicLocation.neighbourhood ?? "").toLowerCase()
     && before.roomType === after.roomType && before.flatmateCount === after.flatmateCount
     && before.maxGuests === after.maxGuests && before.flintaOnly === after.flintaOnly
+    && (after.oneTimeMandatoryCostCents === undefined || (before.oneTimeMandatoryCostCents ?? null) === after.oneTimeMandatoryCostCents)
+    && (after.recurringMandatoryCost === undefined || equal(before.recurringMandatoryCost ?? null, after.recurringMandatoryCost))
     && before.depositCents === after.depositCents && before.anmeldung === (after.anmeldung && before.country === "DE")
     && before.petsAllowed === after.petsAllowed && before.minNights === after.minNights && before.maxNights === after.maxNights
     && publicCopy(before.swapDestination) === (after.swapDestination ?? null)
+    && (before.openEndedStartDay ?? null) === (after.openEndedStart ? toDayNumber(after.openEndedStart) : null)
     && equal(before.blocks, blocks) && equal(before.flexibleDays, flex) && equal(before.photoKeys, after.photoKeys)
     && priceIsUnchangedOrLower(before.priceNightCents, after.priceNightCents)
     && priceIsUnchangedOrLower(before.priceWeekCents, after.priceWeekCents)
@@ -62,6 +65,10 @@ export function searchCorrection(before: HousingRequest, after: RequestInput, ad
   return before.city === after.city && before.country === after.country
     && before.cityLat === after.cityLat && before.cityLng === after.cityLng
     && equal(requestPeriods(before), normaliseRequestPeriods(after))
+    && (before.checkOut === null) === (after.checkOut === null)
+    && (before.openEndedMinimumNights ?? null) === (after.openEndedMinimumNights ?? null)
+    && (after.checkOut !== null || before.checkIn === toDayNumber(after.checkIn))
+    && equal(before.flexibleDuration ?? null, after.flexibleDuration ?? null)
     && before.datesFlexible === after.datesFlexible && equal([...before.areas].sort(), [...after.areas].sort())
     && before.roomType === after.roomType && before.guests === after.guests
     && before.withChildren === after.withChildren && before.withPets === after.withPets

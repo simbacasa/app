@@ -2,13 +2,25 @@
  * Paid publishing, end to end: the real route handlers and the real
  * publishing transaction, with a fixed clock and a test-only charging date.
  * Runs every case for offers AND searches. Only the session, geocoding and
- * `after` are stubbed.
+ * `after` and photo object reads are stubbed.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
 vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("@/lib/photos", async (orig) => {
+  const { readFile } = await import("node:fs/promises");
+  const sharp = (await import("sharp")).default;
+  const source = await readFile(new URL("../../../public/samples/homes/altbau-main.jpg", import.meta.url));
+  const fixture = await sharp(source).resize({ width: 640, withoutEnlargement: true }).jpeg().toBuffer();
+  return {
+    ...(await orig<typeof import("@/lib/photos")>()),
+    readListingPhoto: async () => new Response(new Uint8Array(fixture), {
+      headers: { "content-type": "image/jpeg", "content-length": String(fixture.length) },
+    }),
+  };
+});
 vi.mock("@/lib/geo", async (orig) => ({
   ...(await orig<typeof import("@/lib/geo")>()),
   geocodePublicLocation: async () => ({ ok: true, result: {

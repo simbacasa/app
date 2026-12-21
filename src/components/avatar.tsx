@@ -33,7 +33,7 @@ export function Avatar({
           style={typeof size === "number" ? { width: size, fontSize: Math.round(size * 0.39) } : undefined}>
       {source ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={lionPortraitSource(source)} alt="" className={`block ${photographClass} ${lion ? "bg-[#A8CDC0] [image-rendering:pixelated]" : fit === "cover" ? "bg-paper" : ""}`}
+        <img src={lionPortraitSource(source)} alt="" className={`block ${photographClass} ${lion ? "bg-[#E8DDC7] [image-rendering:pixelated]" : fit === "cover" ? "bg-paper" : ""}`}
              loading={typeof size === "string" ? "lazy" : undefined} />
       ) : profile || fit === "contain" ? (
         <span className={`grid w-full place-items-center ${profile ? "aspect-square bg-[#f3e8d0]" : "h-full"}`}>

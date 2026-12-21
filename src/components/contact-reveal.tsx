@@ -12,32 +12,38 @@ type ContactSource = { listingId: number; kind?: "offer" | "search" } | { member
 
 export function ContactReveal(props: ContactSource & {
   contactName?: string | null;
+  actionLabel?: string;
   overview?: boolean;
   fullWidth?: boolean;
   locale?: keyof typeof contactCopy;
   supportingText?: string;
+  telegramDraft?: string;
+  welcomeStyle?: boolean;
   available?: boolean;
   signedIn: boolean;
   member: boolean;
   onboardingAccepted: boolean;
   idCheckStatus: "none" | "submitted" | "verified" | "rejected";
 }) {
-  const { contactName, overview, fullWidth, locale = "en", supportingText, available = true,
+  const { contactName, overview, fullWidth, locale = "en", supportingText, telegramDraft, welcomeStyle, available = true,
     signedIn, member, onboardingAccepted, idCheckStatus } = props;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [missingContact, setMissingContact] = useState(false);
   const copy = contactCopy[locale];
-  const buttonLabel = copy.contact(contactName?.trim().split(/\s+/)[0] ?? "");
+  const buttonLabel = props.actionLabel ?? (welcomeStyle ? copy.getInTouch : copy.contact(contactName?.trim().split(/\s+/)[0] ?? ""));
   const destination = props.kind === "profile" ? `/members/${encodeURIComponent(props.memberId)}`
     : props.kind === "search" ? `/requests/${props.listingId}` : `/listing/${props.listingId}`;
   const next = new URLSearchParams({ next: destination });
-  const buttonClass = `btn min-h-11 max-w-full whitespace-normal text-center [overflow-wrap:anywhere] ${overview
+  const buttonClass = `btn ${welcomeStyle ? "home-welcome-action !min-h-12" : "min-h-11"} max-w-full whitespace-normal text-center [overflow-wrap:anywhere] ${overview
     ? "btn-secondary px-2 py-1 text-sm leading-tight" : `btn-primary ${fullWidth ? "w-full" : ""}`}`;
   const gate = !signedIn
     ? props.kind === "profile" ? `/sign-in?${next}`
       : props.kind === "search" ? searchContactGateHref(props.listingId) : contactGateHref(props.listingId)
     : !member || !onboardingAccepted ? `/join?${next}`
       : idCheckStatus !== "verified" ? `/verify?${next}` : null;
+
+  if (welcomeStyle && (!available || missingContact)) return <p className="text-sm text-ink-muted">{copy.detailsUnavailable}</p>;
 
   if (!available) return fullWidth ? (
     <div className="space-y-1 border border-line bg-surface px-3 py-2 text-sm">
@@ -65,7 +71,7 @@ export function ContactReveal(props: ContactSource & {
     </div>;
   }
 
-  const icon = <TelegramIcon className={overview ? "shrink-0 text-petrol" : "shrink-0 text-gold"} />;
+  const icon = <TelegramIcon className={overview || welcomeStyle ? "shrink-0 text-petrol" : "shrink-0 text-gold"} />;
 
   async function openContact(event: MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
@@ -76,7 +82,8 @@ export function ContactReveal(props: ContactSource & {
     try {
       const response = await fetch(`/api${destination.replace(/^\/listing\//, "/listings/")}/contact`, { method: "POST" });
       if (response.status === 409) {
-        setError(copy.missingUsername);
+        if (welcomeStyle) setMissingContact(true);
+        else setError(copy.missingUsername);
         return;
       }
 
@@ -88,12 +95,15 @@ export function ContactReveal(props: ContactSource & {
 
       const channel = body.channels?.find(({ method }) => method === "telegram");
       if (!channel) {
-        setError(copy.missingUsername);
+        if (welcomeStyle) setMissingContact(true);
+        else setError(copy.missingUsername);
         return;
       }
 
       // Navigate in this tab after the authorised lookup, without relying on a popup.
-      window.location.assign(channel.url);
+      const chat = new URL(channel.url);
+      if (telegramDraft) chat.searchParams.set("text", telegramDraft);
+      window.location.assign(chat.href);
     } catch {
       setError(copy.openError);
     } finally {

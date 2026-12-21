@@ -1,7 +1,16 @@
+import { neighbourhoodFit, neighbourhoodFitReason } from "./neighbourhood-fit";
+import { withinRadius } from "./search-distance";
+import { matchConfirmationReasons } from "./match-certainty";
+import { countFlexibleNights } from "./matching";
+import { availabilityThrough, openEndedBudgetFit } from "./open-ended-availability";
+import { accommodationQuote, unknownRecurringCostCopy, type AccommodationCosts } from "./accommodation-cost";
+import { todayInBerlin } from "./dates";
+import { convertIndicative, type RateSnapshot } from "./exchange-rates";
 import type { PropertyDetails } from "./property-details";
 import { meetsAccommodationRequirements, type AccommodationCapabilities, type AccommodationRequirements } from "./explore-filters";
-import { formatRequestedPeriods, requestPeriods } from "./request-periods";
-import { mergeBlocks, totalNights } from "./blocks";
+import { flexibleStays } from "./flexible-search";
+import { requestPeriods } from "./request-periods";
+import { mergeBlocks } from "./blocks";
 /**
  * Explore → People: members' open home searches, seen from a host's side.
  *
@@ -15,12 +24,15 @@ import { mergeBlocks, totalNights } from "./blocks";
 import { formatRange } from "./dates";
 import { budgetPerNight, formatRate, quoteForStay, stayPricePerNight, totalBudgetForStay, type FixedStayPrice, type Prices, type PricePeriod } from "./pricing";
 import { budgetPerNightCents, SEARCH_RADIUS_M, type HousingRequest } from "./requests";
-import { distanceM } from "./swap";
 
 export type PeopleRequest = Pick<HousingRequest,
-  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "budgetStartDay" | "budgetEndDay" | "preferredAmenities">> & AccommodationRequirements;
+  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "flexibleDuration" | "budgetStartDay" | "budgetEndDay" | "preferredAmenities" | "datesFlexible" | "openEndedMinimumNights" | "areas">> & AccommodationRequirements;
 
 export interface PeopleCriteria {
+  asOfDay?: number;
+  district?: { city: string; neighbourhood?: string | null };
+  openEndedStartDay?: number | null;
+  flexibleDays?: number[];
   availability?: { startDay: number; endDay: number }[];
   fixedStayPrice?: FixedStayPrice | null;
   /** The host's free dates, as day numbers; both or neither. */
@@ -29,17 +41,18 @@ export interface PeopleCriteria {
   /** How many people the host can take. */
   guests?: number | null;
   /** The host's place; searches whose city centre is within reach. */
-  near?: { lat: number; lng: number } | null;
+  near?: { lat: number; lng: number; radiusM?: number } | null;
   /** What the host would ask, in the place's currency, for one `pricePeriod`. */
   priceCents?: number | null;
   pricePeriod?: PricePeriod | null;
   requireKnownBudget?: boolean;
   capabilities?: AccommodationCapabilities;
   amenities?: Readonly<PropertyDetails["amenities"]>;
-  prices?: Prices;
+  prices?: Prices & AccommodationCosts;
   minNights?: number | null;
   maxNights?: number | null;
   currency?: string | null;
+  exchangeRates?: RateSnapshot | null;
   /** What the host offers. */
   roomType?: "whole_flat" | "shared" | null;
   roomTypes?: import("./explore-filters").HomeType[];
@@ -53,9 +66,10 @@ export interface PeopleMatch<R> {
   fit: number;
 }
 
-export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCriteria): {
+export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCriteria, locale: "en" | "de" = "en"): {
   exact: PeopleMatch<R>[]; near: PeopleMatch<R>[];
 } {
+  const de = locale === "de";
   const exact: PeopleMatch<R>[] = [];
   const near: PeopleMatch<R>[] = [];
   const availability = c.availability ? mergeBlocks(c.availability)
@@ -63,85 +77,148 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       ? [{ startDay: c.checkIn, endDay: c.checkOut }] : [];
   for (const r of requests) {
     // Place and type are hard: someone looking in Hamburg isn't close to Berlin.
-    if (c.near && distanceM(c.near, { lat: r.cityLat, lng: r.cityLng }) > SEARCH_RADIUS_M) continue;
+    if (c.near && !withinRadius(c.near, { lat: r.cityLat, lng: r.cityLng }, c.near.radiusM ?? SEARCH_RADIUS_M)) continue;
     if (c.roomTypes?.length && r.roomType !== "either" && !c.roomTypes.includes(r.roomType)) continue;
     if (c.roomType && r.roomType !== "either" && r.roomType !== c.roomType) continue;
 
     if (c.capabilities && !meetsAccommodationRequirements(c.capabilities, r)) continue;
     if (c.amenities && r.preferredAmenities?.some(key => !c.amenities?.includes(key))) continue;
     const comparesPrice = c.fixedStayPrice || c.prices || c.priceCents != null;
-    if (comparesPrice && c.currency && r.maxBudgetCents !== null && c.currency !== r.currency) continue;
+    const exchangeFactor = comparesPrice && c.currency && r.maxBudgetCents !== null
+      ? convertIndicative(1, r.currency, c.currency, c.exchangeRates ?? null, todayInBerlin()) : 1;
+    const indicative = c.currency != null && c.currency !== r.currency && exchangeFactor !== undefined;
 
     if (c.guests && r.guests > c.guests) continue;
-    const reasons: string[] = [];
-    let unknown = false;
-    let dateShare = 1;
-    let otherFails = 0;
-    const periods = requestPeriods(r);
+    const districtFit = c.district ? neighbourhoodFit(r.areas, c.district.neighbourhood, c.district.city) : "preferred";
+    const districtReason = neighbourhoodFitReason(districtFit, locale);
     const fixed = c.fixedStayPrice;
-    if (periods.some(({ startDay, endDay }) =>
-      (c.minNights != null && endDay - startDay < c.minNights) ||
-      (c.maxNights != null && endDay - startDay > c.maxNights))) continue;
-    if (fixed && !periods.some(period => period.startDay === fixed.startDay && period.endDay === fixed.endDay)) continue;
-    if (availability.length > 0) {
-      const overlap = periods.reduce((nights, period) => nights + availability.reduce((total, available) =>
-        total + Math.max(0, Math.min(period.endDay, available.endDay) - Math.max(period.startDay, available.startDay)), 0), 0);
-      if (overlap < 1) continue;
-      const requested = totalNights(periods);
-      if (overlap < requested) {
-        reasons.push(`Needs ${formatRequestedPeriods(r).replaceAll(" to ", "–")}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"}`);
-        dateShare = overlap / requested;
-      }
+    if (r.checkOut === null) {
+      const first = Math.max(r.checkIn, todayInBerlin());
+      const minimum = r.openEndedMinimumNights ?? 1;
+      const duration = Math.max(minimum, c.minNights ?? 1);
+      const constrained = c.availability !== undefined || c.checkIn != null || c.checkOut != null || c.openEndedStartDay != null;
+      const openFrom = c.openEndedStartDay;
+      if (openFrom != null && !r.datesFlexible && openFrom > first) continue;
+      if (c.maxNights != null && c.maxNights < duration) continue;
+      const fitsFinite = availability.some(block => {
+        const arrival = r.datesFlexible ? Math.max(block.startDay, first) : first;
+        return block.startDay <= arrival && block.endDay - arrival >= duration &&
+          (!fixed || fixed.startDay === arrival && fixed.endDay === block.endDay);
+      });
+      if (constrained && openFrom == null && !fitsFinite) continue;
+      const budgetFit = c.prices ? openEndedBudgetFit(c.prices, r, c.currency ?? r.currency, c.exchangeRates ?? null) : "unknown";
+      const reasons = openFrom == null && constrained
+        ? ["These dates could cover the minimum stay. The search has no fixed move-out date."]
+        : openFrom != null ? ["No fixed end date on either post. Agree the dates directly."] : [];
+      reasons.push(...matchConfirmationReasons(0, c.guests === null && c.availability !== undefined, locale));
+      if (districtReason) reasons.push(districtReason);
+      if (budgetFit === "over") reasons.push("The recurring cost is above the search budget.");
+      if (budgetFit === "unknown" && r.maxBudgetCents !== null && comparesPrice) reasons.push("The recurring cost could not be fully compared.");
+      const fit = budgetFit === "over" ? 66 : reasons.length ? 99 : 100;
+      const match = { request: r, reasons, fit, ...(reasons.length && budgetFit !== "over" ? { unknown: true } : {}) };
+      (reasons.length ? near : exact).push(match);
+      continue;
     }
-    if (r.budgetPeriod === "total" && comparesPrice) {
-      const total = periods.length === 1 ? totalBudgetForStay(r, {
-        checkIn: periods[0].startDay, checkOut: periods[0].endDay,
-      }) : undefined;
-      if (total === undefined) {
+    let best: PeopleMatch<R> | undefined;
+    const requested = requestPeriods(r);
+    const periods = r.flexibleDuration && requested[0]
+      ? flexibleStays({ startDay: Math.max(requested[0].startDay, todayInBerlin()), endDay: requested[0].endDay },
+        r.flexibleDuration, c.availability !== undefined || c.checkIn != null || c.checkOut != null || c.openEndedStartDay != null
+          ? availabilityThrough(availability, c.openEndedStartDay, requested[0].endDay) : requested, c)
+      : requested;
+    for (const original of periods) {
+      const period = { ...original, startDay: Math.max(original.startDay, c.asOfDay ?? original.startDay) };
+      if (period.endDay <= period.startDay) continue;
+      const nights = period.endDay - period.startDay;
+      if ((c.minNights != null && nights < c.minNights) ||
+          (c.maxNights != null && nights > c.maxNights)) continue;
+      if (fixed && (period.startDay !== fixed.startDay || period.endDay !== fixed.endDay)) continue;
+
+      const span = { checkIn: period.startDay, checkOut: period.endDay };
+      const cost = c.prices ? accommodationQuote(c.prices, span) : null;
+      const reasons: string[] = [];
+      let unknown = false;
+      if (districtReason) {
+        reasons.push(districtReason);
+        unknown = districtFit === "unknown";
+      }
+      let dateShare = 1;
+      let otherFails = 0;
+      const availableForStay = availabilityThrough(availability, c.openEndedStartDay, period.endDay);
+      if ((c.availability !== undefined || c.openEndedStartDay != null) && !availableForStay.length) continue;
+      if (availableForStay.length > 0) {
+        const overlap = Math.max(0, ...availableForStay.map(available =>
+          Math.min(period.endDay, available.endDay) - Math.max(period.startDay, available.startDay)));
+        if (overlap < 1) continue;
+        if (overlap < nights) {
+          const dates = formatRange(period.startDay, period.endDay, locale);
+          reasons.push(de
+            ? `Gesucht: ${dates} · ${overlap} ${overlap === 1 ? "Nacht überschneidet sich" : "Nächte überschneiden sich"}`
+            : `Needs ${dates.replaceAll(" to ", "–")}; ${overlap} ${overlap === 1 ? "night overlaps" : "nights overlap"}`);
+          dateShare = overlap / nights;
+        }
+      }
+      const confirmation = matchConfirmationReasons(countFlexibleNights(c.flexibleDays ?? [], span),
+        c.guests === null && c.availability !== undefined, locale);
+      if (confirmation.length) {
         unknown = true;
-        reasons.push("The total budget was set for different dates.");
-      } else {
-        const span = { checkIn: periods[0].startDay, checkOut: periods[0].endDay };
-        const quoted = fixed?.cents ?? quoteForStay(c.prices ?? {
-          priceNightCents: c.pricePeriod === "night" ? c.priceCents ?? null : null,
-          priceWeekCents: c.pricePeriod === "week" ? c.priceCents ?? null : null,
-          priceMonthCents: c.pricePeriod === "month" ? c.priceCents ?? null : null,
-        }, span)?.totalCents;
-        if (quoted === undefined) {
+        reasons.push(...confirmation);
+      }
+      if (exchangeFactor === undefined) {
+        unknown = true;
+        reasons.push(de ? "Budgetvergleich ohne aktuellen Wechselkurs nicht möglich." : "Budget comparison unavailable without a current exchange rate.");
+      } else if (r.budgetPeriod === "total" && comparesPrice) {
+        const total = r.flexibleDuration ? r.maxBudgetCents ?? undefined : totalBudgetForStay(r, span);
+        if (total === undefined) {
           unknown = true;
-          reasons.push("The total rent for these dates is unknown.");
-        } else if (quoted > total) {
-          reasons.push(`Budget ${formatRate(total, "total", r.currency)}, under your total price`);
+          reasons.push(de ? "Das Gesamtbudget wurde für andere Daten angegeben." : "The total budget was set for different dates.");
+        } else {
+          const quoted = cost?.totalCents ?? fixed?.cents ?? quoteForStay(c.prices ?? {
+            priceNightCents: c.pricePeriod === "night" ? c.priceCents ?? null : null,
+            priceWeekCents: c.pricePeriod === "week" ? c.priceCents ?? null : null,
+            priceMonthCents: c.pricePeriod === "month" ? c.priceCents ?? null : null,
+          }, span)?.totalCents;
+          if (quoted === undefined) {
+            unknown = true;
+            reasons.push(de ? "Die Gesamtmiete für diese Daten ist unbekannt." : "The total rent for these dates is unknown.");
+          } else if (quoted > total * exchangeFactor) {
+            reasons.push(`${indicative ? "≈ " : ""}Budget ${formatRate(total, "total", r.currency, locale)}, ${de ? "unter deinem Gesamtpreis" : "under your total price"}`);
+            otherFails++;
+          }
+        }
+      } else if (fixed && r.maxBudgetCents !== null && r.budgetPeriod) {
+        const budget = budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, span)! * (fixed.endDay - fixed.startDay);
+        if (budget * exchangeFactor < (cost?.totalCents ?? fixed.cents)) {
+          reasons.push(`${indicative ? "≈ " : ""}Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency, locale)}, ${de ? "unter deinem Gesamtpreis" : "under your total price"}`);
+          otherFails++;
+        }
+      } else if ((c.priceCents != null && c.pricePeriod || cost) && r.maxBudgetCents !== null && r.budgetPeriod
+         ) {
+        const { maxBudgetCents, budgetPeriod } = r;
+        const budget = budgetPerNightCents(maxBudgetCents, budgetPeriod, span)!;
+        const price = cost ? cost.totalCents / nights : c.prices ? stayPricePerNight(c.prices, span) : budgetPerNight(c.priceCents!, c.pricePeriod!, span);
+        if (budget * exchangeFactor < price) {
+          reasons.push(`${indicative ? "≈ " : ""}Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency, locale)}, ${de ? "unter deinem Preis" : "under your price"}`);
           otherFails++;
         }
       }
-    } else if (fixed && r.maxBudgetCents !== null && r.budgetPeriod && (!c.currency || c.currency === r.currency)) {
-      const span = { checkIn: fixed.startDay, checkOut: fixed.endDay };
-      const budget = budgetPerNightCents(r.maxBudgetCents, r.budgetPeriod, span)! * (fixed.endDay - fixed.startDay);
-      if (budget < fixed.cents) {
-        reasons.push(`Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency)}, under your total price`);
+      if (cost && !cost.complete && r.maxBudgetCents !== null && r.budgetPeriod) {
+        unknown = true;
+        reasons.push(unknownRecurringCostCopy[locale]);
+      }
+      if (comparesPrice && r.maxBudgetCents !== null && r.budgetPeriod && !cost && c.prices) {
+        unknown = true;
+        reasons.push(de ? "Budgetvergleich nicht verfügbar." : "Budget comparison unavailable.");
+      } else if (c.requireKnownBudget && comparesPrice && (r.maxBudgetCents === null || !r.budgetPeriod)) {
+        reasons.push(de ? "Budget nicht angegeben" : "Budget not specified");
         otherFails++;
       }
-    } else if (c.priceCents != null && c.pricePeriod && r.maxBudgetCents !== null && r.budgetPeriod
-        && (!c.currency || c.currency === r.currency)) {
-      const { maxBudgetCents, budgetPeriod } = r;
-      const overBudget = periods.some(({ startDay, endDay }) => {
-        const span = { checkIn: startDay, checkOut: endDay };
-        const budget = budgetPerNightCents(maxBudgetCents, budgetPeriod, span)!;
-        const price = c.prices ? stayPricePerNight(c.prices, span) : budgetPerNight(c.priceCents!, c.pricePeriod!, span);
-        return budget < price;
-      });
-      if (overBudget) {
-        reasons.push(`Budget ${formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency)}, under your price`);
-        otherFails++;
-      }
+      const fit = Math.min(unknown || districtReason ? 99 : 100, personFit(dateShare, otherFails));
+      const match = { request: r, reasons, fit, ...(unknown ? { unknown } : {}) };
+      if (!best || match.fit > best.fit) best = match;
+      if (!reasons.length && fit === 100) break;
     }
-    if (c.requireKnownBudget && comparesPrice && (r.maxBudgetCents === null || !r.budgetPeriod)) {
-      reasons.push("Budget not specified");
-      otherFails++;
-    }
-    const fit = Math.min(unknown ? 99 : 100, personFit(dateShare, otherFails));
-    (reasons.length === 0 ? exact : near).push({ request: r, reasons, fit, ...(unknown ? { unknown } : {}) });
+    if (best) (best.reasons.length === 0 ? exact : near).push(best);
   }
   return { exact, near };
 }
@@ -151,12 +228,15 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
  * stretch, its size and type, and its first quoted rate.
  */
 export function criteriaForListing(l: {
+  city?: string; neighbourhood?: string | null;
   lat: number; lng: number; currency: string; maxGuests: number | null; roomType: "whole_flat" | "shared";
+  openEndedStartDay?: number | null;
+  flexibleDays?: number[];
   blocks: { startDay: number; endDay: number }[];
   fixedStayPrice?: FixedStayPrice | null;
   propertyDetails?: PropertyDetails | null;
   priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
-} & AccommodationCapabilities & { minNights?: number | null; maxNights?: number | null }): PeopleCriteria {
+} & AccommodationCapabilities & AccommodationCosts & { minNights?: number | null; maxNights?: number | null }): PeopleCriteria {
   const first = [...l.blocks].sort((a, b) => a.startDay - b.startDay)[0];
   const rate: [PricePeriod, number] | undefined =
     l.priceNightCents !== null ? ["night", l.priceNightCents]
@@ -164,6 +244,11 @@ export function criteriaForListing(l: {
     : l.priceMonthCents !== null ? ["month", l.priceMonthCents] : undefined;
   return {
     availability: l.blocks,
+    asOfDay: todayInBerlin(),
+    ...(l.city ? { district: { city: l.city, neighbourhood: l.neighbourhood } } : {}),
+    openEndedStartDay: l.openEndedStartDay,
+    flexibleDays: l.flexibleDays,
+    minNights: l.minNights, maxNights: l.maxNights,
     ...(l.fixedStayPrice ? { fixedStayPrice: l.fixedStayPrice } : {}),
     checkIn: first ? first.startDay : null,
     checkOut: first ? first.endDay : null,
@@ -174,8 +259,9 @@ export function criteriaForListing(l: {
     currency: l.currency,
     roomType: l.roomType,
     ...(l.propertyDetails !== undefined ? { amenities: l.propertyDetails?.amenities ?? [] } : {}),
+    prices: l,
     ...(l.anmeldung !== undefined || l.petsAllowed !== undefined || l.flintaOnly !== undefined
-      ? { prices: l, minNights: l.minNights, maxNights: l.maxNights, capabilities: { anmeldung: l.anmeldung, petsAllowed: l.petsAllowed, flintaOnly: l.flintaOnly } }
+      ? { capabilities: { anmeldung: l.anmeldung, petsAllowed: l.petsAllowed, flintaOnly: l.flintaOnly } }
       : {}),
   };
 }
@@ -189,7 +275,7 @@ export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityL
 ): R | null {
   return own.find((r) => {
     const sameCity = (s.city !== null && r.city.trim().toLowerCase() === s.city.trim().toLowerCase())
-      || (s.near !== null && distanceM(s.near, { lat: r.cityLat, lng: r.cityLng }) <= SEARCH_RADIUS_M);
+      || (s.near !== null && withinRadius(s.near, { lat: r.cityLat, lng: r.cityLng }, SEARCH_RADIUS_M));
     return sameCity && requestPeriods(r).some(({ startDay, endDay }) => startDay < s.checkOut && s.checkIn < endDay);
   }) ?? null;
 }

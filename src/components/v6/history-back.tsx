@@ -30,7 +30,7 @@ function previousIsOurs(): boolean {
   } }).navigation;
   if (nav?.currentEntry) {
     const prev = nav.entries()[nav.currentEntry.index - 1];
-    return Boolean(prev?.url?.startsWith(window.location.origin));
+    return Boolean(prev?.url && new URL(prev.url).origin === window.location.origin);
   }
-  return document.referrer.startsWith(window.location.origin) && window.history.length > 1;
+  return Boolean(document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1);
 }

@@ -20,6 +20,14 @@ const BY_COUNTRY: Record<string, string> = {
   PH: "PHP", IN: "INR", LK: "LKR",
 };
 
+const listingCurrencies = ["EUR", "USD", "GBP", ...Object.values(BY_COUNTRY)];
+export const supportedCurrencies = [...new Set(listingCurrencies)];
+export const budgetCurrencies = ["EUR", "USD"] as const;
+
+export function currencyOptions(primary: readonly string[], fallback: readonly string[] = []) {
+  return [...new Set([...primary, ...fallback])].map(code => ({ value: code, label: code }));
+}
+
 /** ISO 4217 code for a country (ISO 3166-1 alpha-2). Euros if we don't know it. */
 export function currencyFor(country: string | null | undefined): string {
   const c = (country ?? "").toUpperCase();
@@ -30,12 +38,12 @@ export function currencyFor(country: string | null | undefined): string {
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** "€40", "£40", "$40", "CHF 40": whole units, the local symbol. */
-export function formatMoney(cents: number, currency: string, exact = false): string {
+export function formatMoney(cents: number, currency: string, exact = false, locale: "en" | "de" = "en"): string {
   const digits = exact && cents % 100 !== 0 ? 2 : 0;
-  const key = `${currency}:${digits}`;
+  const key = `${locale}:${currency}:${digits}`;
   let f = formatters.get(key);
   if (!f) {
-    f = new Intl.NumberFormat("en-GB", {
+    f = new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-GB", {
       style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits,
     });
     formatters.set(key, f);

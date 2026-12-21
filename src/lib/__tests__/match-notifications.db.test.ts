@@ -1,35 +1,68 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, createListing, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { getRequest, changeSearchPeriod, saveRequest } from "@/lib/requests";
+import { runSearch } from "@/lib/search";
+import { getListing } from "@/lib/listings";
+import { bestHomeFit, personDetailFit } from "@/lib/detail-fit";
+import { criteriaForListing } from "@/lib/people-search";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, createListing as createFixtureListing, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
+import { getRequest, changeSearchPeriod, requestToSearch, saveRequest } from "@/lib/requests";
 import { todayInBerlin, fromDayNumber } from "@/lib/dates";
 import { notifyListingMatches, notifySearchMatches, sendDailyMatchNotifications } from "@/lib/match-notifications";
 import type { MatchNotificationMode } from "@/lib/match-notification-preference";
 import { TelegramError, TelegramUnreachableError } from "@/lib/telegram-api";
 import { withPostOwnerLock } from "@/lib/post-limits";
 
-const { deliveries, failures } = vi.hoisted(() => ({
-  deliveries: [] as { chat_id: number; text: string; reply_markup?: unknown }[],
-  failures: new Map<number, Error>(),
-}));
-vi.mock("@/lib/telegram-api", async (original) => ({
-  ...await original<typeof import("@/lib/telegram-api")>(),
-  isBotConfigured: () => true,
-  botCall: async (method: string, params: { chat_id: number; text: string; reply_markup?: unknown }) => {
-    if (method !== "sendMessage") throw new Error(`Unexpected Telegram method: ${method}`);
-    deliveries.push(params);
-    const failure = failures.get(params.chat_id);
-    if (failure) throw failure;
-    return { message_id: deliveries.length };
-  },
-}));
+const { exchangeRateSnapshot } = vi.hoisted(() => ({ exchangeRateSnapshot: vi.fn() }));
+vi.mock("@/lib/frankfurter-rates", () => ({ exchangeRateSnapshot }));
+
+const deliveries: { chat_id: number; text: string; reply_markup?: unknown }[] = [];
+const failures = new Map<number, Error>();
+const allowedChats = new Set<number>();
+const unexpected: string[] = [];
+const testToken = "777777777:fixture-only";
+
+async function captureTelegram(input: string | URL | Request, init?: RequestInit) {
+  const url = input.toString();
+  const body = JSON.parse(String(init?.body)) as (typeof deliveries)[number];
+  if (url !== `https://api.telegram.org/bot${testToken}/sendMessage` || !allowedChats.has(body.chat_id)) {
+    unexpected.push("Unexpected notification endpoint or recipient");
+    throw new Error("Unapproved delivery in the test");
+  }
+  deliveries.push(body);
+  const failure = failures.get(body.chat_id);
+  if (failure instanceof TelegramError) return Response.json({
+    ok: false, description: failure.description, error_code: failure.code,
+    parameters: { retry_after: failure.retryAfter },
+  }, { status: failure.code ?? 400 });
+  if (failure) throw failure;
+  return Response.json({ ok: true, result: { message_id: deliveries.length } });
+}
 
 const db = hasTestDatabase ? testSql() : null;
 const host = "itest_notify_host";
 const today = todayInBerlin();
 
 beforeAll(async () => { if (db) await createUser(db, host); });
-beforeEach(() => { deliveries.length = 0; failures.clear(); });
+beforeEach(() => {
+  deliveries.length = 0;
+  unexpected.length = 0;
+  failures.clear();
+  exchangeRateSnapshot.mockReset();
+  vi.stubEnv("TELEGRAM", "on");
+  vi.stubEnv("TELEGRAM_BOT_TOKEN", testToken);
+  vi.stubGlobal("fetch", captureTelegram);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  expect(unexpected).toEqual([]);
+});
 afterAll(async () => { if (db) { await cleanup(db); await db.end(); } });
+
+async function createListing(sql: NonNullable<typeof db>, hostId: string, status: string, title?: string) {
+  const id = await createFixtureListing(sql, hostId, status, title);
+  await sql`UPDATE listings SET max_guests = 2 WHERE id = ${id}`;
+  return id;
+}
 
 async function search(owner: string, mode: MatchNotificationMode, overrides: { withPets?: boolean; start?: number; end?: number } = {}) {
   return saveRequest({
@@ -42,6 +75,7 @@ async function search(owner: string, mode: MatchNotificationMode, overrides: { w
 }
 
 async function member(suffix: string, telegramId: number, status: "ok" | "blocked" | "unknown" = "ok") {
+  allowedChats.add(telegramId);
   const id = "itest_notify_" + suffix;
   await createUser(db!, id, { telegramId });
   await db!`UPDATE users SET bot_dm_status = ${status} WHERE id = ${id}`;
@@ -161,4 +195,95 @@ it.skipIf(!hasTestDatabase)("retries explicit delivery failures and holds ambigu
   await notifyListingMatches(uncertain);
   await notifyListingMatches(uncertain);
   expect(messages(891011)).toHaveLength(1);
+});
+
+
+it.skipIf(!hasTestDatabase)("only notifies a cross-currency exact fit when a current rate is available", async () => {
+  const owner = await member("currency", 891021);
+  await search(owner, "instant");
+  const offer = await createListing(db!, host, "published", "GBP test offer");
+  await db!`UPDATE listings SET currency = 'GBP', price_night_cents = 3000,
+    price_week_cents = NULL, price_month_cents = NULL, price_per_night_cents = 3000 WHERE id = ${offer}`;
+
+  exchangeRateSnapshot.mockResolvedValue(null);
+  await notifyListingMatches(offer);
+  expect(messages(891021)).toHaveLength(0);
+
+  exchangeRateSnapshot.mockResolvedValue({
+    source: "Frankfurter / ECB",
+    rates: { GBP: { referenceDate: fromDayNumber(today - 8), rate: .8 } },
+  });
+  await notifyListingMatches(offer);
+  expect(messages(891021)).toHaveLength(0);
+
+  exchangeRateSnapshot.mockResolvedValue({
+    source: "Frankfurter / ECB",
+    rates: { GBP: { referenceDate: fromDayNumber(today), rate: .8 } },
+  });
+  await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
+  expect(messages(891021)).toHaveLength(1);
+  expect(messages(891021)[0]).toContain("£30");
+  expect(messages(891021)[0]).toContain("£600 for the stay");
+});
+
+it.skipIf(!hasTestDatabase)("classifies the same offer across search, both detail directions and controlled delivery", async () => {
+  const owner = await member("certainty", 891025);
+  const id = await search(owner, "instant");
+  const offer = await createListing(db!, host, "published", "One provisional offer");
+  let request = (await getRequest(id))!;
+  const website = async () => {
+    const home = (await getListing(offer))!;
+    return {
+      found: await runSearch({ ...requestToSearch(request), candidateListingId: offer }),
+      offerFit: bestHomeFit(home, [request])?.fit,
+      seekerFit: personDetailFit(request, criteriaForListing(home)),
+    };
+  };
+
+  await db!`UPDATE listings SET max_guests = NULL WHERE id = ${offer}`;
+  let result = await website();
+  expect(result.found.exact).toHaveLength(0);
+  expect(result.found.unconfirmed?.map(listing => listing.id)).toEqual([offer]);
+  expect(result.offerFit).toMatchObject({ unknown: true });
+  expect(result.seekerFit).toMatchObject({ unknown: true });
+  await notifyListingMatches(offer);
+  expect(messages(891025)).toEqual([]);
+
+  await db!`UPDATE listings SET max_guests = 2 WHERE id = ${offer}`;
+  await db!`INSERT INTO flexible_days (listing_id, day) VALUES (${offer}, ${today + 16})`;
+  result = await website();
+  expect(result.found.exact).toHaveLength(0);
+  expect(result.found.unconfirmed?.[0].flexibleNights).toBe(1);
+  expect(result.offerFit).toMatchObject({ unknown: true });
+  expect(result.seekerFit).toMatchObject({ unknown: true });
+  await notifyListingMatches(offer);
+  expect(messages(891025)).toEqual([]);
+
+  await db!`UPDATE listings SET status = 'paused' WHERE id = ${offer}`;
+  expect((await website()).found.unconfirmed).toBeUndefined();
+  await notifyListingMatches(offer);
+  expect(messages(891025)).toEqual([]);
+  await db!`UPDATE listings SET status = 'published', one_time_mandatory_cost_cents = 5000, deposit_cents = 90000 WHERE id = ${offer}`;
+  await db!`DELETE FROM flexible_days WHERE listing_id = ${offer}`;
+  await db!`UPDATE housing_requests SET areas = ARRAY['Kreuzberg', 'Neukölln'] WHERE id = ${id}`;
+  request = (await getRequest(id))!;
+  for (const district of [null, "Mitte"]) {
+    await db!`UPDATE listings SET city = 'Berlin', neighbourhood = ${district} WHERE id = ${offer}`;
+    result = await website();
+    expect(result.found.exact).toHaveLength(0);
+    expect(result.found.unconfirmed?.[0].neighbourhoodFit).toBe(district ? "outside" : "unknown");
+    expect(result.offerFit?.percent).toBe(99);
+    expect(result.seekerFit?.percent).toBe(99);
+    await notifyListingMatches(offer);
+    expect(messages(891025)).toEqual([]);
+  }
+  await db!`UPDATE listings SET neighbourhood = 'Neukölln' WHERE id = ${offer}`;
+  result = await website();
+  expect(result.found.exact.map(listing => listing.id)).toEqual([offer]);
+  expect(result.offerFit?.percent).toBe(100);
+  expect(result.seekerFit?.percent).toBe(100);
+  await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
+  expect(messages(891025)).toHaveLength(1);
+  expect(messages(891025)[0]).toContain("€30");
+  expect(messages(891025)[0]).toContain("€650 for the stay");
 });

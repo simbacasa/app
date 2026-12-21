@@ -1,3 +1,4 @@
+import { isHostedStaging } from "@/lib/membership-contract";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
 import { queueAgedSandboxEvidence } from "@/lib/identity-provider";
@@ -34,6 +35,9 @@ export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
+  }
+  if (isHostedStaging() && process.env.STAGING_CRON_ENABLED !== "1") {
+    return new Response("Staging cron is disabled", { status: 503 });
   }
   // Each step runs on its own: one failure is logged and reported, and the
   // later steps (deletion cleanup, notices, emails) still run.

@@ -105,8 +105,8 @@ describe("a month is a calendar month (28 to 31 nights)", () => {
   });
 
   it("turns a monthly budget into a nightly one for the month in question", () => {
-    expect(budgetPerNight(100000, "month", span("2027-02-01", "2027-03-01"))).toBe(3571); // ÷ 28
-    expect(budgetPerNight(100000, "month", span("2027-03-01", "2027-04-01"))).toBe(3226); // ÷ 31
+    expect(budgetPerNight(100000, "month", span("2027-02-01", "2027-03-01"))).toBeCloseTo(100000 / 28);
+    expect(budgetPerNight(100000, "month", span("2027-03-01", "2027-04-01"))).toBeCloseTo(100000 / 31);
   });
 
   it("a place at exactly €1,000/month fits a €1,000/month budget in any month", () => {

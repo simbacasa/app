@@ -1,3 +1,4 @@
+import { offerHasAvailability, searchHasAvailability } from "./post-discovery";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import { availabilityBlocks, housingRequestPeriods, housingRequests, listings, reports, users } from "@/db/schema";
@@ -46,12 +47,8 @@ export async function requireRestorablePost(tx: Tx, kind: PostKind, id: number, 
   }
   const today = todayInBerlin();
   const [future] = offer
-    ? await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
-      .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, today))).limit(1)
-    : await tx.select({ id: housingRequestPeriods.requestId }).from(housingRequestPeriods)
-      .innerJoin(housingRequests, eq(housingRequests.id, housingRequestPeriods.requestId))
-      .where(and(eq(housingRequestPeriods.requestId, id), eq(housingRequestPeriods.kind, "requested"),
-        gt(housingRequestPeriods.endDay, today), gt(housingRequests.checkOut, today))).limit(1);
+    ? await tx.select({ id: listings.id }).from(listings).where(and(eq(listings.id, id), offerHasAvailability(today))).limit(1)
+    : await tx.select({ id: housingRequests.id }).from(housingRequests).where(and(eq(housingRequests.id, id), searchHasAvailability(today))).limit(1);
   if (!future) throw new PostModerationError("This post has no remaining availability.");
   if (await countActive(tx, kind, userId, id) >= LIMITS[kind]) throw new PostLimitError(kind);
   if (offer && await listingCityConflicts(tx, userId, id)) throw new OfferCityLimitError();

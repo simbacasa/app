@@ -23,8 +23,8 @@ import { useState } from "react";
  * Once its dates have passed there is nothing to reopen: the way forward is a
  * new request with new dates.
  */
-export function RequestActions({ id, from, management = false, status, datesPassed, coveredPeriods = [], language = "en" }:
-  { from?: string | null; management?: boolean; id: number; status: string; datesPassed: boolean; coveredPeriods?: Block[]; language?: ConnectionLanguage }) {
+export function RequestActions({ id, from, management = false, status, datesPassed, coveredPeriods = [], openEnded = false, flexible = false, language = "en" }:
+  { from?: string | null; management?: boolean; id: number; status: string; datesPassed: boolean; coveredPeriods?: Block[]; flexible?: boolean; openEnded?: boolean; language?: ConnectionLanguage }) {
   const copy = connectionCopy[language];
   const [confirming, setConfirming] = useState(false);
   const [partial, setPartial] = useState(false);
@@ -41,7 +41,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
     setError("");
   }
 
-  async function updateStatus(change: { status: "open" | "found" } |
+  async function updateStatus(change: { status: "open" | "found" | "paused" } |
     { operation: "cover" | "restore"; start: string; end: string } | { operation: "cover_all" }) {
     setBusy(true);
     setError("");
@@ -99,8 +99,9 @@ export function RequestActions({ id, from, management = false, status, datesPass
         {restore}
         <div className={actionsClass}>
           {editLink}
+          {openEnded && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>}
           <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-gold"}>
-            {language === "de" ? "Termine als gefunden markieren" : "Mark dates as found"}
+            {language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home"}
           </button>
         </div>
         {confirming && (
@@ -113,14 +114,14 @@ export function RequestActions({ id, from, management = false, status, datesPass
               </button>
             </div>
           }>
-            <p className="text-sm text-ink-soft">{copy.seekerBody}</p>
-            <fieldset className="mt-3 space-y-3">
-              <legend className="label">Which dates did you find a home for?</legend>
+            <p className="text-sm text-ink-soft">{flexible || openEnded ? "This will close your search." : copy.seekerBody}</p>
+            {!flexible && !openEnded && <fieldset className="mt-3 space-y-3">
+              <legend className="label">{copy.coveredDates}</legend>
               <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" checked={!partial} onChange={() => setPartial(false)} /> The entire remaining period
+                <input type="radio" checked={!partial} onChange={() => setPartial(false)} /> {copy.fullPeriod}
               </label>
               <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" checked={partial} onChange={() => setPartial(true)} /> Choose the dates covered
+                <input type="radio" checked={partial} onChange={() => setPartial(true)} /> {copy.partialPeriod}
               </label>
               {partial && <div className="grid gap-3 sm:grid-cols-2">
                 <label className="min-w-0"><span className="label">Move in</span>
@@ -130,7 +131,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
                   <input type="date" className="field" value={end} onInput={event => setEnd(event.currentTarget.value)} />
                 </label>
               </div>}
-            </fieldset>
+            </fieldset>}
             <p className="mt-3 text-sm text-ink-muted">{copy.paymentNote}</p>
             {error && <RetroError className="mt-3">{error}</RetroError>}
           </RetroDialog>

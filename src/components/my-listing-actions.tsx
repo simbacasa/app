@@ -25,7 +25,7 @@ interface Candidate { id: string; name: string | null; image: string | null; tel
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, from, status, blocks, expired, fixedPrice = false, language = "en", suggestedGuests = [] }: {
+export function MyListingActions({ id, from, status, blocks, expired, openEnded = false, fixedPrice = false, language = "en", suggestedGuests = [] }: {
   from?: string | null;
   id: number;
   status: string;
@@ -33,6 +33,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
   suggestedGuests?: Candidate[];
   blocks: Block[];
   expired: boolean;
+  openEnded?: boolean;
   fixedPrice?: boolean;
 }) {
   const router = useRouter();
@@ -41,7 +42,7 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
   const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
 
-  async function setStatus(next: "taken" | "published", extra: Record<string, unknown> = {}) {
+  async function setStatus(next: "taken" | "published" | "paused", extra: Record<string, unknown> = {}) {
     setBusy(true);
     setError(null);
     try {
@@ -66,22 +67,26 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
     }
   }
 
+  const hasDates = openEnded || blocks.length > 0;
+
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {blocks.length > 0 && <Link href={withMyPostsOrigin(`/listing/${id}/edit`, from)} className="btn btn-secondary">Edit post</Link>}
-        {(expired || blocks.length === 0) && (
+        {hasDates && <Link href={withMyPostsOrigin(`/listing/${id}/edit`, from)} className="btn btn-secondary">Edit post</Link>}
+        {(expired || !hasDates) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}
+        {openEnded && status === "published" && <button type="button" className="btn btn-secondary" disabled={busy}
+          onClick={() => void setStatus("paused")}>Pause post</button>}
         {status === "published" && !expired ? (
           <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-butter">
-            {connectionCopy[language].providerTitle}
+            {openEnded ? "Mark as rented" : connectionCopy[language].providerTitle}
           </button>
-        ) : status === "taken" && !expired && blocks.length > 0 ? (
+        ) : status === "taken" && !expired && hasDates ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Available again
           </button>
-        ) : status === "paused" && !expired && blocks.length > 0 ? (
+        ) : status === "paused" && !expired && hasDates ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Put it back up
           </button>
@@ -90,7 +95,18 @@ export function MyListingActions({ id, from, status, blocks, expired, fixedPrice
       {error && !asking && <RetroError className="mt-2">{error}</RetroError>}
 
       {connection && <ConnectionConfirmation host partial={connection.partial} language={language} onClose={() => setConnection(null)} />}
-      {asking && (
+      {asking && openEnded && (
+        <RetroDialog title="Mark as rented?" onClose={() => setAsking(false)} busy={busy} footer={
+          <div className="btn-row">
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void setStatus("taken")}>Mark as rented</button>
+          </div>
+        }>
+          <p>Mark this open-ended offer as rented to remove it from discovery.</p>
+          {error && <RetroError>{error}</RetroError>}
+        </RetroDialog>
+      )}
+      {asking && !openEnded && (
         <WhoIsStaying
           listingId={id}
           fixedPrice={fixedPrice}

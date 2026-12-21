@@ -1,22 +1,28 @@
+import { validFlexibleDuration } from "./flexible-search";
+import { supportedCurrencies } from "./currency";
+import { OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit } from "./offer-title";
+import { stickerColours } from "./profile-sticker";
 import { reportCategoriesByKind } from "./report-categories";
 import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
-import { lionAvatarIds, lionAvatarsEnabled, type ProfilePortraitChange } from "./lion-avatars";
+import { lionAvatarIds, type ProfilePortraitChange } from "./lion-avatars";
 import { matchNotificationModes } from "./match-notification-preference";
-import { readUtilityStatus, utilityStatuses } from "./utilities";
+import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
 import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
 /**
  * Input validation. Every write path parses through these — never trust a form.
  */
 import { z } from "zod";
-import { toDayNumber } from "./dates";
+import { toDayNumber, todayInBerlin } from "./dates";
 import { areasFor, normaliseNeighbourhoods } from "./areas";
 import { PROFILE_ANSWER_MAX, profilePromptKeys } from "./profile-prompts";
 import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
 import { normaliseApplicationSocialLink, APPLICATION_SOCIAL_LINK_ERROR } from "./social-link";
 import { REQUEST_NOTE_MAX } from "./request-rules";
 
+// All amounts use hundredths of the stored currency and PostgreSQL integer columns.
+const maxStoredMoney = 2_147_483_647;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker")
   .refine((s) => { try { toDayNumber(s); return true; } catch { return false; } }, "Not a real date");
 
@@ -26,11 +32,14 @@ const avatarKey = z.string().regex(/^avatars\/[0-9a-f-]{36}\.(jpg|png|webp)$/, "
 const avatarId = z.enum(lionAvatarIds).optional();
 
 function validPortraitChange({ avatarKey, avatarId }: ProfilePortraitChange) {
-  return avatarId === undefined || (lionAvatarsEnabled() && avatarKey === undefined);
+  return avatarId === undefined || avatarKey === undefined;
 }
+
+const stickerColoursKeys = Object.keys(stickerColours) as (keyof typeof stickerColours)[];
 
 /** The editable part of a profile. The Telegram @username comes from Telegram. */
 export const profileSchema = z.object({
+  profileSticker: z.object({ colour: z.enum(stickerColoursKeys), pattern: z.literal("plain").default("plain") }).optional(),
   name: z.string().trim().max(80).optional(),
   bio: z.string().trim().max(600, "Keep it under 600 characters").optional(),
   /** Omitted: keep the current photo. Null: remove it. */
@@ -39,7 +48,8 @@ export const profileSchema = z.object({
   /** Omitted: keep the current link. Empty: remove it. Checked by normaliseSocialLink(). */
   socialUrl: z.string().max(300).nullable().optional(),
   profileAnswers: z.partialRecord(z.enum(profilePromptKeys), z.string().trim().max(PROFILE_ANSWER_MAX)).optional(),
-}).refine(validPortraitChange, "Choose either a photo or an available lion avatar.");
+}).refine(({ avatarId, avatarKey }) => avatarId === undefined || avatarKey === undefined,
+  "Choose either a photo or an available lion avatar.");
 
 /** Private introduction collected before House Rules. */
 export const joinSchema = z.object({
@@ -65,75 +75,110 @@ export const availabilityBlockSchema = z
     path: ["end"],
   });
 
-export const listingSchema = z
-  .object({
-    title: z.string().trim().min(4, "Give it a title").max(120, "Keep the title under 120 characters").transform(redactAddressLabelsAndCoordinates),
-    description: z.string().trim().max(4000, "Keep the description under 4000 characters").transform(redactAddressLabelsAndCoordinates).optional(),
-    /** Shown to everyone, members or not. */
-    summary: z.string().trim().max(160, "Keep the short description under 160 characters").transform(redactAddressLabelsAndCoordinates).optional(),
-    swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").transform(redactAddressLabelsAndCoordinates).nullable().optional(),
-    publicLocation: z.object({
-      city: z.string().trim().min(1).max(100),
-      country: z.string().regex(/^[A-Z]{2}$/),
-      providerId: z.string().regex(/^osm:[A-Z]:[0-9]+$/i).optional(),
-      neighbourhood: z.string().trim().min(1).max(100).nullable(),
-    }, { error: "Choose your city from the suggestions." }),
+export function listingSchemaForEdit(previousTitle?: string) {
+  return z
+    .object({
+      title: z.string().trim().min(4, "Give it a title")
+        .refine(title => !offerTitleExceedsLimit(title, previousTitle), OFFER_TITLE_TOO_LONG)
+        .transform(title => title === previousTitle ? title : redactAddressLabelsAndCoordinates(title)),
+      description: z.string().trim().max(4000, "Keep the description under 4000 characters").transform(redactAddressLabelsAndCoordinates).optional(),
+      /** Shown to everyone, members or not. */
+      summary: z.string().trim().max(160, "Keep the short description under 160 characters").transform(redactAddressLabelsAndCoordinates).optional(),
+      swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").transform(redactAddressLabelsAndCoordinates).nullable().optional(),
+      publicLocation: z.object({
+        city: z.string().trim().min(1).max(100),
+        country: z.string().regex(/^[A-Z]{2}$/),
+        providerId: z.string().regex(/^osm:[A-Z]:[0-9]+$/i).optional(),
+        neighbourhood: z.string().trim().min(1).max(100).nullable(),
+      }, { error: "Choose your city from the suggestions." }),
 
-    // Any combination; at least one is required (checked below).
-    fixedStayCents: z.number().int().min(0).max(100_000_00).nullable().optional(),
-    priceNightCents: z.number().int().min(0).max(100_000_00).nullable(),
-    priceWeekCents: z.number().int().min(0).max(100_000_00).nullable(),
-    priceMonthCents: z.number().int().min(0).max(100_000_00).nullable(),
+      currency: z.string().refine(code => supportedCurrencies.includes(code), "Choose a supported currency.").optional(),
+      // Any combination; at least one is required (checked below).
+      fixedStayCents: z.number().int().min(0).max(maxStoredMoney).nullable().optional(),
+      priceNightCents: z.number().int().min(0).max(maxStoredMoney).nullable(),
+      priceWeekCents: z.number().int().min(0).max(maxStoredMoney).nullable(),
+      priceMonthCents: z.number().int().min(0).max(maxStoredMoney).nullable(),
 
-    roomType: z.enum(["whole_flat", "shared"]),
-    flatmateCount: z.number().int().min(0).max(20).nullable(),
-    maxGuests: z.number().int().min(1, "At least one").max(20).nullable().default(null),
+      roomType: z.enum(["whole_flat", "shared"]),
+      flatmateCount: z.number().int().min(0).max(20).nullable(),
+      maxGuests: z.number().int().min(1, "At least one").max(20).nullable().default(null),
 
-    flintaOnly: z.boolean(),
-    propertyDetails: propertyDetailsSchema.transform(details => ({
-      ...details,
-      floor: details.floor ? redactAddressLabelsAndCoordinates(details.floor) : null,
-      sharedLiving: details.sharedLiving ? redactAddressLabelsAndCoordinates(details.sharedLiving) : null,
-    })).nullable().optional(),
-    utilitiesIncluded: z.boolean().nullable().optional(),
-    utilityStatus: z.enum(utilityStatuses).nullable().optional(),
-    mandatoryCosts: z.string().trim().max(500).transform(redactAddressLabelsAndCoordinates).nullable().optional(),
-    depositCents: z.number().int().min(0).max(100_000_00),
-    anmeldung: z.boolean().default(false),
-    petsAllowed: z.boolean().default(false),
+      flintaOnly: z.boolean(),
+      propertyDetails: propertyDetailsSchema.transform(details => ({
+        ...details,
+        floor: details.floor ? redactAddressLabelsAndCoordinates(details.floor) : null,
+        sharedLiving: details.sharedLiving ? redactAddressLabelsAndCoordinates(details.sharedLiving) : null,
+      })).nullable().optional(),
+      utilitiesIncluded: z.boolean().nullable().optional(),
+      utilityStatus: z.enum(utilityStatuses).nullable().optional(),
+      hasAdditionalMandatoryCosts: z.boolean().optional(),
+      mandatoryCosts: z.string().trim().max(500).transform(redactAddressLabelsAndCoordinates).nullable().optional(),
+      oneTimeMandatoryCostCents: z.number().int().positive().max(maxStoredMoney).nullable().optional(),
+      recurringMandatoryCost: z.object({
+        cents: z.number().int().positive().max(maxStoredMoney),
+        period: z.enum(["night", "week", "month"]),
+      }).nullable().optional(),
+      depositCents: z.number().int().min(0).max(maxStoredMoney),
+      anmeldung: z.boolean().default(false),
+      petsAllowed: z.boolean().default(false),
 
-    minNights: z.number().int().min(1).max(2147483647).nullable(),
-    maxNights: z.number().int().min(1).max(2147483647).nullable(),
+      minNights: z.number().int().min(1).max(2147483647).nullable(),
+      maxNights: z.number().int().min(1).max(2147483647).nullable(),
 
-    blocks: z.array(availabilityBlockSchema).min(1, "Add at least one period of availability"),
-    flexibleDays: z.array(isoDate).max(366),
-    photoKeys: z.array(z.string()),
-  })
-  .refine((listing) => (readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) !== null) === Boolean(listing.mandatoryCosts), {
-    message: "Confirm whether utilities are included and describe any mandatory costs.",
-    path: ["mandatoryCosts"],
-  })
-  .refine((l) => l.roomType === "shared" || l.flatmateCount === null, {
-    message: "Only rooms in shared homes can include the number of people sharing",
-    path: ["flatmateCount"],
-  })
-  .refine((l) => !periodsOverlap(l.blocks), {
-    message: "Availability periods can’t overlap.",
-    path: ["blocks"],
-  })
-  .refine((l) => l.minNights === null || l.maxNights === null || l.minNights <= l.maxNights, {
-    message: "The shortest stay can't be longer than the longest",
-    path: ["maxNights"],
-  })
-  .refine(
-    (l) => l.fixedStayCents != null || l.priceNightCents !== null || l.priceWeekCents !== null || l.priceMonthCents !== null,
-    { message: "Give a price for at least one period", path: ["priceNightCents"] },
-  )
-  .refine((listing) => listing.fixedStayCents == null || (
-    listing.priceNightCents === null && listing.priceWeekCents === null && listing.priceMonthCents === null &&
-    mergeBlocks(listing.blocks.map(({ start, end }) => ({ startDay: toDayNumber(start), endDay: toDayNumber(end) }))).length === 1
-  ), { message: "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.", path: ["fixedStayCents"] }
-  );
+      blocks: z.array(availabilityBlockSchema),
+      openEndedStart: isoDate.nullable().optional(),
+      flexibleDays: z.array(isoDate).max(366),
+      photoKeys: z.array(z.string()),
+    })
+    .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(mandatoryCostDetails(listing.mandatoryCosts)), {
+      message: "Describe the additional mandatory costs.",
+      path: ["mandatoryCosts"],
+    })
+    .transform(({ hasAdditionalMandatoryCosts, ...listing }) => ({
+      ...listing,
+      oneTimeMandatoryCostCents: hasAdditionalMandatoryCosts === false ? null : listing.oneTimeMandatoryCostCents,
+      recurringMandatoryCost: hasAdditionalMandatoryCosts === false ? null : listing.recurringMandatoryCost,
+      mandatoryCosts: hasAdditionalMandatoryCosts === false
+        ? readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) === null ? null : NO_MANDATORY_COSTS
+        : listing.mandatoryCosts,
+    }))
+    .refine((listing) => (readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) !== null) === Boolean(listing.mandatoryCosts), {
+      message: "Confirm whether utilities are included and describe any mandatory costs.",
+      path: ["mandatoryCosts"],
+    })
+    .refine(l => (!l.recurringMandatoryCost && !l.oneTimeMandatoryCostCents) || Boolean(mandatoryCostDetails(l.mandatoryCosts)), {
+      message: "Describe the mandatory costs outside rent.",
+      path: ["mandatoryCosts"],
+    })
+    .refine((l) => l.roomType === "shared" || l.flatmateCount === null, {
+      message: "Only rooms in shared homes can include the number of people sharing",
+      path: ["flatmateCount"],
+    })
+    .refine(l => l.openEndedStart ? !l.blocks.length && l.fixedStayCents == null && l.maxNights === null : l.blocks.length > 0, {
+      message: "Add availability dates, or choose an open-ended start with a recurring rental rate.",
+      path: ["blocks"],
+    })
+    .refine((l) => !periodsOverlap(l.blocks), {
+      message: "Availability periods can’t overlap.",
+      path: ["blocks"],
+    })
+    .refine((l) => l.minNights === null || l.maxNights === null || l.minNights <= l.maxNights, {
+      message: "The shortest stay can't be longer than the longest",
+      path: ["maxNights"],
+    })
+    .refine(
+      (l) => l.fixedStayCents != null || l.priceNightCents !== null || l.priceWeekCents !== null || l.priceMonthCents !== null,
+      { message: "Give a price for at least one period", path: ["priceNightCents"] },
+    )
+    .refine((listing) => listing.fixedStayCents == null || (
+      listing.priceNightCents === null && listing.priceWeekCents === null && listing.priceMonthCents === null &&
+      mergeBlocks(listing.blocks.map(({ start, end }) => ({ startDay: toDayNumber(start), endDay: toDayNumber(end) }))).length === 1
+    ), { message: "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.", path: ["fixedStayCents"] }
+    );
+
+}
+
+export const listingSchema = listingSchemaForEdit();
 
 export type ListingInput = z.infer<typeof listingSchema>;
 
@@ -154,12 +199,21 @@ export const searchSchema = z.object({
   path: ["checkOut"],
 });
 
+export const flexibleDurationSchema = z.object({
+  unit: z.enum(["night", "week", "month"]),
+  desired: z.number().int().positive(),
+  minimum: z.number().int().positive().nullable(),
+  maximum: z.number().int().positive().nullable(),
+});
+
 export const requestSchema = z
   .object({
     checkIn: isoDate,
-    checkOut: isoDate,
+    checkOut: isoDate.nullable(),
+    openEndedMinimumNights: z.number().int().positive().max(2147483647).nullable().optional(),
     requestedPeriods: z.array(availabilityBlockSchema).min(1).max(24).optional(),
     datesFlexible: z.boolean(),
+    flexibleDuration: flexibleDurationSchema.nullable().optional(),
     city: z.string().trim().min(1, "Which city?").max(100),
     country: z.string().regex(/^[A-Z]{2}$/, "Pick the city from the suggestions"),
     cityLat: z.number().min(-90).max(90),
@@ -170,7 +224,8 @@ export const requestSchema = z
     guests: z.number().int().min(1, "At least one").max(20),
     withChildren: z.boolean(),
     withPets: z.boolean(),
-    maxBudgetCents: z.number().int().min(0).max(100_000_00).nullable(),
+    currency: z.string().refine(code => supportedCurrencies.includes(code), "Choose a supported currency.").optional(),
+    maxBudgetCents: z.number().int().min(0).max(maxStoredMoney).nullable(),
     matchNotificationMode: z.enum(matchNotificationModes).optional(),
     budgetPeriod: z.enum(["night", "week", "month", "total"]),
     needsAnmeldung: z.boolean(),
@@ -179,9 +234,19 @@ export const requestSchema = z
     // LOCAL DRAFT: one of their own published places, offered as a swap.
     swapListingId: z.number().int().positive().nullable().default(null),
   })
-  .refine((r) => toDayNumber(r.checkOut) > toDayNumber(r.checkIn), {
+  .refine((r) => r.checkOut === null ? !r.requestedPeriods && !r.flexibleDuration && (r.maxBudgetCents === null || r.budgetPeriod !== "total") : r.checkOut > r.checkIn && r.openEndedMinimumNights == null, {
     message: "The move-out date must be after the move-in date",
     path: ["checkOut"],
+  })
+  .refine((r) => !r.flexibleDuration || (!r.requestedPeriods && (() => {
+    try {
+      return validFlexibleDuration(r.flexibleDuration, {
+        startDay: Math.max(toDayNumber(r.checkIn), todayInBerlin()), endDay: toDayNumber(r.checkOut!),
+      });
+    } catch { return false; }
+  })()), {
+    message: "Choose a window that fits your desired stay and check the minimum and maximum durations.",
+    path: ["flexibleDuration"],
   })
   .refine((r) => !r.requestedPeriods || !periodsOverlap(r.requestedPeriods), {
     message: "Requested periods can’t overlap.",

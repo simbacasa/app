@@ -1,3 +1,4 @@
+import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
     }
 
     if (readUtilityStatus(parsed.data.utilityStatus, parsed.data.utilitiesIncluded) === null || !parsed.data.mandatoryCosts) {
-      return Response.json({ error: "Confirm whether utilities are included and describe any mandatory costs." }, { status: 400 });
+      return Response.json({ error: "Confirm whether utilities are included and whether additional mandatory costs apply." }, { status: 400 });
     }
 
     const photoError = listingPhotoError(parsed.data.photoKeys, user.id);
@@ -76,6 +77,10 @@ export async function POST(request: Request) {
     const geo = await geocodePublicLocation(parsed.data.publicLocation);
     if (!geo.ok) {
       return Response.json({ error: geo.message }, { status: 400 });
+    }
+
+    if (!await checkNewListingPhotos(parsed.data.photoKeys)) {
+      return Response.json({ error: "One or more photographs could not be verified. Upload them again before saving." }, { status: 400 });
     }
 
     // Exact addresses written into the text come out before the post is saved.

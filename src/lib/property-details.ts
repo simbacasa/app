@@ -33,6 +33,7 @@ export const propertyDetailsSchema = z.object({
   furnishing: z.enum(["Furnished", "Partly furnished", "Unfurnished"]).nullable(),
   smoking: z.enum(["Allowed", "Not allowed", "Ask me"]).nullable(),
   registrationPossible: z.boolean().nullable().optional(),
+  registrationByArrangement: z.literal(true).optional(),
   petPolicy: z.enum(petPolicies).nullable().optional(),
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),

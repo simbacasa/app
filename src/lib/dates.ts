@@ -57,7 +57,8 @@ export function nightsBetween(start: number, end: number): number {
 }
 
 /** Format a stay for display, e.g. "3 Mar – 20 Mar 2026". End is the checkout day. */
-export function formatRange(start: number, end: number): string {
+export function formatRange(start: number, end: number, locale: "en" | "de" = "en"): string {
+  if (locale === "de") return compactDateRange(start, end, locale);
   const fmt = (day: number, withYear: boolean) =>
     new Intl.DateTimeFormat("en-GB", {
       timeZone: "UTC",
@@ -117,6 +118,13 @@ export function compactDateRange(start: number, end: number, locale: "en" | "de"
   });
   return `${sameYear ? short.format(first) : formatDay(start, locale)} – ${formatDay(end, locale)}`;
 }
+
+/** An offer range shows move-in and move-out dates. The last night is one day earlier. */
+export function rentalDateRange(startDay: number, moveOutDay: number, locale: "en" | "de" = "en") {
+  return compactDateRange(startDay, moveOutDay, locale);
+}
+
+export const rentalDateHint = { en: "Move-in to move-out", de: "Einzug bis Auszug" } as const;
 
 /** Order two completed date fields while leaving an unfinished pair in place. */
 export function orderDateInputs(start: string, end: string): [string, string] {

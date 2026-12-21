@@ -5,8 +5,19 @@ const migrations = [
   "0068_hq_member_safety.sql",
   "0072_support_and_reports.sql",
   "0074_city_artwork.sql",
+  "0075_noticeglobe_destinations.sql",
+  "0076_profile_stickers.sql",
+  "0077_recurring_mandatory_cost.sql",
+  "0078_one_time_mandatory_cost.sql",
+  "0079_flexible_search_duration.sql",
+  "0080_first_edition_sticker_defaults.sql",
+  "0081_open_ended_availability.sql",
 ];
 const env = process.env;
+
+if (env.VERCEL_GIT_COMMIT_REF === "release/v1.0-candidate") {
+  throw new Error("The V1.0 release candidate branch is for code review only.");
+}
 
 const memberOrigin = env.BETTER_AUTH_URL?.replace(/\/$/, "");
 const hqOrigin = env.HQ_ORIGIN?.replace(/\/$/, "");
@@ -41,12 +52,15 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
       for (const migration of migrations) {
         const [applied] = await tx`select name from applied_migrations where name = ${migration}`;
         if (applied) continue;
+        if (migration >= "0077" && env.STAGING_SCHEMA_APPROVED_THROUGH !== "0081") {
+          throw new Error("Pending V1.0 staging migrations require STAGING_SCHEMA_APPROVED_THROUGH=0081 after approval.");
+        }
         const ddl = await readFile(new URL("../drizzle/migrations/" + migration, import.meta.url), "utf8");
         await tx.unsafe(ddl);
         await tx`insert into applied_migrations (name) values (${migration})`;
       }
     });
-    console.log("Staging HQ and support migrations verified.");
+    console.log("Staging migrations verified.");
   } catch (error) {
     console.error("Staging HQ or support migration failed; the staging build was stopped.", error.code ?? error.message);
     process.exitCode = 1;

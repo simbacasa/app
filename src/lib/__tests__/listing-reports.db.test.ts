@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
 import { POST as report } from "@/app/api/reports/route";
 import { POST as moderate } from "@/app/api/admin/route";
@@ -42,7 +42,10 @@ describe.skipIf(!hasTestDatabase)("listing reports", () => {
     const { eq } = await import("drizzle-orm");
     auth.member.mockResolvedValue(await getDb().query.users.findFirst({ where: eq(users.id, reporter) }));
     vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
-    vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-support-test-secret");
+  });
+  beforeEach(() => {
+    // This suite tests report handling, with a fresh quota for each scenario.
+    vi.stubEnv("BETTER_AUTH_SECRET", `synthetic-support-${crypto.randomUUID()}`);
   });
   afterAll(async () => {
     await sql`DELETE FROM reports WHERE member_report AND reporter_id = ${reporter}`;

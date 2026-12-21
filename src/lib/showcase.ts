@@ -33,8 +33,15 @@ export interface ShowcaseHome {
   priceNightCents: number | null;
   priceWeekCents: number | null;
   blocks: Block[];
+  openEndedStartDay?: number | null;
+  minNights?: number | null;
   tentativeDays: number[];
   priceMonthCents: number | null;
+  mandatoryCosts?: typeof listings.$inferSelect.mandatoryCosts;
+  utilityStatus?: typeof listings.$inferSelect.utilityStatus;
+  utilitiesIncluded?: typeof listings.$inferSelect.utilitiesIncluded;
+  oneTimeMandatoryCostCents?: number | null;
+  recurringMandatoryCost?: typeof listings.$inferSelect.recurringMandatoryCost;
   currency: string;
   roomType: "whole_flat" | "shared";
   createdAt: number;
@@ -65,19 +72,19 @@ export async function overviewAvailability(ids: number[]) {
   return { blocks, tentative };
 }
 
-export async function recentHomes(limit = 6, ids?: number[], includeGallery = false, city?: { name: string; country: string; requireAvailableData?: boolean }): Promise<ShowcaseHome[]> {
+export async function recentHomes(limit = 6, ids?: number[], includeGallery = false, city?: { name: string; country: string; names?: readonly string[]; requireAvailableData?: boolean }): Promise<ShowcaseHome[]> {
   try {
     if (!process.env.DATABASE_URL || ids?.length === 0) return [];
     const db = getDb();
     const rows = await db
       .select({
         id: listings.id, title: listings.title, summary: listings.summary, maxGuests: listings.maxGuests, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
-        fixedStayCents: listings.fixedStayCents, fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, pricePerNightCents: listings.pricePerNightCents, priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
+        openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents, fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, pricePerNightCents: listings.pricePerNightCents, priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents, mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded, recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
         coverFraming: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'`, currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(liveOfferFilter(), ids ? inArray(listings.id, ids) : undefined, city ? and(
-        sql`lower(${listings.city}) = lower(${city.name})`, eq(listings.country, city.country),
+        inArray(sql`lower(${listings.city})`, (city.names ?? [city.name]).map(name => name.toLowerCase())), eq(listings.country, city.country),
         sql`exists (select 1 from ${listingPhotos} where ${listingPhotos.listingId} = ${listings.id} and ${listingPhotos.sortOrder} = 0)`,
       ) : undefined))
       .orderBy(desc(listings.createdAt), desc(listings.id))
@@ -97,7 +104,7 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
         id: r.id, title: r.title, summary: r.summary, maxGuests: r.maxGuests, area: areaOf(r.address, r.city, r.neighbourhood),
         coverPhotoKey: galleries.get(r.id)![0], coverFraming: r.coverFraming, photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
         fixedStayPrice: readFixedStayPrice(r), priceNightCents: r.priceNightCents, priceWeekCents: r.priceWeekCents,
-        blocks: blocks.get(r.id) ?? [], tentativeDays: tentative.get(r.id) ?? [], priceMonthCents: r.priceMonthCents, currency: r.currency, roomType: r.roomType,
+        blocks: blocks.get(r.id) ?? [], openEndedStartDay: r.openEndedStartDay, minNights: r.minNights, tentativeDays: tentative.get(r.id) ?? [], priceMonthCents: r.priceMonthCents, mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, utilitiesIncluded: r.utilitiesIncluded, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),
       }));
   } catch (error) {

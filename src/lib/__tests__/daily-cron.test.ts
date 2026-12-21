@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
 const ok = (name: string, value: unknown = 0) => vi.fn(async () => { calls.push(name); return value; });
@@ -17,7 +17,10 @@ vi.mock("@/lib/publishing-extraction-limit", () => ({ prunePublishingExtractions
 vi.mock("@/lib/membership-turnover", () => ({ turnoverReview: () => ({ missing: false, stale: false, level: "none", years: [] }) }));
 vi.mock("@/lib/membership-renewal", () => ({ closeUnpaidRenewals: ok("closeUnpaidRenewals"), reconcileRecurringMemberships: ok("reconcileRecurringMemberships") }));
 vi.mock("@/lib/membership-declaration", () => ({ retryDeclarationConfirmations: ok("retryDeclarationConfirmations") }));
-vi.mock("@/lib/membership-contract", () => ({ membershipPaymentsEnabled: () => false }));
+vi.mock("@/lib/membership-contract", async importOriginal => ({
+  ...await importOriginal<typeof import("../membership-contract")>(),
+  membershipPaymentsEnabled: () => false,
+}));
 vi.mock("@/lib/billing-email", () => ({ billingEmailDeliveryCounts: ok("billingEmailDeliveryCounts") }));
 vi.mock("@/lib/membership-mail", () => ({ sendBillingEmail: ok("sendBillingEmail"), sendMembershipMail: ok("sendMembershipMail") }));
 vi.mock("@/lib/listing-lifecycle", () => ({ expireListingPeriods: ok("expireListingPeriods", [{ id: 1, kind: "offer" }, { id: 2, kind: "search" }]) }));
@@ -30,8 +33,33 @@ vi.mock("@/lib/bot", () => ({
 vi.mock("@/lib/account-deletion", () => ({ processDeletionCleanup: ok("processDeletionCleanup") }));
 vi.mock("@/lib/member-notices", () => ({ sendMemberNotices: ok("sendMemberNotices") }));
 
+vi.mock("@/lib/listing-reconfirmation", () => ({
+  dueConfirmationNotices: ok("dueConfirmationNotices"),
+  pauseUnconfirmedPosts: ok("pauseUnconfirmedPosts"),
+}));
+
 describe("daily cron", () => {
   beforeEach(() => { calls.length = 0; vi.stubEnv("CRON_SECRET", "s"); vi.spyOn(console, "error").mockImplementation(() => {}); });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("does not run staging jobs before explicit opt-in", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("STAGING_CRON_ENABLED", "");
+    const { GET } = await import("@/app/api/cron/daily/route");
+    const request = new Request("https://x/api/cron/daily", { headers: { authorization: "Bearer s" } });
+    expect((await GET(request)).status).toBe(503);
+    expect(calls).toEqual([]);
+
+    vi.stubEnv("STAGING_CRON_ENABLED", "1");
+    await GET(request);
+    expect(calls).toContain("expireListingPeriods");
+    expect(calls).not.toContain("dueConfirmationNotices");
+    expect(calls).not.toContain("pauseUnconfirmedPosts");
+  });
 
   it("runs every later step when an earlier one fails, and reports the failures", async () => {
     const { GET } = await import("@/app/api/cron/daily/route");
@@ -39,6 +67,9 @@ describe("daily cron", () => {
     const body = await response.json();
     expect(response.status).toBe(500);
     expect(body.failed).toEqual(["expireHqSafetyFlags", "syncExpiredPost:1"]);
+    expect(calls).toContain("expireListingPeriods");
+    expect(calls).not.toContain("dueConfirmationNotices");
+    expect(calls).not.toContain("pauseUnconfirmedPosts");
     expect(calls).toContain("syncSearchPost");
     expect(calls).toContain("expirePendingIdentityEvidence");
     expect(calls).toContain("queueAgedSandboxEvidence");

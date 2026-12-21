@@ -1,9 +1,11 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { PROFILE_ANSWER_MAX, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
-import { lionAvatarId, lionAvatarsEnabled, type ProfilePortraitChange } from "@/lib/lion-avatars";
+import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
+import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
+import { ProfileSticker } from "./profile-sticker";
 import { AvatarPicker } from "./avatar-picker";
 import { UnsavedChanges } from "./unsaved-changes";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -15,9 +17,10 @@ export type EditableProfile = {
   socialUrl: string | null;
   profileAnswers: ProfileAnswers;
   image: string | null;
+  profileSticker?: StickerPreferences | null;
 };
 
-const tabs = ["About you", "Little things"] as const;
+const tabs = ["Your sticker", "About you", "Getting to know you"] as const;
 
 export function ProfileForm({ profile, onClose, de = false }: { profile: EditableProfile; onClose: () => void; de?: boolean }) {
   const router = useRouter();
@@ -32,6 +35,18 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   const [socialUrl, setSocialUrl] = useState(profile.socialUrl ?? "");
   const [portrait, setPortrait] = useState<ProfilePortraitChange>();
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string>();
+  const startingSticker = stickerPreferences(profile.profileSticker);
+  const [sticker, setSticker] = useState(startingSticker);
+  const changedSticker = sticker.colour !== startingSticker.colour;
+  const previewImage = photo ? photoPreview : portrait?.avatarId ? lionAvatarUrl(portrait.avatarId)
+    : portrait?.avatarKey === null ? null : profile.image;
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,7 +54,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   const [error, setError] = useState<string | null>(null);
   const changedAnswers = Object.fromEntries(profilePromptKeys.flatMap(key =>
     answers[key] !== undefined && answers[key] !== (profile.profileAnswers[key] ?? "") ? [[key, answers[key]]] : []));
-  const dirty = Boolean(photo) || name !== (profile.name ?? "") || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
+  const dirty = changedSticker || Boolean(photo) || name !== (profile.name ?? "") || bio !== (profile.bio ?? "") || socialUrl !== (profile.socialUrl ?? "")
     || (portrait?.avatarId ? portrait.avatarId !== lionAvatarId(profile.image) : portrait?.avatarKey === null ? Boolean(profile.image) : Boolean(portrait?.avatarKey)) || Object.keys(changedAnswers).length > 0;
   const busy = saving || uploading;
 
@@ -53,7 +68,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
   function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const target = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - tab;
+    const target = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (tab + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
     setTab(target);
     tabRefs.current[target]?.focus();
   }
@@ -71,7 +86,7 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
     setSaving(true);
     setError(null);
     try {
-      const details = JSON.stringify({ name, bio, socialUrl, profileAnswers: changedAnswers, ...(photo ? {} : portrait) });
+      const details = JSON.stringify({ name, bio, socialUrl, profileAnswers: changedAnswers, ...(changedSticker ? { profileSticker: sticker } : {}), ...(photo ? {} : portrait) });
       const body = photo ? new FormData() : null;
       body?.set("profile", details);
       if (body && photo) body.set("photo", photo);
@@ -94,12 +109,12 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
     }
   }
 
-  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} lockScroll onClose={close} busy={busy}
-    subheader={<div role="tablist" aria-label="Profile sections" className="flex flex-wrap gap-2">
+  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)" onClose={close} busy={busy}
+    subheader={<div role="tablist" aria-label="Profile sections" className="grid grid-cols-3 gap-1 sm:gap-2">
       {tabs.map((label, index) => <button key={label} type="button" role="tab"
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={tab === index}
         tabIndex={tab === index ? 0 : -1} ref={element => { tabRefs.current[index] = element; }}
-        className={`btn ${tab === index ? "btn-primary" : "btn-secondary"}`}
+        className={`btn min-w-0 px-1 text-center leading-none ${tab === index ? "btn-primary" : "btn-secondary"}`}
         onClick={() => setTab(index)} onKeyDown={navigateTabs}>{label}</button>)}
     </div>}
     footer={<div className="flex flex-wrap justify-between gap-2">
@@ -113,14 +128,39 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
       {error && <div className="mb-3"><RetroError>{error}</RetroError></div>}
       <fieldset disabled={saving}>
         <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} hidden={tab !== 0}>
-          <div className="space-y-4">
-            <div><span className="label">{lionAvatarsEnabled() ? "Profile picture" : "Profile photograph"}</span>
-              <AvatarPicker de={de} name={name || profile.name} initialImage={profile.image} onChange={setPortrait} onPhoto={setPhoto} onError={setError} onUploading={setUploading} />
+          <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+            <ProfileSticker className="mx-auto w-full max-w-48 self-start" name={name.trim() || "Your name"} image={previewImage} preferences={sticker} />
+            <div className="space-y-4">
+              <label className="block"><span className="label">Display name</span>
+                <input ref={nameInput} className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+              </label>
+
+              <fieldset>
+                <legend className="label">Frame colour</legend>
+                <div className="grid max-w-72 grid-cols-6 gap-1">
+                  {(Object.keys(stickerColours) as (keyof typeof stickerColours)[]).map(colour => (
+                    <button key={colour} type="button" aria-label={stickerColours[colour].label}
+                      aria-pressed={sticker.colour === colour} title={stickerColours[colour].label}
+                      onClick={() => setSticker({ colour, pattern: "plain" })}
+                      className="group grid min-h-11 min-w-0 place-items-center outline-offset-2 focus-visible:outline-2 focus-visible:outline-petrol">
+                      <span aria-hidden="true"
+                        className="grid size-7 place-items-center border border-petrol font-retro text-petrol group-hover:outline group-hover:outline-offset-2 group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2"
+                        style={{ backgroundColor: stickerColours[colour].colour }}>
+                        {sticker.colour === colour ? "✓" : null}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <div><span className="label">Profile picture</span>
+                <AvatarPicker de={de} name={name || profile.name} initialImage={profile.image} onChange={setPortrait} onPhoto={setPhoto} onError={setError} onUploading={setUploading} />
+              </div>
             </div>
-            <label className="block"><span className="label">Display name</span>
-              <input ref={nameInput} className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
-            </label>
-            <label className="block"><span className="label">Personal introduction</span>
+          </div>
+        </div>
+        <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
+          <div className="space-y-4">
+            <label className="block"><span className="label">A little about you</span>
               <textarea className="field min-h-24" value={bio} maxLength={600} onChange={e => setBio(e.target.value)} />
               <span className="block text-right text-xs text-ink-muted">{bio.length}/600</span>
             </label>
@@ -131,9 +171,9 @@ export function ProfileForm({ profile, onClose, de = false }: { profile: Editabl
             </label>
           </div>
         </div>
-        <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
+        <div role="tabpanel" id={`${id}-panel-2`} aria-labelledby={`${id}-tab-2`} hidden={tab !== 2}>
           <div className="space-y-3">
-            <p className="text-sm text-ink-muted">Answer whichever questions you like. It&apos;s a little way for others to get to know you.</p>
+            <p className="text-sm text-ink-muted">A few things about you. Fill in whichever you like.</p>
             {profilePromptKeys.map(key => <label key={key} className="block">
               <span className="label">{(de ? profilePromptsDe : profilePrompts)[key]}</span>
               <textarea rows={2} className="field resize-y [field-sizing:content]" maxLength={PROFILE_ANSWER_MAX}

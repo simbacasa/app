@@ -11,6 +11,7 @@ import { InviteTrigger } from "@/components/invite-link";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
 import { MembershipWindowTitle } from "@/components/membership-management";
 import { RetroDialog } from "@/components/v6/retro-dialog";
+import { ProfileSticker } from "@/components/profile-sticker";
 import { Avatar } from "@/components/avatar";
 import { LionSeal } from "@/components/v6/lion-seal";
 import styles from "@/components/support-simbacasa.module.css";
@@ -36,7 +37,7 @@ export function EditProfileTrigger({ profile, next, photograph = false, de = fal
     <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? (de ? "Profilfoto hinzufügen" : "Add a profile photograph") : undefined}
       className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : "btn btn-primary mt-3"}
       onClick={() => setOpen(true)}>
-      {photograph ? <Avatar name={profile.name} image={null} size="profile" /> : (de ? "Profil bearbeiten" : "Edit profile")}
+      {photograph ? <ProfileSticker name={profile.name ?? "Your name"} preferences={profile.profileSticker} /> : (de ? "Profil bearbeiten" : "Edit profile")}
     </button>
     {open && <ProfileForm profile={profile} onClose={close} de={de} />}
   </>;

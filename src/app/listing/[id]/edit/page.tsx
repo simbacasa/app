@@ -28,11 +28,11 @@ export default async function EditListingPage({ params, searchParams }: { params
 
   return (
     <SavedPostEditor title="Edit home offer" back={postsHref} de={query.lang === "de"}>
-      <div className="mt-5">
-        <DeleteButton returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />
-      </div>
       <div className="mt-8">
         <ListingForm fromMyPosts={from} existing={editable} />
+      </div>
+      <div className="mt-6">
+        <DeleteButton secondary returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />
       </div>
     </SavedPostEditor>
   );

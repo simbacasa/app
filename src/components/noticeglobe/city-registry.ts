@@ -65,6 +65,8 @@ const regional: Record<string, CityStyle> = {
   jp: { art: "Kyoto", zone: "Asia/Tokyo" },
 };
 
+const destinationZones: Record<string, string> = { "es:ibiza": "Europe/Madrid", "it:tuscany": "Europe/Rome" };
+
 export function cityArtwork(name: string, country: string, lat: number, lng: number) {
   const code = country.toLowerCase();
   const key = code + ":" + name.trim().normalize("NFC").toLowerCase();
@@ -74,7 +76,7 @@ export function cityArtwork(name: string, country: string, lat: number, lng: num
   const id = key + ":" + lat.toFixed(2) + ":" + lng.toFixed(2);
   let seed = 0;
   for (const character of id) seed = (Math.imul(seed, 31) + character.charCodeAt(0)) >>> 0;
-  return { ...style, landmark: Boolean(destination), seed };
+  return { ...style, zone: style.zone ?? destinationZones[key], landmark: Boolean(destination), seed };
 }
 
 export const reviewDestinations = [

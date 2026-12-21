@@ -3,11 +3,13 @@ import { billingEmailAllowed } from "../membership-contract";
 
 const member = "member@example.com";
 
-it("sends billing emails to every member on hosted staging, like production will", () => {
-  const staging = { VERCEL_ENV: "preview" };
-  expect(billingEmailAllowed(member, staging)).toBe(true);
-  expect(billingEmailAllowed("hello@simbacasa.com", staging)).toBe(true);
-  expect(billingEmailAllowed(member, { APP_ENV: "staging" })).toBe(true);
+it("requires an explicit allowlist and opt-in for hosted staging billing email", () => {
+  const staging = { VERCEL_ENV: "preview", STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: " tester@example.com " };
+  expect(billingEmailAllowed(member, staging)).toBe(false);
+  expect(billingEmailAllowed("tester@example.com", staging)).toBe(false);
+  const enabled = { ...staging, STAGING_EMAIL_DELIVERY: "on" };
+  expect(billingEmailAllowed(member, enabled)).toBe(false);
+  expect(billingEmailAllowed("Tester@example.com", enabled)).toBe(true);
 });
 
 it("skips reserved .invalid addresses when sending to everyone", () => {

@@ -1,3 +1,5 @@
+import { formatOpenEnded } from "./open-ended-availability";
+import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
@@ -32,7 +34,6 @@ import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
 import { getActiveMemberSearch } from "./requests";
-import { formatAllRates } from "./pricing";
 import { formatRange, todayInBerlin } from "./dates";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
@@ -315,15 +316,16 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   if (listing?.status !== "published") return null;
   const today = todayInBerlin();
   const blocks = listing.blocks.filter((block) => block.endDay > today);
-  const when = blocks.length > 0
+  const when = listing.openEndedStartDay !== null ? formatOpenEnded(listing.openEndedStartDay, listing.minNights) : blocks.length > 0
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
     : null;
-  const costs = telegramMandatoryCosts(listing.mandatoryCosts);
+  const costs = listing.recurringMandatoryCost ? null : telegramMandatoryCosts(listing.mandatoryCosts);
   const details = listing.propertyDetails;
   const tags = [
     listing.flintaOnly && "FLINTA only",
-    listing.anmeldung ? "Anmeldung possible"
-      : listing.country === "DE" && details?.registrationPossible === false && "Anmeldung not possible",
+    listing.anmeldung ? "Address registration possible"
+      : listing.country === "DE" && (details?.registrationPossible === false ? "Address registration not possible"
+        : details?.registrationByArrangement && "Address registration by arrangement"),
     details?.petPolicy === "by_agreement" ? "Pets by agreement"
       : details?.petPolicy === "not_allowed" ? "Pets not allowed"
       : listing.petsAllowed && "Pets welcome",
@@ -334,7 +336,7 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   return [
     `🏠 <b>${escapeHtml(listing.title)}</b>`,
     `${escapeHtml([listing.neighbourhood, listing.city].filter(Boolean).join(", "))} · ${ROOM[listing.roomType]}`,
-    escapeHtml(formatAllRates(listing, listing.currency)),
+    escapeHtml(formatAdvertisedPrice(listing, listing.currency, "en", true)),
     ...(listing.utilityStatus === "included" ? ["Utilities included in rent"] : []),
     ...(listing.utilityStatus === "partly_included" ? ["Utilities partly included in rent"] : []),
     ...(listing.utilityStatus === "not_included" ? ["Utilities separate from rent"] : []),

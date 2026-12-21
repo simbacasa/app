@@ -28,6 +28,12 @@ export function isStagingEmailEnvironment(env: Record<string, string | undefined
 }
 
 export function membershipTestEmails(env: Record<string, string | undefined> = process.env): string[] {
+  if (isHostedStaging(env)) {
+    if (env.STAGING_EMAIL_DELIVERY !== "on") return [];
+    return [...new Set((env.STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS ?? "").split(",")
+      .map(entry => entry.trim().toLowerCase())
+      .filter(email => /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email) && !undeliverableAddress(email)))];
+  }
   const staging = isStagingEmailEnvironment(env);
   const input = staging ? env.STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS : env.MEMBERSHIP_TEST_EMAILS;
   const recipients = (input ?? "").split(",").map(entry => entry.trim().toLowerCase()).filter(Boolean);
@@ -48,23 +54,7 @@ export function undeliverableAddress(email: string): boolean {
   return /\.invalid$/i.test(email.trim());
 }
 
-/**
- * Who receives billing emails (contract, invoices, renewal, payment and cancellation notices).
- *
- * Hosted staging: every member, the way production will once payments are live. Decided by
- * Ezequiel on 19 Dec 2026 so staging behaves like production and testers see their own billing
- * emails, exactly as production will send them. ".invalid" addresses (placeholders for accounts
- * without an email) are skipped, since no inbox exists behind them. STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS is no longer needed on hosted staging.
- *
- * Everywhere else (local development, and production while payments are sandbox-only): only the
- * test inboxes from membershipTestEmails().
- */
-export function billingEmailsToEveryone(env: Record<string, string | undefined> = process.env): boolean {
-  return isHostedStaging(env);
-}
-
 export function billingEmailAllowed(email: string, env: Record<string, string | undefined> = process.env): boolean {
-  if (billingEmailsToEveryone(env)) return !undeliverableAddress(email);
   return membershipTestInbox(email, env);
 }
 

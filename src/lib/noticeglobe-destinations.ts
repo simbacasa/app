@@ -1,0 +1,63 @@
+import { getSql } from "@/db";
+import { noticeGlobeCities, type GlobeCity } from "./noticeglobe";
+import { berlinDistrict, configuredDestinations, destinationFor, destinationKey } from "./noticeglobe-destination-rules";
+import { includeFeaturedDestinations } from "./noticeglobe-featured";
+import type { PlaceSuggestion } from "./geo";
+
+export type DestinationLocation = PlaceSuggestion & { names: string[] };
+export type GlobeDestination = GlobeCity & { featured?: boolean; locations: DestinationLocation[] };
+
+export async function noticeGlobeDestinationOverrides() {
+  const rows = await getSql()<{ location_key: string; destination_key: string }[]>`
+    select location_key, destination_key from noticeglobe_destination_assignments
+  `.catch(error => {
+    if (error.code === "42P01") return [];
+    throw error;
+  });
+  return new Map(rows.map(row => [row.location_key, row.destination_key]));
+}
+
+export function groupNoticeGlobeDestinations(cities: readonly GlobeCity[], overrides: ReadonlyMap<string, string>): GlobeDestination[] {
+  const groups = new Map<string, GlobeDestination>();
+  for (const city of cities) {
+    const parent = destinationFor(city, overrides, city.canonicalCentre);
+    const key = destinationKey(parent);
+    const group = groups.get(key) ?? {
+      ...parent, homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null, locations: [],
+    };
+    group.homes += city.homes;
+    group.searches += city.searches;
+    for (const field of ["latestHomeAt", "latestSearchAt"] as const) {
+      const date = city[field];
+      if (date !== null && (group[field] === null || date > group[field])) group[field] = date;
+    }
+    const scope = key === "DE:berlin" && berlinDistrict(city, city.canonicalCentre) ? parent : city;
+    const existing = group.locations.find(location => destinationKey(location) === destinationKey(scope));
+    if (existing) existing.names.push(city.name);
+    else group.locations.push({
+      name: scope.name, label: scope.label, country: scope.country, lat: scope.lat, lng: scope.lng,
+      bbox: scope.bbox, names: [city.name],
+    });
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) group.locations.sort((a, b) => a.name.localeCompare(b.name));
+  return [...groups.values()];
+}
+
+export async function noticeGlobeDestinations() {
+  const cities = await noticeGlobeCities();
+  return groupNoticeGlobeDestinations(cities, await noticeGlobeDestinationOverrides());
+}
+
+export function featuredGlobeDestinations(groups: GlobeDestination[], restricted: boolean) {
+  const grouped = new Map(groups.map(destination => [destinationKey(destination), destination]));
+  const featured = includeFeaturedDestinations(groups, restricted);
+  if (restricted) {
+    for (const parent of configuredDestinations) {
+      if (!featured.some(place => destinationKey(place) === destinationKey(parent))) {
+        featured.push({ ...parent, featured: true, homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null });
+      }
+    }
+  }
+  return featured.map(place => ({ ...place, locations: grouped.get(destinationKey(place))?.locations ?? [] }));
+}

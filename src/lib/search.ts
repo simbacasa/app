@@ -1,3 +1,8 @@
+import { neighbourhoodFit, type NeighbourhoodFit } from "./neighbourhood-fit";
+import { requiresMatchConfirmation } from "./match-certainty";
+import { accommodationQuote, type AccommodationCosts } from "./accommodation-cost";
+import { convertIndicative } from "./exchange-rates";
+import { exchangeRateSnapshot } from "./frankfurter-rates";
 import { listingPhotoGroups } from "./listing-photo-groups";
 /**
  * The search service: runs both passes and assembles the results page.
@@ -8,20 +13,25 @@ import { listingPhotoGroups } from "./listing-photo-groups";
  */
 import { getSql } from "@/db";
 import {
-  exactMatchQuery, relaxedQuery, blocksForListingsQuery,
+  exactMatchQuery, relaxedQuery, flexibleMatchQuery, openEndedMatchQuery, blocksForListingsQuery,
   flexibleDaysForListingsQuery, coverPhotosQuery, hostsForListingsQuery, type SearchParams,
 } from "./search-query";
 import {
   scoreNearMiss, compareNearMiss, countFlexibleNights, NEAR_MISS_LIMIT,
   type Block, type NearMiss, type HostTerms,
 } from "./matching";
+import { availabilityThrough, openEndedBudgetFit } from "./open-ended-availability";
+import { requestHousingFilters, type HousingRequest } from "./requests";
 import { todayInBerlin } from "./dates";
-import { quoteForStay, stayPricePerNight, type FixedStayPrice } from "./pricing";
+import { budgetPerNight, nightsPerPeriod, stayPricePerNight, type FixedStayPrice } from "./pricing";
+import { flexibleStays } from "./flexible-search";
 import { areaOf } from "./visibility";
 
+import type { StickerPreferences } from "./profile-sticker";
 import type { CoverFraming } from "./property-details";
 
 interface ListingRow {
+  open_ended_start_day: number | null;
   id: number;
   host_id: string;
   title: string;
@@ -44,6 +54,11 @@ interface ListingRow {
   pets_allowed: boolean;
   deposit_cents: number;
   currency: string;
+  mandatory_costs?: AccommodationCosts["mandatoryCosts"];
+  utility_status?: AccommodationCosts["utilityStatus"];
+  utilities_included?: AccommodationCosts["utilitiesIncluded"];
+  one_time_mandatory_cost_cents?: number | null;
+  recurring_mandatory_cost?: AccommodationCosts["recurringMandatoryCost"];
   min_nights: number | null;
   max_nights: number | null;
   status: string;
@@ -53,7 +68,7 @@ interface ListingRow {
   match_changed_at: number;
 }
 
-export interface ResultListing {
+export interface ResultListing extends AccommodationCosts {
   id: number;
   title: string;
   /** Neighbourhood and city, never the street: fine for anyone to see. */
@@ -83,13 +98,18 @@ export interface ResultListing {
   coverFraming?: CoverFraming | null;
   /** Nights of the requested stay the host marked "maybe". Exact matches only. */
   flexibleNights: number;
+  neighbourhoodFit?: NeighbourhoodFit;
   /** When it was posted (ms since epoch): the date stamp on its photo. */
   createdAt: number;
   matchChangedAt?: number;
+  openEndedStartDay?: number | null;
+  matchingStay?: { checkIn: number; checkOut: number };
 }
 
 export interface SearchResults {
   exact: ResultListing[];
+  budgetUnknown?: ResultListing[];
+  unconfirmed?: ResultListing[];
   nearMisses: (ResultListing & { near: NearMiss })[];
   /** Check-in as searched, after clamping to today. */
   checkIn: number;
@@ -111,13 +131,16 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   const sql = getSql();
   const stay = { checkIn: params.checkIn, checkOut: params.checkOut };
 
-  // 1. exact matches
-  const exactQ = exactMatchQuery(params);
+  const compareCurrencies = Boolean(params.budgetCurrency &&
+    (params.totalBudgetCents !== undefined || params.flexibleBudgetCents !== undefined || params.maxPricePerNightCents !== null));
+  const candidates = compareCurrencies ? { ...params, budgetCurrency: undefined, maxPricePerNightCents: null } : params;
+  // Amounts in different currencies cannot share a raw SQL budget cutoff.
+  const exactQ = params.flexibleDuration ? flexibleMatchQuery(candidates) : exactMatchQuery(candidates);
   const exactRows = (await sql.unsafe(exactQ.sql, exactQ.binds as never[])) as unknown as ListingRow[];
 
   // 2. relaxed net for near-misses, excluding what already matched
-  const relaxedQ = relaxedQuery(params, exactRows.map((r) => r.id));
-  const relaxedRows = (await sql.unsafe(relaxedQ.sql, relaxedQ.binds as never[])) as unknown as ListingRow[];
+  const relaxedQ = relaxedQuery(candidates, exactRows.map((r) => r.id));
+  const relaxedRows = params.flexibleDuration ? [] : (await sql.unsafe(relaxedQ.sql, relaxedQ.binds as never[])) as unknown as ListingRow[];
 
   const allIds = [...exactRows, ...relaxedRows].map((r) => r.id);
   if (allIds.length === 0) {
@@ -135,6 +158,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     id: row.id,
     title: row.title,
     area: areaOf(row.address, row.city, row.neighbourhood),
+    neighbourhoodFit: neighbourhoodFit(params.preferredNeighbourhoods, row.neighbourhood, row.city),
     description: row.description,
     lat: row.lat,
     lng: row.lng,
@@ -144,6 +168,11 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     priceMonthCents: row.price_month_cents,
     pricePerNightCents: row.price_per_night_cents,
     currency: row.currency,
+    mandatoryCosts: row.mandatory_costs,
+    utilityStatus: row.utility_status,
+    utilitiesIncluded: row.utilities_included,
+    recurringMandatoryCost: row.recurring_mandatory_cost,
+    oneTimeMandatoryCostCents: row.one_time_mandatory_cost_cents,
     roomType: row.room_type,
     flatmateCount: row.flatmate_count,
     maxGuests: row.max_guests,
@@ -154,6 +183,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     minNights: row.min_nights,
     maxNights: row.max_nights,
     blocks: blocksByListing.get(row.id) ?? [],
+    openEndedStartDay: row.open_ended_start_day,
     coverPhotoKey: photoByListing.get(row.id)?.[0] ?? null,
     coverFraming: row.cover_framing,
     photoKeys: photoByListing.get(row.id),
@@ -169,24 +199,89 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   // night for a 5-night stay, so it moves down to the near misses.
   const span = { checkIn: params.checkIn, checkOut: params.checkOut };
   const budget = params.maxPricePerNightCents;
-  const quotedTotal = (l: ResultListing) => l.fixedStayPrice?.cents ?? quoteForStay(l, span)?.totalCents;
-  const withinBudget = (l: ResultListing) => {
-    if (params.totalBudgetCents !== undefined) {
-      const total = quotedTotal(l);
-      return total !== undefined && total <= params.totalBudgetCents;
-    }
-    return budget === null || stayPricePerNight(l, span) <= budget;
-  };
+  const quote = (listing: ResultListing) => accommodationQuote(listing, span);
   const exactAll = exactRows.map(toResult);
-  const exact = exactAll.filter(withinBudget);
-  const overBudget = exactAll.filter((l) => !withinBudget(l));
-
+  const rates = (compareCurrencies || params.flexibleBudgetCents !== undefined) && [...exactRows, ...relaxedRows].some(row => row.currency !== params.budgetCurrency)
+    ? await exchangeRateSnapshot() : null;
+  function splitConfirmed(candidates: ResultListing[]) {
+    const exact: ResultListing[] = [];
+    const unconfirmed: ResultListing[] = [];
+    for (const listing of candidates) {
+      const needsConfirmation = requiresMatchConfirmation(listing.flexibleNights,
+        params.guests !== null && listing.maxGuests === null);
+      (needsConfirmation || listing.neighbourhoodFit !== "preferred" ? unconfirmed : exact).push(listing);
+    }
+    return { exact, ...(unconfirmed.length ? { unconfirmed } : {}) };
+  }
+  if (params.flexibleDuration) {
+    const exact: ResultListing[] = [];
+    const budgetUnknown: ResultListing[] = [];
+    const nearMisses: SearchResults["nearMisses"] = [];
+    const window = { startDay: params.checkIn, endDay: params.checkOut };
+    for (const listing of exactAll) {
+      const convertedBudget = params.flexibleBudgetCents === undefined ? null
+        : params.budgetCurrency ? convertIndicative(params.flexibleBudgetCents, params.budgetCurrency, listing.currency, rates, today)
+          : params.flexibleBudgetCents;
+      let confirmed: ResultListing | undefined;
+      let uncertain: ResultListing | undefined;
+      let nearMatch: SearchResults["nearMisses"][number] | undefined;
+      for (const { startDay, endDay } of flexibleStays(window, params.flexibleDuration, availabilityThrough(listing.blocks, listing.openEndedStartDay, window.endDay), listing)) {
+        const matchingStay = { checkIn: startDay, checkOut: endDay };
+        const nights = endDay - startDay;
+        const flexibleNights = countFlexibleNights(flexByListing.get(listing.id) ?? [], matchingStay);
+        const candidate = { ...listing, matchingStay, flexibleNights };
+        const cost = convertedBudget === null ? null : accommodationQuote(listing, matchingStay);
+        const perNight = convertedBudget == null ? null : params.budgetPeriod
+          ? budgetPerNight(convertedBudget, params.budgetPeriod, matchingStay) : convertedBudget / nights;
+        if (convertedBudget === null || (perNight !== null && cost?.complete && cost.totalCents <= perNight * nights)) {
+          if (!confirmed || flexibleNights / nights < confirmed.flexibleNights / (confirmed.matchingStay!.checkOut - confirmed.matchingStay!.checkIn)) confirmed = candidate;
+          if (!flexibleNights) break;
+        } else if (perNight === null || !cost || (!cost.complete && cost.totalCents <= perNight * nights)) {
+          uncertain ??= candidate;
+          if (convertedBudget === undefined) break;
+        } else {
+          const near = scoreNearMiss({ ...listing, pricePerNightCents: cost.totalCents / nights }, {
+            stay: matchingStay, guests: params.guests, maxPricePerNightCents: perNight,
+            budgetPeriod: params.budgetPeriod ?? "total",
+            budgetPeriodNights: params.budgetPeriod ? nightsPerPeriod(params.budgetPeriod, matchingStay) : nights,
+          });
+          if (near && (!nearMatch || compareNearMiss({ ...candidate, near }, nearMatch) < 0)) nearMatch = { ...candidate, near };
+        }
+      }
+      if (confirmed) exact.push(confirmed);
+      else if (uncertain) budgetUnknown.push(uncertain);
+      else if (nearMatch) nearMisses.push(nearMatch);
+    }
+    return { ...splitConfirmed(exact), budgetUnknown, nearMisses: nearMisses.sort(compareNearMiss).slice(0, NEAR_MISS_LIMIT), ...stay };
+  }
+  const budgetInListingCurrency = (listing: ResultListing) => {
+    const amount = params.totalBudgetCents ?? budget;
+    if (amount === null) return null;
+    return params.budgetCurrency
+      ? convertIndicative(amount, params.budgetCurrency, listing.currency, rates, today)
+      : amount;
+  };
+  const exact: ResultListing[] = [];
+  const budgetUnknown: ResultListing[] = [];
+  const overBudget: ResultListing[] = [];
+  for (const listing of exactAll) {
+    const limit = budgetInListingCurrency(listing);
+    const cost = quote(listing);
+    const amount = cost ? params.totalBudgetCents === undefined ? cost.totalCents / (span.checkOut - span.checkIn) : cost.totalCents : undefined;
+    if (limit === null) exact.push(listing);
+    else if (limit === undefined || amount === undefined) budgetUnknown.push(listing);
+    else if (amount <= limit && !cost?.complete) budgetUnknown.push(listing);
+    else if (amount <= limit) exact.push(listing);
+    else overBudget.push(listing);
+  }
   const nearMisses = [...overBudget, ...relaxedRows.map(toResult)]
     .map((listing) => {
+      const limit = budgetInListingCurrency(listing);
+      if (limit === undefined) return null;
       const nights = span.checkOut - span.checkIn;
-      const total = params.totalBudgetCents !== undefined ? quotedTotal(listing) : undefined;
+      const total = quote(listing)?.totalCents;
       const host: HostTerms = {
-        blocks: listing.blocks,
+        blocks: availabilityThrough(listing.blocks, listing.openEndedStartDay, span.checkOut),
         minNights: listing.minNights,
         maxNights: listing.maxNights,
         maxGuests: listing.maxGuests,
@@ -195,7 +290,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
       const near = scoreNearMiss(host, {
         stay,
         guests: params.guests,
-        maxPricePerNightCents: params.totalBudgetCents === undefined ? budget : params.totalBudgetCents / nights,
+        maxPricePerNightCents: params.totalBudgetCents === undefined || limit === null ? limit : limit / nights,
         budgetPeriod: params.totalBudgetCents === undefined ? params.budgetPeriod : "total",
         budgetPeriodNights: params.totalBudgetCents === undefined ? params.budgetPeriodNights : nights,
       });
@@ -205,7 +300,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     .sort(compareNearMiss)
     .slice(0, NEAR_MISS_LIMIT);
 
-  return { exact, nearMisses, checkIn: params.checkIn, checkOut: params.checkOut };
+  return { ...splitConfirmed(exact), nearMisses, ...(budgetUnknown.length ? { budgetUnknown } : {}), checkIn: params.checkIn, checkOut: params.checkOut };
 }
 
 async function fetchBlocks(ids: number[]): Promise<Map<number, Block[]>> {
@@ -245,6 +340,7 @@ export interface ResultHost {
   id: string;
   name: string | null;
   image: string | null;
+  profileSticker?: StickerPreferences | null;
   idChecked: boolean;
   contactable: boolean;
 }
@@ -258,10 +354,40 @@ export async function hostsForListings(ids: number[]): Promise<Map<number, Resul
   const q = hostsForListingsQuery(ids);
   const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
     { listing_id: number; host_id: string; name: string | null; image: string | null;
-      id_checked: boolean; contactable: boolean }[];
+      profile_sticker: StickerPreferences | null; id_checked: boolean; contactable: boolean }[];
   return new Map(rows.map((r) => [r.listing_id, {
-    id: r.host_id, name: r.name, image: r.image, idChecked: r.id_checked, contactable: r.contactable,
+    id: r.host_id, name: r.name, image: r.image, profileSticker: r.profile_sticker, idChecked: r.id_checked, contactable: r.contactable,
   }]));
 }
 
 export { parseBbox } from "./bbox";
+
+
+export type OpenEndedFilters = Partial<Pick<SearchParams,
+  "scope" | "near" | "roomType" | "roomTypes" | "guests" | "preferences" | "pets" | "anmeldung" | "flintaOnly" | "swapActiveSince">>;
+
+export async function runOpenEndedSearch(request: HousingRequest, options: { listingId?: number; changedSince?: number; filters?: OpenEndedFilters } = {}) {
+  if (request.checkOut !== null) return [];
+  const query = openEndedMatchQuery({ ...requestHousingFilters(request), ...options.filters, checkIn: request.checkIn,
+    excludeHostId: request.seekerId, candidateListingId: options.listingId, matchChangedSince: options.changedSince, maxPricePerNightCents: null });
+  const sql = getSql();
+  const offers = await sql.unsafe<ListingRow[]>(query.sql, query.binds as never[]);
+  const rates = request.maxBudgetCents !== null && offers.some(offer => offer.currency !== request.currency)
+    ? await exchangeRateSnapshot() : null;
+  const photos = await fetchListingPhotos(offers.map(offer => offer.id), false);
+  return offers.flatMap(offer => {
+    const startDay = Math.max(request.checkIn, offer.open_ended_start_day!, todayInBerlin());
+    if (!request.datesFlexible && offer.open_ended_start_day! > Math.max(request.checkIn, todayInBerlin())) return [];
+    if (offer.max_nights !== null) return [];
+    const amounts = {
+      priceNightCents: offer.price_night_cents, priceWeekCents: offer.price_week_cents, priceMonthCents: offer.price_month_cents,
+      mandatoryCosts: offer.mandatory_costs, utilityStatus: offer.utility_status, utilitiesIncluded: offer.utilities_included,
+      recurringMandatoryCost: offer.recurring_mandatory_cost, oneTimeMandatoryCostCents: offer.one_time_mandatory_cost_cents,
+    };
+    return [ { id: offer.id, startDay, title: offer.title, currency: offer.currency, amounts,
+      matchChangedAt: Number(offer.match_changed_at), cover: photos.get(offer.id)?.[0], location: areaOf(offer.address, offer.city, offer.neighbourhood),
+      minimumNights: Math.max(request.openEndedMinimumNights ?? 1, offer.min_nights ?? 1), capacityUnknown: offer.max_guests === null,
+      neighbourhoodFit: neighbourhoodFit(request.areas, offer.neighbourhood, offer.city),
+      budgetFit: openEndedBudgetFit(amounts, request, offer.currency, rates) } ];
+  });
+}

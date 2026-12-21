@@ -1,4 +1,6 @@
-import { formatAllRates } from "./pricing";
+import { formatFlexibleDuration } from "./flexible-search";
+import { accommodationQuote, formatAdvertisedPrice, recurringCostsUnknown } from "./accommodation-cost";
+import { formatMoney } from "./pricing";
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listings, matchNotificationDeliveries, matchNotificationItems, users, type User } from "@/db/schema";
@@ -8,9 +10,9 @@ import { explainShortfall } from "./matching";
 import { hasAcceptedOnboarding } from "./onboarding-progress";
 import { withPostOwnerLock } from "./post-limits";
 import { getRequest, isActiveRequest, requestFields, requestToSearch, type HousingRequest } from "./requests";
-import { requestPeriods } from "./request-periods";
-import { runSearch, type ResultListing, type SearchResults } from "./search";
-import { verifiedPostOwner } from "./post-discovery";
+import { formatRequestedPeriods, requestPeriods } from "./request-periods";
+import { runOpenEndedSearch, runSearch, type ResultListing, type SearchResults } from "./search";
+import { searchHasAvailability, verifiedPostOwner } from "./post-discovery";
 import { isIdVerified } from "./session";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 
@@ -20,9 +22,10 @@ type Candidate = {
   requestId: number;
   searchUpdatedAt: number;
   search: string;
-  listing: ResultListing;
+  listing: Pick<ResultListing, "id" | "title" | "currency" | "matchChangedAt" | "priceNightCents" | "priceWeekCents" | "priceMonthCents" | "fixedStayPrice" | "mandatoryCosts" | "recurringMandatoryCost" | "oneTimeMandatoryCostCents" | "utilityStatus" | "utilitiesIncluded">;
   quality: Quality;
   reason?: string;
+  stayTotalCents?: number;
 };
 
 const MAX_LISTINGS = 8;
@@ -48,26 +51,44 @@ export function strongNearMatch(offer: SearchResults["nearMisses"][number]): str
 }
 
 async function candidatesFor(search: HousingRequest, channel: Channel, listingId?: number): Promise<Candidate[]> {
+  if (search.checkOut === null) {
+    if (notificationChannel(search.matchNotificationMode, "near") !== channel) return [];
+    const openOffers = await runOpenEndedSearch(search, { listingId, changedSince: search.matchNotificationSince ?? undefined });
+    return openOffers.filter(offer => !offer.capacityUnknown && offer.neighbourhoodFit === "preferred" && (offer.budgetFit === "fits" || search.maxBudgetCents === null)).map(offer => ({
+      requestId: search.id, searchUpdatedAt: search.updatedAt, search: `${search.city}, ${formatRequestedPeriods(search)}`,
+      listing: { ...offer.amounts, id: offer.id, currency: offer.currency, title: offer.title, matchChangedAt: offer.matchChangedAt },
+      quality: "near", reason: "Open-ended availability. Confirm your preferred dates with the host.",
+    }));
+  }
   const matches = new Map<number, Candidate>();
   for (const period of requestPeriods(search)) {
     if (period.endDay <= todayInBerlin()) continue;
     const params = requestToSearch({ ...search, checkIn: period.startDay, checkOut: period.endDay });
     // The total belongs to the original stay. Never classify a different period as affordable.
-    if (search.budgetPeriod === "total" && (params.totalBudgetCents === undefined || params.checkIn < todayInBerlin())) continue;
+    if (search.budgetPeriod === "total" && (params.totalBudgetCents === undefined || !search.flexibleDuration && params.checkIn < todayInBerlin())) continue;
     const result = await runSearch({ ...params, candidateListingId: listingId,
       excludeHostId: search.seekerId, matchChangedSince: search.matchNotificationSince ?? undefined });
     const label = `${search.city}, ${formatRange(result.checkIn, result.checkOut)}`;
+    const flexibleLabel = search.flexibleDuration && `${label} · Desired stay: ${formatFlexibleDuration(search.flexibleDuration)}`;
     const add = (listing: ResultListing, quality: Quality, reason?: string) => {
       if (matches.get(listing.id)?.quality === "exact") return;
-      matches.set(listing.id, { listing, quality, reason, requestId: search.id, search: label, searchUpdatedAt: search.updatedAt });
+      const stay = listing.matchingStay ?? { checkIn: result.checkIn, checkOut: result.checkOut };
+      const quote = quality === "exact" ? accommodationQuote(listing, stay) : null;
+      const searchLabel = flexibleLabel && listing.matchingStay
+        ? `${flexibleLabel} · Possible stay: ${formatRange(stay.checkIn, stay.checkOut)}`
+        : flexibleLabel || label;
+      matches.set(listing.id, { listing, quality, reason, requestId: search.id, search: searchLabel, searchUpdatedAt: search.updatedAt,
+        ...(quote?.complete ? { stayTotalCents: quote.totalCents } : {}) });
     };
-    for (const listing of result.exact) {
-      if (listing.flexibleNights === 0) add(listing, "exact");
-      else if (listing.flexibleNights / (result.checkOut - result.checkIn) <= 0.2) {
+    for (const listing of result.exact) add(listing, "exact");
+    for (const listing of result.unconfirmed ?? []) {
+      if (listing.neighbourhoodFit === "preferred" && listing.maxGuests !== null && listing.flexibleNights > 0 &&
+        listing.flexibleNights / (listing.matchingStay ? listing.matchingStay.checkOut - listing.matchingStay.checkIn : result.checkOut - result.checkIn) <= 0.2) {
         add(listing, "near", `${listing.flexibleNights} of the requested nights marked tentative.`);
       }
     }
     for (const listing of result.nearMisses) {
+      if (listing.neighbourhoodFit !== "preferred" || listing.maxGuests === null || listing.flexibleNights > 0 || (search.maxBudgetCents !== null && recurringCostsUnknown(listing))) continue;
       const reason = strongNearMatch(listing);
       if (reason) add(listing, "near", reason);
     }
@@ -89,8 +110,13 @@ export function matchNotificationText(channel: Channel, candidates: Candidate[],
       const { listing } = entries[0];
       return [
         `<b>${escapeHtml(listing.title)}</b>`,
-        escapeHtml(formatAllRates(listing, listing.currency)),
-        ...entries.map(entry => escapeHtml(`${entry.quality === "exact" ? (de ? "Passt zu deiner Suche" : "Fits your search") : (de ? "Passt fast" : "Almost a match")} · ${entry.search}${entry.reason ? ` · ${entry.reason}` : ""}`)),
+        escapeHtml(formatAdvertisedPrice(listing, listing.currency, "en", true)),
+        ...entries.map(entry => {
+          const label = entry.quality === "exact" ? (de ? "Passt zu deiner Suche" : "Fits your search") : (de ? "Passt fast" : "Almost a match");
+          const price = entry.stayTotalCents === undefined ? null
+            : `${formatMoney(entry.stayTotalCents, listing.currency, true, de ? "de" : "en")} ${de ? "für den Aufenthalt" : "for the stay"}`;
+          return escapeHtml([label, entry.search, price, entry.reason].filter(Boolean).join(" · "));
+        }),
       ].join("\n");
     }),
   ].join("\n\n");
@@ -181,7 +207,7 @@ async function deliver(channel: Channel, { listingId, requestId }: { listingId?:
   const rows = await getDb().select({ request: requestFields, member: users }).from(housingRequests)
     .innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(requestId === undefined ? undefined : eq(housingRequests.id, requestId),
-      eq(housingRequests.status, "open"), gt(housingRequests.checkOut, todayInBerlin()),
+      eq(housingRequests.status, "open"), searchHasAvailability(todayInBerlin()),
       ne(housingRequests.matchNotificationMode, "off"), verifiedPostOwner(), eq(users.botDmStatus, "ok")));
   let sent = 0;
   const byMember = new Map<string, typeof rows>();

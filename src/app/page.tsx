@@ -1,11 +1,14 @@
+import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
-import { includeFeaturedDestinations } from "@/lib/noticeglobe-featured";
+import { featuredGlobeDestinations, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
+import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
+import { destinationFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
 import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
 import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
 import { noticeGlobeCityApplication, noticeGlobeApplicationAction, type NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { boxAround } from "@/lib/geo";
-import { noticeGlobeCities, type GlobeFilter } from "@/lib/noticeglobe";
+import { type GlobeFilter } from "@/lib/noticeglobe";
 import { ApplicationNotice } from "@/components/application-notice";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import type { User } from "@/db/schema";
@@ -32,9 +35,9 @@ export const metadata = {
 };
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
+  searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
 }) {
-  const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
+  const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
     : process.env.NODE_ENV === "development" && homepage
@@ -69,7 +72,8 @@ export default async function HomePage({ searchParams }: {
         : admitted && noticeboardPreview === "classic"
           ? <MemberNoticeboard artwork={noticeboardArtwork} viewer={viewer} locale={locale} />
           : <Suspense fallback={null}>
-            <MemberNoticeGlobe viewer={globeViewer} invitation={invitation} inviteCode={invitation ? invite : undefined} locale={locale} city={globeCity} country={globeCountry} lat={globeLat} lng={globeLng}
+            <MemberNoticeGlobe viewer={globeViewer} invitation={invitation} inviteCode={invitation ? invite : undefined} locale={locale} city={globeCity} area={globeArea} country={globeCountry} lat={globeLat} lng={globeLng}
+              mobileVerticalOffers={process.env.NODE_ENV === "development" && offerLayout === "vertical"}
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
@@ -134,7 +138,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
           </div>
 
           <figure className="landing-magazine-art">
-            <Image src={loggedOut ? "/landing/homepage-cooking-door-free.webp" : "/landing/homepage-cooking-graphite.webp"}
+            <Image src="/landing/homepage-cooking-door-free.webp"
               alt={de ? "Tuschezeichnung von vier Freunden, die zusammen kochen." : "Ink illustration of four friends cooking together."}
               width={1254} height={1254} sizes="(max-width: 540px) 82vw, (max-width: 760px) 448px, (max-width: 1050px) 41vw, 420px"
               loading="eager" />
@@ -151,21 +155,21 @@ function Community({ locale }: { locale: "en" | "de" }) {
     <section id="principles" aria-labelledby="community-title" className="landing-community mx-auto max-w-6xl scroll-mt-6 px-5 py-7 text-center md:py-10">
       <h2 id="community-title" className="v6-display text-petrol text-[clamp(1.875rem,1.4rem+2vw,2.875rem)]">{de ? "Eine Welt, die wir teilen." : "A world we share."}</h2>
       <p className="landing-community-lead mx-auto mt-2 max-w-xl text-pretty text-ink-muted">
-        {de ? "Eine Gemeinschaft, in der wir einander Türen öffnen." : "A curated community opening doors for each other."}
+        {de ? "Eine Gemeinschaft, in der wir einander Türen öffnen." : "A community opening doors for each other."}
       </p>
-      <ul className="mx-auto mt-5 grid w-fit gap-3 text-left sm:w-full sm:max-w-2xl sm:grid-cols-3 sm:text-center">
+      <ul className="mx-auto mt-5 grid w-fit gap-x-3 gap-y-[0.675rem] text-left sm:w-full sm:max-w-2xl sm:grid-cols-3 sm:text-center">
         {[
           [de ? "Von Zuhause zu Zuhause" : "Home to Home", de ? "Mehr als nur einen Raum teilen." : "Sharing more than just a space.", "/landing/principles/home-to-home-sage.webp"],
           [de ? "Von Mensch zu Mensch" : "People to People", de ? "Eine Gemeinschaft, die auf Vertrauen baut." : "A community built on trust.", "/landing/principles/people-to-people.webp"],
           [de ? "Fair und zugänglich" : "Fair & Accessible", de ? "Bezahlbarer Wohnraum in Reichweite." : "Living spaces within reach.", "/landing/principles/fair-and-accessible.webp"],
-        ].map(([title, detail, icon]) => (
-          <li key={title} className="flex items-center gap-2.5 sm:flex-col">
-            <Image src={icon} width={88} height={88} alt="" className="size-[68px] shrink-0 object-contain sm:size-[88px]" />
+        ].map(([title, detail, icon], index) => (
+          <li key={title} className="flex items-center gap-2.5 sm:flex-col sm:gap-[0.5625rem]">
+            <Image src={icon} width={88} height={88} alt="" className={`size-[68px] shrink-0 object-contain sm:size-[88px] ${index === 0 ? "origin-center scale-[1.18] sm:origin-bottom" : ""}`} />
             <div><h3 className="landing-community-principle v6-h2 text-petrol">{title}</h3><p className="landing-community-detail mt-0.5 text-ink-muted">{detail}</p></div>
           </li>
         ))}
       </ul>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
         <HouseRulesTrigger label={de ? "Unsere Hausregeln" : "Our House Rules"} />
       </div>
     </section>
@@ -197,36 +201,41 @@ async function MemberNoticeboard({ artwork, viewer, locale }: {
   return <Noticeboard artwork={artwork} homes={homes} people={people} viewer={viewer} hosts={hosts} locale={locale} />;
 }
 
-async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city, country, lat, lng, postcardLighting, quietArtwork }: {
-  viewer: User | null; invitation: NoticeGlobeApplicationAction | null; inviteCode?: string; locale: "en" | "de"; city?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night" | "morning" | "evening"; quietArtwork?: boolean | "balanced" | "architecture";
+async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city, area, country, lat, lng, postcardLighting, quietArtwork, mobileVerticalOffers }: {
+  viewer: User | null; invitation: NoticeGlobeApplicationAction | null; inviteCode?: string; locale: "en" | "de"; city?: string; area?: string; country?: string; lat?: string; lng?: string; postcardLighting?: "day" | "night" | "morning" | "evening"; quietArtwork?: boolean | "balanced" | "architecture"; mobileVerticalOffers?: boolean;
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";
-  const activeCities = restricted ? [] : await noticeGlobeCities().catch(() => null);
-  const cities = includeFeaturedDestinations(activeCities ?? [], restricted);
+  const activeDestinations = restricted ? [] : await noticeGlobeDestinations().catch(() => null);
+  const cities = featuredGlobeDestinations(activeDestinations ?? [], restricted);
   const latitude = lat ? Number(lat) : NaN;
   const longitude = lng ? Number(lng) : NaN;
   const coordinates = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { lat: latitude, lng: longitude } : undefined;
   const location = city && city.length <= 80 && country && /^[A-Z]{2}$/.test(country)
     ? { name: city, country, ...coordinates }
     : null;
-  const selected = location
-    ? cities?.findIndex(place => place.name.toLowerCase() === location.name.toLowerCase() && place.country === location.country) ?? -1
-    : -1;
-  const canonical = cities?.[selected];
-  const distinctCity = Boolean(canonical && coordinates && Math.hypot(
-    canonical.lat - coordinates.lat,
-    ((((canonical.lng - coordinates.lng) + 540) % 360) - 180) * Math.cos(canonical.lat * Math.PI / 180),
-  ) > .36);
-  const cards = location && !restricted && !distinctCity ? await (async () => {
+  const knownLocation = (place: { name: string; country: string; lat: number; lng: number }) => location
+    && destinationKey(place) === destinationKey(location)
+    && (!coordinates || Math.hypot(place.lat - coordinates.lat,
+      (((place.lng - coordinates.lng + 540) % 360) - 180) * Math.cos(place.lat * Math.PI / 180)) <= .36);
+  const selected = cities.findIndex(place => knownLocation(place) || place.locations.some(knownLocation));
+  const canonical = cities[selected];
+  const selectedScope = canonical && citySurroundings(canonical) && (area === "city" || area === "surroundings") ? area : undefined;
+  const names = canonical?.locations.length
+    ? destinationLocations(canonical, selectedScope).flatMap(place => place.names)
+    : location ? [location.name] : [];
+  const sameNamedPlace = location && cities.some(place => [place, ...place.locations].some(candidate =>
+    destinationKey(candidate) === destinationKey(location)));
+  const cards = location && !restricted && (!sameNamedPlace || canonical) ? await (async () => {
     const limit = 12;
     const [homes, people] = await Promise.all([
-      recentHomes(limit, undefined, false, { ...location, requireAvailableData: true }),
-      listMemberSearches({ location: `city:${location.name}`, country: location.country, limit }),
+      recentHomes(limit, undefined, false, { name: location.name, names, country: location.country, requireAvailableData: true }),
+      listMemberSearches({ location: "", names, country: location.country, limit }),
     ]);
     const hosts = !restricted && canSeeNames(viewer)
       ? await hostsForListings(homes.map(home => home.id)).catch(() => new Map())
       : new Map();
+    const swapIds = canSeeNames(viewer) ? await swapListingIds(homes.map(home => home.id)).catch(() => new Set<number>()) : new Set<number>();
     const detailHref = (path: string) => {
       const localized = de ? `${path}?lang=de` : path;
       return localized;
@@ -236,23 +245,27 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
         const path = `/listing/${home.id}`;
         const host = hosts.get(home.id) ?? null;
         return <HomeRow key={home.id} home={viewer ? home : { ...home, coverPhotoKey: null, photoKeys: [] }}
-          locale={locale} discovery previewOnly={restricted} homepageHost={host} href={detailHref(path)} />;
+          locale={locale} discovery previewOnly={restricted} homepageHost={host} swap={swapIds.has(home.id)}
+          profileHref={host ? detailHref(`/members/${encodeURIComponent(host.id)}`) : undefined} href={detailHref(path)} />;
       }),
       search: people.map(({ request, member }) => {
         const path = `/requests/${request.id}`;
         return <PersonRow key={request.id} request={request} member={member} viewer={restricted ? null : viewer}
-          locale={locale} discovery previewOnly={restricted} homepage href={detailHref(path)} />;
+          locale={locale} discovery previewOnly={restricted} homepage
+          href={detailHref(path)} />;
       }),
     };
   })().catch(() => null) : null;
 
-  const destination = location && coordinates
+  const destination = canonical ? {
+    name: canonical.name, country: canonical.country, label: canonical.label,
+    lat: canonical.lat, lng: canonical.lng, bbox: canonical.bbox,
+  } : (location && coordinates
     ? { name: location.name, country: location.country, label: location.name, ...coordinates,
         bbox: boxAround(coordinates.lat, coordinates.lng) }
-    : undefined;
-
-  const artworkPlace = distinctCity ? destination : canonical ?? destination;
-  const artworkUrl = artworkPlace ? await activeCityArtwork(artworkPlace) : undefined;
+    : undefined);
+  const panoramaPlace = destination && (canonical ? destination : destinationFor(destination, new Map()));
+  const artworkUrl = panoramaPlace ? await activeCityArtwork(panoramaPlace) : undefined;
 
   const activity = restricted ? {
     application: noticeGlobeCityApplication(viewer, locale, invitation),
@@ -260,10 +273,11 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
   } : undefined;
   return <section className="landing-noticeboard">
     <NoticeGlobe de={locale === "de"} live={{
-      cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, ...place }) =>
+      cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
-      selected: selected < 0 || distinctCity ? null : selected,
-      loaded: location, destination, cards, activity, restricted, inviteCode, artworkUrl, postcardLighting, quietArtwork, unavailable: activeCities === null,
+      selected: selected < 0 ? null : selected,
+      loaded: destination ?? location, destination, cards, activity, restricted, inviteCode, artworkUrl, panoramaPlace, postcardLighting, quietArtwork, mobileVerticalOffers,
+      area: selectedScope, unavailable: activeDestinations === null,
     }} />
 
   </section>;

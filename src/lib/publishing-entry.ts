@@ -51,14 +51,15 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
     action: { href: `/verify?${next}`, label: "Open verification" },
   } };
 
+  const member = { name: user.name, image: user.image, profileSticker: user.profileSticker };
   if (offer) {
     if (!needsVerification && await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
       return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
-    return { ready: { ownerId: user.id, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
+    return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
   if (!needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { ownerId: user.id, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path) } };
+  return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path) } };
 }

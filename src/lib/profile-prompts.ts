@@ -1,9 +1,9 @@
 export const profilePrompts = {
-  perfectSunday: "What would a perfect Sunday look like for you?",
-  essentialItem: "What’s the one item you couldn’t live without in your living space?",
-  homeSuperpower: "What’s your superpower that you apply at home?",
-  homeName: "What name do you / would you give your home?",
-  littleJoy: "What’s something small that makes your day 100x better?",
+  perfectSunday: "My perfect Sunday...",
+  essentialItem: "Something I couldn't live without at home...",
+  homeSuperpower: "My household superpower...",
+  homeName: "If my home had a name...",
+  littleJoy: "A little thing that makes my day 100x better...",
 } as const;
 
 export type ProfilePromptKey = keyof typeof profilePrompts;
@@ -17,6 +17,12 @@ export const profilePromptsDe: Record<ProfilePromptKey, string> = {
 
 export type ProfileAnswers = Partial<Record<ProfilePromptKey, string>>;
 export const profilePromptKeys = Object.keys(profilePrompts) as ProfilePromptKey[];
+export function answeredProfilePrompts(answers?: ProfileAnswers | null) {
+  return profilePromptKeys.flatMap(key => {
+    const answer = answers?.[key];
+    return typeof answer === "string" && answer.trim() ? [{ key, answer }] : [];
+  });
+}
 export const PROFILE_ANSWER_MAX = 300;
 
 export const NUDGE_DISMISSED_COOKIE = "sc_profile_nudge_dismissed";

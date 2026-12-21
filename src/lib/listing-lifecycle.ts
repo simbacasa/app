@@ -10,7 +10,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
   const candidates = await getSql()<Array<{ kind: "offer" | "search"; id: number; owner: string }>>`
     SELECT 'offer' AS kind, l.id, l.host_id AS owner FROM listings l
     WHERE EXISTS (SELECT 1 FROM availability_blocks b WHERE b.listing_id=l.id AND b.end_day<=${today})
-       OR (l.status IN ('published','paused') AND NOT EXISTS
+       OR (l.status IN ('published','paused') AND l.open_ended_start_day IS NULL AND NOT EXISTS
          (SELECT 1 FROM availability_blocks b WHERE b.listing_id=l.id AND b.end_day>${today}))
     UNION ALL
     SELECT 'search', r.id, r.seeker_id FROM housing_requests r
@@ -24,7 +24,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
     const touched = await withPostOwnerLock(post.owner, async tx => {
       if (post.kind === "search") {
         const request = await getRequest(post.id, tx);
-        if (!request || request.seekerId !== post.owner) return false;
+        if (!request || request.seekerId !== post.owner || request.checkOut === null) return false;
         const open = requestPeriods(request);
         const remaining = open.filter(period => period.endDay > today);
         const expired = !remaining.length && (request.status === "open" || request.status === "paused");
@@ -39,7 +39,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
         return true;
       }
 
-      const [offer] = await tx.select({ status: listings.status }).from(listings)
+      const [offer] = await tx.select({ status: listings.status, openEndedStartDay: listings.openEndedStartDay }).from(listings)
         .where(and(eq(listings.id, post.id), eq(listings.hostId, post.owner))).for("update");
       if (!offer) return false;
       const removed = await tx.delete(availabilityBlocks)
@@ -51,7 +51,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
       )`));
       const [future] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
         .where(and(eq(availabilityBlocks.listingId, post.id), gt(availabilityBlocks.endDay, today))).limit(1);
-      const archived = future ? [] : await tx.update(listings)
+      const archived = future || offer.openEndedStartDay !== null ? [] : await tx.update(listings)
         .set({ status: "archived", pausedReason: null })
         .where(and(eq(listings.id, post.id), inArray(listings.status, ["published", "paused"])))
         .returning({ id: listings.id });

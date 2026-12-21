@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { PostChooserTrigger } from "./post-chooser";
 import { LionSeal } from "./lion-seal";
@@ -16,14 +17,23 @@ const NAV_ITEMS: { href: string; label: string; icon: string; match: (p: string)
     icon: "post" },
   { href: "/my-listings", label: "My Posts", match: (p) => p.startsWith("/my-listings") || /^\/requests\/\d/.test(p),
     icon: "my-posts" },
-  { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile") || p === "/members" || p.startsWith("/members/"),
+  { href: "/profile", label: "Profile", match: (p) => p.startsWith("/profile"),
     icon: "profile" },
 ];
 
 export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
-  const path = usePathname() ?? "/";
+  const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const path = mounted ? pathname ?? "/" : "";
   // A page can claim its tab (own listing or search: My Posts; someone else's search: Explore).
   const override = useNavTabOverride();
+  const lastSection = useRef<string | null>(null);
+  const visitingMember = path.startsWith("/members/");
+  const originatingTab = visitingMember && lastSection.current !== "profile" ? lastSection.current : null;
+  useEffect(() => {
+    if (!visitingMember) lastSection.current = override ?? NAV_ITEMS.find(item => item.match(path))?.icon ?? null;
+  }, [path, override, visitingMember]);
   return (
     <nav aria-label="Quick" className="v6-bottom-nav relative bg-background">
       <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[520px] grid-cols-[minmax(44px,0.8fr)_repeat(4,minmax(0,1fr))] px-2 lg:h-[calc(var(--v6-nav-row)+2px)] lg:grid-cols-4 lg:border lg:border-petrol-deep lg:shadow-[2px_2px_0_color-mix(in_srgb,var(--color-petrol)_28%,transparent)]">
@@ -34,7 +44,7 @@ export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
           </Link>
         </li>
         {NAV_ITEMS.map((it) => {
-          const on = override ? it.icon === override : it.match(path);
+          const on = visitingMember ? it.icon === originatingTab : override ? it.icon === override : it.match(path);
           const className = "taskbar-shortcut action-meta flex h-full w-full min-h-12 flex-col items-center justify-center gap-0.5";
           const content = <>
             <Image src={`/icons/navigation/${it.icon}.png`} alt="" width={32} height={32} unoptimized className="taskbar-icon [image-rendering:pixelated]" />

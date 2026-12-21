@@ -2,6 +2,7 @@
   {
     "id": "lion-01",
     "name": "Oskar",
+    "gender": "male",
     "style": "Round glasses · sage sweater",
     "caption": "Looking for a home with respectable acoustics.",
     "homeCity": "Berlin",
@@ -13,6 +14,7 @@
   {
     "id": "lion-02",
     "name": "Fiete",
+    "gender": "male",
     "style": "Headphones · denim vest",
     "caption": "Comes with headphones. Excellent neighbour.",
     "homeCity": "Hamburg",
@@ -23,7 +25,8 @@
   },
   {
     "id": "lion-03",
-    "name": "Bruno",
+    "name": "Clara",
+    "gender": "female",
     "style": "Oversized plum sweatshirt",
     "caption": "A good armchair is non-negotiable.",
     "homeCity": "Munich",
@@ -35,6 +38,7 @@
   {
     "id": "lion-04",
     "name": "Marcel",
+    "gender": "male",
     "style": "Beret · black turtleneck",
     "caption": "Will absolutely judge the sofa.",
     "homeCity": "Paris",
@@ -45,7 +49,8 @@
   },
   {
     "id": "lion-05",
-    "name": "Pip",
+    "name": "Pippa",
+    "gender": "female",
     "style": "Checked shirt · Walkman",
     "caption": "A quiet street. A loud Side B.",
     "homeCity": "London",
@@ -56,7 +61,8 @@
   },
   {
     "id": "lion-06",
-    "name": "Ziggy",
+    "name": "Daan",
+    "gender": "male",
     "style": "Denim jacket · paper map",
     "caption": "Still refuses to use GPS.",
     "homeCity": "Amsterdam",
@@ -67,7 +73,8 @@
   },
   {
     "id": "lion-07",
-    "name": "Niels",
+    "name": "Freja",
+    "gender": "female",
     "style": "Baseball cap · vintage windbreaker",
     "caption": "A bike-friendly home would be wheelie nice.",
     "homeCity": "Copenhagen",
@@ -79,6 +86,7 @@
   {
     "id": "lion-08",
     "name": "João",
+    "gender": "male",
     "style": "Striped shirt · houseplant",
     "caption": "The plants have already packed.",
     "homeCity": "Lisbon",
@@ -90,6 +98,7 @@
   {
     "id": "lion-09",
     "name": "Lola",
+    "gender": "female",
     "style": "Sunglasses · floral shirt",
     "caption": "Bluetooth was never essential.",
     "homeCity": "Barcelona",
@@ -101,6 +110,7 @@
   {
     "id": "lion-10",
     "name": "Gino",
+    "gender": "male",
     "style": "Bucket hat · analogue camera",
     "caption": "A room with good light. No filter necessary.",
     "homeCity": "Rome",
@@ -111,7 +121,8 @@
   },
   {
     "id": "lion-11",
-    "name": "Momo",
+    "name": "Elif",
+    "gender": "female",
     "style": "Cream apron · coffee",
     "caption": "The coffee situation is very serious.",
     "homeCity": "Istanbul",
@@ -123,6 +134,7 @@
   {
     "id": "lion-12",
     "name": "Aki",
+    "gender": "female",
     "style": "Violet pullover · games console",
     "caption": "Looking for a place with a second controller.",
     "homeCity": "Tokyo",
@@ -133,7 +145,8 @@
   },
   {
     "id": "lion-13",
-    "name": "Buddy",
+    "name": "Jamie",
+    "gender": "male",
     "style": "Mustard scarf · cardigan",
     "caption": "Always brings a mixtape.",
     "homeCity": "Los Angeles",
@@ -145,6 +158,7 @@
   {
     "id": "lion-14",
     "name": "Nok",
+    "gender": "female",
     "style": "Mint headphones · track jacket",
     "caption": "Music included. Headphones, obviously.",
     "homeCity": "Bangkok",
@@ -155,7 +169,8 @@
   },
   {
     "id": "lion-15",
-    "name": "Sunny",
+    "name": "Komang",
+    "gender": "male",
     "style": "Tan overalls · snacks",
     "caption": "Travels light. Except for the snacks.",
     "homeCity": "Bali",
@@ -166,7 +181,8 @@
   },
   {
     "id": "lion-16",
-    "name": "Otto",
+    "name": "Maya",
+    "gender": "female",
     "style": "Round glasses · rust sweater",
     "caption": "One more cup of tea, then we'll pack.",
     "homeCity": "New York",
@@ -178,6 +194,7 @@
   {
     "id": "lion-17",
     "name": "Luna",
+    "gender": "female",
     "style": "Teal dungarees · flowers",
     "caption": "Will bring flowers. Probably too many.",
     "homeCity": "Mexico City",
@@ -189,6 +206,7 @@
   {
     "id": "lion-18",
     "name": "Tico",
+    "gender": "male",
     "style": "Striped rugby shirt · paperback",
     "caption": "Has no particular plans. Very committed to them.",
     "homeCity": "Rio de Janeiro",
@@ -199,7 +217,8 @@
   },
   {
     "id": "lion-19",
-    "name": "Gonza",
+    "name": "Mateo",
+    "gender": "male",
     "style": "Striped apron · tongs at the parrilla",
     "caption": "Dinner is at ten. Ten-thirty, really.",
     "homeCity": "Buenos Aires",
@@ -211,6 +230,7 @@
   {
     "id": "lion-20",
     "name": "Kai",
+    "gender": "male",
     "style": "Oval glasses · lilac jumper",
     "caption": "Gets along with almost any wallpaper.",
     "homeCity": "Cape Town",
@@ -222,6 +242,7 @@
   {
     "id": "lion-21",
     "name": "Yuki",
+    "gender": "female",
     "style": "Headband · green sweatshirt",
     "caption": "Ideally, roommates who appreciate quiet mornings.",
     "homeCity": "Kyoto",
@@ -233,6 +254,7 @@
   {
     "id": "lion-22",
     "name": "Nina",
+    "gender": "female",
     "style": "Apron · striped bandana",
     "caption": "Will absolutely take over the kitchen.",
     "homeCity": "Naples",
@@ -243,7 +265,8 @@
   },
   {
     "id": "lion-23",
-    "name": "Pingu",
+    "name": "Ari",
+    "gender": "male",
     "style": "Teal beanie · golden scarf",
     "caption": "A radiator is a love language.",
     "homeCity": "Reykjavík",
@@ -254,7 +277,8 @@
   },
   {
     "id": "lion-24",
-    "name": "Sami",
+    "name": "Youssef",
+    "gender": "male",
     "style": "Collared jacket · satchel",
     "caption": "Coffee nearby would be a major plus.",
     "homeCity": "Marrakech",
@@ -265,7 +289,8 @@
   },
   {
     "id": "lion-25",
-    "name": "Bori",
+    "name": "Ji-eun",
+    "gender": "female",
     "style": "Sky blue cap · teal jacket",
     "caption": "Still has a CD collection. No apologies.",
     "homeCity": "Seoul",
@@ -276,7 +301,8 @@
   },
   {
     "id": "lion-26",
-    "name": "Mika",
+    "name": "Mei Lin",
+    "gender": "female",
     "style": "Yellow raincoat · folded umbrella",
     "caption": "Rain is just an excuse to stay in.",
     "homeCity": "Singapore",
@@ -288,6 +314,7 @@
   {
     "id": "lion-27",
     "name": "Cleo",
+    "gender": "female",
     "style": "Orange hairband · film camera",
     "caption": "Twenty-four shots. No second chances.",
     "homeCity": "Sydney",
@@ -299,6 +326,7 @@
   {
     "id": "lion-28",
     "name": "Theo",
+    "gender": "male",
     "style": "Forest green fleece · binoculars",
     "caption": "A window with something worth looking at.",
     "homeCity": "Vancouver",
@@ -309,7 +337,8 @@
   },
   {
     "id": "lion-29",
-    "name": "Sol",
+    "name": "Leilani",
+    "gender": "female",
     "style": "Coral shirt · palm tree",
     "caption": "A little shade would be lovely.",
     "homeCity": "Honolulu",
@@ -321,6 +350,7 @@
   {
     "id": "lion-30",
     "name": "Bea",
+    "gender": "female",
     "style": "Petrol overalls · sewing machine",
     "caption": "Can repair almost anything. Almost.",
     "homeCity": "Lima",
@@ -332,6 +362,7 @@
   {
     "id": "lion-31",
     "name": "Mara",
+    "gender": "female",
     "style": "Lavender cardigan · landline phone",
     "caption": "Long conversations. Longer phone cords.",
     "homeCity": "Santiago",
@@ -342,7 +373,8 @@
   },
   {
     "id": "lion-32",
-    "name": "Kofi",
+    "name": "Amadou",
+    "gender": "male",
     "style": "Mustard knitted cap · portable radio",
     "caption": "Good reception is a bonus.",
     "homeCity": "Dakar",
@@ -354,6 +386,7 @@
   {
     "id": "lion-33",
     "name": "Amina",
+    "gender": "female",
     "style": "Mint scarf · watering can",
     "caption": "A little green space goes a long way.",
     "homeCity": "Nairobi",
@@ -365,6 +398,7 @@
   {
     "id": "lion-34",
     "name": "Ravi",
+    "gender": "male",
     "style": "Cream polo · vintage computer",
     "caption": "Dial-up taught patience.",
     "homeCity": "Mumbai",
@@ -376,6 +410,7 @@
   {
     "id": "lion-35",
     "name": "Noa",
+    "gender": "male",
     "style": "Ochre jacket · sketchbook",
     "caption": "The best furniture is a blank page.",
     "homeCity": "Auckland",

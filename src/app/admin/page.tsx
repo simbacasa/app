@@ -105,9 +105,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram,
       (SELECT count(*)::int FROM listings l JOIN users u ON u.id=l.host_id
          WHERE l.status='published' AND u.member_status='member' AND NOT u.is_banned
-           AND EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${todayInBerlin()})) AS offers,
+           AND (l.open_ended_start_day IS NOT NULL OR EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${todayInBerlin()}))) AS offers,
       (SELECT count(*)::int FROM housing_requests r JOIN users u ON u.id=r.seeker_id
-         WHERE r.status='open' AND r.check_out > ${todayInBerlin()} AND u.member_status='member' AND NOT u.is_banned) AS searches
+         WHERE r.status='open' AND (r.check_out IS NULL OR r.check_out > ${todayInBerlin()}) AND u.member_status='member' AND NOT u.is_banned) AS searches
   ` : [];
   const funnel = owner ? await getSql()<{ metric: string; total: number }[]>`
     WITH report_period AS (SELECT now() - interval '30 days' AS cutoff)

@@ -1,6 +1,8 @@
+import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
+import { exploreRadius } from "@/lib/explore-radius";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import Link from "next/link";
 import { PersonRow } from "@/components/v6/person-row";
@@ -56,14 +58,14 @@ export function peopleCriteria(raw: Raw): PeopleCriteria {
     priceCents: hasPrice && unit !== "total" ? Math.round(price * 100) : null,
     requireKnownBudget: true,
     pricePeriod: isPricePeriod(unit) ? unit : "night",
-    currency: city && country ? currencyFor(country) : null,
+    currency: city && country ? (typeof raw.budgetCurrency === "string" && /^[A-Z]{3}$/.test(raw.budgetCurrency) ? raw.budgetCurrency : currencyFor(country)) : null,
     roomTypes: readHomeTypes(roomType),
   };
 }
 
 /** The member's homes that are up and still have free dates, newest first. */
 async function ownOffers(userId: string) {
-  return (await getListingsByHost(userId)).filter((l) => l.status === "published" && !l.expired && l.blocks.length > 0);
+  return (await getListingsByHost(userId)).filter((l) => l.status === "published" && !l.expired && (l.blocks.length > 0 || l.openEndedStartDay !== null));
 }
 
 /**
@@ -72,7 +74,8 @@ async function ownOffers(userId: string) {
  * with it, with the meter; "Newest" or their own filters switch that off.
  * Signed-in people see the whole search; names and getting in touch are for members.
  */
-export async function PeopleResults({ raw, sortControl, viewer, searches, empty, illustratedTail }: {
+export async function PeopleResults({ raw, sortControl, viewer, searches, empty, illustratedTail, locationNames }: {
+  locationNames?: readonly string[];
   raw: Raw;
   sortControl?: React.ReactNode;
   viewer: User | null;
@@ -82,9 +85,11 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
 }) {
   const length = readStayLength(raw);
   const today = todayInBerlin();
-  const scope = noticeboardScope(raw);
+  const scope = noticeboardScope(raw, locationNames);
+  const radius = exploreRadius(raw);
   const urlCriteria = peopleCriteria({ ...raw, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scope.country });
-  const filtered = Boolean(urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null || urlCriteria.fixedStayPrice
+  if (radius) urlCriteria.near = radius;
+  const filtered = Boolean(scope.districts.length || raw.swap === "1" || length || urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null || urlCriteria.fixedStayPrice
     || urlCriteria.roomTypes?.length || urlCriteria.guests != null);
 
   // Ranked by fit with the member's own home, unless they filter or ask for newest.
@@ -95,11 +100,15 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
   const rows: Flat[] = searches.map(({ request, member }) => ({ ...request, member }));
   const selectedAreas = new Set(scope.districts.map(noticeboardNeighbourhood));
   const candidates = rows.filter((r) => r.seekerId !== viewer?.id
-    && (!length || searchRequestsStayLength(requestPeriods(r), length, today))
-    && (!scope.city || r.city.toLowerCase() === scope.city.toLowerCase())
-    && (!scope.country || r.country === scope.country)
+    && (!length || searchRequestsStayLength(requestPeriods(r), length, today, r.flexibleDuration, r.checkOut === null ? { startDay: r.checkIn, minimumNights: r.openEndedMinimumNights, flexible: r.datesFlexible } : undefined))
+    && (radius || (locationNames ? locationNames.some(name => name.toLowerCase() === r.city.toLowerCase())
+      : !scope.city || r.city.toLowerCase() === scope.city.toLowerCase()))
+    && (radius || !scope.country || r.country === scope.country)
     && (!selectedAreas.size || r.areas.some((area) => selectedAreas.has(noticeboardNeighbourhood(area)))));
-  const { exact, near } = matchPeople(candidates, c);
+  const locale = raw.lang === "de" ? "de" : "en";
+  const rates = c.currency && candidates.some(request => request.maxBudgetCents !== null && request.currency !== c.currency)
+    && (c.priceCents != null || c.prices || c.fixedStayPrice) ? await exchangeRateSnapshot() : null;
+  const { exact, near } = matchPeople(candidates, { ...c, exchangeRates: rates }, locale);
   const dated = c.checkIn != null && c.checkOut != null;
   const nights = dated ? c.checkOut! - c.checkIn! : 0;
   const place = str(raw.city) ?? (scope.area || scope.city || null);
@@ -109,7 +118,6 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
   if ((offer ? ranked.length : exact.length + near.length) === 0) return <>{empty}</>;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
-  const locale = raw.lang === "de" ? "de" : "en";
   const card = ({ request: r, reasons, fit, unknown }: PeopleMatch<Flat>, meter: boolean) => (
     <PersonRow key={r.id} request={r} member={r.member} viewer={viewer} locale={locale}
       match={(meter || reasons.length > 0) && <MatchSummary fit={fit} unknown={unknown} reasons={reasons} locale={locale} />}

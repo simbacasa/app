@@ -100,7 +100,10 @@ export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
   // Staging fixtures use bundled JPEGs. Uploaded photos retain their existing storage path.
   if ((process.env.NODE_ENV !== "production" || process.env.APP_ENV === "staging" || process.env.VERCEL_ENV === "preview")
     && /^samples\/homes\/(altbau|shared|studio)-(main|second|kitchen|bath)\.jpg$/.test(key)) return `/${key}`;
-  if (isListingPhotoKey(key)) return `/api/photos/listing/${key.split("/").map(encodeURIComponent).join("/")}`;
+  if (isListingPhotoKey(key)) {
+    const path = `/api/photos/listing/${key.split("/").map(encodeURIComponent).join("/")}`;
+    return width === 400 || width === 800 ? `${path}?width=${width}` : path;
+  }
   const base = (process.env.NEXT_PUBLIC_PHOTOS_BASE_URL ?? "").replace(/\/$/, "");
   const canTransform = !base.includes(".r2.dev");
   if (!width || !canTransform) return `${base}/${key}`;

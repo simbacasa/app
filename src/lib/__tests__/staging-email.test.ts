@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { membershipTestEmails, membershipTestInbox } from "../membership-contract";
 
-it("permits only the approved mailbox in staging and defaults to no recipients", () => {
+it("permits only explicitly approved inboxes in staging and defaults to no recipients", () => {
   const staging = { APP_ENV: "staging", MEMBERSHIP_TEST_EMAILS: "different@example.com" };
   expect(membershipTestEmails(staging)).toEqual([]);
-  const approved = { ...staging, STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: " Hello@SimbaCasa.com, other@example.com " };
+  const approved = { ...staging, STAGING_EMAIL_DELIVERY: "on", STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: " Hello@SimbaCasa.com, other@example.invalid " };
   expect(membershipTestInbox("hello@simbacasa.com", approved)).toBe(true);
-  expect(membershipTestInbox("other@example.com", approved)).toBe(false);
+  expect(membershipTestInbox("other@example.invalid", approved)).toBe(false);
   expect(membershipTestInbox("different@example.com", approved)).toBe(false);
 });
 

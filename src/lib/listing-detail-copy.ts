@@ -1,6 +1,6 @@
 import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { compactDateRange } from "./dates";
-import { formatMoney, formatRate, type BudgetPeriod } from "@/lib/pricing";
+import { formatRate, type BudgetPeriod } from "@/lib/pricing";
 import { stayLengthLabel } from "@/lib/listing-rules";
 
 export const listingDetailCopy = {
@@ -13,7 +13,7 @@ export const listingDetailCopy = {
     flatmates: (count: number) => `Shared with ${count} ${count === 1 ? "other person" : "other people"}`,
     sleeps: (count: number) => `Suitable for up to ${count} ${count === 1 ? "person" : "people"}`,
     deposit: (amount: string) => `${amount} deposit`, noDeposit: "No deposit",
-    registration: "Anmeldung possible", noRegistration: "No Anmeldung",
+    registration: "Address registration possible", noRegistration: "Address registration not possible",
     pets: "Pets welcome", flinta: "FLINTA only",
     requestedDates: "Requested dates", homeType: homeTypeCopy.en.label,
     preferredLocation: "Preferred location", budget: "Budget", upTo: "Up to",
@@ -21,7 +21,7 @@ export const listingDetailCopy = {
     people: (count: number) => `${count} ${count === 1 ? "person" : "people"}`,
     nights: (count: number) => `${count} ${count === 1 ? "night" : "nights"}`,
     roomTypes: publishedSearchHomeTypes.en,
-    flexibleDates: "Dates are flexible", children: "With children", withPets: "With a pet", needsRegistration: "Needs Anmeldung",
+    flexibleDates: "Dates are flexible", children: "With children", withPets: "With a pet", needsRegistration: "Needs address registration",
     story: { offer: "About the home.", search: "What I'm looking for." },
   },
   de: {
@@ -62,8 +62,5 @@ export function listingDateRange(start: number, end: number, locale: ListingLoca
 }
 
 export function listingDetailRate(cents: number, period: BudgetPeriod, currency: string, locale: ListingLocale) {
-  if (locale === "en") return formatRate(cents, period, currency);
-  if (period === "total") return `${formatMoney(cents, currency, true)} insgesamt`;
-  const unit = { night: "Nacht", week: "Woche", month: "Monat" }[period];
-  return `${formatMoney(cents, currency)} / ${unit}`;
+  return formatRate(cents, period, currency, locale);
 }

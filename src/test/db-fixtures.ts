@@ -27,9 +27,9 @@ export async function createListing(sql: postgres.Sql, hostId: string, status = 
   const now = Date.now();
   const [row] = await sql<{ id: number }[]>`INSERT INTO listings
       (host_id, title, address, lat, lng, location, price_per_night_cents, price_night_cents, room_type, flatmate_count,
-       status, created_at, updated_at)
+       status, created_at, updated_at, mandatory_costs)
     VALUES (${hostId}, ${title}, 'Teststraße 1, 12043 Berlin', 52.48, 13.43,
-      ST_GeogFromText('SRID=4326;POINT(13.43 52.48)'), 3000, 3000, 'shared', 1, ${status}, ${now}, ${now})
+      ST_GeogFromText('SRID=4326;POINT(13.43 52.48)'), 3000, 3000, 'shared', 1, ${status}, ${now}, ${now}, 'None')
     RETURNING id`;
   const today = Math.floor(now / 86_400_000);
   await sql`INSERT INTO availability_blocks (listing_id, start_day, end_day) VALUES (${row.id}, ${today + 10}, ${today + 40})`;

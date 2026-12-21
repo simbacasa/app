@@ -39,3 +39,18 @@ it.skipIf(!hasTestDatabase)("preserves legacy amenities without inferring step-f
   expect(listing.propertyDetails!.amenities).not.toContain("wifi");
   expect(listing.propertyDetails!.amenities).toContain("stepFreeEntrance");
 });
+
+it.skipIf(!hasTestDatabase)("stores recurring and one-time charges separately from the original rent and refundable deposit", async () => {
+  const id = await createListing(db!, owner);
+  const old = (await getListing(id))!;
+  expect(old.recurringMandatoryCost).toBeNull();
+  expect(old.oneTimeMandatoryCostCents).toBeNull();
+  const monthly = { cents: 10000, period: "month" };
+  await db!`UPDATE listings SET recurring_mandatory_cost = ${db!.json(monthly)}, one_time_mandatory_cost_cents = 2000, deposit_cents = 50000 WHERE id = ${id}`;
+  const updated = (await getListing(id))!;
+  expect(updated.recurringMandatoryCost).toEqual(monthly);
+  expect(updated.oneTimeMandatoryCostCents).toBe(2000);
+  expect(updated.priceNightCents).toBe(old.priceNightCents);
+  expect(updated.currency).toBe(old.currency);
+  expect(updated.depositCents).toBe(50000);
+});

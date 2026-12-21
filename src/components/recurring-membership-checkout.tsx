@@ -10,13 +10,14 @@ import { MEMBERSHIP_TERMS_VERSION, contribution, type MembershipLocale } from "@
 import type { AnnualContributionOption, MembershipInterval } from "@/lib/membership-contribution";
 import { membershipCopy } from "@/lib/membership-copy";
 
-export function RecurringMembershipCheckout({ state, amount, initialOption, locale, ownerId, taxNote }: {
+export function RecurringMembershipCheckout({ state, amount, initialOption, locale, ownerId, taxNote, editorial }: {
   state: "visitor" | "joining" | "ready";
   amount: number;
   initialOption?: AnnualContributionOption;
   locale: MembershipLocale;
   ownerId?: string;
   taxNote?: string | null;
+  editorial?: boolean;
 }) {
   const copy = membershipCopy[locale];
   const de = locale === "de";
@@ -60,7 +61,7 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
 
   return (
     <div aria-busy={busy}>
-      <MembershipPicker locale={locale} initial={amount} initialOption={initialOption} taxNote={taxNote} onContinue={busy ? undefined : checkout}
+      <MembershipPicker editorial={editorial} locale={locale} initial={amount} initialOption={initialOption} taxNote={taxNote} onContinue={busy ? undefined : checkout}
         beforeAction={state === "ready" ? (value, interval) => (
           <div className="mt-5 space-y-3">
             {publishAfterPayment && <p className="text-sm">{locale === "de"

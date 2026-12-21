@@ -1,4 +1,5 @@
-import { fromDayNumber, toDayNumber } from "./dates";
+import { flexibleStays, stayLengthEnd, type FlexibleDuration } from "./flexible-search";
+import { toDayNumber } from "./dates";
 import { acceptsFixedStay, type FixedStayPrice } from "./pricing";
 import { hostAcceptsLength, type Block } from "./matching";
 
@@ -19,38 +20,64 @@ export function readStayLength(raw: Raw): StayLength | null {
   return { amount, unit, moveIn };
 }
 
-/** A calendar month ends on the same day of the month, or its last day. */
-export function stayLengthEnd(start: number, length: StayLength): number {
-  if (length.unit !== "month") return start + length.amount * (length.unit === "week" ? 7 : 1);
-  const date = new Date(`${fromDayNumber(start)}T00:00:00Z`);
-  const targetMonth = date.getUTCMonth() + length.amount;
-  const day = Math.min(date.getUTCDate(), new Date(Date.UTC(date.getUTCFullYear(), targetMonth + 1, 0)).getUTCDate());
-  return Date.UTC(date.getUTCFullYear(), targetMonth, day) / 86_400_000;
-}
+export { stayLengthEnd } from "./flexible-search";
 
-export function acceptsStayLength(home: {
-  blocks: Block[]; minNights: number | null; maxNights: number | null; fixedStayPrice?: FixedStayPrice | null;
-}, length: StayLength, today: number): boolean {
-  return home.blocks.some(({ startDay, endDay }) => {
+type StayLengthHome = {
+  blocks: Block[]; openEndedStartDay?: number | null; minNights: number | null; maxNights: number | null; fixedStayPrice?: FixedStayPrice | null;
+};
+
+export function* staysForLength(home: StayLengthHome, length: StayLength, today: number) {
+  if (home.openEndedStartDay != null) {
+    const earliest = Math.max(home.openEndedStartDay, today);
+    const start = length.moveIn ?? earliest;
+    const last = length.moveIn ?? earliest + (length.unit === "month" ? 365 : 0);
+    for (let checkIn = start; checkIn >= earliest && checkIn <= last; checkIn++) {
+      const checkOut = stayLengthEnd(checkIn, length);
+      if (hostAcceptsLength(home, checkOut - checkIn) && acceptsFixedStay(home.fixedStayPrice, { checkIn, checkOut })) {
+        yield { checkIn, checkOut };
+      }
+    }
+  }
+  for (const { startDay, endDay } of home.blocks) {
     const earliest = Math.max(startDay, today);
     const start = length.moveIn ?? home.fixedStayPrice?.startDay ?? earliest;
-    if (start < earliest || start >= endDay) return false;
-    const matches = (checkIn: number) => {
+    if (start < earliest || start >= endDay) continue;
+    // At most a full calendar cycle per block. Fixed dates need one quote.
+    const last = length.moveIn !== null || home.fixedStayPrice ? start : Math.min(endDay - 1, start + 365);
+    for (let checkIn = start; checkIn <= last; checkIn++) {
       const checkOut = stayLengthEnd(checkIn, length);
-      return checkOut <= endDay && hostAcceptsLength(home, checkOut - checkIn)
-        && acceptsFixedStay(home.fixedStayPrice, { checkIn, checkOut });
-    };
-    if (length.moveIn !== null || home.fixedStayPrice || length.unit !== "month") return matches(start);
-
-    // Month lengths vary with the start day; scan at most one calendar cycle.
-    for (let day = start; day < endDay && day < start + 366; day++) {
-      if (matches(day)) return true;
+      if (checkOut > endDay) break;
+      if (hostAcceptsLength(home, checkOut - checkIn) && acceptsFixedStay(home.fixedStayPrice, { checkIn, checkOut })) {
+        yield { checkIn, checkOut };
+      }
     }
-    return false;
-  });
+  }
 }
 
-export function searchRequestsStayLength(periods: Block[], length: StayLength, today: number): boolean {
+export function acceptsStayLength(home: StayLengthHome, length: StayLength, today: number): boolean {
+  return !staysForLength(home, length, today).next().done;
+}
+
+export function searchRequestsStayLength(periods: Block[], length: StayLength, today: number, flexible?: FlexibleDuration | null,
+  open?: { startDay: number; minimumNights?: number | null; flexible: boolean }): boolean {
+  if (open) {
+    const start = length.moveIn ?? Math.max(open.startDay, today);
+    return start >= Math.max(open.startDay, today) && (open.flexible || start === Math.max(open.startDay, today)) &&
+      stayLengthEnd(start, length) - start >= (open.minimumNights ?? 1);
+  }
+  if (flexible && periods[0]) {
+    const window = periods[0];
+    const first = Math.max(window.startDay, today, length.moveIn ?? today);
+    const last = length.moveIn ?? window.endDay - 1;
+    for (let startDay = first; startDay <= last; startDay++) {
+      const endDay = stayLengthEnd(startDay, length);
+      if (endDay > window.endDay) break;
+      if (!flexibleStays(window, flexible, [{ startDay, endDay }], {
+        fixedStayPrice: { startDay, endDay, cents: 0 },
+      }).next().done) return true;
+    }
+    return false;
+  }
   return periods.some(({ startDay, endDay }) => startDay >= today
     && (length.moveIn === null || startDay === length.moveIn)
     && stayLengthEnd(startDay, length) === endDay);

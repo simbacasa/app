@@ -211,7 +211,7 @@ export async function inactiveSearchPosts() {
       AND NOT EXISTS (
         SELECT 1 FROM ${housingRequests} AS r JOIN ${users} AS u ON u.id = r.seeker_id
         WHERE split_part(${telegramPosts.postKey}, ':', 2) = r.id::text
-          AND r.status = 'open' AND r.check_out > ${today}
+          AND r.status = 'open' AND (r.check_out IS NULL OR r.check_out > ${today})
           AND u.member_status = 'member' AND NOT u.is_banned AND u.id_check_status = 'verified'
       )`);
 }

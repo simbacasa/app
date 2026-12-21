@@ -298,7 +298,23 @@ const dayName = (day: number) =>
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Human explanation of a shortfall, shown on the near-miss card. */
-export function explainShortfall(s: Shortfall, currency = "EUR"): string {
+export function explainShortfall(s: Shortfall, currency = "EUR", locale: "en" | "de" = "en"): string {
+  if (locale === "de") {
+    switch (s.kind) {
+      case "partialAvailability": return `${s.availableNights} von ${s.wantedNights} gewünschten Nächten verfügbar (${formatRange(s.overlapStart, s.overlapEnd, locale)})`;
+      case "startsLate": return `Verfügbar ab ${formatRange(s.availableFrom, s.availableFrom, locale)}, ${s.daysLate} Tage später als gewünscht`;
+      case "endsEarly": return `Verfügbar bis ${formatRange(s.availableUntil, s.availableUntil, locale)}, ${s.daysShort} Tage zu kurz`;
+      case "hostMinStay": return `Mindestens ${s.hostMinNights} Nächte, gesucht sind ${s.wantedNights}`;
+      case "hostMaxStay": return `Höchstens ${s.hostMaxNights} Nächte, gesucht sind ${s.wantedNights}`;
+      case "overBudget": {
+        const period = s.period ?? "night";
+        const amount = formatMoney(Math.round(s.overByCents * (s.periodNights ?? (period === "total" ? 1 : NIGHTS_IN[period]))), currency, period === "total", locale);
+        const unit = { night: "Nacht", week: "Woche", month: "Monat", total: "" }[period];
+        return period === "total" ? `${amount} über deinem Gesamtbudget` : `${amount} pro ${unit} über deinem Budget`;
+      }
+      case "tooSmall": return `Platz für ${s.sleeps} Personen, gesucht wird für ${s.needed}`;
+    }
+  }
   switch (s.kind) {
     case "partialAvailability":
       return `Free ${s.availableNights} of your ${plural(s.wantedNights, "night")} ` +

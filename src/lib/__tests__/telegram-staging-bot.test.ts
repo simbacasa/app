@@ -19,11 +19,17 @@ function recordTelegramCalls() {
 }
 
 describe("Telegram on staging and preview builds", () => {
-  it("sends to anyone with the test bot, like production does", async () => {
+  it("requires the staging bot and allows only the configured chat IDs", async () => {
     vi.stubEnv("APP_ENV", "");
     vi.stubEnv("VERCEL_ENV", "preview");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", testBot);
     const methods = recordTelegramCalls();
+    await expect(botCall("sendMessage", { chat_id: 123456789 })).rejects.toBeInstanceOf(TelegramError);
+    vi.stubEnv("STAGING_TELEGRAM_DELIVERY", "on");
+    vi.stubEnv("STAGING_TELEGRAM_BOT_ID", "9082279773");
+    vi.stubEnv("STAGING_TELEGRAM_ALLOWED_CHAT_IDS", "123456789,-1001234567890");
+    await expect(botCall("sendMessage", { chat_id: 42 })).rejects.toBeInstanceOf(TelegramError);
+    await expect(botCall("approveChatJoinRequest", { chat_id: -1001234567890, user_id: 42 })).rejects.toBeInstanceOf(TelegramError);
     await botCall("sendMessage", { chat_id: 123456789, text: "Welcome" });
     await botCall("sendMessage", { chat_id: -1001234567890, text: "New home" });
     expect(methods).toEqual(["sendMessage", "sendMessage"]);

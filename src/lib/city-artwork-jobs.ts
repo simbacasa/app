@@ -1,7 +1,8 @@
 import { getSql } from "@/db";
 import { cityArtwork } from "@/components/noticeglobe/city-registry";
 import { noticeGlobeCityKey } from "./noticeglobe-featured";
-import { noticeGlobeCities } from "./noticeglobe";
+import { noticeGlobeDestinations, noticeGlobeDestinationOverrides } from "./noticeglobe-destinations";
+import { destinationFor } from "./noticeglobe-destination-rules";
 import { generateCityArtwork } from "./city-artwork-generator";
 
 type City = { name: string; country: string; lat: number; lng: number };
@@ -35,15 +36,16 @@ export async function enqueueArtworkForPost(kind: "offer" | "search", id: number
   try {
     const db = getSql();
     const [city] = kind === "offer" ? await db<City[]>`
-      select c.name, c.country, c.lat, c.lng from listings l
+      select l.city as name, l.country, c.lat, c.lng from listings l
       join listing_cities c on c.id = l.city_id where l.id = ${id} and l.status = 'published'
     ` : await db<City[]>`
       select city as name, country, city_lat as lat, city_lng as lng
       from housing_requests where id = ${id}
     `;
     if (!city) return;
-    await enqueueCityArtwork(city);
-    const identity = cityArtworkIdentity(city);
+    const destination = destinationFor(city, await noticeGlobeDestinationOverrides());
+    await enqueueCityArtwork(destination);
+    const identity = cityArtworkIdentity(destination);
     const key = process.env.CITY_ARTWORK_OPENAI_API_KEY;
     if (identity && key) await processCityArtwork(key, generateCityArtwork, identity.key);
   } catch {
@@ -64,7 +66,7 @@ export async function activeCityArtwork(city: City) {
 }
 
 export async function processCityArtwork(
-  key: string, generate: typeof generateCityArtwork = generateCityArtwork, cityKey: string | null = null,
+  key: string, generate: typeof generateCityArtwork = generateCityArtwork, cityKey: string | null = null, activeKeys: string[] | null = null,
 ) {
   const db = getSql();
   const lease = crypto.randomUUID();
@@ -77,6 +79,7 @@ export async function processCityArtwork(
       select city_key, name, country, lat, lng, attempts from city_artwork_jobs
       where state in ('queued', 'running') and next_attempt_at <= now() and attempts < ${maxAttempts}
         and (${cityKey}::text is null or city_key = ${cityKey})
+        and (${activeKeys}::text[] is null or city_key = any(${activeKeys}::text[]))
       order by next_attempt_at, city_key limit 1 for update skip locked
     `;
     if (!candidate) return null;
@@ -130,6 +133,8 @@ export async function runCityArtworkJobs() {
   if (process.env.CITY_ARTWORK_GENERATION_ENABLED !== "true") return "disabled";
   if (!key) throw new Error("Missing City Artwork provider configuration.");
   // Recover cities missed after a process interruption and backfill existing active posts.
-  for (const city of await noticeGlobeCities()) await enqueueCityArtwork(city);
-  return processCityArtwork(key);
+  const destinations = (await noticeGlobeDestinations()).filter(place => place.homes || place.searches);
+  for (const destination of destinations) await enqueueCityArtwork(destination);
+  const keys = destinations.flatMap(destination => cityArtworkIdentity(destination)?.key ?? []);
+  return keys.length ? processCityArtwork(key, generateCityArtwork, null, keys) : "idle";
 }

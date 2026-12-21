@@ -4,23 +4,23 @@ import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
 import { totalNights } from "@/lib/blocks";
 import type { Block } from "@/lib/matching";
 import { PostKind } from "./post-kind";
-import { Avatar } from "./avatar";
+import { ProfileSticker } from "./profile-sticker";
+import type { StickerPreferences } from "@/lib/profile-sticker";
 
 /**
  * A home search: someone introducing themselves and what they need.
  *
- * The counterpart of the listing card, at the same weight: same frame, same
- * 4:3 picture slot (the person instead of the home), same title size, the
- * budget where the price goes, dates in the same petrol line. People before
- * properties: a search is a person, so the picture is them.
+ * The portrait and member name share one Cutout sticker.
  */
 export interface HomeSearchCardProps {
   href?: string;
-  member?: { name: string | null; image: string | null; idChecked?: boolean };
+  member?: { name: string | null; image: string | null; profileSticker?: StickerPreferences | null; idChecked?: boolean };
   city: string;
   checkIn: number;
-  checkOut: number;
+  checkOut: number | null;
+  openEndedMinimumNights?: number | null;
   requestedPeriods?: Block[] | null;
+  flexibleDuration?: import("@/lib/flexible-search").FlexibleDuration | null;
   guests: number;
   roomLabel: string;
   budget?: string | null;
@@ -35,15 +35,15 @@ export interface HomeSearchCardProps {
 }
 
 export function HomeSearchCard({
-  href, member, city, checkIn, checkOut, requestedPeriods, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer, editorialTitle = true,
+  href, member, city, checkIn, checkOut, requestedPeriods, flexibleDuration, openEndedMinimumNights, guests, roomLabel, budget, note, areas = [], needs = [], aside, footer, editorialTitle = true,
 }: HomeSearchCardProps) {
-  const dates = { checkIn, checkOut, requestedPeriods };
+  const dates = { checkIn, checkOut, requestedPeriods, flexibleDuration, openEndedMinimumNights };
   const nights = totalNights(requestPeriods(dates));
   const name = member?.name ?? "A member";
   const flexibleHomeType = roomLabel === homeTypeCopy.en.options.either;
   const body = (
     <>
-      {member && <Avatar name={name} image={member.image} size="portrait" />}
+      {member && <ProfileSticker name={name} image={member.image} preferences={member.profileSticker} className="mx-auto max-w-36 shrink-0 self-start sm:mx-0" />}
       <div className={`min-w-0 flex-1 p-4 ${member ? "sm:p-0 sm:pt-1 sm:pr-2" : ""}`}>
         <div className="flex items-start justify-between gap-3">
           <PostKind kind="search" />
@@ -54,13 +54,13 @@ export function HomeSearchCard({
             {flexibleHomeType ? `Looking for a home in ${city}` : `${roomLabel} in ${city}`}
           </h3>
           {budget && (
-            <span className="shrink-0 whitespace-nowrap text-title font-medium tabular-nums">
+            <span className="shrink-0 whitespace-nowrap text-title font-medium tabular-nums monetary-amount">
               <span className="text-ink-muted text-sm font-normal">up to </span>{budget}
             </span>
           )}
         </div>
         <p className="mt-1 text-sm text-petrol font-medium">
-          {flexibleHomeType && <>{roomLabel} · </>}{formatRequestedPeriods(dates) || "Dates covered"} · {nights} {nights === 1 ? "night" : "nights"} · {guests} {guests === 1 ? "person" : "people"}
+          {flexibleHomeType && <>{roomLabel} · </>}{formatRequestedPeriods(dates) || "Dates covered"}{!flexibleDuration && checkOut !== null && ` · ${nights} ${nights === 1 ? "night" : "nights"}`} · {guests} {guests === 1 ? "person" : "people"}
         </p>
         {note && (
           <p className="display mt-2 text-[1.0625rem] leading-snug text-ink line-clamp-2">
@@ -72,12 +72,6 @@ export function HomeSearchCard({
             {areas.map((a) => <span key={a} className="badge bg-paper text-ink-muted border border-line">{a}</span>)}
             {needs.map((n) => <span key={n} className="badge bg-petrol-tint text-petrol-deep">{n}</span>)}
           </div>
-        )}
-        {member && (!editorialTitle || !footer) && (
-          <p className="mt-3 [overflow-wrap:anywhere]">
-            <span className="block text-xs leading-tight text-ink-muted">Posted by</span>
-            <span className="display block text-lg font-medium leading-tight text-ink">{member.name?.trim() || "a member"}</span>
-          </p>
         )}
       </div>
     </>

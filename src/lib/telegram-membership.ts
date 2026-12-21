@@ -34,12 +34,12 @@ export async function affectedPaidPosts(userId: string, at: Date) {
     SELECT count(*)::int AS count FROM (
       SELECT l.id FROM listings l WHERE l.host_id=${userId} AND l.status='published' AND NOT l.launch_entitled
         AND l.paused_reason IS DISTINCT FROM 'pricing_review'
-        AND EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${today})
+        AND (l.open_ended_start_day IS NOT NULL OR EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${today}))
         AND EXISTS (SELECT 1 FROM listing_publication_entitlements e WHERE e.kind='offer' AND e.post_id=l.id
           AND e.user_id=l.host_id AND e.source IN ('paid','grace'))
       UNION ALL
       SELECT r.id FROM housing_requests r WHERE r.seeker_id=${userId} AND r.status='open' AND NOT r.launch_entitled
-        AND r.check_out > ${today}
+        AND (r.check_out IS NULL OR r.check_out > ${today})
         AND EXISTS (SELECT 1 FROM listing_publication_entitlements e WHERE e.kind='search' AND e.post_id=r.id
           AND e.user_id=r.seeker_id AND e.source IN ('paid','grace'))
     ) affected`;

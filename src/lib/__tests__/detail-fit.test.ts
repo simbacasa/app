@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeFit, wantsFromRequest, wantsFromSearchUrl } from "../detail-fit";
+import { bestHomeFit, homeFit, wantsFromRequest, wantsFromSearchUrl } from "../detail-fit";
 import { toDayNumber } from "../dates";
 
 const d = (s: string) => toDayNumber(s);
@@ -41,17 +41,18 @@ describe("detail fit", () => {
     expect(homeFit(offer, { ...wants, budgetCents: 10000 })?.reasons).toEqual(["€0.01 over your total budget"]);
   });
 
-  it("uses a search post only for the same city, and excludes a budget in a different currency", () => {
+  it("uses searches in the same city and marks an unavailable exchange rate as unknown", () => {
     const r = { city: "Berlin", checkIn: 1, checkOut: 5, guests: 1, maxBudgetCents: 5000, budgetPeriod: "night" as const, currency: "EUR" };
     expect(wantsFromRequest(r, { city: "Lisbon", currency: "EUR" })).toBeNull();
     expect(wantsFromRequest(r, { city: "berlin", currency: "EUR" })!.budgetCents).toBe(5000);
-    expect(wantsFromRequest(r, { city: "Berlin", currency: "GBP" })).toBeNull();
+    expect(wantsFromRequest(r, { city: "Berlin", currency: "GBP" })).toMatchObject({
+      budgetCents: null, budgetCurrencyUnknown: true,
+    });
   });
 });
 
 describe("best of your posts", () => {
-  it("compares a home with your best-fitting search in its city and names it", async () => {
-    const { bestHomeFit } = await import("../detail-fit");
+  it("compares a home with your best-fitting search in its city and names it", () => {
     const berlin = { ...home, city: "Berlin" };
     const r = (checkIn: string, checkOut: string, city = "Berlin") => ({
       city, checkIn: d(checkIn), checkOut: d(checkOut), guests: 1, maxBudgetCents: null, budgetPeriod: null, currency: "EUR",
@@ -61,5 +62,19 @@ describe("best of your posts", () => {
     expect(best!.fit.percent).toBe(100);
     expect(best!.label).toBe("with your Berlin search, 5 Jan to 15 Jan 2027");
     expect(bestHomeFit(berlin, [r("2027-01-05", "2027-01-15", "Lisbon")])).toBeNull();
+  });
+});
+
+it("checks each separate requested period as an opportunity for an individual home offer", () => {
+  const available = { ...home, city: "Berlin" };
+  const search = {
+    city: "Berlin", checkIn: d("2027-01-05"), checkOut: d("2027-01-15"), guests: 1,
+    maxBudgetCents: 4000, budgetPeriod: "night" as const, currency: "EUR", requestedPeriods: [
+      { startDay: d("2027-01-05"), endDay: d("2027-01-15") },
+      { startDay: d("2027-06-05"), endDay: d("2027-06-15") },
+    ],
+  };
+  expect(bestHomeFit(available, [search])).toMatchObject({
+    fit: { percent: 100 }, label: "with your Berlin search, 5 Jan to 15 Jan 2027",
   });
 });

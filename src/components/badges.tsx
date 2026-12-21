@@ -24,7 +24,7 @@ export function FlintaBadge() {
 }
 
 export function AnmeldungBadge() {
-  return <span className="badge bg-accent-soft text-accent-ink">Anmeldung possible</span>;
+  return <span className="badge bg-accent-soft text-accent-ink">Address registration possible</span>;
 }
 
 export function PetsBadge() {
@@ -37,7 +37,7 @@ export function DepositBadge({ depositCents, currency }: { depositCents: number;
   }
   return (
     <span className="badge bg-paper text-ink-soft border border-line">
-      Deposit {formatMoney(depositCents, currency)}
+      <span className="monetary-amount">Deposit {formatMoney(depositCents, currency)}</span>
     </span>
   );
 }
@@ -72,10 +72,10 @@ export function PriceTag({ prices, currency, nights }: { prices: Prices; currenc
   const quote = nights ? quoteForStay(prices, nights) : null;
   if (quote) {
     return (
-      <span className="font-medium tabular-nums">
+      <span className="font-medium tabular-nums monetary-amount">
         {formatMoney(quote.rateCents, currency)} / {quote.period}
       </span>
     );
   }
-  return <span className="font-medium tabular-nums">{formatAllRates(prices, currency)}</span>;
+  return <span className="font-medium tabular-nums monetary-amount">{formatAllRates(prices, currency)}</span>;
 }

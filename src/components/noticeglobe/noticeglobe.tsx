@@ -1,42 +1,42 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { emptyNoticeGlobeCopy, noticeGlobePinKind } from "@/lib/noticeglobe-empty-state";
-import { visibleNoticeGlobePinLimit } from "@/lib/noticeglobe-featured";
+import { citySurroundings, destinationScopeName } from "@/lib/noticeglobe-scope";
+import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
+import type { DestinationLocation } from "@/lib/noticeglobe-destinations";
 import type { GlobeCity, GlobeFilter } from "@/lib/noticeglobe";
 import { countryName } from "@/lib/explore-locations";
 import { Mascot } from "@/components/brand/mascot";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeToParams } from "@/components/place-input";
+import { DropdownOptions } from "@/components/retro-dropdown";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { cities as fixtureCities, sampleActivity, type Activity } from "./fixtures";
 import { drawGlobe, globeSize, projectVisibleDestination, type View, type GlobePalette } from "./projection";
 import { IllustratedCard } from "./illustrated-card";
 import { ShootingStar } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
-import { fanPositions } from "./cluster-layout";
+import { clusterDropdown } from "./cluster-layout";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
-import dynamic from "next/dynamic";
 
 import styles from "./noticeglobe.module.css";
 import type { PostcardLight, PostcardSeason } from "./postcard-world";
 
-const CityPostcard = dynamic(() => import("./city-postcard").then(module => module.CityPostcard), {
-  loading: () => <div aria-hidden="true" className={styles.cityArtworkPlaceholder} />,
-});
+const CityPostcard = lazy(() => import("./city-postcard").then(module => ({ default: module.CityPostcard })));
 
 
 const overview: View = { lat: 41, lng: 13.405 };
 type CityIdentity = Pick<PlaceSuggestion, "name" | "country"> & Partial<Pick<PlaceSuggestion, "lat" | "lng">>;
 const sameCity = (a: CityIdentity | null, b: CityIdentity | null) =>
-  Boolean(a && b && a.country === b.country && a.name.toLowerCase() === b.name.toLowerCase()
+  Boolean(a && b && noticeGlobeCityKey(a.name, a.country) === noticeGlobeCityKey(b.name, b.country)
     && (a.lat === undefined || a.lng === undefined || b.lat === undefined || b.lng === undefined
       || distanceKm({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng }) <= 40));
 
@@ -50,17 +50,18 @@ function distanceKm(a: Pick<PlaceSuggestion, "lat" | "lng">, b: Pick<PlaceSugges
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 type Filter = GlobeFilter;
 type Review = { cards: Record<string, ReactNode>; selected: number; markerSize: 24 | 28 | 32; previousMarkers?: boolean; automatic?: boolean; inHomepage?: boolean; state?: string; palette?: GlobePalette; atmosphere?: GlobeAtmosphere; utc?: number; view?: View; night?: GlobeNight; still?: boolean };
-type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean; featured?: boolean };
+type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean; featured?: boolean; locations?: DestinationLocation[] };
 type CityActivity = {
   submittedAt?: number;
   application: (NoticeGlobeApplicationAction & { heading?: string }) | null;
 };
-type LiveGlobe = { artworkUrl?: string; inviteCode?: string; quietArtwork?: boolean | "balanced" | "architecture"; postcardLighting?: PostcardLight; postcardSeason?: PostcardSeason; sceneryPaused?: boolean; reviewOnly?: boolean; activity?: CityActivity; cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean; restricted?: boolean };
+type LiveGlobe = { mobileVerticalOffers?: boolean; panoramaPlace?: PlaceSuggestion; area?: string; artworkUrl?: string; inviteCode?: string; quietArtwork?: boolean | "balanced" | "architecture"; postcardLighting?: PostcardLight; postcardSeason?: PostcardSeason; sceneryPaused?: boolean; reviewOnly?: boolean; activity?: CityActivity; cities: LiveCity[]; destination?: PlaceSuggestion; selected: number | null; loaded: CityIdentity | null; cards: Record<"home" | "search", ReactNode[]> | null; automatic?: boolean; initialTab?: "home" | "search"; unavailable: boolean; restricted?: boolean };
 
-export function GlobeCanvas({ view, palette, sun, night, onFailure }: { view: View; palette?: GlobePalette; sun?: View; night: GlobeNight; onFailure: () => void }) {
+export function GlobeCanvas({ view, palette, sun, night, onFailure, onReady }: { view: View; palette?: GlobePalette; sun?: View; night: GlobeNight; onFailure: () => void; onReady?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mask, setMask] = useState<Uint8ClampedArray>();
   const frame = useRef<ImageData>(null);
+  const painted = useRef(false);
   useEffect(() => {
     const image = new Image();
     image.onload = () => {
@@ -78,10 +79,15 @@ export function GlobeCanvas({ view, palette, sun, night, onFailure }: { view: Vi
   }, [onFailure]);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (!ctx || !mask) return;
+    if (!ctx) { onFailure(); return; }
+    if (!mask) return;
     frame.current ??= ctx.createImageData(globeSize, globeSize);
     drawGlobe(ctx, mask, view, frame.current, palette, sun, night);
-  }, [mask, view, palette, sun, night]);
+    if (!painted.current) {
+      painted.current = true;
+      onReady?.();
+    }
+  }, [mask, view, palette, sun, night, onReady, onFailure]);
   return <canvas aria-hidden="true" ref={canvas} width={globeSize} height={globeSize} />;
 }
 
@@ -142,6 +148,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const [slide, setSlide] = useState(0);
   const [globeFailed, setGlobeFailed] = useState(review?.state === "unavailable");
   const handleGlobeFailure = useCallback(() => setGlobeFailed(true), []);
+  const [globeReady, setGlobeReady] = useState(false);
+  const handleGlobeReady = useCallback(() => setGlobeReady(true), []);
   const [reduced, setReduced] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [cluster, setCluster] = useState<number[]>();
@@ -157,12 +165,12 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const [showDirectory, setShowDirectory] = useState(false);
   const refreshActivity = Boolean(live && !live.reviewOnly);
   useEffect(() => {
-    if (!refreshActivity || !inView || dragging) return;
+    if (!refreshActivity || !inView || dragging || expansion) return;
     const interval = window.setInterval(() => {
       if (!document.hidden) router.refresh();
     }, 120_000);
     return () => window.clearInterval(interval);
-  }, [refreshActivity, inView, dragging, router]);
+  }, [refreshActivity, inView, dragging, expansion, router]);
   const stage = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLElement>(null);
   const preview = useRef<HTMLElement>(null);
@@ -183,16 +191,18 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const recent = activity.filter(item => city === null || item.city === city);
   const shown = cluster ? filtered.filter(item => cluster.includes(item.city)) : [];
 
-  function updateListings(destination: PlaceSuggestion | null) {
+  function updateListings(destination: PlaceSuggestion | null, area?: string) {
     if (!live || live.reviewOnly) return;
     const params = new URLSearchParams();
     if (de) params.set("lang", "de");
+    if (live.mobileVerticalOffers) params.set("offerLayout", "vertical");
     if (live.inviteCode) params.set("invite", live.inviteCode);
     if (destination) {
       params.set("globeCity", destination.name);
       params.set("globeCountry", destination.country);
       params.set("globeLat", destination.lat.toFixed(5));
       params.set("globeLng", destination.lng.toFixed(5));
+      if (area) params.set("globeArea", area);
     }
     router.replace(params.size ? `/?${params}` : "/", { scroll: false });
   }
@@ -200,9 +210,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     travelTo(index === null ? null : cities[index] ?? null);
   }
 
-  function travelTo(destination: PlaceSuggestion | null, preserveView = false) {
+  function travelTo(destination: PlaceSuggestion | null, preserveView = false, area?: string) {
     setExpansion(undefined);
-    if (!initialPreview || destination !== null) updateListings(destination);
+    if (!initialPreview || destination !== null) updateListings(destination, area);
     setTab(null);
     setSlide(0);
     setPlace(destination);
@@ -214,22 +224,31 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     setCluster(undefined);
     setDetail(undefined);
     rail.current?.scrollTo({ left: 0 });
+    if (preserveView) {
+      cancelAnimationFrame(turn.current);
+      turn.current = 0;
+    } else {
+      const centre = destination ?? overview;
+      animateView({ lat: centre.lat, lng: centre.lng }, 370);
+    }
+  }
+
+  function animateView(target: View, duration: number) {
     cancelAnimationFrame(turn.current);
     turn.current = 0;
-    if (preserveView) return;
-    const target = destination ? { lat: destination.lat, lng: destination.lng } : overview;
     if (reduced) { setView(target); return; }
     const start = view;
     const began = performance.now();
     const delta = ((target.lng - start.lng + 540) % 360) - 180;
     function tick(now: number) {
-      const progress = Math.min(1, (now - began) / 370);
+      const progress = Math.min(1, (now - began) / duration);
       const eased = 1 - (1 - progress) ** 3;
-      setView({lat: start.lat + (target.lat - start.lat) * eased, lng: start.lng + delta * eased});
+      setView({ lat: start.lat + (target.lat - start.lat) * eased, lng: start.lng + delta * eased });
       turn.current = progress < 1 ? requestAnimationFrame(tick) : 0;
     }
     turn.current = requestAnimationFrame(tick);
   }
+
   useEffect(() => () => cancelAnimationFrame(turn.current), []);
   useEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
@@ -267,7 +286,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, [inView, globeFailed, atmosphere, review?.utc]);
 
   function move(dx: number, dy: number) {
-    setView(v => ({...v, lng: (v.lng + dx) % 360, lat: clamp(v.lat + dy, -85, 85)}));
+    setView(v => ({ ...v, lng: (v.lng + dx) % 360, lat: clamp(v.lat + dy, -85, 85) }));
   }
   function movePointer(e: PointerEvent<HTMLDivElement>) {
     const previous = pointers.current.get(e.pointerId);
@@ -296,37 +315,25 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     group.dot ? 28 : !pixelPins && group.homes && group.searches ? 52 : 44;
   const isBerlin = (group: (typeof markerGroups)[number]) =>
     group.indices.some(index => cities[index].country === "DE" && cities[index].name === "Berlin");
-  function nearbyCities(a: number, b: number) {
-    const first = cities[a], second = cities[b];
-    const radians = Math.PI / 180;
-    const midpoint = (first.lat + second.lat) * radians / 2;
-    const longitude = ((second.lng - first.lng + 540) % 360) - 180;
-    return Math.hypot(first.lat - second.lat, longitude * Math.cos(midpoint)) <= 4.5;
-  }
-  for (let i = 0; i < markerGroups.length; i++) {
-    const group = markerGroups[i];
-    for (let j = i + 1; j < markerGroups.length; j++) {
-      const other = markerGroups[j];
-      if (Math.abs(group.x - other.x) * stageWidth >= (hitWidth(group) + hitWidth(other)) / 2 + 4
-        || Math.abs(group.y - other.y) * stageWidth >= 48) continue;
-      if (discovery && (isBerlin(group) || isBerlin(other))) continue;
-      if (discovery && Math.hypot(group.x - other.x, group.y - other.y) * stageWidth >= 22) continue;
-      if (discovery && selectedCity !== null && (group.indices.includes(selectedCity) || other.indices.includes(selectedCity))) continue;
-      if (discovery && !group.indices.every(a => other.indices.every(b => nearbyCities(a, b)))) continue;
-      const anchor = other.indices.includes(selectedCity ?? -1) ? other : group.indices.includes(selectedCity ?? -1) ? group : null;
-      const size = group.indices.length + other.indices.length;
-      if (!discovery) {
+  if (!discovery) {
+    for (let i = 0; i < markerGroups.length; i++) {
+      const group = markerGroups[i];
+      for (let j = i + 1; j < markerGroups.length; j++) {
+        const other = markerGroups[j];
+        if (Math.abs(group.x - other.x) * stageWidth >= (hitWidth(group) + hitWidth(other)) / 2 + 4
+          || Math.abs(group.y - other.y) * stageWidth >= 48) continue;
+        const anchor = other.indices.includes(selectedCity ?? -1) ? other : group.indices.includes(selectedCity ?? -1) ? group : null;
+        const size = group.indices.length + other.indices.length;
         group.x = anchor?.x ?? (group.x * group.indices.length + other.x * other.indices.length) / size;
         group.y = anchor?.y ?? (group.y * group.indices.length + other.y * other.indices.length) / size;
+        group.indices.push(...other.indices);
+        group.items.push(...other.items);
+        group.homes += other.homes;
+        group.searches += other.searches;
+        markerGroups.splice(j, 1);
+        i = -1;
+        break;
       }
-      group.indices.push(...other.indices);
-      group.items.push(...other.items);
-      group.homes += other.homes;
-      group.searches += other.searches;
-      markerGroups.splice(j, 1);
-      // A merge can move or widen this marker and create a new collision.
-      i = -1;
-      break;
     }
   }
 
@@ -341,32 +348,24 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       || Number(Boolean(b.homes || b.searches)) - Number(Boolean(a.homes || a.searches))
       || featurePriority(b) - featurePriority(a));
     const fullByRegion = new Map<number, number>();
+    const markerY = (group: (typeof markerGroups)[number]) =>
+      group.y * stageWidth - (pixelPins && !group.dot ? pinSize / 2 : 0);
     for (const group of ordered) {
-      const overlaps = (x: number, y: number) => placed.some(other => {
-        const clearance = (hitWidth(group) + hitWidth(other)) / 2;
-        return Math.hypot(other.x - x, other.y - y) * stageWidth < clearance;
-      });
+      const collision = () => placed.find(other =>
+        Math.hypot((group.x - other.x) * stageWidth, markerY(group) - markerY(other)) < (hitWidth(group) + hitWidth(other)) / 2);
       const center = cities[group.indices[0]];
       const region = Math.floor((center.lng + 180) / 55) + (center.lat < 0 ? 8 : 0);
       const full = fullByRegion.get(region) ?? 0;
-      const selected = group.indices.includes(selectedCity ?? -1);
-      const prominent = selected || Boolean(isBerlin(group)) || (group.indices.length === 1 && full < 2);
-      group.dot = !prominent || (!selected && !isBerlin(group) && overlaps(group.x, group.y));
-      if (overlaps(group.x, group.y)) {
-        // A regional chooser keeps its anchor on a real visible city. Moving
-        // a single marker aside would detach it from its geographic position.
-        const conflicts = placed.filter(other =>
-          !other.indices.includes(selectedCity ?? -1) && !isBerlin(other)
-          && Math.hypot(group.x - other.x, group.y - other.y) * stageWidth < (hitWidth(group) + hitWidth(other)) / 2);
-        const nearby = conflicts.find(other => other.dot) ?? conflicts[0] ?? placed.find(other =>
-          Math.hypot(group.x - other.x, group.y - other.y) * stageWidth < (hitWidth(group) + hitWidth(other)) / 2);
-        if (nearby) {
-          nearby.indices.push(...group.indices);
-          nearby.homes += group.homes;
-          nearby.searches += group.searches;
-          nearby.dot = nearby.dot || (!nearby.indices.includes(selectedCity ?? -1) && !isBerlin(nearby));
-          continue;
-        }
+      const priority = group.indices.includes(selectedCity ?? -1) || isBerlin(group);
+      group.dot = !priority && (full >= 2 || Boolean(collision()));
+      const nearby = collision();
+      if (nearby) {
+        // Keep the marker on an existing destination while retaining every
+        // destination's own coordinates for the next projection and selection.
+        nearby.indices.push(...group.indices);
+        nearby.homes += group.homes;
+        nearby.searches += group.searches;
+        continue;
       }
       if (!group.dot) fullByRegion.set(region, full + 1);
       placed.push(group);
@@ -396,6 +395,13 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     search: recent.filter(item => item.city === city && item.kind === "search").map(item => review.cards[item.id]),
   } : null;
   const markerCity = city === null ? undefined : live?.cities[city];
+  const locations = markerCity?.locations ?? [];
+  const surroundingScope = Boolean(markerCity && citySurroundings(markerCity));
+  const destinationTitle = place ? destinationScopeName({ ...place, locations }, undefined, de) : "";
+  const listingScopeTitle = place ? destinationScopeName({ ...place, locations }, live?.area, de) : "";
+  const knownPlaces = useMemo(() => [...cities, ...(live?.cities.flatMap(place =>
+    place.locations?.filter(location => !sameCity(location, place)) ?? []) ?? [])],
+  [cities, live?.cities]);
   const searchOnly = cards
     ? !cards.home.length && cards.search.length > 0
     : markerCity?.searches && !markerCity.homes;
@@ -403,7 +409,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const genuineCards = cards?.[activeTab] ?? [];
   const categories = (["home", "search"] as const).map(kind => {
     const listings = cards?.[kind] ?? [];
-    const illustration = live && place && !live.restricted && cards
+    const illustration = live && place && !live.restricted && cards && live.area !== "surroundings"
       ? <IllustratedCard key="illustration" place={place} category={kind} de={de} />
       : null;
     return { kind, postcards: illustration ? [...listings, illustration] : listings };
@@ -416,15 +422,90 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   if (place) {
     cityLink.set("boardCity", place.name);
     cityLink.set("boardCountry", place.country);
+    cityLink.set("boardLat", String(place.lat));
+    cityLink.set("boardLng", String(place.lng));
+    if (locations.length > 1 || locations.some(location => !sameCity(location, place))) {
+      cityLink.set("boardDestination", "1");
+      if (live?.area) cityLink.set("boardDestinationArea", live.area);
+    }
   }
   if (de) cityLink.set("lang", "de");
   const rotationStopped = paused || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
   const panelOpen = discovery && Boolean(place);
-  const expandedCities = (expansion?.destinations.flatMap(destination => {
-    const point = projectVisibleDestination(destination.lat, destination.lng, view);
-    return point ? [{ destination, point }] : [];
-  }) ?? []).sort((a, b) => a.point.y - b.point.y || a.point.x - b.point.x);
-  const fan = expansion ? fanPositions(expansion, expandedCities.length, stageWidth) : [];
+  useLayoutEffect(() => {
+    const menu = expansionElement.current;
+    const element = stage.current;
+    if (!expansion || !menu || !element) return;
+    const list = menu.querySelector<HTMLDivElement>('[role="listbox"]');
+    const first = list?.querySelector("button");
+    if (!list || !first) return;
+    menu.showPopover?.();
+    const viewport = window.visualViewport;
+    const updateScroll = () => {
+      const remaining = list.scrollHeight - list.clientHeight;
+      const ratio = remaining > 0 ? Math.max(0, Math.min(1, list.scrollTop / remaining)) : 0;
+      menu.dataset.moreBelow = String(remaining > 0 && list.scrollTop < remaining - 1);
+      menu.style.setProperty("--cluster-scroll", String(ratio));
+      menu.style.setProperty("--cluster-thumb", `${100 * list.clientHeight / Math.max(1, list.scrollHeight)}%`);
+    };
+    const position = (event?: Event) => {
+      if (event?.target === list) return;
+      const box = element.getBoundingClientRect();
+      const pin = expansion.trigger.isConnected ? expansion.trigger.getBoundingClientRect() : undefined;
+      if (!box.width) return;
+      const scrollArea = element.closest("#app-scroll");
+      const scrollBounds = scrollArea?.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportLeft = viewport?.offsetLeft ?? 0;
+      const header = scrollArea?.querySelector(":scope > header")?.getBoundingClientRect();
+      const taskbar = document.querySelector(".app-taskbar")?.getBoundingClientRect();
+      const anchor = pin
+        ? { x: pin.left + pin.width / 2, y: pin.top + pin.height / 2 }
+        : { x: box.left + expansion.x * box.width, y: box.top + expansion.y * box.height };
+      const bounds = {
+        left: Math.max(viewportLeft, box.left),
+        right: Math.min(viewportLeft + (viewport?.width ?? window.innerWidth), box.right),
+        top: Math.max(viewportTop, scrollBounds?.top ?? 0, header?.bottom ?? 0),
+        bottom: Math.min(viewportTop + (viewport?.height ?? window.innerHeight),
+          scrollBounds?.bottom ?? Infinity, taskbar && taskbar.height ? taskbar.top : Infinity),
+      };
+      if (pin && (pin.bottom <= bounds.top || pin.top >= bounds.bottom)) {
+        setExpansion(undefined);
+        return;
+      }
+
+      const availableWidth = Math.max(0, bounds.right - bounds.left - 12);
+      menu.style.width = "max-content";
+      menu.style.minWidth = `${Math.min(224, availableWidth)}px`;
+      menu.style.maxWidth = `${Math.min(400, availableWidth)}px`;
+      const row = first.getBoundingClientRect().height;
+      const count = expansion.destinations.length;
+      menu.dataset.scrollable = String(clusterDropdown(anchor, bounds, menu.offsetWidth, row, count).overflow);
+      const layout = clusterDropdown(anchor, bounds, menu.offsetWidth, row, count);
+      menu.style.width = `${layout.width}px`;
+      menu.dataset.placement = layout.top < anchor.y ? "above" : "below";
+      menu.style.top = `${layout.top}px`;
+      menu.style.left = `${layout.left}px`;
+      menu.style.visibility = layout.height > 0 ? "" : "hidden";
+      list.style.maxHeight = `${layout.height}px`;
+      updateScroll();
+    };
+    position();
+    void document.fonts.ready.then(() => { if (menu.isConnected) position(); });
+    list.addEventListener("scroll", updateScroll);
+    window.addEventListener("scroll", position, true);
+    window.addEventListener("resize", position);
+    viewport?.addEventListener("resize", position);
+    viewport?.addEventListener("scroll", position);
+    return () => {
+      menu.hidePopover?.();
+      list.removeEventListener("scroll", updateScroll);
+      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("resize", position);
+      viewport?.removeEventListener("resize", position);
+      viewport?.removeEventListener("scroll", position);
+    };
+  }, [expansion, stageWidth]);
   useEffect(() => {
     if (!expansion) return;
     const dismissOutside = (event: Event) => {
@@ -436,7 +517,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       event.preventDefault();
       event.stopPropagation();
       setExpansion(undefined);
-      (expansion.trigger.isConnected ? expansion.trigger : stage.current)?.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        (expansion.trigger.isConnected ? expansion.trigger : stage.current)?.focus({ preventScroll: true });
+      });
     };
     document.addEventListener("pointerdown", dismissOutside);
     document.addEventListener("keydown", dismissEscape, true);
@@ -445,7 +528,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       document.removeEventListener("keydown", dismissEscape, true);
     };
   }, [expansion]);
-  const nearbyLabel = de ? "Städte in der Nähe entdecken" : "Discover nearby cities";
+  const nearbyLabel = de ? "Reiseziele" : "Destinations";
   const browseLabel = de ? "Wohin?" : "Where to?";
   const directoryButton = useRef<HTMLButtonElement>(null);
   const cityPicker = useRef<HTMLElement>(null);
@@ -587,13 +670,22 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }
 
   const publishParams = new URLSearchParams();
-  if (place) placeToParams(place, publishParams);
+  const postingLocation = place;
+  if (postingLocation) placeToParams(postingLocation, publishParams);
 
-  function revealDestination(destination: PlaceSuggestion, trigger?: HTMLElement, scroll = false) {
+  function revealDestination(destination: PlaceSuggestion, trigger?: HTMLElement, scroll = false, area?: string) {
     const anchored = startOpening(destination, trigger, scroll);
-    travelTo(destination, anchored);
+    travelTo(destination, anchored, area);
     requestAnimationFrame(() => cityPicker.current?.focus({ preventScroll: true }));
   }
+  function revealPlace(destination: PlaceSuggestion) {
+    const parent = live?.cities.find(candidate => candidate.locations?.some(location =>
+      sameCity(location, destination) || (location.country === destination.country
+        && location.names.some(name => noticeGlobeCityKey(name, location.country) === noticeGlobeCityKey(destination.name, destination.country))
+        && distanceKm(location, destination) <= 40)));
+    revealDestination(parent ?? destination, undefined, true);
+  }
+
   function dismissCityPicker() {
     if (closing) return;
     pendingOpening.current = null;
@@ -641,9 +733,14 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const heading = live || review?.inHomepage ? <h2 ref={globeHeading} tabIndex={-1} id="noticeglobe-heading" className={styles.heading}><img className={styles.lettering} src="/brand-lab/noticeglobe/heading.png" alt="The NoticeGlobe" /></h2>
         : <h1 id="noticeglobe-heading" className={styles.heading}><img className={styles.lettering} src="/brand-lab/noticeglobe/heading.png" alt="The NoticeGlobe" /></h1>;
 
-  const cityPanorama = place && live && (live.activity || !live.restricted) && (
-    <CityPostcard artworkUrl={loaded ? live.artworkUrl : undefined} neutralFallback={!live.reviewOnly}
-      paused={paused || live.sceneryPaused} season={live.postcardSeason} name={place.name} country={place.country} lat={place.lat} lng={place.lng} compact={!live.activity} quiet={!live.restricted && Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />
+  const panoramaPlace = loaded ? live?.panoramaPlace ?? place : place;
+  const cityPanorama = panoramaPlace && live && (live.activity || !live.restricted) && (
+    <Suspense fallback={<div role="status" className={styles.cityArtworkPlaceholder}>
+      {de ? "Panorama wird geladen …" : "Loading panorama…"}
+    </div>}>
+      <CityPostcard de={de} artworkUrl={loaded ? live.artworkUrl : undefined} neutralFallback={!live.reviewOnly}
+        paused={paused || live.sceneryPaused} season={live.postcardSeason} name={panoramaPlace.name} country={panoramaPlace.country} lat={panoramaPlace.lat} lng={panoramaPlace.lng} compact={!live.activity} quiet={!live.restricted && Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />
+    </Suspense>
   );
 
   return <section className={`${styles.shell} ${live ? styles.integrated : ""} ${discovery ? styles.refined : ""}`} aria-labelledby="noticeglobe-heading" lang={de ? "de" : "en"}>
@@ -670,7 +767,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             if (!event.currentTarget.contains(event.relatedTarget)) setStageFocused(false);
           }}
           onPointerDown={e => {
-            if (artwork || (e.target as HTMLElement).closest("button, [data-globe-expansion]") || (e.pointerType === "mouse" && e.button !== 0)) return;
+            if (artwork || expansion || (e.target as HTMLElement).closest("button, #noticeglobe-cluster-destinations") || (e.pointerType === "mouse" && e.button !== 0)) return;
             cancelAnimationFrame(turn.current);
             turn.current = 0;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -678,24 +775,28 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             setDragging(true);
           }} onPointerMove={movePointer} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
           onKeyDown={e => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              dismissCityPicker();
+              return;
+            }
             if (e.target !== stage.current || artwork || expansion) return;
             const key = e.key;
             if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home"].includes(key)) return;
             e.preventDefault();
-                    setPaused(true);
+            setPaused(true);
             if (key === "Home") resetWorldwide();
             else move(key === "ArrowLeft" ? -12 : key === "ArrowRight" ? 12 : 0, key === "ArrowUp" ? 10 : key === "ArrowDown" ? -10 : 0);
           }}>
-          <GlobeCanvas view={view} palette={review?.palette} sun={sun} night={night} onFailure={handleGlobeFailure} />
-          {sun && night !== "previous" && !globeFailed && <NightLights view={view} sun={sun} baseline={night === "baseline"}
+          <GlobeCanvas view={view} palette={review?.palette} sun={sun} night={night} onFailure={handleGlobeFailure} onReady={handleGlobeReady} />
+          {globeReady && sun && night !== "previous" && !globeFailed && <NightLights view={view} sun={sun} baseline={night === "baseline"}
             shimmering={!rotationStopped && !artwork && !panelOpen && !showDirectory && !detail} />}
-          {atmosphere === "thread" && !globeFailed && <ShootingStar view={view}
+          {globeReady && atmosphere === "thread" && !globeFailed && <ShootingStar view={view}
             running={inView && !artwork && !reduced && !paused && !destinationPaused && !dragging
               && !panelOpen && !detail && !cluster && !expansion && markerInfo === null && !stageFocused && !showDirectory} />}
-          {globeFailed && <p className={styles.globeUnavailable}>{de ? "Der Globus ist gerade nicht verfügbar." : "The globe is temporarily unavailable."}</p>}
-          {!artwork && !globeFailed && (live ? [...markerGroups].sort((a, b) => Number(b.indices.includes(city ?? -1)) - Number(a.indices.includes(city ?? -1))
-        || featurePriority(b) - featurePriority(a)
-        || Number(Boolean(b.homes || b.searches)) - Number(Boolean(a.homes || a.searches))).slice(0, visibleNoticeGlobePinLimit) : markerGroups).map(group => {
+          {!globeReady && !globeFailed && <p role="status" className={styles.globeUnavailable}>{de ? "Globus wird geladen …" : "Loading the globe…"}</p>}
+          {globeFailed && <p role="status" className={styles.globeUnavailable}>{de ? "Der Globus ist gerade nicht verfügbar." : "The globe is temporarily unavailable."}</p>}
+          {!artwork && globeReady && !globeFailed && markerGroups.map(group => {
             const names = group.indices.map(i => cities[i].name).join(", ");
             const { homes, searches } = group;
             const clustered = group.indices.length > 1;
@@ -707,36 +808,39 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               Math.abs(other.x - group.x) * stageWidth < 42 && other.y < group.y &&
               (group.y - other.y) * stageWidth < 45);
             const principal = selected && selectedCity !== null ? cities[selectedCity] : cities[group.indices[0]];
-            const kind = live && "homes" in principal && "searches" in principal ? noticeGlobePinKind(Boolean(principal.homes), Boolean(principal.searches))
+            const kind = !clustered && live && "homes" in principal && "searches" in principal ? noticeGlobePinKind(Boolean(principal.homes), Boolean(principal.searches))
               : noticeGlobePinKind(homes > 0, searches > 0);
             const activityLabel = kind === "both" ? (de ? "Angebote und Gesuche" : "Home offers and searches")
               : kind === "home" ? (de ? "Wohnungsangebote" : "Home offers") : kind === "search" ? (de ? "Wohnungsgesuche" : "Home searches") : (de ? "Entdecken" : "Discover");
             return <button type="button" className={styles.globeMarker} key={markerKey} data-pin-cities={group.indices.join(" ")}
               style={{left:`${Number((group.x * 100).toFixed(4))}%`,top:`calc(${Number((group.y * 100).toFixed(4))}% - ${pixelPins && !group.dot ? pinSize / 2 : 0}px)`}}
-              data-selected={selected} data-secondary={group.dot || undefined} data-destination={clustered && !selected ? undefined : principal.country + ":" + principal.name} aria-label={clustered && discovery ? `${label}: ${names}` : pixelPins && !clustered ? `${label} · ${activityLabel}` : label} aria-controls={discovery && panelOpen ? "globe-discovery-panel" : undefined}
+              data-selected={selected} data-secondary={group.dot || undefined} data-destination={clustered ? undefined : principal.country + ":" + principal.name} aria-label={clustered && discovery ? `${label}: ${names}` : pixelPins && !clustered ? `${label} · ${activityLabel}` : label} aria-controls={expansion?.key === markerKey ? "noticeglobe-cluster-destinations" : discovery && !clustered && panelOpen ? "globe-discovery-panel" : undefined}
               aria-pressed={clustered ? undefined : selected}
               aria-expanded={clustered && discovery ? expansion?.key === markerKey : undefined}
-              aria-haspopup={clustered && discovery ? "dialog" : undefined}
+              aria-haspopup={clustered && discovery ? "listbox" : undefined}
               onMouseEnter={() => setMarkerInfo(markerKey)} onMouseLeave={event => { if (!event.currentTarget.matches(":focus-visible")) setMarkerInfo(null); }}
               onFocus={() => setMarkerInfo(markerKey)} onBlur={() => setMarkerInfo(null)}
               onClick={event => {
                 if (!discovery) { show(group.items, group.indices, event.currentTarget); return; }
                 opener.current = event.currentTarget;
                 if (!clustered) { selectCityFromPicker(group.indices[0], true); return; }
+                const destinations = group.indices.map(index => cities[index]).sort((a,b) => a.name.localeCompare(b.name) || a.country.localeCompare(b.country));
                 if (expansion?.key === markerKey) { setExpansion(undefined); return; }
                 cancelAnimationFrame(turn.current);
                 turn.current = 0;
                 setShowDirectory(false);
                 setMarkerInfo(null);
                 setExpansion({
-                  key: markerKey, x: group.x, y: group.y, trigger: event.currentTarget,
-                  destinations: group.indices.map(index => cities[index]).sort((a,b) => a.name.localeCompare(b.name)),
+                  key: markerKey, x: group.x, y: group.y - (group.dot ? 0 : pinSize / 2 / stageWidth),
+                  trigger: event.currentTarget, destinations,
                 });
                 requestAnimationFrame(() => expansionElement.current?.querySelector("button")?.focus({ preventScroll: true }));
               }}>
-              {discovery && !selected && !expansion && markerInfo === markerKey && <span data-below={group.y < .15 || anchorBelow || undefined} className={styles.markerTooltip} aria-hidden="true"
+              {discovery && !clustered && !expansion && markerInfo === markerKey && <span data-below={group.y < .15 || anchorBelow || undefined} className={styles.markerTooltip} aria-hidden="true"
                 style={{ "--tooltip-offset": `${tooltipX - group.x * stageWidth}px` } as CSSProperties}>{label}</span>}
-              {group.dot ? <MicroPin /> : pixelPins ? <span data-pin-visual className={styles.pinStack} data-cluster={clustered}>
+              {group.dot ? <span className={styles.microCluster} data-cluster={clustered}>
+                {clustered && <MicroPin />}<MicroPin />
+              </span> : pixelPins ? <span data-pin-visual className={styles.pinStack} data-cluster={clustered}>
                 {clustered && !selected && <PixelPin kind={kind === "both" ? "home" : kind} size={pinSize} />}
                 <PixelPin kind={clustered && !selected && kind === "both" ? "search" : kind} size={pinSize} />
               </span> : <>
@@ -746,35 +850,32 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               </>}
             </button>;
           })}
-          {expansion && fan.length > 0 && <div ref={expansionElement} data-globe-expansion role="dialog" aria-label={nearbyLabel}
-            className={styles.clusterFan}>
-            <svg className={styles.clusterLinks} viewBox="0 0 100 100" aria-hidden="true">
-              {expandedCities.map(({ destination, point }, index) => <line key={destination.label}
-                x1={point.x * 100} y1={point.y * 100} x2={fan[index].x * 100} y2={fan[index].y * 100} />)}
-            </svg>
-            {expandedCities.map(({ destination, point }, index) => {
-              const position = fan[index];
-              return <button key={destination.label} type="button" className={styles.clusterFanPin}
-                aria-label={destination.name} data-side={position.side}
-                style={{
-                  left: `${position.x * 100}%`, top: `${position.y * 100}%`,
-                  "--fan-x": `${(point.x - position.x) * stageWidth}px`, "--fan-y": `${(point.y - position.y) * stageWidth}px`,
-                  "--fan-label-width": `${position.labelWidth}px`, "--fan-spacing": `${position.spacing}px`,
-                } as CSSProperties}
-                onClick={event => {
-                  opener.current = expansion.trigger;
-                  revealDestination(destination, event.currentTarget, true);
-                }}>
-                <MicroPin /><span aria-hidden="true" className={styles.clusterName}>{destination.name}</span>
-              </button>;
-            })}
+          {expansion && <div ref={expansionElement} popover="manual" className={styles.clusterDropdown}>
+            <DropdownOptions id="noticeglobe-cluster-destinations"
+            label={nearbyLabel} className={styles.clusterOptions}
+            optionIcon="/brand-lab/noticeglobe/pin-micro.png"
+            options={expansion.destinations.map((destination, index) => ({ value: String(index),
+              label: destination.name + (expansion.destinations.some(other => other !== destination && other.name === destination.name)
+                ? `, ${countryName(destination.country, de ? "de" : "en")}` : "") }))}
+            onDismiss={restoreFocus => {
+              setExpansion(undefined);
+              if (restoreFocus) requestAnimationFrame(() =>
+                (expansion.trigger.isConnected ? expansion.trigger : stage.current)?.focus({ preventScroll: true }));
+            }}
+            onSelect={index => {
+              opener.current = expansion.trigger;
+              revealDestination(expansion.destinations[Number(index)], expansion.trigger, true);
+            }} />
+            <span className={styles.clusterScrollbar} aria-hidden="true"><span /></span>
           </div>}
+
         </div>
         {!artwork && <>
           {discovery ? <div className={styles.discoveryTools}>
             <ReviewControl icon={rotationStopped ? "play" : "pause"}
               label={rotationStopped ? (de ? "Globus weiterdrehen" : "Resume globe") : (de ? "Globus anhalten" : "Pause globe")}
-              disabled={reduced || globeFailed} pressed={paused || destinationPaused} onClick={() => { setDestinationPaused(false); setPaused(!rotationStopped); }} />
+              disabled={reduced || globeFailed} pressed={paused || destinationPaused}
+              onClick={() => { setDestinationPaused(false); setPaused(!rotationStopped); }} />
             <button type="button" ref={directoryButton} className={`v6-link font-retro ${styles.destinationToggle}`} aria-expanded={showDirectory}
               aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
                 if (showDirectory) { setShowDirectory(false); return; }
@@ -788,8 +889,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               }
             }}>
               <label className="sr-only" htmlFor="globe-destination">{browseLabel}</label>
-              <PlaceInput id="globe-destination" place={null} inlineSuggestions knownPlaces={cities}
-                placeholder={de ? "Stadt eingeben..." : "Enter a city..."} onChange={destination => { if (destination) revealDestination(destination, undefined, true); }} />
+              <PlaceInput id="globe-destination" place={null} inlineSuggestions knownPlaces={knownPlaces} destinationSearch
+                placeholder={de ? "Ort eingeben..." : "Enter a destination..."} onChange={destination => { if (destination) revealPlace(destination); }} />
             </div>}
           </div> : <div className={styles.under}>
             <div className={styles.legend}><span><i className={styles.homePin} />{labels.home}</span><span><i className={styles.searchPin} />{labels.search}</span></div>
@@ -814,7 +915,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       {panelOpen && place && <section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
         className={styles.postcardWindow} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
         onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); dismissCityPicker(); } }}>
-        <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${place.name}, ${countryName(place.country)}`}</h3>}
+        <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${destinationTitle}, ${countryName(place.country)}`}</h3>}
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Fenster schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
         <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>
           {cityPanorama && (live?.restricted ? (
@@ -829,15 +930,26 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           {live?.restricted ? (
             <CommunityAccess de={de} activity={live.activity} />
           ) : <>
+            {place.name === "Uckermark" && place.country === "DE" && <p className="mb-1 text-[0.6875rem] text-ink-muted">
+              © <a href="https://www.bkg.bund.de">BKG</a> (2026), <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>
+            </p>}
             <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
               {(["home", "search"] as const).map(kind => <button key={kind} type="button"
                 className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind}
                 onClick={() => { setTab(kind); setSlide(0); }}>{cityTabLabels[kind]}</button>)}
             </div>
+            {surroundingScope && <div role="group" aria-label={de ? "Gebiet auswählen" : "Destination scope"} className={styles.destinationFilter}>
+              {([{ value: "", label: de ? "Alle" : "All" }, { value: "city", label: place.name }, { value: "surroundings", label: de ? "Umgebung" : "Surroundings" }]).map(scope =>
+                <button key={scope.value} type="button" aria-pressed={(live?.area ?? "") === scope.value}
+                  className="font-retro" onClick={() => {
+                    setSlide(0);
+                    updateListings(place, scope.value || undefined);
+                  }}>{scope.label}</button>)}
+            </div>}
             <div className={styles.listingSlot}
               data-postings={hasPostings || undefined} aria-busy={Boolean(live && !loaded)}>
             {postcards.length ? (
-              <div className={styles.postcardCard} aria-live="polite">
+              <div className={styles.postcardCard} data-mobile-vertical={live?.mobileVerticalOffers || undefined} aria-live="polite">
                 {categories.flatMap(({ kind, postcards: categoryCards }) => categoryCards.map((card, index) => {
                   const activeCategory = kind === activeTab;
                   const visible = activeCategory && index === visibleSlide;
@@ -850,21 +962,21 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             ) : live && !loaded ? <span className="sr-only" role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</span>
             : !cards ? <p role="status">{de ? "Beiträge sind gerade nicht verfügbar." : "Listings are temporarily unavailable."}</p>
             : null}
-            {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={place.name} tab={activeTab}
+            {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={listingScopeTitle} tab={activeTab}
               prefill={publishParams.toString()}
               preview={live?.reviewOnly} />}
 
             {genuineCards.length > 0 && (
               <div className={styles.postcardFooter}>
                 {postcards.length > 1 && <div className={styles.postcardArrows}>
-                  <button type="button" className="btn btn-secondary" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
-                    disabled={slide === 0} onClick={() => setSlide(slide - 1)}>‹</button>
-                  <button type="button" className="btn btn-secondary" aria-label={de ? "Nächster Beitrag" : "Next listing"}
-                    disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}>›</button>
+                  <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
+                    disabled={slide === 0} onClick={() => setSlide(slide - 1)}><span aria-hidden="true">‹</span></button>
+                  <button type="button" aria-label={de ? "Nächster Beitrag" : "Next listing"}
+                    disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
                 </div>}
-                {!live?.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{activeTab === "home"
-                  ? de ? `Alle Angebote in ${place.name} ›` : `See all homes in ${place.name} ›`
-                  : de ? `Alle Gesuche in ${place.name} ›` : `See all searches in ${place.name} ›`}</Link>}
+                {!live?.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{de
+                  ? `Alle ${activeTab === "home" ? "Angebote" : "Gesuche"} in ${listingScopeTitle}\u00a0›`
+                  : `See all ${activeTab === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place.name}` : `in ${listingScopeTitle}`}\u00a0›`}</Link>}
               </div>
             )}
             </div>

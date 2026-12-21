@@ -1,5 +1,6 @@
 "use client";
 
+import { advertisedPrice } from "@/lib/accommodation-cost";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -69,7 +70,9 @@ export function SearchResultsMap({
 }
 
 function toPin(l: ResultListing, isNearMiss: boolean): MapPin {
+  const price = advertisedPrice(l, l.currency);
   return {
+    advertisedPrice: price.text, costQualification: price.qualification ?? undefined,
     id: l.id, lat: l.lat, lng: l.lng, title: l.title,
     pricePerNightCents: l.pricePerNightCents, fixedStayPrice: l.fixedStayPrice, currency: l.currency, isNearMiss,
   };

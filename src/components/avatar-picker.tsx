@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { decodePhoto, PHOTO_ACCEPT } from "@/lib/decode-photo";
 import { RetroDialog } from "./v6/retro-dialog";
 import { MAX_ORIGINAL_PHOTO_BYTES } from "@/lib/photos";
 import { Avatar } from "./avatar";
-import { lionAvatarId, lionAvatarIds, lionAvatarLabels, lionAvatarsEnabled, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
+import { lionAvatarId, lionAvatarIds, lionAvatarLabels, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
 
 /** Profile photos are shown small: a 512px square is plenty. */
 const AVATAR_SIZE = 512;
@@ -23,9 +24,8 @@ export function AvatarPicker({
   const [preview, setPreview] = useState<string | null>(initialImage);
   const [uploading, setUploading] = useState(false);
   const [source, setSource] = useState<ImageBitmap | null>(null);
-  const showLions = lionAvatarsEnabled();
   const caption = de ? "Oder wähle deinen kleinen Löwen." : "Or choose your little lion.";
-  const selected = lionAvatarId(preview) ?? (preview ? undefined : "classic");
+  const selected = lionAvatarId(preview);
   const isPhoto = Boolean(preview && !lionAvatarId(preview));
 
   useEffect(() => () => {
@@ -45,7 +45,7 @@ export function AvatarPicker({
     try {
       const file = await input();
       if (file.size > MAX_ORIGINAL_PHOTO_BYTES) throw new Error();
-      setSource(await createImageBitmap(file, { imageOrientation: "from-image" }));
+      setSource(await decodePhoto(file));
     } catch {
       onError(de ? "Dieses Foto konnte nicht geöffnet werden." : "Couldn't open that photo.");
     } finally {
@@ -63,11 +63,10 @@ export function AvatarPicker({
         <Avatar name={name} image={preview} size={72} />
         <div className="flex flex-wrap gap-2">
           <label className="btn btn-secondary relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-petrol">
-            <input suppressHydrationWarning type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading}
+            <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} className="sr-only" disabled={uploading}
                    onChange={(e) => { const file = e.target.files?.[0]; if (file) void openCrop(async () => file); e.target.value = ""; }} />
             {uploading ? (de ? "Wird geöffnet…" : "Opening…")
-              : showLions ? (de ? "Foto hochladen" : "Upload a photo")
-              : isPhoto ? "Replace photo" : "Add a photo"}
+              : (de ? "Foto hochladen" : "Upload a photo")}
           </label>
           {isPhoto && <button type="button" className="btn btn-secondary" disabled={uploading} onClick={() => {
             if (preview) void openCrop(async () => {
@@ -76,14 +75,13 @@ export function AvatarPicker({
               return response.blob();
             });
           }}>{de ? "Ausschnitt anpassen" : "Adjust crop"}</button>}
-          {!showLions && isPhoto && (
+          {isPhoto && (
             <button type="button" onClick={() => { setPreview(null); onPhoto(null); onChange({ avatarKey: null }); }}
               className="btn btn-secondary" disabled={uploading}>Remove</button>
           )}
         </div>
       </div>
-      {showLions && (
-        <div className="space-y-2">
+      <div className="space-y-2">
           <p className="text-sm text-ink-muted">{caption}</p>
           <div role="group" aria-label={caption} className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
             {lionAvatarIds.map(id => (
@@ -101,8 +99,7 @@ export function AvatarPicker({
               </button>
             ))}
           </div>
-        </div>
-      )}
+      </div>
       {source && <PortraitCrop bitmap={source} de={de} onClose={closeCrop} onConfirm={file => {
         setPreview(URL.createObjectURL(file));
         onPhoto(file);
@@ -125,13 +122,14 @@ function PortraitCrop({ bitmap, de, onClose, onConfirm }: {
   const [error, setError] = useState(false);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const side = Math.min(bitmap.width, bitmap.height) / zoom;
+  const outputSize = Math.max(1, Math.min(AVATAR_SIZE, Math.floor(side)));
   useEffect(() => {
     const context = canvas?.getContext("2d");
     if (!context) return;
     context.fillStyle = "#FAF6EF";
-    context.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
-    context.drawImage(bitmap, (bitmap.width - side) * x / 100, (bitmap.height - side) * y / 100, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-  }, [bitmap, canvas, side, x, y]);
+    context.fillRect(0, 0, outputSize, outputSize);
+    context.drawImage(bitmap, (bitmap.width - side) * x / 100, (bitmap.height - side) * y / 100, side, side, 0, 0, outputSize, outputSize);
+  }, [bitmap, canvas, outputSize, side, x, y]);
 
   function confirm() {
     if (!canvas || saving) return;
@@ -147,7 +145,7 @@ function PortraitCrop({ bitmap, de, onClose, onConfirm }: {
       <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>{de ? "Abbrechen" : "Cancel"}</button>
       <button type="button" className="btn btn-primary" disabled={saving} onClick={confirm}>{de ? "Ausschnitt übernehmen" : "Use this crop"}</button>
     </div>}>
-    <canvas ref={setCanvas} width={AVATAR_SIZE} height={AVATAR_SIZE} role="img"
+    <canvas ref={setCanvas} width={outputSize} height={outputSize} role="img"
       aria-label={de ? "Quadratische Fotovorschau" : "Square photo preview"}
       className="mx-auto block aspect-square w-full max-w-[min(16rem,35dvh)] border border-petrol" />
     <p className="my-2 text-sm text-ink-muted">{de ? "Empfohlen: mindestens 512 × 512 Pixel." : "Recommended source size: at least 512 × 512 pixels."}</p>

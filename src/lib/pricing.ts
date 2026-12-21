@@ -12,7 +12,7 @@
  */
 
 import { formatMoney } from "./currency";
-import { formatRange, fromDayNumber, toDayNumber } from "./dates";
+import { rentalDateRange, formatRange, fromDayNumber, toDayNumber } from "./dates";
 
 export { formatMoney };
 
@@ -74,7 +74,7 @@ export function cheapestPerNightCents(p: Prices): number {
     const { cents, startDay, endDay } = p.fixedStayPrice;
     return Math.round(cents / (endDay - startDay));
   }
-  const rates = quotedRates(p).map(([period, cents]) => Math.round(cents / NIGHTS_IN[period]));
+  const rates = quotedRates(p).map(([period, cents]) => cents / NIGHTS_IN[period]);
   return rates.length === 0 ? 0 : Math.min(...rates);
 }
 
@@ -194,13 +194,15 @@ const PERIOD_LABEL: Record<PricePeriod, string> = {
   month: "month",
 };
 
-export function formatRate(cents: number, period: BudgetPeriod, currency: string): string {
-  if (period === "total") return `${formatMoney(cents, currency, true)} total`;
-  return `${formatMoney(cents, currency)} / ${PERIOD_LABEL[period]}`;
+export function formatRate(cents: number, period: BudgetPeriod, currency: string, locale: "en" | "de" = "en", exact = false): string {
+  if (period === "total") return `${formatMoney(cents, currency, true, locale)} ${locale === "de" ? "insgesamt" : "total"}`;
+  const unit = locale === "de" ? { night: "Nacht", week: "Woche", month: "Monat" }[period] : PERIOD_LABEL[period];
+  return `${formatMoney(cents, currency, exact, locale)} / ${unit}`;
 }
 
-export function formatFixedStayPrice(price: FixedStayPrice, currency: string): string {
-  return `${formatMoney(price.cents, currency, true)} total · ${formatRange(price.startDay, price.endDay)}`;
+export function formatFixedStayPrice(price: FixedStayPrice, currency: string, locale: "en" | "de" = "en"): string {
+  const dates = locale === "de" ? rentalDateRange(price.startDay, price.endDay, locale) : formatRange(price.startDay, price.endDay);
+  return `${formatRate(price.cents, "total", currency, locale)} · ${dates}`;
 }
 
 export function acceptsFixedStay(price: FixedStayPrice | null | undefined, stay: StaySpan): boolean {
@@ -208,9 +210,9 @@ export function acceptsFixedStay(price: FixedStayPrice | null | undefined, stay:
 }
 
 /** "€40 / night · €250 / week" — every rate the host quoted. */
-export function formatAllRates(p: Prices, currency: string): string {
-  if (p.fixedStayPrice) return formatFixedStayPrice(p.fixedStayPrice, currency);
-  return quotedRates(p).map(([period, cents]) => formatRate(cents, period, currency)).join(" · ");
+export function formatAllRates(p: Prices, currency: string, locale: "en" | "de" = "en"): string {
+  if (p.fixedStayPrice) return formatFixedStayPrice(p.fixedStayPrice, currency, locale);
+  return quotedRates(p).map(([period, cents]) => formatRate(cents, period, currency, locale)).join(" · ");
 }
 
 /* ---------------------------------------------------------------- budgets */
@@ -249,10 +251,10 @@ export function periodsInStay(period: PricePeriod, stay: number | StaySpan): num
  * month is taken as 30 nights.
  */
 export function budgetPerNight(cents: number, period: PricePeriod, stay?: number | StaySpan): number {
-  if (!stay) return Math.round(cents / NIGHTS_IN[period]);
+  if (!stay) return cents / NIGHTS_IN[period];
   const nights = splitStay(stay).nights;
-  if (nights < 1) return Math.round(cents / NIGHTS_IN[period]);
-  return Math.round((cents * periodsInStay(period, stay)) / nights);
+  if (nights < 1) return cents / NIGHTS_IN[period];
+  return (cents * periodsInStay(period, stay)) / nights;
 }
 
 /** Nights one budget period stands for in this stay (for "€X/month over"). */
@@ -269,5 +271,7 @@ export function nightsPerPeriod(period: PricePeriod, stay: number | StaySpan): n
  * within a €40/night budget for a 5-night stay.
  */
 export function stayPricePerNight(p: Prices, stay: number | StaySpan): number {
-  return quoteForStay(p, stay)?.perNightCents ?? cheapestPerNightCents(p);
+  const quote = quoteForStay(p, stay);
+  const nights = typeof stay === "number" ? stay : stay.checkOut - stay.checkIn;
+  return quote ? quote.totalCents / nights : cheapestPerNightCents(p);
 }

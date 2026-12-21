@@ -1,86 +1,99 @@
+import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { ResultHost } from "@/lib/search";
-import { ListingPhotograph } from "@/components/listing-photograph";
-import { Avatar } from "@/components/avatar";
+import { ListingPhotograph, MissingListingPhotograph } from "@/components/listing-photograph";
+import { ProfileSticker } from "@/components/profile-sticker";
 import type { ShowcaseHome } from "@/lib/showcase";
-import { compactDateRange } from "@/lib/dates";
+import { rentalDateHint, rentalDateRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { cardPhotoAspect, cardPhotoFrame, polaroidGridCard } from "./polaroid";
-import { formatMoney, quotedRates } from "@/lib/pricing";
+import { advertisedPrice } from "@/lib/accommodation-cost";
 import { Icon } from "@/components/v3/kit";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, discovery = false, previewOnly = false }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, profileHref, discovery = false, previewOnly = false, swap = false, stickerPlacement = "below" }: {
   home: CardHome;
+  swap?: boolean;
+  stickerPlacement?: "below" | "beside";
   locale?: "en" | "de";
   footer?: React.ReactNode;
   href?: string;
   match?: React.ReactNode;
   discovery?: boolean;
+  profileHref?: string;
   previewOnly?: boolean;
   /** Null is a homepage preview with no visible host identity. */
   homepageHost?: ResultHost | null;
 }) {
   const de = locale === "de";
-  const rate = quotedRates(home).at(-1);
-  const price = home.fixedStayPrice
-    ? `${formatMoney(home.fixedStayPrice.cents, home.currency)} ${de ? "gesamt" : "total"}`
-    : rate ? `${formatMoney(rate[1], home.currency)} / ${de ? { night: "Nacht", week: "Woche", month: "Monat" }[rate[0]] : rate[0]}` : null;
+  const price = advertisedPrice(home, home.currency, locale);
   const destination = href ?? `/listing/${home.id}${de ? "?lang=de" : ""}`;
   const homepage = homepageHost !== undefined;
-  const hostName = homepageHost?.name?.trim().split(/\s+/)[0];
+  const hostName = homepageHost?.name?.trim();
+  const portrait = hostName && <ProfileSticker compact name={hostName} image={homepageHost?.image} preferences={homepageHost?.profileSticker} />;
   const photos = home.photoKeys?.length ? home.photoKeys : home.coverPhotoKey ? [home.coverPhotoKey] : [];
+  const cover = photos[0] ? <div className={cardPhotoAspect}>
+    <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
+      className="block size-full object-cover" loading="lazy" />
+  </div> : <MissingListingPhotograph locale={locale} className={cardPhotoAspect} />;
   const [next, ...later] = home.blocks;
   const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 
   return (
-    <article data-discovery-card="offer" className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
-      {photos.length > 0 ? (homepage ? (
-        <div className={cardPhotoFrame}>
-          <div className={cardPhotoAspect}>
-            <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
-              className="block size-full object-cover" loading="lazy" />
-          </div>
+    <article data-discovery-card="offer" data-offer-sticker-placement={stickerPlacement} data-listing-group={!previewOnly || undefined} className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
+      {photos.length > 0 && !homepage && !previewOnly ? (
+        <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
+          href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />
+      ) : (
+        <div className={cardPhotoFrame} data-listing-artwork={!previewOnly || undefined}
+          data-postcard-photo={discovery || undefined} data-postcard-media={discovery || undefined}>
+          {previewOnly ? cover : <Link href={destination} prefetch={false} tabIndex={-1}
+            aria-label={home.title} data-listing-trigger className="block">{cover}</Link>}
+          {!homepage && <div aria-hidden className="explore-single-photo-strip" />}
         </div>
-      ) : <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
-        className="relative z-10" alignGridToolbar href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />) : discovery && <div className={cardPhotoFrame}>
-          <div className={`${cardPhotoAspect} grid place-items-center bg-background text-sm text-ink-muted`}>
-            {de ? "Noch kein Foto" : "No photo yet"}
-          </div>
-        </div>}
-      <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined}>
-        <div className="min-w-0 pt-2">
+      )}
+      <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined} data-offer-composition={discovery ? stickerPlacement : undefined}>
+        <div className="min-w-0 pt-2" data-offer-details>
           {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
-            <Link prefetch={false} href={destination} className="public-card-title line-clamp-2 text-petrol-deep underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:underline">
+            <Link prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 text-petrol-deep no-underline underline-offset-2">
               {home.title}
             </Link>}
           <p className="mt-1 truncate text-sm text-ink-muted" title={home.area}>{home.area} · {homeTypeCopy[locale].options[home.roomType]}</p>
+          {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
+            <Icon name="calendar" className="mt-0.5 size-4" />
+            <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale)}</span>
+          </p>}
           {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
             <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
-            <span>{compactDateRange(next.startDay, next.endDay, locale)}
-              {later.length > 0 && <> · +{later.length} {de ? "weitere" : "more"}</>}
-              {tentative && <> · {de ? "Teils nach Absprache" : "Some dates by agreement"}</>}
+            <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span>{rentalDateRange(next.startDay, next.endDay, locale)}
+              {(later.length > 0 || tentative) && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
+                {later.length > 0 && <>{discovery ? "" : " · "}+{later.length} {de ? "weitere" : "more"}</>}
+                {tentative && <>{!discovery || later.length > 0 ? " · " : ""}{de ? "Teils nach Absprache" : "Some dates by agreement"}</>}
+              </span>}
             </span>
           </p>}
-          {price && <p className="mt-1 text-sm font-semibold tabular-nums text-ink">{price}</p>}
+          {swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
+          {price.text && <p className="mt-1 text-sm font-semibold tabular-nums monetary-amount text-ink">{price.text}</p>}
+          {price.text && price.qualification && <p className="mt-0.5 text-xs text-ink-muted">{price.qualification}</p>}
         </div>
-        {(hostName || (discovery && !previewOnly)) && <div data-postcard-meta={discovery || undefined}
-          className={discovery ? "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" : "mt-auto"}>
-          {homepage && hostName && <div className={`flex items-center gap-2 text-sm text-petrol ${discovery ? "" : "pt-2"}`}>
-            <Avatar name={hostName} image={homepageHost?.image ?? null} size={discovery ? 32 : 24} />
-            <span>{hostName}</span>
-          </div>}
-          {discovery && !previewOnly && <Link prefetch={false} href={destination} className="relative z-10 inline-flex min-h-11 items-center self-start v6-link font-retro">
-            {de ? "Zuhause ansehen ›" : "View home ›"}
-          </Link>}
+        {homepage && hostName && <div data-postcard-meta={discovery || undefined}
+          className="mt-2 flex items-center gap-2 text-sm text-petrol">
+          {profileHref && !previewOnly ? <Link href={profileHref} aria-label={hostName} data-artwork-link
+            className="inline-flex min-w-0 min-h-11 items-center">{portrait}</Link>
+            : portrait}
         </div>}
+        {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
+          className="relative z-10 mt-1 inline-flex min-h-9 items-center v6-link font-retro">
+          {de ? "Zuhause ansehen ›" : "View home ›"}
+        </Link>}
       </div>
       {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}
-      {!homepage && footer && <div className="mt-auto pt-1">{footer}</div>}
+      {!homepage && footer && <div data-offer-footer className="mt-1">{footer}</div>}
     </article>
   );
 }

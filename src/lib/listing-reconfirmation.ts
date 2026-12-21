@@ -7,6 +7,7 @@ import { todayInBerlin } from "./dates";
 import { countActive, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type Executor, type PostKind } from "./post-limits";
 import { syncListingPost, syncSearchPost } from "./bot";
 
+// Legacy recovery helpers only. The V1.0 scheduler does not run this cycle.
 export const CONFIRMATION_DAYS = 28;
 export const CONFIRMATION_GRACE_DAYS = 3;
 export const CONFIRMATION_REMINDER_DAY = CONFIRMATION_DAYS + CONFIRMATION_GRACE_DAYS - 1;

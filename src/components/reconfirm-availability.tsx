@@ -3,7 +3,7 @@ import { Notification } from "@/components/v6/notification";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function ReconfirmAvailability({ kind, id, language = "en" }: { kind: "offer" | "search"; id: number; language?: "en" | "de" }) {
+export function ReconfirmAvailability({ kind, id, language = "en", paused = false }: { kind: "offer" | "search"; id: number; language?: "en" | "de"; paused?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -30,14 +30,15 @@ export function ReconfirmAvailability({ kind, id, language = "en" }: { kind: "of
   return (
     <div className="mt-3 space-y-2">
       <Notification tone="action" announce="off"
-        title={offer ? de ? "Noch verfügbar?" : "Is your home still available?" : de ? "Suchst du noch?" : "Still looking?"}
+        title={offer ? de ? "Noch verfügbar?" : "Is your home still available?" : de ? "Suchst du noch?" : "Still looking for a home?"}
         action={<button className="v6-link" type="button" disabled={busy} onClick={confirm}>
-          {offer ? de ? "Verfügbarkeit bestätigen" : "Confirm availability" : de ? "Suche bestätigen" : "Confirm search"}
+          {paused ? de ? "Prüfen und wieder veröffentlichen" : "Review and reactivate"
+            : offer ? de ? "Ja, noch verfügbar" : "Yes, still available" : de ? "Ja, ich suche noch" : "Yes, I’m still looking"}
           {" "}<span aria-hidden="true">›</span>
         </button>}
       >
-        {offer
-          ? de ? "Bitte bestätige, dass dein Zuhause noch frei ist." : "Please confirm that your home is still available."
+        {paused ? de ? "Dein Beitrag ist ausgeblendet, weil er nicht bestätigt wurde." : "This post is hidden because it wasn’t reconfirmed." : offer
+          ? de ? "Bitte bestätige, dass dein Zuhause noch frei ist." : "Just checking in. Is your home still available for the dates you posted?"
           : de ? "Bitte bestätige, dass du noch ein Zuhause suchst." : "Please confirm that you're still looking for a home."}
       </Notification>
       {errorMessage && <Notification tone="error">{errorMessage}</Notification>}

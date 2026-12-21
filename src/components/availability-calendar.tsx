@@ -1,9 +1,10 @@
+import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { AvailabilityDialog } from "@/components/availability-dialog";
 import { availabilityOverview } from "@/lib/availability-overview";
 import { Icon } from "@/components/v3/kit";
 import { AvailabilityMonths } from "@/components/availability-months";
-import { listingDateRange, listingDetailCopy, type ListingLocale } from "@/lib/listing-detail-copy";
-import { calendarMonth, fromDayNumber, todayInBerlin } from "@/lib/dates";
+import { listingDetailCopy, type ListingLocale } from "@/lib/listing-detail-copy";
+import { calendarMonth, fromDayNumber, rentalDateHint, rentalDateRange, todayInBerlin } from "@/lib/dates";
 import type { Block } from "@/lib/matching";
 
 /**
@@ -16,11 +17,15 @@ import type { Block } from "@/lib/matching";
 export function AvailabilityCalendar({
   blocks,
   flexibleDays,
+  openEndedStartDay,
+  minimumNights,
   locale = "en",
   popup = false,
 }: {
   blocks: Block[];
   flexibleDays: number[];
+  openEndedStartDay?: number | null;
+  minimumNights?: number | null;
   locale?: ListingLocale;
   popup?: boolean;
 }) {
@@ -28,15 +33,18 @@ export function AvailabilityCalendar({
   const today = todayInBerlin();
   const remaining = blocks.filter((block) => block.endDay > today);
   const { available, flexible, ranges, months } = availabilityOverview(remaining, flexibleDays);
-  if (!ranges.length) return <p className="text-sm text-ink-muted">{copy.noDates}</p>;
+  const open = openEndedStartDay != null;
+  if (!ranges.length && !open) return <p className="text-sm text-ink-muted">{copy.noDates}</p>;
 
-  const grids = months.map((key) => {
+  const monthsToShow = open ? [...new Set([...months, fromDayNumber(Math.max(today, openEndedStartDay)).slice(0, 7)])].sort() : months;
+  const grids = monthsToShow.map((key) => {
     const [year, month] = key.split("-").map(Number);
     return calendarMonth(year, month - 1, locale);
   });
 
   const calendar = (
     <div>
+    {open && <p className="mb-3 text-sm text-petrol">{formatOpenEnded(openEndedStartDay, minimumNights, locale)}</p>}
     <AvailabilityMonths locale={locale} months={grids.map((g) => (
         <div key={g.label}>
           <p className="text-sm font-medium mb-2">{g.label}</p>
@@ -52,7 +60,7 @@ export function AvailabilityCalendar({
                   key={i}
                   className={[
                     "text-xs py-1",
-                    available.has(day)
+                    (available.has(day) || open && day >= Math.max(openEndedStartDay, today))
                       ? flexible.has(day)
                         ? "bg-flexible-soft text-flexible font-medium"
                         : "bg-accent-soft text-accent-ink font-medium"
@@ -80,14 +88,16 @@ export function AvailabilityCalendar({
       <div className="flex items-start gap-2">
         <Icon name="calendar" className="mt-0.5 size-4 text-petrol" />
         <div className="min-w-0">
-          <p className="text-xs text-ink-muted" id="listing-available-dates">{copy.available}</p>
+          <p className="text-xs text-ink-muted" id="listing-available-dates">{copy.available}{!open && ` · ${rentalDateHint[locale]}`}</p>
           <ul className="mt-0.5 space-y-0.5" aria-labelledby="listing-available-dates">
-            {ranges.map(({ start, last, maybe }) => (
-              <li key={start} className={maybe ? "text-sm text-ink-muted" : "text-[1.0625rem] font-semibold text-petrol"}>
-                {listingDateRange(start, last, locale)}
-                {maybe && <span> · {copy.maybe}</span>}
-              </li>
-            ))}
+            {open && <li className="text-[1.0625rem] font-semibold text-petrol">{formatOpenEnded(openEndedStartDay, minimumNights, locale)}</li>}
+            {remaining.map(({ startDay, endDay }) => {
+              const tentative = flexibleDays.some(day => day >= Math.max(startDay, today) && day < endDay);
+              return <li key={startDay} className="text-[1.0625rem] font-semibold text-petrol">
+                {rentalDateRange(startDay, endDay, locale)}
+                {tentative && <span className="block text-xs font-normal text-ink-muted">{locale === "de" ? "Teils nach Absprache" : "Some dates by agreement"}</span>}
+              </li>;
+            })}
           </ul>
         </div>
       </div>

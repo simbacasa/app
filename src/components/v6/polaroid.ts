@@ -5,5 +5,7 @@ export const previewTitle = "public-card-title min-w-0 flex-1 line-clamp-2 h-[2l
 export const previewPrice = "max-w-[52%] truncate font-semibold tabular-nums";
 export const previewLocation = "block h-[1lh] truncate text-sm text-ink-muted";
 
-export const cardPhotoFrame = "border border-line bg-paper p-1 shadow-sm sm:p-[7px]";
+export const cardPhotoFrame = "bg-[#FAF6EF] px-1.5 pt-1.5 pb-2.5 shadow-[0_1px_3px_#57452b23] sm:px-2 sm:pt-2 sm:pb-3";
 export const cardPhotoAspect = "aspect-[4/3]";
+
+export const profileStickerFrame = `${polaroidFrame} flex flex-1 flex-col listing-preview`;

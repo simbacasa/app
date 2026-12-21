@@ -1,3 +1,4 @@
+import { PixelIcon, type PixelIconName } from "@/components/brand/v2/analog";
 /**
  * SimbaCasa V3, "Warm Web: analogue soul, digital community".
  *
@@ -202,28 +203,10 @@ export function RetroButton({ children, className = "", ...rest }: React.ButtonH
 
 /* ── Trust row ───────────────────────────────────────────────────────── */
 
-const ICONS = {
-  verified: <><circle cx="12" cy="12" r="9.2" strokeDasharray="2.4 1.6" /><path d="M7.8 12.3l2.8 2.8 5.6-6" /></>,
-  fair: <><ellipse cx="12" cy="6.5" rx="7" ry="2.6" /><path d="M5 6.5v4c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-4" /><path d="M5 10.5v4c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-4" /><path d="M5 14.5v3c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-3" /></>,
-  people: <><circle cx="8" cy="8.5" r="2.6" /><circle cx="16" cy="8.5" r="2.6" /><circle cx="12" cy="6.2" r="2.2" /><path d="M3 18c.4-3 2.5-5 5-5s4.6 2 5 5" /><path d="M11 18c.4-3 2.5-5 5-5s4.6 2 5 5" /></>,
-  room: <><path d="M3 18v-6h18v6M3 15h18M6 12V8.5h5V12M13 12V8.5h5V12" /></>,
-  person: <><circle cx="12" cy="8" r="3.4" /><path d="M5 20c.6-4 3.4-6.4 7-6.4s6.4 2.4 7 6.4" /></>,
-  calendar: <><rect x="4" y="5.5" width="16" height="14" rx="1.2" /><path d="M4 9.5h16M8.5 3.5v4M15.5 3.5v4M8 13h2M12 13h2M16 13h0.5M8 16.5h2M12 16.5h2" /></>,
-  heart: <path d="M12 19.5s-7.5-4.6-7.5-9.6A4 4 0 0 1 12 7.6a4 4 0 0 1 7.5 2.3c0 5-7.5 9.6-7.5 9.6z" />,
-  arrow: <path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" />,
-  pin: <><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
-  euro: <><path d="M17.5 7.2A6 6 0 1 0 17.5 16.8" /><path d="M4.5 10.5h8M4.5 13.5h8" /></>,
-} as const;
-export type IconName = keyof typeof ICONS;
+export type IconName = PixelIconName;
 
-/** Line icons, 1.6px, round: drawn for V3, one colour via currentColor. */
 export function Icon({ name, className = "size-5", title }: { name: IconName; className?: string; title?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
-         className={`shrink-0 ${className}`} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      {ICONS[name]}
-    </svg>
-  );
+  return <PixelIcon name={name === "pin" ? "location" : name} className={`shrink-0 ${className}`} title={title} />;
 }
 
 /**

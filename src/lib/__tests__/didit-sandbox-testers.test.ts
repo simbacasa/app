@@ -31,9 +31,12 @@ describe("Didit sandbox testers", () => {
     expect(sandboxTesters("*,user_a")).toBeNull();
   });
 
-  it('turns on for every staging user with "*"', () => {
+  it('rejects a staging wildcard "*"', () => {
     const config = diditSandboxConfig({ ...stagingEnv, DIDIT_SANDBOX_USER_IDS: "*" });
-    expect(config?.testers.has("signed_up_today")).toBe(true);
+    expect(config).toBeNull();
+    const isolated = diditSandboxConfig({ ...stagingEnv, DIDIT_SANDBOX_USER_IDS: "synthetic_user" });
+    expect(isolated?.testers.has("synthetic_user")).toBe(true);
+    expect(isolated?.testers.has("signed_up_today")).toBe(false);
   });
 
   it('stays off in production even with "*"', () => {

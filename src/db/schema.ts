@@ -1,3 +1,5 @@
+import type { RecurringMandatoryCost } from "@/lib/accommodation-cost";
+import type { StickerPreferences } from "@/lib/profile-sticker";
 import type { EmailDesign } from "@/lib/transactional-email/render";
 import type { ReportCategory } from "@/lib/report-categories";
 import type { UtilityStatus } from "@/lib/utilities";
@@ -44,6 +46,10 @@ export const users = pgTable("users", {
   accountEmailRequired: boolean("account_email_required").notNull().default(true),
   name: text("name"),
   image: text("image"),
+  profileSticker: jsonb("profile_sticker").$type<StickerPreferences>().default(sql`jsonb_build_object(
+    'colour', (ARRAY['ivory', 'sage', 'blue', 'lavender', 'peach', 'buttermilk'])[nextval('profile_sticker_colour_sequence')::integer],
+    'pattern', 'plain'
+  )`),
 
   /**
    * The Telegram account this person signs in with. Numeric and permanent,
@@ -236,6 +242,7 @@ export const listings = pgTable("listings", {
   fixedStayCents: integer("fixed_stay_cents"),
   fixedStayStartDay: integer("fixed_stay_start_day"),
   fixedStayEndDay: integer("fixed_stay_end_day"),
+  openEndedStartDay: integer("open_ended_start_day"),
   fixedStayPrice: jsonb("fixed_stay_price").$type<{ cents: number; startDay: number; endDay: number }>(),
   priceNightCents: integer("price_night_cents"),
   priceWeekCents: integer("price_week_cents"),
@@ -265,6 +272,8 @@ export const listings = pgTable("listings", {
   utilitiesIncluded: boolean("utilities_included"),
   utilityStatus: text("utility_status").$type<UtilityStatus>(),
   mandatoryCosts: text("mandatory_costs"),
+  oneTimeMandatoryCostCents: integer("one_time_mandatory_cost_cents"),
+  recurringMandatoryCost: jsonb("recurring_mandatory_cost").$type<RecurringMandatoryCost>(),
   depositCents: integer("deposit_cents").notNull().default(0), // 0 == no deposit
 
   // Hard requirements for many seekers, so requests can filter on them: a
@@ -481,9 +490,11 @@ export const housingRequests = pgTable("housing_requests", {
 
   // Half-open [check_in, check_out), like every other interval here.
   checkIn: integer("check_in").notNull(),
-  checkOut: integer("check_out").notNull(),
+  checkOut: integer("check_out"),
+  openEndedMinimumNights: integer("open_ended_minimum_nights"),
   requestedPeriods: jsonb("requested_periods").$type<{ startDay: number; endDay: number }[]>(),
   coveredPeriods: jsonb("covered_periods").$type<{ startDay: number; endDay: number }[]>(),
+  flexibleDuration: jsonb("flexible_duration").$type<import("@/lib/flexible-search").FlexibleDuration>(),
   datesFlexible: boolean("dates_flexible").notNull().default(false),
 
   roomType: text("room_type", { enum: ["whole_flat", "shared", "either"] }).notNull(),
@@ -939,4 +950,9 @@ export const cityArtworkVersions = pgTable("city_artwork_versions", {
 export const cityArtworkBudget = pgTable("city_artwork_budget", {
   period: text("period").primaryKey(),
   attempts: integer("attempts").notNull(),
+});
+
+export const noticeGlobeDestinationAssignments = pgTable("noticeglobe_destination_assignments", {
+  locationKey: text("location_key").primaryKey(),
+  destinationKey: text("destination_key").notNull(),
 });

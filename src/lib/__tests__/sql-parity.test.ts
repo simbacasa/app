@@ -22,6 +22,8 @@ import { todayInBerlin, toDayNumber } from "../dates";
 import { acceptsFixedStay, type FixedStayPrice } from "../pricing";
 import { isExactMatch, type HostTerms } from "../matching";
 import { exactMatchQuery, type SearchParams } from "../search-query";
+import { insideExploreRadius } from "../explore-radius";
+import { noticeboardNeighbourhood } from "../noticeboard-search";
 
 const offset = todayInBerlin() + 40 - toDayNumber("2026-03-01");
 const d = (date: string) => toDayNumber(date) + offset;
@@ -91,10 +93,10 @@ async function seed() {
   await sql(`DELETE FROM availability_blocks WHERE listing_id IN (${ids});`);
   await sql(`DELETE FROM listings WHERE id IN (${ids});`);
   await sql("DELETE FROM users WHERE id = 'pu';");
-  await sql("INSERT INTO users (id,email,email_verified,is_admin,is_banned,member_status,created_at,updated_at) VALUES ('pu','p@x.de',true,false,false,'member',now(),now());");
+  await sql("INSERT INTO users (id,email,email_verified,is_admin,is_banned,member_status,id_check_status,account_email_required,community_activation_required,created_at,updated_at) VALUES ('pu','p@x.de',true,false,false,'member','verified',false,false,now(),now());");
   for (const f of FIXTURES) {
-    await sql(`INSERT INTO listings (id,host_id,title,address,lat,lng,location,price_night_cents,fixed_stay_price,price_per_night_cents,room_type,max_guests,min_nights,max_nights,flinta_only,deposit_cents,status,created_at,updated_at)
-         VALUES (${f.id},'pu','L${f.id}','Berlin',52.5,13.4,ST_MakePoint(13.4,52.5)::geography,${f.fixed ? 'NULL' : f.price},${f.fixed ? `'${JSON.stringify(f.fixed)}'::jsonb` : 'NULL'},${f.price},'whole_flat',${f.guests},${f.min ?? "NULL"},${f.max ?? "NULL"},false,0,'published',0,0);`);
+    await sql(`INSERT INTO listings (id,host_id,title,address,lat,lng,location,price_night_cents,fixed_stay_cents,fixed_stay_start_day,fixed_stay_end_day,price_per_night_cents,room_type,max_guests,min_nights,max_nights,flinta_only,deposit_cents,status,created_at,updated_at)
+         VALUES (${f.id},'pu','L${f.id}','Berlin',52.5,13.4,ST_MakePoint(13.4,52.5)::geography,${f.fixed ? 'NULL' : f.price},${f.fixed?.cents ?? 'NULL'},${f.fixed?.startDay ?? 'NULL'},${f.fixed?.endDay ?? 'NULL'},${f.price},'whole_flat',${f.guests},${f.min ?? "NULL"},${f.max ?? "NULL"},false,0,'published',0,0);`);
     for (const [s, e] of f.blocks) {
       await sql(`INSERT INTO availability_blocks (listing_id,start_day,end_day) VALUES (${f.id},${d(s)},${d(e)});`);
     }
@@ -138,4 +140,37 @@ describe.skipIf(!hasDatabase)("SQL / TypeScript parity", () => {
 
     expect(mismatches).toEqual([]);
   }, 600_000);
+
+  it("uses the same radius boundary and explicit district rules as the application", async () => {
+    const centre = { lat: 52.52, lng: 13.405, radiusM: 25_000 };
+    const degrees = (m: number) => m / 6_371_008.771415059 * 180 / Math.PI;
+    const search = { ...SEARCHES[0], candidateListingId: 9001, near: centre };
+    for (const metres of [24_999.9, 25_000, 25_000.1, 25_100]) {
+      const lat = centre.lat + degrees(metres);
+      await db!`UPDATE listings SET location = ST_MakePoint(${centre.lng}, ${lat})::geography WHERE id = 9001`;
+      const q = exactMatchQuery(search);
+      const included = (await run(q.sql, q.binds)).length > 0;
+      expect(included).toBe(insideExploreRadius(centre, lat, centre.lng));
+      expect(included).toBe(metres <= 25_000);
+    }
+    await db!`UPDATE listings SET city = 'Berlin', country = 'DE', address = 'Berlin, Neukölln' WHERE id = 9001`;
+    const districts = ["Kreuzberg", "Neukölln"].map(noticeboardNeighbourhood);
+    const q = exactMatchQuery({ ...search, near: null, scope: { city: "Berlin", country: "DE", districts } });
+    for (const district of [null, "Mitte", "Neukölln", " Kreuzberg, Berlin "]) {
+      await db!`UPDATE listings SET neighbourhood = ${district} WHERE id = 9001`;
+      expect((await run(q.sql, q.binds)).length > 0).toBe(district !== null && districts.includes(noticeboardNeighbourhood(district)));
+    }
+    const wide = exactMatchQuery({ ...search, near: null, scope: { city: "Berlin", country: "DE", districts: [] } });
+    await db!`UPDATE listings SET neighbourhood = NULL WHERE id = 9001`;
+    expect(await run(wide.sql, wide.binds)).toHaveLength(1);
+    await db!`UPDATE listings SET city = 'Potsdam', neighbourhood = 'Babelsberg' WHERE id = 9001`;
+    expect(await run(wide.sql, wide.binds)).toHaveLength(0);
+    const surroundings = exactMatchQuery({ ...search, near: null,
+      scope: { city: "Berlin", country: "DE", districts: [], locationNames: ["Berlin", "Potsdam"] } });
+    expect(await run(surroundings.sql, surroundings.binds)).toHaveLength(1);
+    const [missing] = await db!`SELECT ST_DWithin(NULL::geography, ST_MakePoint(${centre.lng}, ${centre.lat})::geography, ${centre.radiusM}, false) IS TRUE AS included`;
+    expect(missing.included).toBe(insideExploreRadius(centre, null, null));
+
+  });
+
 });

@@ -719,8 +719,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   box-shadow: 3px 3px 0 #00525330;
 }
 
-.postcardWindow > :first-child button,
-.postcardArrows button {
+.postcardWindow > :first-child button {
   min-width: 44px;
   min-height: 44px;
   padding: 2px 6px;
@@ -749,6 +748,28 @@ button.globeMarker:is(:hover, :active, :focus) {
   text-decoration: none;
 }
 
+.destinationFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2vw, 16px);
+  margin: 0 0 8px;
+}
+
+.destinationFilter button {
+  min-height: 44px;
+  padding-inline: 5px;
+  color: #426662;
+}
+
+.destinationFilter button[aria-pressed="true"],
+.destinationFilter button:hover {
+  color: #014e4c;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.destinationFilter button:focus-visible { outline: 1px solid #014e4c; outline-offset: -1px; }
+
 .postcardTabs,
 .postcardArrows {
   display: flex;
@@ -763,16 +784,98 @@ button.globeMarker:is(:hover, :active, :focus) {
 
 .postcardArrows {
   justify-content: center;
-  margin-top: 6px;
+  margin-top: 0;
+  gap: 2px;
 }
+
+.postcardArrows button {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  color: #014e4c;
+  font: 1.125rem/1 var(--font-retro);
+}
+
+.postcardArrows button span {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border: 1px solid currentColor;
+  background: #faf6ef;
+  box-shadow: inset -2px -2px #014e4c24;
+}
+
+.postcardArrows button:disabled { opacity: .45; }
+.postcardArrows button:not(:disabled):hover span { background: #d7e7dc; }
+.postcardArrows button:not(:disabled):active span { box-shadow: inset 2px 2px #014e4c24; }
+.postcardArrows button:focus-visible { outline: 1px solid #014e4c; }
 
 .postcardCard {
   display: grid;
   gap: 8px;
 }
 
-.postcardCard article {
+.postcardCard article[data-discovery-card] {
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  align-items: start;
+  gap: clamp(8px, 1.4vw, 14px);
   min-width: 0;
+  padding: clamp(8px, 1.2vw, 12px) !important;
+  background: #faf6ed;
+  border-color: #dfd4c1;
+  box-shadow: 1px 2px 0 #014e4c0d;
+}
+
+.postcardCard [data-postcard-media]:not([data-postcard-photo]) {
+  min-width: 0;
+  padding: 4px;
+}
+
+.postcardCard [data-postcard-sticker] {
+  width: 100%;
+  max-width: 10.75rem;
+  justify-self: center;
+  padding: 0;
+}
+
+.postcardCard [data-postcard-sticker] > span { max-width: none; }
+
+.postcardCard [data-postcard-copy] {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.postcardCard [data-postcard-copy] > :first-child { padding-top: 0; }
+
+.postcardCard :global(.public-card-title) {
+  color: var(--color-petrol-deep);
+  font-size: clamp(1.05rem, 3.8vw, 1.25rem);
+  line-height: 1.15;
+}
+
+.postcardCard [data-postcard-action] {
+  align-self: flex-start;
+  margin-top: auto;
+  text-decoration-thickness: 1px;
+}
+
+.postcardCard [data-postcard-copy] > [data-postcard-meta] { margin-top: auto; padding-top: 4px; }
+.postcardCard [data-postcard-meta] + [data-postcard-action] { margin-top: 0; }
+
+@media (max-width: 319px) {
+  .postcardCard article[data-discovery-card] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"] {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .contextLink {
@@ -941,19 +1044,6 @@ button.globeMarker:is(:hover, :active, :focus) {
   margin-inline-start: auto;
 }
 
-@media (min-width: 480px) {
-  .postcardCard article[data-discovery-card="search"] {
-    display: grid;
-    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
-    gap: 12px;
-    align-items: start;
-  }
-
-  .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
-    display: flex;
-  }
-}
-
 @media (min-width: 980px) {
   .postcardBody {
     padding: 8px 10px;
@@ -965,37 +1055,6 @@ button.globeMarker:is(:hover, :active, :focus) {
 
   .postcardCard {
     padding: 7px 2px 3px;
-  }
-
-  .postcardCard article[data-discovery-card] {
-    display: grid;
-    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
-    gap: 12px;
-    align-items: start;
-  }
-
-  .postcardCard article[data-discovery-card="search"] {
-    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
-  }
-
-  .postcardCard article[data-discovery-card]:not(:has([data-postcard-copy]:nth-child(2))) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Lion seeker cards use the same layout as the room cards, so both pictures match. */
-  .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
-    display: grid;
-    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
-  }
-
-  :global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"],
-  :global([data-offer-layout="vertical"]) .postcardCard article[data-illustrated-card][data-discovery-card="search"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .postcardCard [data-postcard-meta] > a {
-    margin-inline-start: auto;
-    min-height: 36px;
   }
 
   .postcardArrows {
@@ -1058,7 +1117,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   width: 100%;
   height: auto;
   margin-bottom: 10px;
-  background: #acd5dd;
+  background: var(--color-paper);
   image-rendering: pixelated;
 }
 
@@ -1138,10 +1197,13 @@ button.globeMarker:is(:hover, :active, :focus) {
   width: 100%;
   aspect-ratio: 270 / 90;
   margin-bottom: 10px;
-  background: #acd5dd;
+  display: grid;
+  place-items: center;
+  background: var(--color-paper);
+  font-family: var(--font-retro);
 }
 
-[data-compact-scene="true"] > .cityArtworkPlaceholder {
+[data-compact-scene="true"] .cityArtworkPlaceholder {
   aspect-ratio: 270 / 60;
 }
 
@@ -1188,77 +1250,94 @@ button.globeMarker:is(:hover, :active, :focus) {
   transform: translateX(-50%) rotate(180deg);
 }
 
-.clusterFan {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
-}
-
-.clusterLinks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  animation: cluster-links-in 240ms ease-out both;
-}
-
-.clusterLinks line {
-  stroke: #005253;
-  stroke-opacity: .63;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-button.clusterFanPin {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: min(40px, var(--fan-spacing, 40px));
+.clusterDropdown {
+  position: fixed;
+  inset: auto;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
-  box-shadow: none;
-  cursor: pointer;
-  pointer-events: auto;
-  animation: cluster-fan-out 240ms cubic-bezier(.2, .75, .3, 1) both;
-}
-
-.clusterFanPin .clusterName {
-  position: absolute;
-  left: calc(50% + 10px);
   width: max-content;
-  max-width: var(--fan-label-width, 130px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 3px 6px;
-  border: 1px solid #005253;
-  background: var(--member-cream, #f5ecdd);
-  color: #005253;
-  font: 1.1rem/1.05 var(--font-retro);
+  overflow: visible;
+  cursor: default;
+  --cluster-row-height: 44px;
 }
 
-.clusterFanPin[data-side="left"] .clusterName {
-  left: auto;
-  right: calc(50% + 10px);
+.clusterOptions[role="listbox"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
 }
 
-.clusterFanPin:focus-visible .clusterName {
-  outline: 2px solid #005253;
-  outline-offset: 2px;
+.clusterOptions[role="listbox"] button {
+  justify-content: flex-start;
+  min-width: 0;
+  height: var(--cluster-row-height);
+  min-height: var(--cluster-row-height);
+  padding: 0 .85rem;
+  scroll-snap-align: start;
 }
 
-@keyframes cluster-fan-out {
-  from { transform: translate(calc(-50% + var(--fan-x)), calc(-50% + var(--fan-y))); opacity: 0; }
-  to { transform: translate(-50%, -50%); opacity: 1; }
+.clusterOptions button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.clusterOptions button:focus-visible { background: #d7e7dc; }
+.clusterOptions button img { flex: none; image-rendering: pixelated; }
+
+.clusterDropdown[data-scrollable="true"] .clusterOptions { padding-right: 14px; }
+
+.clusterScrollbar {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  bottom: 4px;
+  width: 9px;
+  color: #014e4c;
 }
 
-@keyframes cluster-links-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.clusterDropdown[data-scrollable="true"] .clusterScrollbar { display: block; }
+
+.clusterScrollbar::after {
+  content: "▴";
+  display: block;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  text-align: center;
+  font: 12px/1 var(--font-retro);
+}
+
+.clusterDropdown[data-more-below="true"] .clusterScrollbar::after { content: "▾"; }
+
+.clusterScrollbar > span {
+  position: absolute;
+  inset: 0 2px 12px;
+  background: #e4e6d9;
+}
+
+.clusterScrollbar > span::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc((100% - var(--cluster-thumb)) * var(--cluster-scroll));
+  height: var(--cluster-thumb);
+  background: #789a8d;
+}
+
+@media (min-width: 980px) and (pointer: fine) {
+  .clusterDropdown { --cluster-row-height: 40px; }
+}
+
+.microCluster {
+  display: flex;
+  align-items: center;
+}
+
+.microCluster[data-cluster="true"] img + img {
+  margin-left: -5px;
+  margin-top: 4px;
 }
 
 @keyframes promote-pin {
@@ -1277,10 +1356,7 @@ button.clusterFanPin {
 
 @media (prefers-reduced-motion: reduce) {
   .globeMarker[data-selected] .pinStack,
-  .globeMarker[data-secondary] .microPin,
-  .clusterLinks,
-  button.clusterFanPin { animation: none; }
-  button.clusterFanPin { transform: translate(-50%, -50%); }
+  .globeMarker[data-secondary] .microPin { animation: none; }
 }
 
 .globeMarker[data-selected="true"]:not(:focus-visible) img {
@@ -1296,7 +1372,7 @@ button.clusterFanPin {
   min-block-size: 9.5rem;
 }
 
-.listingSlot[data-postings] {
+.listingSlot[data-postings][aria-busy="true"] {
   min-block-size: 16rem;
 }
 
@@ -1313,13 +1389,12 @@ button.clusterFanPin {
   }
 
   .postcardBody {
-    padding: 0 8px 2px;
+    padding: 8px 10px 0;
   }
 
   .postcardBody > .cityArtworkFrame {
-    width: calc(100% + 16px);
-    max-width: none;
-    margin: 0 -8px 6px;
+    width: 100%;
+    margin: 0 0 8px;
   }
 
   .postcardTabs {
@@ -1337,38 +1412,27 @@ button.clusterFanPin {
 
   .postcardCard {
     gap: 0;
+    margin-top: 16px;
   }
 
   .postcardCard article[data-discovery-card] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: max-content;
-    gap: 8px;
-    align-items: start;
-    padding: 6px !important;
+    padding: 10px !important;
   }
 
-  .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) {
-    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
-  }
+  .postcardCard [data-inactive-category] { display: none; }
 
-  .postcardCard [data-postcard-copy] {
-    align-self: start;
+  .postcardCard [data-postcard-copy] :global(.truncate) {
+    overflow: visible;
+    white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .postcardCard [data-postcard-copy] > :first-child {
-    padding-top: 0;
+  .postcardCard[data-mobile-vertical] article[data-discovery-card="offer"] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .postcardCard [data-postcard-meta] {
-    margin-top: 4px;
-    column-gap: 8px;
-  }
-
-  .postcardCard :global(.public-card-title) {
-    font-size: clamp(1.05rem, 3.8vw, 1.25rem);
-    line-height: 1.15;
+  .postcardCard[data-mobile-vertical] article[data-discovery-card="offer"] [data-postcard-media] {
+    width: 100%;
   }
 
   .listingSlot,
@@ -1397,8 +1461,9 @@ button.clusterFanPin {
   }
 
   .emptyPostcard {
-    gap: 3px;
-    margin-top: 8px;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 0 0 14px;
   }
 
   .emptyPostcard h4 {
@@ -1413,12 +1478,6 @@ button.clusterFanPin {
   .visitorInvitation {
     gap: 2px;
     padding-block: 0;
-  }
-}
-
-@media (max-width: 299px) {
-  .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1463,24 +1522,13 @@ button.clusterFanPin {
   object-fit: contain;
 }
 
-.illustratedImage {
-  object-fit: cover;
-  image-rendering: pixelated;
-}
-
 .postcardSlide {
   grid-area: 1 / 1;
   min-width: 0;
   display: grid;
 }
 
-/* On narrow screens the hidden cards still size the shared carousel row. */
+/* Invisible slides keep the shared row sized to its longest loaded card. */
 .postcardSlide[inert] {
   visibility: hidden;
-}
-
-@media (min-width: 980px) {
-  .postcardSlide[data-inactive-category] {
-    display: none;
-  }
 }

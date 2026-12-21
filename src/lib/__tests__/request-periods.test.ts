@@ -27,6 +27,12 @@ it("does not match availability that falls in the gap between requested periods"
     currency: "EUR", cityLat: 52.52, cityLng: 13.405,
   };
   expect(matchPeople([request], { checkIn: 20, checkOut: 30 })).toEqual({ exact: [], near: [] });
-  expect(matchPeople([request], { checkIn: 10, checkOut: 20 }).near[0]?.request).toBe(request);
+  expect(matchPeople([request], { checkIn: 10, checkOut: 20 }).exact[0]?.request).toBe(request);
   expect(matchPeople([request], { checkIn: 10, checkOut: 40 }).exact[0]?.request).toBe(request);
+  expect(matchPeople([request], {
+    availability: [{ startDay: 10, endDay: 14 }, { startDay: 15, endDay: 20 }],
+  }).exact).toHaveLength(0);
+  expect(matchPeople([{ ...request, requestedPeriods: [
+    { startDay: 10, endDay: 12 }, { startDay: 30, endDay: 40 },
+  ] }], { checkIn: 30, checkOut: 40, minNights: 7 }).exact).toHaveLength(1);
 });

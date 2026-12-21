@@ -1,3 +1,4 @@
+import { isHostedStaging } from "./membership-contract";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 
@@ -9,8 +10,8 @@ const uuid = z.string().uuid();
 
 /**
  * Who may use the Didit sandbox: a comma-separated list of user ids, or "*" for every user.
- * "*" was chosen by Ezequiel on 19 Dec 2026 so new staging accounts can test the whole flow;
- * it is only reachable where sandboxIdentityEnvironment() allows (local development and hosted staging).
+ * "*" was chosen by Ezequiel on 19 Dec 2026 for local testing;
+ * it is only reachable where sandboxIdentityEnvironment() allows (local development and hosted staging). Hosted staging requires explicit tester IDs.
  */
 export function sandboxTesters(value: string | undefined): { has(userId: string): boolean } | null {
   const ids = (value ?? "").split(",").map(id => id.trim()).filter(Boolean);
@@ -26,7 +27,9 @@ export function diditSandboxConfig(env = process.env) {
   const application = uuid.safeParse(env.DIDIT_SANDBOX_APPLICATION_ID);
   const workflow = uuid.safeParse(env.DIDIT_SANDBOX_WORKFLOW_ID);
   const webhookSecret = env.DIDIT_SANDBOX_WEBHOOK_SECRET;
-  const testers = sandboxTesters(env.DIDIT_SANDBOX_USER_IDS);
+  const testerIds = env.DIDIT_SANDBOX_USER_IDS;
+  if (isHostedStaging(env) && testerIds?.split(",").some(id => id.trim() === "*")) return null;
+  const testers = sandboxTesters(testerIds);
   if (!sandboxIdentityEnvironment(env) || env.DIDIT_SANDBOX_ENABLED !== "true"
     || !apiKey?.startsWith("sk_test_") || !webhookSecret || !workflow.success || !application.success || !testers) return null;
   return { apiKey, applicationId: application.data, workflowId: workflow.data, webhookSecret, testers };

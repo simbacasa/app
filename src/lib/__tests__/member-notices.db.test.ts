@@ -37,6 +37,13 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     vi.stubEnv("STRIPE_MEMBERSHIP_PRODUCT", "prod_mock");
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "test-provider");
     vi.stubEnv("APP_ENV", "staging");
+    vi.stubEnv("STAGING_EMAIL_DELIVERY", "on");
+    vi.stubEnv("STAGING_MEMBERSHIP_EMAIL_FROM", "staging@example.test");
+    vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "isolated-staging-provider-fixture");
+    vi.stubEnv("STAGING_TELEGRAM_DELIVERY", "on");
+    vi.stubEnv("STAGING_TELEGRAM_BOT_ID", "777777777");
+    vi.stubEnv("STAGING_TELEGRAM_ALLOWED_CHAT_IDS", "990001");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "777777777:fixture-only");
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
   }
   async function activateFounder() {
@@ -215,6 +222,13 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     const { reviewIdCheck } = await import("../id-check");
     configureLaunch();
     vi.stubEnv("APP_ENV", "staging");
+    vi.stubEnv("STAGING_EMAIL_DELIVERY", "on");
+    vi.stubEnv("STAGING_MEMBERSHIP_EMAIL_FROM", "staging@example.test");
+    vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "isolated-staging-provider-fixture");
+    vi.stubEnv("STAGING_TELEGRAM_DELIVERY", "on");
+    vi.stubEnv("STAGING_TELEGRAM_BOT_ID", "777777777");
+    vi.stubEnv("STAGING_TELEGRAM_ALLOWED_CHAT_IDS", "990001");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "777777777:fixture-only");
     vi.stubEnv("BETTER_AUTH_URL", "https://staging.simbacasa.test");
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic");
     vi.stubEnv("TELEGRAM_WELCOME_STICKER_ID", "test-welcome");
@@ -443,7 +457,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await db`select state from billing_email_dispatches where key=${key}`).toEqual([{ state: "retry" }]);
   });
 
-  it("uses the selected language throughout a fallback cancellation email", async () => {
+  it("uses the launch language throughout a fallback cancellation email", async () => {
     enableTestBillingMail();
     vi.stubEnv("BETTER_AUTH_URL", "https://staging.simbacasa.test");
     await db`insert into membership_billing (user_id,status,email,locale,consent_version,consent_at,contribution_cents,billing_interval)
@@ -460,9 +474,9 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await sendMembershipMail(now, member)).toBe(1);
     expect(await sendMembershipMail(now, member)).toBe(0);
     expect(deliveries).toHaveLength(1);
-    expect(deliveries[0].textbody).toContain("Deine Mitgliedschaft zum Veröffentlichen endet am");
-    expect(deliveries[0].textbody).not.toContain("Your membership");
-    expect(deliveries[0].htmlbody).toContain('lang="de"');
+    expect(deliveries[0].textbody).toContain("Your publishing membership ends on");
+    expect(deliveries[0].textbody).not.toContain("Deine Mitgliedschaft");
+    expect(deliveries[0].htmlbody).toContain('lang="en"');
   });
 
   it("uses the combined search copy only for the corresponding published search", async () => {

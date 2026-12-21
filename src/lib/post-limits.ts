@@ -1,3 +1,4 @@
+import { offerHasAvailability } from "./post-discovery";
 import { SuspendedPostError } from "./post-moderation-policy";
 import { listingGraceExists, paidListingVisibility } from "./listing-visibility-policy";
 /**
@@ -46,9 +47,7 @@ export async function activeOfferInCity(db: Executor, userId: string, city: stri
     sql`lower(btrim(${listings.city})) = lower(btrim(${city}))`,
     eq(listings.country, country.toUpperCase()),
     exceptId ? ne(listings.id, exceptId) : undefined,
-    sql`EXISTS (SELECT 1 FROM ${availabilityBlocks}
-      WHERE ${availabilityBlocks.listingId} = ${listings.id}
-        AND ${availabilityBlocks.endDay} > ${todayInBerlin()})`,
+    offerHasAvailability(todayInBerlin()),
   )).limit(1);
   return Boolean(offer);
 }
@@ -68,9 +67,7 @@ export const LIMITS: Record<PostKind, number> = {
 export async function countActiveOffers(db: Executor, userId: string, exceptId?: number): Promise<number> {
   const [row] = await db.select({ n: count() }).from(listings).where(and(
     eq(listings.hostId, userId), eq(listings.status, "published"),
-    sql`EXISTS (SELECT 1 FROM ${availabilityBlocks}
-      WHERE ${availabilityBlocks.listingId} = ${listings.id}
-        AND ${availabilityBlocks.endDay} > ${todayInBerlin()})`,
+    offerHasAvailability(todayInBerlin()),
     ...(exceptId ? [ne(listings.id, exceptId)] : []),
   ));
   return Number(row?.n ?? 0);
@@ -82,7 +79,7 @@ export async function countActiveSearches(
 ): Promise<number> {
   const [row] = await db.select({ n: count() }).from(housingRequests).where(and(
     eq(housingRequests.seekerId, userId), eq(housingRequests.status, "open"),
-    gt(housingRequests.checkOut, today),
+    sql`(${housingRequests.checkOut} IS NULL OR ${housingRequests.checkOut} > ${today})`,
     ...(exceptId ? [ne(housingRequests.id, exceptId)] : []),
   ));
   return Number(row?.n ?? 0);

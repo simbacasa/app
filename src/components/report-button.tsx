@@ -55,7 +55,9 @@ export function ReportButton(props: (
             <legend className="sr-only">{de ? "Grund der Meldung" : "Reporting reason"}</legend>
             {reportCategoriesByKind[kind].map(value => <label key={value} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
               <input type="radio" name={name} value={value} required checked={category === value} onChange={() => setCategory(value)} />
-              {reportCategoryLabel(value, locale, kind)}
+              {kind === "offer" && value === "other"
+                ? de ? "Etwas anderes, auch veraltete Verfügbarkeit" : "Something else, including outdated availability"
+                : reportCategoryLabel(value, locale, kind)}
             </label>)}
           </fieldset>}
           <label className="block">

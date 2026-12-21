@@ -1,0 +1,134 @@
+.canvas { background: #f0e7d5; }
+
+.page {
+  max-width: 76.25rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem) clamp(1rem, 3.5vw, 3rem);
+}
+
+.page[data-search] { max-width: 72rem; }
+
+.headline {
+  color: var(--color-petrol);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(2.15rem, 3.8vw, 3.5rem);
+  line-height: 1.04;
+  font-weight: 500;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+
+.headline[data-long-title] { font-size: clamp(1.8rem, 2.45vw, 2.4rem); text-wrap: pretty; }
+.headline[data-long-title="extra"] { font-size: clamp(1.65rem, 2.2vw, 2.15rem); }
+
+
+.spread {
+  display: grid;
+  gap: clamp(1rem, 2vw, 2rem);
+  align-items: start;
+  grid-template-areas: "headline" "media" "sidebar" "article";
+}
+
+.offerHeader { grid-area: headline; }
+.media { grid-area: media; min-width: 0; }
+.frame { background: #fbf8ef; padding: clamp(5px, .75vw, 9px); }
+.frame button:focus-visible { outline-offset: -3px; }
+.emptyPhoto { display: grid; aspect-ratio: 3 / 2; place-items: center; }
+
+.terms, .member { padding: clamp(.85rem, 1.8vw, 1.5rem); }
+.terms { background: #faf6eb; }
+.offerSidebar .terms > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.member { background: #dce9df; }
+.portrait { rotate: 2deg; }
+.offerSidebar { grid-area: sidebar; min-width: 0; display: grid; align-content: start; gap: .75rem; }
+.offerSidebar > aside:empty { display: none; }
+.offerPortrait { width: min(100%, 8.75rem); }
+.offerIdentity { display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+.priceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  overflow-wrap: anywhere;
+  color: var(--color-petrol);
+  font: 600 clamp(1.25rem, 2.2vw, 1.65rem)/1.2 var(--font-display), Georgia, serif;
+  font-variant-numeric: lining-nums;
+}
+
+.article {
+  display: grid;
+  gap: 1.5rem clamp(1.25rem, 4vw, 4rem);
+  grid-area: article;
+}
+.article > * { min-width: 0; }
+.articleText { max-width: 66ch; }
+.articleText > :first-child { margin-block-start: 0; }
+
+@media (min-width: 900px) {
+  .spread {
+    grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr);
+    grid-template-areas: "media headline" "media sidebar" "article sidebar";
+    grid-template-rows: max-content auto 1fr;
+    row-gap: 1rem;
+    column-gap: clamp(1.4rem, 3vw, 2.5rem);
+  }
+  .offerSidebar[data-can-stick] { position: sticky; top: 1rem; align-self: start; }
+  .offerHeader { padding-block-start: .55rem; }
+  .offerPortrait { width: clamp(4rem, 7.8vw, 7rem); }
+  .offerIdentity { flex-direction: row; text-align: start; }
+}
+
+.layout {
+  display: grid;
+  align-items: start;
+  gap: clamp(1rem, 2.3vw, 2rem);
+  grid-template-areas: "heading" "person" "content" "report";
+}
+
+.heading { grid-area: heading; }
+.person {
+  grid-area: person;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .75rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.seekerIdentity {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr);
+  column-gap: .9rem;
+  text-align: start;
+}
+.seekerPortrait { rotate: -2deg; }
+.seekerBudget {
+  margin-bottom: 1rem;
+  color: var(--color-petrol);
+  font: 600 clamp(1.25rem, 2.2vw, 1.65rem)/1.2 var(--font-display), Georgia, serif;
+  font-variant-numeric: lining-nums;
+  overflow-wrap: anywhere;
+}
+.match { margin-top: 1rem; padding: .8rem 1rem; background: #e8eee1; }
+
+.copy { grid-area: content; }
+.contact { inline-size: min(100%, 17rem); }
+.report { grid-area: report; }
+
+.layout[data-has-person="false"] { grid-template-areas: "heading" "content" "report"; }
+
+@media (min-width: 700px) {
+  .seekerIdentity { max-width: 13.125rem; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .7rem; text-align: center; }
+  .layout {
+    grid-template-columns: minmax(0, .87fr) minmax(0, 1.4fr);
+    grid-template-areas: "person heading" "person content" ". report";
+  }
+  .layout[data-has-person="false"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "content" "report";
+  }
+}

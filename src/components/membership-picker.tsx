@@ -10,7 +10,7 @@ import {
   type AnnualContributionOption, type MembershipInterval,
 } from "@/lib/membership-contribution";
 
-export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, taxNote }: {
+export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, taxNote, editorial = false }: {
   onContinue?: (amount: number, interval: MembershipInterval, option?: AnnualContributionOption) => void;
   locale?: MembershipLocale;
   initial?: number;
@@ -19,6 +19,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   action?: string;
   beforeAction?: (amount: number, interval: MembershipInterval) => ReactNode;
   taxNote?: string | null;
+  editorial?: boolean;
 }) {
   const de = locale === "de";
   const id = useId();
@@ -66,7 +67,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
         const stopAnimation = () => setPlaying(current => current === key ? null : current);
         const background = selected ? "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]" : "bg-paper";
         const price = (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
-        return <div key={key} className={`relative flex min-w-0 flex-col border border-petrol px-3 py-2.5 has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
+        return <div key={key} className={`relative flex min-w-0 flex-col border border-petrol ${editorial ? "px-4 py-3.5" : "px-3 py-2.5"} has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
           <span className="flex min-h-8 items-start justify-between gap-1">
             <span className="flex min-w-0 items-center gap-1.5">
               <input type="radio" id={`${id}-${key}`} name={id} checked={selected} onChange={() => {
@@ -80,7 +81,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
             <span className="min-w-0">
               <span className="flex h-10 items-center whitespace-nowrap text-petrol">
                 {showAmount ? (
-                  <span className="display inline-flex items-center gap-0.5 text-3xl leading-none">
+                  <span className="display monetary-amount inline-flex items-center gap-0.5 text-3xl leading-none">
                     <span aria-hidden="true">€</span>
                     <input id={`${id}-amount`} type="text" inputMode="numeric"
                       className={`relative z-[1] min-h-9 min-w-0 border-b border-petrol bg-transparent leading-none aria-invalid:border-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 ${value.length > 4 ? "text-xl" : ""}`}
@@ -89,7 +90,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                       aria-label={de ? "Jahresbeitrag in Euro" : "Annual contribution in euros"}
                       aria-invalid={invalidSupporter} aria-describedby={invalidSupporter ? `${id}-roar-hint ${id}-roar-error` : `${id}-roar-hint`} />
                   </span>
-                ) : <span className="display text-3xl leading-none">{contribution(price, locale)}{key === "custom" && "+"}</span>}
+                ) : <span className="display monetary-amount text-3xl leading-none">{contribution(price, locale)}{key === "custom" && "+"}</span>}
                 <span className="ml-1 text-xs">/ {period}</span>
               </span>
               <span className="mt-1 grid text-sm leading-tight text-ink-soft">
@@ -124,7 +125,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
         : "Please enter a whole euro amount of €30 or more."}</span>
     </RetroError>}
     {!annual && amountField}
-    {annual && <p className="text-sm text-ink-soft">{de
+    {annual && !editorial && <p className="text-sm text-ink-soft">{de
       ? "Alle drei Optionen bieten dieselben Vorteile. Wähle den Beitrag, der für dich passt."
       : "All three options include the same membership benefits. Choose the contribution that feels right for you."}</p>}
     {taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}

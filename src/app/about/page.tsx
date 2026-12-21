@@ -66,7 +66,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           </figure>
         </section>
 
-        <section aria-labelledby="about-spirit" className="flex flex-col items-start gap-4 bg-[#f4e6bc] px-5 py-5 sm:flex-row sm:items-center sm:gap-8 sm:px-7 sm:py-7 lg:gap-12 lg:px-10">
+        <section aria-labelledby="about-spirit" className="flex flex-col items-start gap-4 bg-[#f3e7c7] px-5 py-5 sm:flex-row sm:items-center sm:gap-8 sm:px-7 sm:py-7 lg:gap-12 lg:px-10">
           <LionSeal size={152} label={de ? "Der SimbaCasa-Löwe" : "The SimbaCasa lion"} className="!size-24 sm:!size-32 lg:!size-40" />
           <div>
             <h2 id="about-spirit" className="v6-h1 text-balance text-petrol">{de ? "Was SimbaCasa ausmacht." : "The spirit of SimbaCasa."}</h2>
@@ -82,11 +82,11 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           <h2 id="about-trust" className="v6-h1 text-center text-petrol">{de ? "Eine Gemeinschaft, die auf Vertrauen baut." : "A community built on trust."}</h2>
           <ul className="mt-6 grid gap-x-8 gap-y-6 md:grid-cols-2 lg:gap-x-14 lg:gap-y-8">
             {TRUST.map(([heading, copy, icon]) => (
-              <li key={heading[0]} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-3 md:grid-cols-[5.375rem_minmax(0,1fr)] md:items-center md:gap-x-4">
-                <Image src={icon} width={86} height={86} alt="" className="size-[4.5rem] md:size-[5.375rem]" />
-                <div>
+              <li key={heading[0]} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-3 md:row-span-2 md:grid-cols-[5.375rem_minmax(0,1fr)] md:grid-rows-subgrid md:gap-x-4 md:gap-y-1">
+                <Image src={icon} width={86} height={86} alt="" className="size-[4.5rem] md:row-span-2 md:size-[5.375rem]" />
+                <div className="md:contents">
                   <h3 className={editorialSubheading}>{heading[language]}</h3>
-                  <p className={`mt-1 max-w-[52ch] ${editorialBody}`}>{copy[language]}</p>
+                  <p className={`max-w-[52ch] max-md:mt-1 ${editorialBody}`}>{copy[language]}</p>
                 </div>
               </li>
             ))}
@@ -118,7 +118,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           <h2 id="about-membership" className="v6-h1 mx-auto text-balance text-petrol !text-[clamp(1.65rem,1.4rem+1.05vw,2.2rem)]">
             {de ? "Jeder Beitrag zählt." : "Every contribution counts."}
           </h2>
-          <div className={`mx-auto mt-4 max-w-[43rem] space-y-3 ${editorialBody}`}>
+          <div className={`mx-auto mt-4 max-w-[43rem] space-y-3 lg:max-w-[39rem] ${editorialBody}`}>
             <p>{de ? "Wir möchten, dass SimbaCasa unabhängig, fair und zugänglich bleibt." : "We want SimbaCasa to remain independent, fair and accessible."}</p>
             <p>{de ? "Sobald deine Bewerbung angenommen wurde, kannst du selbst entscheiden, wie du zu SimbaCasa beiträgst. Als Mitglied kannst du auch ohne Jahresbeitrag Wohnangebote entdecken und mit anderen in Kontakt treten."
               : "Once your application has been approved, you can choose how you contribute to SimbaCasa. As a member, you can discover homes and connect with others without an annual contribution."}</p>

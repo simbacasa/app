@@ -1,5 +1,7 @@
 "use client";
 
+import { RetroDropdown } from "@/components/retro-dropdown";
+
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { orderDateInputs } from "@/lib/dates";
@@ -103,9 +105,16 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
     ? suggestBudgetPeriod(nights) : budgetUnit ?? suggestBudgetPeriod(nights);
   const missingCurrency = Boolean(maxPrice && !country);
 
+  const savedOpenSearch = locationInToolbar && Boolean(params.get("mine") && checkIn && !checkOut);
+
   function resetFilters() {
     const next = new URLSearchParams(params.toString());
-    for (const key of [...additionalFilterKeys, "districts", "boardArea", "filters", "n"]) if (key !== "maxPrice" && key !== "budgetUnit") next.delete(key);
+    for (const key of [...additionalFilterKeys, "budgetCurrency", "districts", "boardArea", "filters", "n", "radiusKm", "mine", "offer", "sort"]) next.delete(key);
+    if (params.get("mine")) {
+      for (const key of ["checkIn", "checkOut", "bbox", "place", "lat", "lng", "city"]) next.delete(key);
+      if (scopedCity) next.set("boardCity", scopedCity);
+      if (country) next.set("boardCountry", country);
+    }
     router.push(exploreHref(people ? "people" : "homes", next), { scroll: false });
     onSearch?.();
   }
@@ -121,11 +130,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     // A date range is optional, but a single endpoint is incomplete.
-    if (invalid || (!locationInToolbar && missingCurrency) || !checkIn !== !checkOut) return;
+    if (invalid || (!locationInToolbar && missingCurrency) || (!savedOpenSearch && !checkIn !== !checkOut)) return;
 
     const q = new URLSearchParams();
     if (locationInToolbar) {
-      for (const key of ["boardCity", "boardCountry", "city", "country", "place", "lat", "lng", "bbox", "sort", "when", "length", "lengthUnit", "moveIn", "maxPrice", "budgetUnit"]) {
+      for (const key of ["boardCity", "boardCountry", "boardDestination", "boardDestinationArea", "boardLat", "boardLng", "radiusKm", "city", "country", "place", "lat", "lng", "bbox", "mine", "sort", "when", "length", "lengthUnit", "moveIn", "maxPrice", "budgetUnit", "budgetCurrency", "swap"]) {
         const value = params.get(key);
         if (value) q.set(key, value);
       }
@@ -148,7 +157,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
     const [start, end] = orderDateInputs(checkIn, checkOut);
     if (start) q.set("checkIn", start);
     if (end) q.set("checkOut", end);
-    if (guests && (!locationInToolbar || people)) q.set("guests", guests);
+    if (guests) q.set("guests", guests);
     // Prices are in local currencies, so a budget needs a city to be in one.
     if (!locationInToolbar && maxPrice && (place || (scopedCity && country))) { q.set("maxPrice", maxPrice); q.set("budgetUnit", unit); }
     if (publishing && roomType) q.set("roomType", roomType);
@@ -276,10 +285,11 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
         </div>}
         {locationInToolbar ? <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="text-sm font-medium" htmlFor={`guests-${id}`}>{german ? "Anzahl der Personen" : "Number of people"}</label>
-          <select id={`guests-${id}`} className="field w-auto min-w-24" value={guests} onChange={event => setGuests(event.target.value)}>
-            <option value="">{german ? "Beliebig" : "Any"}</option>
-            {Array.from({ length: 20 }, (_, index) => index + 1).map(count => <option key={count} value={count}>{count}</option>)}
-          </select>
+          <RetroDropdown id={`guests-${id}`} label={german ? "Anzahl der Personen" : "Number of people"}
+            value={guests} onChange={setGuests} options={[
+              { value: "", label: german ? "Beliebig" : "Any" },
+              ...Array.from({ length: 20 }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })),
+            ]} />
         </div> : <div>
           <label className="label" htmlFor={`guests-${id}`}>{people ? "Room for" : "People"}</label>
           <input id={`guests-${id}`} type="number" min={1} max={20} className="field" value={guests} onChange={(e) => setGuests(e.target.value)} />
@@ -287,12 +297,12 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       </fieldset>}
         {publishing ? <div className="mt-3">
           <label className="label" htmlFor={`roomType-${id}`}>{homeTypeCopy[german ? "de" : "en"].label}</label>
-          <select suppressHydrationWarning id={`roomType-${id}`} className="field" value={roomType}
-                  onChange={(e) => setRoomType(e.target.value)}>
-            <option value="">Any</option>
-            <option value="whole_flat">{homeTypeCopy[german ? "de" : "en"].options.whole_flat}</option>
-            <option value="shared">{homeTypeCopy[german ? "de" : "en"].options.shared}</option>
-          </select>
+          <RetroDropdown id={`roomType-${id}`} label={homeTypeCopy[german ? "de" : "en"].label} className="flex w-full"
+            value={roomType} onChange={setRoomType} options={[
+              { value: "", label: german ? "Beliebig" : "Any" },
+              { value: "whole_flat", label: homeTypeCopy[german ? "de" : "en"].options.whole_flat },
+              { value: "shared", label: homeTypeCopy[german ? "de" : "en"].options.shared },
+            ]} />
         </div> : <fieldset className="mt-4 border-t border-line pt-2">
           <legend className="font-medium">{homeTypeCopy[german ? "de" : "en"].label}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -328,7 +338,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
           <legend className="font-medium">Home preferences</legend>
           <div className="grid grid-cols-2 gap-2">
             {hasAnmeldung(country) && (
-              <SearchFilter checked={anmeldung} onChange={setAnmeldung} label="Anmeldung possible" />
+              <SearchFilter checked={anmeldung} onChange={setAnmeldung} label={german ? "Anmeldung möglich" : "Address registration possible"} />
             )}
             <SearchFilter checked={furnished} onChange={setFurnished} label="Furnished" />
             <SearchFilter checked={smokeFree} onChange={setSmokeFree} label={german ? "Rauchfrei" : "No indoor smoking"} />

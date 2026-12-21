@@ -1,3 +1,4 @@
+import { radiusBoundaryToleranceM } from "./search-distance";
 /**
  * Postgres queries backing search.
  *
@@ -30,7 +31,10 @@ export interface SearchParams {
   roomType: "whole_flat" | "shared" | null;
   roomTypes?: HomeType[];
   preferences?: HomePreferences;
+  preferredNeighbourhoods?: readonly string[];
   totalBudgetCents?: number;
+  flexibleDuration?: import("./flexible-search").FlexibleDuration;
+  flexibleBudgetCents?: number;
   candidateListingId?: number;
   excludeHostId?: string;
   matchChangedSince?: number;
@@ -41,7 +45,7 @@ export interface SearchParams {
   pets: boolean;
   /** If set, only include swap offers and searches still active on this day. */
   swapActiveSince?: number;
-  scope?: { city: string; districts: string[]; country?: string };
+  scope?: { city: string; districts: string[]; country?: string; locationNames?: readonly string[] };
   /** Map viewport, when the seeker has panned to "search this area". */
   bbox: { south: number; north: number; west: number; east: number } | null;
   /** Radius search: everything within `radiusM` metres of a point. */
@@ -51,8 +55,9 @@ export interface SearchParams {
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
   l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.lat, l.lng,
+  l.open_ended_start_day,
   CASE WHEN l.fixed_stay_cents IS NOT NULL THEN jsonb_build_object('cents', l.fixed_stay_cents, 'startDay', l.fixed_stay_start_day, 'endDay', l.fixed_stay_end_day) END AS fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
-  l.price_per_night_cents, l.currency,
+  l.price_per_night_cents, l.currency, l.mandatory_costs, l.utility_status, l.utilities_included, l.recurring_mandatory_cost, l.one_time_mandatory_cost_cents,
   l.room_type, l.flatmate_count, l.max_guests,
   l.flinta_only, l.deposit_cents, l.anmeldung, l.pets_allowed, l.min_nights, l.max_nights,
   l.property_details->'coverFraming' AS cover_framing, l.status, l.created_at, l.updated_at, l.match_changed_at
@@ -79,14 +84,14 @@ export function swapAvailableFilter(todayPlaceholder: string): string {
   ) AND (l.swap_destination IS NOT NULL OR EXISTS (
     SELECT 1 FROM housing_requests r
     WHERE r.swap_listing_id = l.id AND r.seeker_id = l.host_id
-      AND r.status = 'open' AND r.check_out > ${todayPlaceholder}
+      AND r.status = 'open' AND (r.check_out IS NULL OR r.check_out > ${todayPlaceholder})
   ))`;
 }
 
 /** Filters applied identically to both passes. FLINTA is never relaxed. */
 function commonFilters(
   q: QueryBuilder,
-  p: SearchParams,
+  p: Omit<SearchParams, "checkOut">,
   budgetCents: number | null,
   guests: number | null,
 ): string[] {
@@ -96,16 +101,13 @@ function commonFilters(
   if (p.matchChangedSince !== undefined) clauses.push(`l.match_changed_at >= ${q.bind(p.matchChangedSince)}`);
 
   if (p.scope?.city) {
-    clauses.push(`lower(trim(l.city)) = lower(${q.bind(p.scope.city)})`);
+    clauses.push(p.scope.locationNames
+      ? `lower(trim(l.city)) = any(${q.bind(p.scope.locationNames.map(name => name.trim().toLowerCase()))}::text[])`
+      : `lower(trim(l.city)) = lower(${q.bind(p.scope.city)})`);
     if (p.scope.country) clauses.push(`l.country = ${q.bind(p.scope.country)}`);
     if (p.scope.districts.length) {
       const districts = p.scope.districts.map(noticeboardNeighbourhood);
-      const selected = q.bind(districts);
-      clauses.push(`(lower(trim(l.neighbourhood)) = ANY(${selected}::text[]) OR
-        (l.neighbourhood IS NULL AND EXISTS (
-          SELECT 1 FROM unnest(string_to_array(l.address, ',')) WITH ORDINALITY AS part(label, position)
-          WHERE position > 1 AND lower(trim(label)) = ANY(${selected}::text[])
-        )))`);
+      clauses.push(`lower(trim(split_part(l.neighbourhood, ',', 1))) = ANY(${q.bind(districts)}::text[])`);
     }
   }
 
@@ -147,9 +149,9 @@ function commonFilters(
     clauses.push(swapAvailableFilter(q.bind(p.swapActiveSince)));
   }
   if (p.near) {
-    // True distance on the spheroid, index-backed by the GiST index on location.
+    // Use the same inclusive spherical distance as the application filters.
     clauses.push(
-      `ST_DWithin(l.location, ST_MakePoint(${q.bind(p.near.lng)}, ${q.bind(p.near.lat)})::geography, ${q.bind(p.near.radiusM)})`,
+      `ST_DWithin(l.location, ST_MakePoint(${q.bind(p.near.lng)}, ${q.bind(p.near.lat)})::geography, ${q.bind(p.near.radiusM + radiusBoundaryToleranceM)}, false)`,
     );
   } else if (p.bbox) {
     // Map viewport: a rectangle, not a radius.
@@ -187,13 +189,13 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
         AND l.fixed_stay_end_day = ${checkOut}))
       AND ${nightsA} >= COALESCE(l.min_nights, 1)
       AND ${nightsB} <= COALESCE(l.max_nights, 100000000)
-      AND EXISTS (
+      AND (l.open_ended_start_day <= ${checkIn} OR EXISTS (
         SELECT 1 FROM availability_blocks b
         WHERE b.listing_id = l.id
           AND b.start_day <= ${checkIn}
           AND b.end_day   >= ${checkOut}
           AND b.end_day   >  ${today}
-      )
+      ))
     ORDER BY l.price_per_night_cents ASC, l.id ASC
     LIMIT 100
   `;
@@ -232,15 +234,35 @@ export function relaxedQuery(
       AND (l.fixed_stay_cents IS NULL OR (l.fixed_stay_start_day = ${q.bind(p.checkIn)}
         AND l.fixed_stay_end_day = ${q.bind(p.checkOut)}))
       ${exclusion}
-      AND EXISTS (
+      AND (l.open_ended_start_day < ${to} OR EXISTS (
         SELECT 1 FROM availability_blocks b
         WHERE b.listing_id = l.id
           AND b.end_day   > ${from}
           AND b.start_day < ${to}
-      )
+      ))
     LIMIT 200
   `;
   return { sql, binds: q.values() };
+}
+
+/** Candidate offers overlap the window. Duration and continuous availability are checked per offer. */
+export function flexibleMatchQuery(p: SearchParams): { sql: string; binds: unknown[] } {
+  const q = new QueryBuilder();
+  const filters = commonFilters(q, { ...p, budgetCurrency: undefined }, null, p.guests);
+  const start = q.bind(p.checkIn);
+  const end = q.bind(p.checkOut);
+  const sql = `SELECT ${LISTING_COLUMNS} FROM listings l
+    WHERE ${filters.join(" AND ")}
+      AND (l.open_ended_start_day < ${end} OR EXISTS (SELECT 1 FROM availability_blocks b WHERE b.listing_id = l.id
+        AND b.start_day < ${end} AND b.end_day > ${start}))`;
+  return { sql, binds: q.values() };
+}
+
+export function openEndedMatchQuery(p: Omit<SearchParams, "checkOut">) {
+  const q = new QueryBuilder();
+  const filters = commonFilters(q, { ...p, budgetCurrency: undefined }, null, p.guests);
+  return { sql: `SELECT ${LISTING_COLUMNS} FROM listings l WHERE ${filters.join(" AND ")}
+    AND l.open_ended_start_day IS NOT NULL AND l.fixed_stay_cents IS NULL`, binds: q.values() };
 }
 
 /** Availability blocks for a set of listings, in one query (never N+1). */
@@ -264,12 +286,11 @@ export function flexibleDaysForListingsQuery(ids: number[]): { sql: string; bind
 
 /**
  * Who shares each listing, for the small host line on result cards. Members
- * only: the caller decides whether to run it at all. Name, photo and whether
- * an admin checked their ID — nothing else about them.
+ * only: the caller decides whether to run it at all. Name, portrait, sticker preferences and contact status.
  */
 export function hostsForListingsQuery(ids: number[]): { sql: string; binds: unknown[] } {
   return {
-    sql: `SELECT l.id AS listing_id, u.id AS host_id, u.name, u.image,
+    sql: `SELECT l.id AS listing_id, u.id AS host_id, u.name, u.image, u.profile_sticker,
                  u.id_check_status = 'verified' AS id_checked,
                  coalesce(u.telegram_handle, '') <> '' AS contactable
           FROM listings l JOIN users u ON u.id = l.host_id

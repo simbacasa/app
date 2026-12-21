@@ -1,3 +1,4 @@
+import { offerHasAvailability, searchHasAvailability } from "./post-discovery";
 import { paidListingVisibility } from "./listing-visibility-policy";
 import { and, eq, gt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -61,20 +62,13 @@ export async function reconcileListingVisibility(now = new Date(), restoreFor?: 
           if (restoring && await listingCityConflicts(tx, post.userId, post.id)) return false;
           const [row] = await tx.update(listings).set({ ...changes, status: restoring ? "published" : "paused" })
             .where(and(eq(listings.id, post.id), eq(listings.status, restoring ? "paused" : "published"),
-              restoring ? and(eq(listings.pausedReason, "membership_expiry"), sql`EXISTS (
-                SELECT 1 FROM ${availabilityBlocks}
-                WHERE ${availabilityBlocks.listingId} = ${listings.id} AND ${availabilityBlocks.endDay} > ${day}
-              )`) : sql`NOT ${paidListingVisibility("offer", listings.id, listings.hostId, listings.launchEntitled, now)}`))
+              restoring ? and(eq(listings.pausedReason, "membership_expiry"), offerHasAvailability(day)) : sql`NOT ${paidListingVisibility("offer", listings.id, listings.hostId, listings.launchEntitled, now)}`))
             .returning({ id: listings.id });
           return recordVisibilityChange(Boolean(row));
         }
         const [row] = await tx.update(housingRequests).set({ ...changes, status: restoring ? "open" : "paused" })
           .where(and(eq(housingRequests.id, post.id), eq(housingRequests.status, restoring ? "paused" : "open"),
-            restoring ? and(eq(housingRequests.pausedReason, "membership_expiry"), gt(housingRequests.checkOut, day), sql`EXISTS (
-                SELECT 1 FROM ${housingRequestPeriods}
-                WHERE ${housingRequestPeriods.requestId} = ${housingRequests.id}
-                  AND ${housingRequestPeriods.kind} = 'requested' AND ${housingRequestPeriods.endDay} > ${day}
-              )`)
+            restoring ? and(eq(housingRequests.pausedReason, "membership_expiry"), searchHasAvailability(day))
               : sql`NOT ${paidListingVisibility("search", housingRequests.id, housingRequests.seekerId, housingRequests.launchEntitled, now)}`))
           .returning({ id: housingRequests.id });
         return recordVisibilityChange(Boolean(row));

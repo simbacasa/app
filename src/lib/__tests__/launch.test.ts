@@ -45,10 +45,36 @@ describe("posting a place", () => {
     flexibleDays: [], photoKeys: [],
   };
 
+  it("accepts a realistic Bali rent and rejects values outside the stored integer range", () => {
+    const offer = { ...base, publicLocation: { city: "Ubud", country: "ID", neighbourhood: null },
+      currency: "IDR", priceMonthCents: 1_200_000_000, depositCents: 600_000_000 };
+    expect(listingSchema.parse(offer).priceMonthCents).toBe(1_200_000_000);
+    expect(listingSchema.safeParse({ ...offer, depositCents: 2_147_483_648 }).success).toBe(false);
+  });
+
   it("caps the public short description at 160 characters", () => {
     const ok = { ...base, fairRentPledge: true, summary: "x".repeat(160) };
     expect(listingSchema.safeParse(ok).success).toBe(true);
     expect(listingSchema.safeParse({ ...ok, summary: "x".repeat(161) }).success).toBe(false);
+  });
+
+  it("records no additional costs for unchecked declarations and keeps the utility status and deposit", () => {
+    const offer = listingSchema.parse({
+      ...base, hasAdditionalMandatoryCosts: false, utilityStatus: "not_included", depositCents: 50000,
+    });
+    expect(offer.mandatoryCosts).toBe("None");
+    expect(offer.utilityStatus).toBe("not_included");
+    expect(offer.depositCents).toBe(50000);
+  });
+
+  it("requires details for declared costs and accepts existing stored cost text", () => {
+    const offer = { ...base, hasAdditionalMandatoryCosts: true, utilityStatus: "partly_included" };
+    for (const mandatoryCosts of [null, "", "None", "No additional mandatory costs"]) {
+      expect(listingSchema.safeParse({ ...offer, mandatoryCosts }).success).toBe(false);
+    }
+    const mandatoryCosts = "Electricity billed separately at €20 per month";
+    expect(listingSchema.parse({ ...offer, mandatoryCosts }).mandatoryCosts).toBe(mandatoryCosts);
+    expect(listingSchema.parse({ ...offer, hasAdditionalMandatoryCosts: undefined, mandatoryCosts }).mandatoryCosts).toBe(mandatoryCosts);
   });
 
   it("accepts city-based posts without requiring a personal pledge", () => {

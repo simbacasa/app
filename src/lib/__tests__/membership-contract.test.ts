@@ -1,4 +1,3 @@
-import { confirmationStage } from "../listing-reconfirmation";
 import { limitedTextCorrection, priceIsUnchangedOrLower } from "../listing-edit-entitlement";
 import { describe, expect, it } from "vitest";
 import { contribution, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "../membership-contract";
@@ -65,15 +64,6 @@ describe("annual membership test contract", () => {
     expect(limitedTextCorrection(baseline, "Sunny apartment near the station")).toBe(false);
   });
 
-  it("moves existing posts to the 28-day cycle, with a reminder and three-day grace", () => {
-    const initial = new Date("2027-01-01T12:00:00Z");
-    expect(confirmationStage(initial, new Date("2027-01-14T12:00:00Z"))).toBe("current");
-    expect(confirmationStage(initial, new Date("2027-01-18T12:00:00Z"))).toBe("current");
-    expect(confirmationStage(initial, new Date("2027-01-28T12:00:00Z"))).toBe("current");
-    expect(confirmationStage(initial, new Date("2027-01-28T23:00:00Z"))).toBe("request");
-    expect(confirmationStage(initial, new Date("2027-01-30T12:00:00Z"))).toBe("request");
-    expect(confirmationStage(initial, new Date("2027-01-31T12:00:00Z"))).toBe("remind");
-    expect(confirmationStage(initial, new Date("2027-02-01T12:00:00Z"))).toBe("pause");
-  });
+
 
 });

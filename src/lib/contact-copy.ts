@@ -1,6 +1,8 @@
 export const contactCopy = {
   en: {
     sharedBy: "Shared by",
+    detailsUnavailable: "Contact details aren't available yet.",
+    getInTouch: "Get in touch",
     postedBy: "Posted by",
     anonymous: "a member",
     unavailable: "Contact unavailable",
@@ -10,6 +12,8 @@ export const contactCopy = {
   },
   de: {
     sharedBy: "Angeboten von",
+    detailsUnavailable: "Kontaktdaten sind noch nicht verfügbar.",
+    getInTouch: "Kontakt aufnehmen",
     postedBy: "Gepostet von",
     anonymous: "einem Mitglied",
     unavailable: "Kontakt nicht verfügbar",

@@ -8,7 +8,7 @@ import { balancedIsMoving, paintBalancedMotion, isQuietPostcard, paintQuietMotio
 import { isReferenceScene } from "./reference-scenes";
 import { postcardBloom } from "./featured-art";
 import { paintPostcardMotion, postcardLionPose } from "./postcard-frame";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { drawPostcardArtwork } from "./city-artwork";
 import { cityArtwork } from "./city-registry";
 import { localScenery, postcardLocalLight, postcardMonth, postcardSeason, regionalScenery, type PostcardLight, type PostcardSeason } from "./postcard-world";
@@ -25,15 +25,16 @@ function lionAtlas() {
   }).catch((error: unknown) => { atlas = undefined; throw error; });
 }
 
-export function CityPostcard({ name, country, lat, lng, compact, submittedAt, lighting, season, paused = false, quiet = false, localDate, smallerLion = false, previousArtwork = false, quietArtwork = false, architectureStudy = false, previousArchitecture = false, previousAtmosphere = false, previousFinishing = false, artworkUrl, neutralFallback = false }: {
-  artworkUrl?: string; neutralFallback?: boolean;
+export function CityPostcard({ name, country, lat, lng, compact, submittedAt, lighting, season, paused = false, quiet = false, localDate, smallerLion = false, previousArtwork = false, quietArtwork = false, architectureStudy = false, previousArchitecture = false, previousAtmosphere = false, previousFinishing = false, artworkUrl, neutralFallback = false, de = false }: {
+  artworkUrl?: string; neutralFallback?: boolean; de?: boolean;
   name: string; country: string; lat: number; lng: number; compact: boolean; submittedAt?: number; lighting?: PostcardLight; season?: PostcardSeason; paused?: boolean; quiet?: boolean; localDate?: string; smallerLion?: boolean; previousArtwork?: boolean; quietArtwork?: boolean | "balanced" | "architecture"; architectureStudy?: boolean; previousArchitecture?: boolean; previousAtmosphere?: boolean; previousFinishing?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     const canvas = ref.current;
     const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
+    if (!canvas || !context) { setUnavailable(true); return; }
     const resolved = cityArtwork(name, country, lat, lng);
     const city = neutralFallback && !resolved.landmark ? { ...resolved, art: "generic" as const } : resolved;
     const architectural = quietArtwork === "architecture";
@@ -48,7 +49,7 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
     background.width = postcardWidth;
     background.height = postcardHeight;
     const ground = background.getContext("2d");
-    if (!ground) return;
+    if (!ground) { setUnavailable(true); return; }
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let image: HTMLImageElement | undefined;
     let generatedLayer: HTMLImageElement | undefined;
@@ -199,5 +200,8 @@ export function CityPostcard({ name, country, lat, lng, compact, submittedAt, li
     };
   }, [name, country, lat, lng, compact, submittedAt, lighting, season, paused, quiet, localDate, smallerLion, previousArtwork, quietArtwork, architectureStudy, previousArchitecture, previousAtmosphere, previousFinishing, artworkUrl, neutralFallback]);
 
+  if (unavailable) return <div role="status" className={styles.cityArtworkPlaceholder}>
+    {de ? "Panorama ist gerade nicht verfügbar." : "The panorama is temporarily unavailable."}
+  </div>;
   return <canvas ref={ref} aria-hidden="true" className={styles.cityArtwork} width={postcardWidth} height={compact ? postcardCompactHeight : postcardHeight} />;
 }

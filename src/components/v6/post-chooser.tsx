@@ -1,11 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { PublishingWindow } from "../publishing-window";
 import { loadPublishingEntry } from "../publishing-quick-start";
-import { BackChevron } from "./back-link";
+import { QuickChoiceContent, QuickChoices, quickChoiceClass } from "../quick-choice";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
 const options = [
@@ -14,19 +13,13 @@ const options = [
 ] as const;
 
 export function PostChoices({ onChoose }: { onChoose: (kind: PublishingKind) => void }) {
-  return <div className="grid auto-rows-fr gap-3">
+  return <QuickChoices>
     {options.map(({ kind, title, hint, icon }) => (
-      <button key={kind} type="button" onClick={() => onChoose(kind)}
-        className="grid w-full cursor-pointer grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border border-petrol bg-paper p-3 text-left hover:bg-petrol-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-petrol active:shadow-[inset_2px_2px_var(--color-line-strong)] sm:p-4">
-        <Image src={icon} width={40} height={40} alt="" unoptimized className="size-10 object-contain [image-rendering:pixelated]" />
-        <span>
-          <span className="v6-h2 block text-petrol">{title}</span>
-          <span className="mt-1 block text-sm leading-snug text-ink-muted">{hint}</span>
-        </span>
-        <span className="rotate-180 text-petrol"><BackChevron /></span>
+      <button key={kind} type="button" onClick={() => onChoose(kind)} className={quickChoiceClass}>
+        <QuickChoiceContent icon={icon} title={title} description={hint} />
       </button>
     ))}
-  </div>;
+  </QuickChoices>;
 }
 
 export function PostChooser({ onClose }: { onClose: () => void }) {

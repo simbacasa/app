@@ -1,12 +1,14 @@
 "use client";
 
+import { PixelIcon } from "@/components/brand/v2/analog";
+
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { pageScrollRegion } from "@/lib/app-scroll";
 import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, seafoam = false, titleIcon, titleAction,
+  title, onClose, children, footer, subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
@@ -15,6 +17,7 @@ export function RetroDialog({
   fullscreen?: boolean;
   closeLabel?: string;
   clipboard?: boolean;
+  softBackdrop?: boolean;
   seafoam?: boolean;
   titleIcon?: ReactNode;
   titleAction?: ReactNode;
@@ -73,13 +76,15 @@ export function RetroDialog({
       aria-labelledby={clipboard ? undefined : titleId}
       aria-label={clipboard ? title : undefined}
       onCancel={(event) => {
+        // File inputs also emit a bubbling cancel when their native picker closes.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onClose();
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
-      className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] backdrop:bg-ink/50`}
+      className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] ${softBackdrop ? "backdrop:bg-ink/30" : "backdrop:bg-ink/50"}`}
     >
       {clipboard ? (
         <Clipboard close={<button type="button" aria-label={closeLabel} autoFocus onClick={onClose}
@@ -120,9 +125,6 @@ export function RetroWindowCloseButton({ label, onClose, disabled, autoFocus }: 
 
 function CloseIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-      strokeWidth="2" className="size-4 shrink-0">
-      <path d="m5 5 10 10M15 5 5 15" />
-    </svg>
+    <PixelIcon name="close" size={16} className="shrink-0" />
   );
 }

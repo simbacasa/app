@@ -1,3 +1,4 @@
+import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { explorePublishingCopy } from "@/lib/explore-copy";
@@ -93,9 +94,7 @@ function Side({ label, link, children }: { label: string; link: { href: string; 
 
 /** A real listing, as a pinned print plus the facts. No filters on the photo. */
 function OfferCard({ home, className = "" }: { home: ShowcaseHome; className?: string }) {
-  const price = home.priceMonthCents
-    ? `${formatMoney(home.priceMonthCents, home.currency)} / month`
-    : `${formatMoney(home.pricePerNightCents, home.currency)} / night`;
+  const price = formatAdvertisedPrice(home, home.currency);
   return (
     <Link href={`/listing/${home.id}`} className={`group grid grid-cols-[38%_1fr] items-center gap-4 rounded-md p-1 hover:bg-white/60 ${className}`}>
       <span className="v3-print block p-1.5">

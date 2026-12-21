@@ -1,10 +1,12 @@
 "use client";
 
+import { PixelIcon } from "@/components/brand/v2/analog";
+import { decodePhoto, PHOTO_ACCEPT } from "@/lib/decode-photo";
 import { Notification } from "@/components/v6/notification";
 import { RetroError } from "@/components/v6/retro-error";
 import { useSearchParams } from "next/navigation";
 import { coverPosition, type CoverFraming } from "@/lib/property-details";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_LISTING_PHOTO_DIMENSION, photoUrl } from "@/lib/photos";
 
 /**
@@ -12,8 +14,6 @@ import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_
  * bytes never pass through the Worker. Large images are downscaled here first:
  * a 12 MP phone photo is pointless on a listing card and would blow the 5 MB cap.
  */
-const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
-
 export function PhotoUploader({
   keys,
   onChange, onBusyChange, framing, onFramingChange,
@@ -30,16 +30,27 @@ export function PhotoUploader({
   const inFlight = useRef(false);
   const dragged = useRef<number | null>(null);
   const [progress, setProgress] = useState("");
-  const [failed, setFailed] = useState<File[]>([]);
+  const [failed, setFailed] = useState<{ files: File[]; replacing?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previews, setPreviews] = useState<Record<string, string>>({});
 
-  async function addFiles(files: FileList | File[] | null) {
+  const previewUrls = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => { for (const url of urls) URL.revokeObjectURL(url); };
+  }, []);
+
+  function updateOrder(next: string[]) {
+    if (keys[0] !== next[0]) onFramingChange(null);
+    onChange(next);
+  }
+
+  async function addFiles(files: FileList | File[] | null, replacing?: string) {
     if (!files?.length || inFlight.current) return;
     setError(null);
 
-    const room = MAX_PHOTOS_PER_LISTING - keys.length;
+    const room = replacing ? 1 : MAX_PHOTOS_PER_LISTING - keys.length;
     if (room <= 0) {
       setError(`That's the limit of ${MAX_PHOTOS_PER_LISTING} photos.`);
       return;
@@ -48,18 +59,19 @@ export function PhotoUploader({
     inFlight.current = true;
     setBusy(true);
     onBusyChange(true);
-    setFailed([]);
+    setFailed(null);
     if (files.length > room) setError(`Only ${room} more photographs can be added.`);
     const unsuccessful: File[] = [];
     const added: string[] = [];
     const newPreviews: Record<string, string> = {};
 
-    for (const file of Array.from(files).slice(0, room)) {
+    const batch = Array.from(files).slice(0, room);
+    for (const [index, file] of batch.entries()) {
       try {
         setProgress(`Preparing ${file.name}…`);
         if (file.size > MAX_ORIGINAL_PHOTO_BYTES) throw new Error(`"${file.name}" is over 20 MB.`);
         const resized = await downscale(file);
-        setProgress(`Uploading ${file.name}…`);
+        setProgress(`Uploading ${index + 1} of ${batch.length}: ${file.name}…`);
         if (resized.size > MAX_PHOTO_BYTES) {
           throw new Error(`"${file.name}" is too large even after resizing.`);
         }
@@ -75,18 +87,13 @@ export function PhotoUploader({
         }
         const { uploadUrl, key } = (await signResponse.json()) as { uploadUrl: string; key: string };
 
-        // Content-Type must match what was signed, or R2 rejects the PUT.
-        const put = await fetch(uploadUrl, {
-          method: "PUT",
-          body: resized,
-          headers: { "Content-Type": resized.type },
+        await uploadPhoto(uploadUrl, resized, percent => {
+          setProgress(`Uploading ${index + 1} of ${batch.length}: ${percent}%`);
         });
-        if (!put.ok) {
-          throw new Error(`Couldn’t upload "${file.name}".`);
-        }
 
         added.push(key);
         newPreviews[key] = URL.createObjectURL(resized);
+        previewUrls.current.add(newPreviews[key]);
       } catch (failure) {
         unsuccessful.push(file);
         setError(failure instanceof Error ? failure.message : `Couldn’t upload "${file.name}".`);
@@ -94,8 +101,8 @@ export function PhotoUploader({
     }
 
     setPreviews((p) => ({ ...p, ...newPreviews }));
-    onChange([...keys, ...added]);
-    setFailed(unsuccessful);
+    if (added.length) updateOrder(replacing ? keys.map(key => key === replacing ? added[0] : key) : [...keys, ...added]);
+    setFailed(unsuccessful.length ? { files: unsuccessful, replacing } : null);
     setProgress("");
     inFlight.current = false;
     setBusy(false);
@@ -107,7 +114,7 @@ export function PhotoUploader({
     const reordered = [...keys];
     const [photo] = reordered.splice(from, 1);
     reordered.splice(to, 0, photo);
-    onChange(reordered);
+    updateOrder(reordered);
   }
 
   return (
@@ -119,14 +126,14 @@ export function PhotoUploader({
       void addFiles(event.dataTransfer.files);
     }}>
       <p className="mb-2 text-sm text-petrol">{de ? "Fotos im Querformat eignen sich am besten. Wähle ein paar Bilder, die einen Eindruck von deinem Zuhause vermitteln." : "Landscape photographs work best. Choose a few pictures that give people a feeling for your space."}</p>
-      <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: 1600 × 1200 Pixel oder größer." : "Recommended: 1600 × 1200 pixels or larger."}</p>
+      <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: Querformat in 3:2 oder 4:3. Hochformat und quadratische Fotos sind auch möglich." : "Landscape in 3:2 or 4:3 works best. Portrait and square photographs are welcome too."}</p>
       <p className="retro text-lg text-petrol" aria-live="polite">
         {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photographs
       </p>
       {keys.length > 0 && (
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-3">
           {keys.map((key, i) => (
-            <div key={key} draggable={!busy} onDragStart={() => { dragged.current = i; }}
+            <div key={key} draggable={!busy} onDragStart={event => { dragged.current = i; event.dataTransfer.setData("text/plain", key); event.dataTransfer.effectAllowed = "move"; }}
               onDragEnd={() => { dragged.current = null; }}
               onDragOver={(event) => { if (dragged.current !== null) event.preventDefault(); }}
               onDrop={(event) => {
@@ -140,21 +147,26 @@ export function PhotoUploader({
               <img src={previews[key] ?? photoUrl(key, 400)} alt="" draggable={false} style={i === 0 ? { objectPosition: coverPosition(framing) } : undefined} className="aspect-[4/3] w-full object-cover bg-paper" />
               {i === 0 && (
                 <span className="absolute left-1 top-1 bg-paper px-1 text-[10px] text-ink">
-                  Cover
+                  Cover photo
                 </span>
               )}
               <button
                 type="button" disabled={busy}
-                onClick={() => onChange(keys.filter((k) => k !== key))}
+                onClick={() => updateOrder(keys.filter((k) => k !== key))}
                 className="absolute right-1 top-1 size-8 border border-line bg-paper text-ink"
                 aria-label="Remove photo"
               >
-                ×
+                <PixelIcon name="close" size={14} className="mx-auto" />
               </button>
               <div className="flex flex-wrap justify-between text-xs text-petrol">
-                {i !== 0 && <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => move(i, 0)}>Set cover</button>}
-                <button type="button" className="min-h-11 px-1" disabled={busy || i === 0} onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}>←</button>
-                <button type="button" className="min-h-11 px-1" disabled={busy || i === keys.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`}>→</button>
+                {i !== 0 && <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => move(i, 0)}>Make cover photo</button>}
+                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i === 0} onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}><PixelIcon name="arrow" size={14} className="rotate-180" /></button>
+                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i === keys.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`}><PixelIcon name="arrow" size={14} /></button>
+                <label className="inline-flex min-h-11 cursor-pointer items-center underline focus-within:outline-2">
+                  <input type="file" accept={PHOTO_ACCEPT} className="sr-only" aria-label={`Replace photo ${i + 1}`} disabled={busy}
+                    onChange={event => { void addFiles(event.target.files, key); event.target.value = ""; }} />
+                  Replace photo
+                </label>
               </div>
             </div>
           ))}
@@ -178,22 +190,22 @@ export function PhotoUploader({
       </div>}
 
       <div className="flex flex-wrap gap-2">
-        <label className="btn btn-secondary cursor-pointer">
-          <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} multiple hidden
+        <label className="btn btn-secondary cursor-pointer focus-within:outline-2">
+          <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} multiple className="sr-only" aria-label="Add photographs"
                  disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
                  onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
           {busy ? "Uploading…" : "+ Add photographs"}
         </label>
-        <label className="btn btn-secondary cursor-pointer sm:hidden">
-          <input type="file" accept="image/*" capture="environment" hidden disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
+        <label className="btn btn-secondary cursor-pointer focus-within:outline-2 sm:hidden">
+          <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photograph" disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
             onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
           Take a photograph
         </label>
       </div>
       {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
-      {failed.length > 0 && <div className="mt-2 flex gap-3">
-        <button type="button" className="v6-link min-h-11" onClick={() => void addFiles(failed)}>Retry failed uploads</button>
-        <button type="button" className="v6-link min-h-11" onClick={() => { setFailed([]); setError(null); }}>Dismiss</button>
+      {failed && <div className="mt-2 flex gap-3">
+        <button type="button" className="v6-link min-h-11" onClick={() => void addFiles(failed.files, failed.replacing)}>Retry failed uploads</button>
+        <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); }}>Dismiss</button>
       </div>}
       <p className="mt-2 text-xs text-ink-faint">
         Add 1–{MAX_PHOTOS_PER_LISTING} photographs, up to 20 MB each. We suggest 4–8.
@@ -207,9 +219,9 @@ export function PhotoUploader({
 async function downscale(file: File): Promise<File> {
   let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    bitmap = await decodePhoto(file);
   } catch {
-    throw new Error(`Couldn’t read "${file.name}". Use a supported, undamaged photograph.`);
+    throw new Error(`Couldn’t read "${file.name}". Try a JPEG, PNG or WebP if your browser can’t open this format.`);
   }
   const scale = Math.min(1, MAX_LISTING_PHOTO_DIMENSION / Math.max(bitmap.width, bitmap.height));
 
@@ -224,4 +236,23 @@ async function downscale(file: File): Promise<File> {
   );
   if (!blob) throw new Error(`Couldn’t optimise "${file.name}".`);
   return new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
+}
+
+
+function uploadPhoto(url: string, file: File, progress: (percent: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const failed = () => reject(new Error(`Couldn’t upload "${file.name}". Check your connection and try again.`));
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.timeout = 120_000;
+    request.setRequestHeader("Content-Type", file.type);
+    request.upload.onprogress = event => {
+      if (event.lengthComputable) progress(Math.round(100 * event.loaded / event.total));
+    };
+    request.onload = () => request.status >= 200 && request.status < 300 ? resolve() : failed();
+    request.onerror = failed;
+    request.ontimeout = failed;
+    request.onabort = failed;
+    request.send(file);
+  });
 }

@@ -1,3 +1,4 @@
+import { isHostedStaging } from "./membership-contract";
 import { crossBorderTurnoverHold } from "./membership-turnover";
 import { membershipCheckoutTax, membershipTaxMode, membershipTaxPhase } from "./membership-tax";
 /**
@@ -30,12 +31,14 @@ const MAX_CENTS = 99_999_999;
 let client: Stripe | null = null;
 
 export function isStripeConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY);
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (isHostedStaging()) return process.env.MEMBERSHIP_PAYMENTS === "sandbox" && /^(sk|rk)_test_/.test(key ?? "");
+  return Boolean(key);
 }
 
 export function stripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("Missing STRIPE_SECRET_KEY.");
+  if (!key || !isStripeConfigured()) throw new Error("Stripe is not configured for this environment.");
   client ??= new Stripe(key);
   return client;
 }
@@ -163,7 +166,8 @@ export async function verifyWebhook(body: string, signature: string | null): Pro
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret || !signature) return null;
   try {
-    return await stripe().webhooks.constructEventAsync(body, signature, secret);
+    const event = await stripe().webhooks.constructEventAsync(body, signature, secret);
+    return isHostedStaging() && event.livemode ? null : event;
   } catch {
     return null;
   }

@@ -5,12 +5,13 @@ import { isMember } from "@/lib/session";
 import { ContactReveal } from "./contact-reveal";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Avatar } from "@/components/avatar";
+import { ProfileSticker } from "@/components/profile-sticker";
+import type { StickerPreferences } from "@/lib/profile-sticker";
 import { contactCopy } from "@/lib/contact-copy";
 
 export function MemberContactRow({ kind, member, locale, extra, children, overview = false, sidebar = false }: {
   kind: "offer" | "search";
-  member?: { id: string; name: string | null; image: string | null } | null;
+  member?: { id: string; name: string | null; image: string | null; profileSticker?: StickerPreferences | null } | null;
   locale: keyof typeof contactCopy;
   overview?: boolean;
   sidebar?: boolean;
@@ -22,12 +23,13 @@ export function MemberContactRow({ kind, member, locale, extra, children, overvi
   const displayName = (overview || sidebar ? member?.name?.trim().split(/\s+/)[0] : member?.name?.trim()) || copy.anonymous;
   const identity = (
     <>
-      <Avatar name={member?.name ?? null} image={member?.image ?? null} size={overview ? 44 : 52} />
+      <ProfileSticker mini={kind === "offer"} name={displayName} image={member?.image} preferences={member?.profileSticker}
+        className={kind === "search" ? "max-w-20 shrink-0" : undefined} />
       <span className="preview-member-identity min-w-0 text-left [overflow-wrap:anywhere]">
         <span className="block text-xs leading-tight text-ink-muted">{label}</span>
-        <span className="display block text-xl font-medium leading-tight text-ink underline-offset-2 group-hover/profile-link:underline group-focus-visible/profile-link:underline">
+        {kind === "offer" && <span className="display block text-xl font-medium leading-tight text-ink underline-offset-2 group-hover/profile-link:underline group-focus-visible/profile-link:underline">
           {displayName}
-        </span>
+        </span>}
       </span>
     </>
   );
@@ -35,7 +37,7 @@ export function MemberContactRow({ kind, member, locale, extra, children, overvi
     <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 ${sidebar ? "" : "border-y border-line py-1.5"} ${overview ? "preview-member-row" : ""}`}>
       <div className="flex min-w-0 flex-[1_1_7rem] items-center gap-2">
         {member ? (
-          <Link href={`/members/${member.id}`} className="group/profile-link inline-flex min-h-11 min-w-0 items-center gap-1.5">
+          <Link href={`/members/${member.id}`} data-artwork-link className="group/profile-link inline-flex min-h-11 min-w-0 items-center gap-1.5">
             {identity}
           </Link>
         ) : overview ? (
@@ -53,7 +55,7 @@ export function MemberContactRow({ kind, member, locale, extra, children, overvi
 export function PreviewContactRow({ kind, listingId, member, viewer, locale = "en", complete = false, actionsOnly = false, compact = false }: {
   kind: "offer" | "search";
   listingId: number;
-  member?: { id: string; name: string | null; image: string | null; contactable: boolean; idChecked?: boolean } | null;
+  member?: { id: string; name: string | null; image: string | null; profileSticker?: StickerPreferences | null; contactable: boolean; idChecked?: boolean } | null;
   viewer: User | null;
   complete?: boolean;
   actionsOnly?: boolean;
@@ -91,11 +93,11 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
 
   if (compact && !actionsOnly) {
     if (!visible) return null;
-    const name = visible.name?.trim().split(/\s+/)[0] || contactCopy[locale].anonymous;
+    const name = (kind === "offer" ? visible.name?.trim() : visible.name?.trim().split(/\s+/)[0]) || contactCopy[locale].anonymous;
     return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
-      <Link href={`/members/${visible.id}`} className="relative z-10 inline-flex min-h-11 min-w-0 items-center gap-1.5 text-sm text-petrol hover:underline">
-        <Avatar name={visible.name} image={visible.image} size={28} />
-        <span className="truncate">{name}</span>
+      <Link href={`/members/${visible.id}`} aria-label={kind === "offer" ? name : undefined} data-artwork-link className="relative z-10 inline-flex min-h-11 min-w-0 items-center gap-1.5 text-sm text-petrol">
+        <ProfileSticker compact={kind === "offer"} name={name} image={visible.image} preferences={visible.profileSticker}
+          className={kind === "search" ? "max-w-20 shrink-0" : undefined} />
       </Link>
       {showContact && <div className="relative z-10">{action}</div>}
     </div>;

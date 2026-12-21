@@ -1,13 +1,18 @@
 import { getSql } from "@/db";
 import { CityPostcard } from "@/components/noticeglobe/city-postcard";
 import { hqCanWrite, hqPageAdmin } from "@/lib/hq-session";
-import { changeCityArtwork } from "./actions";
+import { noticeGlobeCities } from "@/lib/noticeglobe";
+import { noticeGlobeDestinationOverrides } from "@/lib/noticeglobe-destinations";
+import { configuredDestinations, destinationFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
+import { changeCityArtwork, changeDestinationAssignment } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "City Artwork · SimbaCasa HQ" };
+export const metadata = { title: "Destination Artwork · SimbaCasa HQ" };
 
 const feedback: Record<string, string> = {
-  saved: "City artwork updated.",
+  saved: "Destination artwork updated.",
+  "assignment-saved": "Destination assignment saved.",
+  "invalid-assignment": "Choose an active location and a destination in the same country.",
   unavailable: "This action is unavailable. Refresh and try again.",
   invalid: "Choose an artwork version.",
   "invalid-image": "Choose a transparent 3:1 PNG or WebP up to 768 KB, with clear sky and a filled foreground.",
@@ -20,12 +25,34 @@ export default async function CityArtworkPage({ searchParams }: { searchParams: 
   const jobs = await db`select * from city_artwork_jobs order by name, country`;
   const versions = await db`select id, city_key, origin, reviewed_at, created_at from city_artwork_versions order by created_at desc`;
   const canWrite = hqCanWrite(admin);
+  const locations = canWrite ? await noticeGlobeCities() : [];
+  const overrides = canWrite ? await noticeGlobeDestinationOverrides() : new Map<string, string>();
 
   return <section className="space-y-5 p-4 sm:p-6">
-    <h1 className="v6-h1">City Artwork</h1>
+    <h1 className="v6-h1">Destination Artwork</h1>
     <p>{process.env.CITY_ARTWORK_GENERATION_ENABLED === "true" ? "Automatic generation enabled." : "Automatic generation paused."}</p>
     {result && Object.hasOwn(feedback, result) && <p role="status">{feedback[result]}</p>}
-    {jobs.length === 0 && <p>No city artwork jobs yet.</p>}
+    {canWrite && <details className="space-y-3 border border-petrol bg-paper p-4">
+      <summary className="cursor-pointer font-retro">Destination assignments</summary>
+      <p className="text-sm">Choose a destination for an active location or give it its own pin. Listing locations stay as entered.</p>
+      {locations.map(location => {
+        const key = destinationKey(location);
+        const targets = configuredDestinations.filter(place => place.country === location.country && destinationKey(place) !== key);
+        if (!targets.length) return null;
+        return <form key={key} action={changeDestinationAssignment} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="location" value={key} />
+          <label className="grid gap-1 text-sm">{location.name}, {location.country}
+            <select className="field" name="destination" defaultValue={overrides.get(key) ?? ""}>
+              <option value="">Automatic · {destinationFor(location, new Map(), location.canonicalCentre).name}</option>
+              <option value={key}>Own pin</option>
+              {targets.map(place => <option key={destinationKey(place)} value={destinationKey(place)}>{place.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="btn btn-secondary">Save assignment</button>
+        </form>;
+      })}
+    </details>}
+    {jobs.length === 0 && <p>No destination artwork jobs yet.</p>}
     {jobs.map(job => <article key={job.city_key} className="space-y-3 border border-petrol bg-paper p-4">
       <h2 className="v6-h2">{job.name}, {job.country}</h2>
       <p className="text-sm">{job.state} · {job.attempts} attempts{job.error ? ` · ${job.error}` : ""}</p>

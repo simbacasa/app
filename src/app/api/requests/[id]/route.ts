@@ -46,7 +46,7 @@ export async function PATCH(
       return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete });
     }
 
-    if (status !== "open" && status !== "found" && status !== "closed") {
+    if (status !== "open" && status !== "found" && status !== "closed" && status !== "paused") {
       return Response.json({ error: "Unknown status." }, { status: 400 });
     }
 
@@ -55,13 +55,16 @@ export async function PATCH(
       return Response.json({ error: "Not found." }, { status: 404 });
     }
 
+    if (status === "paused" && (existing.checkOut !== null || existing.status !== "open")) {
+      return Response.json({ error: "This search cannot be paused." }, { status: 409 });
+    }
     // Reopening a request whose dates have passed would only make it expire
     // again on the spot.
     if (status === "open") {
-      if (existing.requestedPeriods?.length === 0) {
+      if (existing.checkOut !== null && existing.requestedPeriods?.length === 0) {
         return Response.json({ error: "Restore a covered period or enter new dates." }, { status: 400 });
       }
-      if (existing.checkOut <= todayInBerlin()) {
+      if (existing.checkOut !== null && existing.checkOut <= todayInBerlin()) {
         return Response.json({ error: "Those dates have passed. Post new dates instead." }, { status: 400 });
       }
     }
@@ -102,7 +105,7 @@ export async function PUT(
     if (!existing || existing.seekerId !== user.id) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
-    if (toDayNumber(parsed.data.checkOut) <= todayInBerlin()) {
+    if (parsed.data.checkOut !== null && toDayNumber(parsed.data.checkOut) <= todayInBerlin()) {
       return Response.json({ error: "Add dates that have not passed." }, { status: 400 });
     }
     // Exact addresses written into the note come out before the search is saved.

@@ -1,5 +1,7 @@
 "use client";
 
+import { RetroDropdown } from "@/components/retro-dropdown";
+
 import { useId, useState } from "react";
 import { normaliseNeighbourhoods } from "@/lib/areas";
 
@@ -63,10 +65,10 @@ export function OfferNeighbourhood({ options, value, onChange, de }: {
   const label = de ? "Stadtteil" : "Neighbourhood";
   return <div>
     <label className="label" htmlFor="offer-neighbourhood">{label}</label>
-    <select className="field" id="offer-neighbourhood" value={value}
-      onChange={event => onChange(event.target.value)}>
-      <option value="">{de ? "Kein Stadtteil angegeben" : "No neighbourhood specified"}</option>
-      {options.map(area => <option key={area}>{area}</option>)}
-    </select>
+    <RetroDropdown id="offer-neighbourhood" className="flex w-full" label={label} value={value}
+      onChange={onChange} options={[
+        { value: "", label: de ? "Kein Stadtteil angegeben" : "No neighbourhood specified" },
+        ...options.map(area => ({ value: area, label: area })),
+      ]} />
   </div>;
 }

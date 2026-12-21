@@ -1,5 +1,7 @@
 "use client";
 
+import { PixelIcon } from "@/components/brand/v2/analog";
+
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
@@ -32,15 +34,16 @@ type GalleryProps = {
   listingTitle?: string;
   locale?: keyof typeof galleryCopy;
   sharedAt?: number;
-  alignGridToolbar?: boolean;
   preserveProportions?: boolean;
+  polaroid?: boolean;
+  editorial?: boolean;
   startIndex?: number;
   onPhotoChange?: (index: number) => void;
 };
 
 export function PhotoCarousel({
   urls, fullUrls, variant = "detail", aspectClass, coverPosition, className = "", href, listingTitle,
-  locale = "en", sharedAt, alignGridToolbar = false, preserveProportions = false, startIndex = 0, onPhotoChange,
+  locale = "en", sharedAt, preserveProportions = false, polaroid = false, editorial = false, startIndex = 0, onPhotoChange,
 }: GalleryProps) {
   const count = urls.length;
   const [index, setIndex] = useState(startIndex);
@@ -52,7 +55,7 @@ export function PhotoCarousel({
   const copy = galleryCopy[locale];
   const compact = variant === "card";
   const longStrip = count > 8;
-  const twoRowToolbar = longStrip && !alignGridToolbar;
+  const twoRowToolbar = longStrip;
   const expanded = variant === "fullscreen";
   const formatIndex = (number: number) => String(number).padStart(2, "0");
   const counter = `${formatIndex(index + 1)} / ${formatIndex(count)}`;
@@ -95,20 +98,17 @@ export function PhotoCarousel({
 
   if (!count) return null;
   return (
-    <section data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} className={`min-w-0 ${compact ? cardPhotoFrame : ""} ${className}`} onKeyDown={handleKeys}>
-      {!compact && !expanded && (
+    <section data-listing-artwork={compact && href ? true : undefined} data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} className={`min-w-0 ${compact ? `${cardPhotoFrame} ${count > 1 ? "!pb-0" : "!pb-2"}` : ""} ${className}`} onKeyDown={handleKeys}>
+      {!compact && !expanded && !editorial && (
         <WindowTitleBar
           label={<span className="text-lg">{copy.title}</span>}
-          icon={<svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5 shrink-0" fill="none" stroke="currentColor">
-              <path d="M1.5 2.5h13v11h-13zM2 11l4-4 3 3 2-2 3 3" />
-              <path d="M10 5h2v2h-2z" fill="currentColor" stroke="none" />
-            </svg>}
+          icon={<PixelIcon name="photo" size={14} className="shrink-0" />}
           action={count > 1 ? <span aria-live="polite" className="retro shrink-0 text-lg leading-none">{counter}</span> : undefined}
         />
       )}
-      <div className="relative min-w-0">
+      <div className={`relative min-w-0 ${polaroid && !compact ? cardPhotoFrame : ""}`}>
         <div ref={track} aria-label={copy.title}
-             className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-y-auto ${expanded ? "bg-ink" : "bg-[#EEE9DF]"}`}
+             className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-y-auto ${expanded ? "bg-ink" : editorial ? "bg-[#eae2d4]" : "bg-[#EEE9DF]"}`}
              onScroll={(event) => {
                const rail = event.currentTarget;
                if (!rail.clientWidth) return;
@@ -154,7 +154,7 @@ export function PhotoCarousel({
             );
 
             if (compact && href) {
-              return <Link key={`${i}-${url}`} href={href} draggable={false} tabIndex={i === index ? 0 : -1}
+              return <Link key={`${i}-${url}`} href={href} prefetch={false} draggable={false} tabIndex={-1} data-listing-trigger
                 aria-label={listingTitle ? `${listingTitle} · ${label}` : label} className={slide}>{photo}</Link>;
             }
             if (!compact && !expanded) {
@@ -168,31 +168,39 @@ export function PhotoCarousel({
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
 
-      {count > 1 && (
-        <div className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 border-t border-line bg-paper px-1 ${twoRowToolbar ? "grid-rows-[auto_auto]" : ""}`}>
-          <Arrow compact={compact} label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
+      {compact && count === 1 && <div aria-hidden="true" className="explore-single-photo-strip" />}
+
+      {compact && count > 1 && (
+        <div className="flex items-center justify-between gap-1">
+          <Arrow compact label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
+          <span aria-live="polite" className="retro action-meta text-ink-muted">{counter}</span>
+          <Arrow compact label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
+        </div>
+      )}
+
+      {!compact && count > 1 && (
+        <div className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-0.5 ${polaroid || editorial ? "" : "border-t border-line/60 bg-paper"} px-0.5 ${twoRowToolbar ? "grid-rows-[auto_auto]" : ""}`}>
+          <Arrow compact={editorial} label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
           <div className={`flex min-w-0 items-center justify-center gap-1 ${twoRowToolbar ? "col-span-3 col-start-1 row-start-2" : ""}`}>
             <div ref={strip} className={`no-scrollbar flex min-w-0 max-w-full overflow-x-auto overflow-y-hidden overscroll-y-auto ${twoRowToolbar ? "w-full justify-center" : "w-fit"}`}>
               {urls.map((url, i) => (
                 <button key={`${i}-${url}`} type="button" aria-label={copy.view(i + 1)}
                   aria-current={i === index ? "true" : undefined} onClick={() => show(i)}
-                  className={`grid h-11 min-w-0 place-items-center focus-visible:outline focus-visible:outline-offset-[-3px] ${twoRowToolbar ? "w-8 shrink" : "min-w-8 shrink-0"}`}>
+                  className={`grid h-11 min-w-0 place-items-center focus-visible:outline focus-visible:outline-offset-[-3px] ${twoRowToolbar ? "w-8 shrink" : "min-w-7 shrink-0"}`}>
                   <span aria-hidden="true" className={`h-1.5 w-3 max-w-[65%] ${i === index ? "bg-petrol" : "bg-line-strong"}`} />
                 </button>
               ))}
             </div>
-            {!twoRowToolbar && (compact || expanded) && <span aria-live="polite" className="retro action-meta shrink-0 whitespace-nowrap text-ink-muted">{counter}</span>}
+            {!twoRowToolbar && (expanded || editorial) && <span aria-live="polite" className="retro action-meta shrink-0 whitespace-nowrap text-ink-muted">{counter}</span>}
           </div>
-          {twoRowToolbar && (compact || expanded) && (
+          {twoRowToolbar && (expanded || editorial) && (
             <span aria-live="polite" className="retro action-meta col-start-2 row-start-1 justify-self-center text-ink-muted">{counter}</span>
           )}
           <div className="col-start-3 row-start-1">
-            <Arrow compact={compact} label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
+            <Arrow compact={editorial} label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
           </div>
         </div>
       )}
-
-      {alignGridToolbar && count === 1 && <div aria-hidden="true" className="h-[calc(2.75rem+1px)] border-t border-transparent" />}
 
       {fullscreen && (
         <RetroDialog title={copy.title} closeLabel={copy.close} fullscreen lockScroll bodyClassName="p-0"
@@ -210,7 +218,7 @@ function Arrow({ label, previous = false, compact = false, disabled, onClick }: 
 }) {
   return (
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick}
-      className={`min-h-11 min-w-11 shrink-0 px-2 text-xl leading-none disabled:opacity-40 ${compact ? "text-petrol hover:bg-petrol-tint" : "btn btn-secondary"}`}>
+      className={`min-h-11 min-w-11 shrink-0 px-1 text-xl leading-none disabled:opacity-40 ${compact ? "text-petrol hover:bg-petrol-tint" : "btn btn-secondary"}`}>
       <span aria-hidden="true">{previous ? "‹" : "›"}</span>
     </button>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dropdownStyles from "./retro-dropdown.module.css";
 import { Icon } from "@/components/v3/kit";
 import type { PlaceSuggestion } from "@/lib/geo";
 
@@ -9,11 +10,12 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, knownPlaces, inlineSuggestions, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, knownPlaces, inlineSuggestions, destinationSearch, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
   inlineSuggestions?: boolean;
+  destinationSearch?: boolean;
   knownPlaces?: readonly PlaceSuggestion[];
   onEdit?: () => void;
   onClear?: () => void;
@@ -46,8 +48,12 @@ export function PlaceInput({
       setOpen(matches.length > 0);
       return;
     }
+    const term = query.toLowerCase();
     const matchingKnownPlaces = knownPlaces?.filter(candidate =>
-      candidate.label.toLowerCase().includes(query.toLowerCase())) ?? [];
+      candidate.label.toLowerCase().includes(term)) ?? [];
+    if (destinationSearch) {
+      matchingKnownPlaces.sort((a, b) => Number(b.name.toLowerCase() === term) - Number(a.name.toLowerCase() === term));
+    }
     if (matchingKnownPlaces.length) {
       setSuggestions(matchingKnownPlaces);
       setOpen(true);
@@ -57,10 +63,14 @@ export function PlaceInput({
     const timer = setTimeout(async () => {
       if (controller.signal.aborted) return;
       try {
-        const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const response = await fetch(`/api/places?q=${encodeURIComponent(query)}${destinationSearch ? "&scope=destinations" : ""}`, { signal: controller.signal });
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
-        const places = body.places?.length ? body.places : matchingKnownPlaces;
+        const places = destinationSearch
+          ? [...matchingKnownPlaces.slice(0, 6), ...(body.places ?? []).filter(candidate => !matchingKnownPlaces.slice(0, 6).some(place =>
+            place.name.toLowerCase() === candidate.name.toLowerCase() && place.country === candidate.country
+            && Math.hypot(place.lat - candidate.lat, place.lng - candidate.lng) < .2))].slice(0, 12)
+          : body.places?.length ? body.places : matchingKnownPlaces;
         setSuggestions(places);
         setOpen(places.length > 0);
       } catch {
@@ -71,7 +81,7 @@ export function PlaceInput({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, localPlaces, knownPlaces]);
+  }, [query, localPlaces, knownPlaces, destinationSearch]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -168,7 +178,7 @@ export function PlaceInput({
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       {open && suggestions.length > 0 && (
-        <ul id={`${id}-suggestions`} className={`${inlineSuggestions ? "" : "absolute z-40"} mt-1 max-h-56 w-full overflow-y-auto overscroll-contain border border-petrol bg-background shadow-[2px_2px_0_var(--color-line-strong)]`}
+        <ul id={`${id}-suggestions`} className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 max-h-56 w-full`}
             role="listbox">
           {suggestions.map((s, i) => (
             <li key={`${s.label},${i}`} role="presentation">
@@ -180,9 +190,7 @@ export function PlaceInput({
                 tabIndex={-1}
                 role="option"
                 aria-selected={i === highlighted}
-                className={`w-full text-left px-3 py-3 text-sm ${
-                  i === highlighted ? "bg-petrol-tint text-petrol" : "hover:bg-petrol-tint"
-                }`}
+
               >
                 {s.label}
               </button>

@@ -6,9 +6,10 @@ import { suggestPlaces } from "@/lib/geo";
  * client, and cached because people type the same few cities.
  */
 export async function GET(request: Request) {
-  const query = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, 80);
+  const params = new URL(request.url).searchParams;
+  const query = (params.get("q") ?? "").trim().slice(0, 80);
   if (query.length < 2) return Response.json({ places: [] });
-  const places = await suggestPlaces(query);
+  const places = await suggestPlaces(query, 6, params.get("scope") === "destinations");
   return Response.json({ places }, {
     headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" },
   });
