@@ -1517,7 +1517,7 @@ button.globeMarker:is(:hover, :active, :focus) {
 
   .communityActivity {
     gap: 4px;
-    padding: 5px 0 0;
+    padding: 5px 0 18px;
   }
 
   .visitorInvitation {
