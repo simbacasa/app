@@ -293,7 +293,7 @@ export default async function ListingPage({ params, searchParams }: {
             experienceCount={experienceCount}
             contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
             {isOwner ? (
-              <PostEditLink href={postEditorHref(`/listing/${listing.id}`, from, "detail", de)} className="btn btn-primary w-full" data-post-accent="offer">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink>
+              <PostEditLink href={postEditorHref(`/listing/${listing.id}`, from, "detail", de)} className="btn btn-primary w-full">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink>
             ) : !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>

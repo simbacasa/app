@@ -41,7 +41,7 @@ export default async function SharedPostPage({ params }: Props) {
   if (!post) return <main className="mx-auto max-w-3xl space-y-3 px-4 py-8">
     <h1 className="v6-h1">This post is no longer available.</h1>
     <p>It may have been taken, found or taken down.</p>
-    <Link href={offers ? "/explore" : "/explore?tab=people"} className="btn btn-secondary" data-post-accent={offers ? "offer" : "search"}>{offers ? "Explore home offers" : "Explore home seekers"}</Link>
+    <Link href={offers ? "/explore" : "/explore?tab=people"} className="btn btn-secondary">{offers ? "Explore home offers" : "Explore home seekers"}</Link>
   </main>;
 
   const viewer = await currentUser();
@@ -69,7 +69,7 @@ export default async function SharedPostPage({ params }: Props) {
         <aside className="space-y-3 bg-petrol-tint p-4">
           <h2 className="v6-h2">{offers ? "Interested in this home?" : "Have a home to share?"}</h2>
           <div className="flex flex-wrap gap-2">
-            {canOpen ? <Link href={memberHref} className="btn btn-primary" data-post-accent={offers ? "offer" : "search"}>View full post</Link>
+            {canOpen ? <Link href={memberHref} className="btn btn-primary">View full post</Link>
               : <><Link href={`/sign-in?${new URLSearchParams({ next: memberHref })}`} className="btn btn-primary">Sign in</Link>
                 <RequestPostInvitation kind={kind} postId={id} /></>}
           </div>

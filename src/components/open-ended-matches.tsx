@@ -15,7 +15,7 @@ export async function OpenEndedMatches({ request, locale, filters, browsing = fa
     {!matches.length && <p className="mt-3 text-sm text-ink-muted">No open-ended offers match these details yet.</p>}
     <ul className="mt-3 space-y-3">
       {matches.map(home => <li key={home.id} className="border border-line bg-paper p-3">
-        <Link href={`/listing/${home.id}${locale === "de" ? "?lang=de" : ""}`} data-post-accent="offer" className="post-category-link flex items-start gap-3 hover:underline">
+        <Link href={`/listing/${home.id}${locale === "de" ? "?lang=de" : ""}`} className="flex items-start gap-3 hover:underline">
           {home.cover && <img src={photoUrl(home.cover, 400)} alt="" className="aspect-[4/3] w-20 shrink-0 border-4 border-paper object-cover sm:w-28" />}
           <div className="min-w-0">
             <h3 className="public-card-title text-petrol">{home.title}</h3>

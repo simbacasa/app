@@ -332,7 +332,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           {tab === "people"
             ? "Here's who's looking, best fit with your home first. Only members can get in touch."
             : "Homes that best fit your search appear first. Members with a suitable home can find your search too."}{" "}
-          <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link post-category-link" data-post-accent={tab === "people" ? "offer" : "search"}>
+          <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
             {tab === "people" ? "See your post" : "See your search"}
           </Link>
           {publishedSharePath && <div>

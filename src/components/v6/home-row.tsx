@@ -101,8 +101,8 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             className="block w-24 max-w-full">{portrait}</Link>
             : portrait}
         </div>}
-        {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action data-post-accent="offer"
-          className="relative z-10 mt-1 inline-flex min-h-9 items-center v6-link post-category-link font-retro">
+        {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
+          className="relative z-10 mt-1 inline-flex min-h-9 items-center v6-link font-retro">
           {de ? "Zuhause ansehen ›" : "View home ›"}
         </Link>}
       </div>

@@ -10,19 +10,21 @@ Fraunces regular/medium for editorial headings, Inter for UI and body, VT323 onl
 
 ### Post category accents
 
-| Destination or action | Accent | Examples |
+**Teal means action. Blue and apricot identify categories. Cream means neutral or unselected.**
+
+| Role | Colour | Examples |
 | --- | --- | --- |
-| General homepage entry points | Signature teal `#A8CCC2` | Find a home, Share a home |
-| Home Offers | Pastel blue `#B1CEDD` | Explore homes, See all homes, publish or view an offer |
-| Home Seekers | Warm apricot `#E7C3A8` | See all searches, Post your search, publish or view a search |
-| Accent text and borders | Dark teal `#064D4C` | Category buttons, focus outlines and selected tabs |
-| Unselected category tabs | Existing cream | Inactive NoticeGlobe and Explore tabs |
+| Primary actions and general controls | Signature teal `#A8CCC2` | Find a home, Share a home, Explore homes, Post your search, publishing and saving |
+| Home Offer category | Pastel blue `#B1CEDD` | Selected Home Offers tab, the Home Offer publishing choice, the selected Sharing a home guide card |
+| Home Seeker category | Warm apricot `#E7C3A8` | Selected Home Seekers tab, the Home Seeker publishing choice, the selected Looking for a home guide card |
+| Category and action ink | Dark teal `#064D4C` | Text, borders, icons and focus outlines |
+| Neutral and unselected | Existing cream | Secondary actions and inactive category tabs |
 
-Use signature teal for the two homepage entry buttons. Once an entry dialogue opens, use the category accent for each specific action. Assign the accent to the action's destination. For example, the Home Offers tab stays blue when its Post your search action is apricot. Active category tabs retain their underline and semantic selection state. Use dark teal text, a visible focus outline and the existing disabled treatment.
+Use teal for the actions inside the homepage dialogues. Reserve category choice colours for controls that explicitly select a post type or a guide role. Active category tabs keep their underline and semantic selection state. Keep keyboard focus visible and retain the established secondary, disabled and destructive hierarchy.
 
-Keep category colour to actions and small accents on confirmations, sharing cards and category-specific email links. Keep teal for general navigation, window title bars and neutral actions. Keep listing cards, member portraits, artwork, payment indicators and functional status colours in their established palettes.
+Category accents can identify a post in sharing images, public previews and category-specific emails. Profile stickers, artwork and functional status colours retain their established palettes.
 
-The shared source is [post-category-colours.ts](../../../src/lib/post-category-colours.ts). In the application, apply `data-post-accent="offer"` or `data-post-accent="search"` to the action or accent element. Use the same colour tokens when generating branded sharing images and emails.
+The shared tokens are in [post-category-colours.ts](../../../src/lib/post-category-colours.ts). Use `--signature-teal` for primary actions and `data-post-accent="offer"` or `data-post-accent="search"` on category selectors, choices and identifiers.
 
 ## Art direction
 Independent neighbourhood publication meets sleek mobile utility. Off-white dominates. Asymmetry and authentic photography bring warmth; no ornamental gradient, gratuitous shadows, repetitive cards, diagonal arrows for internal navigation, ubiquitous rules, pill badges or oversized paired buttons. Use whitespace and typography to group information. Keep retro decoration out of transactional forms and errors. Minimal off-white footer with necessary legal and navigation links; compact or omit marketing footer on signed-in task screens without removing access to legal links.

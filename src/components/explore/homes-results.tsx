@@ -224,8 +224,8 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
                    <ul className="mt-2 border-l border-line-strong pl-3">
                      {ownSearches.map((r) => (
                        <li key={r.id}>
-                         <Link href={`/explore?${ownSearchQuery(r)}`} data-post-accent="search" aria-current={mine?.id === r.id ? "true" : undefined}
-                               className="v6-link post-category-link inline-flex min-h-11 items-center gap-2 text-sm">
+                         <Link href={`/explore?${ownSearchQuery(r)}`} aria-current={mine?.id === r.id ? "true" : undefined}
+                               className="v6-link inline-flex min-h-11 items-center gap-2 text-sm">
                            {r.city} · {formatRequestedPeriods(r)}
                            {mine?.id === r.id && <span className="text-ink-muted">(selected)</span>}
                          </Link>
@@ -244,7 +244,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
                  </div>
                )}
                {mine ? (
-                 <Link href={`/requests/${mine.id}`} data-post-accent="search" className="v6-link post-category-link inline-flex min-h-11 items-center text-sm">View search post</Link>
+                 <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>
                ) : exact.length > 0 && (
                  <PublishingQuickStart kind="search" prefill={prefill} className="btn btn-secondary">
                    {explorePublishingCopy[raw.lang === "de" ? "de" : "en"].search}

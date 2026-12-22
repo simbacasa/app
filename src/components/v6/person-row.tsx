@@ -82,8 +82,8 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         </p>}
         {identity && request.swapListingId != null && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
         {budget && <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}</p>}
-        {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action data-post-accent="search"
-          className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link post-category-link font-retro">
+        {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
+          className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link font-retro">
           {de ? "Wohnungsgesuch ansehen ›" : "View home search ›"}
         </Link>}
         {!homepage && match && <div className="relative z-10" data-seeker-tools>{match}</div>}

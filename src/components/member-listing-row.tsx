@@ -23,7 +23,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
   const de = locale === "de";
   return (
     <li>
-      <Link prefetch={false} href={href} data-artwork-link data-post-accent={cover !== undefined ? "offer" : "search"} className="group/profile-post grid min-h-11 max-w-xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)_auto] items-start gap-2.5 px-2 py-2 hover:bg-paper focus-visible:bg-paper sm:gap-3">
+      <Link prefetch={false} href={href} data-artwork-link className="group/profile-post grid min-h-11 max-w-xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)_auto] items-start gap-2.5 px-2 py-2 hover:bg-paper focus-visible:bg-paper sm:gap-3">
         {cover !== undefined ? (
           <div data-sticker-art className="border border-line bg-paper p-1 pb-1.5 shadow-sm">
             {cover ? (
@@ -45,7 +45,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
           {preferences && <span className="mt-0.5 block text-xs text-ink-muted">{preferences}</span>}
           {price && <span className="mt-0.5 block text-sm font-medium monetary-amount leading-snug">{price}</span>}
         </span>
-        <span aria-hidden="true" className="post-category-chevron shrink-0 text-xl text-petrol">›</span>
+        <span aria-hidden="true" className="shrink-0 text-xl text-petrol">›</span>
       </Link>
     </li>
   );

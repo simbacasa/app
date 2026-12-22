@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export const quickChoiceClass = "post-category-choice grid min-h-[7.625rem] min-[360px]:min-h-[6.75rem] min-[380px]:min-h-[5.25rem] w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border border-petrol/35 bg-paper px-3 py-2 text-left text-petrol no-underline hover:bg-petrol-tint focus-visible:outline-2 focus-visible:outline-offset-2 active:bg-[#a8cdc0]";
+export const quickChoiceClass = "grid min-h-[7.625rem] min-[360px]:min-h-[6.75rem] min-[380px]:min-h-[5.25rem] w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border border-petrol/35 bg-paper px-3 py-2 text-left text-petrol no-underline hover:bg-petrol-tint focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export function QuickChoices({ children }: { children: ReactNode }) {
   return <div className="grid auto-rows-fr gap-2">{children}</div>;

@@ -39,7 +39,7 @@ export async function WhosLooking({ listing }: { listing: Parameters<typeof crit
           ))}
         </div>
       )}
-      <Link href="/explore?tab=people" data-post-accent="search" className="v6-link post-category-link mt-3 inline-flex min-h-11 items-center text-sm">
+      <Link href="/explore?tab=people" className="v6-link mt-3 inline-flex min-h-11 items-center text-sm">
         See everyone who&apos;s looking ›
       </Link>
     </section>

@@ -2,8 +2,8 @@
 .app-shell {
   --member-title: var(--special-turquoise);
   --member-title-ink: var(--member-ink);
-  --member-interaction: var(--special-seafoam);
-  --member-interaction-hover: color-mix(in srgb, var(--special-seafoam) 78%, var(--special-turquoise));
+  --member-interaction: var(--signature-teal);
+  --member-interaction-hover: color-mix(in srgb, var(--member-interaction) 78%, var(--special-turquoise));
   --member-ivory: var(--special-ivory);
   --member-cream: #f5ecdd;
   --member-sand: var(--color-page);
