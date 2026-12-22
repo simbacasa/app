@@ -139,6 +139,33 @@ Member profiles accept an optional personal website or social profile. The serve
 
 The final settings and profile update passed 54 targeted regression tests, 11 PostgreSQL tests, type checking and the production build. Live Telegram authorisation and provider delivery still require the isolated hosted acceptance path described above.
 
+## Release consolidation audit
+
+The source baseline reviewed was `ebcc6b3` on [draft PR #7](https://github.com/simbacasa/app/pull/7). The audit compared the staging checkout, the isolated release candidate worktree, the older Search worktree and the local gallery source copies. The staging checkout contains a mixture of released changes and later preview work. Copying that checkout wholesale would replace newer release implementations and include unrelated changes.
+
+The candidate already includes the approved profile and sticker system, NoticeGlobe, mutual invitation connections, stay reviews, public post sharing and branded cards, optional profile links, and Search Alerts with the approved email design, both delivery channels and Explore draft prefill. The final accents are pastel blue for Home Offers (`#B1CEDD`), warm apricot for Home Seekers (`#E7C3A8`) and teal for general controls (`#A8CCC2`).
+
+| Local work retained for review | Release decision |
+| --- | --- |
+| Broader Profile and My Posts layout, direct Home Offer photo editor and contextual editor return navigation | Preserve the local implementation and visual review. The previous request put release delivery after visual approval. |
+| City-specific illustrated fallback with the public disclosure across listing and communication surfaces | Preserve the local review changes. Keep the existing Search Alert illustration fallback already in the candidate. |
+| Optional public Telegram listing announcements | Keep separate from member Search Alerts. Migration `0085`, public sharing opt-in and test-group delivery remain outside this candidate pending approval. |
+| Annual membership contribution picker | Visual preview only. Stripe pricing, checkout and existing subscriptions remain outside this change. |
+| Older stay feedback worktree edits and local gallery material | Preserve separately. Exclude local fixtures, credentials, galleries, screenshots and debugging files from release delivery. |
+
+The migration inventory for this candidate is 0077–0081 (pricing, availability and sticker defaults), 0082 (public sharing invitation requests), 0083 (connection consent), 0084 (Search Alerts) and 0086 (multiple Search Alert channels). Migration 0086 follows 0084 and does not depend on the held 0085. Local rehearsal does not establish the hosted ledger or authorise its migration. Follow the verified target, backup, rollback and separately approved execution plan above.
+
+### Consolidation verification
+
+| Check | Result |
+| --- | --- |
+| Candidate regression suite | 774 passed across 114 files. |
+| PostgreSQL/PostGIS integration | 197 passed across 34 files after applying the candidate migrations to a fresh local database. |
+| SQL and TypeScript parity | Both tests passed, including location boundaries. |
+| Type checking and production build | Passed with a disposable local database and local authentication configuration. |
+| Browser regression | Passed at 390 and 1440 px for homepage actions, both Berlin NoticeGlobe tabs, Explore and draft prefill, Magazine Spreads, profiles, Search Alert controls, My Posts, confirmations and public sharing. |
+| Hosted migration and outbound delivery | Awaiting the existing hosted approvals and isolated acceptance tests. |
+
 ## Owners and feature freeze
 
 - **Boris:** Confirm the review scope and approve the staging migration window only after Ezequiel identifies the isolated target, verifies its ledger, shares the restore rehearsal result and confirms the scheduled job pause.
