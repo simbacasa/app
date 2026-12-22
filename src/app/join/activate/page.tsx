@@ -36,14 +36,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   const checkout = joiningCheckoutEnabled() && query.status !== "unavailable";
   const vatNote = joiningTaxNote(de ? "de" : "en");
   return <CommunityActivationWindow de={de} launch>
-      <p>{de ? "Deine Bewerbung wurde angenommen. Schön, dass du da bist!" : "Your application has been approved. We're happy to have you with us!"}</p>
-      {checkout
-        ? <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst kostenlos beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
-          : "To join, we suggest a one-time contribution of €5. You can join for free or choose a whole-euro contribution of €1 or more."}</p>
-        : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
-          : "Contributions aren't available right now. You can join for free."}</p>}
-      {checkout && vatNote && <p className="text-sm text-ink-muted">{vatNote}</p>}
-      <p className="text-sm">{de ? "Eine Jahresmitgliedschaft zum Veröffentlichen ist separat." : "Annual publishing membership is separate."}</p>
+      <p>{de ? "Deine Bewerbung wurde angenommen. Schön, dass du da bist!" : "Your application has been approved. We're happy to have you with us."}</p>
       {pending && <p role="status">{de ? "Die Zahlungsbestätigung steht noch aus. Lade diese Seite später erneut."
         : "The payment confirmation is still pending. Check this page again in a moment."}</p>}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
@@ -52,7 +45,22 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
       {query.status === "unavailable" && <ContactUs topic="account" context="activation" />}
       {query.status === "unavailable" && joiningCheckoutEnabled() &&
         <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
-      {!pending && <JoiningCheckoutForm de={de} next={next} checkout={checkout} />}
+      {!pending && <section className="space-y-3 border-t border-petrol/20 pt-3 sm:space-y-4 sm:pt-4"
+        aria-label={de ? "Einmaliger Beitrag" : "One-time contribution"}>
+        {checkout ? <div className="space-y-1">
+          <h2 className="font-serif text-2xl leading-tight text-petrol">
+            {de ? "Ein kleiner Beitrag hilft viel." : "A little goes a long way."}
+          </h2>
+          <p>{de ? "Hilf uns, die Identitätsprüfung zu finanzieren und SimbaCasa weiterzuentwickeln."
+            : "Help us cover identity verification and keep SimbaCasa growing."}</p>
+        </div> : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
+          : "Contributions aren't available right now. You can join for free."}</p>}
+        <JoiningCheckoutForm de={de} next={next} checkout={checkout} />
+        {checkout && <p className="text-center text-sm italic text-ink-muted">
+          {vatNote && (de ? "Alle Beträge enthalten die MwSt. " : "All amounts include VAT. ")}
+          {de ? "Eine Jahresmitgliedschaft zum Veröffentlichen ist separat." : "Annual publishing membership is separate."}
+        </p>}
+      </section>}
       <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link">{de ? "Weiter stöbern" : "Keep browsing"}</Link>
   </CommunityActivationWindow>;
 }
