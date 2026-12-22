@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ContactUs } from "@/components/contact-us";
-import { Icon } from "@/components/v3/kit";
+import Image from "next/image";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
 import { safety, safetySources } from "./safety";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import type { Metadata } from "next";
@@ -8,6 +9,8 @@ import { homeSharingGuideName } from "@/lib/home-sharing-guide";
 import { Checklist, HandoverRecord } from "./guide-actions";
 import content from "./content.json";
 import styles from "./guide.module.css";
+
+const trustIcons = ["community-approval", "identity-verification", "privacy-protection"] as const;
 
 export function generateMetadata(): Metadata {
   const language = generalInterfaceLanguage();
@@ -51,7 +54,7 @@ export default function SafeHomeSharingPage() {
       <h2 id="trust-goes-both-ways" className="v6-h2">{safe.trust}</h2>
       <ul className={styles.safeguards}>
         {safe.safeguards.map((fact, i) => <li key={fact} className={styles.safeguard}>
-          <Icon name={i === 0 ? "people" : i === 1 ? "verified" : "location"} className="mt-1 size-4 shrink-0" />
+          <Image src={`/brand/trust/${trustIcons[i]}.png`} alt="" width={24} height={24} unoptimized className={styles.trustIcon} />
           <span>{fact}</span>
         </li>)}
       </ul>
@@ -90,7 +93,7 @@ export default function SafeHomeSharingPage() {
     <section className={styles.guidance} aria-labelledby="safe-home-practical">
       <h2 id="safe-home-practical" className="v6-h1 mb-4">{guide.practical}</h2>
       <details className={styles.accordion} open>
-        <summary>{guide.steps}</summary>
+        <AccordionSummary>{guide.steps}</AccordionSummary>
         <ol className={styles.procedure}>
           {guide.procedure.map(step => <li key={step.title}>
             <h3>{step.title}</h3>
@@ -108,12 +111,12 @@ export default function SafeHomeSharingPage() {
       </details>
 
       <details id="safe-home-handover" className={`${styles.accordion} ${styles.handover}`}>
-        <summary>{guide.handover}</summary>
+        <AccordionSummary>{guide.handover}</AccordionSummary>
         <HandoverRecord language={language} />
       </details>
 
       <details className={styles.accordion}>
-        <summary>{guide.deposit}</summary>
+        <AccordionSummary>{guide.deposit}</AccordionSummary>
         <div className={styles.content}>
           {guide.deposits.map(item => <section key={item.title} className={styles.info}>
             <h3>{item.title}</h3>
@@ -123,7 +126,7 @@ export default function SafeHomeSharingPage() {
       </details>
 
       <details className={styles.accordion}>
-        <summary>{guide.insurance}</summary>
+        <AccordionSummary>{guide.insurance}</AccordionSummary>
         <div className={styles.content}>
           <p>{guide.insuranceIntro}</p>
           {guide.insuranceDetails.map(item => <section key={item.title} className={styles.info}>
@@ -135,7 +138,7 @@ export default function SafeHomeSharingPage() {
       </details>
 
       <details className={styles.accordion}>
-        <summary>{guide.sources}</summary>
+        <AccordionSummary>{guide.sources}</AccordionSummary>
         <ul className={`${styles.content} list-disc pl-9`}>
           {safetySources.map((href, i) => <li key={href} className="mb-2"><a className="v6-link" href={href}
             target="_blank" rel="noopener noreferrer">{safe.sources[i]}</a></li>)}

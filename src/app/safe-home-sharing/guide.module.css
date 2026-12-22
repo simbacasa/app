@@ -47,100 +47,79 @@
 .roles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 5px 12px;
   margin: 12px 0 18px;
 }
 .role {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  align-items: start;
+  min-width: 0;
   padding: 15px 12px;
   border: 1px solid #004d49;
   background: #faf4e9;
   text-align: center;
   cursor: pointer;
 }
-.role[aria-pressed="true"] { background: #cfdfd1; box-shadow: inset 0 0 0 1px #004d49; }
+.role[aria-pressed="true"] { background: var(--post-accent); box-shadow: inset 0 0 0 1px #004d49; }
 .role img { width: 93px; height: auto; image-rendering: pixelated; }
 .role strong, .checkrow strong { font: 400 1.3rem/1.24 var(--font-display); }
-.role span { margin-top: 5px; font-size: .9375rem; color: #40584f; }
-.checkpanel { border: 1px solid #9caca0; background: #faf4e9; padding: 18px 22px 20px; }
+.role strong { min-block-size: 2lh; }
+.role span { font-size: .9375rem; color: #40584f; }
+.checklistTool { padding: 4px 15px 16px; }
+.optional {
+  margin-inline-start: .4rem;
+  color: #425950;
+  font: 1rem var(--font-retro);
+}
+.checkpanel { padding-block: 4px 8px; }
 .progress { display: block; width: 100%; height: 5px; margin: 10px 0 5px; accent-color: #427c70; }
 .checkrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  gap: 0 12px;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 6px;
   align-items: start;
-  border-bottom: 1px solid #d5ccba;
-  padding: 16px 0;
+  padding-block: 8px;
 }
-.checkrow:last-of-type { border: 0; }
-.checkrow label { display: flex; align-items: start; gap: 11px; min-width: 0; cursor: pointer; }
-.checkrow input { flex: none; width: 22px; height: 22px; margin-top: 3px; accent-color: #215c56; }
-.checkrow strong { display: block; margin-bottom: 4px; }
-.checkrow label span span, .checkdetail { color: #425950; font-size: .9375rem; }
+.checkmark { display: grid; min-height: 44px; place-items: center; cursor: pointer; }
+.checkrow input { width: 22px; height: 22px; accent-color: #215c56; cursor: pointer; }
+.checkrow strong, .itemSummary { display: block; }
+.itemSummary, .checkdetail { color: #425950; font-size: .9375rem; }
 .checkrow:has(input:checked) strong { color: #38675b; }
-.detailToggle {
-  position: relative;
-  isolation: isolate;
-  width: 44px;
-  height: 44px;
-  font: 1.4rem var(--font-retro);
-  cursor: pointer;
-}
-.detailToggle::before {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  z-index: -1;
-  border: 1px solid #004d49;
-  background: #faf4e9;
-}
-.detailToggle:hover::before, .detailToggle[aria-expanded="true"]::before { background: #c9dcd2; }
-.checkdetail { grid-column: 1 / -1; margin: 8px 0 0 33px; max-width: 72ch; }
+.checkdetail { margin-block: 4px 8px; max-width: 72ch; }
 
 .guidance { margin-top: 38px; }
-.accordion { margin-bottom: 12px; border: 1px solid #aeb8a9; background: #faf3e6; }
-.accordion summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 13px 15px;
-  font: 400 1.4rem/1.3 var(--font-display);
-  cursor: pointer;
-  list-style: none;
-}
-.accordion summary::-webkit-details-marker { display: none; }
-.accordion summary::after { content: "+"; font: 1.5rem var(--font-retro); }
-.accordion[open] summary { border-bottom: 1px solid #b4c5b7; background: #c9dcd2; }
-.accordion[open] summary::after { content: "−"; }
-.content, .procedure, .record { padding: 17px 18px 19px; color: #425950; }
-.procedure { list-style: none; counter-reset: step; }
-.procedure li { position: relative; counter-increment: step; padding-left: 45px; }
-.procedure li + li, .info + .info { border-top: 1px solid #d5ccba; margin-top: 14px; padding-top: 14px; }
-.procedure li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid #bda970;
-  background: #ecdca6;
+.accordion { margin-bottom: 12px; background: #faf3e6; }
+.accordion > summary, .checkrow summary {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   color: #004d49;
-  font: 1.125rem var(--font-retro);
 }
+.accordion > summary {
+  padding: 12px 15px;
+  font: 400 1.4rem/1.3 var(--font-display);
+}
+.checkrow summary { padding: 5px 0; font-weight: 400; }
+.accordion > summary:hover, .checkrow summary:hover { background: #e6ede1; }
+.accordion > summary:focus-visible, .checkrow summary:focus-visible {
+  outline: 2px solid #004d49;
+  outline-offset: -2px;
+}
+.content, .procedure, .record { padding: 10px 18px 19px; color: #425950; }
+.procedure { list-style: decimal; padding-inline-start: 2.5rem; }
+.procedure li { padding-inline-start: .35rem; }
+.procedure li::marker { color: #004d49; font: 1.125rem var(--font-retro); }
+.procedure li + li, .info + .info { margin-top: 16px; }
 .content h3, .procedure h3, .recordGroup legend {
   margin-bottom: 5px;
   color: #004d49;
   font: 400 1.3rem/1.25 var(--font-display);
 }
 .content > p:first-child + .info { margin-top: 14px; }
-.recordGroup { min-width: 0; margin-top: 18px; padding-top: 12px; border-top: 1px solid #d5ccba; }
+.recordGroup { min-width: 0; margin-top: 18px; }
 .recordGroup legend { padding-right: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .fields label { min-width: 0; color: #174e48; font-size: .875rem; }
@@ -152,19 +131,15 @@
   .intro { margin-bottom: 20px; }
   .film video { width: calc(100% - 12px); margin: 6px; }
   .checklist { margin-top: 25px; }
-  .roles { gap: 8px; margin-block: 12px; }
+  .roles { column-gap: 8px; margin-block: 12px; }
   .role { padding: 11px 8px; }
   .role img { width: 76px; }
   .role strong, .checkrow strong { font-size: 1.18rem; }
   .role span { font-size: .8125rem; }
-  .checkpanel { padding: 14px 12px; }
-  .checkrow { gap: 0 6px; padding: 14px 0; }
-  .checkrow label { gap: 8px; }
-  .checkdetail { margin-left: 30px; }
+  .checklistTool { padding-inline: 12px; }
   .guidance { margin-top: 30px; }
   .content, .procedure, .record { padding: 14px 12px 16px; }
-  .procedure li { padding-left: 35px; }
-  .procedure li::before { width: 25px; height: 25px; }
+  .procedure { padding-inline-start: 2rem; }
   .fields { grid-template-columns: 1fr; }
   .recordActions > * { width: 100%; white-space: normal; text-align: center; }
 }
@@ -182,7 +157,7 @@
   .guide > :not(.guidance), .guidance > :not(.handover), .recordActions, .fields textarea { display: none !important; }
   .guidance, .record { margin: 0; padding: 0; }
   .handover, .handover[open] summary { border: 0; background: white; }
-  .handover summary::after { display: none; }
+  .handover summary svg { display: none; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fields label { break-inside: avoid; }
   .printValue { display: block; min-height: 44px; margin-top: 4px; padding: 5px; border: 1px solid #666; color: black; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -207,6 +182,13 @@
   display: flex;
   align-items: flex-start;
   gap: .5rem;
+}
+
+.trustIcon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  image-rendering: pixelated;
 }
 
 .safety .verificationNote {
@@ -241,6 +223,6 @@
   .safetyColumns { grid-template-columns: 1.15fr 1fr; }
 }
 
-.guide :global(:is(#trust-goes-both-ways, #when-something-doesnt-feel-right, #report-a-concern, #safe-home-handover, #safe-home-practical)) {
+.guide :global(:is(#trust-goes-both-ways, #when-something-doesnt-feel-right, #report-a-concern, #safe-home-handover, #safe-home-practical, #safe-home-checklist)) {
   scroll-margin-top: 1rem;
 }

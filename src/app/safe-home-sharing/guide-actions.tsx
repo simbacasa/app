@@ -1,22 +1,54 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AccordionSummary } from "@/components/v6/accordion-summary";
 import content from "./content.json";
 import styles from "./guide.module.css";
 
 type Language = keyof typeof content;
 type Role = "host" | "guest";
+type ChecklistProgress = Record<Role, number[]>;
+const progressKey = "simbacasa:home-sharing-checklist";
 const roles = ["host", "guest"] as const;
 const fieldGroups = [[0, 1, 2], [3, 4, 5, 6, 7], [8, 9]];
 
 export function Checklist({ language }: { language: Language }) {
   const guide = content[language];
   const [role, setRole] = useState<Role>("host");
-  const [checked, setChecked] = useState<Record<Role, number[]>>({ host: [], guest: [] });
-  const [expanded, setExpanded] = useState<Record<Role, number[]>>({ host: [], guest: [] });
+  const [checked, setChecked] = useState<ChecklistProgress>({ host: [], guest: [] });
+  const disclosure = useRef<HTMLDetailsElement>(null);
   const items = guide.checklists[role];
   const count = checked[role].length;
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(progressKey) ?? "null");
+      if (saved && typeof saved === "object") {
+        const valid = (role: Role) => Array.isArray(saved[role])
+          ? [...new Set<number>(saved[role].filter((index: unknown) =>
+            typeof index === "number" && Number.isInteger(index) && index >= 0 && index < guide.checklists[role].length))]
+          : [];
+        setChecked({ host: valid("host"), guest: valid("guest") });
+      }
+    } catch { /* The checklist also works without browser storage. */ }
+
+    function revealLinkedChecklist() {
+      if (window.location.hash === "#safe-home-checklist" && disclosure.current) {
+        disclosure.current.open = true;
+      }
+    }
+    revealLinkedChecklist();
+    window.addEventListener("hashchange", revealLinkedChecklist);
+    return () => window.removeEventListener("hashchange", revealLinkedChecklist);
+  }, [guide]);
+
+  function updateProgress(indices: number[]) {
+    const next = { ...checked, [role]: indices };
+    setChecked(next);
+    try { localStorage.setItem(progressKey, JSON.stringify(next)); }
+    catch { /* Retain progress in this visit when storage is unavailable. */ }
+  }
 
   function downloadChecklist() {
     const lines = items.map(({ title, detail }, index) =>
@@ -31,58 +63,57 @@ export function Checklist({ language }: { language: Language }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return <section className={styles.checklist} aria-labelledby="safe-home-checklist">
-    <h2 id="safe-home-checklist" className="v6-h1">{guide.check}</h2>
-    <div className={styles.roles}>
-      {roles.map(option => <button key={option} type="button" className={styles.role} aria-pressed={option === role}
-        onClick={() => setRole(option)}>
-        <Image alt="" src={`/safe-home-sharing/${option}.png`} width={216} height={108} unoptimized />
-        <strong>{guide[option]}</strong>
-        <span>{option === "host" ? guide.hostdesc : guide.guestdesc}</span>
-      </button>)}
-    </div>
+  return <details ref={disclosure} id="safe-home-checklist" className={`${styles.checklist} ${styles.accordion}`}>
+    <AccordionSummary>{guide.check} <span className={styles.optional}>{guide.optional}</span></AccordionSummary>
+    <div className={styles.checklistTool}>
+      <div className={styles.roles}>
+        {roles.map(option => <button key={option} type="button" className={styles.role}
+          data-post-accent={option === "host" ? "offer" : "search"} aria-pressed={option === role}
+          onClick={() => setRole(option)}>
+          <Image alt="" src={`/safe-home-sharing/${option}.png`} width={216} height={108} unoptimized />
+          <strong>{guide[option]}</strong>
+          <span>{option === "host" ? guide.hostdesc : guide.guestdesc}</span>
+        </button>)}
+      </div>
 
-    <div className={styles.checkpanel}>
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="v6-h2">{role === "host" ? guide.readyhost : guide.readyguest}</h3>
-        <span className="shrink-0 font-retro text-lg" aria-live="polite">{count} / {items.length}</span>
-      </div>
-      <progress className={styles.progress} aria-label={guide.check} value={count} max={items.length} />
-      {items.map(({ title, summary, detail }, index) => {
-        const open = expanded[role].includes(index);
-        const detailId = `safe-home-${role}-${index}`;
-        return <div key={detailId} className={styles.checkrow}>
-          <label>
-            <input type="checkbox" checked={checked[role].includes(index)}
-              onChange={event => {
-                const marked = event.target.checked;
-                setChecked(previous => ({
-                  ...previous, [role]: marked ? [...previous[role], index] : previous[role].filter(item => item !== index),
-                }));
-              }} />
-            <span><strong>{title}</strong><span>{summary}</span></span>
-          </label>
-          <button type="button" className={styles.detailToggle} aria-expanded={open} aria-controls={detailId}
-            aria-label={`${open ? guide.hidedetails : guide.showdetails}: ${title}`}
-            onClick={() => setExpanded(previous => ({
-              ...previous, [role]: open ? previous[role].filter(item => item !== index) : [...previous[role], index],
-            }))}>{open ? "−" : "+"}</button>
-          <p id={detailId} className={styles.checkdetail} hidden={!open}>{detail}</p>
-        </div>;
-      })}
-      <div role="status">
-        {count === items.length && <div className="flex items-center gap-3 py-2 font-display text-lg">
-          <Image alt="" src="/safe-home-sharing/complete.png" width={216} height={108} unoptimized className="h-auto w-[60px] [image-rendering:pixelated]" />
-          {guide.complete}
-        </div>}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={downloadChecklist} className="btn btn-primary">{guide.copy}</button>
-        <button type="button" onClick={() => setChecked(previous => ({ ...previous, [role]: [] }))}
-          className="v6-link inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>
+      <div className={styles.checkpanel}>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="v6-h2">{role === "host" ? guide.readyhost : guide.readyguest}</h3>
+          <span className="shrink-0 font-retro text-lg" aria-live="polite">{count} / {items.length}</span>
+        </div>
+        <progress className={styles.progress} aria-label={guide.check} value={count} max={items.length} />
+        {items.map(({ title, summary, detail }, index) => {
+          const titleId = `safe-home-${role}-${index}-title`;
+          const marked = checked[role].includes(index);
+          return <div key={titleId} className={styles.checkrow}>
+            <label className={styles.checkmark}>
+              <input type="checkbox" checked={marked} aria-labelledby={titleId}
+                onChange={event => updateProgress(event.target.checked
+                  ? [...checked[role], index] : checked[role].filter(item => item !== index))} />
+            </label>
+            <details>
+              <AccordionSummary>
+                <strong id={titleId}>{title}</strong>
+                <span className={styles.itemSummary}>{summary}</span>
+              </AccordionSummary>
+              <p className={styles.checkdetail}>{detail}</p>
+            </details>
+          </div>;
+        })}
+        <div role="status">
+          {count === items.length && <div className="flex items-center gap-3 py-2 font-display text-lg">
+            <Image alt="" src="/safe-home-sharing/complete.png" width={216} height={108} unoptimized className="h-auto w-[60px] [image-rendering:pixelated]" />
+            {guide.complete}
+          </div>}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={downloadChecklist} className="btn btn-primary">{guide.copy}</button>
+          <button type="button" onClick={() => updateProgress([])}
+            className="v6-link inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>
+        </div>
       </div>
     </div>
-  </section>;
+  </details>;
 }
 
 export function HandoverRecord({ language }: { language: Language }) {
