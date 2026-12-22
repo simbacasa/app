@@ -63,8 +63,8 @@ export function Checklist({ language }: { language: Language }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return <details ref={disclosure} id="safe-home-checklist" className={`${styles.checklist} ${styles.accordion}`}>
-    <AccordionSummary>{guide.check} <span className={styles.optional}>{guide.optional}</span></AccordionSummary>
+  return <details ref={disclosure} id="safe-home-checklist" open className={`${styles.checklist} ${styles.accordion}`}>
+    <AccordionSummary>{guide.check}</AccordionSummary>
     <div className={styles.checklistTool}>
       <div className={styles.roles}>
         {roles.map(option => <button key={option} type="button" className={styles.role}
