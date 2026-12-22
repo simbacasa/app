@@ -10,10 +10,10 @@ export async function POST(request: Request) {
   try {
     const user = await requireUser();
     if (!membershipPaymentsEnabled()) return Response.json({ code: "unavailable" }, { status: 503 });
-    const body = (await request.json().catch(() => ({}))) as { amount?: unknown; locale?: unknown; consent?: unknown; interval?: unknown; journey?: unknown; option?: unknown };
-    const interval = body?.interval ?? "year";
+    const body = ((await request.json().catch(() => null)) ?? {}) as { amount?: unknown; locale?: unknown; consent?: unknown; interval?: unknown; journey?: unknown; option?: unknown };
+    const interval = body.interval ?? "year";
     if (interval !== "year") return Response.json({ code: "amountError" }, { status: 400 });
-    const cents = recurringContributionCents(body?.amount, interval, body.option);
+    const cents = recurringContributionCents(body.amount, interval, body.option);
     if (cents === null) return Response.json({ code: "amountError" }, { status: 400 });
     if (!onboardingReady(user)) return Response.json({ code: "joinRequired" }, { status: 403 });
     return Response.json({

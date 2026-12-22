@@ -135,7 +135,7 @@ Search Alert settings open the existing Telegram sign-in and authorisation flow 
 
 Explore transfers compatible preferences, including existing neighbourhood and occupancy fields, into the editable Home Seeker draft. A map-only radius or a surroundings-only result set is not a stored Home Seeker setting. Independent saved searches and Browse-only alerts remain deferred to V1.1.
 
-Member profiles accept an optional personal website or social profile. The server projects the URL solely for eligible community viewers. The website preview is not part of shared post or social metadata. The revised annual membership picker is a local visual review; payment logic, Stripe pricing and subscriptions are outside this candidate update.
+Member profiles accept an optional personal website or social profile. The server projects the URL solely for eligible community viewers. The website preview is not part of shared post or social metadata. The annual contribution picker was reviewed separately before the Checkout integration described below.
 
 The final settings and profile update passed 54 targeted regression tests, 11 PostgreSQL tests, type checking and the production build. Live Telegram authorisation and provider delivery still require the isolated hosted acceptance path described above.
 
@@ -145,7 +145,7 @@ This update builds on `79bccd2` in [draft PR #7](https://github.com/simbacasa/ap
 
 Optional public Telegram announcements use the existing sharing preview and public listing permission checks. Consent defaults to off. This path remains unavailable on hosted deployments and can send only from an explicitly configured isolated local environment with the authorised test bot, chat, topic and non-SimbaCasa HTTPS preview origin. The public announcement settings are separate from Home Seeker Search Alerts and daily summaries. Hosted activation requires separate legal, technical and delivery approval. Test consent withdrawal, editing, unpublishing, retries and all public preview fields before activation.
 
-The annual contribution picker is approved for visual review. Its development-only route has no checkout action. Checkout, live Stripe pricing and subscriptions remain subject to separate technical and legal approval.
+The approved annual contribution picker now feeds the existing recurring Checkout flow. The development-only design reference remains available for review without a Checkout action.
 
 | Migration | Purpose and dependency |
 | --- | --- |
@@ -166,6 +166,18 @@ If an existing ledger already includes 0086, verify the recorded 0084 schema bef
 - Telegram tests used a mock provider. No live or hosted delivery was attempted. Keep `TELEGRAM_LISTING_SHARING_ENABLED` and `TELEGRAM_LISTING_TEST_DELIVERY` disabled on hosted environments. An isolated local delivery test would also need the authorised `TELEGRAM_LISTING_TEST_BOT_ID`, `TELEGRAM_LISTING_TEST_CHAT_ID`, `TELEGRAM_LISTINGS_TOPIC_ID` and `TELEGRAM_LISTING_TEST_ORIGIN`, aligned with the isolated bot and group settings.
 
 Older worktree experiments and local preview material remain outside the candidate. Recurring reconfirmation, live Telegram announcements and checkout changes remain inactive or outside this release work. Hosted database access, approvals and provider acceptance remain open.
+
+## Annual membership Checkout handover
+
+New memberships use the approved annual picker. Happy Roar is €20 and Mighty Roar is €30, initially selected. Supporter Roar begins at €50 and offers €50, €75, €100 or a custom whole-euro annual amount from €30. The server validates the selected option and amount independently of the picker. All amounts feed the existing sandbox recurring EUR price and Checkout flow. One-time joining and community support remain separate. Existing subscriptions, historical contract snapshots and the six-week launch logic remain in place. No database migration or live Stripe price change is required.
+
+The paid invoice remains the source of the granted term and billed amount. The same stored amount feeds membership records and the bilingual contract confirmation and PDF. Renewal reminders, payment recovery, ordinary cancellation, withdrawal and refund communications keep their existing invoice and membership data. No contract terms version or renewal, refund, tax or activation policy changed.
+
+Local verification covered the fixed contributions, all three presets, a custom amount, invalid amounts, signed webhook handling and duplicate processing with synthetic Stripe fixtures, plus desktop and mobile Checkout handoff with simulated transport. The local browser preview does not contact Stripe.
+
+Hosted acceptance requires the authorised sandbox `MEMBERSHIP_PAYMENTS=sandbox`, test-only `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRODUCT` and `STRIPE_WEBHOOK_SECRET` for the existing signed staging endpoint. Confirm the sandbox catalogue or the permissions to create and reuse eligible EUR annual prices, Checkout and invoice delivery, and the isolated recipient allowlist. Run all amounts through the actual sandbox, then verify invoices, hosted Checkout terms acceptance, signed webhook replay, annual renewal on a Stripe test clock, failed-payment recovery, cancellation, statutory withdrawal and refund. Include a legacy subscription and a protected launch post. Live Stripe delivery and test-clock runs were unavailable from this workspace because authorised sandbox credentials and the verified endpoint were unavailable.
+
+Boris should confirm the final bilingual contract, tax and invoice wording, voluntary joining and support disclosures, withdrawal and refunds, and the approved Berlin-time charging start date. Ezequiel owns the staging-only configuration and provider reconciliation. Keep live billing and real notifications disabled until legal and hosted acceptance are complete. [Stripe Billing test guidance](https://docs.stripe.com/billing/testing).
 
 ## Owners and feature freeze
 

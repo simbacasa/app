@@ -30,3 +30,8 @@ it("keeps Happy Roar available and applies the €30 minimum to Supporter Roar",
   expect(recurringContributionCents(29, "year", "custom")).toBeNull();
   expect(recurringContributionCents(30, "year", "custom")).toBe(3000);
 });
+
+it.each([[30, "happy"], [50, "happy"], [20, "mighty"], [50, "mighty"], [29, "custom"], [50, "unknown"]] as const)(
+  "rejects a mismatched annual contribution of %s for %s",
+  (amount, option) => expect(recurringContributionCents(amount, "year", option)).toBeNull(),
+);

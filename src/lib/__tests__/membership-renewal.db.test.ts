@@ -548,18 +548,54 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(await sql`SELECT amount_cents FROM publishing_memberships WHERE user_id=${owner}`).toEqual([{ amount_cents: after }]);
   });
 
-  it.each([[3000, "mighty"], [3700, "custom"]] as const)("starts an annual checkout for %s cents", async (cents, option) => {
-    const owner = `itest_annual_checkout_${option}`;
-    const sessionId = `cs_test_annual_${option}`;
+  it.each([
+    [2000, "happy", "en"], [3000, "mighty", "en"], [3000, "custom", "de"],
+    [5000, "custom", "en"], [7500, "custom", "en"], [10000, "custom", "de"], [3700, "custom", "de"],
+  ] as const)("reconciles an annual checkout for %s cents (%s, %s)", async (cents, option, locale) => {
+    const suffix = `${option}_${cents}`;
+    const owner = `itest_annual_checkout_${suffix}`;
+    const sessionId = `cs_test_annual_${suffix}`;
+    const subscriptionId = `sub_annual_${suffix}`;
+    const customer = `cus_annual_${suffix}`;
+    const paid = { ...invoice(`in_annual_${suffix}`, "paid", start, renewal, subscriptionId), customer, amount_paid: cents, total: cents };
     await createUser(sql, owner);
     api.checkout.sessions.create.mockResolvedValueOnce({ ...checkout, id: sessionId });
-    await expect(startRenewalCheckout(owner, cents, "en", MEMBERSHIP_TERMS_VERSION, "year", undefined, option)).resolves.toBe(checkout.url);
+    await expect(startRenewalCheckout(owner, cents, locale, MEMBERSHIP_TERMS_VERSION, "year", undefined, option)).resolves.toBe(checkout.url);
     expect(api.prices.create).toHaveBeenLastCalledWith(
       expect.objectContaining({ unit_amount: cents, tax_behavior: "inclusive", recurring: { interval: "year" } }),
       expect.any(Object),
     );
+    const request = api.checkout.sessions.create.mock.lastCall![0];
+    expect(request).toMatchObject({
+      mode: "subscription", line_items: [{ price: `price_${cents}`, quantity: 1 }],
+      metadata: { membershipContributionOption: option },
+    });
+    expect(request.cancel_url).toContain(`amount=${cents / 100}&interval=year&option=${option}`);
     expect(await billingFor(owner)).toMatchObject({ billingInterval: "year", contributionCents: cents, status: "pending" });
-    expect(await sql`select details->>'option' as option from membership_billing_events where key = ${sessionId}`).toEqual([{ option }]);
+
+    const current = {
+      ...subscription, id: subscriptionId, customer, metadata: request.metadata, status: "active", cancel_at: null,
+      items: { data: [{ ...subscription.items.data[0], id: "si_demo", current_period_start: start, current_period_end: renewal,
+        price: { id: `price_${cents}`, unit_amount: cents, recurring: { interval: "year" } } }] },
+    };
+    api.checkout.sessions.retrieve.mockResolvedValueOnce({ ...checkout, id: sessionId, customer, customer_email: "receipt@example.test" });
+    api.subscriptions.retrieve.mockResolvedValueOnce(current).mockResolvedValueOnce(current).mockResolvedValueOnce(current);
+    api.invoices.retrieve.mockResolvedValueOnce(paid);
+    const event = subscriptionEvent(`evt_annual_${suffix}`, "invoice.paid", paid);
+    await processRenewalEvent(event);
+    await processRenewalEvent(event);
+    expect(await billingFor(owner)).toMatchObject({ billingInterval: "year", contributionCents: cents, status: "active", renewalAt: new Date(renewal * 1000) });
+    expect(await sql`select amount_cents from publishing_memberships where user_id = ${owner}`).toEqual([{ amount_cents: cents }]);
+    expect(await sql`select details from membership_billing_events where key = ${`annual-payment:${paid.id}`}`).toEqual([
+      { details: { amountCents: cents, checkoutId: sessionId, option } },
+    ]);
+    const [{ payload }] = await sql`select payload from membership_billing_mail where user_id = ${owner} and kind = 'contract'`;
+    expect(payload.design.summary[0].value.replace(/\s/g, " ")).toBe(locale === "de" ? `${cents / 100} €` : `€${cents / 100}`);
+    if (cents === 7500) {
+      const { renderMembershipContract } = await import("@/lib/membership-contract-pdf");
+      const pdf = await renderMembershipContract(payload, "http://localhost:4000");
+      expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    }
   });
 
   it("sends ordinary connection confirmations without asking for a contribution", async () => {
