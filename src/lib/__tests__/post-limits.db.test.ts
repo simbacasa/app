@@ -71,10 +71,16 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     expect(await listingPostText(offer, getDb())).toContain("Test room");
   });
 
+  async function addCoverPhotos(ids: number[]) {
+    for (const id of ids) await sql`insert into listing_photos (listing_id, r2_key, sort_order, created_at)
+      values (${id}, ${`listings/${id}/cover.jpg`}, 0, 0)`;
+  }
+
   it("10 concurrent reactivations in the same city leave only one live", async () => {
     const { PATCH } = await import("@/app/api/listings/[id]/route");
     const ids = [];
     for (let index = 0; index < 10; index++) ids.push(await createListing(sql, currentUserId));
+    await addCoverPhotos(ids);
     const results = await Promise.all(ids.map((id) =>
       PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })));
     expect(await activeOffers()).toBe(1);
@@ -97,6 +103,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     const { PATCH } = await import("@/app/api/listings/[id]/route");
     const { POST } = await import("@/app/api/requests/route");
     const ids = await Promise.all([1, 2, 3].map(() => createListing(sql, currentUserId)));
+    await addCoverPhotos(ids);
     await sql`UPDATE listings SET city = CASE id WHEN ${ids[1]} THEN 'Hamburg' ELSE 'Munich' END WHERE id IN (${ids[1]}, ${ids[2]})`;
     const replies = await Promise.all([
       ...ids.map((id) => PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) })),
@@ -135,6 +142,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     const fresh = await createListing(sql, currentUserId, "archived");
     const fresh2 = await createListing(sql, currentUserId, "archived");
     await sql`UPDATE listings SET city = 'Hamburg' WHERE id = ${fresh2}`;
+    await addCoverPhotos([fresh, fresh2]);
     for (const id of [fresh, fresh2]) {
       const r = await offers.PATCH(jsonReq("PATCH", { status: "published" }), { params: Promise.resolve({ id: String(id) }) });
       expect(r.status).toBe(200);

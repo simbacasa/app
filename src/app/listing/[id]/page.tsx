@@ -269,7 +269,7 @@ export default async function ListingPage({ params, searchParams }: {
           ) : (
             <IllustratedHomeOffer city={listing.city} country={listing.country} />
           )}
-          {isOwner && listing.status !== "hidden" && <OfferPhotoEditor id={id} photoKeys={photos}
+          {isOwner && listing.status !== "hidden" && <OfferPhotoEditor id={id} photoKeys={photos} keepPhoto={listing.status === "published"}
             framing={listing.propertyDetails?.coverFraming} city={listing.city} country={listing.country} />}
         </div>
 

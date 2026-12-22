@@ -181,7 +181,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
                 return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
                   city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
-                  photoEdit={l.status !== "hidden" ? { id: l.id, keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
+                  photoEdit={l.status !== "hidden" ? { id: l.id, keepPhoto: l.status === "published", keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                   details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                   price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
                   dates={dates} extra={shareable.offer.has(l.id) && <SharePost path={sharedPostPath("offer", l.id)} title={l.title} detail={l.city} />}>
@@ -244,7 +244,7 @@ function PostIcon({ kind }: { kind: "offer" | "search" }) {
 
 function ManagedPost({ kind, title, href, cover, city, country, position, photoEdit, status, attention, details, price, dates, extra, portrait, children }: {
   kind: "offer" | "search"; title: string; href?: string; cover?: string; city?: string; country?: string; position?: string; status: string; attention: boolean;
-  photoEdit?: { id: number; keys: string[]; framing?: CoverFraming | null };
+  photoEdit?: { id: number; keepPhoto: boolean; keys: string[]; framing?: CoverFraming | null };
   details: string[]; price: string | null; dates: string; portrait?: ReactNode; extra?: ReactNode; children: ReactNode;
 }) {
   const visual = portrait ?? (kind === "offer" ? <div className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
@@ -253,7 +253,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
   </div> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>);
   return <article className="pinned-listing border border-petrol/55 bg-paper p-3 pt-5 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
     <div className={`grid items-start gap-3 sm:gap-4 ${kind === "offer" ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
-      {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} framing={photoEdit.framing} city={city} country={country}>{visual}</OfferPhotoEditor>
+      {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} keepPhoto={photoEdit.keepPhoto} framing={photoEdit.framing} city={city} country={country}>{visual}</OfferPhotoEditor>
         : href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status === "Active" ? "text-petrol" : "text-ink-muted"}`}>

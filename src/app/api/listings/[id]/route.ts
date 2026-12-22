@@ -9,7 +9,7 @@ import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
-import { availabilityBlocks, flexibleDays, listings, stays } from "@/db/schema";
+import { availabilityBlocks, flexibleDays, listingPhotos, listings, stays } from "@/db/schema";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "@/lib/blocks";
@@ -19,7 +19,7 @@ import {
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
 } from "@/lib/listings";
 import { geocodePublicLocation } from "@/lib/geo";
-import { deletePhoto, listingPhotoError } from "@/lib/photos";
+import { deletePhoto, listingPhotoError, OFFER_PHOTO_REQUIRED } from "@/lib/photos";
 import { requireActivatedMember, requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
 export async function GET(
@@ -132,6 +132,8 @@ export async function PUT(
 
 const HIDDEN_BY_ADMIN = "An admin has hidden this place. Ask an admin before putting it back up.";
 
+class MissingOfferPhotoError extends Error {}
+
 /** Mark taken or archived. Hosts don't hard-delete: links stay meaningful. */
 export async function PATCH(
   request: Request,
@@ -199,6 +201,9 @@ export async function PATCH(
           const [futureBlock] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
             .where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, todayInBerlin()))).limit(1);
           if (!futureBlock && current.openEndedStartDay === null) return false;
+          const [photo] = await tx.select({ id: listingPhotos.id }).from(listingPhotos)
+            .where(eq(listingPhotos.listingId, id)).limit(1);
+          if (!photo) throw new MissingOfferPhotoError(OFFER_PHOTO_REQUIRED);
           await setListingStatus(id, user.id, status, tx);
           return true;
         });
@@ -286,6 +291,7 @@ export async function PATCH(
     });
     return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });
   } catch (error) {
+    if (error instanceof MissingOfferPhotoError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );

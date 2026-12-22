@@ -49,14 +49,13 @@ import { countryName } from "@/lib/explore-locations";
 import type { ListingDraft } from "@/lib/listing-draft";
 import type { FullListing } from "@/lib/listings";
 import { stayLengthLabel } from "@/lib/listing-rules";
-import { photoUrl } from "@/lib/photos";
+import { OFFER_PHOTO_REQUIRED, photoUrl } from "@/lib/photos";
 import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatMoney, formatRate, quotedRates } from "@/lib/pricing";
 import { rentalDateRange } from "@/lib/dates";
 import { TelegramListingOption } from "./telegram-listing-option";
 import { illustratedOfferArtwork, illustratedOfferLabel } from "@/lib/sharing-illustration";
-import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
 
@@ -134,7 +133,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const [minNights, setMinNights] = useState(existing?.minNights ? String(existing.minNights) : "");
   const [maxNights, setMaxNights] = useState(existing?.maxNights ? String(existing.maxNights) : "");
   const [photosBusy, setPhotosBusy] = useState(false);
-  const [useIllustration, setUseIllustration] = useState(Boolean(existing && !existing.photoKeys.length));
+  const [draftStatus, setDraftStatus] = useState("");
   const [photoKeys, setPhotoKeys] = useState<string[]>(existing?.photoKeys ?? []);
 
   const [openEnded, setOpenEnded] = useState(existing?.openEndedStartDay != null);
@@ -292,13 +291,29 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       const restored = typeof values.showStayLimits === "boolean" ? values.showStayLimits : Boolean(values.minNights || values.maxNights);
       setShowStayLimits(restored);
     }
-    if (values.useIllustration === true) setUseIllustration(true);
+    if (typeof values.cityHint === "string") setCityHint(values.cityHint);
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
     if (typeof values.openStart === "string") setOpenStart(values.openStart);
     if (Array.isArray(values.availabilityPeriods)) setAvailabilityPeriods(values.availabilityPeriods as DatedPeriod[]);
     else if (Array.isArray(values.availableDays)) setAvailabilityPeriods(daysToBlocks(values.availableDays as number[]));
   }, []);
+
+  function draftValues() {
+    return {
+      shareOnTelegram, personalHome, authorisedToRent, title, description, summary, sourceText,
+      offerSwap, swapDestination, addressCity, cityHint, neighbourhood, fixedStay, priceNight, priceWeek,
+      priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
+      propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
+      recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys,
+      availabilityPeriods, openEnded, openStart,
+    };
+  }
+
+  function saveDraft() {
+    const saved = savePublishingDraft(draftValues(), wizard?.draftPath, wizard?.ownerId);
+    setDraftStatus(saved ? "Draft saved in this tab." : "Couldn’t save your draft. Keep this window open to continue editing.");
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -320,7 +335,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     }
 
     if (photosBusy) { issue("publishing-photos", "Wait for your photographs to finish uploading."); return; }
-    if (!photoKeys.length && !useIllustration) { issue("publishing-photos", "Add photographs or use an illustration for now."); return; }
+    if (!photoKeys.length) { issue("publishing-photo-requirement", OFFER_PHOTO_REQUIRED); return; }
 
     if (openEnded && !openStart) {
       issue("open-start", "Choose when the home becomes available.");
@@ -454,7 +469,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ shareOnTelegram, useIllustration, personalHome, authorisedToRent, title, description, summary, offerSwap, swapDestination, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods, openEnded, openStart }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -529,14 +544,14 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
 
   return (
-    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([shareOnTelegram, useIllustration, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([shareOnTelegram, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
           <PublishingReview title={title.trim()} media={photoKeys.length > 0 ? (
             <PhotoCarousel variant="card" coverPosition={coverPosition(propertyDetails.coverFraming)}
               urls={photoKeys.map(key => photoUrl(key, 800))} listingTitle={title.trim()} />
-          ) : <IllustratedHomeOffer city={selectedCity?.name} country={selectedCity?.country} />} price={<>
+          ) : null} price={<>
             <p className="v6-h2 monetary-amount text-petrol">{previewPrice.text}</p>
             {previewPrice.qualification && <p className="text-sm text-ink-muted">{previewPrice.qualification}</p>}
             {reviewMember && <ReviewSticker member={reviewMember} mini />}
@@ -666,19 +681,18 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
         <Section title={de ? "Fotos" : "Photographs"}><div id="publishing-photos">
           <h2 className="v6-h2">Show us your home.</h2>
-          <p className="my-2 text-sm text-ink-muted">Give others a feeling for your home. A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
-          <PhotoUploader keys={photoKeys} framing={propertyDetails.coverFraming}
+          <p id="publishing-photo-requirement" tabIndex={-1} className="my-2 text-sm text-ink-muted">{OFFER_PHOTO_REQUIRED} A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
+          <PhotoUploader keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming}
             onChange={keys => {
               if (keys[0] !== photoKeys[0]) setPropertyDetails(details => ({ ...details, coverFraming: null }));
-              if (photoKeys.length && !keys.length) setUseIllustration(true);
               setPhotoKeys(keys);
             }}
             onFramingChange={coverFraming => setPropertyDetails(details => ({ ...details, coverFraming }))}
             onBusyChange={setPhotosBusy} />
-          {!photoKeys.length && (useIllustration ? <div className="mt-2 max-w-48">
-            <IllustratedHomeOffer city={selectedCity?.name} country={selectedCity?.country} />
-            <p className="mt-1 text-xs text-ink-muted">You can add your own photographs later.</p>
-          </div> : <button type="button" className="v6-link mt-2 min-h-11 text-sm" onClick={() => setUseIllustration(true)}>Use an illustration for now</button>)}
+          {!existing && <div className="mt-2">
+            <button type="button" className="v6-link min-h-11 text-sm" disabled={saving || photosBusy} onClick={saveDraft}>Save draft</button>
+            {draftStatus && <p role="status" className="text-sm text-ink-muted">{draftStatus}</p>}
+          </div>}
         </div></Section>
 
       </div>

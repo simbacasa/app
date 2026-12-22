@@ -216,6 +216,32 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     }
   });
 
+  it("requires photographs when publishing, saving or reactivating a Home Offer", async () => {
+    setClock(BEFORE);
+    const { POST } = await import("@/app/api/listings/route");
+    const { PUT } = await import("@/app/api/listings/[id]/route");
+    const { OFFER_PHOTO_REQUIRED } = await import("@/lib/photos");
+    const empty = { ...offerBody(), photoKeys: [] };
+    const missing = await POST(jsonReq("POST", empty));
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ error: OFFER_PHOTO_REQUIRED });
+
+    const one = await createdId(await api.create("offer"));
+    const edit = await PUT(jsonReq("PUT", empty), params(one));
+    expect(edit.status).toBe(400);
+    expect(await edit.json()).toMatchObject({ error: OFFER_PHOTO_REQUIRED });
+
+    const photos = [...offerBody().photoKeys, `uploads/${currentUserId}/00000000-0000-4000-8000-000000000002.jpg`];
+    expect((await PUT(jsonReq("PUT", { ...offerBody(), photoKeys: photos }), params(one))).status).toBe(200);
+    expect((await sql`select r2_key from listing_photos where listing_id = ${one} order by sort_order`).map(row => row.r2_key)).toEqual(photos);
+    await sql`update listings set status = 'archived' where id = ${one}`;
+    await sql`delete from listing_photos where listing_id = ${one}`;
+    const reactivate = await api.set("offer", one, "live");
+    expect(reactivate.status).toBe(400);
+    expect(await reactivate.json()).toMatchObject({ error: OFFER_PHOTO_REQUIRED });
+    expect(await status("offer", one)).toBe("archived");
+  });
+
   it("rejects new offers whose availability starts in the past", async () => {
     setClock(BEFORE);
     const { POST } = await import("@/app/api/listings/route");

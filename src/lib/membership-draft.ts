@@ -8,8 +8,10 @@ export function savePublishingDraft(values: object, path = location.pathname + l
     sessionStorage.setItem(KEY, JSON.stringify({
       path, ownerId, savedAt: Date.now(), values, pending,
     }));
+    return true;
   } catch {
     // The form remains mounted if browser storage is unavailable.
+    return false;
   }
 }
 

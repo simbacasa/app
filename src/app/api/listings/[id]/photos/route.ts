@@ -9,7 +9,7 @@ import { listingGraceExists, paidListingVisibility } from "@/lib/listing-visibil
 import { withPostOwnerLock } from "@/lib/post-limits";
 import { publicationEntitlement } from "@/lib/publication-entitlement";
 import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
-import { listingPhotoError } from "@/lib/photos";
+import { listingPhotoError, OFFER_PHOTO_REQUIRED } from "@/lib/photos";
 import { emptyPropertyDetails, propertyDetailsSchema } from "@/lib/property-details";
 import { authErrorResponse, requirePublisher } from "@/lib/session";
 
@@ -30,7 +30,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const parsed = update.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return Response.json({ error: "Check your photographs and try again." }, { status: 400 });
     const { original, next } = parsed.data;
-    const photoError = listingPhotoError(next.keys, member.id, listing.photoKeys);
+    const photoError = listingPhotoError(next.keys, member.id, listing.photoKeys, true);
     if (photoError) return Response.json({ error: photoError }, { status: 400 });
     if (!await checkNewListingPhotos(next.keys, listing.photoKeys)) {
       return Response.json({ error: "Some photographs could not be verified. Upload them again before saving." }, { status: 400 });
@@ -51,6 +51,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           current.details?.coverFraming?.x !== original.framing?.x ||
           current.details?.coverFraming?.y !== original.framing?.y) return false;
 
+      if (current.status === "published" && next.keys.length === 0) return "photo-required";
+
       const changedOrder = next.keys.length !== offer.photoKeys.length || next.keys.some((key, index) => key !== offer.photoKeys[index]);
       if (current.status === "published" && (!current.visible || (changedOrder && !current.launch && !current.inGrace))) {
         await publicationEntitlement(tx, member.id, now);
@@ -64,6 +66,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       if (changedOrder) await replaceListingPhotos(tx, id, next.keys);
       return true;
     });
+    if (saved === "photo-required") return Response.json({ error: OFFER_PHOTO_REQUIRED }, { status: 400 });
     if (!saved) return Response.json({ error: "These photographs have changed. Reopen the editor before saving." }, { status: 409 });
 
     after(() => syncListingPost(id));

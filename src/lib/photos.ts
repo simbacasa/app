@@ -34,7 +34,10 @@ export function listingUploadKey(userId: string): string {
   return `uploads/${userId}/${crypto.randomUUID()}.jpg`;
 }
 
-export function listingPhotoError(keys: string[], userId: string, existing: string[] = []): string | null {
+export const OFFER_PHOTO_REQUIRED = "Add at least one photograph of your home before publishing.";
+
+export function listingPhotoError(keys: string[], userId: string, existing: string[] = [], allowEmpty = false): string | null {
+  if (!allowEmpty && keys.length === 0) return OFFER_PHOTO_REQUIRED;
   if (new Set(keys).size !== keys.length) return "Each photograph can appear only once.";
   if (keys.length > MAX_PHOTOS_PER_LISTING &&
       (keys.length > existing.length || keys.some((key) => !existing.includes(key)))) {

@@ -48,7 +48,14 @@ it.skipIf(!hasTestDatabase)("changes a cover atomically, rejects stale saves and
     status: start.status, blocks: start.blocks, priceNightCents: start.priceNightCents,
   });
   expect((await save(original, { keys: [] })).status).toBe(409);
-  expect((await save(changed, { keys: [] })).status).toBe(200);
+  await sql!`update listings set status = 'published', launch_entitled = true where id = ${id}`;
+  expect((await save(changed, { keys: [] })).status).toBe(400);
+  expect((await getListing(id))!.photoKeys).toEqual(changed.keys);
+  const remaining = { keys: [second], framing: changed.framing };
+  expect((await save(changed, remaining)).status).toBe(200);
+  expect((await save(remaining, { keys: [] })).status).toBe(400);
+  await sql!`update listings set status = 'paused' where id = ${id}`;
+  expect((await save(remaining, { keys: [] })).status).toBe(200);
   expect(await getListing(id)).toMatchObject({
     photoKeys: [], propertyDetails: { coverFraming: null },
     status: start.status, blocks: start.blocks, priceNightCents: start.priceNightCents,

@@ -15,10 +15,11 @@ import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_
  * a 12 MP phone photo is pointless on a listing card and would blow the 5 MB cap.
  */
 export function PhotoUploader({
-  keys,
+  keys, keepPhoto = false,
   onChange, onBusyChange, framing, onFramingChange,
 }: {
   keys: string[];
+  keepPhoto?: boolean;
   framing?: CoverFraming | null;
   onFramingChange: (framing: CoverFraming | null) => void;
   onChange: (keys: string[]) => void;
@@ -151,7 +152,7 @@ export function PhotoUploader({
                 </span>
               )}
               <button
-                type="button" disabled={busy}
+                type="button" disabled={busy || (keepPhoto && keys.length === 1)}
                 onClick={() => updateOrder(keys.filter((k) => k !== key))}
                 className="absolute right-1 top-1 size-8 border border-line bg-paper text-ink"
                 aria-label="Remove photo"
