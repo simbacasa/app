@@ -38,7 +38,7 @@ export default function SafeHomeSharingPage() {
           <path fill="#faf4e9" d="M3 6h5v4H3z" />
         </svg>
       </div>
-      <video src={`/safe-home-sharing/film-${language}.mp4`} poster={`/safe-home-sharing/poster-${language}.png`}
+      <video src={`/safe-home-sharing/film-${language}.mp4`} poster={`/safe-home-sharing/guide-cover-${language}.png`}
         width={960} height={540} controls playsInline muted preload="none" aria-label={guideName}
         aria-describedby="safe-home-film-description">
         {de ? "Dein Browser kann diesen Film nicht abspielen." : "Your browser can’t play this film."}
