@@ -1,6 +1,8 @@
 /**
  * Members as admins see them: who they are and who vouched for them.
  */
+import { onboardingReady } from "./onboarding-progress";
+import type { User } from "@/db/schema";
 import { contactAvailableSql } from "./contact";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -68,9 +70,9 @@ export async function allMembers(hqTables = false, lookup: { search?: string; in
   return rows.map((r) => ({ ...r, inviter: r.inviter?.id ? r.inviter : null }));
 }
 
-export async function getPublicProfile(id: string) {
+export async function getPublicProfile(id: string, viewer?: User | null) {
   const [row] = await getDb()
-    .select({ id: users.id, name: users.name, image: users.image, profileSticker: users.profileSticker, bio: users.bio, socialUrl: users.socialUrl,
+    .select({ id: users.id, name: users.name, image: users.image, profileSticker: users.profileSticker, bio: users.bio, socialUrl: viewer && onboardingReady(viewer) ? users.socialUrl : sql<null>`null`,
       memberStatus: users.memberStatus, isBanned: users.isBanned, createdAt: users.createdAt,
       profileAnswers: users.profileAnswers, idCheckStatus: users.idCheckStatus, availableOnTelegram: contactAvailableSql() })
     .from(users).where(eq(users.id, id)).limit(1);

@@ -129,6 +129,16 @@ The approved cream email and Telegram alert templates are unchanged. Keep delive
 - Type checking and the production build passed. Next.js fetched the Google Fonts during compilation. The successful build used a disposable local database for prerendering.
 - The live Berlin preview passed at 320, 390, 768 and 1440 px with three Home Offer slides, an imagined offer and Home Seekers. The carousel retained its window height and the signed-out preview preserved the member access gate.
 
+### Final settings and profile refinements
+
+Search Alert settings open the existing Telegram sign-in and authorisation flow in a separate tab so the current draft stays open. After returning, the settings recheck the account's existing Telegram authorisation. Members must still select a channel and save their preference. No provider settings, worker permissions or migrations changed.
+
+Explore transfers compatible preferences, including existing neighbourhood and occupancy fields, into the editable Home Seeker draft. A map-only radius or a surroundings-only result set is not a stored Home Seeker setting. Independent saved searches and Browse-only alerts remain deferred to V1.1.
+
+Member profiles accept an optional personal website or social profile. The server projects the URL solely for eligible community viewers. The website preview is not part of shared post or social metadata. The revised annual membership picker is a local visual review; payment logic, Stripe pricing and subscriptions are outside this candidate update.
+
+The final settings and profile update passed 54 targeted regression tests, 11 PostgreSQL tests, type checking and the production build. Live Telegram authorisation and provider delivery still require the isolated hosted acceptance path described above.
+
 ## Owners and feature freeze
 
 - **Boris:** Confirm the review scope and approve the staging migration window only after Ezequiel identifies the isolated target, verifies its ledger, shares the restore rehearsal result and confirms the scheduled job pause.

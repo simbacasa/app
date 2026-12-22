@@ -1,3 +1,5 @@
+import { areasFor, normaliseNeighbourhoods } from "./areas";
+import { selectedDistricts } from "./noticeboard-search";
 import { supportedCurrencies } from "./currency";
 /**
  * Share a home's quick start: the few things a host fills in the pop-up,
@@ -47,6 +49,7 @@ export interface PostPrefill {
   preferredAmenities?: Amenity[];
   searchBudgetCurrency?: string;
   searchSwap?: boolean;
+  searchAreas?: string[];
 }
 
 export function readPostPrefill(raw: Raw): PostPrefill {
@@ -63,9 +66,13 @@ export function readPostPrefill(raw: Raw): PostPrefill {
   const city = text(get(raw, "city"), 80);
   const budgetCurrency = get(raw, "budgetCurrency");
   const preferredAmenities = readAmenities(get(raw, "amenities"));
+  const searchAreas = city && country
+    ? normaliseNeighbourhoods(selectedDistricts(get(raw, "districts")), areasFor(city, country))
+    : [];
   return {
     ...(budgetCurrency && supportedCurrencies.includes(budgetCurrency) ? { searchBudgetCurrency: budgetCurrency } : {}),
     ...(get(raw, "swap") === "1" ? { searchSwap: true } : {}),
+    ...(searchAreas.length ? { searchAreas } : {}),
     ...(preferredAmenities.length ? { preferredAmenities } : {}),
     place: text(get(raw, "place"), 120),
     city,
@@ -96,6 +103,7 @@ export function postPrefillQuery(raw: Raw): string {
   if (p.price) { q.set("maxPrice", String(p.price.amount)); q.set("budgetUnit", p.price.period); }
   if (p.preferredAmenities?.length) q.set("amenities", p.preferredAmenities.join("|"));
   if (p.searchBudgetCurrency) q.set("budgetCurrency", p.searchBudgetCurrency);
+  if (p.searchAreas?.length) q.set("districts", p.searchAreas.join("|"));
   if (p.searchSwap) q.set("swap", "1");
   if (p.roomType) q.set("roomType", p.roomType);
   return q.toString();

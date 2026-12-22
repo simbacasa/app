@@ -1,15 +1,31 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { selectedNotificationChannels, type MatchNotificationMode, type MatchNotificationTransport, type MatchNotificationSelection } from "@/lib/match-notification-preference";
 
 export type SearchAlertChoice = { mode: MatchNotificationMode | null; transport: MatchNotificationSelection | null };
-export type SearchAlertOptions = Record<MatchNotificationTransport, boolean>;
+export type SearchAlertOptions = Record<MatchNotificationTransport, boolean> & { telegramLinked?: boolean };
 
-export function SearchAlertFields({ options, value, onChange }: {
+export function SearchAlertFields({ options, value, onChange, onTelegramConnected }: {
   options: SearchAlertOptions; value: SearchAlertChoice; onChange: (value: SearchAlertChoice) => void;
+  onTelegramConnected?: () => void;
 }) {
   const id = useId();
+  const [connectingTelegram, setConnectingTelegram] = useState(false);
+  useEffect(() => {
+    if (!connectingTelegram || options.telegram || !onTelegramConnected) return;
+    let active = true;
+    async function checkConnection() {
+      try {
+        const response = await fetch("/api/publishing/entry?kind=search&section=search-alert-status");
+        if (response.ok && (await response.json()).telegram === true && active) onTelegramConnected?.();
+      } catch {
+        // The member can still use their existing channel or try connecting again.
+      }
+    }
+    window.addEventListener("focus", checkConnection);
+    return () => { active = false; window.removeEventListener("focus", checkConnection); };
+  }, [connectingTelegram, onTelegramConnected, options.telegram]);
   const enabled = value.mode !== "off";
   const channels = selectedNotificationChannels(value.transport);
   function toggleChannel(channel: MatchNotificationTransport, checked: boolean) {
@@ -46,8 +62,15 @@ export function SearchAlertFields({ options, value, onChange }: {
         {([["email", "Email"], ["telegram", "Telegram"]] as const).map(([transport, label]) => <label key={transport} className="flex min-h-9 items-center gap-2 text-sm">
           <input type="checkbox" name={`${id}-delivery`} checked={channels.includes(transport)} disabled={!options[transport] && !channels.includes(transport)}
             onChange={event => toggleChannel(transport, event.target.checked)} />
-          <span>{label}{!options[transport] && (transport === "email" ? " · Verify your account email first" : " · Connect and authorise Telegram first")}</span>
+          <span>{label}{!options[transport] && (transport === "email" ? " · Verify your account email first" : "")}</span>
         </label>)}
+        {!options.telegram && <p className="text-sm text-ink-muted">
+          <a className="v6-link inline-flex min-h-11 items-center" href="/sign-in?next=%2Frequests%2Fnew&reconnect=telegram"
+            target="_blank" rel="noopener noreferrer" onClick={() => setConnectingTelegram(true)}>
+            {options.telegramLinked ? "Allow Telegram messages" : "Connect Telegram"}
+          </a>
+          <span className="ml-1">Choose Allow messages in Telegram, then return here.</span>
+        </p>}
       </fieldset>
     </>}
   </div>;
@@ -60,6 +83,8 @@ export function searchAlertChoiceComplete(value: SearchAlertChoice, options: Sea
 export function ManageSearchAlerts({ id, options, initial, linkMode }: {
   id: number; options: SearchAlertOptions; initial: SearchAlertChoice; linkMode?: "manage" | "off";
 }) {
+  const [telegramConnected, setTelegramConnected] = useState(false);
+  const available = { ...options, telegram: options.telegram || telegramConnected };
   const off: SearchAlertChoice = { mode: "off", transport: null };
   const [saved, setSaved] = useState(initial.transport ? initial : off);
   const [value, setValue] = useState(linkMode === "off" ? off : saved);
@@ -69,7 +94,7 @@ export function ManageSearchAlerts({ id, options, initial, linkMode }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !searchAlertChoiceComplete(value, options)) return;
+    if (saving || !searchAlertChoiceComplete(value, available)) return;
     setSaving(true);
     setMessage("");
     try {
@@ -90,8 +115,8 @@ export function ManageSearchAlerts({ id, options, initial, linkMode }: {
       </span>
     </summary>
     <form onSubmit={save} className="space-y-3 pb-3">
-      <SearchAlertFields options={options} value={value} onChange={choice => { setValue(choice); setMessage(""); }} />
-      <button type="submit" className="btn btn-secondary" disabled={saving || !searchAlertChoiceComplete(value, options)}>Save alerts</button>
+      <SearchAlertFields options={available} value={value} onTelegramConnected={() => setTelegramConnected(true)} onChange={choice => { setValue(choice); setMessage(""); }} />
+      <button type="submit" className="btn btn-secondary" disabled={saving || !searchAlertChoiceComplete(value, available)}>Save alerts</button>
       {message && <p role="status" className="text-sm">{message}</p>}
     </form>
   </details>;

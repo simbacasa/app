@@ -58,7 +58,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
   if (!isSelf) requireVerifiedMarketplace(viewer, `/members/${encodeURIComponent(id)}`, de);
 
   if (isSelf && !owner) redirect(`/profile${de ? "?lang=de" : ""}`);
-  const person = await getPublicProfile(id);
+  const person = await getPublicProfile(id, viewer);
   if (!person || (person.isBanned && !isSelf) || (person.memberStatus !== "member" && !isSelf)) {
     notFound();
   }
@@ -151,7 +151,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
             <div className={styles.introduction}>
               {bio && <p className="max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>}
               {publicSocialLabel && (
-                <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link">{publicSocialLabel}</a></p>
+                <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link inline-flex max-w-full items-baseline gap-1.5 break-all"><span aria-hidden="true">↗</span>{publicSocialLabel}</a></p>
               )}
             </div>
           )}

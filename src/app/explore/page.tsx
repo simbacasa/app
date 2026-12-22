@@ -154,6 +154,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     ...raw, place: selectedCity || undefined, city: selectedCity || undefined, country: selectedCountry,
     lat: scalar("boardLat") ?? (matchingDestination ? String(matchingDestination.lat) : scalar("lat")),
     lng: scalar("boardLng") ?? (matchingDestination ? String(matchingDestination.lng) : scalar("lng")),
+    districts: scope.districts.join("|"),
     roomType: roomTypes.length === 1 ? roomTypes[0] : undefined,
     swap: canFilterSwaps ? scalar("swap") : undefined,
   } : { ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scopeCountry });

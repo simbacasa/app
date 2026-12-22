@@ -30,6 +30,14 @@ describe("post prefill", () => {
     expect(readPostPrefill({ ...berlin, swap: "yes" })).not.toHaveProperty("searchSwap");
   });
 
+  it("preserves compatible preferred neighbourhoods and occupancy", () => {
+    const query = postPrefillQuery({ ...berlin, districts: "kreuzberg|Kreuzberg|<script>", guests: "3" });
+    expect(readPostPrefill(new URLSearchParams(query))).toMatchObject({
+      searchAreas: ["Kreuzberg"], guests: 3,
+    });
+    expect(readPostPrefill({ districts: "Kreuzberg" })).not.toHaveProperty("searchAreas");
+  });
+
   it("drops anything unknown or malformed", () => {
     const q = new URLSearchParams(postPrefillQuery({
       ...berlin, next: "https://evil.example", bbox: "1,2,3,4", place: "<script>x</script>Lisbon",

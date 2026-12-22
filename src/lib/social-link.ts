@@ -1,12 +1,3 @@
-/**
- * One optional social link on a member's profile (Boris, 7 Dec 2026), so
- * members can get a feel for each other before writing on Telegram.
- *
- * Only shown to approved members on /members/[id] (never to visitors, never
- * in Telegram posts). Limited to well-known networks so a profile can't be
- * used to send people to arbitrary or look-alike sites. A bare Instagram
- * handle ("@name" or "name") is accepted and turned into its link.
- */
 export const SOCIAL_SITES: Record<string, string> = {
   "instagram.com": "Instagram",
   "facebook.com": "Facebook",
@@ -20,8 +11,7 @@ export const SOCIAL_SITES: Record<string, string> = {
   "youtube.com": "YouTube",
 };
 
-export const SOCIAL_LINK_ERROR =
-  "Paste a profile link from a supported network, such as Instagram, TikTok or LinkedIn.";
+export const SOCIAL_LINK_ERROR = "Enter a valid website or social media link.";
 
 function siteOf(host: string): string | null {
   const bare = host.toLowerCase().replace(/^(www\.|m\.)/, "");
@@ -40,17 +30,10 @@ export function normaliseSocialLink(input: string | null | undefined): { url: st
   if (handle && (raw.startsWith("@") || !raw.includes("."))) {
     return { url: `https://www.instagram.com/${handle[1]}/` };
   }
-  let url: URL;
-  try {
-    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
-  } catch {
-    return { error: SOCIAL_LINK_ERROR };
-  }
-  if (url.username || url.password || url.port) return { error: SOCIAL_LINK_ERROR };
-  const site = siteOf(url.hostname);
-  if (!site || url.pathname.replace(/\/+$/, "") === "") return { error: SOCIAL_LINK_ERROR };
-  if (raw.length > 200) return { error: "That link is too long." };
-  url.protocol = "https:";
+  const parsed = normaliseApplicationSocialLink(raw);
+  if ("error" in parsed || !parsed.url) return { error: SOCIAL_LINK_ERROR };
+  const url = new URL(parsed.url);
+  if (siteOf(url.hostname)) url.protocol = "https:";
   url.hash = "";
   return { url: url.toString() };
 }
@@ -80,9 +63,9 @@ export function socialLabel(stored: string | null): string | null {
   if (!stored) return null;
   try {
     const url = new URL(stored);
-    if (url.protocol !== "https:") return null;
+    if (!/^https?:$/.test(url.protocol) || "error" in normaliseApplicationSocialLink(stored)) return null;
     const site = siteOf(url.hostname);
-    return site ? SOCIAL_SITES[site] : null;
+    return site ? SOCIAL_SITES[site] : url.hostname.replace(/^www\./, "");
   } catch {
     return null;
   }

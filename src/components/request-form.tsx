@@ -59,7 +59,7 @@ type Period = "night" | "week" | "month" | "total";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, reviewMember, searchAlerts }: {
+export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, reviewMember, searchAlerts: initialSearchAlerts }: {
   existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
@@ -82,6 +82,8 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const existingRanges = e?.flexibleDuration ? [{ startDay: e.checkIn, endDay: e.checkOut! }] : e ? requestPeriods(e) : [];
   const [openEnded, setOpenEnded] = useState(e?.checkOut === null);
   const [openMinimum, setOpenMinimum] = useState(e?.openEndedMinimumNights?.toString() ?? "");
+  const [telegramConnected, setTelegramConnected] = useState(false);
+  const searchAlerts = initialSearchAlerts && { ...initialSearchAlerts, telegram: initialSearchAlerts.telegram || telegramConnected };
   const [checkIn, setCheckIn] = useState(e?.checkOut === null ? fromDayNumber(e.checkIn) : existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : p?.from != null ? fromDayNumber(p.from) : "");
   const [checkOut, setCheckOut] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].endDay) : p?.until != null ? fromDayNumber(p.until) : "");
 
@@ -103,7 +105,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     name: p.city, label: p.place ?? p.city, country: p.country, lat: p.near.lat, lng: p.near.lng,
     bbox: boxAround(p.near.lat, p.near.lng),
   } : null);
-  const [areas, setAreas] = useState<string[]>(e?.areas ?? []);
+  const [areas, setAreas] = useState<string[]>(e?.areas ?? p?.searchAreas ?? []);
   const [note, setNote] = useState(e?.note ?? "");
   const [roomType, setRoomType] = useState<RoomType>(e?.roomType ?? p?.roomType ?? "either");
   const [guests, setGuests] = useState(String(e?.guests ?? p?.guests ?? 1));
@@ -121,7 +123,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const swapPlace = offerSwap ? ownPlaces.find((p) => p.id === swapListingId) ?? null : null;
 
   const [suggestedCity, setSuggestedCity] = useState(p?.city ?? "");
-  const [suggestedAreas, setSuggestedAreas] = useState<string[]>([]);
+  const [suggestedAreas, setSuggestedAreas] = useState<string[]>(p?.searchAreas ?? []);
 
   const [extraPeriods, setExtraPeriods] = useState<SearchListingDraft["periods"]>(
     existingRanges.slice(1).map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) })),
@@ -576,7 +578,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       </details>
 
       {searchAlerts && <Section title="Search alerts">
-        <div id="search-alert-options" tabIndex={-1}><SearchAlertFields options={searchAlerts} value={alert} onChange={setAlert} /></div>
+        <div id="search-alert-options" tabIndex={-1}><SearchAlertFields options={searchAlerts} value={alert} onTelegramConnected={() => setTelegramConnected(true)} onChange={setAlert} /></div>
       </Section>}
 
       <Section title="About your stay"

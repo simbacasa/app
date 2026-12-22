@@ -18,10 +18,9 @@ describe("profile social link", () => {
     expect(normaliseSocialLink(null)).toEqual({ url: null });
   });
 
-  it("refuses other sites, look-alikes, bare domains and odd URLs", () => {
-    for (const bad of ["https://evil.example/anna", "https://instagram.com.evil.example/x", "https://notinstagram.com/x",
-      "https://instagram.com/", "javascript:alert(1)", "https://user:pw@instagram.com/x", "https://instagram.com:8443/x",
-      "ftp://instagram.com/x", "anna.berlin"]) {
+  it("rejects unsupported schemes, credentials and network homepages", () => {
+    for (const bad of ["https://instagram.com/", "javascript:alert(1)", "https://user:pw@instagram.com/x", "https://instagram.com:8443/x",
+      "ftp://instagram.com/x"]) {
       expect(normaliseSocialLink(bad)).toHaveProperty("error");
     }
   });
@@ -29,8 +28,9 @@ describe("profile social link", () => {
   it("labels stored links and shows nothing for anything unexpected", () => {
     expect(socialLabel("https://www.instagram.com/anna/")).toBe("Instagram");
     expect(socialLabel("https://x.com/anna")).toBe("X");
-    expect(socialLabel("http://instagram.com/anna")).toBeNull();
-    expect(socialLabel("https://evil.example/anna")).toBeNull();
+    expect(socialLabel("http://instagram.com/anna")).toBe("Instagram");
+    expect(socialLabel("https://instagram.com.example/anna")).toBe("instagram.com.example");
+    expect(normaliseSocialLink("https://anna.example.com")).toEqual({ url: "https://anna.example.com/" });
     expect(socialLabel(null)).toBeNull();
   });
 });

@@ -155,7 +155,7 @@ sites can't turn it on. So:
 
 ### V1.0 home search match notifications
 
-- Active home searches can explicitly opt in during publishing or from My Posts. Existing searches start with notifications off. Bot connection is independent of permission to publish.
+- Published Home Seeker posts can explicitly opt in during publishing or from My Posts. Alerts start off. One frequency applies to all selected authorised channels. Bot connection is independent of permission to publish. Independent saved searches and Browse-only alerts are deferred to V1.1.
 - The Explore rules determine eligibility and affordability. A confirmed match covers the requested stay without tentative dates. A strong near match has only an availability shortfall, with at least 80% of nights covered, or has no more than 20% tentative nights. Strong near matches go into the daily digest.
 - The Telegram delivery worker uses the existing daily job and sends at most one digest per member per Berlin calendar day. It skips uncertain previous sends to avoid duplicates and retries explicit Telegram failures.
 - AI-assisted matching and a dedicated personal matching dashboard remain post-launch work.

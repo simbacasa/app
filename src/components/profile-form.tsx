@@ -190,10 +190,10 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
               <span id={`${id}-bio-count`} className="block text-right text-xs text-ink-muted">{profileTextLength(bio)}/{PROFILE_BIO_MAX}</span>
               {invalidBio && <span id={`${id}-bio-error`} className="block text-sm text-petrol">{PROFILE_BIO_LIMIT_MESSAGE}</span>}
             </label>
-            <label className="block"><span className="label">Instagram or other social profile (optional)</span>
+            <label className="block"><span className="label">Website or social profile (optional)</span>
               <input className="field" value={socialUrl} maxLength={200} inputMode="url" autoCapitalize="none" spellCheck={false}
-                onChange={e => setSocialUrl(e.target.value)} placeholder="@yourname or a link to your profile" />
-              <span className="mt-1 block text-xs text-ink-muted">Only approved members can see it on your profile.</span>
+                onChange={e => setSocialUrl(e.target.value)} placeholder="https://yourwebsite.example" />
+              <span className="mt-1 block text-xs text-ink-muted">Share a little more about yourself. Only approved members can see it.</span>
             </label>
           </div>
         </div>

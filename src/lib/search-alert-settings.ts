@@ -18,6 +18,7 @@ export function searchAlertOptions(user: User) {
   return {
     email: Boolean(user.accountEmail && user.accountEmailVerifiedAt),
     telegram: Boolean(user.telegramId && user.botDmStatus === "ok"),
+    telegramLinked: Boolean(user.telegramId),
   };
 }
 
