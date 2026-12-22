@@ -15,6 +15,7 @@ const fieldGroups = [[0, 1, 2], [3, 4, 5, 6, 7], [8, 9]];
 
 export function Checklist({ language }: { language: Language }) {
   const guide = content[language];
+  const [interactive, setInteractive] = useState(false);
   const [role, setRole] = useState<Role>("host");
   const [checked, setChecked] = useState<ChecklistProgress>({ host: [], guest: [] });
   const disclosure = useRef<HTMLDetailsElement>(null);
@@ -76,21 +77,25 @@ export function Checklist({ language }: { language: Language }) {
         </button>)}
       </div>
 
+      <button type="button" className="v6-link mt-2 inline-flex min-h-11 items-center text-sm"
+        onClick={() => setInteractive(!interactive)}>
+        {interactive ? guide.hideCheckboxes : guide.useChecklist}
+      </button>
       <div className={styles.checkpanel}>
         <div className="flex items-center justify-between gap-3">
           <h3 className="v6-h2">{role === "host" ? guide.readyhost : guide.readyguest}</h3>
-          <span className="shrink-0 font-retro text-lg" aria-live="polite">{count} / {items.length}</span>
+          {interactive && <span className="shrink-0 font-retro text-lg" aria-live="polite">{count} / {items.length}</span>}
         </div>
-        <progress className={styles.progress} aria-label={guide.check} value={count} max={items.length} />
+        {interactive && <progress className={styles.progress} aria-label={guide.check} value={count} max={items.length} />}
         {items.map(({ title, summary, detail }, index) => {
           const titleId = `safe-home-${role}-${index}-title`;
           const marked = checked[role].includes(index);
           return <div key={titleId} className={styles.checkrow}>
-            <label className={styles.checkmark}>
+            {interactive && <label className={styles.checkmark}>
               <input type="checkbox" checked={marked} aria-labelledby={titleId}
                 onChange={event => updateProgress(event.target.checked
                   ? [...checked[role], index] : checked[role].filter(item => item !== index))} />
-            </label>
+            </label>}
             <details>
               <AccordionSummary>
                 <strong id={titleId}>{title}</strong>
@@ -101,15 +106,15 @@ export function Checklist({ language }: { language: Language }) {
           </div>;
         })}
         <div role="status">
-          {count === items.length && <div className="flex items-center gap-3 py-2 font-display text-lg">
+          {interactive && count === items.length && <div className="flex items-center gap-3 py-2 font-display text-lg">
             <Image alt="" src="/safe-home-sharing/complete.png" width={216} height={108} unoptimized className="h-auto w-[60px] [image-rendering:pixelated]" />
             {guide.complete}
           </div>}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" onClick={downloadChecklist} className="btn btn-primary">{guide.copy}</button>
-          <button type="button" onClick={() => updateProgress([])}
-            className="v6-link inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>
+          {interactive && <button type="button" onClick={() => updateProgress([])}
+            className="v6-link inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>}
         </div>
       </div>
     </div>
