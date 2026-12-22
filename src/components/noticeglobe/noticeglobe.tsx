@@ -430,6 +430,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     }
   }
   if (de) cityLink.set("lang", "de");
+  const marketplaceLabel = (kind: "home" | "search") => de
+    ? `Alle ${kind === "home" ? "Angebote" : "Gesuche"} in ${listingScopeTitle} ›`
+    : `See all ${kind === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place?.name}` : `in ${listingScopeTitle}`} ›`;
   const rotationStopped = paused || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
   const panelOpen = discovery && Boolean(place);
   useLayoutEffect(() => {
@@ -639,7 +642,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const destinationLabel = place?.label;
   useEffect(() => {
     const panel = cityPicker.current;
-    if (!panelOpen || initialPreview || opening || closing || !panel) return;
+    if (!panelOpen || opening || closing || !panel) return;
 
     const desktop = matchMedia("(min-width: 980px)");
     let frame = 0;
@@ -662,7 +665,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       cancelAnimationFrame(frame);
       cancelFit?.();
     };
-  }, [panelOpen, initialPreview, opening, closing, destinationLabel, reduced]);
+  }, [panelOpen, opening, closing, destinationLabel, reduced]);
 
   function openDirectory(moveFocus = false) {
     flushSync(() => setShowDirectory(true));
@@ -974,9 +977,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                   <button type="button" aria-label={de ? "Nächster Beitrag" : "Next listing"}
                     disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
                 </div>}
-                {!live?.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{de
-                  ? `Alle ${activeTab === "home" ? "Angebote" : "Gesuche"} in ${listingScopeTitle}\u00a0›`
-                  : `See all ${activeTab === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place.name}` : `in ${listingScopeTitle}`}\u00a0›`}</Link>}
+                {!live?.restricted && <div className={styles.contextLinks}>
+                  <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
+                  <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
+                </div>}
               </div>
             )}
             </div>

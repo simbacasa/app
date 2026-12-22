@@ -113,7 +113,21 @@ The approved review screens use the shared profile stickers. Published reflectio
 
 This refinement adds no database migration or provider configuration. It uses the existing home-sharing arrangement schema from `0053_home_sharing_arrangements.sql` and existing profile sticker preferences. During hosted acceptance, verify that the staging ledger already includes the arrangement migration. Use the existing `HOME_SHARING_EXPERIENCES` setting and authorised synthetic host and guest accounts to check both submission directions, private answers, publication after both submissions or the deadline, reviewer profile links and the separate confidential feedback flow. Keep existing scheduled job and outbound delivery restrictions in place.
 
-Home Seeker search alerts and their proposed migration 0084 remain a separate local workstream pending approval. This stay review update does not include that migration or enable search alert delivery.
+## NoticeGlobe and Home Seeker Search Alerts
+
+The approved desktop NoticeGlobe places the Home Offer member beneath the 4:3 photograph. The same arrangement is used at phone widths with the compact sticker and single public name. Home Seeker and imagined card compositions remain distinct. The window reserves room for the longest card and marketplace link in the carousel. This layout requires no database migration.
+
+Search Alerts belong to published Home Seeker posts, start off and require explicit opt-in. One frequency applies to one or both authorised channels. My Posts shows the saved choices, removing the last channel switches alerts off and delivery is deduplicated separately for each channel. Explore can prefill a Home Seeker draft from compatible filters. It does not publish or opt the member into alerts. Independent saved searches and Browse-only alerts are deferred to V1.1.
+
+The release candidate includes 0084 for alert preferences and delivery history and 0086 for selecting both channels. Apply them in that order after the earlier approved schema, on the positively verified staging target and following the backup and recovery plan above. The existing hosted hook does not apply these two migrations. An authorised operator must agree the execution path and verify the resulting ledger before any hosted testing. Migration 0085 belongs to optional Telegram listing announcements, which are outside this review and absent from the candidate.
+
+The approved cream email and Telegram alert templates are unchanged. Keep delivery disabled in hosted environments. Obtain legal approval for opt-in, message content and opt-out. Hosted alert delivery also requires a separately approved test-only path, the isolated provider settings and allowlists above, and provider-accessible test image URLs for Telegram. Confirm opt-out, eligibility, duplicate prevention, retries and working links with synthetic recipients. Production delivery remains off.
+
+### Candidate verification
+
+- 772 automated regression tests and 196 PostgreSQL/PostGIS integration tests passed. The PostgreSQL run applied the candidate migrations to a fresh local database. Search Alert integration uses simulated providers.
+- Type checking and the production build passed. Next.js fetched the Google Fonts during compilation. The successful build used a disposable local database for prerendering.
+- The live Berlin preview passed at 320, 390, 768 and 1440 px with three Home Offer slides, an imagined offer and Home Seekers. The carousel retained its window height and the signed-out preview preserved the member access gate.
 
 ## Owners and feature freeze
 

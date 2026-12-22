@@ -60,7 +60,7 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
         <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}
           alt={alt} className={styles.editorialHomeImage} />
       </div>
-    </div> : <div data-postcard-sticker className="p-2"><ProfileSticker className="mx-auto max-w-40" name={title}
+    </div> : <div data-postcard-sticker className="p-2"><ProfileSticker size="medium" singleLineName name={title}
       image={`/brand/noticeglobe/illustrations/${art}.webp`} preferences={characterSticker(String(art))} /></div>}
     <div lang={de ? "de" : "en"} data-postcard-copy className="min-w-0 self-center break-words">
       <div className="pt-2">

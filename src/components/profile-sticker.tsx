@@ -3,8 +3,8 @@ import { lionPortraitSource } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import styles from "./profile-sticker.module.css";
 
-export function ProfileSticker({ name, image, preferences, size = "full", className = "", singleLineName = false }: {
-  name: string; image?: string | null; preferences?: StickerPreferences | null; size?: "compact" | "medium" | "full"; className?: string; singleLineName?: boolean;
+export function ProfileSticker({ name, image, preferences, size = "full", className = "", singleLineName = false, showName = true }: {
+  name: string; image?: string | null; preferences?: StickerPreferences | null; size?: "compact" | "medium" | "full"; className?: string; singleLineName?: boolean; showName?: boolean;
 }) {
   const { colour } = stickerPreferences(preferences);
   const style = { "--sticker-colour": stickerColours[colour].colour } as CSSProperties;
@@ -15,7 +15,7 @@ export function ProfileSticker({ name, image, preferences, size = "full", classN
           <img src={image ? lionPortraitSource(image) : "/icons/profile-placeholder.png"} alt="" draggable={false}
             loading="lazy" data-placeholder={!image || undefined} />
         </span>
-        <span className={singleLineName ? `${styles.name} ${styles.singleLineName}` : styles.name} title={name}>{name}</span>
+        {showName && <span className={singleLineName ? `${styles.name} ${styles.singleLineName}` : styles.name} title={name}>{name}</span>}
       </span>
     </span>
   </span>;

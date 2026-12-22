@@ -841,7 +841,11 @@ button.globeMarker:is(:hover, :active, :focus) {
   padding: 0;
 }
 
-.postcardCard [data-postcard-sticker] > span { max-width: none; }
+.postcardCard [data-postcard-sticker] > span { margin-inline: auto; }
+
+.postcardCard [data-postcard-meta] [data-sticker-size="compact"] {
+  width: min(100%, 4.625rem);
+}
 
 .postcardCard [data-postcard-copy] {
   align-self: stretch;
@@ -850,6 +854,16 @@ button.globeMarker:is(:hover, :active, :focus) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* The shared carousel row follows its longest card. Centre shorter compositions
+   within that row and keep the search action close to its practical details. */
+.postcardCard article[data-discovery-card="search"],
+.postcardCard article[data-illustrated-card][data-discovery-card="offer"] {
+  align-content: center;
+  align-items: center;
+}
+
+.postcardCard article[data-discovery-card="search"] [data-postcard-action] { margin-top: .5rem; }
 
 .postcardCard [data-postcard-copy] > :first-child { padding-top: 0; }
 
@@ -866,7 +880,34 @@ button.globeMarker:is(:hover, :active, :focus) {
 }
 
 .postcardCard [data-postcard-copy] > [data-postcard-meta] { justify-content: center; margin-top: .5rem; }
+.postcardCard [data-postcard-meta] > a { display: flex; justify-content: center; }
 .postcardCard [data-postcard-meta] + [data-postcard-action] { align-self: center; margin-top: .25rem; }
+
+.postcardCard [data-postcard-property] {
+  display: block;
+  min-width: 0;
+}
+
+.postcardCard [data-postcard-host] {
+  margin-top: 8px;
+}
+
+.postcardCard [data-postcard-host] [data-sticker-size="compact"] {
+  flex: none;
+  width: 4.625rem;
+}
+
+.postcardCard [data-postcard-property] ~ [data-postcard-copy] [data-postcard-action] {
+  align-self: flex-start;
+  margin-top: .5rem;
+}
+
+@media (min-width: 980px) and (max-height: 880px) {
+  .postcardBody > .cityArtworkFrame :is(.cityArtwork, .cityArtworkPlaceholder) {
+    max-block-size: clamp(110px, calc(100dvh - 505px), 210px);
+    object-fit: cover;
+  }
+}
 
 @media (max-width: 319px) {
   .postcardCard article[data-discovery-card] {
@@ -877,6 +918,11 @@ button.globeMarker:is(:hover, :active, :focus) {
 :global([data-offer-layout="vertical"]) .postcardCard article[data-discovery-card="offer"] {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Reserve space for the longer tab label at the current width. */
+.contextLinks { display: grid; min-width: 0; }
+.contextLinks > * { grid-area: 1 / 1; }
+.contextLinks > [aria-hidden] { visibility: hidden; }
 
 .contextLink {
   display: inline-flex;
@@ -1040,7 +1086,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   gap: 0 10px;
 }
 
-.postcardFooter > a {
+.postcardFooter > .contextLinks {
   margin-inline-start: auto;
 }
 
@@ -1419,7 +1465,6 @@ button.globeMarker:is(:hover, :active, :focus) {
     padding: 10px !important;
   }
 
-  .postcardCard [data-inactive-category] { display: none; }
 
   .postcardCard [data-postcard-copy] :global(.truncate) {
     overflow: visible;
@@ -1454,11 +1499,11 @@ button.globeMarker:is(:hover, :active, :focus) {
     margin-top: 4px;
   }
 
-  .postcardFooter > a {
+  .postcardFooter > .contextLinks {
     flex: 1 1 8rem;
-    justify-content: flex-end;
-    text-align: right;
   }
+
+  .contextLinks > * { justify-content: flex-end; text-align: right; }
 
   .emptyPostcard {
     gap: 6px;

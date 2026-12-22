@@ -44,19 +44,32 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const [next, ...later] = home.blocks;
   const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 
+  const media = photos.length > 0 && !homepage && !previewOnly ? (
+    <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
+      href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />
+  ) : (
+    <div className={cardPhotoFrame} data-listing-artwork={!previewOnly || undefined}
+      data-postcard-photo={discovery || undefined} data-postcard-media={discovery || undefined}>
+      {previewOnly ? cover : <Link href={destination} prefetch={false} tabIndex={-1}
+        aria-label={home.title} data-listing-trigger className="block">{cover}</Link>}
+      {!homepage && <div aria-hidden className="explore-single-photo-strip" />}
+    </div>
+  );
+
   return (
     <article data-discovery-card="offer" data-offer-sticker-placement={stickerPlacement} data-listing-group={!previewOnly || undefined} className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
-      {photos.length > 0 && !homepage && !previewOnly ? (
-        <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
-          href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />
-      ) : (
-        <div className={cardPhotoFrame} data-listing-artwork={!previewOnly || undefined}
-          data-postcard-photo={discovery || undefined} data-postcard-media={discovery || undefined}>
-          {previewOnly ? cover : <Link href={destination} prefetch={false} tabIndex={-1}
-            aria-label={home.title} data-listing-trigger className="block">{cover}</Link>}
-          {!homepage && <div aria-hidden className="explore-single-photo-strip" />}
-        </div>
-      )}
+      {discovery ? <div className="contents" data-postcard-property>
+        {media}
+        {hostName && <div data-postcard-host>
+          {profileHref && !previewOnly ? <Link href={profileHref} prefetch={false} data-artwork-link className="inline-flex max-w-full items-center gap-2 text-petrol">
+            <ProfileSticker size="compact" showName={false} name={hostName} image={homepageHost?.image} preferences={homepageHost?.profileSticker} />
+            <span data-interaction-label className="font-retro text-sm min-w-0 [overflow-wrap:anywhere]">{hostName}</span>
+          </Link> : <span className="inline-flex max-w-full items-center gap-2 text-petrol">
+            <ProfileSticker size="compact" showName={false} name={hostName} image={homepageHost?.image} preferences={homepageHost?.profileSticker} />
+            <span className="font-retro text-sm min-w-0 [overflow-wrap:anywhere]">{hostName}</span>
+          </span>}
+        </div>}
+      </div> : media}
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined} data-offer-composition={discovery ? stickerPlacement : undefined}>
         <div className="min-w-0 pt-2" data-offer-details>
           {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
@@ -81,7 +94,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           {price.text && <p className="mt-1 text-sm font-semibold tabular-nums monetary-amount text-ink">{price.text}</p>}
           {price.text && price.qualification && <p className="mt-0.5 text-xs text-ink-muted">{price.qualification}</p>}
         </div>
-        {homepage && hostName && <div data-postcard-meta={discovery || undefined}
+        {homepage && !discovery && hostName && <div
           className="mt-2 flex items-center gap-2 text-sm text-petrol">
           {profileHref && !previewOnly ? <Link href={profileHref} aria-label={hostName} data-artwork-link
             className="block w-24 max-w-full">{portrait}</Link>
