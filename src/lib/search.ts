@@ -39,6 +39,7 @@ interface ListingRow {
   address: string;
   neighbourhood: string | null;
   city: string;
+  country: string;
   lat: number;
   lng: number;
   fixed_stay_price: FixedStayPrice | null;
@@ -69,6 +70,8 @@ interface ListingRow {
 }
 
 export interface ResultListing extends AccommodationCosts {
+  city?: string;
+  country?: string;
   id: number;
   title: string;
   /** Neighbourhood and city, never the street: fine for anyone to see. */
@@ -156,7 +159,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
 
   const toResult = (row: ListingRow): ResultListing => ({
     id: row.id,
-    title: row.title,
+    title: row.title, city: row.city, country: row.country,
     area: areaOf(row.address, row.city, row.neighbourhood),
     neighbourhoodFit: neighbourhoodFit(params.preferredNeighbourhoods, row.neighbourhood, row.city),
     description: row.description,

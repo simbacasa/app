@@ -79,6 +79,7 @@ export interface FullListing {
   host: { id: string; name: string | null; image: string | null; idChecked: boolean };
   /** When it was posted (ms since epoch). */
   createdAt: number;
+  shareOnTelegram: boolean;
 }
 
 // These views use latitude and longitude. Leave the PostGIS geography to spatial queries.
@@ -109,7 +110,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
 
   return {
     id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
-    swapDestination: l.swapDestination,
+    swapDestination: l.swapDestination, shareOnTelegram: l.shareOnTelegram,
     address: l.address, cityId: l.cityId, neighbourhood: l.neighbourhood, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
     fixedStayPrice: l.pausedReason === "pricing_review" ? null : readFixedStayPrice(l),
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
@@ -195,6 +196,7 @@ export async function saveListing(
 
   const values = {
     hostId,
+    shareOnTelegram: input.shareOnTelegram,
     title: input.title,
     description: input.description ?? null,
     summary: input.summary || null,
@@ -280,14 +282,17 @@ export async function saveListing(
     await db.insert(flexibleDays).values(flex.map((day) => ({ listingId: id, day })));
   }
 
+  await replaceListingPhotos(db, id, input.photoKeys, now);
+  return id;
+}
+
+export async function replaceListingPhotos(db: Executor, id: number, keys: string[], now = Date.now()) {
   await db.delete(listingPhotos).where(eq(listingPhotos.listingId, id));
-  if (input.photoKeys.length > 0) {
+  if (keys.length > 0) {
     await db.insert(listingPhotos).values(
-      input.photoKeys.map((r2Key, i) => ({ listingId: id, r2Key, sortOrder: i, createdAt: now })),
+      keys.map((r2Key, sortOrder) => ({ listingId: id, r2Key, sortOrder, createdAt: now })),
     );
   }
-
-  return id;
 }
 
 export async function setListingStatus(

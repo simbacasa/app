@@ -1,0 +1,89 @@
+"use client";
+
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import type { CoverFraming } from "@/lib/property-details";
+import { IllustratedHomeOffer } from "./illustrated-home-offer";
+import { PhotoUploader } from "./photo-uploader";
+import { UnsavedChanges } from "./unsaved-changes";
+import { RetroDialog } from "./v6/retro-dialog";
+import { RetroError } from "./v6/retro-error";
+
+export function OfferPhotoEditor({ id, photoKeys, framing, city, country, children }: {
+  id: number; photoKeys: string[]; framing?: CoverFraming | null; city?: string; country?: string; children?: ReactNode;
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<{ keys: string[]; framing: CoverFraming | null } | null>(null);
+  const [original, setOriginal] = useState<{ keys: string[]; framing: CoverFraming | null } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const title = photoKeys.length ? "Edit photos" : "Add photos";
+  const changed = JSON.stringify(draft) !== JSON.stringify(original);
+
+  useEffect(() => {
+    if (!draft || (!changed && !uploading)) return;
+    function protect(event: BeforeUnloadEvent) { event.preventDefault(); }
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [draft, changed, uploading]);
+
+  function close() {
+    if (uploading || saving) return;
+    if (changed) setConfirm(true);
+    else setDraft(null);
+  }
+
+  async function save(event?: FormEvent) {
+    event?.preventDefault();
+    if (!draft || saving || uploading) return;
+    setConfirm(false);
+    setError(null);
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/listings/${id}/photos`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ original, next: draft }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error);
+      }
+      setDraft(null);
+      router.refresh();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t save the photographs. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <>
+    <div className={children ? "relative min-w-0" : undefined}>
+      {children}
+      <button type="button" className={children ? "v6-link min-h-11 text-left text-sm after:absolute after:inset-0" : "v6-link inline-flex min-h-11 items-center text-sm"}
+        onClick={() => {
+          const selection = { keys: photoKeys, framing: framing ?? null };
+          setOriginal(selection);
+          setError(null);
+          setDraft(selection);
+        }}>{title}</button>
+    </div>
+    {draft && <RetroDialog title={title} lockScroll wide seafoam busy={saving || uploading} onClose={close}>
+      <form className="space-y-4" onSubmit={save} aria-busy={saving || uploading}>
+        <PhotoUploader keys={draft.keys} framing={draft.framing} onBusyChange={setUploading}
+          onChange={keys => setDraft(value => value && ({ ...value, keys }))}
+          onFramingChange={next => setDraft(value => value && ({ ...value, framing: next }))} />
+        {draft.keys.length === 0 && <div className="max-w-40"><IllustratedHomeOffer city={city} country={country} compact /></div>}
+        {error && <RetroError title="Couldn’t save photos">{error}</RetroError>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn btn-secondary" disabled={saving || uploading} onClick={close}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || uploading || !changed}>Save photos</button>
+        </div>
+      </form>
+    </RetroDialog>}
+    {confirm && <UnsavedChanges kind="post" onKeep={() => setConfirm(false)}
+      onDiscard={() => { setConfirm(false); setDraft(null); }} onSave={() => void save()} />}
+  </>;
+}

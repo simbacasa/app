@@ -20,12 +20,14 @@ import { areaOf } from "./visibility";
 import type { CoverFraming } from "./property-details";
 
 export interface ShowcaseHome {
+  city?: string;
+  country?: string;
   id: number;
   title: string;
   summary?: string | null;
   maxGuests?: number | null;
   area: string;
-  coverPhotoKey: string;
+  coverPhotoKey: string | null;
   photoKeys?: string[];
   coverFraming?: CoverFraming | null;
   fixedStayPrice?: typeof listings.$inferSelect.fixedStayPrice;
@@ -78,14 +80,13 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
     const db = getDb();
     const rows = await db
       .select({
-        id: listings.id, title: listings.title, summary: listings.summary, maxGuests: listings.maxGuests, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
+        id: listings.id, title: listings.title, summary: listings.summary, maxGuests: listings.maxGuests, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
         openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents, fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, pricePerNightCents: listings.pricePerNightCents, priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents, mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded, recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
         coverFraming: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'`, currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(liveOfferFilter(), ids ? inArray(listings.id, ids) : undefined, city ? and(
         inArray(sql`lower(${listings.city})`, (city.names ?? [city.name]).map(name => name.toLowerCase())), eq(listings.country, city.country),
-        sql`exists (select 1 from ${listingPhotos} where ${listingPhotos.listingId} = ${listings.id} and ${listingPhotos.sortOrder} = 0)`,
       ) : undefined))
       .orderBy(desc(listings.createdAt), desc(listings.id))
       .limit(limit * 3);
@@ -98,11 +99,11 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
       .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id);
     const galleries = listingPhotoGroups(photos);
 
-    const visible = rows.filter((r) => galleries.has(r.id)).slice(0, limit);
+    const visible = rows.slice(0, limit);
     const { blocks, tentative } = await overviewAvailability(visible.map(({ id }) => id));
     return visible.map((r) => ({
-        id: r.id, title: r.title, summary: r.summary, maxGuests: r.maxGuests, area: areaOf(r.address, r.city, r.neighbourhood),
-        coverPhotoKey: galleries.get(r.id)![0], coverFraming: r.coverFraming, photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
+        id: r.id, city: r.city, country: r.country, title: r.title, summary: r.summary, maxGuests: r.maxGuests, area: areaOf(r.address, r.city, r.neighbourhood),
+        coverPhotoKey: galleries.get(r.id)?.[0] ?? null, coverFraming: r.coverFraming, photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
         fixedStayPrice: readFixedStayPrice(r), priceNightCents: r.priceNightCents, priceWeekCents: r.priceWeekCents,
         blocks: blocks.get(r.id) ?? [], openEndedStartDay: r.openEndedStartDay, minNights: r.minNights, tentativeDays: tentative.get(r.id) ?? [], priceMonthCents: r.priceMonthCents, mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, utilitiesIncluded: r.utilitiesIncluded, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),

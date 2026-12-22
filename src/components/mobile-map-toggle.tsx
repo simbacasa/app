@@ -1,4 +1,6 @@
 "use client";
+
+import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { advertisedPrice } from "@/lib/accommodation-cost";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 
@@ -138,14 +140,12 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
           ×
         </button>
         <Link href={{ pathname: `/listing/${listing.id}`, query: { fromSearch: searchUrl } }} className="flex gap-3 p-3">
-          <div className="size-20 shrink-0 rounded-lg bg-paper border border-line overflow-hidden">
+          <div className="w-20 shrink-0 self-start rounded-lg bg-paper border border-line overflow-hidden">
             {listing.coverPhotoKey ? (
               <ListingPhotograph src={photoUrl(listing.coverPhotoKey, 400)} alt=""
-                   className="block size-full object-cover" />
+                   className="block aspect-square w-full object-cover" />
             ) : (
-              <div className="size-full grid place-items-center text-ink-faint text-[10px]">
-                No photo
-              </div>
+              <IllustratedHomeOffer city={listing.city} country={listing.country} compact />
             )}
           </div>
           <div className="min-w-0 flex-1 pr-6">

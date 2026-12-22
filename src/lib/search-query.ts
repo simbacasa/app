@@ -54,7 +54,7 @@ export interface SearchParams {
 
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
-  l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.lat, l.lng,
+  l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.country, l.lat, l.lng,
   l.open_ended_start_day,
   CASE WHEN l.fixed_stay_cents IS NOT NULL THEN jsonb_build_object('cents', l.fixed_stay_cents, 'startDay', l.fixed_stay_start_day, 'endDay', l.fixed_stay_end_day) END AS fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
   l.price_per_night_cents, l.currency, l.mandatory_costs, l.utility_status, l.utilities_included, l.recurring_mandatory_cost, l.one_time_mandatory_cost_cents,

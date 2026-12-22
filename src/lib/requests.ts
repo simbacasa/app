@@ -99,6 +99,7 @@ export const requestFields = {
 function discoveryRequestFields() {
   return {
     ...requestFields,
+    shareOnTelegram: sql<boolean>`false`,
     matchNotificationMode: sql<"off">`'off'`,
     matchNotificationSince: sql<null>`null`,
     matchNotificationTransport: sql<null>`null`,
@@ -186,6 +187,7 @@ function requestValues(input: RequestInput) {
   const ranges = normaliseRequestPeriods(input);
   const last = ranges[ranges.length - 1];
   return {
+    shareOnTelegram: input.shareOnTelegram,
     city: input.city,
     country: input.country,
     cityLat: input.cityLat,

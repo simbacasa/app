@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 
-.introduction { grid-column: 1 / -1; }
+.introduction, .profileActions { grid-column: 1 / -1; }
 
 @media (min-width: 640px) {
   .profile { --profile-portrait-width: 10rem; }

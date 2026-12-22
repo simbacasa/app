@@ -1,3 +1,7 @@
+import { OfferPhotoEditor } from "@/components/offer-photo-editor";
+import { PostEditLink } from "@/components/post-edit-link";
+import { postEditorHref } from "@/lib/my-posts-navigation";
+import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { SharePost } from "@/components/post-sharing";
 import { activeSharedPostOwner, sharedPostPath } from "@/lib/shared-posts";
 import { advertisedPrice } from "@/lib/accommodation-cost";
@@ -263,8 +267,10 @@ export default async function ListingPage({ params, searchParams }: {
             <PhotoCarousel editorial preserveProportions aspectClass="aspect-[3/2]"
               urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale} />
           ) : (
-            <div className={`${styles.emptyPhoto} text-sm text-ink-muted`}>{de ? "Noch keine Fotos" : "No photos yet"}</div>
+            <IllustratedHomeOffer city={listing.city} country={listing.country} />
           )}
+          {isOwner && listing.status !== "hidden" && <OfferPhotoEditor id={id} photoKeys={photos}
+            framing={listing.propertyDetails?.coverFraming} city={listing.city} country={listing.country} />}
         </div>
 
 
@@ -287,7 +293,7 @@ export default async function ListingPage({ params, searchParams }: {
             experienceCount={experienceCount}
             contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
             {isOwner ? (
-              <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full" data-post-accent="offer">{de ? "Beitrag bearbeiten" : "Edit your post"}</Link>
+              <PostEditLink href={postEditorHref(`/listing/${listing.id}`, from, "detail", de)} className="btn btn-primary w-full" data-post-accent="offer">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink>
             ) : !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>

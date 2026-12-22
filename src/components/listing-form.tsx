@@ -1,5 +1,7 @@
 "use client";
 
+import { returnFromPostEditor } from "./post-edit-link";
+
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { advertisedPrice, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { PixelIcon } from "@/components/brand/v2/analog";
@@ -52,22 +54,28 @@ import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatMoney, formatRate, quotedRates } from "@/lib/pricing";
 import { rentalDateRange } from "@/lib/dates";
+import { TelegramListingOption } from "./telegram-listing-option";
+import { illustratedOfferArtwork, illustratedOfferLabel } from "@/lib/sharing-illustration";
+import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
 
-export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill, wizard, onAdvance, locationReview, reviewMember }: {
+export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = false, prefill, wizard, onAdvance, locationReview, reviewMember, telegramListingSharing }: {
   existing?: Omit<FullListing, "address" | "lat" | "lng" | "correctionBaseline">; aiEnabled?: boolean;
   /** Share a home's quick start, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   reviewMember?: ReviewMember;
+  telegramListingSharing?: boolean;
   onAdvance?: () => void;
   fromMyPosts?: string | null;
+  returnHref?: string;
   locationReview?: { place?: PlaceSuggestion; draft?: ListingDraft; neighbourhood?: string };
 }) {
   const start = existing ? undefined : prefill;
   const startPrice = (period: "night" | "week" | "month") =>
     start?.price?.period === period ? String(start.price.amount) : "";
+  const [shareOnTelegram, setShareOnTelegram] = useState(existing?.shareOnTelegram ?? false);
   const router = useRouter();
   const de = useSearchParams().get("lang") === "de";
 
@@ -126,6 +134,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const [minNights, setMinNights] = useState(existing?.minNights ? String(existing.minNights) : "");
   const [maxNights, setMaxNights] = useState(existing?.maxNights ? String(existing.maxNights) : "");
   const [photosBusy, setPhotosBusy] = useState(false);
+  const [useIllustration, setUseIllustration] = useState(Boolean(existing && !existing.photoKeys.length));
   const [photoKeys, setPhotoKeys] = useState<string[]>(existing?.photoKeys ?? []);
 
   const [openEnded, setOpenEnded] = useState(existing?.openEndedStartDay != null);
@@ -242,6 +251,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     const { values } = draft;
     setPersonalHome(values.personalHome === true);
     setAuthorisedToRent(values.authorisedToRent === true);
+    if (typeof values.shareOnTelegram === "boolean") setShareOnTelegram(values.shareOnTelegram);
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if ("title" in values) setTitle(values.title as string);
     if ("description" in values) setDescription(values.description as string);
@@ -282,6 +292,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       const restored = typeof values.showStayLimits === "boolean" ? values.showStayLimits : Boolean(values.minNights || values.maxNights);
       setShowStayLimits(restored);
     }
+    if (values.useIllustration === true) setUseIllustration(true);
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
     if (typeof values.openStart === "string") setOpenStart(values.openStart);
@@ -309,7 +320,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     }
 
     if (photosBusy) { issue("publishing-photos", "Wait for your photographs to finish uploading."); return; }
-    if (!photoKeys.length) { issue("publishing-photos", "Add at least one photograph."); return; }
+    if (!photoKeys.length && !useIllustration) { issue("publishing-photos", "Add photographs or use an illustration for now."); return; }
 
     if (openEnded && !openStart) {
       issue("open-start", "Choose when the home becomes available.");
@@ -399,6 +410,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       };
       const publicCosts = hasAdditionalMandatoryCosts ? mandatoryCostDetails(mandatoryCosts) : null;
       const payload = JSON.stringify({
+        ...(telegramListingSharing && { shareOnTelegram }),
         personalHome,
         authorisedToRent,
         currency,
@@ -442,7 +454,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ personalHome, authorisedToRent, title, description, summary, offerSwap, swapDestination, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods, openEnded, openStart }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ shareOnTelegram, useIllustration, personalHome, authorisedToRent, title, description, summary, offerSwap, swapDestination, addressCity, neighbourhood, fixedStay, priceNight, priceWeek, priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed, propertyDetails: publicDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys, availabilityPeriods, openEnded, openStart }, path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -455,7 +467,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
         wizard.onPublished(body.id);
         return;
       }
-      router.push(existing ? withMyPostsOrigin(`/listing/${body.id}`, fromMyPosts) : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
+      if (returnHref) returnFromPostEditor(router, returnHref, true);
+      else router.push(existing ? withMyPostsOrigin(`/listing/${body.id}`, fromMyPosts) : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
     } catch {
       setError("Couldn’t save your post. Please try again.");
     } finally {
@@ -483,6 +496,12 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
     recurringMandatoryCost: recurringAmount ? { cents: recurringAmount, period: recurringCostPeriod } : null,
   };
   const previewPrice = advertisedPrice(previewAmounts, currency, de ? "de" : "en", true);
+  const telegramOption = telegramListingSharing && <TelegramListingOption checked={shareOnTelegram} onChange={setShareOnTelegram}
+    artwork={photoKeys[0] ? photoUrl(photoKeys[0], 400) : illustratedOfferArtwork(selectedCity?.name, selectedCity?.country)}
+    artworkLabel={photoKeys.length ? undefined : illustratedOfferLabel}
+    preview={{ kind: "offer", title, location: selectedCity?.name ?? cityHint, price: previewPrice.text,
+      dates: openEnded ? (openStart ? formatOpenEnded(toDayNumber(openStart)) : "") : availabilityPeriods.filter(period => period.start && period.end)
+        .map(period => rentalDateRange(toDayNumber(period.start), toDayNumber(period.end))).join(" · ") }} />;
   const previewLabel = recurringCostsUnknown(previewAmounts) ? "Advertised rent" : "Advertised price";
 
   const rateFields = [
@@ -510,14 +529,14 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
 
   return (
-    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([shareOnTelegram, useIllustration, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
-          <PublishingReview title={title.trim()} media={photoKeys.length > 0 && (
+          <PublishingReview title={title.trim()} media={photoKeys.length > 0 ? (
             <PhotoCarousel variant="card" coverPosition={coverPosition(propertyDetails.coverFraming)}
               urls={photoKeys.map(key => photoUrl(key, 800))} listingTitle={title.trim()} />
-          )} price={<>
+          ) : <IllustratedHomeOffer city={selectedCity?.name} country={selectedCity?.country} />} price={<>
             <p className="v6-h2 monetary-amount text-petrol">{previewPrice.text}</p>
             {previewPrice.qualification && <p className="text-sm text-ink-muted">{previewPrice.qualification}</p>}
             {reviewMember && <ReviewSticker member={reviewMember} mini />}
@@ -548,6 +567,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
             {description.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{description}</p>}
           </PublishingReview>
           <ReviewPrivacy offer />
+          {telegramOption}
         </>
       ) : !wizard && (
         <>
@@ -650,10 +670,15 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
           <PhotoUploader keys={photoKeys} framing={propertyDetails.coverFraming}
             onChange={keys => {
               if (keys[0] !== photoKeys[0]) setPropertyDetails(details => ({ ...details, coverFraming: null }));
+              if (photoKeys.length && !keys.length) setUseIllustration(true);
               setPhotoKeys(keys);
             }}
             onFramingChange={coverFraming => setPropertyDetails(details => ({ ...details, coverFraming }))}
             onBusyChange={setPhotosBusy} />
+          {!photoKeys.length && (useIllustration ? <div className="mt-2 max-w-48">
+            <IllustratedHomeOffer city={selectedCity?.name} country={selectedCity?.country} />
+            <p className="mt-1 text-xs text-ink-muted">You can add your own photographs later.</p>
+          </div> : <button type="button" className="v6-link mt-2 min-h-11 text-sm" onClick={() => setUseIllustration(true)}>Use an illustration for now</button>)}
         </div></Section>
 
       </div>
@@ -931,6 +956,8 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
           )}
         </RetroError>
       )}
+
+      {existing && telegramOption}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}

@@ -127,9 +127,9 @@ export function PhotoUploader({
     }}>
       <p className="mb-2 text-sm text-petrol">{de ? "Fotos im Querformat eignen sich am besten. Wähle ein paar Bilder, die einen Eindruck von deinem Zuhause vermitteln." : "Landscape photographs work best. Choose a few pictures that give people a feeling for your space."}</p>
       <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: Querformat in 3:2 oder 4:3. Hochformat und quadratische Fotos sind auch möglich." : "Landscape in 3:2 or 4:3 works best. Portrait and square photographs are welcome too."}</p>
-      <p className="retro text-lg text-petrol" aria-live="polite">
+      {keys.length > 0 && <p className="retro text-lg text-petrol" aria-live="polite">
         {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photographs
-      </p>
+      </p>}
       {keys.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-3">
           {keys.map((key, i) => (
@@ -208,7 +208,7 @@ export function PhotoUploader({
         <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); }}>Dismiss</button>
       </div>}
       <p className="mt-2 text-xs text-ink-faint">
-        Add 1–{MAX_PHOTOS_PER_LISTING} photographs, up to 20 MB each. We suggest 4–8.
+        Add up to {MAX_PHOTOS_PER_LISTING} photographs, up to 20 MB each. We suggest 4–8.
       </p>
       {error && <RetroError className="mt-1.5">{error}</RetroError>}
     </div>

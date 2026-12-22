@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { returnFromPostEditor } from "./post-edit-link";
 import { RetroDialog } from "./v6/retro-dialog";
 import { UnsavedChanges } from "./unsaved-changes";
 
@@ -18,8 +19,19 @@ export function SavedPostEditor({ title, back, children, de = false }: {
     original.current = body.current?.querySelector<HTMLFormElement>("form[data-edit-state]")?.getAttribute("data-edit-state") ?? null;
   }, []);
 
+  useEffect(() => {
+    function protect(event: BeforeUnloadEvent) {
+      const current = form();
+      if (current && (current.getAttribute("aria-busy") === "true" || current.getAttribute("data-edit-state") !== original.current)) {
+        event.preventDefault();
+      }
+    }
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, []);
+
   function leave() {
-    router.push(back);
+    returnFromPostEditor(router, back);
   }
 
   function close() {

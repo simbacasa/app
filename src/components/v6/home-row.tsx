@@ -1,10 +1,11 @@
+import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { ResultHost } from "@/lib/search";
-import { ListingPhotograph, MissingListingPhotograph } from "@/components/listing-photograph";
+import { ListingPhotograph } from "@/components/listing-photograph";
 import { ProfileSticker } from "@/components/profile-sticker";
 import type { ShowcaseHome } from "@/lib/showcase";
 import { rentalDateHint, rentalDateRange } from "@/lib/dates";
@@ -40,7 +41,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const cover = photos[0] ? <div className={cardPhotoAspect}>
     <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
       className="block size-full object-cover" loading="lazy" />
-  </div> : <MissingListingPhotograph locale={locale} className={cardPhotoAspect} />;
+  </div> : <IllustratedHomeOffer city={home.city} country={home.country} aspect={cardPhotoAspect} />;
   const [next, ...later] = home.blocks;
   const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 

@@ -36,6 +36,7 @@ import { PROFILE_QUESTIONS_HEADING, answeredProfilePrompts } from "@/lib/profile
 import { ProfileQuestions } from "@/components/profile-questions";
 import { socialLabel } from "@/lib/social-link";
 
+import type { ReactNode } from "react";
 import type { User } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
@@ -76,7 +77,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
     showExperiences ? publishedExperiences(id) : [],
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
-      id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city,
+      id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
       currency: listings.currency, openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents,
       fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, priceNightCents: listings.priceNightCents,
       priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
@@ -137,15 +138,6 @@ export async function MemberProfile({ id, lang, owner, next }: {
             <p className="mt-1 text-sm text-ink-muted">
               {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
             </p>
-            {(editableProfile || (!isSelf && person.memberStatus === "member" && !person.isBanned)) && (
-              <div className="mt-2">
-                {editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} next={next} />
-                  : <ContactReveal welcomeStyle available={person.availableOnTelegram} kind="profile" memberId={id}
-                    contactName={firstName} locale={locale} signedIn member={isMember(viewer)}
-                    onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />}
-              </div>
-            )}
-            {!bio && editableProfile && <EditProfileTrigger de={de} profile={editableProfile} introduction />}
           </div>
           {(bio || publicSocialLabel) && (
             <div className={styles.introduction}>
@@ -153,6 +145,14 @@ export async function MemberProfile({ id, lang, owner, next }: {
               {publicSocialLabel && (
                 <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link inline-flex max-w-full items-baseline gap-1.5 break-all"><span aria-hidden="true">↗</span>{publicSocialLabel}</a></p>
               )}
+            </div>
+          )}
+          {(editableProfile || (!isSelf && person.memberStatus === "member" && !person.isBanned)) && (
+            <div className={styles.profileActions}>
+              {editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} next={next} />
+                : <ContactReveal welcomeStyle available={person.availableOnTelegram} kind="profile" memberId={id}
+                  contactName={firstName} locale={locale} signedIn member={isMember(viewer)}
+                  onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />}
             </div>
           )}
         </div>
@@ -175,21 +175,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
           </button>
         </form>
       </details>}
-      {owner && <ProfileAccountActions
-        supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
-        telegramHandle={owner.telegramHandle}
-        telegramLinked={Boolean(owner.telegramId)}
-        isBanned={owner.isBanned}
-        canInvite={onboardingReady(owner)}
-        accountEmail={owner.accountEmail}
-        pendingEmail={pendingEmail}
-        suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
-        verificationStatus={owner.idCheckStatus}
-        de={de}
-        membershipTitle={membershipLocale === "de" ? "Deine Mitgliedschaft" : "Your membership"}
-        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={membershipLocale} />}
-        invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
-      />}
+
       {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>
         <p className="text-sm">{application.message}</p>
         <Link href={application.href} className="v6-link inline-flex min-h-11 items-center">{application.label}</Link>
@@ -205,12 +191,12 @@ export async function MemberProfile({ id, lang, owner, next }: {
       {places.length > 0 && (
         <section className="mt-4 sm:mt-5">
           <h2 className="v6-h2">{headings.offers}</h2>
-          <ul className="mt-2 space-y-1">
-            {places.map((place) => {
+          <ProfilePostList items={places.map((place) => {
               const fixed = readFixedStayPrice(place);
               return (
                 <MemberListingRow key={place.id} href={`/listing/${place.id}${localeQuery}`}
                   title={place.title} location={areaOf(place.address, place.city, place.neighbourhood)}
+                  city={place.city} country={place.country}
                   cover={photos.find((photo) => photo.listingId === place.id)?.key ?? null}
                   periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
                     startDay: Math.max(period.startDay, today), endDay: period.endDay,
@@ -218,16 +204,14 @@ export async function MemberProfile({ id, lang, owner, next }: {
                   preferences={place.openEndedStartDay != null ? formatOpenEnded(place.openEndedStartDay, place.minNights, locale) : undefined}
                   price={formatAdvertisedPrice({ ...place, fixedStayPrice: fixed }, place.currency, locale) || null} locale={locale} />
               );
-            })}
-          </ul>
+            })} de={de} />
         </section>
       )}
 
       {searches.length > 0 && (
         <section className="mt-4 sm:mt-5">
           <h2 className="v6-h2">{headings.searches}</h2>
-          <ul className="mt-2 space-y-1">
-            {searches.map(({ request }) => (
+          <ProfilePostList items={searches.map(({ request }) => (
               <MemberListingRow key={request.id} href={`/requests/${request.id}${localeQuery}`}
                 title={searchTitles[request.roomType]}
                 location={[...request.areas.filter((area) => area !== request.city), request.city].join(", ")}
@@ -242,8 +226,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
                 price={request.maxBudgetCents !== null && request.budgetPeriod
                   ? `${de ? "Bis zu" : "Up to"} ${formatRate(request.maxBudgetCents, request.budgetPeriod, request.currency)}` : null}
                 locale={locale} />
-            ))}
-          </ul>
+            ))} de={de} />
         </section>
       )}
 
@@ -259,6 +242,24 @@ export async function MemberProfile({ id, lang, owner, next }: {
         {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
         {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
         <ExperienceStories reviews={reviews} ownProfile={isSelf} />
+      </section>}
+      {owner && <section className="mt-6 sm:mt-8">
+        <h2 className="v6-h2">{de ? "Dein Konto" : "Your account"}</h2>
+        <ProfileAccountActions
+        supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
+        telegramHandle={owner.telegramHandle}
+        telegramLinked={Boolean(owner.telegramId)}
+        isBanned={owner.isBanned}
+        canInvite={onboardingReady(owner)}
+        accountEmail={owner.accountEmail}
+        pendingEmail={pendingEmail}
+        suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
+        verificationStatus={owner.idCheckStatus}
+        de={de}
+        membershipTitle={membershipLocale === "de" ? "Deine Mitgliedschaft" : "Your membership"}
+        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={membershipLocale} />}
+        invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
+        />
       </section>}
       {!isSelf && <ReportButton kind="member" memberId={id} />}
     </div>
@@ -281,4 +282,14 @@ function ConnectionGroup({ id, heading, people, localeQuery, fallback }: {
       })}
     </ul>
   </section>;
+}
+
+function ProfilePostList({ items, de }: { items: ReactNode[]; de: boolean }) {
+  return <>
+    <ul className="mt-2 space-y-1">{items.slice(0, 3)}</ul>
+    {items.length > 3 && <details className="mt-1">
+      <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{de ? "Alle anzeigen" : "See all posts"}</summary>
+      <ul className="space-y-1">{items.slice(3)}</ul>
+    </details>}
+  </>;
 }

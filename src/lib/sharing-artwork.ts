@@ -2,22 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lionAvatarId, lionAvatarUrl } from "./lion-avatars";
 import { isListingPhotoKey, MAX_PHOTO_BYTES, readListingPhoto, readPrivatePhoto } from "./photos";
-import { sharedCoverKey, type SharedPost } from "./shared-posts";
-import { destinationFor } from "./noticeglobe-destination-rules";
-import { noticeGlobeCityKey } from "./noticeglobe-featured";
-import illustrations from "@/components/noticeglobe/illustrations.json";
+import { sharedCoverKey } from "./shared-posts";
 import type { PersonalArtwork } from "./sharing-paths";
 
-export const genericSharingArtwork = "/brand/noticeglobe/illustrations/home-1.webp";
-
-export function sharingIllustration(post: Pick<SharedPost, "city" | "country">) {
-  const place = destinationFor({ name: post.city, country: post.country, lat: 0, lng: 0 }, new Map(), false);
-  const local = noticeGlobeCityKey(post.city, post.country);
-  const regional = noticeGlobeCityKey(place.name, place.country);
-  const scene = illustrations.find(({ city, country }) => noticeGlobeCityKey(city, country) === local)
-    ?? illustrations.find(({ city, country }) => noticeGlobeCityKey(city, country) === regional);
-  return scene ? `/brand/noticeglobe/illustrations/home-${scene.art}.webp` : genericSharingArtwork;
-}
+export { genericSharingArtwork, sharingIllustration } from "./sharing-illustration";
 
 export const publicAsset = (path: string) => readFile(join(process.cwd(), "public", path));
 

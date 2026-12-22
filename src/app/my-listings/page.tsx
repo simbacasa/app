@@ -1,3 +1,8 @@
+import { OfferPhotoEditor } from "@/components/offer-photo-editor";
+import { PostEditLink } from "@/components/post-edit-link";
+import { postEditorHref } from "@/lib/my-posts-navigation";
+import type { CoverFraming } from "@/lib/property-details";
+import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { ManageSearchAlerts } from "@/components/search-alert-settings";
 import { searchAlertOptions } from "@/lib/search-alert-settings";
 import { SharePost } from "@/components/post-sharing";
@@ -59,11 +64,11 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
     feedbackToGive(user.id), query,
   ]);
-  const covers = listings.length ? await getDb().selectDistinctOn([listingPhotos.listingId], {
+  const covers = listings.length ? await getDb().select({
     listingId: listingPhotos.listingId, key: listingPhotos.r2Key,
   }).from(listingPhotos).where(inArray(listingPhotos.listingId, listings.map(listing => listing.id)))
     .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id) : [];
-  const coverFor = new Map(covers.map(cover => [cover.listingId, cover.key]));
+  const photosFor = Map.groupBy(covers, photo => photo.listingId);
   const now = new Date();
   const alerts = searchAlertOptions(user);
   const today = todayInBerlin(now);
@@ -175,12 +180,13 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                 const dates = l.openEndedStartDay !== null ? formatOpenEnded(l.openEndedStartDay, l.minNights, language) : l.blocks.filter(block => block.endDay > today)
                   .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
                 return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
-                  cover={coverFor.get(l.id)} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
+                  city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
+                  photoEdit={l.status !== "hidden" ? { id: l.id, keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                   details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                   price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
                   dates={dates} extra={shareable.offer.has(l.id) && <SharePost path={sharedPostPath("offer", l.id)} title={l.title} detail={l.city} />}>
                   {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
-                    <Link href={withMyPostsOrigin(`/listing/${l.id}/edit`, from)} className="btn btn-primary">Review price</Link>
+                    <PostEditLink href={postEditorHref(`/listing/${l.id}`, from, "posts", language === "de")} className="btn btn-primary">Review price</PostEditLink>
                   ) : <MyListingActions from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
                     language={language} suggestedGuests={suggestedGuests.get(l.id)} blocks={l.blocks} openEnded={l.openEndedStartDay !== null} expired={l.expired} />}
                 </ManagedPost>;
@@ -236,16 +242,19 @@ function PostIcon({ kind }: { kind: "offer" | "search" }) {
     className="size-8 shrink-0 object-contain [image-rendering:pixelated]" />;
 }
 
-function ManagedPost({ kind, title, href, cover, position, status, attention, details, price, dates, extra, portrait, children }: {
-  kind: "offer" | "search"; title: string; href?: string; cover?: string; position?: string; status: string; attention: boolean;
+function ManagedPost({ kind, title, href, cover, city, country, position, photoEdit, status, attention, details, price, dates, extra, portrait, children }: {
+  kind: "offer" | "search"; title: string; href?: string; cover?: string; city?: string; country?: string; position?: string; status: string; attention: boolean;
+  photoEdit?: { id: number; keys: string[]; framing?: CoverFraming | null };
   details: string[]; price: string | null; dates: string; portrait?: ReactNode; extra?: ReactNode; children: ReactNode;
 }) {
-  const visual = portrait ?? (cover ? <span className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
-    <ListingPhotograph src={photoUrl(cover, 400)} position={position} className="block aspect-[4/3] w-full object-cover" />
-  </span> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>);
+  const visual = portrait ?? (kind === "offer" ? <div className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
+    {cover ? <ListingPhotograph src={photoUrl(cover, 400)} position={position} className="block aspect-[4/3] w-full object-cover" />
+      : <IllustratedHomeOffer city={city} country={country} compact />}
+  </div> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>);
   return <article className="pinned-listing border border-petrol/55 bg-paper p-3 pt-5 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
-    <div className={`grid items-start gap-3 sm:gap-4 ${cover ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
-      {href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
+    <div className={`grid items-start gap-3 sm:gap-4 ${kind === "offer" ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
+      {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} framing={photoEdit.framing} city={city} country={country}>{visual}</OfferPhotoEditor>
+        : href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status === "Active" ? "text-petrol" : "text-ink-muted"}`}>
           <Icon name={attention ? "calendar" : status === "Active" ? "verified" : "room"} className="size-3.5" />{status}

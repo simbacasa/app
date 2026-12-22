@@ -3,7 +3,6 @@
 import { Notification } from "@/components/v6/notification";
 import { ConnectionConfirmation } from "./v6/connection-confirmation";
 
-import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { formatRange, fromDayNumber } from "@/lib/dates";
 import type { Block } from "@/lib/matching";
@@ -14,7 +13,8 @@ import { RetroError } from "./v6/retro-error";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 
 import { trackLaunchEvent } from "@/lib/launch-analytics";
-import Link from "next/link";
+import { PostEditLink } from "./post-edit-link";
+import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -71,7 +71,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.
   const actionsClass = management ? "flex flex-wrap gap-2" : "btn-row";
-  const editLink = <Link href={withMyPostsOrigin(`/requests/${id}/edit`, from)} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</Link>;
+  const editLink = <PostEditLink href={postEditorHref(`/requests/${id}`, from, management ? "posts" : "detail", language === "de")} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</PostEditLink>;
 
   const restore = coveredPeriods.length > 0 && <div className="space-y-2 py-2">
     {coveredPeriods.map(period => (

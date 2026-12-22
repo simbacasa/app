@@ -10,7 +10,7 @@ import {
   type AnnualContributionOption, type MembershipInterval,
 } from "@/lib/membership-contribution";
 
-export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, taxNote, editorial = false }: {
+export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, taxNote, editorial = false, contributionPreview = false }: {
   onContinue?: (amount: number, interval: MembershipInterval, option?: AnnualContributionOption) => void;
   locale?: MembershipLocale;
   initial?: number;
@@ -20,6 +20,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   beforeAction?: (amount: number, interval: MembershipInterval) => ReactNode;
   taxNote?: string | null;
   editorial?: boolean;
+  contributionPreview?: boolean;
 }) {
   const de = locale === "de";
   const id = useId();
@@ -32,6 +33,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
     }
     return "";
   });
+  const [customAmount, setCustomAmount] = useState(false);
   const [playing, setPlaying] = useState<AnnualContributionOption | null>(null);
   const custom = !annual || option === "custom";
   const cents = recurringContributionCents(custom ? value : ANNUAL_CONTRIBUTION_EUROS[option], interval, option);
@@ -57,21 +59,26 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   </div>;
 
   return <div className="space-y-4">
-    {annual && <fieldset className="grid min-w-0 gap-3 auto-rows-fr md:grid-cols-3">
+    {annual && <fieldset className={`grid min-w-0 gap-3 md:auto-rows-fr md:grid-cols-3 ${contributionPreview ? "" : "auto-rows-fr"}`}>
       <legend className="sr-only">{de ? "Jahresbeitrag auswählen" : "Choose an annual contribution"}</legend>
       {options.map(({ key, label, artwork, animation, description }) => {
         const selected = key === option;
-        const showAmount = selected && key === "custom";
+        const showAmount = selected && key === "custom" && !contributionPreview;
         const animate = selected && playing === key;
         const artworkPosition = `absolute left-1/2 -translate-x-1/2 ${key === "custom" ? "-top-3 size-20" : "-top-4 size-[5.75rem]"}`;
         const stopAnimation = () => setPlaying(current => current === key ? null : current);
         const background = selected ? "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]" : "bg-paper";
-        const price = (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
+        const previewPrice = contributionPreview && key === "custom" && selected ? cents : null;
+        const price = previewPrice ?? (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
         return <div key={key} className={`relative flex min-w-0 flex-col border border-petrol ${editorial ? "px-4 py-3.5" : "px-3 py-2.5"} has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
           <span className="flex min-h-8 items-start justify-between gap-1">
             <span className="flex min-w-0 items-center gap-1.5">
               <input type="radio" id={`${id}-${key}`} name={id} checked={selected} onChange={() => {
                 setOption(key);
+                if (contributionPreview && key === "custom") {
+                  setValue("50");
+                  setCustomAmount(false);
+                }
                 setPlaying(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? null : key);
               }} className="shrink-0 accent-petrol" />
               <label htmlFor={`${id}-${key}`} className="cursor-pointer font-retro text-lg leading-tight after:absolute after:inset-0">{label}</label>
@@ -90,7 +97,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                       aria-label={de ? "Jahresbeitrag in Euro" : "Annual contribution in euros"}
                       aria-invalid={invalidSupporter} aria-describedby={invalidSupporter ? `${id}-roar-hint ${id}-roar-error` : `${id}-roar-hint`} />
                   </span>
-                ) : <span className="display monetary-amount text-3xl leading-none">{contribution(price, locale)}{key === "custom" && "+"}</span>}
+                ) : <span className="display monetary-amount text-3xl leading-none" aria-live={contributionPreview && key === "custom" ? "polite" : undefined}>{contribution(price, locale)}{key === "custom" && previewPrice === null && "+"}</span>}
                 <span className="ml-1 text-xs">/ {period}</span>
               </span>
               <span className="mt-1 grid text-sm leading-tight text-ink-soft">
@@ -116,6 +123,17 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
               )}
             </span>
           </span>
+          {contributionPreview && selected && key === "custom" && <fieldset className="relative z-[1] mt-3 min-w-0 space-y-2">
+              <legend className="sr-only">Annual contribution</legend>
+              <div className="flex flex-wrap gap-2">
+                {["50", "75", "100"].map(amount => <button key={amount} type="button" aria-pressed={!customAmount && value === amount}
+                  className={`btn ${!customAmount && value === amount ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => { setCustomAmount(false); setValue(amount); }}>€{amount}</button>)}
+                <button type="button" aria-pressed={customAmount} className={`btn ${customAmount ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => { setCustomAmount(true); setValue(""); }}>Other</button>
+              </div>
+              {customAmount && amountField}
+            </fieldset>}
         </div>;
       })}
     </fieldset>}
@@ -130,9 +148,9 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
       : "All three options include the same membership benefits. Choose the contribution that feels right for you."}</p>}
     {taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}
     {cents !== null && beforeAction?.(cents / 100, interval)}
-    <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={cents === null || !onContinue}
+    {!contributionPreview && <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={cents === null || !onContinue}
       onClick={() => cents !== null && onContinue?.(cents / 100, interval, annual ? option : undefined)}>
       {action ?? (cents === null ? (de ? "Weiter" : "Continue") : `${de ? "Weiter" : "Continue"} · ${contribution(cents, locale)} / ${period}`)}
-    </button>
+    </button>}
   </div>;
 }

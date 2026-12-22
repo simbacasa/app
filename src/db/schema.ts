@@ -299,6 +299,7 @@ export const listings = pgTable("listings", {
   /** When the host ticked the Fair Rent Pledge. Null on listings from before it. */
   fairRentPledgedAt: timestamp("fair_rent_pledged_at", { withTimezone: true }),
   /** The bot's post about it in the group, so it can be taken down. */
+  shareOnTelegram: boolean("share_on_telegram").notNull().default(false),
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
 
   matchChangedAt: bigint("match_changed_at", { mode: "number" }).notNull().default(0),
@@ -527,6 +528,7 @@ export const housingRequests = pgTable("housing_requests", {
   hiddenByMemberSuspension: boolean("hidden_by_member_suspension").notNull().default(false),
 
   /** The bot's post about it in the group, so it can be taken down. */
+  shareOnTelegram: boolean("share_on_telegram").notNull().default(false),
   telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
 
   createdAt: bigint("created_at", { mode: "number" }).notNull(),

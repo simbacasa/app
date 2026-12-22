@@ -19,12 +19,6 @@ export function ResponseIcon({ response }: { response: ResponseKey }) {
   );
 }
 
-const personalColours = {
-  absolutely: "bg-[var(--pastel-seafoam,#a8cdc0)]",
-  maybe: "bg-[var(--pastel-butter,#f4dfa1)]",
-  no: "bg-[var(--pastel-peach,#eac1a5)]",
-};
-
 const personalLabels = {
   absolutely: "Would share a home again",
   maybe: "Maybe",
@@ -39,11 +33,11 @@ export function experienceCounts(reviews: readonly { recommendation: ResponseKey
 
 export function ExperienceBreakdown({ counts, personal = false }: { counts: Record<ResponseKey, number>; personal?: boolean }) {
   if (personal) return (
-    <ul className="mt-3 grid gap-1.5 sm:grid-cols-3">
-      {responses.map(({ key }) => (
-        <li key={key} className={`grid grid-cols-[auto_auto_1fr] items-center gap-2 px-2 py-1.5 text-sm leading-tight text-petrol ${personalColours[key]}`}>
+    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+      {responses.map(({ key, colour }) => (
+        <li key={key} className={`grid grid-cols-[auto_auto_1fr] items-center gap-1.5 text-sm leading-tight ${colour}`}>
           <ResponseIcon response={key} />
-          <span className="font-retro text-xl leading-none tabular-nums">{counts[key]}</span>
+          <span className="font-retro text-lg leading-none tabular-nums">{counts[key]}</span>
           <span>{personalLabels[key]}</span>
         </li>
       ))}

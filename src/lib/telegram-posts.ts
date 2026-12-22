@@ -27,7 +27,7 @@ import { todayInBerlin } from "./dates";
 import type { Executor, Tx } from "./post-limits";
 
 /** "offer:12" is the post in the place's topic; "offer:12:swap" its copy in Home Swapping. */
-export type PostKey = `digest:${number}` | `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap`;
+export type PostKey = `digest:${number}` | `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap` | `${"offer" | "search"}:${number}:listing`;
 
 export const searchKey = (requestId: number) => `search:${requestId}` as const;
 
@@ -68,7 +68,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).s
  * Never throws for Telegram problems: they are recorded on the row.
  */
 export async function syncTelegramPost(
-  key: PostKey, content: string | null | ((tx: Tx) => Promise<string | null>),
+  key: PostKey, content: string | null | ((tx: Tx) => Promise<string | { text: string; previewUrl: string } | null>),
   target: PostTarget | null = offerTarget(),
   button?: { text: string; url: string },
 ): Promise<SyncOutcome> {
@@ -76,8 +76,11 @@ export async function syncTelegramPost(
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('telegram_post'), hashtext(${key}))`);
     const [row] = await tx.select().from(telegramPosts).where(eq(telegramPosts.postKey, key)).limit(1);
+    if (key.endsWith(":listing") && row?.chatId && row.chatId !== target.chatId) return "skipped";
     const chatId = row?.chatId ?? target.chatId;
-    const text = typeof content === "function" ? await content(tx) : content;
+    const payload = typeof content === "function" ? await content(tx) : content;
+    const text = typeof payload === "object" && payload ? payload.text : payload;
+    const previewUrl = typeof payload === "object" && payload ? payload.previewUrl : undefined;
 
     if (text === null) {
       if (!row?.messageId) {
@@ -86,7 +89,13 @@ export async function syncTelegramPost(
         await mirror(tx, key, null);
         return "unchanged";
       }
-      await deleteOrStrike(chatId, row.messageId, key);
+      try {
+        await deleteOrStrike(chatId, row.messageId, key);
+      } catch (error) {
+        if (!key.endsWith(":listing")) throw error;
+        await save(tx, key, { lastError: errorText(error), attempts: row.attempts + 1 });
+        return "edit_deferred";
+      }
       await save(tx, key, { state: "removed", messageId: null, contentHash: null, lastError: null });
       await mirror(tx, key, null);
       return "removed";
@@ -99,14 +108,16 @@ export async function syncTelegramPost(
     const messageId = moved ? null : row?.messageId;
 
     const replyMarkup = button ? { inline_keyboard: [[button]] } : undefined;
-    const hash = contentHash(button ? JSON.stringify([text, button]) : text);
+    const preview = previewUrl ? { url: previewUrl, prefer_large_media: true } : { is_disabled: true };
+    const hash = contentHash(previewUrl ? JSON.stringify([text, button, previewUrl])
+      : button ? JSON.stringify([text, button]) : text);
     if (messageId && row!.state === "sent" && row!.contentHash === hash) return "unchanged";
 
     if (row && messageId) {
       try {
         await botCall("editMessageText", {
           chat_id: chatId, message_id: messageId, text, parse_mode: "HTML",
-          link_preview_options: { is_disabled: true }, reply_markup: replyMarkup,
+          link_preview_options: preview, reply_markup: replyMarkup,
         });
         await save(tx, key, { state: "sent", contentHash: hash, lastError: null });
         return "edited";
@@ -137,7 +148,7 @@ export async function syncTelegramPost(
       const sent = await botCall<{ message_id: number }>("sendMessage", {
         chat_id: target.chatId, text, parse_mode: "HTML",
         ...(target.topicId ? { message_thread_id: target.topicId } : {}),
-        link_preview_options: { is_disabled: true }, reply_markup: replyMarkup,
+        link_preview_options: preview, reply_markup: replyMarkup,
       });
       await save(tx, key, {
         state: "sent", messageId: sent.message_id, contentHash: hash, lastError: null,
@@ -256,7 +267,7 @@ async function deleteOrStrike(chatId: string, messageId: number, key: PostKey) {
     if (isMessageGone(error)) return;
     await botCall("editMessageText", {
       chat_id: chatId, message_id: messageId,
-      reply_markup: { inline_keyboard: [] },
+      reply_markup: { inline_keyboard: [] }, link_preview_options: { is_disabled: true },
       text: key.includes("search:") ? "This home search is closed." : "This place is no longer available.",
     }).catch((e) => { if (!isMessageGone(e)) throw e; });
   }

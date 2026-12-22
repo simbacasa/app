@@ -2,7 +2,6 @@
 
 import { ConnectionConfirmation } from "./v6/connection-confirmation";
 
-import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 import { DateRangeCalendar } from "./date-range-calendar";
@@ -10,7 +9,8 @@ import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
 import { RetroError } from "@/components/v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
-import Link from "next/link";
+import { PostEditLink } from "./post-edit-link";
+import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Avatar } from "./avatar";
@@ -72,7 +72,7 @@ export function MyListingActions({ id, from, status, blocks, expired, openEnded 
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {hasDates && <Link href={withMyPostsOrigin(`/listing/${id}/edit`, from)} className="btn btn-secondary">Edit post</Link>}
+        {hasDates && <PostEditLink href={postEditorHref(`/listing/${id}`, from, "posts", language === "de")} className="btn btn-secondary">Edit post</PostEditLink>}
         {(expired || !hasDates) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}

@@ -1,3 +1,5 @@
+import { syncListingPost } from "@/lib/bot";
+import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { notifyListingMatches } from "@/lib/match-notifications";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
@@ -86,9 +88,11 @@ export async function POST(request: Request) {
 
     // Exact addresses written into the text come out before the post is saved.
     const { listing: data } = await removeAddressesFromListing(parsed.data);
+    const shareOnTelegram = telegramListingSharingEnabled() && data.shareOnTelegram === true;
     const { id, created } = await publishOnce("offer", user.id, attempt,
-      (tx) => saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
+      (tx) => saveListing({ ...data, shareOnTelegram, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(() => enqueueArtworkForPost("offer", id));
+    if (created && shareOnTelegram) after(() => syncListingPost(id));
     if (created) after(async () => { await notifyListingMatches(id); });
     if (created) after(async () => {
       await notifyNewPublication(user.id, "offer", id, data.title, attempt);

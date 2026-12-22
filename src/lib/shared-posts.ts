@@ -63,8 +63,8 @@ export async function shareablePosts(offers: number[], searches: number[]) {
 }
 
 /** Resolve the current active cover by post ID. Never accept a storage key from a public caller. */
-export async function sharedCoverKey(id: number) {
-  const [row] = await getDb().select({ key: listingPhotos.r2Key }).from(listings)
+export async function sharedCoverKey(id: number, db: Executor = getDb()) {
+  const [row] = await db.select({ key: listingPhotos.r2Key }).from(listings)
     .innerJoin(users, eq(listings.hostId, users.id))
     .innerJoin(listingPhotos, eq(listings.id, listingPhotos.listingId))
     .where(and(eq(listings.id, id), liveOfferFilter()))
@@ -73,8 +73,7 @@ export async function sharedCoverKey(id: number) {
 }
 
 /** Explicit public projection. Descriptions, addresses, identity and storage keys stay server-side. */
-export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<SharedPost | null> {
-  const db = getDb();
+export async function loadSharedPost(kind: SharedPostKind, id: number, db: Executor = getDb()): Promise<SharedPost | null> {
   const today = todayInBerlin();
   if (kind === "offer") {
     const [offer] = await db.select({
@@ -93,7 +92,7 @@ export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<
     const blocks = await db.select({ start: availabilityBlocks.startDay, end: availabilityBlocks.endDay })
       .from(availabilityBlocks).where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, today)))
       .orderBy(asc(availabilityBlocks.startDay));
-    const cover = await sharedCoverKey(id);
+    const cover = await sharedCoverKey(id, db);
     const availableNights = offer.open === null && blocks.length === 1 ? blocks[0].end - Math.max(blocks[0].start, today) : null;
     const price = advertisedPrice({ ...offer, fixedStayPrice: readFixedStayPrice(offer) }, offer.currency, "en", true);
     return {

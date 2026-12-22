@@ -601,7 +601,7 @@ function Retro() {
 /* 08 ───────────────────────────────────────────────────────────────────── */
 
 function Photography({ homes }: { homes: ShowcaseHome[] }) {
-  const shown = homes.slice(0, 3);
+  const shown = homes.flatMap(home => home.coverPhotoKey ? [{ ...home, coverPhotoKey: home.coverPhotoKey }] : []).slice(0, 3);
   return (
     <>
       <div className="grid gap-4 md:grid-cols-3">
@@ -854,7 +854,7 @@ function Social({ homes }: { homes: ShowcaseHome[] }) {
         {/* Homes of Berlin */}
         <SocialTile label="Homes of Berlin" format="Instagram · 1:1">
           <div className="relative size-full bg-background p-[6%] flex flex-col">
-            {h ? (
+            {h?.coverPhotoKey ? (
               <SnapshotPhoto src={photoUrl(h.coverPhotoKey, 800)} date={h.createdAt} className="flex-1 rounded-sm" />
             ) : (
               <PhotoPlaceholder label="Host's photo" date={Date.UTC(2026, 10, 21)} className="flex-1 rounded-sm" />

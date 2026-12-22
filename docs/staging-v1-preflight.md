@@ -119,7 +119,7 @@ The approved desktop NoticeGlobe places the Home Offer member beneath the 4:3 ph
 
 Search Alerts belong to published Home Seeker posts, start off and require explicit opt-in. One frequency applies to one or both authorised channels. My Posts shows the saved choices, removing the last channel switches alerts off and delivery is deduplicated separately for each channel. Explore can prefill a Home Seeker draft from compatible filters. It does not publish or opt the member into alerts. Independent saved searches and Browse-only alerts are deferred to V1.1.
 
-The release candidate includes 0084 for alert preferences and delivery history and 0086 for selecting both channels. Apply them in that order after the earlier approved schema, on the positively verified staging target and following the backup and recovery plan above. The existing hosted hook does not apply these two migrations. An authorised operator must agree the execution path and verify the resulting ledger before any hosted testing. Migration 0085 belongs to optional Telegram listing announcements, which are outside this review and absent from the candidate.
+The candidate includes 0084 for alert preferences and delivery history, 0085 for optional public Telegram announcements and 0086 for selecting both alert channels. Apply them in numerical order on the verified staging target. The existing hosted hook applies through 0083. A separately authorised operator must agree the execution path for 0084–0086, rehearse recovery and verify the resulting ledger before the candidate application starts on staging.
 
 The approved cream email and Telegram alert templates are unchanged. Keep delivery disabled in hosted environments. Obtain legal approval for opt-in, message content and opt-out. Hosted alert delivery also requires a separately approved test-only path, the isolated provider settings and allowlists above, and provider-accessible test image URLs for Telegram. Confirm opt-out, eligibility, duplicate prevention, retries and working links with synthetic recipients. Production delivery remains off.
 
@@ -139,32 +139,33 @@ Member profiles accept an optional personal website or social profile. The serve
 
 The final settings and profile update passed 54 targeted regression tests, 11 PostgreSQL tests, type checking and the production build. Live Telegram authorisation and provider delivery still require the isolated hosted acceptance path described above.
 
-## Release consolidation audit
+## Final approved consolidation
 
-The source baseline reviewed was `ebcc6b3` on [draft PR #7](https://github.com/simbacasa/app/pull/7). The audit compared the staging checkout, the isolated release candidate worktree, the older Search worktree and the local gallery source copies. The staging checkout contains a mixture of released changes and later preview work. Copying that checkout wholesale would replace newer release implementations and include unrelated changes.
+This update builds on `79bccd2` in [draft PR #7](https://github.com/simbacasa/app/pull/7). It brings in the approved Member Profile and My Profile layouts, My Posts, owner-only photo editing, contextual editor return, and illustrated Home Offers. The fallback uses city artwork or the general illustration when a city has none, with “Illustrated for now. No photo yet.” It is derived from the absence of uploaded photos. No historical photo rows are rewritten.
 
-The candidate already includes the approved profile and sticker system, NoticeGlobe, mutual invitation connections, stay reviews, public post sharing and branded cards, optional profile links, and Search Alerts with the approved email design, both delivery channels and Explore draft prefill. The final accents are pastel blue for Home Offers (`#B1CEDD`), warm apricot for Home Seekers (`#E7C3A8`) and teal for general controls (`#A8CCC2`).
+Optional public Telegram announcements use the existing sharing preview and public listing permission checks. Consent defaults to off. This path remains unavailable on hosted deployments and can send only from an explicitly configured isolated local environment with the authorised test bot, chat, topic and non-SimbaCasa HTTPS preview origin. The public announcement settings are separate from Home Seeker Search Alerts and daily summaries. Hosted activation requires separate legal, technical and delivery approval. Test consent withdrawal, editing, unpublishing, retries and all public preview fields before activation.
 
-| Local work retained for review | Release decision |
+The annual contribution picker is approved for visual review. Its development-only route has no checkout action. Checkout, live Stripe pricing and subscriptions remain subject to separate technical and legal approval.
+
+| Migration | Purpose and dependency |
 | --- | --- |
-| Broader Profile and My Posts layout, direct Home Offer photo editor and contextual editor return navigation | Preserve the local implementation and visual review. The previous request put release delivery after visual approval. |
-| City-specific illustrated fallback with the public disclosure across listing and communication surfaces | Preserve the local review changes. Keep the existing Search Alert illustration fallback already in the candidate. |
-| Optional public Telegram listing announcements | Keep separate from member Search Alerts. Migration `0085`, public sharing opt-in and test-group delivery remain outside this candidate pending approval. |
-| Annual membership contribution picker | Visual preview only. Stripe pricing, checkout and existing subscriptions remain outside this change. |
-| Older stay feedback worktree edits and local gallery material | Preserve separately. Exclude local fixtures, credentials, galleries, screenshots and debugging files from release delivery. |
+| 0077–0081 | Mandatory costs, flexible searches, sticker defaults and open-ended availability. Follow the earlier staged backup and recovery plan. |
+| 0082–0083 | Public invitation requests and mutual connection visibility. Require the existing separate staging approvals. |
+| 0084 | Search Alert settings and delivery history. Requires the existing post tables. |
+| 0085 | Adds `share_on_telegram` with a false default to offers and searches. Historical posts remain opted out. Requires the existing offer and search tables. |
+| 0086 | Allows multiple Search Alert channels and depends on 0084. It does not depend on 0085. |
 
-The migration inventory for this candidate is 0077–0081 (pricing, availability and sticker defaults), 0082 (public sharing invitation requests), 0083 (connection consent), 0084 (Search Alerts) and 0086 (multiple Search Alert channels). Migration 0086 follows 0084 and does not depend on the held 0085. Local rehearsal does not establish the hosted ledger or authorise its migration. Follow the verified target, backup, rollback and separately approved execution plan above.
+If an existing ledger already includes 0086, verify the recorded 0084 schema before applying the missing additive 0085. Earlier review databases may have schema changes with incomplete ledger entries. Resolve any such discrepancy before touching staging. For application rollback, retain the additive columns and saved preferences. Hosted migrations and configuration remain unverified.
 
-### Consolidation verification
+### Verification of the final approved additions
 
-| Check | Result |
-| --- | --- |
-| Candidate regression suite | 774 passed across 114 files. |
-| PostgreSQL/PostGIS integration | 197 passed across 34 files after applying the candidate migrations to a fresh local database. |
-| SQL and TypeScript parity | Both tests passed, including location boundaries. |
-| Type checking and production build | Passed with a disposable local database and local authentication configuration. |
-| Browser regression | Passed at 390 and 1440 px for homepage actions, both Berlin NoticeGlobe tabs, Explore and draft prefill, Magazine Spreads, profiles, Search Alert controls, My Posts, confirmations and public sharing. |
-| Hosted migration and outbound delivery | Awaiting the existing hosted approvals and isolated acceptance tests. |
+- Fresh PostgreSQL/PostGIS migration through 0086 passed. The upgrade from the previous candidate added only 0085, verified false non-null consent defaults on both tables, and cleanly reran.
+- All 774 regression tests passed across 114 files on rerun with a longer command-line timeout. The earlier run timed out on a seasonal NoticeGlobe test while multiple suites were running. No repository timeout changed. PostgreSQL/PostGIS integration passed 200 tests across 36 files. Both matching parity tests passed.
+- Type checking and the production build passed using disposable local configuration. The build reported that the local Node.js runs under Rosetta.
+- Live browser checks at 390 and 1440 px passed for profiles, My Posts, editor return, owner-only photo controls, public illustration disclosure, membership contribution choices and both Telegram opt-in previews. The mobile cover-order check saved, reloaded and restored the synthetic listing, and confirmed rejection for a non-owner. A synthetic owner initially lacked publication entitlement and was correctly denied.
+- Telegram tests used a mock provider. No live or hosted delivery was attempted. Keep `TELEGRAM_LISTING_SHARING_ENABLED` and `TELEGRAM_LISTING_TEST_DELIVERY` disabled on hosted environments. An isolated local delivery test would also need the authorised `TELEGRAM_LISTING_TEST_BOT_ID`, `TELEGRAM_LISTING_TEST_CHAT_ID`, `TELEGRAM_LISTINGS_TOPIC_ID` and `TELEGRAM_LISTING_TEST_ORIGIN`, aligned with the isolated bot and group settings.
+
+Older worktree experiments and local preview material remain outside the candidate. Recurring reconfirmation, live Telegram announcements and checkout changes remain inactive or outside this release work. Hosted database access, approvals and provider acceptance remain open.
 
 ## Owners and feature freeze
 

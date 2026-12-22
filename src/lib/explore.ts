@@ -20,7 +20,7 @@ export interface ExploreHome extends ShowcaseHome {
   priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
 }
 
-/** Every published home with a cover photo, newest first. */
+/** Every eligible published home, newest first. */
 export async function exploreHomes(includeGallery = false): Promise<ExploreHome[]> {
   const db = getDb();
   const eligible = await db.select({ listing: listings }).from(listings).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
@@ -35,8 +35,8 @@ export async function exploreHomes(includeGallery = false): Promise<ExploreHome[
     overviewAvailability(ids),
   ]);
   const galleries = listingPhotoGroups(photos);
-  return rows.filter((r) => galleries.has(r.id)).map((r) => ({
-    id: r.id, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)![0], photoKeys: galleries.get(r.id),
+  return rows.map((r) => ({
+    id: r.id, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)?.[0] ?? null, photoKeys: galleries.get(r.id),
     fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
     roomType: r.roomType, createdAt: Number(r.createdAt), city: r.city, country: r.country, lat: r.lat, lng: r.lng,
     propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: readUtilityStatus(r.utilityStatus, r.utilitiesIncluded) === "included", anmeldung: r.anmeldung,

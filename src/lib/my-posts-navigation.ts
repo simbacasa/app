@@ -19,3 +19,16 @@ export function withMyPostsOrigin(href: string, from: unknown) {
   url.searchParams.set("from", origin);
   return url.pathname + url.search + url.hash;
 }
+
+export function postEditorHref(detail: string, from: unknown, context: "detail" | "posts" | "profile", de = false) {
+  const url = new URL(withMyPostsOrigin(`${detail}/edit`, from), "https://simbacasa.invalid");
+  if (context !== "detail") url.searchParams.set("return", context);
+  if (de) url.searchParams.set("lang", "de");
+  return url.pathname + url.search;
+}
+
+export function postEditorReturn(detail: string, from: unknown, context: unknown, de = false) {
+  if (context === "posts") return withMyPostsOrigin(de ? "/my-listings?lang=de" : "/my-listings", from);
+  if (context === "profile") return de ? "/profile?lang=de" : "/profile";
+  return withMyPostsOrigin(de ? `${detail}?lang=de` : detail, from);
+}

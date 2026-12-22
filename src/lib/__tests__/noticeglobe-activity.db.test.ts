@@ -45,9 +45,8 @@ describe.skipIf(!hasTestDatabase)("NoticeGlobe city activity", () => {
 
   it("counts eligible activity without fetching photographs, including one-category and empty cities", async () => {
     expect(await noticeGlobeCityActivity(city)).toEqual({ homes: 1, searches: 1 });
-    const areas = await noticeGlobeCities({ aggregateOnly: true });
+    const areas = await noticeGlobeCities();
     expect(areas.find(place => place.name === city.name)).toMatchObject({ homes: 1, searches: 1 });
-    expect((await noticeGlobeCities()).find(place => place.name === city.name)?.homes).toBe(0);
     await db`update housing_requests set status='found' where city=${city.name}`;
     expect(await noticeGlobeCityActivity(city)).toEqual({ homes: 1, searches: 0 });
     expect(await noticeGlobeCityActivity({ ...city, name: "Synthetic Empty City" })).toEqual({ homes: 0, searches: 0 });

@@ -1,9 +1,9 @@
-import { syncSearchPost } from "@/lib/bot";
-
+import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { removeAddressesFromSearch } from "@/lib/address-check";
 import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
+import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
@@ -114,7 +114,7 @@ export async function PUT(
       return Response.json({ error: "Choose an available delivery channel for search notifications." }, { status: 400 });
     }
     // Exact addresses written into the note come out before the search is saved.
-    const { search: data, addresses } = await removeAddressesFromSearch(parsed.data);
+    const { search: data, addresses } = await removeAddressesFromSearch({ ...parsed.data, shareOnTelegram: telegramListingSharingEnabled() ? parsed.data.shareOnTelegram : undefined });
     // Saving reopens the search, so a closed or found one counts against the limit again.
     const saved = await publishWithinLimit("search", user.id,
       {

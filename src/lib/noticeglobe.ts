@@ -1,6 +1,6 @@
 import { and, avg, countDistinct, eq, max, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, listingCities, listingPhotos, listings, users } from "@/db/schema";
+import { housingRequests, listingCities, listings, users } from "@/db/schema";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import type { PlaceSuggestion } from "./geo";
 
@@ -16,15 +16,13 @@ const berlin = { name: "Berlin", country: "DE", lat: 52.52, lng: 13.405 };
 // to half a degree: enough for a pin on the globe, never a street.
 const coarse = (value: number) => Math.round(value * 2) / 2;
 
-export async function noticeGlobeCities({ aggregateOnly = false }: { aggregateOnly?: boolean } = {}): Promise<GlobeCity[]> {
+export async function noticeGlobeCities(): Promise<GlobeCity[]> {
   const db = getDb();
   const [offers, searches, canonical] = await Promise.all([
     db.select({ name: listings.city, country: listings.country, total: countDistinct(listings.id), latest: max(listings.createdAt),
       lat: avg(listings.lat), lng: avg(listings.lng) })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
-      .where(and(liveOfferFilter(), aggregateOnly ? undefined : sql`exists (
-        select 1 from ${listingPhotos} where ${listingPhotos.listingId} = ${listings.id} and ${listingPhotos.sortOrder} = 0
-      )`)).groupBy(listings.city, listings.country),
+      .where(liveOfferFilter()).groupBy(listings.city, listings.country),
     db.select({ name: housingRequests.city, country: housingRequests.country, total: countDistinct(housingRequests.id), latest: max(housingRequests.createdAt),
       lat: avg(housingRequests.cityLat), lng: avg(housingRequests.cityLng) })
       .from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))

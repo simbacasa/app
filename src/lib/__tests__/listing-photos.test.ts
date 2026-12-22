@@ -4,8 +4,8 @@ import { listingPhotoError, listingUploadKey, MAX_PHOTOS_PER_LISTING } from "../
 describe("listing photographs", () => {
   const owner = "u_cleo";
   const keys = Array.from({ length: MAX_PHOTOS_PER_LISTING }, () => listingUploadKey(owner));
-  it("accepts the minimum and maximum, and rejects duplicate or excess photos", () => {
-    expect(listingPhotoError([], owner)).toBeTruthy();
+  it("allows offers without photographs and rejects duplicate or excess photos", () => {
+    expect(listingPhotoError([], owner)).toBeNull();
     expect(listingPhotoError(keys.slice(0, 1), owner)).toBeNull();
     expect(listingPhotoError(keys, owner)).toBeNull();
     expect(listingPhotoError([...keys, keys[0]], owner)).toBeTruthy();

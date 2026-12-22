@@ -1,3 +1,4 @@
+import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
@@ -92,7 +93,7 @@ export async function PUT(
     }
 
     // Exact addresses written into the text come out before the post is saved.
-    const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
+    const { listing: data, addresses } = await removeAddressesFromListing({ ...parsed.data, shareOnTelegram: telegramListingSharingEnabled() ? parsed.data.shareOnTelegram : undefined });
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),

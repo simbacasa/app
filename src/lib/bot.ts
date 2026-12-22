@@ -1,3 +1,6 @@
+import { syncTelegramListing } from "./telegram-listing-sharing";
+import { escapeHtml, siteUrl } from "./message-links";
+export { escapeHtml, siteUrl } from "./message-links";
 import { formatOpenEnded } from "./open-ended-availability";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { communityEmailLanguage } from "./transactional-email/language";
@@ -39,14 +42,10 @@ import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
   removeTelegramPost, offerKey, searchKey, swapKey,
-  inactiveOfferPosts, inactiveSearchPosts, postsNeedingAttention,
+  inactiveOfferPosts, inactiveSearchPosts, postsNeedingAttention, postsWithDeferredEdits,
 } from "./telegram-posts";
 
 export { botCall, isBotConfigured };
-
-export function siteUrl(path = ""): string {
-  return (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "") + path;
-}
 
 /** Administration lives only on HQ. Staff alerts link there, or carry no link if HQ isn't configured. */
 function hqLink(path: string): string {
@@ -70,10 +69,6 @@ async function quietly(what: string, fn: () => Promise<unknown>): Promise<void> 
   } catch (error) {
     console.warn(`Bot: couldn't ${what}:`, error instanceof Error ? error.message : error);
   }
-}
-
-export function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 async function telegramIdOf(userId: string): Promise<number | null> {
@@ -351,11 +346,13 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
 export async function syncListingPost(listingId: number) {
   await quietly(`clean up the group post for listing ${listingId}`, async () => {
     if (await listingPostText(listingId, getDb()) === null) await removeListingPost(listingId);
+    else await syncTelegramListing("offer", listingId);
   });
 }
 
 export async function syncSearchPost(id: number) {
   await quietly(`clean up the group post for home search ${id}`, async () => {
+    await syncTelegramListing("search", id);
     if (await getActiveMemberSearch(id)) return;
     await removeTelegramPost(searchKey(id));
     await removeTelegramPost(swapKey(searchKey(id)));
@@ -365,6 +362,7 @@ export async function syncSearchPost(id: number) {
 /** For a listing that's about to be (or was just) deleted outright. */
 export async function removeListingPost(listingId: number, legacyMessageId: number | null = null) {
   await quietly("take down a group post", async () => {
+    await syncTelegramListing("offer", listingId);
     await removeTelegramPost(offerKey(listingId), legacyMessageId);
     await removeTelegramPost(swapKey(offerKey(listingId)));
   });
@@ -379,7 +377,9 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
   const attention = await postsNeedingAttention();
   const [inactiveOffers, inactiveSearches] = await Promise.all([inactiveOfferPosts(), inactiveSearchPosts()]);
-  const keys = new Set([...inactiveOffers, ...inactiveSearches]
+  const keys = new Set([...inactiveOffers, ...inactiveSearches,
+    ...attention.filter(post => post.state === "failed" && post.postKey.endsWith(":listing")),
+    ...(await postsWithDeferredEdits()).filter(post => post.postKey.endsWith(":listing"))]
     .map((post) => post.postKey));
   let retried = 0;
   for (const key of keys) {

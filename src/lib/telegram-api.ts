@@ -39,6 +39,11 @@ export function productionBotOutsideProduction(env: Record<string, string | unde
   return isStagingEmailEnvironment(env) && (env.TELEGRAM_BOT_TOKEN ?? "").trim().split(":")[0] === PRODUCTION_BOT_ID;
 }
 
+export function isIsolatedTelegramBot(expected: string | undefined) {
+  const id = process.env.TELEGRAM_BOT_TOKEN?.split(":")[0];
+  return Boolean(isBotConfigured() && expected && /^\d+$/.test(expected) && id === expected && id !== PRODUCTION_BOT_ID);
+}
+
 function stagingChatIds() {
   return new Set((process.env.STAGING_TELEGRAM_ALLOWED_CHAT_IDS ?? "").split(",")
     .map(id => id.trim()).filter(id => /^-?[1-9]\d*$/.test(id)));

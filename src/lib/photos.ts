@@ -35,7 +35,6 @@ export function listingUploadKey(userId: string): string {
 }
 
 export function listingPhotoError(keys: string[], userId: string, existing: string[] = []): string | null {
-  if (keys.length === 0) return "Add at least one photograph.";
   if (new Set(keys).size !== keys.length) return "Each photograph can appear only once.";
   if (keys.length > MAX_PHOTOS_PER_LISTING &&
       (keys.length > existing.length || keys.some((key) => !existing.includes(key)))) {

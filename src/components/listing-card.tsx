@@ -1,3 +1,4 @@
+import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { accommodationQuote, formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { homeTypeCopy } from "@/lib/home-type-copy";
@@ -14,7 +15,6 @@ import { formatMoney } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
 import { ProfileSticker } from "./profile-sticker";
 import { PhotoCarousel } from "./photo-carousel";
-import { MissingListingPhotograph } from "./listing-photograph";
 import { cardPhotoAspect, cardPhotoFrame } from "./v6/polaroid";
 
 interface Props {
@@ -302,7 +302,7 @@ function Cover({ listing, href, locale, muted = false }: {
   if (!listing.coverPhotoKey) {
     return (
       <Link href={href} className={`${frame} ${cardPhotoFrame}`}>
-        <MissingListingPhotograph locale={locale} className={ratio} />
+        <IllustratedHomeOffer city={listing.city} country={listing.country} aspect={ratio} />
       </Link>
     );
   }

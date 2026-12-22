@@ -1,0 +1,74 @@
+import { eq } from "drizzle-orm";
+import { after } from "next/server";
+import { z } from "zod";
+import { listings } from "@/db/schema";
+import { syncListingPost } from "@/lib/bot";
+import { getListing, replaceListingPhotos } from "@/lib/listings";
+import { checkNewListingPhotos } from "@/lib/photo-validation";
+import { listingGraceExists, paidListingVisibility } from "@/lib/listing-visibility-policy";
+import { withPostOwnerLock } from "@/lib/post-limits";
+import { publicationEntitlement } from "@/lib/publication-entitlement";
+import { publishingNow, publishingRightsResponse } from "@/lib/publishing-rights";
+import { listingPhotoError } from "@/lib/photos";
+import { emptyPropertyDetails, propertyDetailsSchema } from "@/lib/property-details";
+import { authErrorResponse, requirePublisher } from "@/lib/session";
+
+const selection = z.object({
+  keys: z.array(z.string()),
+  framing: propertyDetailsSchema.shape.coverFraming,
+});
+const update = z.object({ original: selection, next: selection });
+
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const member = await requirePublisher();
+    const id = Number((await params).id);
+    const listing = Number.isSafeInteger(id) ? await getListing(id) : null;
+    if (!listing || listing.hostId !== member.id || listing.status === "hidden") {
+      return Response.json({ error: "Offer not found." }, { status: 404 });
+    }
+    const parsed = update.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return Response.json({ error: "Check your photographs and try again." }, { status: 400 });
+    const { original, next } = parsed.data;
+    const photoError = listingPhotoError(next.keys, member.id, listing.photoKeys);
+    if (photoError) return Response.json({ error: photoError }, { status: 400 });
+    if (!await checkNewListingPhotos(next.keys, listing.photoKeys)) {
+      return Response.json({ error: "Some photographs could not be verified. Upload them again before saving." }, { status: 400 });
+    }
+
+    const saved = await withPostOwnerLock(member.id, async tx => {
+      const now = publishingNow();
+      const [current] = await tx.select({
+        hostId: listings.hostId, status: listings.status, details: listings.propertyDetails,
+        launch: listings.launchEntitled,
+        inGrace: listingGraceExists(listings.hostId, now),
+        visible: paidListingVisibility("offer", listings.id, listings.hostId, listings.launchEntitled, now),
+      }).from(listings).where(eq(listings.id, id)).for("update");
+      if (!current || current.hostId !== member.id || current.status === "hidden") return false;
+      const offer = await getListing(id, tx);
+      if (!offer || offer.photoKeys.length !== original.keys.length ||
+          offer.photoKeys.some((key, index) => key !== original.keys[index]) ||
+          current.details?.coverFraming?.x !== original.framing?.x ||
+          current.details?.coverFraming?.y !== original.framing?.y) return false;
+
+      const changedOrder = next.keys.length !== offer.photoKeys.length || next.keys.some((key, index) => key !== offer.photoKeys[index]);
+      if (current.status === "published" && (!current.visible || (changedOrder && !current.launch && !current.inGrace))) {
+        await publicationEntitlement(tx, member.id, now);
+      }
+
+      const framing = next.keys.length ? next.framing ?? null : null;
+      const propertyDetails = current.details || framing
+        ? { ...(current.details ?? emptyPropertyDetails), coverFraming: framing }
+        : null;
+      await tx.update(listings).set({ propertyDetails, updatedAt: Date.now() }).where(eq(listings.id, id));
+      if (changedOrder) await replaceListingPhotos(tx, id, next.keys);
+      return true;
+    });
+    if (!saved) return Response.json({ error: "These photographs have changed. Reopen the editor before saving." }, { status: 409 });
+
+    after(() => syncListingPost(id));
+    return Response.json({ id });
+  } catch (error) {
+    return authErrorResponse(error) ?? publishingRightsResponse(error) ?? Response.json({ error: "Couldn’t save the photographs. Try again." }, { status: 500 });
+  }
+}
