@@ -97,6 +97,9 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
           Home sharing experiences
           <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span>
         </summary>
+        <Link href="/safe-home-sharing#safe-home-handover" className="v6-link inline-flex min-h-11 items-center text-sm">
+          {language === "de" ? "Einzug, Auszug und Übergabe" : "Move-in, move-out and handover"}
+        </Link>
         <ul className="space-y-2">{arrangements.map(arrangement => <li key={arrangement.id}>
           <Link className="v6-link inline-flex min-h-11 items-center" href={`/experiences/${arrangement.id}`}>{arrangement.title}</Link>
           <span className="ml-2 text-sm text-ink-muted">{arrangement.cancelled === arrangement.periods ? "Cancelled"

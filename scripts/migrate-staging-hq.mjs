@@ -13,6 +13,7 @@ const migrations = [
   "0080_first_edition_sticker_defaults.sql",
   "0081_open_ended_availability.sql",
   "0082_shared_post_invitation_requests.sql",
+  "0083_invitation_connection_visibility.sql",
 ];
 const env = process.env;
 
@@ -53,7 +54,10 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
       for (const migration of migrations) {
         const [applied] = await tx`select name from applied_migrations where name = ${migration}`;
         if (applied) continue;
-        if (migration >= "0082" && env.STAGING_SHARED_POST_SCHEMA_APPROVED !== "0082") {
+        if (migration.startsWith("0083") && env.STAGING_CONNECTION_SCHEMA_APPROVED !== "0083") {
+          throw new Error("Invitation connection visibility requires separate approval for staging migration 0083.");
+        }
+        if (migration.startsWith("0082") && env.STAGING_SHARED_POST_SCHEMA_APPROVED !== "0082") {
           throw new Error("Shared post invitation requests require separate approval for staging migration 0082.");
         }
         if (migration >= "0077" && migration < "0082" && env.STAGING_SCHEMA_APPROVED_THROUGH !== "0081") {

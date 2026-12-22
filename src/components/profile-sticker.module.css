@@ -13,7 +13,14 @@
   rotate: -2deg;
 }
 
-.medium { width: min(100%, 8.5rem); }
+.medium {
+  width: 8.5rem;
+  max-width: 100%;
+}
+
+@media (max-width: 639px) {
+  .medium { width: 6rem; }
+}
 
 .frame {
   display: block;
@@ -62,7 +69,8 @@
   font: clamp(.875rem, 14cqi, 1.5rem)/1.05 var(--font-retro);
 }
 
-.compact .name {
+.compact .name,
+.medium .name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

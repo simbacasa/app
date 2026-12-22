@@ -977,3 +977,7 @@ export const sharedPostInvitationRequests = pgTable("shared_post_invitation_requ
   index("shared_invite_owner_status").on(t.ownerId, t.status, t.createdAt),
   index("shared_invite_expiry").on(t.expiresAt),
 ]);
+
+export const invitationConnectionVisibility = pgTable("invitation_connection_visibility", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+});

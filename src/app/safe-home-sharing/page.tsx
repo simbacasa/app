@@ -1,3 +1,7 @@
+import Link from "next/link";
+import { ContactUs } from "@/components/contact-us";
+import { Icon } from "@/components/v3/kit";
+import { safety, safetySources } from "./safety";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import type { Metadata } from "next";
 import { homeSharingGuideName } from "@/lib/home-sharing-guide";
@@ -14,6 +18,7 @@ export default function SafeHomeSharingPage() {
   const language = generalInterfaceLanguage();
   const de = language === "de";
   const guide = content[language];
+  const safe = safety[language];
   const guideName = homeSharingGuideName[language];
   return <article className={styles.guide} lang={language}>
     <header className={styles.intro}>
@@ -42,7 +47,45 @@ export default function SafeHomeSharingPage() {
       </ol>
     </section>
 
+    <section className={styles.safety} aria-labelledby="trust-goes-both-ways">
+      <h2 id="trust-goes-both-ways" className="v6-h2">{safe.trust}</h2>
+      <ul className={styles.safeguards}>
+        {safe.safeguards.map((fact, i) => <li key={fact} className={styles.safeguard}>
+          <Icon name={i === 0 ? "people" : i === 1 ? "verified" : "location"} className="mt-1 size-4 shrink-0" />
+          <span>{fact}</span>
+        </li>)}
+      </ul>
+      <p className={styles.verificationNote}>{safe.limitation}</p>
+      <div className="flex flex-wrap gap-x-4">
+        <Link className="v6-link inline-flex min-h-11 items-center text-sm" href="/house-rules">{safe.rules}</Link>
+        <a className="v6-link inline-flex min-h-11 items-center text-sm" href="#report-a-concern">{safe.reportingLink}</a>
+      </div>
+    </section>
+
     <Checklist language={language} />
+
+    <section className={styles.safety} aria-labelledby="when-something-doesnt-feel-right">
+      <h2 id="when-something-doesnt-feel-right" className="v6-h2">{safe.concern}</h2>
+      <p>{safe.pause}</p>
+      <div className={styles.safetyColumns}>
+        <div>
+          <h3>{de ? "Woran du Warnsignale erkennst" : "What to look out for"}</h3>
+          <ul className={styles.warnings}>
+            {safe.warnings.map(warning => <li key={warning}>{warning}</li>)}
+          </ul>
+        </div>
+        <div>
+          <h3>{de ? "Bei der Besichtigung" : "When arranging a viewing"}</h3>
+          <p>{safe.viewing}</p>
+        </div>
+      </div>
+      <div className={styles.reporting}>
+        <h3 id="report-a-concern" className="v6-h2">{safe.report}</h3>
+        <p>{safe.how}</p>
+        <p>{safe.fraud}</p>
+        <ContactUs topic="concern" label={de ? "Einen Verdacht melden" : "Contact us about a concern"} />
+      </div>
+    </section>
 
     <section className={styles.guidance} aria-labelledby="safe-home-practical">
       <h2 id="safe-home-practical" className="v6-h1 mb-4">{guide.practical}</h2>
@@ -64,7 +107,7 @@ export default function SafeHomeSharingPage() {
         </ol>
       </details>
 
-      <details className={`${styles.accordion} ${styles.handover}`}>
+      <details id="safe-home-handover" className={`${styles.accordion} ${styles.handover}`}>
         <summary>{guide.handover}</summary>
         <HandoverRecord language={language} />
       </details>
@@ -94,6 +137,8 @@ export default function SafeHomeSharingPage() {
       <details className={styles.accordion}>
         <summary>{guide.sources}</summary>
         <ul className={`${styles.content} list-disc pl-9`}>
+          {safetySources.map((href, i) => <li key={href} className="mb-2"><a className="v6-link" href={href}
+            target="_blank" rel="noopener noreferrer">{safe.sources[i]}</a></li>)}
           {guide.legalSources.map((row, i) => <li key={i} className="mb-2 last:mb-0">
             {row.map((part, j) => "href" in part
               ? <a key={j} className="v6-link" href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>

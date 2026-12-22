@@ -1,3 +1,5 @@
+import { invitationConnections, type InvitationConnectionPerson } from "@/lib/invitation-connections";
+import { changeConnectionVisibility } from "@/app/profile/connection-visibility";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { supportPreviewEnabled } from "@/lib/support-preview";
 import { ReportButton } from "@/components/report-button";
@@ -61,6 +63,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
     notFound();
   }
 
+  const connections = await invitationConnections(viewer, id);
   const firstName = person.name?.trim().split(/\s+/)[0] || (de ? "Ein Mitglied" : "A member");
   const sharedAnswers = answeredProfilePrompts(person.profileAnswers);
   const bio = person.bio?.trim();
@@ -156,6 +159,22 @@ export async function MemberProfile({ id, lang, owner, next }: {
       </section>
       {sharedAnswers.length > 0 && <ProfileQuestions answers={sharedAnswers} locale={locale}
         heading={locale === "de" ? `${firstName} kennenlernen.` : PROFILE_QUESTIONS_HEADING} />}
+      {(connections.invitedBy || connections.invited.length > 0) && <div className={styles.connections}>
+        {connections.invitedBy && <ConnectionGroup id="profile-inviter" people={[connections.invitedBy]} localeQuery={localeQuery}
+          heading={de ? "Eingeladen von" : "Invited by"} fallback={de ? "Mitglied" : "Member"} />}
+        {connections.invited.length > 0 && <ConnectionGroup id="profile-connections" people={connections.invited} localeQuery={localeQuery}
+          heading={isSelf ? (de ? "Deine Verbindungen" : "Your connections") : (de ? "Verbindungen" : "Connections")} fallback={de ? "Mitglied" : "Member"} />}
+      </div>}
+      {owner && onboardingReady(owner) && <details className={styles.visibility}>
+        <summary>{de ? "Sichtbarkeit von Einladungen" : "Invitation visibility"}</summary>
+        <form action={changeConnectionVisibility}>
+          <p>{de ? "Eingeladene und einladende Mitglieder erscheinen auf Profilen nur, wenn beide zustimmen. Ihr könnt eure Zustimmung jederzeit zurückziehen."
+            : "Inviters and the members they invited appear on profiles only when both choose to show the connection. Either of you can hide it at any time."}</p>
+          <button type="submit" className="v6-link min-h-11 text-sm" name="visibility" value={connections.visible ? "hide" : "show"}>
+            {connections.visible ? (de ? "Verbindungen ausblenden" : "Hide invitation connections") : (de ? "Verbindungen anzeigen" : "Show invitation connections")}
+          </button>
+        </form>
+      </details>}
       {owner && <ProfileAccountActions
         supportHref={showSupport ? (de ? "/profile/support?lang=de" : "/profile/support") : undefined}
         telegramHandle={owner.telegramHandle}
@@ -244,4 +263,22 @@ export async function MemberProfile({ id, lang, owner, next }: {
       {!isSelf && <ReportButton kind="member" memberId={id} />}
     </div>
   );
+}
+
+function ConnectionGroup({ id, heading, people, localeQuery, fallback }: {
+  id: string; heading: string; people: InvitationConnectionPerson[]; localeQuery: string; fallback: string;
+}) {
+  return <section aria-labelledby={id}>
+    <h2 id={id} className={styles.connectionHeading}>{heading}</h2>
+    <ul className={styles.connectionStickers}>
+      {people.map(person => {
+        const name = person.name?.trim() || fallback;
+        return <li key={person.id}>
+          <Link href={`/members/${encodeURIComponent(person.id)}${localeQuery}`} aria-label={name}>
+            <ProfileSticker size="medium" name={name} image={person.image} preferences={person.profileSticker} />
+          </Link>
+        </li>;
+      })}
+    </ul>
+  </section>;
 }

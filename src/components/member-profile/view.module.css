@@ -44,3 +44,54 @@
   .panel { grid-template-columns: minmax(0, 1fr); }
   .portrait { max-width: 6.25rem; }
 }
+
+.connections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.125rem clamp(1.25rem, 4vw, 2.5rem);
+  margin: clamp(1rem, 3vw, 1.5rem) 0;
+  padding-inline: clamp(.625rem, 2.5vw, 1.125rem);
+}
+
+.connections section { min-width: 0; }
+
+.connectionHeading {
+  margin-bottom: .625rem;
+  color: var(--color-petrol);
+  font: 1.125rem/1.1 var(--font-retro);
+}
+
+.connectionStickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+}
+
+.connectionStickers a {
+  display: block;
+  max-width: 100%;
+}
+
+.visibility {
+  margin-top: .75rem;
+  padding-inline: clamp(.625rem, 2.5vw, 1.125rem);
+  font-size: .875rem;
+}
+
+.visibility summary {
+  display: list-item;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: .625rem;
+  cursor: pointer;
+  font: 1.125rem/1.25 var(--font-retro);
+}
+
+.visibility p { max-width: 58ch; }
+
+@media (min-width: 640px) {
+  .connections { margin-block: .75rem 1rem; }
+}

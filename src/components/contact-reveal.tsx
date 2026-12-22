@@ -1,5 +1,6 @@
 "use client";
 
+import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
 import { contactCopy } from "@/lib/contact-copy";
 import { contactGateHref, searchContactGateHref } from "@/lib/member-gate";
 import { RetroError } from "@/components/v6/retro-error";
@@ -118,6 +119,12 @@ export function ContactReveal(props: ContactSource & {
         {icon}{buttonLabel}
       </button>
       {supportingText && <p className={`text-sm text-ink-soft ${fullWidth ? "text-center italic" : ""}`}>{supportingText}</p>}
+      {welcomeStyle && !overview && props.kind !== "profile" && (
+        <Link className="v6-link block py-1 text-xs text-ink-muted"
+          href={`${homeSharingGuideHref(locale)}#when-something-doesnt-feel-right`}>
+          {locale === "de" ? "Hinweise zur Kontaktaufnahme" : "Tips before getting in touch"}
+        </Link>
+      )}
       {error && <RetroError>{error}</RetroError>}
     </div>
   );

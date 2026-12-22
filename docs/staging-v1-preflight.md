@@ -91,6 +91,14 @@ Local verification covered 763 regression tests, 192 PostgreSQL/PostGIS tests, t
 
 Hosted acceptance should check a WhatsApp and Telegram preview with an authorised test destination, revocation of the live cover endpoint on deactivation, and controlled email verification and invitation acceptance. External messaging services can retain previews they fetched while a post was active. No external service or real mailbox is needed for local verification.
 
+## Invitation connections and Home Sharing Guide review
+
+Phase 1 reuses the saved inviter ID and requires the recorded invitation admission route and completed onboarding. Both accounts must opt in and remain eligible before a connection is shown. Eligible members can see direct incoming and outgoing relationships on member profiles. Revoking visibility hides both views without changing invitation attribution. Pending invitations, public post previews and social metadata carry no connection information.
+
+Migration `0083_invitation_connection_visibility.sql` follows 0082 and depends on the existing `users` table. It adds a per-member opt-in table with no backfill and preserves all historical invitation records. Use the same verified staging target and backup process as the earlier migrations. Set `STAGING_CONNECTION_SCHEMA_APPROVED=0083` only after separate hosted approval. Confirm the ledger records 0083 before route smoke tests. If the application must be rolled back, restore the previous application revision and retain the additive table and any saved consent. No new provider credentials are needed.
+
+The approved Home Sharing Guide uses the existing Contact & Reports flow. The film, interactive checklists, downloadable handover record and existing reporting entry points remain available.
+
 ## Owners and feature freeze
 
 - **Boris:** Confirm the review scope and approve the staging migration window only after Ezequiel identifies the isolated target, verifies its ledger, shares the restore rehearsal result and confirms the scheduled job pause.
