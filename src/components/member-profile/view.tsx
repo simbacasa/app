@@ -123,7 +123,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const showSupport = Boolean(owner && !owner.isBanned && supportPreviewEnabled());
 
   return (
-    <div className={`mx-auto max-w-5xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6`} lang={locale}>
+    <div className={`${styles.profile} mx-auto max-w-5xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6`} lang={locale}>
       {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
       <section className={`${styles.panel} bg-paper`} data-has-introduction={Boolean(bio || publicSocialLabel) || undefined} aria-labelledby="member-profile-name">
         <div className={styles.portrait}>
@@ -275,7 +275,7 @@ function ConnectionGroup({ id, heading, people, localeQuery, fallback }: {
         const name = person.name?.trim() || fallback;
         return <li key={person.id}>
           <Link href={`/members/${encodeURIComponent(person.id)}${localeQuery}`} aria-label={name}>
-            <ProfileSticker size="medium" name={name} image={person.image} preferences={person.profileSticker} />
+            <ProfileSticker singleLineName name={name} image={person.image} preferences={person.profileSticker} />
           </Link>
         </li>;
       })}

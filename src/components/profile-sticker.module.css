@@ -78,6 +78,15 @@
   overflow: hidden;
 }
 
+.sticker .singleLineName {
+  display: block;
+  min-block-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(.625rem, 14cqi, 1.5rem);
+}
+
 a:not([data-artwork-link], [data-listing-trigger]):has(> .sticker) { cursor: pointer; }
 
 a:not([data-artwork-link], [data-listing-trigger]):has(> .sticker) > .sticker {

@@ -1,6 +1,8 @@
+.profile { --profile-portrait-width: 6.25rem; }
+
 .panel {
   display: grid;
-  grid-template-columns: minmax(0, 6.25rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--profile-portrait-width)) minmax(0, 1fr);
   gap: .625rem .875rem;
   align-items: center;
   padding: clamp(.625rem, 2.5vw, 1.125rem);
@@ -8,7 +10,7 @@
 
 .portrait {
   width: 100%;
-  max-width: 10rem;
+  max-width: var(--profile-portrait-width);
   justify-self: center;
 }
 
@@ -23,8 +25,10 @@
 .introduction { grid-column: 1 / -1; }
 
 @media (min-width: 640px) {
+  .profile { --profile-portrait-width: 10rem; }
+
   .panel {
-    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--profile-portrait-width)) minmax(0, 1fr);
     gap: clamp(1rem, 3vw, 1.75rem);
   }
 
@@ -42,7 +46,6 @@
 
 @media (max-width: 299px) {
   .panel { grid-template-columns: minmax(0, 1fr); }
-  .portrait { max-width: 6.25rem; }
 }
 
 .connections {
@@ -71,6 +74,7 @@
 
 .connectionStickers a {
   display: block;
+  width: calc(var(--profile-portrait-width) * .67);
   max-width: 100%;
 }
 
