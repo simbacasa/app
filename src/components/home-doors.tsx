@@ -16,7 +16,7 @@ export function HomeDoors({ className, shareAuth, resume, locale, restricted }: 
   const de = locale === "de";
   const findLabel = de ? "Ein Zuhause finden" : "Find a home";
   const shareLabel = de ? "Ein Zuhause teilen" : "Share a home";
-  const actionClass = "btn btn-primary home-welcome-action !min-h-12 w-full";
+  const actionClass = "btn btn-primary home-welcome-action home-entry-action !min-h-12 w-full";
   const row = (icon: string, title: string, description: string) =>
     <QuickChoiceContent icon={`/icons/navigation/${icon}.png`} title={title} description={description} />;
   const [dialog, setDialog] = useState<"find" | "share" | null>(resume === "find" && !restricted ? "find" : null);
@@ -24,10 +24,10 @@ export function HomeDoors({ className, shareAuth, resume, locale, restricted }: 
   return (
     <div className={className}>
       {restricted ? (
-        <a href="#noticeglobe-heading" className={actionClass} data-post-accent="offer">{findLabel}</a>
-      ) : <button type="button" className={actionClass} data-post-accent="offer"
+        <a href="#noticeglobe-heading" className={actionClass}>{findLabel}</a>
+      ) : <button type="button" className={actionClass}
         aria-haspopup="dialog" onClick={() => setDialog("find")}>{findLabel}</button>}
-      <button type="button" className={actionClass} data-post-accent="offer" aria-haspopup="dialog"
+      <button type="button" className={actionClass} aria-haspopup="dialog"
         onClick={() => setDialog("share")}>{shareLabel}</button>
       {dialog && (
         <RetroDialog title={dialog === "find" ? findLabel : shareLabel} lockScroll softBackdrop bodyClassName="px-4 py-4 sm:px-5"

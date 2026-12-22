@@ -1347,6 +1347,10 @@
   font-size: clamp(1.03rem, 4.4vw, 1.35rem);
 }
 
+.home-entry-action {
+  background: #A8CCC2;
+}
+
 .home-welcome-action:hover:not(:disabled) {
   background: var(--pastel-turquoise, #83b9b5);
 }
