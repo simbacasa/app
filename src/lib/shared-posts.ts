@@ -1,0 +1,123 @@
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { availabilityBlocks, housingRequests, listingPhotos, listings, users } from "@/db/schema";
+import { advertisedPrice } from "./accommodation-cost";
+import { rentalDateRange, todayInBerlin } from "./dates";
+import { homeTypeCopy, publishedSearchHomeTypes } from "./home-type-copy";
+import { formatOpenEnded } from "./open-ended-availability";
+import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
+import type { Executor } from "./post-limits";
+import { formatRate, readFixedStayPrice } from "./pricing";
+import { formatRequestedPeriods, requestPeriods } from "./request-periods";
+
+export type SharedPostKind = "offer" | "search";
+export type SharedPost = {
+  title: string; place: string; type: string; dates: string; duration: string | null;
+  price: string | null; qualification: string | null; people: string | null; swap: boolean; cover: string | null;
+};
+
+export function parseSharedPostKind(kind: string): SharedPostKind | null {
+  return kind === "offer" || kind === "search" ? kind : null;
+}
+
+export function sharedPostPath(kind: SharedPostKind, id: number) {
+  return `/share/${kind}/${id}`;
+}
+
+export function sharedPostCoverPath(id: number) {
+  return `/api/shared-cover/${id}`;
+}
+
+export function memberPostPath(kind: SharedPostKind, id: number) {
+  return kind === "offer" ? `/listing/${id}` : `/requests/${id}`;
+}
+
+function duration(min: number | null, max: number | null) {
+  if (min && max && min === max) return `${min} ${min === 1 ? "night" : "nights"}`;
+  if (min && max) return `${min}–${max} nights`;
+  if (min) return `Minimum ${min} ${min === 1 ? "night" : "nights"}`;
+  return max ? `Up to ${max} ${max === 1 ? "night" : "nights"}` : null;
+}
+
+export async function activeSharedPostOwner(kind: SharedPostKind, id: number, db: Executor = getDb()) {
+  const [row] = kind === "offer"
+    ? await db.select({ id: users.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(eq(listings.id, id), liveOfferFilter())).limit(1)
+    : await db.select({ id: users.id }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(eq(housingRequests.id, id), liveSearchFilter())).limit(1);
+  return row?.id ?? null;
+}
+
+export async function shareablePosts(offers: number[], searches: number[]) {
+  const db = getDb();
+  const [home, people] = await Promise.all([
+    offers.length ? db.select({ id: listings.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(inArray(listings.id, offers), liveOfferFilter())) : [],
+    searches.length ? db.select({ id: housingRequests.id }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(inArray(housingRequests.id, searches), liveSearchFilter())) : [],
+  ]);
+  return { offer: new Set(home.map(row => row.id)), search: new Set(people.map(row => row.id)) };
+}
+
+/** Resolve the current active cover by post ID. Never accept a storage key from a public caller. */
+export async function sharedCoverKey(id: number) {
+  const [row] = await getDb().select({ key: listingPhotos.r2Key }).from(listings)
+    .innerJoin(users, eq(listings.hostId, users.id))
+    .innerJoin(listingPhotos, eq(listings.id, listingPhotos.listingId))
+    .where(and(eq(listings.id, id), liveOfferFilter()))
+    .orderBy(asc(listingPhotos.sortOrder), asc(listingPhotos.id)).limit(1);
+  return row?.key ?? null;
+}
+
+/** Explicit public projection. Descriptions, addresses, identity and storage keys stay server-side. */
+export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<SharedPost | null> {
+  const db = getDb();
+  const today = todayInBerlin();
+  if (kind === "offer") {
+    const [offer] = await db.select({
+      title: listings.title, city: listings.city, neighbourhood: listings.neighbourhood,
+      type: listings.roomType, guests: listings.maxGuests, swap: sql<boolean>`coalesce(${listings.swapDestination}, '') <> ''`,
+      open: listings.openEndedStartDay, min: listings.minNights, max: listings.maxNights,
+      currency: listings.currency, fixedStayCents: listings.fixedStayCents,
+      fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay,
+      priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
+      mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded,
+      recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
+    }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(eq(listings.id, id), liveOfferFilter(today))).limit(1);
+    if (!offer) return null;
+    const blocks = await db.select({ start: availabilityBlocks.startDay, end: availabilityBlocks.endDay })
+      .from(availabilityBlocks).where(and(eq(availabilityBlocks.listingId, id), gt(availabilityBlocks.endDay, today)))
+      .orderBy(asc(availabilityBlocks.startDay));
+    const cover = await sharedCoverKey(id);
+    const availableNights = offer.open === null && blocks.length === 1 ? blocks[0].end - Math.max(blocks[0].start, today) : null;
+    const price = advertisedPrice({ ...offer, fixedStayPrice: readFixedStayPrice(offer) }, offer.currency, "en", true);
+    return {
+      title: offer.title, place: [offer.city, offer.neighbourhood].filter(Boolean).join(" · "),
+      type: homeTypeCopy.en.options[offer.type],
+      dates: offer.open === null ? blocks.map(block => rentalDateRange(Math.max(block.start, today), block.end)).join(" · ") : formatOpenEnded(offer.open, null),
+      duration: duration(offer.min, offer.max) ?? duration(availableNights, availableNights), price: price.text || null,
+      qualification: price.qualification ? "The advertised price may not include all mandatory costs." : null,
+      people: offer.guests ? `Up to ${offer.guests} ${offer.guests === 1 ? "person" : "people"}` : null,
+      swap: offer.swap, cover: cover ? sharedPostCoverPath(id) : null,
+    };
+  }
+  const [search] = await db.select({
+    city: housingRequests.city, roomType: housingRequests.roomType, checkIn: housingRequests.checkIn,
+    checkOut: housingRequests.checkOut, requestedPeriods: housingRequests.requestedPeriods,
+    flexibleDuration: housingRequests.flexibleDuration,
+    openEndedMinimumNights: housingRequests.openEndedMinimumNights, guests: housingRequests.guests,
+    budget: housingRequests.maxBudgetCents, period: housingRequests.budgetPeriod, currency: housingRequests.currency,
+    swap: sql<boolean>`${housingRequests.swapListingId} is not null`,
+  }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+    .where(and(eq(housingRequests.id, id), liveSearchFilter(today))).limit(1);
+  if (!search) return null;
+  const periods = requestPeriods(search).filter(period => period.endDay > today);
+  return {
+    title: `Looking for a home in ${search.city}`, place: search.city, type: publishedSearchHomeTypes.en[search.roomType],
+    dates: formatRequestedPeriods({ ...search, requestedPeriods: periods }),
+    duration: !search.flexibleDuration && periods.length === 1 ? duration(periods[0].endDay - periods[0].startDay, periods[0].endDay - periods[0].startDay) : null,
+    price: search.budget !== null && search.period ? `Up to ${formatRate(search.budget, search.period, search.currency)}` : null,
+    qualification: null, people: `${search.guests} ${search.guests === 1 ? "person" : "people"}`, swap: search.swap, cover: null,
+  };
+}

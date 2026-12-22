@@ -7,6 +7,7 @@ vi.mock("@/lib/id-check", () => ({ expirePendingIdentityEvidence: ok("expirePend
 vi.mock("@/lib/identity-provider", () => ({ queueAgedSandboxEvidence: ok("queueAgedSandboxEvidence") }));
 vi.mock("@/lib/stripe-identity-events", () => ({ reconcileStripeIdentity: ok("reconcileStripeIdentity") }));
 vi.mock("@/lib/support-notifications", () => ({ retrySupportNotifications: ok("retrySupportNotifications") }));
+vi.mock("@/lib/shared-invitation-requests", () => ({ pruneSharedInvitationRequests: ok("pruneSharedInvitationRequests") }));
 vi.mock("@/lib/support-rate", () => ({ pruneSupportRateLimits: ok("pruneSupportRateLimits") }));
 vi.mock("@/lib/hq-member-safety", () => ({ expireHqSafetyFlags: vi.fn(async () => { throw new Error("db down"); }) }));
 vi.mock("@/lib/telegram-membership", () => ({ dispatchMembershipNotices: ok("dispatchMembershipNotices") }));

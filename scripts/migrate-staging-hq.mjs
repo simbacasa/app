@@ -12,6 +12,7 @@ const migrations = [
   "0079_flexible_search_duration.sql",
   "0080_first_edition_sticker_defaults.sql",
   "0081_open_ended_availability.sql",
+  "0082_shared_post_invitation_requests.sql",
 ];
 const env = process.env;
 
@@ -52,7 +53,10 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
       for (const migration of migrations) {
         const [applied] = await tx`select name from applied_migrations where name = ${migration}`;
         if (applied) continue;
-        if (migration >= "0077" && env.STAGING_SCHEMA_APPROVED_THROUGH !== "0081") {
+        if (migration >= "0082" && env.STAGING_SHARED_POST_SCHEMA_APPROVED !== "0082") {
+          throw new Error("Shared post invitation requests require separate approval for staging migration 0082.");
+        }
+        if (migration >= "0077" && migration < "0082" && env.STAGING_SCHEMA_APPROVED_THROUGH !== "0081") {
           throw new Error("Pending V1.0 staging migrations require STAGING_SCHEMA_APPROVED_THROUGH=0081 after approval.");
         }
         const ddl = await readFile(new URL("../drizzle/migrations/" + migration, import.meta.url), "utf8");

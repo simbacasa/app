@@ -1,3 +1,5 @@
+import { SharePost } from "@/components/post-sharing";
+import { activeSharedPostOwner, sharedPostPath } from "@/lib/shared-posts";
 import { neighbourhoodFitReason } from "@/lib/neighbourhood-fit";
 import { matchConfirmationReasons } from "@/lib/match-certainty";
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
@@ -63,6 +65,7 @@ export default async function RequestPage({ params, searchParams }: {
   const showMemberDetails = Boolean(viewer);
   const request = isOwner ? existing : await getActiveSearchForDetail(id);
   if (!request) notFound();
+  const shareable = Boolean(await activeSharedPostOwner("search", id));
 
   let match: { fit: DetailFit; home: { id: string | number; title: string } } | null = null;
   if (!isOwner && viewer.idCheckStatus === "verified" && await getActiveMemberSearch(id)) {
@@ -168,7 +171,10 @@ export default async function RequestPage({ params, searchParams }: {
           <div className="min-w-0">
             <h1 className={styles.headline} data-long-title={headline.length > 105 ? "extra" : headline.length > 70 ? "long" : undefined}>{headline}</h1>
           </div>
-          {isOwner && <RequestStatusBadge status={status} de={de} />}
+          <div className="flex shrink-0 flex-col items-end">
+            {isOwner && <RequestStatusBadge status={status} de={de} />}
+            {shareable && <SharePost path={sharedPostPath("search", id)} title={`Looking for a home in ${request.city}`} detail={request.city} />}
+          </div>
         </header>
 
         {((seeker && profileHref) || (!isOwner && status === "open")) && (

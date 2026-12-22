@@ -1,3 +1,4 @@
+import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
 import { isHostedStaging } from "@/lib/membership-contract";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
@@ -93,6 +94,7 @@ export async function GET(request: Request) {
     ));
   }, false);
   await Promise.allSettled([retrySupportNotifications(), pruneSupportRateLimits()]);
+  await step("pruneSharedInvitationRequests", pruneSharedInvitationRequests, undefined);
   const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
   if (cityArtwork === "failed") failed.push("cityArtwork");
   return Response.json({

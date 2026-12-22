@@ -1,3 +1,5 @@
+import { SharePost } from "@/components/post-sharing";
+import { shareablePosts, sharedPostPath } from "@/lib/shared-posts";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
@@ -78,6 +80,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
         return [listing.id, onboardingReady(user) ? people : people.map((person) => ({ ...person, telegramHandle: null }))] as const;
       }),
   ));
+
+  const shareable = await shareablePosts(listings.map(post => post.id), requests.map(post => post.id));
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
@@ -164,7 +168,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   cover={coverFor.get(l.id)} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                   details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                   price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
-                  dates={dates}>
+                  dates={dates} extra={shareable.offer.has(l.id) && <SharePost path={sharedPostPath("offer", l.id)} title={l.title} detail={l.city} />}>
                   {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
                     <Link href={withMyPostsOrigin(`/listing/${l.id}/edit`, from)} className="btn btn-primary">Review price</Link>
                   ) : <MyListingActions from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
@@ -195,6 +199,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
+                    {shareable.search.has(r.id) && <SharePost path={sharedPostPath("search", r.id)} title={`Looking for a home in ${r.city}`} detail={r.city} />}
                     {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center">See matching homes</Link>}
                   </>}>
                   {status !== "hidden" && <RequestActions management from={from} language={language} id={r.id} status={status}

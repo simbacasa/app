@@ -1,3 +1,5 @@
+import { SharePost } from "@/components/post-sharing";
+import { activeSharedPostOwner, sharedPostPath } from "@/lib/shared-posts";
 import { advertisedPrice } from "@/lib/accommodation-cost";
 import { convertIndicative } from "@/lib/exchange-rates";
 import { todayInBerlin as rateDate } from "@/lib/dates";
@@ -93,6 +95,7 @@ export default async function ListingPage({ params, searchParams }: {
       <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this member"} showAll />
     </OfferExperiences>
   );
+  const shareable = Boolean(await activeSharedPostOwner("offer", id));
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
@@ -286,6 +289,7 @@ export default async function ListingPage({ params, searchParams }: {
             {isOwner ? (
               <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full">{de ? "Beitrag bearbeiten" : "Edit your post"}</Link>
             ) : !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
+            {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>
         </OfferStickySidebar>
 

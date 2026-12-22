@@ -4,7 +4,7 @@ import { lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { supportRateLimits } from "@/db/schema";
 
-export async function allowSupportSubmission(request: Request, identity: string, scope: "contact" | "report") {
+export async function allowSupportSubmission(request: Request, identity: string, scope: "contact" | "report" | "invitation-request") {
   const hour = Math.floor(Date.now() / 3_600_000);
   const expiresAt = new Date((hour + 1) * 3_600_000);
   const forwardedIp = process.env.VERCEL ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() : undefined;

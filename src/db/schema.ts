@@ -956,3 +956,24 @@ export const noticeGlobeDestinationAssignments = pgTable("noticeglobe_destinatio
   locationKey: text("location_key").primaryKey(),
   destinationKey: text("destination_key").notNull(),
 });
+
+export const sharedPostInvitationRequests = pgTable("shared_post_invitation_requests", {
+  id: uuid("id").primaryKey(),
+  offerId: integer("offer_id").references(() => listings.id, { onDelete: "cascade" }),
+  searchId: integer("search_id").references(() => housingRequests.id, { onDelete: "cascade" }),
+  ownerId: text("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  firstName: text("first_name").notNull(),
+  email: text("email").notNull(),
+  note: text("note").notNull(),
+  tokenDigest: text("token_digest").notNull().unique(),
+  status: text("status", { enum: ["unverified", "pending", "sending", "sent", "declined"] }).notNull().default("unverified"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  check("shared_invite_one_post", sql`num_nonnulls(${t.offerId}, ${t.searchId}) = 1`),
+  check("shared_invite_status", sql`${t.status} IN ('unverified', 'pending', 'sending', 'sent', 'declined')`),
+  uniqueIndex("shared_invite_offer_email").on(t.offerId, t.email),
+  uniqueIndex("shared_invite_search_email").on(t.searchId, t.email),
+  index("shared_invite_owner_status").on(t.ownerId, t.status, t.createdAt),
+  index("shared_invite_expiry").on(t.expiresAt),
+]);

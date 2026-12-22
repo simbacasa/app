@@ -29,13 +29,17 @@ export function inviteUrl(code: string): string {
   return `${base}/join/${code}`;
 }
 
-/** Read or atomically replace an approved member's personal link. */
-export async function personalInviteCode(userId: string, replace = false): Promise<string | null> {
-  const db = getDb();
-  const eligible = and(eq(users.id, userId), eq(users.memberStatus, "member"),
+export function personalInvitationEligibility(userId: string) {
+  return and(eq(users.id, userId), eq(users.memberStatus, "member"),
     eq(users.isBanned, false), eq(users.invitationsDisabled, false),
     eq(users.idCheckStatus, "verified"), or(eq(users.communityActivationRequired, false), isNotNull(users.communityActivatedAt)),
     or(eq(users.accountEmailRequired, false), isNotNull(users.accountEmailVerifiedAt)));
+}
+
+/** Read or atomically replace an approved member's personal link. */
+export async function personalInviteCode(userId: string, replace = false): Promise<string | null> {
+  const db = getDb();
+  const eligible = personalInvitationEligibility(userId);
   for (let attempt = 0; attempt < 3; attempt++) {
     if (!replace) {
       const [current] = await db.select({ code: users.inviteCode }).from(users).where(eligible);

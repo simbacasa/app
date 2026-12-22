@@ -6,6 +6,7 @@ import { Avatar } from "./avatar";
 import { useEffect, useRef, useState } from "react";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { RetroDialog } from "./v6/retro-dialog";
+import { SharedInvitationInbox } from "./shared-invitation-inbox";
 import { RetroError } from "./v6/retro-error";
 
 type Invitation = { url: string | null; history: { id: string; name: string | null; image: string | null; joinedAt: string }[] };
@@ -129,6 +130,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
           </div>
         ) : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Regenerate link</button>)}
       </details>
+      {invitation && <SharedInvitationInbox />}
       <p className="text-sm text-ink-muted">Invite people you know and trust.</p>
       <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link min-h-11 font-retro text-lg text-petrol"
               onClick={() => setRulesOpen(true)}>Our House Rules</button>
