@@ -96,7 +96,9 @@ export async function renderSharingImage({ kind, format, post, source, treatment
       <div style={{ display: "flex", flexDirection: wide ? "row" : story ? "column-reverse" : "column", flexGrow: 1, flexBasis: 0, minHeight: 0, gap: wide ? 26 : 20 }}>
         {artwork}{information}
       </div>
-      <div style={{ display: "flex", flexShrink: 0, borderTop: `2px solid ${ink}`, paddingTop: 7, fontFamily: labelFont, fontSize: wide ? 31 : 40 }}>simbacasa.com</div>
+      <div style={{ display: "flex", justifyContent: "center", flexShrink: 0, paddingTop: 4, paddingBottom: 5, fontFamily: labelFont, fontSize: wide ? 31 : 40 }}>
+        simbacasa.com
+      </div>
     </div>,
     { ...size, fonts: fontData, headers: sharingHeaders },
   );
