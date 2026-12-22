@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Avatar } from "@/components/avatar";
+import { ProfileSticker } from "@/components/profile-sticker";
 import { ResponseIcon } from "@/components/experience-breakdown";
 import { ExperienceStoriesDialog } from "@/components/experience-stories-dialog";
 import { fromDayNumber } from "@/lib/dates";
@@ -14,10 +14,10 @@ export function ExperienceStories({ reviews, hostName, showAll = false, ownProfi
   const stories = (entries: readonly Review[]) => entries.map(review =>
     <ExperienceStory review={review} hostName={hostName} ownProfile={ownProfile} key={review.id} />);
   return <>
-    <div className="mt-3 space-y-3">{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
+    <div className="mt-4 space-y-4 sm:space-y-5">{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
     {!showAll && reviews.length > 3 && (
       <ExperienceStoriesDialog count={reviews.length}>
-        <div className="space-y-3">{stories(reviews)}</div>
+        <div className="space-y-4 sm:space-y-5">{stories(reviews)}</div>
       </ExperienceStoriesDialog>
     )}
   </>;
@@ -35,24 +35,22 @@ function ExperienceStory({ review, hostName, ownProfile }: { review: Review; hos
     no: "Would not share a home again.",
   };
   const author = review.author_name || "A member";
-  const identity = <>
-    <span className="block shrink-0 -rotate-3"><Avatar name={author} image={review.author_image} size={72} /></span>
-    <h3 className="v6-h2 text-petrol group-hover:underline">{author}</h3>
-  </>;
   const role = review.by_host
     ? ownProfile ? "Hosted you" : "Hosted this member"
     : ownProfile ? "Stayed at your home" : "Stayed at their home";
-  return <article className="min-w-0 border border-petrol/30 bg-paper p-4 sm:p-5">
-    {hostName ? <div className="flex items-center gap-3">{identity}</div> : (
-      <Link href={`/members/${encodeURIComponent(review.author_id)}`} className="group inline-flex items-center gap-3 [overflow-wrap:anywhere]">
-        {identity}
-      </Link>
-    )}
-    <p className="mt-2 text-sm text-ink-muted">{hostName ? month : `${role} · ${month}`}</p>
-    {review.body && <p className="mt-3 whitespace-pre-wrap break-words italic leading-relaxed">{review.body}</p>}
-    <p className="mt-3 flex items-center gap-2 text-sm font-medium text-petrol">
-      <span className="shrink-0"><ResponseIcon response={review.recommendation} /></span>
-      {recommendation[review.recommendation]}
-    </p>
+  return <article className="grid min-w-0 grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)] items-start gap-3 bg-paper px-2 py-3 sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] sm:gap-5 sm:px-4">
+    <Link href={`/members/${encodeURIComponent(review.author_id)}`} aria-label={`View ${author}’s profile`} className="block min-w-0">
+      <ProfileSticker size="medium" singleLineName name={author} image={review.author_image} preferences={review.author_sticker} />
+    </Link>
+    <div className="contents sm:block sm:min-w-0 sm:space-y-2">
+      <p className="min-w-0 self-center font-retro text-lg leading-tight text-ink-muted [overflow-wrap:anywhere]">{hostName ? "Stayed at this home" : role} · {month}</p>
+      <div className="col-span-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+        {review.body && <blockquote className="whitespace-pre-wrap font-serif leading-relaxed text-petrol">{review.body}</blockquote>}
+        <p className="flex items-start gap-2 text-sm text-petrol">
+          <span className="mt-0.5 shrink-0"><ResponseIcon response={review.recommendation} /></span>
+          {recommendation[review.recommendation]}
+        </p>
+      </div>
+    </div>
   </article>;
 }

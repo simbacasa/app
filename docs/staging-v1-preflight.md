@@ -107,6 +107,14 @@ Migration `0083_invitation_connection_visibility.sql` follows 0082 and depends o
 
 The approved Home Sharing Guide uses the existing Contact & Reports flow. The film, interactive checklists, downloadable handover record and existing reporting entry points remain available.
 
+## Stay review design approval
+
+The approved review screens use the shared profile stickers. Published reflections and recommendations use the full content width on phones, with the sticker alongside the stay context and date. Tablet and desktop retain the side-by-side layout. Review visibility, eligibility, timing, moderation and private feedback rules are unchanged.
+
+This refinement adds no database migration or provider configuration. It uses the existing home-sharing arrangement schema from `0053_home_sharing_arrangements.sql` and existing profile sticker preferences. During hosted acceptance, verify that the staging ledger already includes the arrangement migration. Use the existing `HOME_SHARING_EXPERIENCES` setting and authorised synthetic host and guest accounts to check both submission directions, private answers, publication after both submissions or the deadline, reviewer profile links and the separate confidential feedback flow. Keep existing scheduled job and outbound delivery restrictions in place.
+
+Home Seeker search alerts and their proposed migration 0084 remain a separate local workstream pending approval. This stay review update does not include that migration or enable search alert delivery.
+
 ## Owners and feature freeze
 
 - **Boris:** Confirm the review scope and approve the staging migration window only after Ezequiel identifies the isolated target, verifies its ledger, shares the restore rehearsal result and confirms the scheduled job pause.

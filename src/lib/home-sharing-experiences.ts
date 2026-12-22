@@ -1,3 +1,4 @@
+import type { StickerPreferences } from "./profile-sticker";
 import { getSql } from "@/db";
 import { z } from "zod";
 import { todayInBerlin } from "./dates";
@@ -13,7 +14,8 @@ export type ExperienceReview = z.infer<typeof experienceReview>;
 type Period = { id: number; starts_on: number | null; ends_on: number | null; cancelled_at: Date | null };
 type ArrangementPeriod = Period & {
   host_id: string; guest_id: string; host_name: string | null; guest_name: string | null;
-  host_image: string | null; guest_image: string | null; city: string | null; listing_title: string;
+  host_image: string | null; guest_image: string | null;
+  host_sticker: StickerPreferences | null; guest_sticker: StickerPreferences | null; city: string | null; listing_title: string;
 };
 
 export function experienceWindow(periods: Period[], today: number) {
@@ -27,7 +29,8 @@ export function experienceWindow(periods: Period[], today: number) {
 export async function experienceForParticipant(arrangement: string, member: string, db: ReturnType<typeof getSql> | import("postgres").TransactionSql = getSql()) {
   const periods = await db<ArrangementPeriod[]>`
     SELECT s.id,s.starts_on,s.ends_on,s.cancelled_at,s.host_id,s.guest_id,s.listing_title,
-      h.name AS host_name,g.name AS guest_name,h.image AS host_image,g.image AS guest_image,l.city
+      h.name AS host_name,g.name AS guest_name,h.image AS host_image,g.image AS guest_image,
+      h.profile_sticker AS host_sticker,g.profile_sticker AS guest_sticker,l.city
     FROM stays s JOIN users h ON h.id=s.host_id JOIN users g ON g.id=s.guest_id
     LEFT JOIN listings l ON l.id=s.listing_id
     WHERE s.arrangement_id=${arrangement} AND (s.host_id=${member} OR s.guest_id=${member})
@@ -48,6 +51,7 @@ export async function experienceForParticipant(arrangement: string, member: stri
       id: asHost ? first.guest_id : first.host_id,
       name: (asHost ? first.guest_name : first.host_name)?.trim().split(/\s+/)[0] || "your fellow member",
       image: asHost ? first.guest_image : first.host_image,
+      profileSticker: asHost ? first.guest_sticker : first.host_sticker,
     },
     city: first.city,
   };
@@ -90,7 +94,7 @@ export async function publishedExperiences(member: string, listingId?: number) {
   const db = getSql();
   return db<{
     id: number; body: string; recommendation: ExperienceReview["recommendation"];
-    author_id: string; author_name: string | null; author_image: string | null; by_host: boolean; end_day: number;
+    author_id: string; author_name: string | null; author_image: string | null; author_sticker: StickerPreferences | null; by_host: boolean; end_day: number;
   }[]>`
     WITH ended AS (
       SELECT arrangement_id,max(ends_on)::integer AS end_day,max(host_id) AS host_id
@@ -99,7 +103,7 @@ export async function publishedExperiences(member: string, listingId?: number) {
         ${listingId === undefined ? db`` : db`AND bool_and(listing_id IS NOT DISTINCT FROM ${listingId}::integer)
           AND bool_and(host_id=${member})`}
     )
-    SELECT r.id,r.body,r.recommendation,r.author_id,split_part(trim(u.name),' ',1) AS author_name,u.image AS author_image,
+    SELECT r.id,r.body,r.recommendation,r.author_id,split_part(trim(u.name),' ',1) AS author_name,u.image AS author_image,u.profile_sticker AS author_sticker,
       r.author_id=e.host_id AS by_host,e.end_day
     FROM reviews r JOIN ended e ON e.arrangement_id=r.arrangement_id JOIN users u ON u.id=r.author_id
     WHERE r.subject_id=${member} AND r.hidden_at IS NULL AND u.member_status='member' AND NOT u.is_banned

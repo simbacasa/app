@@ -34,6 +34,10 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     await period(id, today - 3, today);
     expect(await completedExperienceCount(host)).toBe(1);
     expect(await experienceForParticipant(id, outsider)).toBeNull();
+    await db`UPDATE users SET name='Mira Example', profile_sticker='{"colour":"lavender","pattern":"plain"}' WHERE id=${host}`;
+    expect((await experienceForParticipant(id, guest))?.other).toMatchObject({
+      name: "Mira", profileSticker: { colour: "lavender", pattern: "plain" },
+    });
     expect(await submitExperience(id, host, draft)).toBe("waiting");
     expect(await publishedExperiences(guest)).toEqual([]);
     expect((await experienceForParticipant(id, guest))?.own).toBeUndefined();
@@ -41,7 +45,7 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     expect(await submitExperience(id, guest, draft)).toBe("published");
     expect(await submitExperience(id, guest, draft)).toBe("closed");
     const [review] = await publishedExperiences(guest);
-    expect(review).toMatchObject({ body: "Edited", recommendation: "no" });
+    expect(review).toMatchObject({ body: "Edited", recommendation: "no", author_name: "Mira", author_sticker: { colour: "lavender", pattern: "plain" } });
     expect(review).not.toHaveProperty("answers");
   });
 

@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/session";
 import { reviewsEnabled } from "@/lib/pilot-flags";
 import { hasReviewed, reviewOpen, stayForReview, REVIEW_MAX, REVIEW_MIN } from "@/lib/stays";
 import { formatDay } from "@/lib/dates";
-import { Avatar } from "@/components/avatar";
+import { ProfileSticker } from "@/components/profile-sticker";
 import { ReviewForm } from "@/components/review-form";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +29,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
       <div className="mb-2"><BackLink href={postsHref}>Back to My Posts</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Write a review</h1>
       <div className="mt-4 flex items-center gap-3">
-        <Avatar name={stay.other.name} image={stay.other.image} size={44} />
+        <ProfileSticker size="compact" singleLineName name={name} image={stay.other.image} preferences={stay.other.profileSticker} />
         <div className="min-w-0">
-          <p className="font-medium">{name}</p>
           <p className="text-sm text-ink-soft">
             Arrangement for {stay.listingTitle}
           </p>

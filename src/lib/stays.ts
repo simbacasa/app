@@ -96,7 +96,7 @@ export interface StayForReview {
   arrangementId: string | null;
   cancelledAt: Date | null;
   /** The person this user would review. */
-  other: Person;
+  other: Person & { profileSticker: (typeof users.$inferSelect)["profileSticker"] };
   /** This user was the host (and reviews the guest), or the guest. */
   asHost: boolean;
 }
@@ -107,8 +107,8 @@ export async function stayForReview(stayId: number, userId: string): Promise<Sta
     .select({
       id: stays.id, listingTitle: stays.listingTitle, endsOn: stays.endsOn, arrangementId: stays.arrangementId, cancelledAt: stays.cancelledAt,
       hostId: stays.hostId, guestId: stays.guestId,
-      hostName: host.name, hostImage: host.image, hostHandle: host.telegramHandle,
-      guestName: guest.name, guestImage: guest.image, guestHandle: guest.telegramHandle,
+      hostName: host.name, hostImage: host.image, hostHandle: host.telegramHandle, hostSticker: host.profileSticker,
+      guestName: guest.name, guestImage: guest.image, guestHandle: guest.telegramHandle, guestSticker: guest.profileSticker,
     })
     .from(stays)
     .innerJoin(host, eq(host.id, stays.hostId))
@@ -121,8 +121,8 @@ export async function stayForReview(stayId: number, userId: string): Promise<Sta
   return {
     id: row.id, listingTitle: row.listingTitle, endsOn: row.endsOn, arrangementId: row.arrangementId, cancelledAt: row.cancelledAt, asHost,
     other: asHost
-      ? { id: row.guestId, name: row.guestName, image: row.guestImage, telegramHandle: row.guestHandle }
-      : { id: row.hostId, name: row.hostName, image: row.hostImage, telegramHandle: row.hostHandle },
+      ? { id: row.guestId, name: row.guestName, image: row.guestImage, telegramHandle: row.guestHandle, profileSticker: row.guestSticker }
+      : { id: row.hostId, name: row.hostName, image: row.hostImage, telegramHandle: row.hostHandle, profileSticker: row.hostSticker },
   };
 }
 

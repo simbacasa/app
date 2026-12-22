@@ -28,7 +28,7 @@ export default async function ExperiencePage({ params }: { params: Promise<{ id:
     cancelled: Boolean(period.cancelled_at),
     upcoming: !period.cancelled_at && period.starts_on !== null && period.starts_on > today,
   }));
-  return <ExperienceWindow id={id.data} viewerId={viewer.id} name={other.name} image={other.image}
+  return <ExperienceWindow id={id.data} viewerId={viewer.id} name={other.name} image={other.image} profileSticker={other.profileSticker}
     city={city} dates={dates} asHost={asHost} reviewOpen={Boolean(window?.open && !own?.published_at)}
     reviewDeadline={window ? formatDay(window.deadline) : null}
     reviewOpensOn={window && today < window.end ? formatDay(window.end) : null}

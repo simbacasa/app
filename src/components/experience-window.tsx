@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar } from "./avatar";
+import { ProfileSticker } from "./profile-sticker";
+import type { StickerPreferences } from "@/lib/profile-sticker";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 import type { ExperienceReview } from "@/lib/home-sharing-experiences";
@@ -15,8 +16,8 @@ const questions = {
 const answerChoices = [["yes", "Yes"], ["partly", "Partly"], ["no", "No"]] as const;
 const recommendationChoices = [["absolutely", "Absolutely"], ["maybe", "Maybe"], ["no", "No"]] as const;
 
-export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reportHref }: {
-  id: string; viewerId: string; name: string; image: string | null; city: string | null;
+export function ExperienceWindow({ id, viewerId, name, image, profileSticker, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reportHref }: {
+  id: string; viewerId: string; name: string; image: string | null; profileSticker: StickerPreferences | null; city: string | null;
   dates: { id: number; label: string; cancelled: boolean; upcoming: boolean }[];
   asHost: boolean; reviewOpen: boolean; reviewDeadline: string | null; reviewOpensOn: string | null; initial?: ExperienceReview; published: boolean; reportHref: string;
 }) {
@@ -90,9 +91,10 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
       <Link href="/my-listings" className="btn btn-primary">My Posts</Link>
     </div> : <div className="space-y-4">
       <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
-      <div className="flex items-start gap-3">
-        <div className="border border-line bg-paper p-1 pb-2"><Avatar size={44} name={name} image={image} /></div>
-        <div><p>{name}{city && ` · ${city}`}</p>
+      <div className="flex items-center gap-4">
+        <ProfileSticker size="compact" singleLineName name={name} image={image} preferences={profileSticker} />
+        <div className="min-w-0 space-y-1">
+          {city && <p className="v6-h2 text-petrol">{city}</p>}
           <ul className="text-sm text-ink-muted">{dates.map(date => <li key={date.id}>
             {date.label}{date.cancelled && " · Cancelled"}
             {date.upcoming && (cancel === date.id ? <span className="ml-2">
@@ -118,27 +120,33 @@ export function ExperienceWindow({ id, viewerId, name, image, city, dates, asHos
         </div>
       </div>}
       {showReview && <form id="experience-review" className="space-y-3" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <p className="text-sm text-ink-muted">Submit before {reviewDeadline} (Berlin time). Your review stays private until you’ve both submitted. If only you submit, approved members can see it on {reviewDeadline}.</p>
-        <p className="text-sm text-ink-muted">The first four answers are for the SimbaCasa team only. Approved members can see your recommendation and any reflection after publication, along with your first name and photo.</p>
-        {questions[asHost ? "host" : "guest"].map((question, index) => <fieldset key={question}>
-          <legend className="text-sm font-medium">{question}</legend>
-          <div className="flex flex-wrap gap-2">{answerChoices.map(([value, label]) => <label key={value} className={`btn retro-choice ${draft.answers[index] === value ? "btn-primary" : "btn-secondary"} focus-within:outline-2 focus-within:outline-offset-2`}>
-            <input type="radio" name={`question-${index}`} className="sr-only" checked={draft.answers[index] === value}
-              onChange={() => update({ ...draft, answers: draft.answers.map((answer, position) => position === index ? value : answer) })} />{label}
-          </label>)}</div>
-        </fieldset>)}
-        <fieldset>
-          <legend className="text-sm font-medium">{asHost ? `Would you share your home with ${name} again?` : `Would you stay with ${name} again?`}</legend>
-          <div className="flex flex-wrap gap-2">{recommendationChoices.map(([value, label]) => <label key={value} className={`btn retro-choice ${draft.recommendation === value ? "btn-primary" : "btn-secondary"} focus-within:outline-2 focus-within:outline-offset-2`}>
-            <input type="radio" name="recommendation" className="sr-only" checked={draft.recommendation === value}
-              onChange={() => update({ ...draft, recommendation: value })} />{label}
-          </label>)}</div>
-        </fieldset>
-        <label className="block">
-          <span className="v6-h2 block">{asHost ? "A few words about your experience." : "A few words about your stay."}</span>
-          <textarea className="field mt-2" rows={3} maxLength={1000} value={draft.body}
-            onChange={event => update({ ...draft, body: event.target.value })} placeholder="What would you like to share about your experience?" />
-        </label>
+        <section className="space-y-3" aria-labelledby="team-review-answers">
+          <h2 id="team-review-answers" className="font-retro text-xl text-petrol">For the SimbaCasa team only</h2>
+          {questions[asHost ? "host" : "guest"].map((question, index) => <fieldset key={question}>
+            <legend className="text-sm font-medium">{question}</legend>
+            <div className="flex flex-wrap gap-2">{answerChoices.map(([value, label]) => <label key={value} className={`btn retro-choice ${draft.answers[index] === value ? "btn-primary" : "btn-secondary"} focus-within:outline-2 focus-within:outline-offset-2`}>
+              <input type="radio" name={`question-${index}`} className="sr-only" checked={draft.answers[index] === value}
+                onChange={() => update({ ...draft, answers: draft.answers.map((answer, position) => position === index ? value : answer) })} />{label}
+            </label>)}</div>
+          </fieldset>)}
+        </section>
+        <section className="space-y-3 bg-paper pt-2" aria-labelledby="member-review-answers">
+          <h2 id="member-review-answers" className="font-retro text-xl text-petrol">Shared with approved members</h2>
+          <p className="text-sm text-ink-muted">Your recommendation and reflection appear with your first name and picture once both of you submit. If only you submit, they appear on {reviewDeadline}.</p>
+          <p className="text-sm text-ink-muted">Submit before {reviewDeadline} (Berlin time).</p>
+          <fieldset>
+            <legend className="text-sm font-medium">{asHost ? `Would you share your home with ${name} again?` : `Would you stay with ${name} again?`}</legend>
+            <div className="flex flex-wrap gap-2">{recommendationChoices.map(([value, label]) => <label key={value} className={`btn retro-choice ${draft.recommendation === value ? "btn-primary" : "btn-secondary"} focus-within:outline-2 focus-within:outline-offset-2`}>
+              <input type="radio" name="recommendation" className="sr-only" checked={draft.recommendation === value}
+                onChange={() => update({ ...draft, recommendation: value })} />{label}
+            </label>)}</div>
+          </fieldset>
+          <label className="block">
+            <span className="v6-h2 block">{asHost ? "A few words about your experience." : "A few words about your stay."}</span>
+            <textarea className="field mt-2" rows={3} maxLength={1000} value={draft.body}
+              onChange={event => update({ ...draft, body: event.target.value })} placeholder="What would you like to share about your experience?" />
+          </label>
+        </section>
       </form>}
       {!reviewOpen && <p>{published ? "Your experience has been published."
         : reviewOpensOn ? `You can write a review from ${reviewOpensOn}, once the stay ends.`
