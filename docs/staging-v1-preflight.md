@@ -1,6 +1,6 @@
 # SimbaCasa V1.0 staging preflight
 
-**Code candidate ready for joint review. Staging acceptance and deployment remain gated.** The application tested in this handover is [`892de80a544f86c0236293503151e38b688c89ce`](https://github.com/simbacasa/app/commit/892de80a544f86c0236293503151e38b688c89ce). The following commit updates documentation only. [Draft PR #7](https://github.com/simbacasa/app/pull/7) tracks the exact branch tip. Remote staging remains at `235b32b0bb87b42e79dc707c2cfad0be813e8fbb` and the proposed target is [SimbaCasa staging](https://staging.simbacasa.com).
+**Code candidate ready for joint review. Staging acceptance and deployment remain gated.** The application tested in this handover is [`892de80a544f86c0236293503151e38b688c89ce`](https://github.com/simbacasa/app/commit/892de80a544f86c0236293503151e38b688c89ce). Subsequent commits update documentation only. [Draft PR #7](https://github.com/simbacasa/app/pull/7) tracks the exact branch tip. Remote staging remains at `235b32b0bb87b42e79dc707c2cfad0be813e8fbb` and the proposed target is [SimbaCasa staging](https://staging.simbacasa.com).
 
 No hosted database, deployment, live billing or real notification settings were changed.
 
@@ -44,7 +44,7 @@ The final UI uses signature teal for primary actions, pastel blue for Home Offer
 | Desktop and mobile Chromium | Passed at 390 and 1440 px with signed-out, approved-but-unverified and verified fixtures. Checked gated discovery and public previews, stable real and imagined NoticeGlobe navigation, Explore-to-search prefill, specific/flexible/open-ended search modes, combined Search Alert settings saved across reload and opt-out, mandatory offer photos, interrupted uploads and drafts, owner-only photo editing and contextual editor return, profile and My Posts views, and the Guide’s optional checklist, persistence, reset, downloads and reporting. |
 | Annual membership browser flow | Passed at 390 and 1440 px with the €30 default, €20 and €30 tiers, €50/€75/€100 presets, custom and invalid amounts, consent and the intercepted Checkout handoff. Provider calls, delivery and billing stayed simulated. |
 
-The browser used a disposable copy of synthetic fixtures. A local disk-space interruption stopped the disposable PostgreSQL server. The server recovered after removing this run’s build caches, and the interrupted browser checks passed on rerun. Next.js reported advisory image-loading notices in development. The browser scripts also changed image loading and caret attributes for captures, which accounts for the corresponding development hydration warnings. The production build completed successfully.
+The integrated browser run used a disposable copy of synthetic fixtures. A separate [actual Stripe sandbox run](#annual-membership-checkout-handover) subsequently verified the payment lifecycle. A local disk-space interruption stopped the disposable PostgreSQL server. The server recovered after removing this run’s build caches, and the interrupted browser checks passed on rerun. Next.js reported advisory image-loading notices in development. The browser scripts also changed image loading and caret attributes for captures, which accounts for the corresponding development hydration warnings. The production build completed successfully.
 
 Older workstream verification below is historical. The table above is the integrated release result.
 
@@ -60,7 +60,7 @@ The audit compared 360 changed source, migration, configuration, documentation a
 
 | State | Owner and next action |
 | --- | --- |
-| **Implemented and locally verified** | Candidate code, migrations as rehearsed, approved UI and wording, mock delivery safeguards, annual Checkout integration with synthetic provider responses and the verification table above. |
+| **Implemented and locally verified** | Candidate code, migrations as rehearsed, approved UI and wording, mock delivery safeguards, annual Checkout integration with actual Stripe sandbox payments and the verification table above. |
 | **Awaiting hosted technical verification** | Ezequiel verifies Vercel branch and HQ separation, the actual staging database target and ledger, recoverable backup, staged write pause and migration execution through 0086. Then verify stage-only secrets, sandbox Stripe, restricted Didit, Zoho/ZeptoMail or approved email test transport, the isolated Telegram bot, and Google Cloud Identity and HQ access, including authorised HQ users and denied unauthorised users. Confirm the staging jobs remain paused until approved and complete synthetic delivery, retry and provider acceptance. |
 | **Awaiting Boris’s approval** | Approve the staging migration window and recovery plan after Ezequiel verifies the target. Confirm the final bilingual membership, tax, invoice, withdrawal and refund wording, the Berlin-time charging start and the legal basis, consent, message wording and opt-out for alerts and public Telegram announcements. Billing or delivery activation requires separate approval. |
 | **Deferred** | Recurring 14-day availability reconfirmation remains disabled. Open-ended reciprocal swap matching and independent Browse-only saved searches and alerts are V1.1 candidates. Historical multi-period searches retain their data pending a product decision about overlapping periods. |
@@ -100,7 +100,7 @@ Use branch-scoped Preview variables. Keep provider switches off until Boris and 
 
 ## Hosted checks outstanding
 
-Authorised hosted database, Vercel settings and provider dashboards were unavailable from this workspace. The actual staging migration ledger, backup and provider settings therefore remain unverified. Local tests use synthetic fixtures and mocked providers. After approval and deployment, verify the exact commit in Vercel and smoke-test avatar reloading, both availability modes, staging auth and eligible sandbox checkout and identity flows. Complete controlled Telegram delivery using only the verified test bot, authorised synthetic accounts and a designated test destination. Verify dates, prices, links, duplicate prevention and retries before staging acceptance.
+Authorised hosted database, Vercel settings and provider dashboards were unavailable from this workspace. The actual staging migration ledger, backup and provider settings therefore remain unverified. Local tests use synthetic fixtures. The annual membership workstream also passed actual Stripe sandbox checks through a loopback webhook listener. After approval and deployment, verify the exact commit in Vercel and smoke-test avatar reloading, both availability modes, staging auth and eligible sandbox checkout and identity flows. Complete controlled Telegram delivery using only the verified test bot, authorised synthetic accounts and a designated test destination. Verify dates, prices, links, duplicate prevention and retries before staging acceptance.
 
 
 ## Shared posts and invitation requests
@@ -197,11 +197,33 @@ New memberships use the approved annual picker. Happy Roar is €20 and Mighty R
 
 The paid invoice remains the source of the granted term and billed amount. The same stored amount feeds membership records and the bilingual contract confirmation and PDF. Renewal reminders, payment recovery, ordinary cancellation, withdrawal and refund communications keep their existing invoice and membership data. No contract terms version or renewal, refund, tax or activation policy changed.
 
-Local verification covered the fixed contributions, all three presets, a custom amount, invalid amounts, signed webhook handling and duplicate processing with synthetic Stripe fixtures, plus desktop and mobile Checkout handoff with simulated transport. The local browser preview does not contact Stripe.
+### Actual sandbox verification
 
-Hosted acceptance requires the authorised sandbox `MEMBERSHIP_PAYMENTS=sandbox`, test-only `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRODUCT` and `STRIPE_WEBHOOK_SECRET` for the existing signed staging endpoint. Confirm the sandbox catalogue or the permissions to create and reuse eligible EUR annual prices, Checkout and invoice delivery, and the isolated recipient allowlist. Run all amounts through the actual sandbox, then verify invoices, hosted Checkout terms acceptance, signed webhook replay, annual renewal on a Stripe test clock, failed-payment recovery, cancellation, statutory withdrawal and refund. Include a legacy subscription and a protected launch post. Live Stripe delivery and test-clock runs were unavailable from this workspace because authorised sandbox credentials and the verified endpoint were unavailable.
+The existing authenticated Stripe CLI reached the test-only SimbaCasa membership and community joining products. The candidate ran on a disposable local database with synthetic members and reserved example addresses. A temporary loopback transport adapter relayed the SDK’s Stripe API requests through the authenticated CLI and restricted webhook forwarding to the test run. The temporary adapter, synthetic identities, signing secret and provider identifiers are excluded from the release branch. The candidate’s payment, validation, webhook, contract and entitlement code was unchanged.
 
-Boris should confirm the final bilingual contract, tax and invoice wording, voluntary joining and support disclosures, withdrawal and refunds, and the approved Berlin-time charging start date. Ezequiel owns the staging-only configuration and provider reconciliation. Keep live billing and real notifications disabled until legal and hosted acceptance are complete. [Stripe Billing test guidance](https://docs.stripe.com/billing/testing).
+| Scenario | Actual Stripe sandbox result |
+| --- | --- |
+| Happy Roar €20 and Mighty Roar €30 | Both hosted Checkouts showed the correct EUR annual total, charged the sandbox test card, paid the expected invoice and started one active annual subscription. |
+| Supporter Roar €50, €75, €100 and custom €67 | All four hosted Checkouts paid the correct EUR amount. The price on each subscription had a one-year interval and inclusive tax. |
+| Activation and confirmation | Stripe CLI forwarded actual signed `checkout.session.completed` and `invoice.paid` events. Each first invoice created exactly one local paid term and one stored contract confirmation. All six authenticated PDFs downloaded. Local contract email delivery stayed off. A request with an invalid webhook signature was rejected. |
+| Failed Checkout | Stripe’s decline test card was refused. The session stayed unpaid and the app issued no membership term or contract. |
+| Renewal, failure and recovery | An actual Stripe test clock on the app-created €20 membership advanced one year. Its distinct renewal invoice added exactly one local annual term. The following renewal declined, set the local grace period and added no unpaid term. Recovering the same invoice cleared grace and created one paid term. A separate €30 Stripe clock fixture also exercised renewal, decline, recovery and cancellation at term end. |
+| Cancellation | The app scheduled cancellation on the synthetic paid subscription at the Stripe term boundary. The current term and contract remained available. |
+| Legacy subscriptions | A separately created synthetic €10 monthly Stripe subscription retained its price, term and cancellation state when the app refused a duplicate annual Checkout. No previously existing subscription was changed. |
+| Joining contribution | The app created a separate €5 EUR one-time Checkout on the existing joining product. It had no recurring price or subscription. The signed webhook activated the synthetic community account. The member had no annual billing record, publishing term or membership contract after payment. |
+
+### Local checks without provider delivery
+
+- The application rejected an amount below the custom minimum, a fractional contribution, a monthly interval for new membership, a mismatched fixed tier and missing consent before opening Checkout.
+- **124 focused regression tests and 41 PostgreSQL integration tests passed.** They include launch waivers and paid-post protection for both listing types, historical terms, signing and payment state, invoice and refund documents, joining and voluntary support.
+- The development-only Support SimbaCasa journey remained an explicitly simulated one-time payment. It made no Stripe request and created no membership. The six-week launch rules and protected launch listings were verified using local database fixtures.
+- Contract payloads and PDFs were verified locally. Email delivery was disabled, so the run did not verify email as received by an inbox.
+
+### Hosted acceptance and remaining approvals
+
+Ezequiel still needs to confirm branch-scoped `MEMBERSHIP_PAYMENTS=sandbox`, the test `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRODUCT`, the hosted endpoint’s `STRIPE_WEBHOOK_SECRET`, the expected sandbox account, and eligible EUR prices or price-creation permissions. Exercise the hosted callback and webhook retry path, verify receipt and confirmation delivery to allowlisted synthetic inboxes, and confirm any hosted withdrawal and refund checks. The local Stripe CLI listener and its signing secret are separate from the hosted endpoint.
+
+Boris should confirm the final bilingual contract, tax and invoice wording, voluntary joining and support disclosures, withdrawal and refund policy, and the approved Berlin-time charging start date. Ezequiel owns the staging-only configuration and provider reconciliation. Keep live billing and real notifications disabled until legal and hosted acceptance are complete. [Stripe Billing test guidance](https://docs.stripe.com/billing/testing).
 
 ## Owners and feature freeze
 
