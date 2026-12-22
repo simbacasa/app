@@ -92,7 +92,7 @@ export function ExperienceWindow({ id, viewerId, name, image, profileSticker, ci
     </div> : <div className="space-y-4">
       <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
       <div className="flex items-center gap-4">
-        <ProfileSticker size="compact" singleLineName name={name} image={image} preferences={profileSticker} />
+        <ProfileSticker size="compact" name={name} image={image} preferences={profileSticker} />
         <div className="min-w-0 space-y-1">
           {city && <p className="v6-h2 text-petrol">{city}</p>}
           <ul className="text-sm text-ink-muted">{dates.map(date => <li key={date.id}>

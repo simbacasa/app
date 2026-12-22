@@ -50,9 +50,7 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
   const { title, caption, art, from, host } = illustratedScene(place, category, de);
   const home = category === "home";
   const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
-  const label = de
-    ? (home ? "Ein erfundenes Zuhause" : "Eine erfundene Wohnsuche")
-    : (home ? "An imagined home" : "An imagined home search");
+  const label = de ? "Ein kleiner Tagtraum." : "A little daydream.";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
     className={`${home ? polaroidGridCard : profileStickerFrame} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
     {home ? <div data-postcard-media className="w-full p-[5px] sm:p-2">
@@ -60,7 +58,7 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
         <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}
           alt={alt} className={styles.editorialHomeImage} />
       </div>
-    </div> : <div data-postcard-sticker className="p-2"><ProfileSticker size="medium" singleLineName name={title}
+    </div> : <div data-postcard-sticker className="p-2"><ProfileSticker size="medium" name={title}
       image={`/brand/noticeglobe/illustrations/${art}.webp`} preferences={characterSticker(String(art))} /></div>}
     <div lang={de ? "de" : "en"} data-postcard-copy className="min-w-0 self-center break-words">
       <div className="pt-2">

@@ -29,7 +29,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
       <div className="mb-2"><BackLink href={postsHref}>Back to My Posts</BackLink></div>
       <h1 className="text-2xl font-medium tracking-tight">Write a review</h1>
       <div className="mt-4 flex items-center gap-3">
-        <ProfileSticker size="compact" singleLineName name={name} image={stay.other.image} preferences={stay.other.profileSticker} />
+        <ProfileSticker size="compact" name={name} image={stay.other.image} preferences={stay.other.profileSticker} />
         <div className="min-w-0">
           <p className="text-sm text-ink-soft">
             Arrangement for {stay.listingTitle}

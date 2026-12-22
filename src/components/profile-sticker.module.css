@@ -2,6 +2,8 @@
   display: block;
   width: 100%;
   min-width: 0;
+  align-self: start;
+  block-size: fit-content;
   container-type: inline-size;
   border-radius: 11% / 9%;
   box-shadow: 1px 2px 3px #57452b23;
@@ -24,17 +26,17 @@
 
 .frame {
   display: block;
-  padding: 3.5cqi;
-  border: 1px solid #d5ccbd;
+  padding: 4.5cqi;
+  box-shadow: inset 0 0 0 1cqi #d5ccbd;
   border-radius: 10cqi 6cqi 11cqi 7cqi;
   background: #faf6ef;
 }
 
 .inner {
   display: block;
-  padding: 4cqi;
+  padding: 5cqi;
   overflow: hidden;
-  border: 1px solid #014e4c48;
+  box-shadow: inset 0 0 0 1cqi #014e4c48;
   border-radius: 7cqi 4cqi 8cqi 5cqi;
   background-color: var(--sticker-colour);
 }
@@ -49,6 +51,7 @@
 .portrait img {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
   border-radius: 3cqi 1cqi 4cqi 2cqi;
   object-fit: cover;
@@ -62,29 +65,13 @@
 
 .name {
   display: block;
-  overflow-wrap: anywhere;
   margin-top: 2cqi;
+  overflow: hidden;
   color: #014e4c;
   text-align: center;
-  font: clamp(.875rem, 14cqi, 1.5rem)/1.05 var(--font-retro);
-}
-
-.compact .name,
-.medium .name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  min-block-size: 2lh;
-  overflow: hidden;
-}
-
-.sticker .singleLineName {
-  display: block;
-  min-block-size: 0;
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: clamp(.625rem, 14cqi, 1.5rem);
+  font: min(14cqi, 1.5rem)/14.7cqi var(--font-retro);
 }
 
 a:not([data-artwork-link], [data-listing-trigger]):has(> .sticker) { cursor: pointer; }

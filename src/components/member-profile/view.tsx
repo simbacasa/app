@@ -276,7 +276,7 @@ function ConnectionGroup({ id, heading, people, localeQuery, fallback }: {
         const name = person.name?.trim() || fallback;
         return <li key={person.id}>
           <Link href={`/members/${encodeURIComponent(person.id)}${localeQuery}`} aria-label={name}>
-            <ProfileSticker singleLineName name={name} image={person.image} preferences={person.profileSticker} />
+            <ProfileSticker name={name} image={person.image} preferences={person.profileSticker} />
           </Link>
         </li>;
       })}

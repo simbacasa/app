@@ -49,7 +49,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
     duration,
     request.datesFlexible ? (de ? "Flexibler Einzug" : "Flexible move-in") : null,
   ].filter(Boolean).join(" · ");
-  const portrait = <ProfileSticker size={discovery ? "medium" : "full"} singleLineName={discovery} name={name} image={identity?.image} preferences={identity?.profileSticker}
+  const portrait = <ProfileSticker size={discovery ? "medium" : "full"} name={name} image={identity?.image} preferences={identity?.profileSticker}
     className={discovery ? undefined : "mx-auto max-w-40"} />;
   const headingClass = "public-card-title text-petrol-deep no-underline underline-offset-2";
   const description = publishedSearchHomeTypes[locale][request.roomType];
