@@ -328,11 +328,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {/* Just posted: say so, then the ranked list does the rest. */}
       {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
-        <Moment title={tab === "people" ? "Your home is on the map!" : "Your search is on the map!"} className="mt-5 max-w-xl">
+        <Moment title={tab === "people" ? "Your home is on the map!" : "Your search is on the map!"} className="mt-5 max-w-xl" postKind={tab === "people" ? "offer" : "search"}>
           {tab === "people"
             ? "Here's who's looking, best fit with your home first. Only members can get in touch."
             : "Homes that best fit your search appear first. Members with a suitable home can find your search too."}{" "}
-          <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
+          <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link post-category-link" data-post-accent={tab === "people" ? "offer" : "search"}>
             {tab === "people" ? "See your post" : "See your search"}
           </Link>
           {publishedSharePath && <div>
@@ -348,7 +348,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <div className="explore-toolbar">
         <nav aria-label="What to explore" className="explore-tabs flex min-w-0 items-end gap-1.5">
           {(["homes", "people"] as const).map((t) => (
-            <Link key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} scroll={false}
+            <Link key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} data-post-accent={t === "homes" ? "offer" : "search"} scroll={false}
                   className="retro-tab justify-center whitespace-nowrap max-md:px-2 max-md:text-sm max-md:aria-[current=page]:min-h-11 max-md:aria-[current=page]:pt-0">
               {t === "homes" ? (de ? "Wohnangebote" : "Home offers") : (de ? "Wohnungssuchende" : "Home seekers")}
             </Link>

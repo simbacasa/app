@@ -756,7 +756,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         <PlaceInput key={city ?? "world"} id="globe-city" place={null} initialText={city === null ? undefined : cities[city].label} onChange={place => { if (place) chooseCity(cities.indexOf(place)); }} onClear={city === null ? undefined : () => chooseCity(null)} localPlaces={cities} placeholder={de ? "Weltweit" : "Worldwide"} />
       </div>
       <div className={styles.filters} aria-label={de ? "Aktivität" : "Activity"} role="group">
-        {(["all","home","search"] as const).map(type => <button key={type} className="btn btn-secondary" aria-pressed={filter === type} onClick={() => {setFilter(type);setCluster(undefined);setDetail(undefined);rail.current?.scrollTo({left:0});}}>{labels[type]}</button>)}
+        {(["all","home","search"] as const).map(type => <button key={type} className="btn btn-secondary" aria-pressed={filter === type} data-post-accent={filter === type && type !== "all" ? type === "home" ? "offer" : "search" : undefined} onClick={() => {setFilter(type);setCluster(undefined);setDetail(undefined);rail.current?.scrollTo({left:0});}}>{labels[type]}</button>)}
       </div>
     </div>}
     <div className={`${styles.composition} ${side && !artwork && !discovery ? styles.side : ""}`}>
@@ -938,7 +938,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             </p>}
             <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
               {(["home", "search"] as const).map(kind => <button key={kind} type="button"
-                className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind}
+                className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind} data-post-accent={activeTab === kind ? kind === "home" ? "offer" : "search" : undefined}
                 onClick={() => { setTab(kind); setSlide(0); }}>{cityTabLabels[kind]}</button>)}
             </div>
             {surroundingScope && <div role="group" aria-label={de ? "Gebiet auswählen" : "Destination scope"} className={styles.destinationFilter}>
@@ -979,7 +979,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                 </div>}
                 {!live?.restricted && <div className={styles.contextLinks}>
                   <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
-                  <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
+                  <Link className={`v6-link post-category-link font-retro ${styles.contextLink}`} data-post-accent={activeTab === "home" ? "offer" : "search"} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
                 </div>}
               </div>
             )}
@@ -1021,8 +1021,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
 export function NoticeGlobeMarketplace({ de }: { de: boolean }) {
   return (
     <nav className={styles.marketplaceLinks} aria-label={de ? "Entdecken" : "Explore homes and searches"}>
-      <Link className="btn btn-primary" href={de ? "/explore?tab=homes&lang=de" : "/explore?tab=homes"}>{de ? "Alle Angebote ansehen ›" : "See all homes ›"}</Link>
-      <Link className="btn btn-primary" href={de ? "/explore?tab=people&lang=de" : "/explore?tab=people"}>{de ? "Alle Gesuche ansehen ›" : "See all searches ›"}</Link>
+      <Link className="btn btn-primary" data-post-accent="offer" href={de ? "/explore?tab=homes&lang=de" : "/explore?tab=homes"}>{de ? "Alle Angebote ansehen ›" : "See all homes ›"}</Link>
+      <Link className="btn btn-primary" data-post-accent="search" href={de ? "/explore?tab=people&lang=de" : "/explore?tab=people"}>{de ? "Alle Gesuche ansehen ›" : "See all searches ›"}</Link>
     </nav>
   );
 }
@@ -1036,7 +1036,7 @@ function EmptyListingCategory({ de, city, tab, prefill, preview }: {
     <p>{message}</p>
     <div className={styles.emptyPostcardActions}>
       {actions.map(({ kind, label }) => preview
-        ? <span key={kind} className="btn btn-secondary">{label}</span>
+        ? <span key={kind} data-post-accent={kind} className="btn btn-secondary">{label}</span>
         : <PublishingQuickStart key={kind} kind={kind} locale={de ? "de" : "en"} prefill={prefill} className="btn btn-secondary">{label}</PublishingQuickStart>)}
     </div>
   </div>;

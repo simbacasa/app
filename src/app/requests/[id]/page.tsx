@@ -162,7 +162,7 @@ export default async function RequestPage({ params, searchParams }: {
       </div>
       {status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && justPosted && status === "open" && (
-        <Moment title="Your search is up." className="mb-6 max-w-md">
+        <Moment postKind="search" title="Your search is up." className="mb-6 max-w-md">
           Your search is on Explore under Home seekers. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
         </Moment>
       )}
@@ -209,7 +209,7 @@ export default async function RequestPage({ params, searchParams }: {
               <h3 id="home-search-match" className="font-retro text-xl text-petrol">{de ? "Könnte dein Zuhause passen?" : "Could your home be a match?"}</h3>
               <p className="mt-2 text-sm text-ink-muted">
                 {de ? "Verglichen mit deinem Angebot " : "Compared with your offer "}
-                <Link className="v6-link" href={`/listing/${match.home.id}${de ? "?lang=de" : ""}`}>{match.home.title}</Link>.
+                <Link className="v6-link post-category-link" data-post-accent="offer" href={`/listing/${match.home.id}${de ? "?lang=de" : ""}`}>{match.home.title}</Link>.
               </p>
               <div className="mt-2"><FitMeter percent={match.fit.percent} unknown={match.fit.unknown} label={de
                 ? (match.fit.percent === 100 ? "Die Angebote passen zusammen" : "Details abgleichen")

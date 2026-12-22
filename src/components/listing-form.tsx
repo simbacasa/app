@@ -940,7 +940,7 @@ export function ListingForm({ existing, fromMyPosts, aiEnabled = false, prefill,
         ) : (
           <Link data-edit-cancel={existing ? "" : undefined} href={existing ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
-        <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
+        <button type="submit" data-post-accent="offer" disabled={saving || photosBusy} className="btn btn-primary">
           {saving ? "Publishing…" : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}
         </button>
       </div>

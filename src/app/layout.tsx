@@ -5,6 +5,8 @@ import { marketplaceApplicationStep, onboardingReady } from "@/lib/onboarding-pr
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { LocalizedSiteFooter } from "@/components/site-footer";
 import { InitialLoading } from "@/components/v6/initial-loading";
+import { postCategoryProperties } from "@/lib/post-category-colours";
+import type { CSSProperties } from "react";
 import { AppScrollRestoration } from "@/components/v6/app-scroll-restoration";
 import { AppViewport } from "@/components/v6/app-viewport";
 import { FormValidationFeedback } from "@/components/v6/form-validation-feedback";
@@ -78,7 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Set the visitor’s local atmosphere before the first homepage paint. */}
         <script dangerouslySetInnerHTML={{ __html: mastheadBootstrap }} />
       </head>
-      <body className="app-shell min-h-screen flex flex-col" suppressHydrationWarning>
+      <body style={postCategoryProperties as CSSProperties} className="app-shell min-h-screen flex flex-col" suppressHydrationWarning>
         <PastelPreview>
           <AppViewport />
           <Suspense fallback={null}><VerificationPrompt /></Suspense>

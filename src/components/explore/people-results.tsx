@@ -140,7 +140,7 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
                 <summary className="v6-link inline-flex min-h-9 cursor-pointer items-center">Another of your homes</summary>
                 <ul className="mt-1 space-y-1">
                   {offers.filter((l) => l.id !== offer.id).map((l) => (
-                    <li key={l.id}><Link href={`/explore?tab=people&offer=${l.id}`} className="v6-link">{l.title}</Link></li>
+                    <li key={l.id}><Link href={`/explore?tab=people&offer=${l.id}`} data-post-accent="offer" className="v6-link post-category-link">{l.title}</Link></li>
                   ))}
                 </ul>
               </details>

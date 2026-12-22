@@ -2689,3 +2689,80 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 [data-offer-composition="beside"] > [data-postcard-meta] { padding-block-start: 0; }
 [data-offer-composition="beside"] > [data-postcard-action] { grid-column: 1 / -1; }
+
+/* Accent the destination of an action. A page or member never inherits a post category. */
+[data-post-accent="offer"] { --post-accent: var(--post-offer); }
+[data-post-accent="search"] { --post-accent: var(--post-search); }
+
+.btn[data-post-accent],
+.explore-publish[data-post-accent],
+.retro-tab[data-post-accent][aria-current="page"],
+.post-category-choice[data-post-accent] {
+  background: var(--post-accent);
+  color: var(--post-accent-ink);
+  border-color: var(--post-accent-ink);
+}
+
+.explore-publish[data-post-accent] {
+  box-shadow: 0 0 0 2px var(--post-accent), 0 0 0 3px var(--post-accent-ink);
+}
+
+.btn[data-post-accent]:hover:not(:disabled),
+.explore-publish[data-post-accent]:hover:not(:disabled),
+.retro-tab[data-post-accent][aria-current="page"]:hover,
+.post-category-choice[data-post-accent]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--post-accent) 92%, var(--post-accent-ink));
+}
+
+.btn[data-post-accent]:active:not(:disabled),
+.explore-publish[data-post-accent]:active:not(:disabled),
+.post-category-choice[data-post-accent]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--post-accent) 87%, var(--post-accent-ink));
+}
+
+.retro-tab[data-post-accent][aria-current="page"],
+.btn[data-post-accent][aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: .21em;
+}
+
+[data-post-accent]:is(a, button, label):focus-visible {
+  outline: 2px solid var(--post-accent-ink);
+  outline-offset: 2px;
+}
+
+.post-category-rule[data-post-accent] {
+  background-image: linear-gradient(var(--post-accent), var(--post-accent));
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+}
+
+.post-category-link[data-post-accent] {
+  text-decoration-line: underline;
+  text-decoration-color: var(--post-accent);
+  text-decoration-thickness: .14em;
+  text-underline-offset: .2em;
+}
+
+.post-category-link[data-post-accent]:is(:hover, :focus-visible) {
+  text-decoration-color: var(--post-accent-ink);
+}
+
+.post-category-selection[data-post-accent]:has(:checked) {
+  background: var(--post-accent);
+  color: var(--post-accent-ink);
+  border-color: var(--post-accent-ink);
+}
+
+[data-post-accent] > .post-category-chevron {
+  color: var(--post-accent-ink);
+  text-shadow: 1px 1px var(--post-accent);
+}
+
+a.post-category-link[data-post-accent] {
+  text-decoration-color: var(--post-accent);
+}
+
+a.post-category-link[data-post-accent]:is(:hover, :focus-visible) {
+  text-decoration-color: var(--post-accent-ink);
+}

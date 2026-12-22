@@ -15,7 +15,7 @@ const options = [
 export function PostChoices({ onChoose }: { onChoose: (kind: PublishingKind) => void }) {
   return <QuickChoices>
     {options.map(({ kind, title, hint, icon }) => (
-      <button key={kind} type="button" onClick={() => onChoose(kind)} className={quickChoiceClass}>
+      <button key={kind} type="button" data-post-accent={kind} onClick={() => onChoose(kind)} className={quickChoiceClass}>
         <QuickChoiceContent icon={icon} title={title} description={hint} />
       </button>
     ))}

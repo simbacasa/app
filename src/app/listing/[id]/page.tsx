@@ -245,7 +245,7 @@ export default async function ListingPage({ params, searchParams }: {
       )}
 
       {isOwner && viewer.idCheckStatus === "verified" && justPosted && listing.status === "published" && (
-        <Moment title="Your home is up." className="mb-6 max-w-md">
+        <Moment postKind="offer" title="Your home is up." className="mb-6 max-w-md">
           It&apos;s on the board now. People searching your dates will find it
           and can say hello on Telegram.
         </Moment>
@@ -287,7 +287,7 @@ export default async function ListingPage({ params, searchParams }: {
             experienceCount={experienceCount}
             contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
             {isOwner ? (
-              <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full">{de ? "Beitrag bearbeiten" : "Edit your post"}</Link>
+              <Link href={withMyPostsOrigin(`/listing/${listing.id}/edit`, from)} className="btn btn-primary w-full" data-post-accent="offer">{de ? "Beitrag bearbeiten" : "Edit your post"}</Link>
             ) : !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>

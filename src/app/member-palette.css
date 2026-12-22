@@ -40,8 +40,8 @@
     background-color: var(--member-cream);
   }
 
-  & .btn-primary:not(.btn-delete, .btn-danger, .btn-butter),
-  & :is(.retro-tab[aria-current="page"], .retro-choice:has(> input:checked), .retro-choice[aria-pressed="true"], .retro-compact-control[aria-pressed="true"], .v6-bottom-nav .taskbar-shortcut[aria-current="page"]) {
+  & .btn-primary:not(.btn-delete, .btn-danger, .btn-butter, [data-post-accent]),
+  & :is(.retro-tab[aria-current="page"]:not([data-post-accent]), .retro-choice:has(> input:checked), .retro-choice[aria-pressed="true"], .retro-compact-control[aria-pressed="true"], .v6-bottom-nav .taskbar-shortcut[aria-current="page"]) {
     background-color: var(--member-interaction);
     border-color: var(--member-edge);
     color: var(--member-ink);
@@ -49,17 +49,17 @@
     --button-shadow: #00525340;
   }
 
-  & .btn-primary:not(.btn-delete, .btn-danger, .btn-butter):hover:not(:disabled) {
+  & .btn-primary:not(.btn-delete, .btn-danger, .btn-butter, [data-post-accent]):hover:not(:disabled) {
     background-color: var(--member-interaction-hover);
   }
 
-  & :is(.btn-secondary:not([aria-pressed="true"]), .field:not([aria-invalid="true"], [data-validation-error])) {
+  & :is(.btn-secondary:not([aria-pressed="true"], [data-post-accent]), .field:not([aria-invalid="true"], [data-validation-error])) {
     background-color: var(--member-ivory);
     border-color: var(--member-edge);
     color: var(--member-ink);
   }
 
-  & .btn-secondary:not([aria-pressed="true"]):hover:not(:disabled) {
+  & .btn-secondary:not([aria-pressed="true"], [data-post-accent]):hover:not(:disabled) {
     background-color: var(--color-petrol-tint);
   }
 

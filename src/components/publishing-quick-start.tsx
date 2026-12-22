@@ -51,7 +51,7 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
 
   return (
     <>
-      <button ref={trigger} type="button" lang={locale} aria-haspopup="dialog" className={`action-text ${className}`} onClick={start}>
+      <button ref={trigger} type="button" lang={locale} data-post-accent={kind} aria-haspopup="dialog" className={`action-text ${className}`} onClick={start}>
         {children}
       </button>
       {open && <PublishingWindow kind={kind} entry={entry} error={error} onClose={close} />}

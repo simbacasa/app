@@ -1,3 +1,4 @@
+import type { PostCategory } from "@/lib/post-category-colours";
 import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
 import { featuredGlobeDestinations, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
@@ -326,13 +327,13 @@ function NoticeboardCards({ homes, people, viewer, hosts, locale, type = "all", 
     return params.size ? `/explore?${params}` : "/explore";
   }
   return <div>
-        {type !== "search" && <NoticeboardSection id="board" title={de ? "Neue Wohnungsangebote." : "Recent home offers."}
+        {type !== "search" && <NoticeboardSection kind="offer" id="board" title={de ? "Neue Wohnungsangebote." : "Recent home offers."}
           browse={de ? "Alle Angebote ansehen ›" : "See all homes ›"}
           href={explore("homes")}
           empty={homes.length === 0 && (de ? "Noch keine aktuellen Wohnungsangebote." : "No recent home offers yet.")}>
           {homes.map(home => <li key={home.id} className={noticeboardCardSlot}><HomeRow home={home} locale={locale} homepageHost={hosts.get(home.id) ?? null} /></li>)}
         </NoticeboardSection>}
-        {type !== "home" && <NoticeboardSection id="board-people" title={de ? "Neue Wohnungsgesuche." : "Recent home searches."}
+        {type !== "home" && <NoticeboardSection kind="search" id="board-people" title={de ? "Neue Wohnungsgesuche." : "Recent home searches."}
           browse={de ? "Alle Gesuche ansehen ›" : "See all searches ›"}
           href={explore("people")}
           empty={!people?.length && (de ? "Noch keine aktuellen Wohnungsgesuche." : "No recent home searches yet.")}>
@@ -343,14 +344,15 @@ function NoticeboardCards({ homes, people, viewer, hosts, locale, type = "all", 
 
 const noticeboardCardSlot = "flex min-w-0 shrink-0 basis-[88%] snap-start sm:basis-auto";
 
-function NoticeboardSection({ id, title, browse, href, empty, children }: {
+function NoticeboardSection({ kind, id, title, browse, href, empty, children }: {
+  kind: PostCategory;
   id: string; title: string; browse: string; href: string; empty: string | false; children: React.ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="mt-4 first:mt-0 lg:mt-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h3 id={id} className="v6-h2">{title}</h3>
-        <Link href={href} className="v6-link retro inline-flex min-h-11 items-center text-lg">{browse}</Link>
+        <Link href={href} data-post-accent={kind} className="v6-link post-category-link retro inline-flex min-h-11 items-center text-lg">{browse}</Link>
       </div>
       {empty ? <p className="mt-2 text-sm text-ink-muted">{empty}</p> : (
         <ul className="noticeboard-grid flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-1 pb-1 pt-3 max-sm:-mx-1 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible lg:gap-8">

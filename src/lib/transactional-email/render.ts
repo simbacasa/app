@@ -1,3 +1,4 @@
+import { postCategoryColour, type PostCategory } from "../post-category-colours";
 import { searchAlertPanorama } from "./search-alert-art";
 import { illustratedOfferArtwork, illustratedOfferLabel } from "../sharing-illustration";
 import { searchAlertEmailAction, searchAlertClosing, searchAlertCopy, searchAlertEmailText, searchAlertEmailOverflow, searchAlertListings, type SearchAlertMessage } from "../search-alert-message";
@@ -47,7 +48,12 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = assets) {
   const postcard = panorama ? `<tr><td bgcolor="#E7DBC8"><img src="${escape(assetOrigin)}/${panorama.file}" width="${mailWidth}" alt="${escape(panorama.alt)}" style="display:block;width:100%;max-width:${mailWidth}px;height:auto;border:0;image-rendering:pixelated;color:#014E4C"></td></tr>` : copy.placement === "postcard" ? `<tr><td style="padding:8px 8px 0"><img class="postcard" src="${assetOrigin}/${copy.lion}" alt="" width="542" style="display:block;width:100%;max-width:542px;height:auto;image-rendering:pixelated;border:0"></td></tr>` : "";
   const heading = `<h1 class="heading" style="font:normal 32px/1.15 Georgia,Times New Roman,serif;color:#014E4C;margin:0 ${copy.placement === "heading" ? "0 0 0" : "0 15px"}">${escape(copy.heading)}</h1>`;
   const headingBlock = copy.placement === "heading" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr><td valign="middle" style="padding:0 12px 0 0">${heading}</td><td valign="middle" width="112">${picture}</td></tr></table>` : heading;
-  const button = copy.action ? `{{#action_url}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 13px;"><tr><td class="action-cell" align="center" bgcolor="#A9C9BF" style="background-color:#A9C9BF;border:1px solid #014E4C;border-radius:0;mso-padding-alt:13px 15px;"><a class="action-link" href="{{action_url}}" style="display:block;padding:13px 15px;color:#102624;text-decoration:none;font:bold 15px/22px Courier New,monospace">${escape(copy.action)}</a></td></tr></table>{{/action_url}}` : "";
+  const actionKind = scenario === "reactivated-combined-offer" ? "offer"
+    : scenario === "reactivated-combined-search" ? "search" : undefined;
+  const actionBackground = actionKind ? postCategoryColour[actionKind] : "#A9C9BF";
+  const actionBorder = actionKind ? postCategoryColour.ink : "#014E4C";
+  const actionInk = actionKind ? postCategoryColour.ink : "#102624";
+  const button = copy.action ? `{{#action_url}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 13px;"><tr><td${actionKind ? "" : ' class="action-cell"'} align="center" bgcolor="${actionBackground}" style="background-color:${actionBackground};border:1px solid ${actionBorder};border-radius:0;mso-padding-alt:13px 15px;"><a${actionKind ? "" : ' class="action-link"'} href="{{action_url}}" style="display:block;padding:13px 15px;color:${actionInk};text-decoration:none;font:bold 15px/22px Courier New,monospace">${escape(copy.action)}</a></td></tr></table>{{/action_url}}` : "";
   const contract = scenario === "membership-contract";
   const termsHeading = contract ? `<h2 class="body-copy" style="${paragraph}margin:0 0 12px;font-weight:bold">${de ? "Vertragsbedingungen" : "Membership terms"}</h2>` : "";
   const delivery = `<div class="body-copy${record.has(scenario) ? " record-box" : ""}" style="${paragraph}${record.has(scenario) ? "margin:16px 0 17px;padding:12px 14px;border:1px solid #D5CDB8;background:#F0E7D5;" : "margin:0 0 17px;"}">${termsHeading}{{#message_lines}}{{line}}<br>{{/message_lines}}</div>`;
@@ -166,10 +172,11 @@ function alertLink(url: string, label: string) {
   return `<a class="text-link" style="color:#014E4C" href="${escape(safeAction(url))}">${escape(label)}</a>`;
 }
 
-function alertButton(url: string, label: string) {
+function alertButton(url: string, label: string, kind: PostCategory) {
+  const colour = postCategoryColour[kind];
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:14px"><tr>
-<td class="action-cell" bgcolor="#A9CDC4" style="background-color:#A9CDC4;border:1px solid #49807A;mso-padding-alt:10px 15px">
-<a class="action-link" style="display:block;padding:10px 15px;color:#153F3D;text-decoration:none;font:bold 15px/21px Courier New,monospace" href="${escape(safeAction(url))}">${escape(label)}</a>
+<td bgcolor="${colour}" style="background-color:${colour};border:1px solid ${postCategoryColour.ink};mso-padding-alt:10px 15px">
+<a style="display:block;padding:10px 15px;color:${postCategoryColour.ink};text-decoration:none;font:bold 15px/21px Courier New,monospace" href="${escape(safeAction(url))}">${escape(label)}</a>
 </td></tr></table>`;
 }
 
@@ -190,7 +197,7 @@ style="display:block;width:100%;height:auto;border:0;color:#315451">` : "";
     const title = instant ? escape(listing.title) : alertLink(listing.url, listing.title);
     const details = `<h2 class="alert-listing-title" style="font:normal ${instant ? 28 : 21}px/1.18 Georgia,serif;color:#014E4C;margin:0 0 6px;overflow-wrap:anywhere">${title}</h2>
 ${listing.details.filter(line => line !== illustratedOfferLabel).map(line => `<div${line === listing.price ? ' style="font-weight:bold;font-size:16px"' : ""}>${escape(line)}</div>`).join("")}`;
-    return instant ? `<div style="margin:0 0 22px">${frame}<div style="padding-top:14px">${details}${alertButton(listing.url, "View home")}</div></div>`
+    return instant ? `<div style="margin:0 0 22px">${frame}<div style="padding-top:14px">${details}${alertButton(listing.url, "View home", "offer")}</div></div>`
       : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 19px;table-layout:fixed">
 <tr><td width="38%" valign="top">${frame}</td><td class="body-copy" valign="top" style="${paragraph}padding-left:12px;font-size:14px">${details}</td></tr></table>`;
   }).join("");
@@ -201,7 +208,7 @@ ${overflow.items.map(item => `<div style="margin:0 0 13px"><h3 class="alert-list
 ${overflow.remaining ? `<p>${overflow.remaining} more in your matching results.</p>` : ""}` : "";
   return `<p style="margin:0 0 12px">${escape(copy.greeting)}</p><p style="margin:0 0 17px">${escape(copy.intro)}</p>${entries}
 ${compact}
-${!instant ? alertButton(copy.all.url, searchAlertEmailAction(copy)) : ""}
+${!instant ? alertButton(copy.all.url, searchAlertEmailAction(copy), copy.all.label === "View all matching homes" ? "offer" : "search") : ""}
 <p style="margin:22px 0 0">${escape(searchAlertClosing).replace("\n", "<br>")}</p>`;
 }
 

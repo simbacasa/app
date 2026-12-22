@@ -114,7 +114,7 @@ export function ContactReveal(props: ContactSource & {
 
   return (
     <div className="min-w-0 space-y-2">
-      <button type="button" onClick={openContact} disabled={loading} aria-busy={loading}
+      <button type="button" data-post-accent={overview || props.kind === "profile" ? undefined : props.kind ?? "offer"} onClick={openContact} disabled={loading} aria-busy={loading}
         className={`relative z-10 ${buttonClass}`}>
         {icon}{buttonLabel}
       </button>

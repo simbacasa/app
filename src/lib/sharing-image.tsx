@@ -1,3 +1,4 @@
+import { postCategoryColour } from "./post-category-colours";
 import { illustratedOfferLabel } from "./sharing-illustration";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,7 +18,7 @@ const fonts = (["fraunces", "inter", "vt323"] as const).map(name => ({
   load: () => readFile(join(process.cwd(), "src/lib/membership-pdf-assets", `${name}.ttf`)),
 }));
 const cream = "#faf4e9";
-const ink = "#004f50";
+const ink = postCategoryColour.ink;
 const labelFont = "vt323";
 
 export async function renderSharingImage({ kind, format, post, source, treatment }: {
@@ -27,7 +28,7 @@ export async function renderSharingImage({ kind, format, post, source, treatment
   const size = sharingFormats[format];
   const wide = format === "landscape";
   const story = format === "story";
-  const accent = kind === "offer" ? "#b4d7ce" : "#e1d8ed";
+  const accent = postCategoryColour[kind];
   const inset = wide ? 36 : 58;
   const wordmarkWidth = wide ? 210 : 250;
   const characters = Array.from(post.title);

@@ -55,6 +55,15 @@ describe("approved transactional email collection", () => {
     }
   });
 
+  it("uses category colours only for the corresponding post reactivation action", () => {
+    expect(renderEmailTemplate({ scenario: "reactivated-combined-offer", locale: "en" }))
+      .toContain('bgcolor="#A8CCC2"');
+    expect(renderEmailTemplate({ scenario: "reactivated-combined-search", locale: "en" }))
+      .toContain('bgcolor="#E7C3A8"');
+    expect(renderEmailTemplate({ scenario: "verify-email", locale: "en" }))
+      .toContain('bgcolor="#A9C9BF"');
+  });
+
   it("uses the approved window style, postcard or heading artwork, without preview-only values", () => {
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {

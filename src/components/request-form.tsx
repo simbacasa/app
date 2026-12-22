@@ -625,7 +625,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         ) : (
           <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
-        <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
+        <button type="submit" data-post-accent="search" disabled={saving || invalidDates} className="btn btn-primary">
           {saving ? "Posting…" : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
         </button>
       </div>

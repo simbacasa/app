@@ -7,21 +7,22 @@ import { sharingImagePath, type PersonalArtwork } from "@/lib/sharing-paths";
 
 export function SharePost({ path, title, detail }: { path: string; title: string; detail?: string }) {
   const [open, setOpen] = useState(false);
+  const kind = path.startsWith("/share/search/") ? "search" : "offer";
   return <>
-    <button type="button" className="v6-link inline-flex min-h-11 items-center gap-2 text-sm" aria-haspopup="dialog"
+    <button type="button" data-post-accent={kind} className="v6-link post-category-link inline-flex min-h-11 items-center gap-2 text-sm" aria-haspopup="dialog"
       onClick={() => setOpen(true)}>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
         <path d="M9 1h2v2h2v2h-2v2H9V7H6v1H4v2H2v3H1V9h1V7h2V5h2V4h3z" />
       </svg>
       Share post
     </button>
-    {open && <ShareWindow path={path} title={title} detail={detail} onClose={() => setOpen(false)} />}
+    {open && <ShareWindow kind={kind} path={path} title={title} detail={detail} onClose={() => setOpen(false)} />}
   </>;
 }
 
 const artworkLabels = { illustration: "SimbaCasa illustration", photo: "My profile picture", lion: "My little lion" } as const;
 
-function ShareWindow({ path, title, detail, onClose }: { path: string; title: string; detail?: string; onClose: () => void }) {
+function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostKind; path: string; title: string; detail?: string; onClose: () => void }) {
   const url = new URL(path, window.location.origin).href;
   const [message, setMessage] = useState("");
   const [options, setOptions] = useState<PersonalArtwork[]>([]);
@@ -119,7 +120,7 @@ function ShareWindow({ path, title, detail, onClose }: { path: string; title: st
         <h3 className="font-retro text-xl">Share link</h3>
         <input ref={linkField} aria-label="Post link" className="field text-sm" readOnly value={url} onFocus={event => event.currentTarget.select()} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-secondary" onClick={() => void share(false)}>Copy link</button>
+          <button type="button" data-post-accent={kind} className="btn btn-secondary" onClick={() => void share(false)}>Copy link</button>
           <a className="btn btn-secondary" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(url)}`}>WhatsApp</a>
           <a className="btn btn-secondary" target="_blank" rel="noopener noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(url)}`}>Telegram</a>
           {typeof navigator.share === "function" && <button type="button" className="btn btn-secondary" onClick={() => void share(true)}>Share…</button>}
@@ -138,8 +139,8 @@ function ShareWindow({ path, title, detail, onClose }: { path: string; title: st
           <div className="min-w-0 space-y-2">
             {options.length > 0 && <fieldset className="space-y-1">
               <legend className="font-retro text-lg">Artwork</legend>
-              {(["illustration", ...options] as const).map(option => <label key={option}
-                className="flex min-h-11 cursor-pointer items-center gap-2 border border-line px-2 font-retro text-lg leading-tight has-checked:border-petrol has-checked:bg-petrol-tint focus-within:outline-2">
+              {(["illustration", ...options] as const).map(option => <label key={option} data-post-accent={option === artwork ? kind : undefined}
+                className="post-category-selection flex min-h-11 cursor-pointer items-center gap-2 border border-line px-2 font-retro text-lg leading-tight has-checked:border-petrol has-checked:bg-petrol-tint focus-within:outline-2">
                 <input type="radio" name="sharing-artwork" checked={option === artwork} disabled={saving}
                   onChange={() => { setArtwork(option); setPreview(undefined); setPreviewFailed(false); }} />
                 {artworkLabels[option]}
@@ -147,8 +148,8 @@ function ShareWindow({ path, title, detail, onClose }: { path: string; title: st
             </fieldset>}
             {artwork === "photo" && <p className="text-sm">Anyone who receives this image can see and redistribute your photo.</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary max-w-full whitespace-normal" disabled={saving} onClick={() => void save("portrait")}>Save sharing card</button>
-              <button type="button" className="btn btn-secondary max-w-full whitespace-normal" disabled={saving} onClick={() => void save("story")}>Save story</button>
+              <button type="button" className="btn btn-secondary max-w-full whitespace-normal" disabled={saving} data-post-accent={kind} onClick={() => void save("portrait")}>Save sharing card</button>
+              <button type="button" className="btn btn-secondary max-w-full whitespace-normal" disabled={saving} data-post-accent={kind} onClick={() => void save("story")}>Save story</button>
             </div>
             <p className="text-sm text-ink-muted">For Instagram Stories, save the story and add the copied post link with Instagram’s link sticker.</p>
           </div>

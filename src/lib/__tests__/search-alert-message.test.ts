@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { searchAlertCopy, searchAlertTelegram, type SearchAlertListing, type SearchAlertMessage } from "../search-alert-message";
+import { postCategoryColour } from "../post-category-colours";
 import { renderTransactionalEmail } from "../transactional-email/render";
 
 const home = {
@@ -21,6 +22,7 @@ describe("search alert communication", () => {
     expect(html).toContain("A new home in Berlin.");
     expect(html).toContain("search-alert-berlin.png");
     expect(html).toContain(">View home<");
+    expect(html).toContain(`bgcolor="${postCategoryColour.offer}"`);
     expect(html).toContain("/api/shared-cover/1?illustration=1");
     expect(html).toContain("alt=\"Cover photograph of An attic &amp; garden &lt;Berlin&gt;\"");
     expect(html).not.toContain("Born in Berlin");
@@ -38,6 +40,7 @@ describe("search alert communication", () => {
     expect(html).toContain('width="190"');
     expect(html).toContain('search-alert-noticeglobe.png');
     expect(html).toContain(">View matching searches<");
+    expect(html).toContain(`bgcolor="${postCategoryColour.search}"`);
     expect(html).not.toContain(">View listing<");
     expect(text).toContain("View matching searches:");
     expect(searchAlertCopy({ ...message, listings: [home, home] }).all.url).toContain("/explore?mine=7");

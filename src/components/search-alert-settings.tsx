@@ -116,7 +116,7 @@ export function ManageSearchAlerts({ id, options, initial, linkMode }: {
     </summary>
     <form onSubmit={save} className="space-y-3 pb-3">
       <SearchAlertFields options={available} value={value} onTelegramConnected={() => setTelegramConnected(true)} onChange={choice => { setValue(choice); setMessage(""); }} />
-      <button type="submit" className="btn btn-secondary" disabled={saving || !searchAlertChoiceComplete(value, available)}>Save alerts</button>
+      <button type="submit" data-post-accent="search" className="btn btn-secondary" disabled={saving || !searchAlertChoiceComplete(value, available)}>Save alerts</button>
       {message && <p role="status" className="text-sm">{message}</p>}
     </form>
   </details>;

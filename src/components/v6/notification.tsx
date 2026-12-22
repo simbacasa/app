@@ -1,3 +1,4 @@
+import type { PostCategory } from "@/lib/post-category-colours";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
@@ -5,9 +6,10 @@ type Tone = "info" | "success" | "action" | "error";
 type Icon = "transmission" | "profile" | "post";
 
 export function Notification({
-  tone = "info", icon, title, children, action, className = "", announce,
+  tone = "info", icon, title, children, action, className = "", announce, postKind,
 }: {
   tone?: Tone;
+  postKind?: PostCategory;
   icon?: Icon;
   title?: string;
   children?: ReactNode;
@@ -17,7 +19,7 @@ export function Notification({
 }) {
   const priority = announce ?? (tone === "error" ? "assertive" : "polite");
   return (
-    <div className={`status-notice status-notice--${tone} ${className}`}>
+    <div data-post-accent={postKind} className={`status-notice status-notice--${tone} ${className}`}>
       <NoticeIcon tone={tone} icon={icon} />
       <div className="status-notice__body" role={priority === "off" ? undefined : priority === "assertive" ? "alert" : "status"}>
         {title && <div className="status-notice__title">{title}</div>}
