@@ -1,3 +1,5 @@
+import { ManageSearchAlerts } from "@/components/search-alert-settings";
+import { searchAlertOptions } from "@/lib/search-alert-settings";
 import { SharePost } from "@/components/post-sharing";
 import { shareablePosts, sharedPostPath } from "@/lib/shared-posts";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
@@ -42,12 +44,16 @@ import { formatRate } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Posts · SimbaCasa" };
 
-export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ feedback?: string; lang?: string; from?: string }> }) {
+export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ feedback?: string; lang?: string; from?: string; searchAlerts?: string; searchAlert?: string }> }) {
   const [user, query] = await Promise.all([currentUser(), searchParams]);
   const from = myPostsOrigin(query.from);
-  if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin("/my-listings", from) })}`);
+  const linkMode = query.searchAlerts === "manage" || query.searchAlerts === "off" ? query.searchAlerts : undefined;
+  const linkedId = typeof query.searchAlert === "string" && /^[1-9]\d*$/.test(query.searchAlert) ? query.searchAlert : undefined;
+  const alertPath = linkMode ? `?searchAlerts=${linkMode}${linkedId ? `&searchAlert=${linkedId}#search-alert-${linkedId}` : "#my-posts-search"}` : "";
+  const returnTo = withMyPostsOrigin(`/my-listings${alertPath}`, from);
+  if (!user) redirect(`/sign-in?${new URLSearchParams({ next: returnTo })}`);
 
-  requireMarketplaceAdmission(user, withMyPostsOrigin("/my-listings", from));
+  requireMarketplaceAdmission(user, returnTo);
 
   const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
@@ -59,6 +65,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id) : [];
   const coverFor = new Map(covers.map(cover => [cover.listingId, cover.key]));
   const now = new Date();
+  const alerts = searchAlertOptions(user);
   const today = todayInBerlin(now);
   const priority = (attention: boolean, active: boolean) => attention ? 0 : active ? 1 : 2;
   const offerPriority = (post: typeof listings[number]) => priority(
@@ -203,6 +210,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
                     {shareable.search.has(r.id) && <SharePost path={sharedPostPath("search", r.id)} title={`Looking for a home in ${r.city}`} detail={r.city} />}
+                    {alerts && <ManageSearchAlerts id={r.id} options={alerts}
+                      linkMode={linkedId ? linkedId === String(r.id) ? linkMode : undefined : r.matchNotificationTransport ? linkMode : undefined} initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />}
                     {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center">See matching homes</Link>}
                   </>}>
                   {status !== "hidden" && <RequestActions management from={from} language={language} id={r.id} status={status}

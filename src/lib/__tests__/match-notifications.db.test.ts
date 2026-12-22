@@ -4,9 +4,11 @@ import { bestHomeFit, personDetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, createListing as createFixtureListing, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { getRequest, changeSearchPeriod, requestToSearch, saveRequest } from "@/lib/requests";
+import { getRequest, changeSearchPeriod, requestToSearch, saveRequest, updateRequest, deleteRequest } from "@/lib/requests";
 import { todayInBerlin, fromDayNumber } from "@/lib/dates";
-import { notifyListingMatches, notifySearchMatches, sendDailyMatchNotifications } from "@/lib/match-notifications";
+import { notifyListingMatches, sendDailyMatchNotifications } from "@/lib/match-notifications";
+import { searchAlertFields } from "@/lib/search-alert-settings";
+import type { RequestInput } from "@/lib/validation";
 import type { MatchNotificationMode } from "@/lib/match-notification-preference";
 import { TelegramError, TelegramUnreachableError } from "@/lib/telegram-api";
 import { withPostOwnerLock } from "@/lib/post-limits";
@@ -14,7 +16,7 @@ import { withPostOwnerLock } from "@/lib/post-limits";
 const { exchangeRateSnapshot } = vi.hoisted(() => ({ exchangeRateSnapshot: vi.fn() }));
 vi.mock("@/lib/frankfurter-rates", () => ({ exchangeRateSnapshot }));
 
-const deliveries: { chat_id: number; text: string; reply_markup?: unknown }[] = [];
+const deliveries: { chat_id: number; text: string; caption?: string; photo?: string; media?: { media: string; caption: string }[]; disable_notification?: boolean; link_preview_options?: { is_disabled: boolean }; reply_markup?: unknown }[] = [];
 const failures = new Map<number, Error>();
 const allowedChats = new Set<number>();
 const unexpected: string[] = [];
@@ -23,11 +25,11 @@ const testToken = "777777777:fixture-only";
 async function captureTelegram(input: string | URL | Request, init?: RequestInit) {
   const url = input.toString();
   const body = JSON.parse(String(init?.body)) as (typeof deliveries)[number];
-  if (url !== `https://api.telegram.org/bot${testToken}/sendMessage` || !allowedChats.has(body.chat_id)) {
+  if (!["sendMessage", "sendPhoto", "sendMediaGroup"].some(method => url === `https://api.telegram.org/bot${testToken}/${method}`) || !allowedChats.has(body.chat_id)) {
     unexpected.push("Unexpected notification endpoint or recipient");
     throw new Error("Unapproved delivery in the test");
   }
-  deliveries.push(body);
+  deliveries.push({ ...body, text: body.media?.map(item => item.caption).join("\n") ?? body.caption ?? body.text });
   const failure = failures.get(body.chat_id);
   if (failure instanceof TelegramError) return Response.json({
     ok: false, description: failure.description, error_code: failure.code,
@@ -47,6 +49,10 @@ beforeEach(() => {
   unexpected.length = 0;
   failures.clear();
   exchangeRateSnapshot.mockReset();
+  vi.stubEnv("SEARCH_ALERTS_ENABLED", "1");
+  vi.stubEnv("SEARCH_ALERT_DELIVERY_ENABLED", "1");
+  vi.stubEnv("SEARCH_ALERT_TEST_CHAT_IDS", [...allowedChats].join(","));
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:4000");
   vi.stubEnv("TELEGRAM", "on");
   vi.stubEnv("TELEGRAM_BOT_TOKEN", testToken);
   vi.stubGlobal("fetch", captureTelegram);
@@ -64,18 +70,24 @@ async function createListing(sql: NonNullable<typeof db>, hostId: string, status
   return id;
 }
 
-async function search(owner: string, mode: MatchNotificationMode, overrides: { withPets?: boolean; start?: number; end?: number } = {}) {
-  return saveRequest({
+function searchInput(mode: MatchNotificationMode, overrides: { withPets?: boolean; start?: number; end?: number } = {}): RequestInput {
+  return {
     checkIn: fromDayNumber(today + (overrides.start ?? 12)), checkOut: fromDayNumber(today + (overrides.end ?? 32)),
     city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405,
     datesFlexible: false, guests: 1, areas: [], roomType: "either", note: null,
     withPets: overrides.withPets ?? false, withChildren: false, maxBudgetCents: 5000, budgetPeriod: "night",
     needsAnmeldung: false, flintaOnly: false, swapListingId: null, matchNotificationMode: mode,
-  }, owner);
+    matchNotificationTransport: mode === "off" ? null : "telegram",
+  };
+}
+
+async function search(owner: string, mode: MatchNotificationMode, overrides?: Parameters<typeof searchInput>[1]) {
+  return saveRequest(searchInput(mode, overrides), owner);
 }
 
 async function member(suffix: string, telegramId: number, status: "ok" | "blocked" | "unknown" = "ok") {
   allowedChats.add(telegramId);
+  vi.stubEnv("SEARCH_ALERT_TEST_CHAT_IDS", [...allowedChats].join(","));
   const id = "itest_notify_" + suffix;
   await createUser(db!, id, { telegramId });
   await db!`UPDATE users SET bot_dm_status = ${status} WHERE id = ${id}`;
@@ -102,7 +114,8 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(messages(891001)).toHaveLength(1);
   expect(actionUrl(891001)).toContain(`/listing/${offer}`);
-  expect(messages(891001)[0]).toContain("Fits your search");
+  expect(messages(891001)[0]).toContain("Matches your saved search criteria.");
+  expect(deliveries.find(row => row.chat_id === 891001)?.photo).toContain(`/api/sharing/share/offer/${offer}/landscape`);
   expect(messages(891002)).toEqual([]);
   await db!`UPDATE housing_requests SET match_notification_mode = 'daily' WHERE id IN (${first}, ${second})`;
   await sendDailyMatchNotifications();
@@ -112,23 +125,31 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   expect(messages(891001)).toHaveLength(1);
 });
 
-it.skipIf(!hasTestDatabase)("combines the daily search and instant near-match searches without duplicate listings", async () => {
+it.skipIf(!hasTestDatabase)("sends one daily summary for overlapping searches and excludes partial availability", async () => {
   const owner = await member("digest", 891003);
-  const daily = await search(owner, "daily");
-  await search(owner, "instant", { start: 14, end: 34 });
-  const offer = await createListing(db!, host, "published", "One near offer");
-  await db!`UPDATE availability_blocks SET end_day = ${today + 30} WHERE listing_id = ${offer}`;
+  await search(owner, "daily", { end: 29 });
+  await search(owner, "daily", { start: 14, end: 29 });
+  const near = await createListing(db!, host, "published", "One partial offer");
+  await db!`UPDATE availability_blocks SET end_day = ${today + 28} WHERE listing_id = ${near}`;
+  await sendDailyMatchNotifications();
+  expect(messages(891003)).toEqual([]);
+  const offer = await createListing(db!, host, "published", "One qualifying offer");
+  const later = await createListing(db!, host, "published", "Later qualifying offer");
+  await db!`UPDATE listings SET created_at = created_at + 1000 WHERE id = ${later}`;
   await notifyListingMatches(offer);
   expect(messages(891003)).toEqual([]);
   await sendDailyMatchNotifications();
   await sendDailyMatchNotifications();
   const [digest] = messages(891003);
-  expect(messages(891003)).toHaveLength(1);
-  expect(digest).toContain("Almost a match");
-  expect(digest).toMatch(/18 of your 20 nights/);
-  expect(digest.split("One near offer")).toHaveLength(2);
-  expect(actionUrl(891003)).toContain(`/explore?mine=${daily}`);
-  expect(digest.split("Berlin,")).toHaveLength(3);
+  expect(messages(891003)).toHaveLength(2);
+  const [album, companion] = deliveries.filter(row => row.chat_id === 891003);
+  expect(album.media).toHaveLength(2);
+  expect(companion.disable_notification).toBe(true);
+  expect(companion.link_preview_options).toEqual({ is_disabled: true });
+  expect(digest).not.toContain("One partial offer");
+  expect(digest.split("One qualifying offer")).toHaveLength(2);
+  expect(digest.indexOf("Later qualifying offer")).toBeLessThan(digest.indexOf("One qualifying offer"));
+  expect(digest).toContain(`/listing/${offer}`);
 });
 
 it.skipIf(!hasTestDatabase)("rechecks an offer after a hard eligibility change and excludes disconnected or ineligible searches", async () => {
@@ -162,14 +183,14 @@ it.skipIf(!hasTestDatabase)("matches remaining requested dates and stops after t
   await db!`UPDATE availability_blocks SET start_day = ${today + 22} WHERE listing_id = ${offer}`;
   await notifyListingMatches(offer);
   expect(messages(891009)).toHaveLength(1);
-  expect(messages(891009)[0]).toContain(`Berlin, `);
+  expect(messages(891009)[0]).toContain("Berlin");
   expect((await getRequest(id))?.status).toBe("open");
   await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "cover_all", null, tx));
   const later = await createListing(db!, host, "published");
   await notifyListingMatches(later);
   expect(messages(891009)).toHaveLength(1);
   await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", { startDay: today + 22, endDay: today + 32 }, tx));
-  await notifySearchMatches(id);
+  await notifyListingMatches(later);
   expect(messages(891009)).toHaveLength(2);
   expect(actionUrl(891009, 1)).toContain(`/listing/${later}`);
 });
@@ -223,7 +244,7 @@ it.skipIf(!hasTestDatabase)("only notifies a cross-currency exact fit when a cur
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(messages(891021)).toHaveLength(1);
   expect(messages(891021)[0]).toContain("£30");
-  expect(messages(891021)[0]).toContain("£600 for the stay");
+  expect(messages(891021)[0]).toContain("£600 for your requested 20-night stay");
 });
 
 it.skipIf(!hasTestDatabase)("classifies the same offer across search, both detail directions and controlled delivery", async () => {
@@ -285,5 +306,127 @@ it.skipIf(!hasTestDatabase)("classifies the same offer across search, both detai
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(messages(891025)).toHaveLength(1);
   expect(messages(891025)[0]).toContain("€30");
-  expect(messages(891025)[0]).toContain("€650 for the stay");
+  expect(messages(891025)[0]).toContain("€650 for your requested 20-night stay");
+});
+
+it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicated email digest to a verified allowlisted recipient", async () => {
+  const owner = await member("email", 891044);
+  const address = "search-alert@example.test";
+  await db!`UPDATE users SET account_email = ${address}, account_email_verified_at = now() WHERE id = ${owner}`;
+  vi.stubEnv("SEARCH_ALERT_TEST_EMAILS", address);
+  vi.stubEnv("MEMBERSHIP_TEST_EMAILS", address);
+  vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic-only");
+  const mail: { subject: string; htmlbody: string; textbody: string }[] = [];
+  let retry = true;
+  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    if (input.toString() !== "https://cpaas.zoho.eu/v1.1/email") return captureTelegram(input, init);
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.to[0].email_address.address).toBe(address);
+    mail.push(payload);
+    if (retry) return new Response(null, { status: 429, headers: { "Retry-After": "60" } });
+    return Response.json({ request_id: "synthetic-delivery" });
+  });
+  const primary = await search(owner, "off");
+  const overlapping = await search(owner, "off");
+  // A legacy frequency lacks explicit channel consent.
+  await db!`UPDATE housing_requests SET match_notification_mode = 'daily', match_notification_since = 1 WHERE id = ${primary}`;
+  const offer = await createListing(db!, host, "published", "One email offer");
+  await db!`INSERT INTO listing_photos (listing_id, r2_key, sort_order, created_at)
+    VALUES (${offer}, 'samples/homes/altbau-main.jpg', 0, 0)`;
+  await sendDailyMatchNotifications();
+  expect(mail).toHaveLength(0);
+  await db!`UPDATE housing_requests SET match_notification_mode = 'daily', match_notification_since = (SELECT created_at FROM listings WHERE id = ${offer}),
+    match_notification_transport = 'email' WHERE id IN (${primary}, ${overlapping})`;
+  await sendDailyMatchNotifications();
+  expect(mail).toHaveLength(1);
+  await sendDailyMatchNotifications();
+  expect(mail).toHaveLength(1);
+  retry = false;
+  await db!`UPDATE match_notification_deliveries SET retry_at = now() - interval '1 second' WHERE member_id = ${owner}`;
+  await sendDailyMatchNotifications();
+  await sendDailyMatchNotifications();
+  expect(mail).toHaveLength(2);
+  expect(mail[1].subject).toMatch(/^A new home matching your search in /);
+  expect(mail[1].htmlbody).toContain(`searchAlerts=off&amp;searchAlert=${primary}`);
+  expect(mail[1].textbody).toContain("One new home matching your search criteria");
+  expect(mail[1].htmlbody).toContain(`/api/shared-cover/${offer}`);
+  expect(mail[1].htmlbody).toContain("See all matching homes");
+  expect(mail[1].htmlbody).toContain("/my-listings");
+  expect(mail[1].textbody.split("One email offer")).toHaveLength(2);
+  expect(messages(891044)).toEqual([]);
+  await db!`DELETE FROM housing_requests WHERE id = ${primary}`;
+  await db!`UPDATE housing_requests SET match_notification_mode = 'instant', match_notification_transport = 'telegram' WHERE id = ${overlapping}`;
+  await notifyListingMatches(offer);
+  expect(messages(891044)).toEqual([]);
+  await db!`DELETE FROM billing_email_dispatches WHERE key IN
+    (SELECT 'search-alert:' || id FROM match_notification_deliveries WHERE member_id = ${owner})`;
+});
+
+
+it.skipIf(!hasTestDatabase)("uses edited search criteria and never sends after opt-out, expiry or deletion", async () => {
+  const owner = await member("edited-and-disabled", 891051);
+  const expiredOwner = await member("expired", 891052);
+  const deletedOwner = await member("deleted", 891053);
+  const edited = await search(owner, "instant");
+  const expired = await search(expiredOwner, "instant");
+  const deleted = await search(deletedOwner, "instant");
+  await db!`UPDATE housing_requests SET check_in = ${today - 16}, check_out = ${today - 1} WHERE id = ${expired}`;
+  expect(await deleteRequest(deleted, deletedOwner)).toBe(true);
+
+  // The unedited €50/night preference would qualify. The new budget must win.
+  await withPostOwnerLock(owner, tx => updateRequest(edited, { ...searchInput("instant"), maxBudgetCents: 2000 }, owner, tx));
+  const tooExpensive = await createListing(db!, host, "published", "Outside the edited budget");
+  await notifyListingMatches(tooExpensive);
+  for (const id of [891051, 891052, 891053]) expect(messages(id)).toEqual([]);
+
+  await withPostOwnerLock(owner, tx => updateRequest(edited, { ...searchInput("instant"), maxBudgetCents: 3500 }, owner, tx));
+  const fits = await createListing(db!, host, "published", "Inside the edited budget");
+  await notifyListingMatches(fits);
+  expect(messages(891051)).toHaveLength(1);
+  expect(messages(891051)[0]).toContain("Inside the edited budget");
+
+  await withPostOwnerLock(owner, tx => updateRequest(edited, searchInput("off"), owner, tx));
+  expect(await getRequest(edited)).toMatchObject(searchAlertFields("off", null));
+  const afterOptOut = await createListing(db!, host, "published", "Published after opt-out");
+  await notifyListingMatches(afterOptOut);
+  await sendDailyMatchNotifications();
+  expect(messages(891051)).toHaveLength(1);
+  expect(messages(891052)).toEqual([]);
+  expect(messages(891053)).toEqual([]);
+});
+
+it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and separate deposit while hosted delivery stays disabled", async () => {
+  const owner = await member("instant-email", 891054);
+  const address = "instant-alert@example.test";
+  await db!`UPDATE users SET name = 'Anna Example', account_email = ${address}, account_email_verified_at = now() WHERE id = ${owner}`;
+  vi.stubEnv("SEARCH_ALERT_TEST_EMAILS", address);
+  vi.stubEnv("MEMBERSHIP_TEST_EMAILS", address);
+  vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic-only");
+  const mail: { subject: string; htmlbody: string; textbody: string }[] = [];
+  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    if (input.toString() !== "https://cpaas.zoho.eu/v1.1/email") return captureTelegram(input, init);
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.to[0].email_address.address).toBe(address);
+    mail.push(payload);
+    return Response.json({ request_id: "synthetic-instant-delivery" });
+  });
+  const request = await saveRequest({ ...searchInput("instant"), matchNotificationTransport: "email" }, owner);
+  const offer = await createListing(db!, host, "published", "Light-filled Berlin apartment");
+  await db!`UPDATE listings SET deposit_cents = 25000, one_time_mandatory_cost_cents = 5000 WHERE id = ${offer}`;
+  vi.stubEnv("VERCEL_ENV", "preview");
+  await notifyListingMatches(offer);
+  expect(mail).toHaveLength(0);
+  vi.stubEnv("VERCEL_ENV", undefined);
+  await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
+  expect(mail).toHaveLength(1);
+  expect(mail[0].subject).toBe("A new home matching your search in Berlin");
+  expect(mail[0].htmlbody).toContain("A new home in Berlin.");
+  expect(mail[0].htmlbody).toContain("/brand/noticeglobe/illustrations/home-1.webp");
+  expect(mail[0].htmlbody).toContain("Illustrated for now. No photo yet.");
+  expect(mail[0].textbody).toContain("Hi Anna,");
+  expect(mail[0].textbody).toContain("€650 for your requested 20-night stay");
+  expect(mail[0].textbody).toContain("Refundable deposit: €250");
+  expect(mail[0].textbody).toContain(`searchAlerts=off&searchAlert=${request}`);
+  await db!`DELETE FROM billing_email_dispatches WHERE key IN
+    (SELECT 'search-alert:' || id FROM match_notification_deliveries WHERE member_id = ${owner})`;
 });

@@ -197,7 +197,7 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
           AND b.end_day   >  ${today}
       ))
     ORDER BY l.price_per_night_cents ASC, l.id ASC
-    LIMIT 100
+    ${p.matchChangedSince === undefined ? "LIMIT 100" : ""}
   `;
   return { sql, binds: q.values() };
 }

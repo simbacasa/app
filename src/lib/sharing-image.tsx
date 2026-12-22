@@ -1,3 +1,4 @@
+import { illustratedOfferLabel } from "./sharing-illustration";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -65,7 +66,7 @@ export async function renderSharingImage({ kind, format, post, source, treatment
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img alt="" src={`data:image/png;base64,${bytes.toString("base64")}`} style={{ width: "100%", flexGrow: 1, flexBasis: 0, minHeight: 0,
       objectFit: treatment === "cover" || (!wide && treatment === "illustration") ? "cover" : "contain", backgroundColor: treatment === "portrait" ? "#e8ddc7" : paperFrame ? "#fffaf0" : "#f1e7d8" }} />
-    {treatment === "fallback" && <div style={{ fontFamily: labelFont, fontSize: wide ? 23 : 30, padding: "5px 10px" }}>Illustration · property photo unavailable</div>}
+    {treatment === "fallback" && <div style={{ fontFamily: labelFont, fontSize: wide ? 23 : 30, padding: "5px 10px" }}>{illustratedOfferLabel}</div>}
   </div>;
 
   const information = <div style={{ display: "flex", flexDirection: "column", flexShrink: 0, width: wide ? 460 : "100%", alignSelf: "center", gap: wide ? 6 : 8 }}>

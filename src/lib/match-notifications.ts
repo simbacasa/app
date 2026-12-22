@@ -1,243 +1,237 @@
-import { formatFlexibleDuration } from "./flexible-search";
-import { accommodationQuote, formatAdvertisedPrice, recurringCostsUnknown } from "./accommodation-cost";
+import { accommodationQuote } from "./accommodation-cost";
 import { formatMoney } from "./pricing";
-import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, listings, matchNotificationDeliveries, matchNotificationItems, users, type User } from "@/db/schema";
-import { escapeHtml, siteUrl } from "./bot";
-import { formatRange, todayInBerlin } from "./dates";
-import { explainShortfall } from "./matching";
-import { hasAcceptedOnboarding } from "./onboarding-progress";
+import { billingEmailDispatches, housingRequests, listings, matchNotificationDeliveries, matchNotificationItems, users, type User } from "@/db/schema";
+import { siteUrl } from "./message-links";
+import { todayInBerlin, formatRange } from "./dates";
+import { onboardingReady } from "./onboarding-progress";
 import { withPostOwnerLock } from "./post-limits";
-import { getRequest, isActiveRequest, requestFields, requestToSearch, type HousingRequest } from "./requests";
-import { formatRequestedPeriods, requestPeriods } from "./request-periods";
-import { runOpenEndedSearch, runSearch, type ResultListing, type SearchResults } from "./search";
-import { searchHasAvailability, verifiedPostOwner } from "./post-discovery";
-import { isIdVerified } from "./session";
+import { requestFields, requestToSearch, type HousingRequest } from "./requests";
+import { requestPeriods } from "./request-periods";
+import { runOpenEndedSearch, runSearch } from "./search";
+import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
+import { searchAlertsEnabled } from "./search-alert-settings";
+import { loadSharedPost } from "./shared-posts";
+import { accountEmailDeliveryAvailable, sendAccountEmail } from "./billing-email";
+import type { MatchNotificationTransport } from "./match-notification-preference";
 
-type Channel = "instant" | "digest";
-type Quality = "exact" | "near";
+import { searchAlertCopy, searchAlertEmailText, searchAlertTelegram, type SearchAlertListing, type SearchAlertMessage } from "./search-alert-message";
+
+type Frequency = "instant" | "digest";
 type Candidate = {
+  id: number;
   requestId: number;
   searchUpdatedAt: number;
-  search: string;
-  listing: Pick<ResultListing, "id" | "title" | "currency" | "matchChangedAt" | "priceNightCents" | "priceWeekCents" | "priceMonthCents" | "fixedStayPrice" | "mandatoryCosts" | "recurringMandatoryCost" | "oneTimeMandatoryCostCents" | "utilityStatus" | "utilitiesIncluded">;
-  quality: Quality;
-  reason?: string;
-  stayTotalCents?: number;
+  revision: number;
+  total?: string;
 };
-
-const MAX_LISTINGS = 8;
 const RETRY_DELAY_MS = 60_000;
 
-function canReceive(user: User) {
-  return user.memberStatus === "member" && !user.isBanned && hasAcceptedOnboarding(user) &&
-    isIdVerified(user) && !!user.telegramId && user.botDmStatus === "ok";
+function allowlisted(value: string, names?: string) {
+  return names?.split(",").some(entry => entry.trim().toLowerCase() === value.toLowerCase()) ?? false;
 }
 
-export function notificationChannel(mode: HousingRequest["matchNotificationMode"], quality: Quality): Channel | null {
-  if (mode === "off") return null;
-  return mode === "instant" && quality === "exact" ? "instant" : "digest";
-}
-
-/** A near match must still work on rent and eligibility, and cover at least 80% of the requested stay. */
-export function strongNearMatch(offer: SearchResults["nearMisses"][number]): string | null {
-  const [shortfall] = offer.near.shortfalls;
-  if (offer.near.shortfalls.length !== 1 || shortfall?.kind !== "partialAvailability" ||
-    shortfall.availableNights / shortfall.wantedNights < 0.8 ||
-    (offer.minNights !== null && shortfall.availableNights < offer.minNights)) return null;
-  return explainShortfall(shortfall, offer.currency);
-}
-
-async function candidatesFor(search: HousingRequest, channel: Channel, listingId?: number): Promise<Candidate[]> {
-  if (search.checkOut === null) {
-    if (notificationChannel(search.matchNotificationMode, "near") !== channel) return [];
-    const openOffers = await runOpenEndedSearch(search, { listingId, changedSince: search.matchNotificationSince ?? undefined });
-    return openOffers.filter(offer => !offer.capacityUnknown && offer.neighbourhoodFit === "preferred" && (offer.budgetFit === "fits" || search.maxBudgetCents === null)).map(offer => ({
-      requestId: search.id, searchUpdatedAt: search.updatedAt, search: `${search.city}, ${formatRequestedPeriods(search)}`,
-      listing: { ...offer.amounts, id: offer.id, currency: offer.currency, title: offer.title, matchChangedAt: offer.matchChangedAt },
-      quality: "near", reason: "Open-ended availability. Confirm your preferred dates with the host.",
-    }));
+function recipient(user: User, transport: MatchNotificationTransport) {
+  if (!onboardingReady(user)) return null;
+  if (transport === "email") {
+    const email = user.accountEmail;
+    return email && user.accountEmailVerifiedAt && allowlisted(email, process.env.SEARCH_ALERT_TEST_EMAILS) &&
+      accountEmailDeliveryAvailable(email) ? email : null;
   }
+  return user.telegramId && user.botDmStatus === "ok" && isBotConfigured() &&
+    allowlisted(String(user.telegramId), process.env.SEARCH_ALERT_TEST_CHAT_IDS) ? String(user.telegramId) : null;
+}
+
+async function candidatesFor(search: HousingRequest, listingId?: number): Promise<Candidate[]> {
+  const since = search.matchNotificationSince ?? undefined;
+  const swap = search.swapListingId !== null ? todayInBerlin() : undefined;
+  const match = (id: number, revision: number, total?: string) => ({
+    id, revision, requestId: search.id, searchUpdatedAt: search.updatedAt, total,
+  });
+  if (search.checkOut === null) {
+    // Open-ended discovery checks actual move-in compatibility, capacity and recurring budget.
+    // Reciprocal swap matching for indefinite stays remains outside this flow.
+    if (swap !== undefined) return [];
+    const offers = await runOpenEndedSearch(search, { listingId, changedSince: since });
+    return offers.filter(offer => !offer.capacityUnknown && offer.neighbourhoodFit === "preferred" &&
+      (search.maxBudgetCents === null || offer.budgetFit === "fits")).map(offer => match(offer.id, offer.matchChangedAt));
+  }
+
   const matches = new Map<number, Candidate>();
   for (const period of requestPeriods(search)) {
     if (period.endDay <= todayInBerlin()) continue;
     const params = requestToSearch({ ...search, checkIn: period.startDay, checkOut: period.endDay });
-    // The total belongs to the original stay. Never classify a different period as affordable.
-    if (search.budgetPeriod === "total" && (params.totalBudgetCents === undefined || !search.flexibleDuration && params.checkIn < todayInBerlin())) continue;
-    const result = await runSearch({ ...params, candidateListingId: listingId,
-      excludeHostId: search.seekerId, matchChangedSince: search.matchNotificationSince ?? undefined });
-    const label = `${search.city}, ${formatRange(result.checkIn, result.checkOut)}`;
-    const flexibleLabel = search.flexibleDuration && `${label} · Desired stay: ${formatFlexibleDuration(search.flexibleDuration)}`;
-    const add = (listing: ResultListing, quality: Quality, reason?: string) => {
-      if (matches.get(listing.id)?.quality === "exact") return;
+    if (search.budgetPeriod === "total" && (params.totalBudgetCents === undefined ||
+      (!search.flexibleDuration && params.checkIn < todayInBerlin()))) continue;
+    const result = await runSearch({ ...params, candidateListingId: listingId, swapOnly: swap !== undefined,
+      excludeHostId: search.seekerId, matchChangedSince: since });
+    for (const listing of result.exact) {
+      if (listing.matchChangedAt === undefined || matches.has(listing.id)) continue;
       const stay = listing.matchingStay ?? { checkIn: result.checkIn, checkOut: result.checkOut };
-      const quote = quality === "exact" ? accommodationQuote(listing, stay) : null;
-      const searchLabel = flexibleLabel && listing.matchingStay
-        ? `${flexibleLabel} · Possible stay: ${formatRange(stay.checkIn, stay.checkOut)}`
-        : flexibleLabel || label;
-      matches.set(listing.id, { listing, quality, reason, requestId: search.id, search: searchLabel, searchUpdatedAt: search.updatedAt,
-        ...(quote?.complete ? { stayTotalCents: quote.totalCents } : {}) });
-    };
-    for (const listing of result.exact) add(listing, "exact");
-    for (const listing of result.unconfirmed ?? []) {
-      if (listing.neighbourhoodFit === "preferred" && listing.maxGuests !== null && listing.flexibleNights > 0 &&
-        listing.flexibleNights / (listing.matchingStay ? listing.matchingStay.checkOut - listing.matchingStay.checkIn : result.checkOut - result.checkIn) <= 0.2) {
-        add(listing, "near", `${listing.flexibleNights} of the requested nights marked tentative.`);
-      }
-    }
-    for (const listing of result.nearMisses) {
-      if (listing.neighbourhoodFit !== "preferred" || listing.maxGuests === null || listing.flexibleNights > 0 || (search.maxBudgetCents !== null && recurringCostsUnknown(listing))) continue;
-      const reason = strongNearMatch(listing);
-      if (reason) add(listing, "near", reason);
+      const quote = accommodationQuote(listing, stay);
+      const nights = stay.checkOut - stay.checkIn;
+      const duration = `${nights}-night stay`;
+      const amount = quote?.complete && quote.totalCents !== undefined ? formatMoney(quote.totalCents, listing.currency, true, "en") : null;
+      const total = amount ? search.flexibleDuration || search.datesFlexible
+        ? `Estimated total for a qualifying ${duration} (${formatRange(stay.checkIn, stay.checkOut)}): ${amount}`
+        : `${amount} for your requested ${duration}` : undefined;
+      matches.set(listing.id, match(listing.id, listing.matchChangedAt, total));
     }
   }
-  return [...matches.values()].filter(match => notificationChannel(search.matchNotificationMode, match.quality) === channel);
+  return [...matches.values()];
 }
 
-export function matchNotificationText(channel: Channel, candidates: Candidate[], de = false) {
-  const grouped = new Map<number, Candidate[]>();
-  for (const candidate of candidates) {
-    const group = grouped.get(candidate.listing.id);
-    if (group) group.push(candidate);
-    else grouped.set(candidate.listing.id, [candidate]);
-  }
-  return [
-    channel === "instant" ? (de ? "<b>Vielleicht etwas für dich? ☀️</b>" : "<b>Something for you? ☀️</b>")
-      : (de ? "<b>Deine Treffer von heute ☀️</b>" : "<b>Today's matches ☀️</b>"),
-    ...[...grouped.values()].map(entries => {
-      const { listing } = entries[0];
-      return [
-        `<b>${escapeHtml(listing.title)}</b>`,
-        escapeHtml(formatAdvertisedPrice(listing, listing.currency, "en", true)),
-        ...entries.map(entry => {
-          const label = entry.quality === "exact" ? (de ? "Passt zu deiner Suche" : "Fits your search") : (de ? "Passt fast" : "Almost a match");
-          const price = entry.stayTotalCents === undefined ? null
-            : `${formatMoney(entry.stayTotalCents, listing.currency, true, de ? "de" : "en")} ${de ? "für den Aufenthalt" : "for the stay"}`;
-          return escapeHtml([label, entry.search, price, entry.reason].filter(Boolean).join(" · "));
-        }),
-      ].join("\n");
-    }),
-  ].join("\n\n");
-}
+const frequencyFor = (search: HousingRequest) => search.matchNotificationMode === "instant" ? "instant" : "digest";
+const emailKey = (id: number) => `search-alert:${id}`;
 
-async function sendMatches(memberId: string, channel: Channel, candidates: Candidate[]) {
-  if (!candidates.length) return "skipped";
+async function sendMatches(memberId: string, frequency: Frequency, transport: MatchNotificationTransport, candidates: Candidate[]) {
+  if (!candidates.length) return false;
+  const db = getDb();
   const day = todayInBerlin();
-  // Reserve before doing network I/O. If the process crashes or Telegram never replies,
-  // keep this reservation: repeating a possibly delivered DM would create duplicates.
-  const reservation = await withPostOwnerLock(memberId, async (tx) => {
+  const ids = [...new Set(candidates.map(candidate => candidate.id))];
+  const ready = await Promise.all(ids.map(async id => [id, await loadSharedPost("offer", id)] as const));
+  const posts = new Map(ready);
+
+  const reservation = await withPostOwnerLock(memberId, async tx => {
     const [member] = await tx.select().from(users).where(eq(users.id, memberId));
-    if (!member || !canReceive(member)) return null;
-    if (channel === "digest") {
+    const destination = member && recipient(member, transport);
+    if (!destination) return null;
+    if (frequency === "digest") {
       const [alreadySent] = await tx.select({ id: matchNotificationDeliveries.id }).from(matchNotificationDeliveries)
         .where(and(eq(matchNotificationDeliveries.memberId, memberId), eq(matchNotificationDeliveries.channel, "digest"),
-          eq(matchNotificationDeliveries.deliveryDay, day), ne(matchNotificationDeliveries.state, "retry"))).limit(1);
+          eq(matchNotificationDeliveries.transport, transport), eq(matchNotificationDeliveries.deliveryDay, day),
+          ne(matchNotificationDeliveries.state, "retry"))).limit(1);
       if (alreadySent) return null;
     }
+
     const recorded = await tx.select({ item: matchNotificationItems, attempt: matchNotificationDeliveries })
       .from(matchNotificationItems).innerJoin(matchNotificationDeliveries,
         eq(matchNotificationItems.deliveryId, matchNotificationDeliveries.id))
-      .where(and(eq(matchNotificationDeliveries.memberId, memberId),
-        inArray(matchNotificationItems.listingId, [...new Set(candidates.map(candidate => candidate.listing.id))])));
-    const searchById = new Map<number, HousingRequest | null>();
-    const valid: Candidate[] = [];
-    const selected = new Set<number>();
-    for (const candidate of candidates) {
-      if (selected.size >= MAX_LISTINGS && !selected.has(candidate.listing.id)) continue;
-      if (recorded.some(({ item, attempt }) => item.requestId === candidate.requestId &&
-        item.listingId === candidate.listing.id && (item.quality === candidate.quality || item.quality === "exact") &&
+      .where(and(eq(matchNotificationDeliveries.memberId, memberId), inArray(matchNotificationItems.listingId, ids)));
+    const live = await tx.select({ id: listings.id, revision: listings.matchChangedAt, createdAt: listings.createdAt, version: listings.updatedAt, deposit: listings.depositCents, currency: listings.currency })
+      .from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(inArray(listings.id, ids), liveOfferFilter())).orderBy(desc(listings.createdAt), desc(listings.id));
+    const searches = await tx.select(requestFields).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(eq(housingRequests.seekerId, memberId), liveSearchFilter(),
+        inArray(housingRequests.id, [...new Set(candidates.map(candidate => candidate.requestId))])));
+    const selected: { candidate: Candidate; item: SearchAlertListing }[] = [];
+    for (const listing of live) {
+      if ((frequency === "instant" && selected.length > 0) || recorded.some(({ item, attempt }) => item.listingId === listing.id &&
         (attempt.state !== "retry" || (attempt.retryAt !== null && attempt.retryAt > new Date())))) continue;
-      if (!searchById.has(candidate.requestId)) searchById.set(candidate.requestId, await getRequest(candidate.requestId, tx));
-      const search = searchById.get(candidate.requestId);
-      if (!search || search.seekerId !== memberId || !isActiveRequest(search) ||
-        search.updatedAt !== candidate.searchUpdatedAt || notificationChannel(search.matchNotificationMode, candidate.quality) !== channel) continue;
-      const [current] = await tx.select({ revision: listings.matchChangedAt, status: listings.status }).from(listings)
-        .where(eq(listings.id, candidate.listing.id));
-      if (!current || current.status !== "published" || current.revision !== candidate.listing.matchChangedAt ||
-        search.matchNotificationSince === null || current.revision < search.matchNotificationSince) continue;
-      if (matchNotificationText(channel, [...valid, candidate]).length > 3900) continue;
-      valid.push(candidate);
-      selected.add(candidate.listing.id);
+      const post = posts.get(listing.id);
+      if (!post || post.version !== listing.version) continue;
+      const candidate = candidates.find(row => row.id === listing.id && row.revision === listing.revision &&
+        searches.some(search => row.requestId === search.id && row.searchUpdatedAt === search.updatedAt &&
+          search.matchNotificationMode !== "off" && frequencyFor(search) === frequency &&
+          search.matchNotificationTransport === transport && search.matchNotificationSince !== null &&
+          listing.createdAt >= search.matchNotificationSince));
+      if (!candidate) continue;
+      const item: SearchAlertListing = {
+        title: post.title, city: post.city, country: post.country, location: post.place, type: post.type, dates: post.dates,
+        price: post.price, estimate: candidate.total, qualification: post.qualification,
+        deposit: listing.deposit ? `Refundable deposit: ${formatMoney(listing.deposit, listing.currency, true, "en")}` : null,
+        url: siteUrl(`/listing/${listing.id}`), requestId: candidate.requestId,
+        cover: siteUrl(post.cover ?? `/api/sharing/share/offer/${listing.id}/landscape`), illustrated: !post.cover,
+      };
+      selected.push({ candidate, item });
     }
-    if (!valid.length) return null;
+    if (!selected.length) return null;
     const [attempt] = await tx.insert(matchNotificationDeliveries).values({
-      memberId, channel, deliveryDay: day, state: "uncertain",
+      memberId, channel: frequency, transport, deliveryDay: day, state: "uncertain",
     }).returning({ id: matchNotificationDeliveries.id });
-    await tx.insert(matchNotificationItems).values(valid.map(candidate => ({
-      deliveryId: attempt.id, requestId: candidate.requestId, listingId: candidate.listing.id, quality: candidate.quality,
+    await tx.insert(matchNotificationItems).values(selected.map(({ candidate }) => ({
+      deliveryId: attempt.id, requestId: candidate.requestId, listingId: candidate.id, quality: "exact" as const,
     })));
-    return { id: attempt.id, telegramId: member.telegramId!, valid };
+    return { id: attempt.id, destination, message: { frequency, firstName: member.name?.trim().split(/\s+/)[0] || null, listings: selected.map(row => row.item) } satisfies SearchAlertMessage };
   });
-  if (!reservation) return "skipped";
+  if (!reservation) return false;
+  const update = (state: "retry" | "sent", retryAt: Date | null = null) =>
+    db.update(matchNotificationDeliveries).set({ state, retryAt }).where(eq(matchNotificationDeliveries.id, reservation.id));
+  const { message, destination } = reservation;
 
-  try {
-    const instant = channel === "instant";
-    const direct = instant && reservation.valid.every(candidate => candidate.listing.id === reservation.valid[0].listing.id);
-    const path = direct ? `/listing/${reservation.valid[0].listing.id}` : `/explore?mine=${reservation.valid[0].requestId}`;
-    await botCall("sendMessage", {
-      chat_id: reservation.telegramId, parse_mode: "HTML",
-      text: matchNotificationText(channel, reservation.valid, false), link_preview_options: { is_disabled: true },
-      reply_markup: { inline_keyboard: [[{
-        text: instant ? "Take a look" : "Explore matches",
-        url: siteUrl(path),
-      }]] },
-    });
-  } catch (error) {
-    if (isBlockedByUser(error)) {
-      await getDb().update(users).set({ botDmStatus: "blocked" })
-        .where(and(eq(users.id, memberId), eq(users.telegramId, reservation.telegramId)));
+  if (transport === "email") {
+    const key = emailKey(reservation.id);
+    if (!await sendAccountEmail(key, destination, searchAlertCopy(message).subject, searchAlertEmailText(message),
+      { scenario: "search-alert", locale: "en", searchAlert: message })) {
+      const [attempt] = await db.select({ state: billingEmailDispatches.state, retryAt: billingEmailDispatches.retryAt })
+        .from(billingEmailDispatches).where(eq(billingEmailDispatches.key, key));
+      if (!attempt || attempt.state === "retry") await update("retry", attempt?.retryAt ?? new Date(Date.now() + RETRY_DELAY_MS));
+      return false;
     }
-    if (error instanceof TelegramError) {
-      await getDb().update(matchNotificationDeliveries).set({
-        state: "retry", retryAt: new Date(Date.now() + Math.max(RETRY_DELAY_MS, (error.retryAfter ?? 0) * 1000)),
-      }).where(eq(matchNotificationDeliveries.id, reservation.id));
-      return "retry";
+  } else {
+    try {
+      const payload = searchAlertTelegram(message);
+      if (!payload) return false;
+      await botCall(payload.method, { chat_id: Number(destination), ...payload.params });
+      if ("followup" in payload && payload.followup) {
+        // The album has arrived. A failed companion message must not cause the album to be replayed.
+        await update("sent");
+        try {
+          await botCall("sendMessage", { chat_id: Number(destination), ...payload.followup });
+        } catch (error) {
+          console.warn("Search alert album companion could not be delivered", error instanceof Error ? error.name : "UnknownError");
+        }
+        return true;
+      }
+    } catch (error) {
+      if (isBlockedByUser(error)) {
+        await db.update(users).set({ botDmStatus: "blocked" })
+          .where(and(eq(users.id, memberId), eq(users.telegramId, Number(destination))));
+      }
+      if (error instanceof TelegramError) {
+        await update("retry", new Date(Date.now() + Math.max(RETRY_DELAY_MS, (error.retryAfter ?? 0) * 1000)));
+      }
+      return false;
     }
-    return "uncertain";
   }
-  await getDb().update(matchNotificationDeliveries).set({ state: "sent" })
-    .where(eq(matchNotificationDeliveries.id, reservation.id));
-  return "sent";
+  await update("sent");
+  return true;
 }
 
-async function deliver(channel: Channel, { listingId, requestId }: { listingId?: number; requestId?: number } = {}) {
-  if (!isBotConfigured()) return 0;
+async function deliver(frequency: Frequency, listingId?: number) {
+  if (!searchAlertsEnabled() || process.env.SEARCH_ALERT_DELIVERY_ENABLED !== "1") return 0;
   const rows = await getDb().select({ request: requestFields, member: users }).from(housingRequests)
     .innerJoin(users, eq(housingRequests.seekerId, users.id))
-    .where(and(requestId === undefined ? undefined : eq(housingRequests.id, requestId),
-      eq(housingRequests.status, "open"), searchHasAvailability(todayInBerlin()),
-      ne(housingRequests.matchNotificationMode, "off"), verifiedPostOwner(), eq(users.botDmStatus, "ok")));
-  let sent = 0;
-  const byMember = new Map<string, typeof rows>();
+    .where(and(liveSearchFilter(), eq(housingRequests.matchNotificationMode, frequency === "instant" ? "instant" : "daily"),
+      isNotNull(housingRequests.matchNotificationTransport), isNotNull(housingRequests.matchNotificationSince)))
+    .orderBy(asc(housingRequests.id));
+  const groups = new Map<string, typeof rows>();
   for (const row of rows) {
-    const searches = byMember.get(row.member.id);
-    if (searches) searches.push(row);
-    else byMember.set(row.member.id, [row]);
+    const transport = row.request.matchNotificationTransport!;
+    if (!recipient(row.member, transport)) continue;
+    const key = `${row.member.id}:${transport}`;
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
   }
-  for (const [memberId, searches] of byMember) {
-    if (!canReceive(searches[0].member)) continue;
+  let sent = 0;
+  for (const group of groups.values()) {
+    const [{ member, request }] = group;
     try {
-      const candidates: Candidate[] = [];
-      for (const { request } of searches) {
-        if (channel === "instant" && request.matchNotificationMode !== "instant") continue;
-        candidates.push(...await candidatesFor(request, channel, listingId));
-      }
-      if (await sendMatches(memberId, channel, candidates) === "sent") sent++;
+      const candidates = (await Promise.all(group.map(row => candidatesFor(row.request, listingId)))).flat();
+      const transport = request.matchNotificationTransport!;
+      if (frequency === "instant" && listingId === undefined) {
+        const byHome = new Map<number, Candidate[]>();
+        for (const candidate of candidates) {
+          const matches = byHome.get(candidate.id);
+          if (matches) matches.push(candidate);
+          else byHome.set(candidate.id, [candidate]);
+        }
+        for (const matches of byHome.values()) {
+          if (await sendMatches(member.id, frequency, transport, matches)) sent++;
+        }
+      } else if (await sendMatches(member.id, frequency, transport, candidates)) sent++;
     } catch (error) {
-      console.warn("Match notification processing failed", error instanceof Error ? error.name : "UnknownError");
+      console.warn("Search alert processing failed", error instanceof Error ? error.name : "UnknownError");
     }
   }
   return sent;
 }
 
 export function notifyListingMatches(listingId: number) {
-  return deliver("instant", { listingId });
-}
-
-export function notifySearchMatches(requestId: number) {
-  return deliver("instant", { requestId });
+  return deliver("instant", listingId);
 }
 
 export async function sendDailyMatchNotifications() {

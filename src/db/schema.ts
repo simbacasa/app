@@ -506,6 +506,7 @@ export const housingRequests = pgTable("housing_requests", {
   maxBudgetCents: integer("max_budget_cents"),
   budgetPeriod: text("budget_period", { enum: ["night", "week", "month", "total"] }),
   matchNotificationMode: text("match_notification_mode", { enum: ["instant", "daily", "off"] }).notNull().default("off"),
+  matchNotificationTransport: text("match_notification_transport", { enum: ["email", "telegram"] }),
   matchNotificationSince: bigint("match_notification_since", { mode: "number" }),
   budgetStartDay: integer("budget_start_day"),
   budgetEndDay: integer("budget_end_day"),
@@ -566,6 +567,7 @@ export const matchNotificationDeliveries = pgTable("match_notification_deliverie
   id: serial("id").primaryKey(),
   memberId: text("member_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   channel: text("channel", { enum: ["instant", "digest"] }).notNull(),
+  transport: text("transport", { enum: ["email", "telegram"] }).notNull().default("telegram"),
   deliveryDay: integer("delivery_day").notNull(),
   state: text("state", { enum: ["uncertain", "sent", "retry"] }).notNull(),
   retryAt: timestamp("retry_at", { withTimezone: true }),
@@ -574,7 +576,8 @@ export const matchNotificationDeliveries = pgTable("match_notification_deliverie
 
 export const matchNotificationItems = pgTable("match_notification_items", {
   deliveryId: integer("delivery_id").notNull().references(() => matchNotificationDeliveries.id, { onDelete: "cascade" }),
-  requestId: integer("request_id").notNull().references(() => housingRequests.id, { onDelete: "cascade" }),
+  // Keep the numeric search reference when a search is removed so other searches cannot resend the same offer.
+  requestId: integer("request_id").notNull(),
   listingId: integer("listing_id").notNull().references(() => listings.id, { onDelete: "cascade" }),
   quality: text("quality", { enum: ["exact", "near"] }).notNull(),
 }, (table) => [primaryKey({ columns: [table.deliveryId, table.requestId, table.listingId] })]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { searchAlertChoiceComplete, SearchAlertFields, type SearchAlertChoice, type SearchAlertOptions } from "./search-alert-settings";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { RetroDropdown } from "@/components/retro-dropdown";
 
@@ -58,12 +59,14 @@ type Period = "night" | "week" | "month" | "total";
 export interface OwnPlace { id: number; title: string; city: string }
 
 /** Posting a request, or editing one when `existing` is given. */
-export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, reviewMember }: {
+export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlaces = [], prefill, wizard, onAdvance, reviewMember, searchAlerts }: {
   existing?: HousingRequest; aiEnabled?: boolean; ownPlaces?: OwnPlace[];
   /** A search carried over from the results, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   reviewMember?: ReviewMember;
+
+  searchAlerts?: SearchAlertOptions;
   onAdvance?: () => void;
   fromMyPosts?: string | null;
 }) {
@@ -71,6 +74,10 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const de = useSearchParams().get("lang") === "de";
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const e = existing;
+  const [alert, setAlert] = useState<SearchAlertChoice>({
+    mode: existing?.matchNotificationTransport ? existing.matchNotificationMode : "off",
+    transport: existing?.matchNotificationTransport ?? null,
+  });
   const p = existing ? undefined : prefill;
 
   const existingRanges = e?.flexibleDuration ? [{ startDay: e.checkIn, endDay: e.checkOut! }] : e ? requestPeriods(e) : [];
@@ -210,6 +217,11 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     showEntry(false);
     const { values } = draft;
+    if (values.alert && typeof values.alert === "object" && "mode" in values.alert && "transport" in values.alert) {
+      const { mode, transport } = values.alert;
+      if ((mode === null || mode === "off" || mode === "daily" || mode === "instant") &&
+          (transport === null || transport === "email" || transport === "telegram")) setAlert({ mode, transport });
+    }
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
     if (typeof values.openMinimum === "string") setOpenMinimum(values.openMinimum);
@@ -245,6 +257,10 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     setNeedsPublishingAccess(false);
     if (choosingMethod) { setError("Choose how you’d like to enter your details."); return; }
     if (wizard && !preview && !publishingStep(ev)) return;
+    if (searchAlerts && !searchAlertChoiceComplete(alert, searchAlerts)) {
+      issue("search-alert-options", "Choose how often and where to receive search alerts, or switch them off.");
+      return;
+    }
     if (!place) {
       issue("place", "Pick the city from the suggestions.");
       return;
@@ -300,6 +316,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
         budgetPeriod: openEnded && budgetPeriod === "total" ? "month" : budgetPeriod, currency, preferredAmenities, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
         swapListingId: swapPlace?.id ?? null,
+        ...(searchAlerts && { matchNotificationMode: alert.mode, matchNotificationTransport: alert.transport }),
       });
       const response = await fetch(e ? `${endpoint}/${e.id}` : endpoint, {
         method: e ? "PUT" : "POST",
@@ -311,7 +328,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ alert, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -559,6 +576,10 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
         </div>
       </details>
 
+      {searchAlerts && <Section title="Search alerts">
+        <div id="search-alert-options" tabIndex={-1}><SearchAlertFields options={searchAlerts} value={alert} onChange={setAlert} /></div>
+      </Section>}
+
       <Section title="About your stay"
                hint="Optional. Tell members what brings you here or what would make a home work for you. Your profile already introduces you.">
         <div>
@@ -596,6 +617,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
+
       <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>

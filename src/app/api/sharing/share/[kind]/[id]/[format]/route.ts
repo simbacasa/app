@@ -1,6 +1,7 @@
+import { illustratedOfferArtwork } from "@/lib/sharing-illustration";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
-import { genericSharingArtwork, personalArtworkOptions, publicAsset, readPersonalArtwork, readSharedCover, sharingIllustration } from "@/lib/sharing-artwork";
+import { personalArtworkOptions, publicAsset, readPersonalArtwork, readSharedCover, sharingIllustration } from "@/lib/sharing-artwork";
 import { renderSharingImage, sharingHeaders } from "@/lib/sharing-image";
 import { sharingFormats, type SharingFormat } from "@/lib/sharing-paths";
 import { activeSharedPostOwner, loadSharedPost, parseSharedPostKind } from "@/lib/shared-posts";
@@ -38,7 +39,7 @@ export async function GET(_request: Request, context: Context) {
       // Unavailable storage or an undecodable cover gets the labelled illustration.
     }
   }
-  const source = await publicAsset(kind === "search" ? sharingIllustration(post) : genericSharingArtwork);
+  const source = await publicAsset(kind === "search" ? sharingIllustration(post) : illustratedOfferArtwork(post.city, post.country));
   return renderSharingImage({ kind, format: imageFormat, post, source, treatment: kind === "offer" ? "fallback" : "illustration" });
 }
 

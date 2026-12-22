@@ -1,3 +1,4 @@
+import { searchAlertFields, searchAlertsEnabled } from "./search-alert-settings";
 import { SuspendedPostError } from "./post-moderation-policy";
 import { approvedPostOwner, liveSearchFilter } from "./post-discovery";
 import { homeTypeCopy } from "@/lib/home-type-copy";
@@ -96,7 +97,13 @@ export const requestFields = {
 };
 
 function discoveryRequestFields() {
-  return { ...requestFields, requestedPeriods: readPeriods("requested", todayInBerlin()).as("requested_periods") };
+  return {
+    ...requestFields,
+    matchNotificationMode: sql<"off">`'off'`,
+    matchNotificationSince: sql<null>`null`,
+    matchNotificationTransport: sql<null>`null`,
+    requestedPeriods: readPeriods("requested", todayInBerlin()).as("requested_periods"),
+  };
 }
 
 export async function getRequest(id: number, db: Executor = getDb()): Promise<HousingRequest | null> {
@@ -225,8 +232,7 @@ export async function saveRequest(
     seekerId,
     ...requestValues(input),
     status: "open",
-    matchNotificationMode: input.matchNotificationMode ?? "off",
-    matchNotificationSince: input.matchNotificationMode && input.matchNotificationMode !== "off" ? now : null,
+    ...searchAlertFields(input.matchNotificationMode ?? "off", input.matchNotificationTransport ?? null, now),
     createdAt: now,
     updatedAt: now,
   }).returning({ id: housingRequests.id });
@@ -249,6 +255,9 @@ export async function updateRequest(
   const values = requestValues(input);
   const updated = await db.update(housingRequests)
     .set({ ...values, ...(current.flexibleDuration ? { coveredPeriods: null } : {}),
+      ...(searchAlertsEnabled() && input.matchNotificationMode &&
+        (input.matchNotificationMode !== current.matchNotificationMode || (input.matchNotificationTransport ?? null) !== current.matchNotificationTransport)
+        ? searchAlertFields(input.matchNotificationMode, input.matchNotificationTransport ?? null) : {}),
       currency: input.currency ?? current.currency, status: "open", updatedAt: Date.now(),
       availabilityConfirmedAt: sql`case
         when ${housingRequests.checkIn} <> ${values.checkIn} or ${housingRequests.checkOut} is distinct from ${values.checkOut}

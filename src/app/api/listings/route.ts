@@ -1,3 +1,4 @@
+import { notifyListingMatches } from "@/lib/match-notifications";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
     const { id, created } = await publishOnce("offer", user.id, attempt,
       (tx) => saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(() => enqueueArtworkForPost("offer", id));
+    if (created) after(async () => { await notifyListingMatches(id); });
     if (created) after(async () => {
       await notifyNewPublication(user.id, "offer", id, data.title, attempt);
     });

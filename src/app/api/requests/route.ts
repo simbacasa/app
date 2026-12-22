@@ -1,3 +1,4 @@
+import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
@@ -31,6 +32,9 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
+      return Response.json({ error: "Choose an available delivery channel for search notifications." }, { status: 400 });
+    }
     // Exact addresses written into the note come out before the search is saved.
     const { search: data } = await removeAddressesFromSearch(parsed.data);
     const { id, created } = await publishOnce("search", user.id, attempt,

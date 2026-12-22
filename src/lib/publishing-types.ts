@@ -8,4 +8,4 @@ export type PublishingRequirement = { title: string; message: string; action?: {
 export type PublishingEntry =
   | { requirement: PublishingRequirement }
   | { limit: { title: string; message: string } }
-  | { ready: { ownerId: string; member?: { name: string | null; image: string | null; profileSticker: StickerPreferences | null }; path: string; hasDirectContact: boolean; notificationConnection?: MatchNotificationConnection; aiEnabled: boolean; ownPlaces: { id: number; title: string; city: string }[] } };
+  | { ready: { ownerId: string; member?: { name: string | null; image: string | null; profileSticker: StickerPreferences | null }; path: string; hasDirectContact: boolean; notificationConnection?: MatchNotificationConnection; searchAlerts?: { email: boolean; telegram: boolean }; aiEnabled: boolean; ownPlaces: { id: number; title: string; city: string }[] } };

@@ -3,6 +3,7 @@ import type { EmailLanguage, EmailScenario } from "./render";
 export const communityEmailLanguage = "en" as const;
 
 export const emailPurpose = {
+  "search-alert": "community",
   "verify-email": "community",
   "ready-to-join": "community",
   "membership-contract": "contract",

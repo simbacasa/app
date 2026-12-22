@@ -1,7 +1,9 @@
+import { syncSearchPost } from "@/lib/bot";
+
+import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { removeAddressesFromSearch } from "@/lib/address-check";
 import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
-import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
 import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
@@ -107,6 +109,9 @@ export async function PUT(
     }
     if (parsed.data.checkOut !== null && toDayNumber(parsed.data.checkOut) <= todayInBerlin()) {
       return Response.json({ error: "Add dates that have not passed." }, { status: 400 });
+    }
+    if (!searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
+      return Response.json({ error: "Choose an available delivery channel for search notifications." }, { status: 400 });
     }
     // Exact addresses written into the note come out before the search is saved.
     const { search: data, addresses } = await removeAddressesFromSearch(parsed.data);

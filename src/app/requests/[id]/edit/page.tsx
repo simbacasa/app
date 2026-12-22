@@ -1,3 +1,4 @@
+import { searchAlertOptions } from "@/lib/search-alert-settings";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { SavedPostEditor } from "@/components/saved-post-editor";
 import { ownPublishedPlaces } from "@/lib/swap";
@@ -31,7 +32,7 @@ export default async function EditRequestPage({ params, searchParams }: { params
         <DeleteButton returnHref={postsHref} endpoint={`/api/requests/${request.id}`} what="request" />
       </div>
       <div className="mt-8">
-        <RequestForm fromMyPosts={from} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
+        <RequestForm searchAlerts={searchAlertOptions(user)} fromMyPosts={from} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
       </div>
     </SavedPostEditor>
   );

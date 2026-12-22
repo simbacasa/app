@@ -1,3 +1,4 @@
+import { sendDailyMatchNotifications } from "@/lib/match-notifications";
 import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
 import { isHostedStaging } from "@/lib/membership-contract";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
@@ -77,6 +78,7 @@ export async function GET(request: Request) {
   const notices = await step("sendMemberNotices", sendMemberNotices, null);
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
+  await step("sendDailyMatchNotifications", sendDailyMatchNotifications, null);
   const publicationSummary = await step("sendDailyPublicationSummary", sendDailyPublicationSummary, null);
   const billingTestEnabled = membershipPaymentsEnabled();
   const declarations = billingTestEnabled ? await step("retryDeclarationConfirmations", retryDeclarationConfirmations, null) : 0;

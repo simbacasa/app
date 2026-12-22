@@ -1,3 +1,4 @@
+import { searchAlertOptions } from "./search-alert-settings";
 import { eligibleForActivation } from "./community-activation-policy";
 import { knownNotificationConnection } from "@/lib/bot-messages";
 import { getDb } from "@/db";
@@ -61,5 +62,5 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
   if (!needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path) } };
+  return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: searchAlertOptions(user) } };
 }

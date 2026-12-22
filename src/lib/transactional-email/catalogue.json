@@ -1,4 +1,28 @@
 {
+  "search-alert": {
+    "en": {
+      "label": "Search alerts",
+      "subject": "🦁 New homes matching your search",
+      "preheader": "Newly published homes meet your saved search criteria.",
+      "window": "Search alerts",
+      "heading": "New homes matching your search",
+      "intro": "",
+      "action": "",
+      "lion": "brand-review-lion-2.png",
+      "placement": "heading"
+    },
+    "de": {
+      "label": "Search alerts",
+      "subject": "🦁 New homes matching your search",
+      "preheader": "Newly published homes meet your saved search criteria.",
+      "window": "Search alerts",
+      "heading": "New homes matching your search",
+      "intro": "",
+      "action": "",
+      "lion": "brand-review-lion-2.png",
+      "placement": "heading"
+    }
+  },
   "verify-email": {
     "en": {
       "label": "Verify email address",
