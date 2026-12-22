@@ -1,7 +1,7 @@
 import type { User } from "@/db/schema";
 import { z } from "zod";
 import { onboardingReady } from "./onboarding-progress";
-import { matchNotificationModes, matchNotificationTransports, type MatchNotificationMode, type MatchNotificationTransport } from "./match-notification-preference";
+import { matchNotificationModes, matchNotificationSelections, type MatchNotificationMode, selectedNotificationChannels, type MatchNotificationSelection } from "./match-notification-preference";
 
 export function searchAlertsEnabled() {
   if (process.env.SEARCH_ALERTS_ENABLED !== "1" || process.env.VERCEL_ENV) return false;
@@ -23,17 +23,19 @@ export function searchAlertOptions(user: User) {
 
 export const searchAlertPreference = z.object({
   mode: z.enum(matchNotificationModes),
-  transport: z.enum(matchNotificationTransports).nullable(),
+  transport: z.enum(matchNotificationSelections).nullable(),
 }).refine(value => (value.mode === "off") === (value.transport === null));
 
-export function searchAlertPreferenceAllowed(user: User, mode?: MatchNotificationMode, transport?: MatchNotificationTransport | null) {
+export function searchAlertPreferenceAllowed(user: User, mode?: MatchNotificationMode, transport?: MatchNotificationSelection | null) {
   if (!mode || mode === "off") return !transport;
-  return Boolean(transport && onboardingReady(user) && searchAlertOptions(user)?.[transport]);
+  const channels = selectedNotificationChannels(transport);
+  const available = searchAlertOptions(user);
+  return Boolean(channels.length && onboardingReady(user) && channels.every(channel => available?.[channel]));
 }
 
 export function searchAlertFields(
   mode: MatchNotificationMode,
-  transport: MatchNotificationTransport | null,
+  transport: MatchNotificationSelection | null,
   now = Date.now(),
 ) {
   return {

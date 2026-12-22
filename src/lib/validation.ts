@@ -8,7 +8,7 @@ import { reportCategoriesByKind } from "./report-categories";
 import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, type ProfilePortraitChange } from "./lion-avatars";
-import { matchNotificationModes, matchNotificationTransports } from "./match-notification-preference";
+import { matchNotificationModes, matchNotificationSelections } from "./match-notification-preference";
 import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
 import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
@@ -230,7 +230,7 @@ export const requestSchema = z
     currency: z.string().refine(code => supportedCurrencies.includes(code), "Choose a supported currency.").optional(),
     maxBudgetCents: z.number().int().min(0).max(maxStoredMoney).nullable(),
     matchNotificationMode: z.enum(matchNotificationModes).optional(),
-    matchNotificationTransport: z.enum(matchNotificationTransports).nullable().optional(),
+    matchNotificationTransport: z.enum(matchNotificationSelections).nullable().optional(),
     budgetPeriod: z.enum(["night", "week", "month", "total"]),
     needsAnmeldung: z.boolean(),
     preferredAmenities: z.array(homeAmenitySchema).max(retainedHomeFeatures.length).optional(),

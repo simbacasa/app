@@ -336,7 +336,7 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   await sendDailyMatchNotifications();
   expect(mail).toHaveLength(0);
   await db!`UPDATE housing_requests SET match_notification_mode = 'daily', match_notification_since = (SELECT created_at FROM listings WHERE id = ${offer}),
-    match_notification_transport = 'email' WHERE id IN (${primary}, ${overlapping})`;
+    match_notification_transport = 'both' WHERE id IN (${primary}, ${overlapping})`;
   await sendDailyMatchNotifications();
   expect(mail).toHaveLength(1);
   await sendDailyMatchNotifications();
@@ -353,11 +353,11 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   expect(mail[1].htmlbody).toContain("See all matching homes");
   expect(mail[1].htmlbody).toContain("/my-listings");
   expect(mail[1].textbody.split("One email offer")).toHaveLength(2);
-  expect(messages(891044)).toEqual([]);
+  expect(messages(891044)).toHaveLength(1);
   await db!`DELETE FROM housing_requests WHERE id = ${primary}`;
   await db!`UPDATE housing_requests SET match_notification_mode = 'instant', match_notification_transport = 'telegram' WHERE id = ${overlapping}`;
   await notifyListingMatches(offer);
-  expect(messages(891044)).toEqual([]);
+  expect(messages(891044)).toHaveLength(1);
   await db!`DELETE FROM billing_email_dispatches WHERE key IN
     (SELECT 'search-alert:' || id FROM match_notification_deliveries WHERE member_id = ${owner})`;
 });

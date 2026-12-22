@@ -150,7 +150,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const scopeCountry = scope.country || places.find(({ city, country }) => scope.city && cityMatches(city, country))?.country;
   const selectedCity = scope.city || picked.city || (typeof raw.city === "string" ? raw.city : "");
   const selectedCountry = scopeCountry || picked.country || undefined;
-  const prefill = postPrefillQuery({ ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scopeCountry });
+  const prefill = postPrefillQuery(tab === "homes" ? {
+    ...raw, place: selectedCity || undefined, city: selectedCity || undefined, country: selectedCountry,
+    lat: scalar("boardLat") ?? (matchingDestination ? String(matchingDestination.lat) : scalar("lat")),
+    lng: scalar("boardLng") ?? (matchingDestination ? String(matchingDestination.lng) : scalar("lng")),
+    roomType: roomTypes.length === 1 ? roomTypes[0] : undefined,
+    swap: canFilterSwaps ? scalar("swap") : undefined,
+  } : { ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scopeCountry });
 
   // The fit meter: with your own search post (homes) or your own home that's up (people).
   // A Newest / Best fit switch for members with a post to compare with.
@@ -298,7 +304,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           {tab === "homes" ? copy.searchBody : copy.offerBody}
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <PublishingQuickStart kind={publishKind} className="btn btn-primary">
+          <PublishingQuickStart kind={publishKind} prefill={prefill} className="btn btn-primary">
             {publishLabel}
           </PublishingQuickStart>
         </div>

@@ -65,7 +65,6 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   reviewMember?: ReviewMember;
-
   searchAlerts?: SearchAlertOptions;
   onAdvance?: () => void;
   fromMyPosts?: string | null;
@@ -116,12 +115,12 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const [needsAnmeldung, setNeedsAnmeldung] = useState(e?.needsAnmeldung ?? false);
   const [flintaOnly, setFlintaOnly] = useState(e?.flintaOnly ?? false);
   // LOCAL DRAFT: offer one of your own places as a swap.
-  const [offerSwap, setOfferSwap] = useState(e?.swapListingId != null);
+  const [offerSwap, setOfferSwap] = useState(e ? e.swapListingId != null : Boolean(p?.searchSwap && ownPlaces.length));
   const [swapListingId, setSwapListingId] = useState<number | null>(
     e?.swapListingId ?? (ownPlaces.length === 1 ? ownPlaces[0].id : null));
   const swapPlace = offerSwap ? ownPlaces.find((p) => p.id === swapListingId) ?? null : null;
 
-  const [suggestedCity, setSuggestedCity] = useState("");
+  const [suggestedCity, setSuggestedCity] = useState(p?.city ?? "");
   const [suggestedAreas, setSuggestedAreas] = useState<string[]>([]);
 
   const [extraPeriods, setExtraPeriods] = useState<SearchListingDraft["periods"]>(
@@ -203,7 +202,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
   const cityAreas = place ? areasFor(place.name, place.country) : [];
   // The budget is in the currency of the city searched.
   const localCurrency = currencyFor(place?.country);
-  const [selectedCurrency, setCurrency] = useState(e?.currency ?? null);
+  const [selectedCurrency, setCurrency] = useState(e?.currency ?? p?.searchBudgetCurrency ?? null);
   const currency = selectedCurrency ?? localCurrency;
   const [reviewBudgetCurrency, setReviewBudgetCurrency] = useState(false);
   const availableCurrencies = currencyOptions([localCurrency, ...budgetCurrencies], [
@@ -220,7 +219,7 @@ export function RequestForm({ existing, fromMyPosts, aiEnabled = false, ownPlace
     if (values.alert && typeof values.alert === "object" && "mode" in values.alert && "transport" in values.alert) {
       const { mode, transport } = values.alert;
       if ((mode === null || mode === "off" || mode === "daily" || mode === "instant") &&
-          (transport === null || transport === "email" || transport === "telegram")) setAlert({ mode, transport });
+          (transport === null || transport === "email" || transport === "telegram" || transport === "both")) setAlert({ mode, transport });
     }
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);

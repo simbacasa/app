@@ -15,7 +15,7 @@ import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./tele
 import { searchAlertsEnabled } from "./search-alert-settings";
 import { loadSharedPost } from "./shared-posts";
 import { accountEmailDeliveryAvailable, sendAccountEmail } from "./billing-email";
-import type { MatchNotificationTransport } from "./match-notification-preference";
+import { selectedNotificationChannels, type MatchNotificationTransport } from "./match-notification-preference";
 
 import { searchAlertCopy, searchAlertEmailText, searchAlertTelegram, type SearchAlertListing, type SearchAlertMessage } from "./search-alert-message";
 
@@ -109,7 +109,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
     const recorded = await tx.select({ item: matchNotificationItems, attempt: matchNotificationDeliveries })
       .from(matchNotificationItems).innerJoin(matchNotificationDeliveries,
         eq(matchNotificationItems.deliveryId, matchNotificationDeliveries.id))
-      .where(and(eq(matchNotificationDeliveries.memberId, memberId), inArray(matchNotificationItems.listingId, ids)));
+      .where(and(eq(matchNotificationDeliveries.memberId, memberId), eq(matchNotificationDeliveries.transport, transport), inArray(matchNotificationItems.listingId, ids)));
     const live = await tx.select({ id: listings.id, revision: listings.matchChangedAt, createdAt: listings.createdAt, version: listings.updatedAt, deposit: listings.depositCents, currency: listings.currency })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(inArray(listings.id, ids), liveOfferFilter())).orderBy(desc(listings.createdAt), desc(listings.id));
@@ -125,7 +125,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
       const candidate = candidates.find(row => row.id === listing.id && row.revision === listing.revision &&
         searches.some(search => row.requestId === search.id && row.searchUpdatedAt === search.updatedAt &&
           search.matchNotificationMode !== "off" && frequencyFor(search) === frequency &&
-          search.matchNotificationTransport === transport && search.matchNotificationSince !== null &&
+          selectedNotificationChannels(search.matchNotificationTransport).includes(transport) && search.matchNotificationSince !== null &&
           listing.createdAt >= search.matchNotificationSince));
       if (!candidate) continue;
       const item: SearchAlertListing = {
@@ -197,21 +197,21 @@ async function deliver(frequency: Frequency, listingId?: number) {
     .where(and(liveSearchFilter(), eq(housingRequests.matchNotificationMode, frequency === "instant" ? "instant" : "daily"),
       isNotNull(housingRequests.matchNotificationTransport), isNotNull(housingRequests.matchNotificationSince)))
     .orderBy(asc(housingRequests.id));
-  const groups = new Map<string, typeof rows>();
+  const groups = new Map<string, { transport: MatchNotificationTransport; rows: typeof rows }>();
   for (const row of rows) {
-    const transport = row.request.matchNotificationTransport!;
-    if (!recipient(row.member, transport)) continue;
-    const key = `${row.member.id}:${transport}`;
-    const group = groups.get(key);
-    if (group) group.push(row);
-    else groups.set(key, [row]);
+    for (const transport of selectedNotificationChannels(row.request.matchNotificationTransport)) {
+      if (!recipient(row.member, transport)) continue;
+      const key = `${row.member.id}:${transport}`;
+      const group = groups.get(key);
+      if (group) group.rows.push(row);
+      else groups.set(key, { transport, rows: [row] });
+    }
   }
   let sent = 0;
-  for (const group of groups.values()) {
-    const [{ member, request }] = group;
+  for (const { transport, rows: group } of groups.values()) {
+    const [{ member }] = group;
     try {
       const candidates = (await Promise.all(group.map(row => candidatesFor(row.request, listingId)))).flat();
-      const transport = request.matchNotificationTransport!;
       if (frequency === "instant" && listingId === undefined) {
         const byHome = new Map<number, Candidate[]>();
         for (const candidate of candidates) {

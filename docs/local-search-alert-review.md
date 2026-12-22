@@ -48,3 +48,9 @@ The cream email edition uses the approved Berlin panorama and static frames of t
 HTML uses tables and inline styles, with Georgia and Courier fallbacks for the brand typography. Light and dark browser previews cover property images, missing photos and long multi-destination summaries. Hosted inbox rendering and delivery still require isolated acceptance testing. The branded image fallback remains subject to the existing public listing eligibility checks.
 
 Release candidate changes cover the Search Alert settings, alert delivery, migration 0084 and approved email templates. The desktop NoticeGlobe layout and optional Telegram listing announcements are separate local work.
+
+## Multiple channels and Explore handoff
+
+Published Home Seeker posts can use Email, Telegram or both with one frequency. Removing the last channel switches alerts off. Delivery records and deduplication are channel-specific. Explore passes compatible filters into an editable draft and leaves Search Alerts off. Independent saved searches and Browse-only alerts remain deferred to V1.1.
+
+Migration 0086 extends the preference constraint from 0084 without rewriting single-channel preferences. Production delivery remains disabled pending legal review, hosted migration approval and isolated email and Telegram acceptance tests.

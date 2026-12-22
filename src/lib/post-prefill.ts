@@ -1,3 +1,4 @@
+import { supportedCurrencies } from "./currency";
 /**
  * Share a home's quick start: the few things a host fills in the pop-up,
  * carried in the URL to the post form (through sign-in for visitors).
@@ -44,6 +45,8 @@ export interface PostPrefill {
   price: { amount: number; period: PricePeriod } | null;
   roomType: "whole_flat" | "shared" | null;
   preferredAmenities?: Amenity[];
+  searchBudgetCurrency?: string;
+  searchSwap?: boolean;
 }
 
 export function readPostPrefill(raw: Raw): PostPrefill {
@@ -58,8 +61,11 @@ export function readPostPrefill(raw: Raw): PostPrefill {
   const unit = get(raw, "budgetUnit");
   const roomType = get(raw, "roomType");
   const city = text(get(raw, "city"), 80);
+  const budgetCurrency = get(raw, "budgetCurrency");
   const preferredAmenities = readAmenities(get(raw, "amenities"));
   return {
+    ...(budgetCurrency && supportedCurrencies.includes(budgetCurrency) ? { searchBudgetCurrency: budgetCurrency } : {}),
+    ...(get(raw, "swap") === "1" ? { searchSwap: true } : {}),
     ...(preferredAmenities.length ? { preferredAmenities } : {}),
     place: text(get(raw, "place"), 120),
     city,
@@ -69,7 +75,7 @@ export function readPostPrefill(raw: Raw): PostPrefill {
     until: dated ? until : null,
     guests: guests !== null && Number.isInteger(guests) ? guests : null,
     // A price is in the place's currency, so like the search it needs a city.
-    price: amount !== null && city ? { amount: Math.round(amount), period: isPricePeriod(unit) ? unit : "night" } : null,
+    price: amount !== null && city ? { amount: Math.round(amount * 100) / 100, period: isPricePeriod(unit) ? unit : "night" } : null,
     roomType: roomType === "whole_flat" || roomType === "shared" ? roomType : null,
   };
 }
@@ -89,6 +95,8 @@ export function postPrefillQuery(raw: Raw): string {
   if (p.guests !== null) q.set("guests", String(p.guests));
   if (p.price) { q.set("maxPrice", String(p.price.amount)); q.set("budgetUnit", p.price.period); }
   if (p.preferredAmenities?.length) q.set("amenities", p.preferredAmenities.join("|"));
+  if (p.searchBudgetCurrency) q.set("budgetCurrency", p.searchBudgetCurrency);
+  if (p.searchSwap) q.set("swap", "1");
   if (p.roomType) q.set("roomType", p.roomType);
   return q.toString();
 }

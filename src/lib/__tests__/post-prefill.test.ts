@@ -19,6 +19,17 @@ describe("post prefill", () => {
     });
   });
 
+  it("carries a decimal budget, supported currency and swap preference into a search draft", () => {
+    const query = postPrefillQuery({ ...berlin, maxPrice: "850.25", budgetCurrency: "USD", swap: "1" });
+    expect(readPostPrefill(Object.fromEntries(new URLSearchParams(query)))).toMatchObject({
+      price: { amount: 850.25, period: "month" },
+      searchBudgetCurrency: "USD",
+      searchSwap: true,
+    });
+    expect(readPostPrefill({ ...berlin, budgetCurrency: "invalid" })).not.toHaveProperty("searchBudgetCurrency");
+    expect(readPostPrefill({ ...berlin, swap: "yes" })).not.toHaveProperty("searchSwap");
+  });
+
   it("drops anything unknown or malformed", () => {
     const q = new URLSearchParams(postPrefillQuery({
       ...berlin, next: "https://evil.example", bbox: "1,2,3,4", place: "<script>x</script>Lisbon",

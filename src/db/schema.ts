@@ -506,7 +506,7 @@ export const housingRequests = pgTable("housing_requests", {
   maxBudgetCents: integer("max_budget_cents"),
   budgetPeriod: text("budget_period", { enum: ["night", "week", "month", "total"] }),
   matchNotificationMode: text("match_notification_mode", { enum: ["instant", "daily", "off"] }).notNull().default("off"),
-  matchNotificationTransport: text("match_notification_transport", { enum: ["email", "telegram"] }),
+  matchNotificationTransport: text("match_notification_transport", { enum: ["email", "telegram", "both"] }),
   matchNotificationSince: bigint("match_notification_since", { mode: "number" }),
   budgetStartDay: integer("budget_start_day"),
   budgetEndDay: integer("budget_end_day"),
