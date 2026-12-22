@@ -110,7 +110,7 @@ export function Checklist({ language }: { language: Language }) {
                 onChange={event => updateProgress(event.target.checked
                   ? [...checked[role], index] : checked[role].filter(item => item !== index))} />
             </label>}
-            <details>
+            <details id={role === "host" && index === 0 ? "safe-home-permission" : undefined}>
               <AccordionSummary>
                 <strong id={titleId}>{title}</strong>
                 <span className={styles.itemSummary}>{summary}</span>

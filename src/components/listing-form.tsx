@@ -15,6 +15,7 @@ import { AccordionSummary } from "@/components/v6/accordion-summary";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
+import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
@@ -408,7 +409,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
     if (!existing && (!personalHome || !authorisedToRent)) {
       setError(confirmations.required);
-      e.currentTarget.querySelector<HTMLInputElement>(personalHome ? "#offer-authorised-to-rent" : "#offer-personal-home")?.focus();
+      e.currentTarget.querySelector<HTMLInputElement>("#home-offer-declaration")?.focus();
       return;
     }
     setSaving(true);
@@ -938,16 +939,22 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       {!existing && (preview || !flow) && !choosingMethod && (
         <fieldset className="mt-4 space-y-3">
           <legend className="text-sm text-ink-muted">{confirmations.explanation}</legend>
-          <label className="flex items-start gap-2 text-sm">
-            <input id="offer-personal-home" type="checkbox" className="mt-0.5" checked={personalHome}
-              onChange={event => setPersonalHome(event.target.checked)} />
-            {confirmations.personal}
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input id="offer-authorised-to-rent" type="checkbox" className="mt-0.5" checked={authorisedToRent}
-              onChange={event => setAuthorisedToRent(event.target.checked)} />
-            {confirmations.permission}
-          </label>
+          <div className="space-y-1">
+            <label className="flex items-start gap-2 text-sm">
+              <input id="home-offer-declaration" type="checkbox" className="mt-0.5"
+                checked={personalHome && authorisedToRent} aria-required="true"
+                onChange={event => {
+                  setPersonalHome(event.target.checked);
+                  setAuthorisedToRent(event.target.checked);
+                }} />
+              {confirmations.declaration}
+            </label>
+            <a className="v6-link ml-5 inline-flex min-h-11 items-center text-sm underline"
+              href={`${homeSharingGuideHref(de ? "de" : "en")}#safe-home-permission`}
+              target="_blank" rel="noopener noreferrer">
+              {confirmations.guide}
+            </a>
+          </div>
         </fieldset>
       )}
       {error && (
