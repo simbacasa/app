@@ -1,6 +1,6 @@
 # SimbaCasa V1.0 staging preflight
 
-**Code candidate ready for joint review. Staging acceptance and deployment remain gated.** The application tested in this handover is [`892de80a544f86c0236293503151e38b688c89ce`](https://github.com/simbacasa/app/commit/892de80a544f86c0236293503151e38b688c89ce). Subsequent commits update documentation only. [Draft PR #7](https://github.com/simbacasa/app/pull/7) tracks the exact branch tip. Remote staging remains at `235b32b0bb87b42e79dc707c2cfad0be813e8fbb` and the proposed target is [SimbaCasa staging](https://staging.simbacasa.com).
+**Code candidate ready for joint review. Staging acceptance and deployment remain gated.** The application audited in this pass is [`7c3ec31db7476c6f1fe09efa9d1eca8fbbb8e8cb`](https://github.com/simbacasa/app/commit/7c3ec31db7476c6f1fe09efa9d1eca8fbbb8e8cb). This audit updates the handover only. [Draft PR #7](https://github.com/simbacasa/app/pull/7) tracks the release branch tip. Remote staging was verified at `235b32b0bb87b42e79dc707c2cfad0be813e8fbb` and the proposed target remains [SimbaCasa staging](https://staging.simbacasa.com).
 
 No hosted database, deployment, live billing or real notification settings were changed.
 
@@ -31,7 +31,7 @@ The final UI uses signature teal for primary actions, pastel blue for Home Offer
 - Staging Stripe membership calls require sandbox mode and a test key. Live webhook events are refused. Stripe Identity retains restricted test keys and named testers. Didit requires its existing test credentials and explicit staging tester IDs. The staging daily job stays off until explicitly enabled. Recurring availability reconfirmation stays disabled.
 - The clean candidate excludes local screenshots and galleries, synthetic data, environment files, development-only experiments and handoff packages.
 
-## Final local verification
+## Integrated baseline verification
 
 | Check | Result |
 | --- | --- |
@@ -46,15 +46,33 @@ The final UI uses signature teal for primary actions, pastel blue for Home Offer
 
 The integrated browser run used a disposable copy of synthetic fixtures. A separate [actual Stripe sandbox run](#annual-membership-checkout-handover) subsequently verified the payment lifecycle. A local disk-space interruption stopped the disposable PostgreSQL server. The server recovered after removing this run’s build caches, and the interrupted browser checks passed on rerun. Next.js reported advisory image-loading notices in development. The browser scripts also changed image loading and caret attributes for captures, which accounts for the corresponding development hydration warnings. The production build completed successfully.
 
-Older workstream verification below is historical. The table above is the integrated release result.
+Older workstream verification below is historical. The table above is the integrated result for application commit `892de80a544f86c0236293503151e38b688c89ce`. Later application changes have the focused verification recorded below.
 
-## Local development audit
+## Final local development audit
 
-The candidate and draft PR head matched before handover. The primary checkout remains based on the staging Git commit. The older Search and sharing checkouts and the local HQ branch are already ancestors of the candidate. Their working copies were preserved.
+The audit compared the GitHub candidate and staging heads, local branches, working copies and their indexes, stash references, the preserved NoticeGlobe copy and the temporary source exports used for previews and provider tests. The release candidate contained 35 commits beyond staging before this documentation update. The candidate checkout was clean. No stash entries were found in the inspected repositories.
 
-Differences in the primary checkout include older illustration-only publishing, colours, sticker geometry, Home Sharing Guide controls and the membership visual preview. The release preserves the newer approved photo, design and annual Checkout decisions. The separate Search worktree still contains an uncommitted stay-feedback and moderation variant, including privacy wording and feature-flag changes. It remains separate from the approved Home Sharing Experiences flow. Local review routes, reference documents, galleries, screenshots, synthetic datasets and handoff folders remain local.
+| Classification | Evidence and release disposition |
+| --- | --- |
+| Already integrated into V1.0 | The release contains the approved availability, pricing, matching, lifecycle, publishing, profiles, invitation connections, Home Sharing Experiences, sharing and notification work described above. Later release commits include the voluntary joining welcome, reading-first optional Guide checklist, contextual safety links and the final English video cover. The PDFKit, earlier Search and primary local branch tips are in the candidate history. Standalone Telegram, bilingual email and contract PDF branches are parallel snapshots of features carried forward through the integrated staging and release commits. The temporary joining commit is superseded by `b0f28ae`. |
+| Approved but not yet integrated | No outstanding approved application change was identified in the inspected code, history and approval record. No application files or migrations were imported. |
+| Awaiting approval | The separate stay-feedback and moderation variant changes privacy wording, report handling and feature flags. It remains in the Search working copies. Older membership and wording drafts contain alternate delivery-language, launch-date, renewal and activation rules. The candidate retains the approved English-first communications, zero-cost joining option and annual contribution flow. Legal and hosted delivery approval remain separate from this code audit. |
+| Deferred to V1.1 or later | Recurring availability reconfirmation stays disabled. Independent Browse-only alerts and reciprocal open-ended swap matching stay deferred. Historical overlapping search periods require an explicit product decision before any reinterpretation or backfill. |
+| Obsolete design iterations | Earlier NoticeGlobe viewport-fit and scroll variants, illustration-only Home Offer publishing, sticker and category-colour alternatives, and the standalone membership and joining previews remain available locally. The approved candidate versions supersede them. The primary checkout’s later joining UI files match the release blobs. The older navigation regression example covers behaviour already exercised in the integrated browser run. |
+| Local testing and preview assets | Desktop and mobile comparisons, the safety journey gallery, temporary Guide captures, synthetic post and stay fixtures, seed scripts, sandbox callers and the Stripe loopback adapter remain local. The adapter only changed the isolated sandbox checkout copy. No review galleries, synthetic fixtures, credentials or provider settings were added by this audit. |
 
-The audit compared 360 changed source, migration, configuration, documentation and artwork files from the primary checkout. Of these, 308 matched the candidate byte for byte, 46 differed and six existed only locally. The six are five historical review documents and the sticker placement review route. The old Vitest configuration deletion is already reflected in the candidate’s `.mts` configuration. The candidate supersedes the older implementation differences. No approved application change remained to import. This handover reconciles two outdated decisions in the written record with the existing implementation.
+The primary checkout remains based on the staging Git commit and was left in place, along with the alternate checkouts, staged changes and unpushed refs. Git could enumerate the indexes and untracked paths of older cloud-backed copies, but its full status scan timed out on some hydrated and placeholder files. Available file checksums and the prior captured source comparison were used alongside commit and path comparisons. The preserved NoticeGlobe directory has a stale Git pointer, so its files were compared as a source export. These limitations apply to historical copies, not the clean release checkout.
+
+### Verification since the integrated baseline
+
+| Application change | Recorded focused verification |
+| --- | --- |
+| Joining welcome and contribution controls | Desktop and mobile €0, €1, €5 and €12 scenarios, whole-euro limits and both free-joining submissions. Four activation policy tests and type checking passed. Browser submissions were intercepted; the separate actual Stripe sandbox evidence is below. |
+| Guide checklist and optional tracking | Browser checks at 320, 375, 390, 430, 768 and 1440 px covered default reading, both roles, expandable guidance, saved progress, reset, downloads and reporting. Type checking and four focused regressions passed. |
+| Contextual safety links and publishing privacy | Desktop and mobile checked existing access gates, contact links, both publishing reviews and direct handover expansion while the dates form remained open. Type checking and 43 focused regression tests passed. |
+| Final video cover | Desktop and mobile before-and-after captures verified the refined typography at 375, 390 and 1440 px, including simulated Retina densities. The original film still starts with “FIRST, SAY HELLO!”. The release contains the final English poster asset. |
+
+No new full regression, PostgreSQL/PostGIS or production-build run was triggered by this documentation-only audit. The migration inventory and staging plan are unchanged. GitHub reported no deployment records for the audited application revision.
 
 ## Acceptance ownership
 
