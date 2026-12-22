@@ -2,7 +2,7 @@
 export type PostCategory = "offer" | "search";
 
 export const postCategoryColour = {
-  offer: "#A8CCC2",
+  offer: "#B1CEDD",
   search: "#E7C3A8",
   ink: "#064D4C",
 } as const;

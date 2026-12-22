@@ -57,7 +57,7 @@ describe("approved transactional email collection", () => {
 
   it("uses category colours only for the corresponding post reactivation action", () => {
     expect(renderEmailTemplate({ scenario: "reactivated-combined-offer", locale: "en" }))
-      .toContain('bgcolor="#A8CCC2"');
+      .toContain('bgcolor="#B1CEDD"');
     expect(renderEmailTemplate({ scenario: "reactivated-combined-search", locale: "en" }))
       .toContain('bgcolor="#E7C3A8"');
     expect(renderEmailTemplate({ scenario: "verify-email", locale: "en" }))

@@ -12,14 +12,14 @@ Fraunces regular/medium for editorial headings, Inter for UI and body, VT323 onl
 
 | Destination or action | Accent | Examples |
 | --- | --- | --- |
-| Home Offers | Pastel teal `#A8CCC2` | Find a home, See all homes, Share a home, publish or view an offer |
+| Home Offers | Pastel blue `#B1CEDD` | Find a home, See all homes, Share a home, publish or view an offer |
 | Home Seekers | Warm apricot `#E7C3A8` | See all searches, Post your search, publish or view a search |
 | Accent text and borders | Dark teal `#064D4C` | Category buttons, focus outlines and selected tabs |
 | Unselected category tabs | Existing cream | Inactive NoticeGlobe and Explore tabs |
 
-Assign the accent to the action's destination. For example, the Home Offers tab stays teal when its Post your search action is apricot. Active category tabs retain their underline and semantic selection state. Use dark teal text, a visible focus outline and the existing disabled treatment.
+Assign the accent to the action's destination. For example, the Home Offers tab stays blue when its Post your search action is apricot. Active category tabs retain their underline and semantic selection state. Use dark teal text, a visible focus outline and the existing disabled treatment.
 
-Keep category colour to actions and small accents on confirmations, sharing cards and category-specific email links. Keep listing cards, member portraits, artwork, general navigation, payment indicators and functional status colours in their established palettes.
+Keep category colour to actions and small accents on confirmations, sharing cards and category-specific email links. Keep teal for general navigation, window title bars and neutral actions. Keep listing cards, member portraits, artwork, payment indicators and functional status colours in their established palettes.
 
 The shared source is [post-category-colours.ts](../../../src/lib/post-category-colours.ts). In the application, apply `data-post-accent="offer"` or `data-post-accent="search"` to the action or accent element. Use the same colour tokens when generating branded sharing images and emails.
 
@@ -29,7 +29,7 @@ Simba Snapshot: candid analogue-style photographs, real homes and everyday peopl
 
 ## Mobile product
 V6 HTML is the primary composition reference, not production code. Start at 390px, support 320–480px and safe-area insets. Keep Home, Explore, Post and Profile accessible via compact bottom navigation on signed-in mobile; map to existing routes and retain access to My posts and account actions. Use semantic icons and labels, active state, keyboard focus. On desktop use existing navigation and adapt to available space; do not stretch the 480px prototype or blindly reproduce old layouts.
-Home: light editorial header, regular serif two-line headline, one candid photo with small asymmetric stamp, concise description, teal Find a home and Share a home actions. Both paths easy to find. Noticeboard shows actual permitted content or truthful empty state. Community origin and 17,000 historical group size, not a live verified member count. No decorative full-width petrol footer.
+Home: light editorial header, regular serif two-line headline, one candid photo with small asymmetric stamp, concise description, pastel blue Find a home and Share a home actions. Both paths easy to find. Noticeboard shows actual permitted content or truthful empty state. Community origin and 17,000 historical group size, not a live verified member count. No decorative full-width petrol footer.
 Explore: compact editable location/date/guest summary, accessible filters, photo-led listings, clear total estimate and period, host and ID status. Preserve existing exact/near-match algorithm, reasons and pagination; distinguish uncertain dates. Keep map/list toggle mobile and usable split map desktop. Never claim a match when dates are uncertain. Missing photos use quiet placeholder. Preserve privacy for signed-out users.
 Listing: photo gallery, title, dates, price units and estimate, host link, description, amenities, availability calendar, location and fair-price report. Clear contact action, subject to existing permissions. Do not expose precise address without authorization. Map fallback must be honest; do not show misleading blank pins or inconsistent prices. No booking/payment claims.
 Profile: same structure for hosts and seekers, photo or initial, name, intro, factual approval/ID status, member history, reviews and permitted posts. Keep verification explanation available but secondary. Never fabricate reviews or biographies.
