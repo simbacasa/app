@@ -156,13 +156,16 @@ sites can't turn it on. So:
 ### V1.0 home search match notifications
 
 - Published Home Seeker posts can explicitly opt in during publishing or from My Posts. Alerts start off. One frequency applies to all selected authorised channels. Bot connection is independent of permission to publish. Independent saved searches and Browse-only alerts are deferred to V1.1.
-- The Explore rules determine eligibility and affordability. A confirmed match covers the requested stay without tentative dates. A strong near match has only an availability shortfall, with at least 80% of nights covered, or has no more than 20% tentative nights. Strong near matches go into the daily digest.
-- The Telegram delivery worker uses the existing daily job and sends at most one digest per member per Berlin calendar day. It skips uncertain previous sends to avoid duplicates and retries explicit Telegram failures.
-- AI-assisted matching and a dedicated personal matching dashboard remain post-launch work.
+- Alerts use confirmed matches for newly published offers. Near matches, tentative dates and uncertain budget comparisons can remain in Explore and are excluded from alert delivery.
+- The worker groups eligible matches by member and delivery channel. It sends a daily summary or an immediate alert according to the saved preference, deduplicates per channel, and retries explicit delivery failures while avoiding repeats of uncertain sends. Search Alert settings and delivery remain restricted to isolated local testing until hosted technical and legal approval.
+- AI-assisted matching, reciprocal matching for open-ended swaps and a dedicated personal matching dashboard remain post-launch work.
 
 ### Launch membership contributions
 
-New publishing memberships are annual: Happy Roar at €20, Mighty Roar at €30 and Supporter Roar from €30 in whole euros. Every contribution carries the same publishing rights. After application approval and verification we suggest a one-time €5 community joining contribution. Each applicant chooses the amount, from €0 to €5; paid amounts start at €0.50, Stripe's minimum, and €0 activates without checkout. The launch waiver now only decides which launch notices someone gets. The recurring plan remains optional for browsing and community contact. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
+New publishing memberships are annual. Happy Roar is €20 and Mighty Roar is €30, initially selected. Supporter Roar offers €50 by default, €75, €100 or a custom whole-euro amount from €30. All contributions carry the same publishing rights. The suggested one-time joining contribution is €5 after approval and identity verification. Members can join for €0 or choose a paid whole-euro amount from €1, within the existing checkout limit. Joining and one-time support remain separate from annual membership.
+
+The six-week free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
+
 
 ## Essential email and Telegram
 
