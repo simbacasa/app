@@ -220,6 +220,6 @@
   .safetyColumns { grid-template-columns: 1.15fr 1fr; }
 }
 
-.guide :global(:is(#trust-goes-both-ways, #when-something-doesnt-feel-right, #report-a-concern, #safe-home-handover, #safe-home-practical, #safe-home-checklist)) {
+.guide :global(:is(#trust-goes-both-ways, #when-something-doesnt-feel-right, #report-a-concern, #safe-home-handover, #safe-home-practical, #safe-home-checklist, #safe-home-viewing, #safe-home-arranging, #safe-home-deposits, #safe-home-insurance, #safe-home-sources)) {
   scroll-margin-top: 1rem;
 }

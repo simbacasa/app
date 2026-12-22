@@ -1,3 +1,4 @@
+import { homeSharingGuidePath } from "@/lib/home-sharing-guide";
 import type { ReactNode } from "react";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { Icon, type IconName } from "./v3/kit";
@@ -43,11 +44,19 @@ export function ReviewPrivacy({ offer }: { offer?: boolean }) {
     <h2 className="v6-h2 text-petrol">Who can see your post?</h2>
     <dl className="space-y-2">
       <div><dt className="font-medium text-petrol">Public visitors</dt><dd>They can explore the globe. A shared link shows a public preview with limited information.</dd></div>
-      <div><dt className="font-medium text-petrol">Approved members</dt><dd>{offer
-        ? "Members with marketplace access can see your offer, photos and profile. Share your exact address privately when arranging a stay."
-        : "Members with marketplace access can see your search and profile."}</dd></div>
+      <div>
+        <dt className="font-medium text-petrol">Members with full access</dt>
+        <dd>
+          {offer ? "They can see your offer, photos and profile. Share your exact address privately when arranging a stay."
+            : "They can see your search and profile."}{" "}
+          Members need community approval, a verified identity and a completed account setup to view full posts and contact each other on SimbaCasa. Contact is via Telegram where available.
+        </dd>
+      </div>
       <div><dt className="font-medium text-petrol">Telegram community</dt><dd>City activity summaries can count your post. They share city totals and a link to SimbaCasa.</dd></div>
     </dl>
-    {offer && <a className="v6-link inline-flex min-h-11 items-center" href="/safe-home-sharing#trust-goes-both-ways" target="_blank" rel="noopener noreferrer">Home Sharing Guide</a>}
+    <a className="v6-link inline-flex min-h-11 items-center"
+      href={`${homeSharingGuidePath}#${offer ? "trust-goes-both-ways" : "safe-home-viewing"}`} target="_blank" rel="noopener noreferrer">
+      {offer ? "Home Sharing Guide" : "Viewing tips in the Home Sharing Guide"}
+    </a>
   </section>;
 }

@@ -3,6 +3,7 @@
 import { ConnectionConfirmation } from "./v6/connection-confirmation";
 
 
+import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 import { DateRangeCalendar } from "./date-range-calendar";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -221,6 +222,10 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
       <p className="text-sm text-ink-soft">
         {copy.providerBody}
       </p>
+      <a className="v6-link inline-flex min-h-11 items-center text-sm text-ink-muted"
+        href={`${homeSharingGuideHref(language)}#safe-home-handover`} target="_blank" rel="noopener noreferrer">
+        {language === "de" ? "Übergabeprotokoll" : "Handover record"}
+      </a>
 
       <form className="mt-4" onSubmit={findMember}>
         <label className="label" htmlFor={searchId}>Find a SimbaCasa member</label>

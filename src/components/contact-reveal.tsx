@@ -119,7 +119,7 @@ export function ContactReveal(props: ContactSource & {
         {icon}{buttonLabel}
       </button>
       {supportingText && <p className={`text-sm text-ink-soft ${fullWidth ? "text-center italic" : ""}`}>{supportingText}</p>}
-      {welcomeStyle && !overview && props.kind !== "profile" && (
+      {welcomeStyle && !overview && (
         <Link className="v6-link block py-1 text-xs text-ink-muted"
           href={`${homeSharingGuideHref(locale)}#when-something-doesnt-feel-right`}>
           {locale === "de" ? "Hinweise zur Kontaktaufnahme" : "Tips before getting in touch"}

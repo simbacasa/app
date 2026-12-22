@@ -6,7 +6,7 @@ import { safety, safetySources } from "./safety";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import type { Metadata } from "next";
 import { homeSharingGuideName } from "@/lib/home-sharing-guide";
-import { Checklist, HandoverRecord } from "./guide-actions";
+import { Checklist, GuideDeepLinks, HandoverRecord } from "./guide-actions";
 import content from "./content.json";
 import styles from "./guide.module.css";
 
@@ -23,7 +23,8 @@ export default function SafeHomeSharingPage() {
   const guide = content[language];
   const safe = safety[language];
   const guideName = homeSharingGuideName[language];
-  return <article className={styles.guide} lang={language}>
+  return <article id="home-sharing-guide" className={styles.guide} lang={language}>
+    <GuideDeepLinks />
     <header className={styles.intro}>
       <h1 className="v6-display text-petrol">{guide.title}</h1>
       <p className="mt-3 max-w-[42.5rem] text-ink-soft">{guide.intro}</p>
@@ -78,7 +79,7 @@ export default function SafeHomeSharingPage() {
           </ul>
         </div>
         <div>
-          <h3>{de ? "Bei der Besichtigung" : "When arranging a viewing"}</h3>
+          <h3 id="safe-home-viewing">{de ? "Bei der Besichtigung" : "When arranging a viewing"}</h3>
           <p>{safe.viewing}</p>
         </div>
       </div>
@@ -92,7 +93,7 @@ export default function SafeHomeSharingPage() {
 
     <section className={styles.guidance} aria-labelledby="safe-home-practical">
       <h2 id="safe-home-practical" className="v6-h1 mb-4">{guide.practical}</h2>
-      <details className={styles.accordion} open>
+      <details id="safe-home-arranging" className={styles.accordion} open>
         <AccordionSummary>{guide.steps}</AccordionSummary>
         <ol className={styles.procedure}>
           {guide.procedure.map(step => <li key={step.title}>
@@ -115,7 +116,7 @@ export default function SafeHomeSharingPage() {
         <HandoverRecord language={language} />
       </details>
 
-      <details className={styles.accordion}>
+      <details id="safe-home-deposits" className={styles.accordion}>
         <AccordionSummary>{guide.deposit}</AccordionSummary>
         <div className={styles.content}>
           {guide.deposits.map(item => <section key={item.title} className={styles.info}>
@@ -125,7 +126,7 @@ export default function SafeHomeSharingPage() {
         </div>
       </details>
 
-      <details className={styles.accordion}>
+      <details id="safe-home-insurance" className={styles.accordion}>
         <AccordionSummary>{guide.insurance}</AccordionSummary>
         <div className={styles.content}>
           <p>{guide.insuranceIntro}</p>
@@ -137,7 +138,7 @@ export default function SafeHomeSharingPage() {
         </div>
       </details>
 
-      <details className={styles.accordion}>
+      <details id="safe-home-sources" className={styles.accordion}>
         <AccordionSummary>{guide.sources}</AccordionSummary>
         <ul className={`${styles.content} list-disc pl-9`}>
           {safetySources.map((href, i) => <li key={href} className="mb-2"><a className="v6-link" href={href}

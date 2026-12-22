@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 import content from "./content.json";
 import styles from "./guide.module.css";
@@ -13,12 +13,34 @@ const progressKey = "simbacasa:home-sharing-checklist";
 const roles = ["host", "guest"] as const;
 const fieldGroups = [[0, 1, 2], [3, 4, 5, 6, 7], [8, 9]];
 
+export function GuideDeepLinks() {
+  useEffect(() => {
+    function revealLinkedSection() {
+      const target = document.getElementById(window.location.hash.slice(1));
+      if (!target?.closest("#home-sharing-guide")) return;
+
+      let opened = false;
+      for (let section = target.closest("details"); section; section = section.parentElement?.closest("details") ?? null) {
+        if (section.open) continue;
+        section.open = true;
+        opened = true;
+      }
+      if (opened) target.scrollIntoView();
+    }
+
+    revealLinkedSection();
+    window.addEventListener("hashchange", revealLinkedSection);
+    return () => window.removeEventListener("hashchange", revealLinkedSection);
+  }, []);
+
+  return null;
+}
+
 export function Checklist({ language }: { language: Language }) {
   const guide = content[language];
   const [interactive, setInteractive] = useState(false);
   const [role, setRole] = useState<Role>("host");
   const [checked, setChecked] = useState<ChecklistProgress>({ host: [], guest: [] });
-  const disclosure = useRef<HTMLDetailsElement>(null);
   const items = guide.checklists[role];
   const count = checked[role].length;
 
@@ -34,14 +56,6 @@ export function Checklist({ language }: { language: Language }) {
       }
     } catch { /* The checklist also works without browser storage. */ }
 
-    function revealLinkedChecklist() {
-      if (window.location.hash === "#safe-home-checklist" && disclosure.current) {
-        disclosure.current.open = true;
-      }
-    }
-    revealLinkedChecklist();
-    window.addEventListener("hashchange", revealLinkedChecklist);
-    return () => window.removeEventListener("hashchange", revealLinkedChecklist);
   }, [guide]);
 
   function updateProgress(indices: number[]) {
@@ -64,7 +78,7 @@ export function Checklist({ language }: { language: Language }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return <details ref={disclosure} id="safe-home-checklist" open className={`${styles.checklist} ${styles.accordion}`}>
+  return <details id="safe-home-checklist" open className={`${styles.checklist} ${styles.accordion}`}>
     <AccordionSummary>{guide.check}</AccordionSummary>
     <div className={styles.checklistTool}>
       <div className={styles.roles}>
