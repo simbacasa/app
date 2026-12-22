@@ -8,10 +8,13 @@ import { formatOpenEnded } from "./open-ended-availability";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import type { Executor } from "./post-limits";
 import { formatRate, readFixedStayPrice } from "./pricing";
+import { looksLikeAddress } from "./property-address";
+import type { CoverFraming } from "./property-details";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
 
 export type SharedPostKind = "offer" | "search";
 export type SharedPost = {
+  city: string; country: string; version: number; framing?: CoverFraming | null;
   title: string; place: string; type: string; dates: string; duration: string | null;
   price: string | null; qualification: string | null; people: string | null; swap: boolean; cover: string | null;
 };
@@ -75,7 +78,8 @@ export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<
   const today = todayInBerlin();
   if (kind === "offer") {
     const [offer] = await db.select({
-      title: listings.title, city: listings.city, neighbourhood: listings.neighbourhood,
+      title: listings.title, city: listings.city, country: listings.country, neighbourhood: listings.neighbourhood,
+      version: listings.updatedAt, framing: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'`,
       type: listings.roomType, guests: listings.maxGuests, swap: sql<boolean>`coalesce(${listings.swapDestination}, '') <> ''`,
       open: listings.openEndedStartDay, min: listings.minNights, max: listings.maxNights,
       currency: listings.currency, fixedStayCents: listings.fixedStayCents,
@@ -93,7 +97,8 @@ export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<
     const availableNights = offer.open === null && blocks.length === 1 ? blocks[0].end - Math.max(blocks[0].start, today) : null;
     const price = advertisedPrice({ ...offer, fixedStayPrice: readFixedStayPrice(offer) }, offer.currency, "en", true);
     return {
-      title: offer.title, place: [offer.city, offer.neighbourhood].filter(Boolean).join(" · "),
+      city: offer.city, country: offer.country, version: offer.version, framing: offer.framing,
+      title: offer.title, place: [offer.city, offer.neighbourhood && !looksLikeAddress(offer.neighbourhood) ? offer.neighbourhood : null].filter(Boolean).join(" · "),
       type: homeTypeCopy.en.options[offer.type],
       dates: offer.open === null ? blocks.map(block => rentalDateRange(Math.max(block.start, today), block.end)).join(" · ") : formatOpenEnded(offer.open, null),
       duration: duration(offer.min, offer.max) ?? duration(availableNights, availableNights), price: price.text || null,
@@ -103,7 +108,7 @@ export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<
     };
   }
   const [search] = await db.select({
-    city: housingRequests.city, roomType: housingRequests.roomType, checkIn: housingRequests.checkIn,
+    city: housingRequests.city, country: housingRequests.country, version: housingRequests.updatedAt, roomType: housingRequests.roomType, checkIn: housingRequests.checkIn,
     checkOut: housingRequests.checkOut, requestedPeriods: housingRequests.requestedPeriods,
     flexibleDuration: housingRequests.flexibleDuration,
     openEndedMinimumNights: housingRequests.openEndedMinimumNights, guests: housingRequests.guests,
@@ -114,6 +119,7 @@ export async function loadSharedPost(kind: SharedPostKind, id: number): Promise<
   if (!search) return null;
   const periods = requestPeriods(search).filter(period => period.endDay > today);
   return {
+    city: search.city, country: search.country, version: search.version,
     title: `Looking for a home in ${search.city}`, place: search.city, type: publishedSearchHomeTypes.en[search.roomType],
     dates: formatRequestedPeriods({ ...search, requestedPeriods: periods }),
     duration: !search.flexibleDuration && periods.length === 1 ? duration(periods[0].endDay - periods[0].startDay, periods[0].endDay - periods[0].startDay) : null,

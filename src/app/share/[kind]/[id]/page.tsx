@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RequestPostInvitation, SharePost } from "@/components/post-sharing";
+import { sharingIllustration } from "@/lib/sharing-artwork";
+import { sharingImagePath, sharingFormats } from "@/lib/sharing-paths";
 import { currentUser } from "@/lib/session";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { loadSharedPost, memberPostPath, parseSharedPostKind, sharedPostPath } from "@/lib/shared-posts";
@@ -24,10 +26,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = post ? [post.place, post.dates, post.duration, post.price, post.qualification].filter(Boolean).join(" · ") : undefined;
   const base = new URL(process.env.BETTER_AUTH_URL || "http://localhost:4000");
   const url = new URL(sharedPostPath(kind, id), base);
-  const image = new URL(post?.cover ?? brand, base);
+  const image = new URL(post ? sharingImagePath(sharedPostPath(kind, id), "landscape", post.version) : brand, base);
   return {
     title: `${title} · SimbaCasa`, description, robots: { index: false, follow: false }, referrer: "no-referrer",
-    openGraph: { type: "website", title, description, url, images: [{ url: image }] },
+    openGraph: { type: "website", title, description, url, images: [{ url: image, ...(post ? sharingFormats.landscape : {}), alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
@@ -49,7 +51,8 @@ export default async function SharedPostPage({ params }: Props) {
       <div className="bg-paper p-2">
         {/* Public cover is deliberately served directly so Next's image cache cannot keep a withdrawn cover. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={post.cover ?? brand} alt={post.cover ? "Cover photograph of the home" : "SimbaCasa"} className="block aspect-[4/3] w-full object-contain" />
+        <img src={post.cover ?? sharingIllustration(post)} alt={post.cover ? "Cover photograph of the home" : "SimbaCasa home illustration"} className="block aspect-[4/3] w-full object-contain" />
+        {offers && !post.cover && <p className="px-2 pt-1 text-sm text-ink-muted">Illustration · property photo unavailable</p>}
       </div>
       <div className="min-w-0 space-y-3">
         <h1 className="v6-h1 break-words">{post.title}</h1>

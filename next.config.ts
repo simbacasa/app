@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 import { lanAddresses } from "./src/lib/lan";
 
 const nextConfig: NextConfig = {
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|TelegramBot`, "i"),
   serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
+    "/api/sharing/**": ["./src/lib/membership-pdf-assets/*.ttf", "./public/brand/simbacasa-golden-brush.webp", "./public/brand/noticeglobe/illustrations/home-*.webp", "./public/avatars/lions/*.png"],
     "/api/**/membership/invoices/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
     "/api/membership/contract": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
   },

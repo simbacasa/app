@@ -91,6 +91,14 @@ Local verification covered 763 regression tests, 192 PostgreSQL/PostGIS tests, t
 
 Hosted acceptance should check a WhatsApp and Telegram preview with an authorised test destination, revocation of the live cover endpoint on deactivation, and controlled email verification and invitation acceptance. External messaging services can retain previews they fetched while a post was active. No external service or real mailbox is needed for local verification.
 
+### Branded sharing cards and Stories
+
+Public Open Graph previews render at 1200 × 630 from the existing public post projection. Portrait downloads are 1080 × 1350 and Stories are 1080 × 1920. Editing changes the versioned landscape image URL. A paused, completed, expired or deleted post ceases serving images, including through earlier image URLs. Messaging platforms can retain a cached preview and saved copies cannot be recalled.
+
+Personal artwork is available only through a same-origin owner request for an eligible active Home Search. The server rechecks ownership, uses the current approved portrait, and returns a no-store image. The editor offers the current profile photograph or selected lion if one is available. The public page, public images and metadata always use approved editorial artwork for Home Seekers.
+
+The existing Node.js application renders PNGs with Next.js ImageResponse, Sharp and bundled artwork and typefaces. Verify that the deployment traces the shared fonts, wordmark, editorial illustrations and lion portraits. The route uses existing listing and avatar storage. No migrations, third-party rendering service, provider credentials or scheduled jobs are added. Confirm the canonical hosted origin, R2 delivery, WhatsApp and Telegram link previews, and iOS and Android share sheets during isolated acceptance.
+
 ## Invitation connections and Home Sharing Guide review
 
 Phase 1 reuses the saved inviter ID and requires the recorded invitation admission route and completed onboarding. Both accounts must opt in and remain eligible before a connection is shown. Eligible members can see direct incoming and outgoing relationships on member profiles. Revoking visibility hides both views without changing invitation attribution. Pending invitations, public post previews and social metadata carry no connection information.

@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePost } from "./post-sharing";
 import { UnsavedChanges } from "./unsaved-changes";
 
 import { Notification } from "@/components/v6/notification";
@@ -125,11 +126,12 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
       {published && <>
         <CompletionBanner scene={offer ? "offer" : "search"} play />
-        <CompletionBody headline={offer ? "Your home is out there!" : "Your search is out there!"} actions={<>
+        <CompletionBody headline={offer ? "Your home is on the map!" : "Your search is on the map!"} actions={<>
           <Link className="btn btn-primary" href={offer ? `/listing/${published}` : `/requests/${published}`} onNavigate={onNavigate}>{offer ? "View your post" : "View your search"}</Link>
+          <SharePost path={`/share/${offer ? "offer" : "search"}/${published}`} title={offer ? "Share your home offer" : "Share your home search"} />
           <MyPostsLink className="v6-link inline-flex min-h-11 items-center" onNavigate={onNavigate}>My Posts</MyPostsLink>
         </>}>
-          <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."}</p>
+          <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."} Share your post with friends if you like.</p>
         </CompletionBody>
       </>}
       {footer && createPortal(showForm ? <>

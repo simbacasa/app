@@ -1,3 +1,5 @@
+import { SharePost } from "@/components/post-sharing";
+import { activeSharedPostOwner } from "@/lib/shared-posts";
 import { accommodationQuote, advertisedRecurringRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { budgetPerNight } from "@/lib/pricing";
 import { convertIndicative } from "@/lib/exchange-rates";
@@ -96,6 +98,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const today = todayInBerlin();
   const de = locale === "de";
   let launchPost = false;
+  let publishedSharePath: string | null = null;
   if (viewer && typeof raw.posted === "string" && /^\d+$/.test(raw.posted)) {
     const id = Number(raw.posted);
     if (Number.isSafeInteger(id) && id <= 2_147_483_647) {
@@ -105,6 +108,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         : await getDb().select({ free: housingRequests.launchEntitled }).from(housingRequests)
           .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, viewer.id)));
       launchPost = post?.free ?? false;
+      const kind = tab === "people" ? "offer" : "search";
+      if (post && await activeSharedPostOwner(kind, id) === viewer.id) publishedSharePath = `/share/${kind}/${id}`;
     }
   }
 
@@ -316,13 +321,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {/* Just posted: say so, then the ranked list does the rest. */}
       {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
-        <Moment title={tab === "people" ? "Your home is up." : "Your search is up."} className="mt-5 max-w-xl">
+        <Moment title={tab === "people" ? "Your home is on the map!" : "Your search is on the map!"} className="mt-5 max-w-xl">
           {tab === "people"
             ? "Here's who's looking, best fit with your home first. Only members can get in touch."
             : "Homes that best fit your search appear first. Members with a suitable home can find your search too."}{" "}
           <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
             {tab === "people" ? "See your post" : "See your search"}
           </Link>
+          {publishedSharePath && <div>
+            <SharePost path={publishedSharePath} title={tab === "people" ? "Share your home offer" : "Share your home search"} />
+          </div>}
           {launchPost && <p className="mt-3">
             This post can stay live through its dates. If you’d like to support SimbaCasa,{" "}
             <Link href="/membership" className="v6-link">explore membership</Link>.
