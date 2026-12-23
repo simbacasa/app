@@ -43,6 +43,15 @@ it.skipIf(!hasTestDatabase)("keeps a confirmed address when the application send
   expect(await sql!`SELECT 1 FROM account_email_challenges WHERE user_id = ${confirmed}`).toHaveLength(0);
 });
 
+it.skipIf(!hasTestDatabase)("reports an occupied email without advancing the application", async () => {
+  const before = await account(unconfirmed);
+  const result = await submitCommunityApplication(before, application(confirmedEmail));
+
+  expect(result.status).toBe("email-unavailable");
+  expect((await account(unconfirmed)).onboardingProfileAt).toEqual(before.onboardingProfileAt);
+  expect(await sql!`SELECT 1 FROM account_email_challenges WHERE user_id = ${unconfirmed}`).toHaveLength(0);
+});
+
 it.skipIf(!hasTestDatabase)("sends a confirmation link when the account has no confirmed address yet", async () => {
   const result = await submitCommunityApplication(await account(unconfirmed), application("application-new@example.com"));
   expect(result.status).toBe("submitted");
