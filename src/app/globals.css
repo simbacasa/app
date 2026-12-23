@@ -2100,6 +2100,26 @@
 details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: rotate(180deg); }
 
 
+/* Keep the initial mobile form compact while leaving room to edit longer text. */
+@media (width < 640px) {
+  .publishing-offer-description {
+    height: 106px;
+  }
+
+  @supports (field-sizing: content) {
+    .publishing-offer-description {
+      field-sizing: content;
+      height: auto;
+      min-height: 106px;
+      max-height: 224px;
+    }
+  }
+}
+
+.legal-document a {
+  overflow-wrap: anywhere;
+}
+
 /* Reserve the same entry area for tuning and the text or manual choices. */
 .retro-dialog-content-sized {
   --publishing-entry-height: min(35rem, max(0px, calc(var(--compact-available-height) - 7rem)));

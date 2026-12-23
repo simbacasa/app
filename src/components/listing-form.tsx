@@ -642,7 +642,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
         <div>
           <label className="label" htmlFor="description">Description</label>
-          <textarea suppressHydrationWarning id="description" rows={6} maxLength={4000} className="field resize-y"
+          <textarea suppressHydrationWarning id="description" rows={6} maxLength={4000} className="field publishing-offer-description resize-y"
                     value={description} onChange={(e) => setDescription(e.target.value)}
                     placeholder="What's it like? Who lives there? Anything worth knowing." />
           <p className="mt-1 text-xs text-ink-faint">

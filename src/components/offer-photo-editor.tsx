@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { OFFER_PHOTO_REQUIRED } from "@/lib/photos";
 import type { CoverFraming } from "@/lib/property-details";
@@ -14,6 +14,7 @@ export function OfferPhotoEditor({ id, photoKeys, framing, city, country, keepPh
   id: number; photoKeys: string[]; framing?: CoverFraming | null; city?: string; country?: string; keepPhoto: boolean; children?: ReactNode;
 }) {
   const router = useRouter();
+  const formId = useId();
   const [draft, setDraft] = useState<{ keys: string[]; framing: CoverFraming | null } | null>(null);
   const [original, setOriginal] = useState<{ keys: string[]; framing: CoverFraming | null } | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -61,6 +62,12 @@ export function OfferPhotoEditor({ id, photoKeys, framing, city, country, keepPh
     }
   }
 
+  const actions = <>
+    <button type="button" className="btn btn-secondary" disabled={saving || uploading} onClick={close}>Cancel</button>
+    <button type="submit" form={formId} className="btn btn-primary"
+      disabled={saving || uploading || !changed || (keepPhoto && draft?.keys.length === 0)}>Save photos</button>
+  </>;
+
   return <>
     <div className={children ? "relative min-w-0" : undefined}>
       {children}
@@ -72,18 +79,17 @@ export function OfferPhotoEditor({ id, photoKeys, framing, city, country, keepPh
           setDraft(selection);
         }}>{title}</button>
     </div>
-    {draft && <RetroDialog title={title} lockScroll wide seafoam busy={saving || uploading} onClose={close}>
-      <form className="space-y-4" onSubmit={save} aria-busy={saving || uploading}>
+    {draft && <RetroDialog title={title} lockScroll wide seafoam busy={saving || uploading} onClose={close}
+      compactFooter footerClassName="sm:hidden"
+      footer={<div className="flex flex-wrap justify-end gap-2">{actions}</div>}>
+      <form id={formId} className="space-y-4" onSubmit={save} aria-busy={saving || uploading}>
         {keepPhoto && <p className="text-sm text-ink-muted">Keep at least one photograph of your home. Use Replace photo to change the last one.</p>}
         <PhotoUploader keepPhoto={keepPhoto} keys={draft.keys} framing={draft.framing} onBusyChange={setUploading}
           onChange={keys => setDraft(value => value && ({ ...value, keys }))}
           onFramingChange={next => setDraft(value => value && ({ ...value, framing: next }))} />
         {draft.keys.length === 0 && <div className="max-w-40"><IllustratedHomeOffer city={city} country={country} compact /></div>}
         {error && <RetroError title="Couldn’t save photos">{error}</RetroError>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn btn-secondary" disabled={saving || uploading} onClick={close}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={saving || uploading || !changed || (keepPhoto && draft.keys.length === 0)}>Save photos</button>
-        </div>
+        <div className="hidden flex-wrap justify-end gap-2 sm:flex">{actions}</div>
       </form>
     </RetroDialog>}
     {confirm && <UnsavedChanges kind="post" onKeep={() => setConfirm(false)}

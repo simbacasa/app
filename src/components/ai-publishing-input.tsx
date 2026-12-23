@@ -87,13 +87,13 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
 
   if (entryVisible) return (
     <section className="relative">
-      <div className={`space-y-3 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
-        <div className="space-y-2">
+      <div className={`space-y-2 sm:space-y-3 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
+        <div className="space-y-1.5 sm:space-y-2">
           <EntryHeading icon="post">Write or paste a text.</EntryHeading>
           <p id={`${id}-hint`} className="text-sm text-ink-muted">{copy[kind].description}</p>
           <label className="sr-only" htmlFor={id}>Post text</label>
           <textarea id={id} rows={4} maxLength={6000} aria-describedby={`${id}-hint ${id}-review ${id}-privacy`}
-            className="field min-h-28 resize-y sm:min-h-32" value={post} disabled={busy}
+            className="field resize-y max-sm:h-[84px] sm:min-h-32" value={post} disabled={busy}
             onChange={event => onTextChange(event.target.value)} placeholder={copy[kind].placeholder} />
           <p id={`${id}-review`} className="text-sm text-ink-muted">You’ll be able to review and edit everything before publishing.</p>
           <p id={`${id}-privacy`} className="text-xs text-ink-muted">
@@ -104,7 +104,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
           <button type="button" onClick={run} disabled={!enabled || busy || !post.trim()} className={`btn w-full ${enabled ? "publishing-primary" : "btn-secondary"}`}>Continue with text ›</button>
         </div>
         <div className="flex items-center gap-3 text-xs text-ink-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</div>
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
           <EntryHeading icon="my-posts">Fill in the details.</EntryHeading>
           <p className="text-sm text-ink-muted">Create your post step by step using our form.</p>
           <button type="button" disabled={busy} className={`btn w-full ${enabled ? "btn-secondary" : "publishing-primary"}`} onClick={() => {

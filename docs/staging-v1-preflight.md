@@ -31,6 +31,15 @@ The final UI uses signature teal for primary actions, pastel blue for Home Offer
 - Staging Stripe membership calls require sandbox mode and a test key. Live webhook events are refused. Stripe Identity retains restricted test keys and named testers. Didit requires its existing test credentials and explicit staging tester IDs. The staging daily job stays off until explicitly enabled. Recurring availability reconfirmation stays disabled.
 - The clean candidate excludes local screenshots and galleries, synthetic data, environment files, development-only experiments and handoff packages.
 
+## Final mobile refinements
+
+The mobile publishing entry and Home Offer description start shorter. The description expands where supported and retains scrollable editing for longer text. Legal links wrap within both legal pages. The mobile photo editor keeps Save and Cancel in a separate footer below the scroll area, with the original desktop placement preserved. No schema change is required.
+
+- Locally verified at 320, 375, 390, 430 and 1440 px. At 320 px the manual publishing action is wholly visible in the tested offer entry, legal pages have zero horizontal overflow and photo Save sits outside the scrolling content. The synthetic photo reorder reached the normal save route successfully.
+- The local Home Offer publication used a bundled JPEG and a local storage fixture. The app ran normal image validation and publication against the disposable database. On hosted staging, verify a real upload and crop, replacement and reordering, a failed upload and retry, and the final Save action on a physical iPhone with the keyboard open and closed.
+- The contribution layouts were captured without contacting a payment provider. In the local annual form, consent started unchecked, changed amounts required fresh consent for the new amount and €29 was rejected as a custom contribution. The optional publishing sharing checkbox also started unchecked and could be toggled and cleared. Hosted acceptance still covers the isolated Stripe checkout handoff, return and cancellation with test accounts, and the private contact handoff with an authorised test recipient. No real messages or payments were sent.
+- Further changes to the review headers or the annual contribution composition remain subject to visual approval.
+
 ## Integrated baseline verification
 
 | Check | Result |

@@ -8,7 +8,7 @@ import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
+  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
@@ -25,6 +25,7 @@ export function RetroDialog({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  footerClassName?: string;
   subheader?: ReactNode;
   /** A stable, viewport-constrained window for multi-step forms. */
   framed?: boolean;
@@ -102,7 +103,7 @@ export function RetroDialog({
         <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>
           <div className={bodyHeight ? undefined : "contents"} style={bodyHeight ? { blockSize: bodyHeight } : undefined}>{children}</div>
         </div>
-        {footer && <div className={`shrink-0 border-t border-line-strong bg-paper px-4 sm:px-5 ${compactFooter ? "py-2" : "py-3"}`}>{footer}</div>}
+        {footer && <div className={`shrink-0 border-t border-line-strong bg-paper px-4 sm:px-5 ${compactFooter ? "py-2" : "py-3"} ${footerClassName}`}>{footer}</div>}
       </div>}
     </dialog>
   );
