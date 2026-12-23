@@ -90,3 +90,11 @@ The shared delivery renderer sends one edition. The English community language i
 For a historically queued community email with an English edition, the renderer uses it. A German-only historical community message enters the existing delivery review state so its member, dates or links are not guessed or dropped. A German-only historical legal/payment record retains its original wording where no English edition was saved. No email appends another language or a placeholder.
 
 Before enabling automatic German documents, legal must approve the required events, the durable format and delivery method, and equivalent wording for each applicable contract version. A link to mutable terms does not replace the accepted terms snapshot. The existing downloadable confirmation and the delivered contract continue to use the accepted record. The local export generates 22 English launch previews and the retained German legal and payment editions with standalone plain text. Preview documents are synthetic and are not an approved attachment or a delivery change.
+
+## V1.0 email rendering audit
+
+Transactional subjects use `SimbaCasa 🦁 — [Subject]`. Apply the shared formatter at the transport boundary so catalogue and standalone messages follow the same convention. Existing legal content and German templates retain their wording.
+
+Staging email artwork uses the public staging `/brand/email` URLs. The received Hamburg email used the production URL, which returned 404 for the same PNG that returned 200 on staging. Shared artwork uses static PNGs. Keep essential information and actions in HTML text so image blocking does not prevent use. For future animated artwork, use a meaningful first frame and verify the static experience in clients that suppress animation.
+
+Search Alerts use neutral match wording and include the matched stay and quoted total when available. They link back to the listing under existing access rules and retain alert management and opt-out links.

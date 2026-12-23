@@ -50,7 +50,7 @@
   "ready-to-join": {
     "en": {
       "label": "Ready to join",
-      "subject": "🦁 Your application was approved!",
+      "subject": "Your application has been approved",
       "heading": "Your application was approved!",
       "intro": "We’re glad you’re joining SimbaCasa. Activate your profile to get started.",
       "action": "Join the pride",
@@ -74,7 +74,7 @@
   "membership-contract": {
     "en": {
       "label": "Membership confirmation",
-      "subject": "🦁 Your SimbaCasa membership contract",
+      "subject": "Your membership is confirmed",
       "heading": "Thanks for your roar!",
       "intro": "Your publishing membership is active. Thanks for helping us keep SimbaCasa independent, fair and accessible.",
       "action": "My membership",

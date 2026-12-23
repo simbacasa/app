@@ -10,6 +10,7 @@ export type SearchAlertListing = {
   dates: string;
   price: string | null;
   estimate?: string;
+  matchedStay?: { dates: string; nights: number; total?: string; flexible: boolean };
   qualification: string | null;
   deposit: string | null;
   url: string;
@@ -24,7 +25,6 @@ export type SearchAlertMessage = {
   listings: readonly SearchAlertListing[];
 };
 
-const smallNumbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 const detailedLimit = 5;
 const emailCompactLimit = 35;
 
@@ -33,47 +33,51 @@ export function searchAlertCopy(message: SearchAlertMessage) {
   const single = count === 1;
   const destination = message.listings[0]?.city;
   const place = destination && message.listings.every(item => item.city === destination) ? ` in ${destination}` : "";
-  const number = smallNumbers[count] ?? String(count);
-  const subject = single ? `A new home matching your search${place}` : `${count} new homes matching your search${place}`;
-  const headline = single ? `A new home${place}.` : `New homes${place}.`;
-  const telegramHeadline = single ? headline : `${count} new homes${place}.`;
-  const intro = message.frequency === "instant"
-    ? "A new home has been shared that matches your search criteria."
-    : single ? "One new home matching your search criteria has been shared since your last update."
-      : `${number[0].toUpperCase()}${number.slice(1)} new homes matching your search criteria have been shared since your last update.`;
-  const greeting = message.firstName ? `Hi ${message.firstName},` : "Hi there,";
+  const subject = single ? `A home matching your search${place}` : "New homes matching your search";
+  const headline = `${single ? "A home" : "New homes"} matching your search${place}.`;
+  const telegramHeadline = single ? `A new home${place}.` : `${count} new homes${place}.`;
+  const stay = message.listings[0]?.matchedStay;
+  const intro = single && stay && !stay.flexible
+    ? `Based on your Home Search for ${stay.dates}.`
+    : single ? "This home fits your saved Home Search."
+      : `${count} homes match your saved search criteria.`;
   const request = message.listings[0]?.requestId;
   const oneSearch = request !== undefined && message.listings.every(item => item.requestId === request);
   const anchor = oneSearch ? `search-alert-${request}` : "my-posts-search";
   const searchParam = oneSearch ? `&searchAlert=${request}` : "";
   const manage = siteUrl(`/my-listings?searchAlerts=manage${searchParam}#${anchor}`);
   const optOut = siteUrl(`/my-listings?searchAlerts=off${searchParam}#${anchor}`);
-  return { subject, headline, telegramHeadline, intro, greeting, manage, optOut,
+  return { subject, headline, telegramHeadline, intro, manage, optOut,
     all: oneSearch ? { url: siteUrl(`/explore?mine=${request}`), label: "View all matching homes" }
       : { url: manage, label: "View matching searches" } };
 }
 
-function propertyDetails(listing: SearchAlertListing) {
-  return [
-    `${listing.location} · ${listing.type}`,
-    `Availability: ${listing.dates}`,
-    listing.price,
-    listing.estimate,
-    listing.qualification,
-    listing.deposit,
-    listing.illustrated ? illustratedOfferLabel : null,
-  ].filter((line): line is string => Boolean(line));
-}
-
 export function searchAlertListings(message: SearchAlertMessage) {
   return message.listings.slice(0, message.frequency === "instant" ? 1 : detailedLimit)
-    .map(listing => ({ ...listing, details: propertyDetails(listing) }));
+    .map(listing => {
+      const stay = listing.matchedStay;
+      const price = stay?.total ? `${stay.total} total` : listing.price;
+      return {
+        ...listing,
+        title: `A home in ${listing.city}`,
+        displayPrice: price,
+        details: [
+          `${listing.type} · ${listing.location}`,
+          stay ? `${stay.dates} · ${stay.nights} ${stay.nights === 1 ? "night" : "nights"}` : `Availability: ${listing.dates}`,
+          price,
+          stay?.total ? listing.price : undefined,
+          !stay?.total ? listing.estimate : undefined,
+          listing.qualification,
+          listing.deposit,
+        ].filter((line): line is string => Boolean(line)),
+      };
+    });
 }
 
 export function searchAlertEmailOverflow(message: SearchAlertMessage) {
   const count = Math.max(0, message.listings.length - detailedLimit);
   const items = message.listings.slice(detailedLimit, detailedLimit + emailCompactLimit).map(listing => ({
-    ...listing, summary: [listing.location, compactDates(listing.dates), listing.price, listing.illustrated && illustratedOfferLabel].filter(Boolean).join(" · "),
+    ...listing, title: `A home in ${listing.city}`, summary: [listing.type, listing.matchedStay?.dates ?? compactDates(listing.dates), listing.matchedStay?.total ? `${listing.matchedStay.total} total` : listing.price].filter(Boolean).join(" · "),
   }));
   return { items, remaining: count - items.length, heading: `${count} more ${count === 1 ? "home" : "homes"}` };
 }
@@ -82,20 +86,20 @@ export function searchAlertEmailAction(copy: ReturnType<typeof searchAlertCopy>)
   return copy.all.label === "View all matching homes" ? "See all matching homes" : copy.all.label;
 }
 
-export const searchAlertClosing = "See you around,\nSimbaCasa";
+export const searchAlertClosing = "Questions? Just reply to this email.\nBorn in Berlin. At home in the world.";
 
 export function searchAlertEmailText(message: SearchAlertMessage) {
   const copy = searchAlertCopy(message);
   const entries = searchAlertListings(message);
   const overflow = searchAlertEmailOverflow(message);
-  return [copy.headline, copy.greeting, copy.intro,
+  return [copy.headline, copy.intro,
     ...entries.map(item => [item.title, ...item.details, `View home: ${item.url}`].join("\n")),
     ...(overflow.items.length ? [overflow.heading, ...overflow.items.map(item => `${item.title}
 ${item.summary}
 ${item.url}`)] : []),
     overflow.remaining > 0 ? `${overflow.remaining} more in your matching results.` : "",
     message.frequency === "digest" ? `${searchAlertEmailAction(copy)}: ${copy.all.url}` : "",
-    searchAlertClosing, `Manage search alerts: ${copy.manage}\nTurn off alerts: ${copy.optOut}`,
+    `Manage Search Alerts: ${copy.manage}\nTurn off alerts: ${copy.optOut}`, searchAlertClosing,
   ].filter(Boolean).join("\n\n");
 }
 
