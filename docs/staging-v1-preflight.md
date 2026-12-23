@@ -57,6 +57,8 @@ The mobile publishing entry and Home Offer description start shorter. The descri
 - The contribution layouts were captured without contacting a payment provider. In the local annual form, consent started unchecked, changed amounts required fresh consent for the new amount and €29 was rejected as a custom contribution. The optional publishing sharing checkbox also started unchecked and could be toggled and cleared. Hosted acceptance still covers the isolated Stripe checkout handoff, return and cancellation with test accounts, and the private contact handoff with an authorised test recipient. No real messages or payments were sent.
 - Further changes to the review headers or the annual contribution composition remain subject to visual approval.
 
+The shared Home Offer uploader now uses a compact desktop photo drop area and dedicated touch gallery and camera actions. It uses the existing photo processing, draft and edit routes. The mandatory photo, 12-photo limit and 20 MB source limit still apply. Local Chromium checks covered 320, 375, 390, 430, 768 and 1440 px, keyboard reordering, cover framing and the visible mobile Save action. Hosted acceptance covers successful transfers to staging photo storage and native file and camera handling on supported devices. No application migration is required.
+
 ## Final V1.0 typography
 
 The approved shared hierarchy uses Fraunces for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).
