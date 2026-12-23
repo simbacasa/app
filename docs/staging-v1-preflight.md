@@ -328,3 +328,7 @@ The staging membership picker now shows the selected amount and annual disclosur
 ### Final staged acceptance and branch comparison
 
 See the [V1.0 release checklist](v1-release-checklist.md) for staging evidence, local verification, the scoped release synchronisation and outstanding acceptance ownership. The annual Checkout layout is aligned in the verified local and release candidate worktrees. Migration 0090 remains outside staging.
+
+### Zoho queue recovery and HQ
+
+Definite expiry, exhaustion and daily quota rejections enter the existing retry queue with a safe reason and next eligible time. Scheduled support, billing and match delivery retry after recovery without replaying accepted or uncertain sends. An email confirmation with an expired link still needs a fresh confirmation request. HQ Support & Reports distinguishes pending, retrying, sent to provider, failed and manual review without returning provider payloads or recipient data in the status. Provider acceptance alone does not establish mailbox delivery. Use Zoho's delivery log for that check. Before enabling production email, complete the mandatory anonymous artwork check in the release checklist.

@@ -62,13 +62,13 @@ describe.skipIf(!hasTestDatabase)("support and reports", () => {
     expect((await submit(request(contact()))).status).toBe(429);
   });
 
-  it("links applicants, keeps staff writes owner-only and retries a rejected notification without resending accepted mail", async () => {
+  it("links applicants, keeps staff writes owner-only and recovers a credit-expired notification without resending accepted mail", async () => {
     session.jobs.length = 0;
     session.user.mockResolvedValue({ id: applicant, accountEmail: "applicant@example.test" });
     expect(await (await prefill()).json()).toEqual({ email: "applicant@example.test" });
     const input = contact({ topic: "technical", context: "identity", email: "applicant@example.test" });
     const provider = vi.fn()
-      .mockResolvedValueOnce(new Response("", { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: "TM_3501", details: [{ code: "LE_101" }] } }, { status: 400 }))
       .mockImplementation(async () => Response.json({ request_id: "synthetic-accepted" }));
     vi.stubGlobal("fetch", provider);
 
@@ -76,12 +76,14 @@ describe.skipIf(!hasTestDatabase)("support and reports", () => {
     expect(session.jobs).toHaveLength(1);
     await session.jobs[0]();
     const [retry] = await sql`SELECT state FROM billing_email_dispatches WHERE key = ${"support:contact:" + input.id}`;
-    expect(retry.state).toBe("retry");
+    expect(retry.state).toBe("retry-credits");
     await sql`UPDATE billing_email_dispatches SET retry_at = now() - interval '1 minute' WHERE key = ${"support:contact:" + input.id}`;
     await Promise.all([retrySupportNotifications(), retrySupportNotifications()]);
     const [saved] = await sql`SELECT account_id, context, notified_at FROM support_requests WHERE id = ${input.id}`;
     expect(saved).toMatchObject({ account_id: applicant, context: "identity", notified_at: expect.any(Date) });
-    expect(provider.mock.calls.filter(call => JSON.parse(call[1].body).client_reference === "support:contact:" + input.id)).toHaveLength(2);
+    const attempts = provider.mock.calls.filter(call => JSON.parse(call[1].body).client_reference === "support:contact:" + input.id);
+    expect(attempts).toHaveLength(2);
+    expect(JSON.parse(attempts[0][1].body).idempotency_key).toBe(JSON.parse(attempts[1][1].body).idempotency_key);
     for (const [, init] of provider.mock.calls) {
       expect(init.body).not.toContain(input.message);
       expect(init.body).not.toContain(input.email);

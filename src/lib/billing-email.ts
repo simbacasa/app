@@ -1,3 +1,4 @@
+import { emailRetryStates, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
 import { brandedEmailSubject } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
@@ -60,7 +61,7 @@ export async function sendAccountEmail(key: string, to: string, subject: string,
 
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
 export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgColumn }, now: Date) {
-  return or(eq(dispatch.state, "accepted"), and(eq(dispatch.state, "retry"), lte(dispatch.retryAt, now)));
+  return or(eq(dispatch.state, "accepted"), and(inArray(dispatch.state, emailRetryStates), lte(dispatch.retryAt, now)));
 }
 
 export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
@@ -79,7 +80,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   const [claim] = await db.insert(billingEmailDispatches)
     .values({ key, state: "sending", attemptedAt })
     .onConflictDoUpdate({ target: billingEmailDispatches.key, set: { state: "sending", attemptedAt, retryAt: null },
-      setWhere: and(eq(billingEmailDispatches.state, "retry"), lte(billingEmailDispatches.retryAt, attemptedAt)) })
+      setWhere: and(inArray(billingEmailDispatches.state, emailRetryStates), lte(billingEmailDispatches.retryAt, attemptedAt)) })
     .returning({ key: billingEmailDispatches.key });
   if (!claim) {
     const [existing] = await db.select({ state: billingEmailDispatches.state }).from(billingEmailDispatches)
@@ -87,7 +88,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
     return existing?.state === "accepted";
   }
 
-  let state: "retry" | "review" | "accepted" = "review";
+  let state: EmailDispatchState = "review";
   let retryAt: Date | null = null;
   let providerReference: string | null = null;
   try {
@@ -106,16 +107,30 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
         method: "POST", headers: { Authorization: `Bearer ${resend}`, "content-type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify({ from, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
       });
-    if (response.ok) {
+    const result = await response.json().catch(() => null);
+    const error = result?.error;
+    const codes = zepto && error ? [error.code,
+      ...(Array.isArray(error.details) ? error.details.map((detail: { code?: unknown } | null) => detail?.code) : []),
+    ] : [];
+    if (codes.some(code => code === "LE_101" || code === "LE_102")) {
+      state = "retry-credits";
+    } else if (codes.some(code => code === "SMI_115" || code === "SM_151" || code === "SM_133" || code === "SM_128")) {
+      state = "retry-quota";
+    } else if (response.ok && !error) {
       state = "accepted";
-      const result = await response.json().catch(() => null);
       const reference = result?.request_id ?? result?.id;
       if (typeof reference === "string") providerReference = reference;
     } else if ([401, 403, 429].includes(response.status)) {
-      // The provider rejected the request. Retry after rate limits or credential failures.
-      const seconds = Number(response.headers.get("Retry-After")) || 600;
-      retryAt = new Date(Date.now() + seconds * 1000);
       state = "retry";
+    } else if ([400, 422].includes(response.status)) {
+      state = "failed";
+    }
+    if (state === "retry" || state === "retry-credits" || state === "retry-quota") {
+      const header = response.headers.get("Retry-After");
+      const now = Date.now();
+      const requested = header && /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header ?? "");
+      const fallback = state === "retry" ? 600_000 : 3_600_000;
+      retryAt = new Date(Number.isFinite(requested) && requested > now ? requested : now + fallback);
     }
   } catch {
     // A timeout may happen after acceptance. Check provider logs before any replay.
@@ -125,11 +140,12 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
 }
 
 export async function billingEmailDeliveryCounts() {
-  const oldestSending = new Date(Date.now() - 10 * 60_000);
+  const oldestSending = new Date(Date.now() - staleEmailAttemptMs);
   const rows = await getDb().select({
     state: billingEmailDispatches.state, count: sql<number>`count(*)::int`,
   }).from(billingEmailDispatches).where(or(
-    eq(billingEmailDispatches.state, "retry"), eq(billingEmailDispatches.state, "review"),
+    inArray(billingEmailDispatches.state, emailRetryStates), eq(billingEmailDispatches.state, "review"),
+    eq(billingEmailDispatches.state, "failed"),
     and(eq(billingEmailDispatches.state, "sending"), lte(billingEmailDispatches.attemptedAt, oldestSending)),
   )).groupBy(billingEmailDispatches.state);
   return Object.fromEntries(rows.map(row => [row.state, row.count]));

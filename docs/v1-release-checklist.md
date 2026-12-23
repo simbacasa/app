@@ -24,6 +24,10 @@
 - Confirm native PostgreSQL/PostGIS, the migration ledger and approval for 0090. Do not deploy the candidate's strict edit-transition logic on staging before that gate.
 - Track the two HQ report dispatches with the separate Zoho audit in the preflight. No test resend, queue drain or Zoho change was made during this pass.
 
+## Mandatory email launch gate
+
+- [ ] Before enabling production email delivery, request every production URL under `/brand/email/` represented in the launch build's email artwork catalogue. Use anonymous HTTPS GETs and confirm a successful PNG response for each asset. The staging audit found 36 production panorama URLs returning 404. Repeat the check on the approved production build and record the result here before enabling sends.
+
 ## Remaining operational acceptance
 
 - Daily Search Alerts need a controlled actual email and personal Telegram delivery, followed by opt-out, replay checks and preference restoration. Do not run a broad worker to produce an isolated test. Strict edited-offer transitions remain gated by migration 0090.

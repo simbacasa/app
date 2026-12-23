@@ -1,3 +1,4 @@
+import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
 import { identitySandboxOverview, identitySandboxStats } from "@/lib/identity-sandbox-overview";
 import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
@@ -20,7 +21,7 @@ import { desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { hqPageAdmin, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
-import { reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
+import { billingEmailDispatches, reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
@@ -41,6 +42,18 @@ const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB") : 
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
+function InboxNotification({ dispatch, notifiedAt }: {
+  dispatch: { state: EmailDispatchState; attemptedAt: Date; retryAt: Date | null } | null;
+  notifiedAt: Date | null;
+}) {
+  const { label, detail } = emailDispatchStatus(dispatch ?? (notifiedAt ? { state: "accepted", attemptedAt: notifiedAt } : null));
+  const retry = dispatch?.retryAt;
+  return <p className="mt-1 text-xs text-ink-muted">
+    <strong>Inbox notification · {label}</strong> {detail}
+    {retry && <> Next eligible attempt {retry.toISOString().slice(0, 16).replace("T", " ")} UTC.</>}
+  </p>;
+}
+
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
@@ -56,7 +69,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const tab = supportTab === "support" || supportTab === "feedback" ? supportTab : "reports";
   const contacts = owner && tab !== "reports" ? await getDb().select({
     request: supportRequests, sender: users.name,
+    dispatch: { state: billingEmailDispatches.state, attemptedAt: billingEmailDispatches.attemptedAt, retryAt: billingEmailDispatches.retryAt },
   }).from(supportRequests).leftJoin(users, eq(users.id, supportRequests.accountId))
+    .leftJoin(billingEmailDispatches, eq(billingEmailDispatches.key, sql`'support:contact:' || ${supportRequests.id}::text`))
     .where(tab === "feedback" ? eq(supportRequests.topic, "feedback") : ne(supportRequests.topic, "feedback"))
     .orderBy(desc(supportRequests.createdAt)).limit(100) : [];
 
@@ -68,6 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     owner && tab === "reports" ? getDb()
       .select({
         report: reports,
+        dispatch: { state: billingEmailDispatches.state, attemptedAt: billingEmailDispatches.attemptedAt, retryAt: billingEmailDispatches.retryAt },
         listing: { id: listings.id, title: listings.title, status: listings.status, hostId: listings.hostId },
         search: { id: housingRequests.id, city: housingRequests.city, status: housingRequests.status },
         reporter: { name: users.name, telegramHandle: users.telegramHandle, email: users.accountEmail },
@@ -75,6 +91,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         hostInviter: { name: hostInviter.name, telegramHandle: hostInviter.telegramHandle },
       })
       .from(reports)
+      .leftJoin(billingEmailDispatches, eq(billingEmailDispatches.key, sql`'support:report:' || ${reports.id}::text`))
       .leftJoin(listings, eq(reports.listingId, listings.id))
       .leftJoin(housingRequests, eq(reports.requestId, housingRequests.id))
       .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
@@ -306,13 +323,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </nav>
       {tab !== "reports" && <div className="mt-4 space-y-3">
         {!contacts.length && <p className="text-ink-muted">No entries yet.</p>}
-        {contacts.map(({ request, sender }) => <article key={request.id} className="card p-4">
+        {contacts.map(({ request, sender, dispatch }) => <article key={request.id} className="card p-4">
           <h3 className="font-medium">{supportTopics[request.topic]}</h3>
           <p className="text-xs text-ink-muted break-all">Reference {request.id}</p>
           <p className="text-sm text-ink-muted">{date(request.createdAt)} · {sender ?? (request.accountId ? "Member" : "Visitor")}
             {request.context ? ` · ${request.context}` : ""}</p>
           <p className="mt-2 whitespace-pre-wrap break-words">{request.message}</p>
-          {!request.notifiedAt && <p className="text-xs text-ink-muted">Inbox notification pending or awaiting delivery review.</p>}
+          <InboxNotification dispatch={dispatch} notifiedAt={request.notifiedAt} />
           <HqSupportControls kind="contact" id={request.id} status={request.status} notes={request.notes}
             email={request.replyEmail} canWrite={canWrite} />
         </article>)}
@@ -330,7 +347,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <button type="submit" className="btn btn-secondary">{deReports ? "Filtern" : "Filter"}</button>
       </form>
       {open.length ? <div className="mt-6 space-y-3">
-        {open.map(({ report, listing, search, reporter, host, hostInviter }) => (
+        {open.map(({ report, listing, search, reporter, host, hostInviter, dispatch }) => (
           <article key={report.id} className="card p-4">
             {report.memberReport
               ? <p className="font-medium">{report.reportedMemberId
@@ -350,7 +367,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {deReports ? "Gemeldet von" : "Reported by"} {reporter ? who(reporter) : (deReports ? "Gelöschtes Konto" : "Deleted account")} · {date(new Date(report.createdAt))}
             </p>
             <p className="text-xs text-ink-muted">Report #{report.id}</p>
-            {report.notificationQueued && !report.notifiedAt && <p className="text-xs text-ink-muted">Inbox notification pending or awaiting delivery review.</p>}
+            {report.notificationQueued && <InboxNotification dispatch={dispatch} notifiedAt={report.notifiedAt} />}
             <HqSupportControls kind="report" id={report.id} status={report.inProgress ? "in-progress" : "new"}
               notes={report.internalNotes} email={reporter?.email} canWrite={canWrite} />
             {canDoRoutineWork && <div className="mt-4">
@@ -367,7 +384,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {closed.length} {deReports ? "bearbeitet" : "resolved"}
           </summary>
           <div className="mt-3 space-y-2">
-            {closed.map(({ report, listing, search, reporter, host }) => (
+            {closed.map(({ report, listing, search, reporter, host, dispatch }) => (
               <article key={report.id} className="card p-4">
                 <h3 className="font-medium">{listing?.title ?? search?.city ?? "Member report"}</h3>
                 <p className="text-sm text-ink-muted">{date(new Date(report.createdAt))} · {reporter ? who(reporter) : "Deleted account"}
@@ -375,6 +392,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <p className="text-sm">{report.status === "dismissed" ? "Dismissed" : "Action recorded"}
                   {report.category && <> · {reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</>}</p>
                 <p className="whitespace-pre-wrap break-words">{report.reason}</p>
+                {report.notificationQueued && <InboxNotification dispatch={dispatch} notifiedAt={report.notifiedAt} />}
                 <HqSupportControls kind="report" id={report.id} status="resolved" notes={report.internalNotes}
                   email={reporter?.email} canWrite={canWrite} />
               </article>

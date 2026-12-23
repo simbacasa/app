@@ -783,7 +783,7 @@ export const accountEmailChallenges = pgTable("account_email_challenges", {
 
 export const billingEmailDispatches = pgTable("billing_email_dispatches", {
   key: text("key").primaryKey(),
-  state: text("state", { enum: ["sending", "retry", "review", "accepted"] }).notNull(),
+  state: text("state", { enum: ["sending", "retry", "retry-credits", "retry-quota", "review", "accepted", "failed"] }).notNull(),
   attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
   retryAt: timestamp("retry_at", { withTimezone: true }),
   providerReference: text("provider_reference"),
