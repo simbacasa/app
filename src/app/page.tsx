@@ -140,7 +140,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
           <figure className="landing-magazine-art">
             <Image src="/landing/homepage-cooking-door-free.webp"
               alt={de ? "Tuschezeichnung von vier Freunden, die zusammen kochen." : "Ink illustration of four friends cooking together."}
-              width={1254} height={1254} sizes="(max-width: 540px) 82vw, (max-width: 760px) 448px, (max-width: 1050px) 41vw, 420px"
+              width={1254} height={1254} sizes="(max-width: 540px) 65vw, (max-width: 760px) 352px, (max-width: 1050px) 41vw, 420px"
               loading="eager" />
           </figure>
         </div>

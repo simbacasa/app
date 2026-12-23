@@ -1374,6 +1374,16 @@
 }
 
 @media (width < 761px) {
+  .landing-welcome-body {
+    row-gap: 0.5rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .landing-magazine-art {
+    width: 74%;
+    max-width: 22rem;
+  }
+
   .landing-intro,
   .landing-welcome-copy {
     text-align: center;
