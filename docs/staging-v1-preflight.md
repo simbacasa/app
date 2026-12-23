@@ -40,6 +40,14 @@ The mobile publishing entry and Home Offer description start shorter. The descri
 - The contribution layouts were captured without contacting a payment provider. In the local annual form, consent started unchecked, changed amounts required fresh consent for the new amount and €29 was rejected as a custom contribution. The optional publishing sharing checkbox also started unchecked and could be toggled and cleared. Hosted acceptance still covers the isolated Stripe checkout handoff, return and cancellation with test accounts, and the private contact handoff with an authorised test recipient. No real messages or payments were sent.
 - Further changes to the review headers or the annual contribution composition remain subject to visual approval.
 
+## Final V1.0 typography
+
+The approved shared hierarchy uses Fraunces for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).
+
+- Type checking and all 790 regression tests across 117 files passed on a clean copy of the approved typography changes.
+- A verified synthetic member loaded the mobile homepage and Explore at 320 and 390 px. The homepage artwork rendered, two bundled listing photographs decoded in Explore and neither page had horizontal overflow. Existing artwork assets and responsive layout structure were retained.
+- The typography changes require no migrations, provider configuration or changes to publishing permissions. Include the same visual checks on a physical phone during joint staging acceptance. Further design changes can follow staging and pilot feedback.
+
 ## Integrated baseline verification
 
 | Check | Result |

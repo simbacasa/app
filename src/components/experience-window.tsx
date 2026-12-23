@@ -121,7 +121,7 @@ export function ExperienceWindow({ id, viewerId, name, image, profileSticker, ci
       </div>}
       {showReview && <form id="experience-review" className="space-y-3" onSubmit={event => { event.preventDefault(); void send(); }}>
         <section className="space-y-3" aria-labelledby="team-review-answers">
-          <h2 id="team-review-answers" className="font-retro text-xl text-petrol">For the SimbaCasa team only</h2>
+          <h2 id="team-review-answers" className="v6-h3 text-petrol">For the SimbaCasa team only</h2>
           {questions[asHost ? "host" : "guest"].map((question, index) => <fieldset key={question}>
             <legend className="text-sm font-medium">{question}</legend>
             <div className="flex flex-wrap gap-2">{answerChoices.map(([value, label]) => <label key={value} className={`btn retro-choice ${draft.answers[index] === value ? "btn-primary" : "btn-secondary"} focus-within:outline-2 focus-within:outline-offset-2`}>
@@ -131,7 +131,7 @@ export function ExperienceWindow({ id, viewerId, name, image, profileSticker, ci
           </fieldset>)}
         </section>
         <section className="space-y-3 bg-paper pt-2" aria-labelledby="member-review-answers">
-          <h2 id="member-review-answers" className="font-retro text-xl text-petrol">Shared with approved members</h2>
+          <h2 id="member-review-answers" className="v6-h3 text-petrol">Shared with approved members</h2>
           <p className="text-sm text-ink-muted">Your recommendation and reflection appear with your first name and picture once both of you submit. If only you submit, they appear on {reviewDeadline}.</p>
           <p className="text-sm text-ink-muted">Submit before {reviewDeadline} (Berlin time).</p>
           <fieldset>

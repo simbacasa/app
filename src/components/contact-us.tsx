@@ -84,16 +84,16 @@ function ContactWindow({ email, topic, context, onClose }: {
       <path fill="currentColor" d="M3 7h2v1h2v1h2v1h4V9h2V8h2V7h2v1h-2v1h-2v1h-2v1H9v-1H7V9H5V8H3z" />
     </svg>} footer={send}>
     {sent ? <p role="status">Thanks for reaching out! We'll get back to you by email.</p> :
-      <form id={formId} className="space-y-2.5" onSubmit={submit}>
-        <h3 className="v6-h2 text-petrol">How can we help?</h3>
-        <fieldset className="space-y-2.5" disabled={busy}>
+      <form id={formId} className="space-y-3" onSubmit={submit}>
+        <h3 className="v6-h3 text-petrol">How can we help?</h3>
+        <fieldset className="space-y-3" disabled={busy}>
           <label className="block"><span className="label">Topic</span>
             <select ref={topicField} className="field" name="topic" defaultValue={topic} required>
               {supportTopicKeys.map(key => <option key={key} value={key}>{supportTopics[key]}</option>)}
             </select>
           </label>
           <label className="block"><span className="label">Your message</span>
-            <textarea className="field min-h-24 resize-y" name="message" rows={3} maxLength={3000} required />
+            <textarea className="field resize-y" name="message" rows={3} maxLength={3000} required />
           </label>
           <label className="block"><span className="label">Email address</span>
             <input className="field" name="email" type="email" value={replyEmail} onChange={(event) => setReplyEmail(event.target.value)} autoComplete="email" maxLength={254} required />

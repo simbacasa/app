@@ -3,7 +3,7 @@
   border-radius: 0;
   background: #faf6ef;
   color: #014e4c;
-  font: 1.125rem/1.1 var(--font-retro);
+  font: 400 var(--type-field)/var(--type-field-leading) var(--font-sans);
 }
 
 .trigger {

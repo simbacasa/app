@@ -70,7 +70,7 @@ export function LegalDocumentContent({ doc, lang, sectionTitleId }: {
               {de ? "Vertrag widerrufen" : "Withdraw from contract"}
             </a>
           </div>}
-          <div className="mt-2 space-y-3 text-ink-soft leading-relaxed">
+          <div className="mt-2 space-y-3 font-sans text-ink-soft leading-relaxed">
             {section.body.map((block, i) => <Block key={i} block={block} de={de} />)}
             {(section.id === "analytics" || section.id === "de-analytics") && <CookieSettings de={de} />}
           </div>

@@ -117,7 +117,7 @@ function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostK
     <div className="space-y-4">
       <div><h2 className="v6-h2 break-words">{title}</h2>{detail && <p className="text-sm text-ink-muted">{detail}</p>}</div>
       <section className="space-y-2" aria-label="Share link">
-        <h3 className="font-retro text-xl">Share link</h3>
+        <h3 className="v6-h3">Share link</h3>
         <input ref={linkField} aria-label="Post link" className="field text-sm" readOnly value={url} onFocus={event => event.currentTarget.select()} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" onClick={() => void share(false)}>Copy link</button>
@@ -127,7 +127,7 @@ function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostK
         </div>
       </section>
       <section className="space-y-2" aria-label="Share image">
-        <h3 className="font-retro text-xl">Share image</h3>
+        <h3 className="v6-h3">Share image</h3>
         <div className="grid items-start grid-cols-[minmax(66px,28%)_minmax(0,1fr)] gap-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
           <div className="aspect-[4/5] grid place-items-center bg-paper">
             {image && !previewFailed
@@ -138,9 +138,9 @@ function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostK
           </div>
           <div className="min-w-0 space-y-2">
             {options.length > 0 && <fieldset className="space-y-1">
-              <legend className="font-retro text-lg">Artwork</legend>
+              <legend className="label">Artwork</legend>
               {(["illustration", ...options] as const).map(option => <label key={option}
-                className="flex min-h-11 cursor-pointer items-center gap-2 border border-line px-2 font-retro text-lg leading-tight has-checked:border-petrol has-checked:bg-petrol-tint focus-within:outline-2">
+                className="flex min-h-11 cursor-pointer items-center gap-2 border border-line px-2 text-sm leading-tight has-checked:border-petrol has-checked:bg-petrol-tint focus-within:outline-2">
                 <input type="radio" name="sharing-artwork" checked={option === artwork} disabled={saving}
                   onChange={() => { setArtwork(option); setPreview(undefined); setPreviewFailed(false); }} />
                 {artworkLabels[option]}
