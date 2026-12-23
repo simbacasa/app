@@ -16,6 +16,9 @@ export function AccountEmailForm({ address, pending, initialAddress, de = false 
       });
       const result = await response.json();
       setMessage(result.code === "verified" ? (de ? "Diese Adresse ist bereits bestätigt." : "This address is already verified.")
+        : response.status === 409 && result.code === "unavailable"
+          ? (de ? "Diese E-Mail-Adresse ist für dieses Konto nicht verfügbar. Verwende eine andere Adresse."
+            : "This email address isn’t available for this account. Try a different address.")
         : !response.ok ? (result.code === "wait"
           ? (de ? "Bitte warte einen Moment." : "Please wait a minute before trying again.")
           : (de ? "Diese Adresse konnte nicht gespeichert werden. Prüfe sie bitte." : "We couldn’t save this address. Check it and try again."))
