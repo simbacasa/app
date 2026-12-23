@@ -132,6 +132,49 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   expect(messages(891001)).toHaveLength(1);
 });
 
+it.skipIf(!hasTestDatabase)("sends once when a pre-existing out-of-budget offer becomes affordable", async () => {
+  const owner = await member("new-price", 891071);
+  const off = await member("new-price-off", 891072);
+  const offer = await createListing(db!, host, "published", "Reduced price");
+  await db!`UPDATE listings SET created_at = 1, match_changed_at = 1 WHERE id = ${offer}`;
+  await search(owner, "instant");
+  await search(off, "off");
+  await db!`UPDATE listings SET price_night_cents = 6000, price_per_night_cents = 6000 WHERE id = ${offer}`;
+  await notifyListingMatches(offer);
+  expect(messages(891071)).toEqual([]);
+
+  await db!`UPDATE listings SET price_night_cents = 4000, price_per_night_cents = 4000 WHERE id = ${offer}`;
+  await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
+  expect(messages(891071)).toHaveLength(1);
+  expect(actionUrl(891071)).toContain(`/listing/${offer}`);
+  expect(messages(891072)).toEqual([]);
+
+  await db!`UPDATE listings SET price_night_cents = 3900, price_per_night_cents = 3900 WHERE id = ${offer}`;
+  await notifyListingMatches(offer);
+  await sendDailyMatchNotifications();
+  expect(messages(891071)).toHaveLength(1);
+});
+
+it.skipIf(!hasTestDatabase)("includes a pre-existing offer with newly qualifying availability once in the daily digest", async () => {
+  const owner = await member("new-dates", 891073);
+  const offer = await createListing(db!, host, "published", "Newly available");
+  await db!`UPDATE listings SET created_at = 1, match_changed_at = 1 WHERE id = ${offer}`;
+  await db!`UPDATE availability_blocks SET end_day = ${today + 22} WHERE listing_id = ${offer}`;
+  await search(owner, "daily");
+  await sendDailyMatchNotifications();
+  expect(messages(891073)).toEqual([]);
+
+  await db!`UPDATE availability_blocks SET end_day = ${today + 40} WHERE listing_id = ${offer}`;
+  // The listing editor records the edit and the replacement blocks in one transaction.
+  await db!`UPDATE listings SET match_changed_at = (extract(epoch from clock_timestamp()) * 1000)::bigint WHERE id = ${offer}`;
+  await notifyListingMatches(offer);
+  expect(messages(891073)).toEqual([]);
+  await sendDailyMatchNotifications();
+  await sendDailyMatchNotifications();
+  expect(messages(891073)).toHaveLength(1);
+  expect(actionUrl(891073)).toContain(`/listing/${offer}`);
+});
+
 it.skipIf(!hasTestDatabase)("sends one daily summary for overlapping searches and excludes partial availability", async () => {
   const owner = await member("digest", 891003);
   await search(owner, "daily", { end: 29 });

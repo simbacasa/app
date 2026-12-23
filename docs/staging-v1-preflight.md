@@ -59,6 +59,10 @@ The mobile publishing entry and Home Offer description start shorter. The descri
 
 The shared Home Offer uploader now uses a compact desktop photo drop area and dedicated touch gallery and camera actions. It uses the existing photo processing, draft and edit routes. The mandatory photo, 12-photo limit and 20 MB source limit still apply. Local Chromium checks covered 320, 375, 390, 430, 768 and 1440 px, keyboard reordering, cover framing and the visible mobile Save action. Hosted acceptance covers successful transfers to staging photo storage and native file and camera handling on supported devices. No application migration is required.
 
+### Search Alerts for edited Home Offers
+
+The listing editor requests instant matching after a saved edit advances the existing match revision. Scheduled summaries use the same revision and delivery history. Cosmetic-only edits leave the match revision alone. The isolated local database suite covered older offers becoming eligible on price or dates, duplicate processing, opt-out and daily delivery with simulated providers. Hosted verification tracks the retained Hamburg search #6 and offer #53 separately from local results.
+
 ## Final V1.0 typography
 
 The approved shared hierarchy uses Fraunces for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).

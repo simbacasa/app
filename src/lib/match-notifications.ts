@@ -129,7 +129,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
         searches.some(search => row.requestId === search.id && row.searchUpdatedAt === search.updatedAt &&
           search.matchNotificationMode !== "off" && frequencyFor(search) === frequency &&
           selectedNotificationChannels(search.matchNotificationTransport).includes(transport) && search.matchNotificationSince !== null &&
-          listing.createdAt >= search.matchNotificationSince));
+          listing.revision >= search.matchNotificationSince));
       if (!candidate) continue;
       const item: SearchAlertListing = {
         title: post.title, city: post.city, country: post.country, location: post.place, type: post.type, dates: post.dates,
