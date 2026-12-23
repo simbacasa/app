@@ -89,7 +89,10 @@ export async function GET(request: Request) {
         report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
     ));
   }, false);
-  await Promise.allSettled([retrySupportNotifications(), pruneSupportRateLimits()]);
+  await Promise.all([
+    step("retrySupportNotifications", retrySupportNotifications, undefined, false),
+    step("pruneSupportRateLimits", pruneSupportRateLimits, undefined, false),
+  ]);
   await step("pruneSharedInvitationRequests", pruneSharedInvitationRequests, undefined);
   const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
   if (cityArtwork === "failed") failed.push("cityArtwork");

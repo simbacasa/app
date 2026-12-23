@@ -1,3 +1,4 @@
+import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
 import { identityMethodLabel, identityProviderSwitches, identitySandboxOverview, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
@@ -57,6 +58,7 @@ function InboxNotification({ dispatch, notifiedAt }: {
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
+  const notificationBlocker = owner ? supportNotificationBlocker() : undefined;
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
@@ -329,6 +331,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {owner && <>
       <h2 id="reports" className="mt-12 v6-h2">Support &amp; Reports</h2>
+      {notificationBlocker && <p className="mt-2 text-sm text-ink-muted">{notificationBlocker} New requests and reports can remain pending without a send attempt.</p>}
       <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
         {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "Feedback"]] as const).map(([key, label]) =>
           <Link key={key} href={`/admin?supportTab=${key}#reports`} aria-current={tab === key ? "page" : undefined}

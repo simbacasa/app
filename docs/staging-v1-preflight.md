@@ -354,3 +354,7 @@ Definite expiry, exhaustion and daily quota rejections enter the existing retry 
 ### Inline wordmark staging acceptance
 
 The staging Zoho sender embeds the approved PNG in the existing centred wordmark slot. The GitHub renderer remains the template source and retains the current staging artwork URLs and subject branding. External illustrations remain optional and the wordmark has readable alternative text. Confirm the CID and PNG in a fresh app-triggered message before promoting this staging-only visual change.
+
+## Final reconciliation and acceptance
+
+See the [V1.0 branch comparison and open acceptance checks](v1-branch-reconciliation.md). Verify the hosted migration ledger before approving migration 0090. Confirm provider acceptance and inbox receipt separately.

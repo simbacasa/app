@@ -5,14 +5,24 @@ import { billingEmailDispatches, reports, supportRequests } from "@/db/schema";
 import { accountEmailDeliveryAvailable, billingDispatchReady, sendAccountEmail } from "./billing-email";
 import { isStagingEmailEnvironment } from "./membership-contract";
 
-function inbox() {
-  if (process.env.SUPPORT_NOTIFICATION_ENABLED !== "1") return;
+function supportNotificationConfig() {
+  if (process.env.SUPPORT_NOTIFICATION_ENABLED !== "1") {
+    return { blocker: "Support email dispatch is disabled." };
+  }
   const to = isStagingEmailEnvironment() ? process.env.SUPPORT_TEST_INBOX : "hello@simbacasa.com";
-  return to && accountEmailDeliveryAvailable(to) ? to : undefined;
+  if (!to) return { blocker: "The staging support inbox is missing." };
+  if (!accountEmailDeliveryAvailable(to)) {
+    return { blocker: "Account email delivery is unavailable for the support inbox." };
+  }
+  return { to };
+}
+
+export function supportNotificationBlocker() {
+  return supportNotificationConfig().blocker;
 }
 
 export async function notifySupport(kind: "contact" | "report", id: number | string) {
-  const to = inbox();
+  const { to } = supportNotificationConfig();
   if (!to) return;
   const label = kind === "report" ? "report" : "contact request";
   if (!await sendAccountEmail(`support:${kind}:${id}`, to, `New SimbaCasa ${label}`,
@@ -22,7 +32,7 @@ export async function notifySupport(kind: "contact" | "report", id: number | str
 }
 
 export async function retrySupportNotifications() {
-  if (!inbox()) return;
+  if (supportNotificationBlocker()) return;
   const db = getDb();
   const dispatch = alias(billingEmailDispatches, "support_dispatch");
   const ready = or(isNull(dispatch.key), billingDispatchReady(dispatch, new Date()));
