@@ -21,7 +21,6 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
 }) {
   const copy = membershipCopy[locale];
   const de = locale === "de";
-  const [consent, setConsent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [publishAfterPayment, setPublishAfterPayment] = useState(false);
@@ -35,7 +34,6 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
       window.location.assign(`/${state === "visitor" ? "sign-in" : "join"}?next=${encodeURIComponent(target)}&lang=${locale}`);
       return;
     }
-    if (consent !== `${interval}:${value}`) return setError(copy.consentError);
     setBusy(true);
     setError("");
     try {
@@ -61,25 +59,26 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
 
   return (
     <div aria-busy={busy}>
-      <MembershipPicker editorial={editorial} locale={locale} initial={amount} initialOption={initialOption} taxNote={taxNote} onContinue={busy ? undefined : checkout}
-        onContributionChange={() => { setConsent(null); setError(""); }}
-        beforeAction={state === "ready" ? (value, interval) => (
-          <div className="mt-5 space-y-3">
-            {publishAfterPayment && <p className="text-sm">{locale === "de"
+      <MembershipPicker editorial={editorial} locale={locale} initial={amount} initialOption={initialOption}
+        taxNote={state === "ready" ? undefined : taxNote} onContinue={busy ? undefined : checkout}
+        onContributionChange={() => setError("")}
+        action={state === "ready" ? (de ? "Weiter zur Kasse" : "Continue to checkout") : undefined}
+        beforeAction={state === "ready" ? (value) => {
+          const price = contribution(value * 100, locale);
+          return <>
+            {publishAfterPayment && <p className="text-sm">{de
               ? "Sobald deine Zahlung bestätigt ist, veröffentlichen wir deinen Entwurf in diesem Browser."
               : "When your payment is confirmed, we’ll publish your draft in this browser."}</p>}
-            <label className="flex items-start gap-2 text-sm leading-relaxed">
-              <input type="checkbox" className="mt-1 accent-petrol" checked={consent === `${interval}:${value}`} onChange={(e) => setConsent(e.target.checked ? `${interval}:${value}` : null)} />
-              <span>{de
-                ? `Ich stimme zu, ${contribution(value * 100, locale)} pro Jahr zu zahlen. Meine Mitgliedschaft verlängert sich automatisch, bis ich kündige.`
-                : `I agree to pay ${contribution(value * 100, locale)} per year. My membership renews automatically until I cancel.`}</span>
-            </label>
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              <Link href={locale === "de" ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
-              <Link href={locale === "de" ? "/legal?lang=de#privacy" : "/legal?lang=en#privacy"} className="v6-link" target="_blank" rel="noopener">{locale === "de" ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
-            </div>
-          </div>
-        ) : undefined} />
+            <p className="text-sm leading-relaxed text-petrol" aria-live="polite">
+              {de ? `${price} heute, danach ${price} pro Jahr bis zur Kündigung.` : `${price} today, then ${price} every year until you cancel.`}
+              {taxNote && (de ? " Inkl. geltender MwSt." : " Includes applicable VAT.")}
+            </p>
+          </>;
+        } : undefined} />
+      {state === "ready" && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
+        <Link href={de ? "/legal?lang=de#privacy" : "/legal?lang=en#privacy"} className="v6-link" target="_blank" rel="noopener">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
+      </div>}
       {error && <RetroError className="mt-4">{error}</RetroError>}
     </div>
   );

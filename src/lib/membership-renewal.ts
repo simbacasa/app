@@ -104,12 +104,18 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
     const [account] = await tx.select({ email: users.accountEmail, verified: users.accountEmailVerifiedAt })
       .from(users).where(eq(users.id, userId));
     const checkoutLocale = locale;
+    const annualAmount = contribution(cents, locale);
+    const checkoutDisclosure = locale === "de"
+      ? `${annualAmount} heute, danach ${annualAmount} pro Jahr bis zur Kündigung. Nach der Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen.`
+      : `${annualAmount} today, then ${annualAmount} every year until you cancel. You keep publishing access through the paid period after cancelling.`;
     let previousCheckout = previous?.checkoutId ?? "first";
     if (previous?.checkoutId && !previous.subscriptionId) {
       const session = await stripe().checkout.sessions.retrieve(previous.checkoutId);
       if (session.status === "complete") throw new BillingConflict("processing");
       if (session.status === "open" && session.url) {
         if (previous.consentVersion === MEMBERSHIP_TERMS_VERSION && previous.billingInterval === interval && previous.contributionCents === cents && previous.email === "" && previous.locale === locale && session.locale === checkoutLocale
+          && session.custom_text?.submit?.message === checkoutDisclosure
+          && session.consent_collection?.terms_of_service === "required"
           && session.metadata?.membershipContributionOption === option && session.metadata?.membershipTaxMode === taxMode && session.metadata?.membershipTaxPhase === taxPhase) {
           if (journey) await tx.update(membershipBillingEvents)
             .set({ details: sql`${membershipBillingEvents.details} || ${JSON.stringify({ journey })}::jsonb` })
@@ -121,17 +127,14 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       previousCheckout = session.id;
     }
 
-    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION, "annual-checkout-branding-v1"]))
+    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION, "annual-checkout-branding-v1", checkoutDisclosure]))
       .toString("base64url");
     const attempt = createHash("sha256").update(key).digest("hex");
     const metadata = { userId, membershipAttempt: attempt, membershipContributionOption: option, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
-    const annualAmount = contribution(cents, locale);
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
       branding_settings: { display_name: "SimbaCasa" },
-      custom_text: { submit: { message: locale === "de"
-        ? `Dein jährlicher Mitgliedsbeitrag beträgt ${annualAmount}.`
-        : `Your annual membership contribution is ${annualAmount}.` } },
+      custom_text: { submit: { message: checkoutDisclosure } },
       client_reference_id: userId,
       ...(account?.email && account.verified ? { customer_email: account.email } : {}),
       ...membershipCheckoutBilling(cents),
