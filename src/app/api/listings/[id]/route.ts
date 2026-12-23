@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
+import { notifyListingMatches } from "@/lib/match-notifications";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
@@ -104,9 +105,9 @@ export async function PUT(
         } }, addresses));
       },
     }, async (tx, freeCorrection) => {
-      await tx.select({ id: listings.id }).from(listings).where(eq(listings.id, id)).for("update");
+      const [previous] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id)).for("update");
       const current = await getListing(id, tx);
-      if (!current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
+      if (!previous || !current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
       const originalCopy = current.correctionBaseline ?? current;
       const baseline = freeCorrection ? {
         title: comparableCopy(originalCopy.title, addresses),
@@ -114,14 +115,15 @@ export async function PUT(
         summary: comparableCopy(originalCopy.summary, addresses),
       } : null;
       await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
-      return saveListing({ ...data, shareOnTelegram: data.shareOnTelegram ?? (data.allowPublicSharing && !current.allowPublicSharing ? false : undefined) }, geo.result, user.id, id, tx);
+      await saveListing({ ...data, shareOnTelegram: data.shareOnTelegram ?? (data.allowPublicSharing && !current.allowPublicSharing ? false : undefined) }, geo.result, user.id, id, tx);
+      const [updated] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id));
+      return { matchChanged: previous.matchRevision !== updated.matchRevision };
     });
     if (saved === false) {
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
-    after(async () => {
-      await syncListingPost(id);
-    });
+    after(() => syncListingPost(id));
+    if (saved.matchChanged) after(async () => { await notifyListingMatches(id); });
     return Response.json({ id });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(

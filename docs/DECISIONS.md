@@ -156,7 +156,7 @@ sites can't turn it on. So:
 ### V1.0 home search match notifications
 
 - Published Home Seeker posts can explicitly opt in during publishing or from My Posts. Alerts start off. One frequency applies to all selected authorised channels. Bot connection is independent of permission to publish. Independent saved searches and Browse-only alerts are deferred to V1.1.
-- Alerts use confirmed matches for newly published offers. Near matches, tentative dates and uncertain budget comparisons can remain in Explore and are excluded from alert delivery.
+- Alerts use confirmed matches for newly published offers and offers that qualify after match-relevant edits. An offer already announced to the same member on a channel is not sent again. Near matches, tentative dates and uncertain budget comparisons can remain in Explore and are excluded from alert delivery.
 - The worker groups eligible matches by member and delivery channel. It sends a daily summary or an immediate alert according to the saved preference, deduplicates per channel, and retries explicit delivery failures while avoiding repeats of uncertain sends. Search Alert settings and delivery remain restricted to isolated local testing until hosted technical and legal approval.
 - AI-assisted matching, reciprocal matching for open-ended swaps and a dedicated personal matching dashboard remain post-launch work.
 
