@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { emailRetryStates, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
 import { brandedEmailSubject } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
@@ -84,13 +86,18 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   try {
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
-    const rendered = design && renderDeliveryEmail(design, text);
+    const wordmark = zepto && design
+      ? await readFile(join(process.cwd(), "public/brand/email/wordmark.png")).catch(() => undefined)
+      : undefined;
+    const wordmarkCid = "simbacasa-wordmark";
+    const rendered = design && renderDeliveryEmail(design, text, undefined, wordmark ? `cid:${wordmarkCid}` : undefined);
     const approvedSubject = brandedEmailSubject(rendered?.subject ?? subject);
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
         body: JSON.stringify({ from: { address: from, name: "SimbaCasa" }, to: [{ email_address: { address: to } }],
           subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
+          ...(wordmark ? { inline_images: [{ cid: wordmarkCid, name: "wordmark.png", mime_type: "image/png", content: wordmark.toString("base64") }] } : {}),
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })

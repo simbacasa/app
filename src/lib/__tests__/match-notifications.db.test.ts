@@ -369,6 +369,9 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
     if (input.toString() !== "https://cpaas.zoho.eu/v1.1/email") return captureTelegram(input, init);
     const payload = JSON.parse(String(init?.body));
     expect(payload.to[0].email_address.address).toBe(address);
+    expect(payload.htmlbody).toContain('src="cid:simbacasa-wordmark"');
+    expect(payload.inline_images).toEqual([{ cid: "simbacasa-wordmark", name: "wordmark.png", mime_type: "image/png", content: expect.any(String) }]);
+    expect(Buffer.from(payload.inline_images[0].content, "base64").subarray(1, 4).toString()).toBe("PNG");
     mail.push(payload);
     if (retry) return Response.json({ error: { code: "TM_5001", details: [{ code: "LE_102" }] } }, { status: 500 });
     return Response.json({ request_id: "synthetic-delivery" });

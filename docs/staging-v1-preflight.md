@@ -350,3 +350,7 @@ See the [V1.0 release checklist](v1-release-checklist.md) for staging evidence, 
 ### Zoho queue recovery and HQ
 
 Definite expiry, exhaustion and daily quota rejections enter the existing retry queue with a safe reason and next eligible time. Scheduled support, billing and match delivery retry after recovery without replaying accepted or uncertain sends. An email confirmation with an expired link still needs a fresh confirmation request. HQ Support & Reports distinguishes pending, retrying, sent to provider, failed and manual review without returning provider payloads or recipient data in the status. Provider acceptance alone does not establish mailbox delivery. Use Zoho's delivery log for that check. Before enabling production email, complete the mandatory anonymous artwork check in the release checklist.
+
+### Inline wordmark staging acceptance
+
+The staging Zoho sender embeds the approved PNG in the existing centred wordmark slot. The GitHub renderer remains the template source and retains the current staging artwork URLs and subject branding. External illustrations remain optional and the wordmark has readable alternative text. Confirm the CID and PNG in a fresh app-triggered message before promoting this staging-only visual change.

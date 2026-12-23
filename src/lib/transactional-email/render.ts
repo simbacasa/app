@@ -34,7 +34,7 @@ function safeAction(value?: string) {
 const paragraph = "font:16px/1.55 Arial,Helvetica,sans-serif;color:#243C37;overflow-wrap:anywhere;word-break:break-word;";
 const record = new Set<EmailScenario>(["membership-contract", "cancellation-received", "cancellation-confirmed", "withdrawal-received", "refund-confirmed"]);
 
-export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtworkOrigin()) {
+export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtworkOrigin(), wordmarkSrc = `${assetOrigin}/wordmark.png`) {
   const { scenario, locale } = design;
   const alert = scenario === "search-alert" && design.searchAlert ? searchAlertCopy(design.searchAlert) : null;
   const base = catalogue[scenario][locale];
@@ -46,7 +46,7 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
   const mailWidth = 560;
   const postcard = panorama ? `<tr><td bgcolor="#E7DBC8"><img class="alert-panorama" src="${escape(assetOrigin)}/${panorama.file}" width="${mailWidth}" alt="" style="display:block;width:100%;max-width:${mailWidth}px;height:auto;border:0;image-rendering:pixelated;color:#014E4C"></td></tr>` : copy.placement === "postcard" ? `<tr><td style="padding:8px 8px 0"><img class="postcard" src="${assetOrigin}/${copy.lion}" alt="" width="542" style="display:block;width:100%;max-width:542px;height:auto;image-rendering:pixelated;border:0"></td></tr>` : "";
   const heading = `<h1 class="heading" style="font:normal 32px/1.15 Georgia,Times New Roman,serif;color:#014E4C;margin:0 ${copy.placement === "heading" ? "0 0 0" : "0 12px"}">${escape(copy.heading)}</h1>`;
-  const headingBlock = copy.placement === "heading" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr><td valign="middle" style="padding:0 12px 0 0">${heading}</td><td valign="middle" width="112">${picture}</td></tr></table>` : heading;
+  const headingBlock = copy.placement === "heading" && picture ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr><td valign="middle" style="padding:0 12px 0 0">${heading}</td><td valign="middle" width="112">${picture}</td></tr></table>` : heading;
   const actionKind = scenario === "reactivated-combined-offer" ? "offer"
     : scenario === "reactivated-combined-search" ? "search" : undefined;
   const actionBackground = actionKind ? postCategoryColour[actionKind] : "#A9C9BF";
@@ -70,6 +70,7 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
 .window-bar{background-color:#426862!important;color:#FFF5E3!important;border-color:#759C8F!important}
 .record-box{background-color:#243C37!important;border-color:#759C8F!important}
   body,.surface{background-color:#111D1D!important;color:#F4F1E9!important}
+  .logo{color:#FFF5E3!important}
   .paper{background-color:#1C302E!important;border-color:#759C8F!important}
   .heading,.alert-listing-title{color:#FFF5E3!important}
   .body-copy{color:#F4F1E9!important}
@@ -79,6 +80,7 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
   .action-cell{background-color:#A9C9BF!important;border-color:#759C8F!important}
   .action-link{color:#102624!important}
 }
+[data-ogsc] .logo{color:#FFF5E3!important}
 [data-ogsc] .surface{background-color:#111D1D!important}
 [data-ogsc] .paper{background-color:#1C302E!important;border-color:#759C8F!important}
 [data-ogsc] .heading,[data-ogsc] .alert-listing-title{color:#FFF5E3!important}
@@ -89,14 +91,14 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
 [data-ogsc] .action-cell{background-color:#A9C9BF!important;border-color:#759C8F!important}
 [data-ogsc] .action-link{color:#102624!important}
 
-@media only screen and (max-width:480px){.content{padding:15px 16px 17px!important}.heading{font-size:26px!important}.mini-art{width:88px!important}.outer{padding:10px 8px 16px!important}.logo{width:140px!important}}
+@media only screen and (max-width:480px){.content{padding:15px 16px 17px!important}.heading{font-size:26px!important}.mini-art{width:88px!important}.outer{padding:10px 8px 16px!important}.logo{width:140px!important;height:47px!important;line-height:47px!important}}
 [data-ogsc] .window-bar{background-color:#426862!important;color:#FFF5E3!important;border-color:#759C8F!important}
 </style></head><body style="margin:0;padding:0;background-color:#F0E7D5;color:#243C37;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%">
 <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">${escape(copy.preheader)}</div>
 <table class="surface" role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F0E7D5" style="background-color:#F0E7D5"><tr><td class="outer" align="center" style="padding:16px 12px 20px">
 <!--[if mso]><table role="presentation" width="${mailWidth}"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:${mailWidth}px;border-collapse:separate">
-<tr><td align="center" style="padding:0 0 10px"><img class="logo" src="${assetOrigin}/wordmark.png" width="175" alt="SimbaCasa" style="display:block;width:175px;height:auto;margin:auto;border:0;color:#A9C9BF;font:italic bold 25px Georgia,serif"></td></tr>
+<tr><td align="center" style="padding:0 0 10px"><img class="logo" src="${escape(wordmarkSrc)}" width="175" height="58" alt="SimbaCasa" style="display:block;width:175px;height:58px;margin:0 auto;border:0;color:#014E4C;font:italic bold 25px/58px Georgia,serif;text-align:center"></td></tr>
 <tr><td class="paper" bgcolor="${paper}" style="background-color:${paper};border:1px solid #014E4C;border-radius:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><!--language:start--><tr><td class="window-bar" bgcolor="#87B8B5" style="background-color:#87B8B5;border-bottom:1px solid #014E4C;color:#123E3C;font:bold 14px/1.4 Courier New,monospace;padding:10px 15px">${escape(copy.window)}</td></tr>${postcard}
 <tr><td class="content" style="padding:18px 24px 20px">${headingBlock}${content}</td></tr><!--language:end--></table></td></tr>
 ${alert ? `<tr><td class="muted" align="center" style="font:13px/1.7 Arial,sans-serif;padding:17px 4px 0">${alertLink(alert.manage, "Manage Search Alerts")} · ${alertLink(alert.optOut, "Turn off alerts")}<br>Questions? Just reply to this email.<br><em>Born in Berlin. At home in the world.</em></td></tr>` : `<tr><td class="muted" align="center" style="font:13px/1.7 Arial,sans-serif;color:#5B6B69;padding:17px 4px 0">${de ? "Fragen? Antworte einfach auf diese E-Mail." : "Questions? Just reply to this email."}<br><a class="text-link" href="mailto:hello@simbacasa.com" style="color:#014E4C">hello@simbacasa.com</a> · <a class="text-link" href="https://simbacasa.com" style="color:#014E4C">simbacasa.com</a></td></tr>
@@ -198,7 +200,7 @@ ${compact}
 ${!instant ? alertButton(copy.all.url, searchAlertEmailAction(copy), copy.all.label === "View all matching homes" ? "offer" : "search") : ""}`;
 }
 
-export function renderTransactionalEmail(design: EmailDesign, text: string, assetOrigin?: string) {
+export function renderTransactionalEmail(design: EmailDesign, text: string, assetOrigin?: string, wordmarkSrc?: string) {
   const copy = catalogue[design.scenario][design.locale];
   const actionUrl = copy.action ? safeAction(design.actionUrl) : "";
   const origin = new URL(process.env.BETTER_AUTH_URL ?? "https://simbacasa.com").origin;
@@ -217,7 +219,7 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
     : undefined;
   const fields = { message_lines: text.split(/\r?\n/).map(line => ({ line })), action_url: actionUrl,
     summary: design.summary ?? [], site_url: origin };
-  const html = renderEmailTemplate(design, assetOrigin)
+  const html = renderEmailTemplate(design, assetOrigin, wordmarkSrc)
     .replace(/{{#action_url}}([\s\S]*?){{\/action_url}}/g, (_, content: string) => actionUrl ? content : "")
     .replace(/{{#message_lines}}[\s\S]*?{{\/message_lines}}|{{#summary}}([\s\S]*?){{\/summary}}|{{action_url}}|{{site_url}}/g, (placeholder, summaryRow: string | undefined) => {
       if (summaryRow) return fields.summary.map(row => summaryRow.replace(/{{(label|value)}}/g,
@@ -240,19 +242,19 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
 
 
 /** Select one edition. The accepted contract snapshot is always authoritative. */
-export function renderDeliveryEmail(design: EmailDesign, text: string, assetOrigin?: string) {
+export function renderDeliveryEmail(design: EmailDesign, text: string, assetOrigin?: string, wordmarkSrc?: string) {
   const purpose = emailPurpose[design.scenario];
   const recorded = recordedEmailLanguage(design.locale);
-  if (purpose === "contract") return renderTransactionalEmail({ ...design, locale: recorded }, text, assetOrigin);
+  if (purpose === "contract") return renderTransactionalEmail({ ...design, locale: recorded }, text, assetOrigin, wordmarkSrc);
 
   const english = design.delivery?.en;
   if (english) {
-    return renderTransactionalEmail({ ...design, ...english, locale: communityEmailLanguage }, english.text, assetOrigin);
+    return renderTransactionalEmail({ ...design, ...english, locale: communityEmailLanguage }, english.text, assetOrigin, wordmarkSrc);
   }
   if (recorded === "de" && purpose === "community") {
     // The dispatch worker already puts rendering failures into manual review.
     // A translated shell cannot safely recover facts from a German-only queue item.
     throw new Error("Email requires an English version before delivery.");
   }
-  return renderTransactionalEmail({ ...design, locale: recorded }, text, assetOrigin);
+  return renderTransactionalEmail({ ...design, locale: recorded }, text, assetOrigin, wordmarkSrc);
 }
