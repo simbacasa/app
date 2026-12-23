@@ -11,7 +11,7 @@ import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
-import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
+import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
@@ -121,12 +121,17 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       previousCheckout = session.id;
     }
 
-    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
+    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION, "annual-checkout-branding-v1"]))
       .toString("base64url");
     const attempt = createHash("sha256").update(key).digest("hex");
     const metadata = { userId, membershipAttempt: attempt, membershipContributionOption: option, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
+    const annualAmount = contribution(cents, locale);
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
+      branding_settings: { display_name: "SimbaCasa" },
+      custom_text: { submit: { message: locale === "de"
+        ? `Dein jährlicher Mitgliedsbeitrag beträgt ${annualAmount}.`
+        : `Your annual membership contribution is ${annualAmount}.` } },
       client_reference_id: userId,
       ...(account?.email && account.verified ? { customer_email: account.email } : {}),
       ...membershipCheckoutBilling(cents),

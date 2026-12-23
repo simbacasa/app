@@ -591,7 +591,11 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(request).toMatchObject({
       mode: "subscription", line_items: [{ price: `price_${cents}`, quantity: 1 }],
       metadata: { membershipContributionOption: option },
+      branding_settings: { display_name: "SimbaCasa" },
     });
+    expect(request.custom_text.submit.message.replace(/\s/g, " ")).toBe(locale === "de"
+      ? `Dein jährlicher Mitgliedsbeitrag beträgt ${cents / 100} €.`
+      : `Your annual membership contribution is €${cents / 100}.`);
     expect(request.cancel_url).toContain(`amount=${cents / 100}&interval=year&option=${option}`);
     expect(await billingFor(owner)).toMatchObject({ billingInterval: "year", contributionCents: cents, status: "pending" });
 

@@ -1,5 +1,7 @@
 import { todayInBerlin } from "./dates";
 
+export const ROARING_MEMBERSHIP_NAME = "SimbaCasa Roaring Membership";
+
 export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.9-annual-launch-test-draft";
 export const ANNUAL_CHANGE_CONSENT_VERSION = "annual-contribution-change-v1";
 

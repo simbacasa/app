@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { WindowTitleBar } from "./window-title-bar";
 import { CompletionBanner, CompletionBody } from "./completion-banner";
-import { billingDate, contribution, type MembershipLocale } from "@/lib/membership-contract";
+import { ROARING_MEMBERSHIP_NAME, billingDate, contribution, type MembershipLocale } from "@/lib/membership-contract";
 
 export function MembershipCelebration({ locale, periodEnd, renewalAt, cents, play = true }: {
   locale: MembershipLocale;
@@ -14,7 +14,7 @@ export function MembershipCelebration({ locale, periodEnd, renewalAt, cents, pla
   return (
     <section className="special-window v6-moment border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]"
       lang={locale} aria-label={de ? "Mitgliedschaft bestätigt" : "Membership confirmed"}>
-      <WindowTitleBar label={<h1>{de ? "Deine Roaring-Mitgliedschaft" : "Your Roaring Membership"}</h1>} />
+      <WindowTitleBar label={<h1>{ROARING_MEMBERSHIP_NAME}</h1>} />
       <CompletionBanner scene="membership" play={play} locale={locale} />
       <CompletionBody headline={de ? "Danke fürs Mitbrüllen!" : "Thank you for roaring!"} actions={<>
         <Link href={de ? "/explore?lang=de" : "/explore"} className="btn btn-primary">{de ? "SimbaCasa entdecken" : "Explore SimbaCasa"}</Link>
