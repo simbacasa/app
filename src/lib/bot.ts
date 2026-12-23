@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { sendAccountEmail } from "./billing-email";
 import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { onboardingReady } from "./onboarding-progress";
-import { homeTypeCopy } from "@/lib/home-type-copy";
+import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
 import { liveOfferFilter } from "./post-discovery";
 /**
@@ -37,7 +37,7 @@ import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
-import { getActiveMemberSearch, REQUEST_ROOM_LABEL, type HousingRequest } from "./requests";
+import { getActiveMemberSearch, type HousingRequest } from "./requests";
 import { isOwnPublishedListing } from "./swap";
 import { formatRate } from "./pricing";
 import { formatRequestedPeriods, requestPeriods } from "./request-periods";
@@ -415,7 +415,7 @@ export async function syncSearchPost(id: number) {
         && await isOwnPublishedListing(search.swapListingId, search.seekerId, tx);
       return [
         `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
-        `${REQUEST_ROOM_LABEL[search.roomType]} · ${people}`,
+        `${publishedSearchHomeTypes.en[search.roomType]} · ${people}`,
         `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
         ...(budgetNeedsReview ? ["Total budget to be confirmed for these dates"] : budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
         ...(swap ? ["Swap possible"] : []),

@@ -67,6 +67,23 @@ describe("Telegram home searches", () => {
   });
 
   it.each([
+    ["either", "Room or entire home"],
+    ["shared", "Room in a shared home"],
+    ["whole_flat", "Entire home"],
+  ] as const)("describes the %s housing preference clearly", async (roomType, label) => {
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-10099");
+    vi.mocked(getActiveMemberSearch).mockResolvedValue({ ...request, roomType, swapListingId: null } as HousingRequest);
+
+    await syncSearchPost(12);
+
+    const [[, content]] = vi.mocked(syncTelegramPost).mock.calls;
+    if (typeof content !== "function") throw new Error("Expected content to load under the post lock.");
+    const text = await content({} as Parameters<typeof content>[0]);
+    expect(text?.split("\n")[1]).toBe(`${label} · 1 person`);
+  });
+
+  it.each([
     ["open-ended", { checkOut: null }, 3],
     ["a flexible week in a long window", { checkOut: toDayNumber("2027-12-31"), flexibleDuration: { unit: "week", desired: 1, minimum: null, maximum: null } }, 1],
   ] as const)("picks the Berlin topic by length of stay: %s", async (_, dates, topicId) => {
