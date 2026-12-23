@@ -158,12 +158,15 @@ function Community({ locale }: { locale: "en" | "de" }) {
       </p>
       <ul className="mx-auto mt-5 grid w-fit gap-x-3 gap-y-[0.675rem] text-left sm:w-full sm:max-w-2xl sm:grid-cols-3 sm:text-center">
         {[
-          [de ? "Von Zuhause zu Zuhause" : "Home to Home", de ? "Mehr als nur einen Raum teilen." : "Sharing more than just a space.", "/landing/principles/home-to-home-sage.webp"],
-          [de ? "Von Mensch zu Mensch" : "People to People", de ? "Eine Gemeinschaft, die auf Vertrauen baut." : "A community built on trust.", "/landing/principles/people-to-people.webp"],
-          [de ? "Fair und zugänglich" : "Fair & Accessible", de ? "Bezahlbarer Wohnraum in Reichweite." : "Living spaces within reach.", "/landing/principles/fair-and-accessible.webp"],
-        ].map(([title, detail, icon], index) => (
+          [de ? "Von Zuhause zu Zuhause" : "Home to Home", de ? "Mehr als nur einen Raum teilen." : "Sharing more than just a space.", "/landing/principles/home-to-home-balanced.webp", "-translate-y-[0.5%] scale-[1.075]"],
+          [de ? "Von Mensch zu Mensch" : "People to People", de ? "Eine Gemeinschaft, die auf Vertrauen baut." : "A community built on trust.", "/landing/principles/people-to-people.webp", "-translate-y-[1.4%] scale-[1.025]"],
+          [de ? "Fair und zugänglich" : "Fair & Accessible", de ? "Bezahlbarer Wohnraum in Reichweite." : "Living spaces within reach.", "/landing/principles/fair-and-accessible.webp", "translate-x-[2.3%] -translate-y-[0.9%] scale-[1.095]"],
+        ].map(([title, detail, icon, alignment]) => (
           <li key={title} className="flex items-center gap-2.5 sm:flex-col sm:gap-[0.5625rem]">
-            <Image src={icon} width={88} height={88} alt="" className={`size-[68px] shrink-0 object-contain sm:size-[88px] ${index === 0 ? "origin-center scale-[1.18] sm:origin-bottom" : ""}`} />
+            {/* The original transparent margins differ, so align the visible artwork within equal slots. */}
+            <span className="size-[68px] shrink-0 sm:size-[88px]">
+              <Image src={icon} width={88} height={88} alt="" className={`size-full object-contain ${alignment}`} />
+            </span>
             <div><h3 className="landing-community-principle v6-h2 text-petrol">{title}</h3><p className="landing-community-detail mt-0.5 text-ink-muted">{detail}</p></div>
           </li>
         ))}
