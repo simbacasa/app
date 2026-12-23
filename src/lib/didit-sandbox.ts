@@ -1,24 +1,11 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 
-import { identityChecksMode } from "./hosted-identity-policy";
+import { identityChecksMode, identityTesters } from "./hosted-identity-policy";
 export { diditProvider } from "./hosted-identity-policy";
 const validitySeconds = 3600;
 const endpoint = "https://verification.didit.me/v3/session/";
 const uuid = z.string().uuid();
-
-/**
- * Who may use the Didit sandbox: a comma-separated list of user ids, or "*" for every user.
- * "*" was chosen by Ezequiel on 19 Dec 2026 so new staging accounts can test the whole flow;
- * it is also what applies when no list is set.
- */
-export function sandboxTesters(value: string | undefined): { has(userId: string): boolean } | null {
-  const ids = (value ?? "").split(",").map(id => id.trim()).filter(Boolean);
-  if (ids.length === 1 && ids[0] === "*") return { has: userId => !!userId };
-  if (!ids.length || ids.includes("*")) return null;
-  const set = new Set(ids);
-  return { has: userId => set.has(userId) };
-}
 
 /** The test account's settings are DIDIT_SANDBOX_*, the real account's are DIDIT_LIVE_*. */
 function readDiditConfig(mode: "sandbox" | "live", env: NodeJS.ProcessEnv) {
@@ -28,7 +15,7 @@ function readDiditConfig(mode: "sandbox" | "live", env: NodeJS.ProcessEnv) {
   const workflow = uuid.safeParse(setting("WORKFLOW_ID"));
   const webhookSecret = setting("WEBHOOK_SECRET");
   // Everyone can use it. A list of ids can still narrow the test account to named testers.
-  const testers = sandboxTesters(mode === "live" ? "*" : setting("USER_IDS") || "*");
+  const testers = identityTesters(mode === "live" ? "*" : setting("USER_IDS") || "*");
   if (!apiKey || apiKey.startsWith("sk_test_") !== (mode === "sandbox")
     || !webhookSecret || !workflow.success || !application.success || !testers) return null;
   return { mode, apiKey, applicationId: application.data, workflowId: workflow.data, webhookSecret, testers };

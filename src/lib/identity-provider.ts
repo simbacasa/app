@@ -113,12 +113,17 @@ export async function startHostedIdentityAttempt(
   return getDb().transaction(async tx => {
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
     if (!user || !canSubmitIdentity(user) || user.idCheckStatus === "verified" || user.idCheckStatus === "submitted") return null;
-    const [current] = await tx.select().from(attempts)
+    let [current] = await tx.select().from(attempts)
       .where(and(eq(attempts.userId, userId), isNull(attempts.supersededAt))).for("update");
     const now = new Date();
     const routing = await tx.query.identitySandboxRequests.findFirst({ where: eq(identitySandboxRequests.userId, userId) });
     if (routing?.manualRequestedAt || current?.status === "verified" || current?.failureReason === "human-review") return null;
-    if (authorise && !await authorise(tx, current)) return null;
+    if (authorise) {
+      if (!await authorise(tx, current)) return null;
+      // Switching provider closes the current attempt.
+      [current] = await tx.select().from(attempts)
+        .where(and(eq(attempts.userId, userId), isNull(attempts.supersededAt)));
+    }
     const resumable = !!current && current.expiresAt > now && !current.evidenceCleanupQueuedAt &&
       (current.status === "pending" || (current.provider === stripeIdentityProvider && current.status === "inconclusive" &&
         (current.failureReason === "retryable" || current.failureReason === "unsupported-document")));

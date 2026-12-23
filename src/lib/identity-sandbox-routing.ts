@@ -4,7 +4,7 @@ import { identityProviderAttempts, identitySandboxRequests, identitySandboxRouti
 import { currentHostedIdentityAttempt, queueSandboxEvidence, type IdentityTransaction } from "./identity-provider";
 import { diditConfig } from "./didit-sandbox";
 import { canSubmitIdentity } from "./onboarding-progress";
-import { diditProvider, stripeIdentityProvider, type HostedIdentityProvider } from "./hosted-identity-policy";
+import { diditProvider, providerSwitchAction, stripeIdentityProvider, type HostedIdentityProvider } from "./hosted-identity-policy";
 import { stripeIdentitySandboxConfig } from "./stripe-identity-sandbox";
 
 type Attempt = typeof identityProviderAttempts.$inferSelect;
@@ -29,7 +29,8 @@ async function canStartStripe(db: RoutingExecutor, userId: string, current?: Att
   const stripe = stripeIdentitySandboxConfig();
   if (!stripe?.startEnabled || !stripe.testers.has(userId) || request?.manualRequestedAt) return false;
   if (current?.provider === stripeIdentityProvider) return true;
-  if (current) return current.provider === diditProvider && !!current.evidenceCleanupCompletedAt
+  // The deletion at Didit is queued and retried on its own. Waiting for it would strand people while Didit is down.
+  if (current) return current.provider === diditProvider && !!current.evidenceCleanupQueuedAt
     && current.status !== "verified" && request?.fallbackAttemptId === current.id && !!request.fallbackReason;
   return (request?.fallbackReason === "technical" && !request.fallbackAttemptId)
     || await sandboxIdentityPrimary(db) === stripeIdentityProvider
@@ -38,6 +39,31 @@ async function canStartStripe(db: RoutingExecutor, userId: string, current?: Att
 
 export async function stripeIdentityAllowed(tx: IdentityTransaction, userId: string, current?: Attempt) {
   return canStartStripe(tx, userId, current, await requested(userId, tx));
+}
+
+/** Someone Didit isn't working for may move to Stripe by themselves. A finished or human-reviewed check stays put. */
+function canSwitchToStripe(userId: string, current?: Attempt, request?: Request) {
+  const stripe = stripeIdentitySandboxConfig();
+  if (!stripe?.startEnabled || !stripe.testers.has(userId) || request?.manualRequestedAt) return false;
+  return !current || (current.provider === diditProvider && current.status !== "verified"
+    && current.failureReason !== "human-review" && current.failureReason !== "consent-declined");
+}
+
+/**
+ * Runs inside the transaction that opens the Stripe check, so if Stripe can't open one
+ * nothing changes and Didit is still there. HQ sees who switched.
+ */
+export async function switchToStripe(tx: IdentityTransaction, userId: string, current?: Attempt) {
+  const request = await requested(userId, tx);
+  if (await canStartStripe(tx, userId, current, request)) return true;
+  if (!canSwitchToStripe(userId, current, request)) return false;
+  const fallback = { fallbackReason: "technical" as const, fallbackAttemptId: current?.id ?? null };
+  await tx.insert(identitySandboxRequests).values({ userId, ...fallback })
+    .onConflictDoUpdate({ target: identitySandboxRequests.userId, set: fallback });
+  if (current) await queueSandboxEvidence(tx, current.id, new Date());
+  await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
+    VALUES (${userId}, ${providerSwitchAction}, ${userId}, 'applicant-reported-problem')`);
+  return true;
 }
 
 export async function diditIdentityAllowed(tx: IdentityTransaction, userId: string, current?: Attempt) {
@@ -53,7 +79,8 @@ export async function identitySandboxChoices(userId: string) {
   const didit = diditConfig()?.testers.has(userId) === true && !request?.manualRequestedAt
     && attempt?.provider !== stripeIdentityProvider && !(request?.fallbackReason && request.fallbackAttemptId === (attempt?.id ?? null))
     && (!!attempt || await sandboxIdentityPrimary() === diditProvider);
-  return { attempt, request, stripe, didit };
+  const canSwitch = !stripe && canSwitchToStripe(userId, attempt, request);
+  return { attempt, request, stripe, didit, canSwitch };
 }
 
 export async function requestSandboxManualReview(userId: string, actor = userId) {

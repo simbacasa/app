@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
-import { identityProviderAttempts, identitySandboxRequests, users } from "@/db/schema";
-import { diditProvider, hostedIdentityProviders, stripeIdentityProvider } from "./hosted-identity-policy";
+import { identityProviderAttempts, identitySandboxRequests, users, type User } from "@/db/schema";
+import { diditProvider, hostedIdentityProviders, providerSwitchAction, stripeIdentityProvider } from "./hosted-identity-policy";
 
 export async function identitySandboxOverview(userIds: string[]) {
   const db = getDb();
@@ -65,7 +65,26 @@ export async function identitySandboxStats() {
   ) }));
 }
 
+export type ProviderSwitch = { id: string; name: string | null; at: Date; passed: boolean };
+
+/** People who told us Didit didn't work for them and moved to Stripe, so the team can ask what happened. */
+export async function identityProviderSwitches(): Promise<ProviderSwitch[]> {
+  return getSql()<ProviderSwitch[]>`
+    select u.id, u.name, max(a.created_at) as at,
+      coalesce(u.id_check_status = 'verified' and u.id_verification_method = 'stripe', false) as passed
+    from hq_audit a join users u on u.id = a.target
+    where a.action = ${providerSwitchAction}
+    group by u.id order by max(a.created_at) desc limit 50
+  `;
+}
+
 export const identitySandboxProviderLabels: Record<string, string> = {
   [diditProvider]: "Didit",
   [stripeIdentityProvider]: "Stripe Identity",
 };
+
+const methods = { manual: "SimbaCasa team", didit: "Didit", stripe: "Stripe Identity" };
+
+export function identityMethodLabel(person: Pick<User, "idCheckStatus" | "idVerificationMethod">) {
+  return person.idCheckStatus === "verified" && person.idVerificationMethod ? ` with ${methods[person.idVerificationMethod]}` : "";
+}

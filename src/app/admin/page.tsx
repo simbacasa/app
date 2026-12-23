@@ -1,5 +1,5 @@
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
-import { identitySandboxOverview, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
+import { identityMethodLabel, identityProviderSwitches, identitySandboxOverview, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 import { identityChecksMode } from "@/lib/hosted-identity-policy";
@@ -143,8 +143,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const manualRequests = canReadIdentity ? await manualIdentityRequests() : [];
   const showSandboxIdentity = canReadIdentity && Boolean(identityChecksMode());
   const identityOverview = showSandboxIdentity ? await identitySandboxOverview(members.map(({ person }) => person.id)) : null;
-  const [identityStats, identityPrimary] = showSandboxIdentity
-    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary()]) : [[], "didit-sandbox"];
+  const [identityStats, identityPrimary, identitySwitches] = showSandboxIdentity
+    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary(), identityProviderSwitches()]) : [[], "didit-sandbox", []];
+  const switched = new Set(identitySwitches.map(person => person.id));
   const stripeSettings = stripeIdentitySandboxConfig();
   const checks = new Map(idChecks.map(check => [check.id, check]));
   const requested = new Set(requests.map(({ person }) => person.id));
@@ -219,7 +220,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </details>}
 
       <section id="applications">
-        {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary}
+        {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
           canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
         {canReadIdentity && <section id="manual-id-checks" className="mt-4">
@@ -247,7 +248,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div className="flex items-start gap-3">
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
-                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}</p>
+                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}{identityMethodLabel(person)}</p>
                 <p className="text-sm">{person.accountEmailVerifiedAt
                   ? (deReports ? "E-Mail-Adresse bestätigt" : "Email confirmed")
                   : (deReports ? "E-Mail-Adresse noch nicht bestätigt" : "Email not yet confirmed")}</p>
@@ -272,7 +273,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </p>)}
               </div>}
               <ApplicationDetails application={person.applicationProfile} de={deReports} />
-              {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview}
+              {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview} switched={switched.has(person.id)}
                 canReview={recentMfa && identitySandboxTester(person.id)}
                 stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}
               {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && providerStatuses.get(person.id) !== "verified" && person.idCheckStatus !== "verified" && canReadIdentity && recentMfa &&
@@ -459,7 +460,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </p>
       {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
         <h3 className="v6-h2">{who(selectedMember.person)}</h3>
-        <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}</p>
+        <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}{identityMethodLabel(selectedMember.person)}</p>
         {selectedMember.inviter && <p>Invited by {who(selectedMember.inviter)}</p>}
         {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
         <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>

@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     }
   } finally { reader.releaseLock(); }
   const event = authenticateStripeIdentityWebhook(config, Buffer.concat(chunks), signature);
-  if (!event || event.livemode !== false) return new Response(null, { status: 401 });
+  if (!event || event.livemode !== (config.mode === "live")) return new Response(null, { status: 401 });
   if (!events.has(event.type)) return new Response(null, { status: 204 });
   const session = event.data.object;
   if (session.object !== "identity.verification_session" || !/^vs_[A-Za-z0-9]+$/.test(session.id)) {

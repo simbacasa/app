@@ -78,6 +78,7 @@ export default async function HostedIdentityReview({ searchParams }: {
       <span className="text-sm text-ink-muted">{fixture.label}</span>
     </nav>
     <HostedIdentityWindow german={lang === "de"} applicationHref={`?${query}`} unavailable={Boolean(fixture.unavailable)}
-      choices={{ attempt, request, didit: fixture.didit ?? true, stripe: Boolean(fixture.stripe) }} />
+      choices={{ attempt, request, didit: fixture.didit ?? true, stripe: Boolean(fixture.stripe),
+        canSwitch: (fixture.didit ?? true) && !fixture.stripe }} />
   </>;
 }

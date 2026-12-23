@@ -114,3 +114,20 @@ a.primary {
   place-items: center;
   text-align: center;
 }
+
+.switch summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: #005253;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.switch[open] {
+  border-top: 1px solid #00525323;
+  padding-top: 4px;
+}

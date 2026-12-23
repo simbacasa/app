@@ -211,6 +211,17 @@ Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). 
 `IDENTITY_CHECKS=sandbox` or `live`; `live` uses `DIDIT_LIVE_API_KEY`, `DIDIT_LIVE_WEBHOOK_SECRET`,
 `DIDIT_LIVE_APPLICATION_ID` and `DIDIT_LIVE_WORKFLOW_ID`. Didit's webhook address is `/api/id-check/didit-sandbox/webhook` in both modes.
 
+### Stripe Identity when Didit doesn't work (Ezequiel, 23 Dec 2026)
+
+A Didit problem must not stop anyone from joining. The verify screen offers "Having problems with this verification?".
+It explains the change and takes the person straight to Stripe Identity, without waiting for the team or for Didit's deletion.
+If Stripe can't open a check, nothing changes and Didit is still offered. HQ shows which provider each person used and
+lists everyone who switched, so the team can ask them what happened. No staff notification is sent.
+
+It is open to everyone. Stripe follows the same `IDENTITY_CHECKS` mode as Didit, with `STRIPE_IDENTITY_SANDBOX_*` or
+`STRIPE_IDENTITY_LIVE_*`: `KEY`, `WEBHOOK_SECRET`, `SCOPE` (any fixed UUID) and `REFERENCE_SECRET` (32 characters or more).
+Its webhook address is `/api/id-check/stripe-sandbox/webhook` in both modes.
+
 ## Essential email and Telegram
 
 Telegram remains the sign-in and community communication channel. Ask for email in paid Stripe Checkout and use that private billing address for contractual communication. Keep the public declaration paths usable for people who cannot sign in. Stripe owns payment documents. SimbaCasa owns the contract and declaration confirmations. See [Email collection and transactional delivery](TRANSACTIONAL_EMAIL.md).
