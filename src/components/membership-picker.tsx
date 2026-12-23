@@ -10,16 +10,18 @@ import {
   type AnnualContributionOption, type MembershipInterval,
 } from "@/lib/membership-contribution";
 
-export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, taxNote, editorial = false, contributionPreview = false }: {
+export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, onContributionChange, taxNote, editorial = false, compact = false, contributionPreview = false }: {
   onContinue?: (amount: number, interval: MembershipInterval, option?: AnnualContributionOption) => void;
   locale?: MembershipLocale;
   initial?: number;
   initialOption?: AnnualContributionOption;
   fixedInterval?: MembershipInterval;
   action?: string;
+  onContributionChange?: () => void;
   beforeAction?: (amount: number, interval: MembershipInterval) => ReactNode;
   taxNote?: string | null;
   editorial?: boolean;
+  compact?: boolean;
   contributionPreview?: boolean;
 }) {
   const de = locale === "de";
@@ -48,17 +50,23 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
       description: de ? "Für alle, die etwas mehr beitragen möchten." : "For those who would like to give a little extra." },
   ] as const;
 
+  function changeAmount(next: string) {
+    if (next === value) return;
+    if (recurringContributionCents(next, interval, option) !== cents) onContributionChange?.();
+    setValue(next);
+  }
+
   const amountField = <div>
     <label htmlFor={`${id}-amount`} className="block text-sm">{de ? "Gesamtbeitrag pro" : "Total contribution per"} {period}</label>
     <input id={`${id}-amount`} className="field mt-1 w-full max-w-36" inputMode="numeric" value={value}
-      onChange={event => setValue(event.target.value)} aria-invalid={Boolean(value && cents === null)} aria-describedby={`${id}-minimum`} />
+      onChange={event => changeAmount(event.target.value)} aria-invalid={Boolean(value && cents === null)} aria-describedby={`${id}-minimum`} />
     <p id={`${id}-minimum`} className="mt-1 text-sm text-ink-muted">
       {de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.
     </p>
   </div>;
 
   return <div className="space-y-4">
-    {annual && <fieldset className="grid min-w-0 gap-3 md:auto-rows-fr md:grid-cols-3">
+    {annual && <fieldset className={`grid min-w-0 ${compact ? "" : "md:auto-rows-fr md:grid-cols-3"} ${editorial ? "gap-2.5 md:gap-3" : "gap-3"}`}>
       <legend className="sr-only">{de ? "Jahresbeitrag auswählen" : "Choose an annual contribution"}</legend>
       {options.map(({ key, label, artwork, animation, description }) => {
         const selected = key === option;
@@ -67,10 +75,11 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
         const stopAnimation = () => setPlaying(current => current === key ? null : current);
         const background = selected ? "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]" : "bg-paper";
         const price = (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
-        return <div key={key} className={`relative flex min-w-0 flex-col border border-petrol ${editorial ? "px-4 py-3.5" : "px-3 py-2.5"} has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
-          <span className="flex min-h-8 items-start justify-between gap-1">
+        return <div key={key} className={`relative flex min-w-0 flex-col border border-petrol ${editorial ? "px-4 py-2 md:py-3.5" : "px-3 py-2.5"} has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
+          <span className={`flex items-start justify-between gap-1 ${editorial ? "min-h-6 md:min-h-8" : "min-h-8"}`}>
             <span className="flex min-w-0 items-center gap-1.5">
               <input type="radio" id={`${id}-${key}`} name={id} checked={selected} onChange={() => {
+                onContributionChange?.();
                 setOption(key);
                 if (key === "custom") {
                   setValue(String(SUPPORTER_CONTRIBUTION_PRESETS[0]));
@@ -89,12 +98,12 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                   </label>
                   <span aria-hidden="true" className="display text-3xl leading-none">€</span>
                   <input id={`${id}-supporter-amount`} className="field min-h-11 w-20 min-w-0 px-2 font-serif text-2xl"
-                    inputMode="numeric" value={value} onChange={event => setValue(event.target.value)}
+                    inputMode="numeric" value={value} onChange={event => changeAmount(event.target.value)}
                     aria-invalid={Boolean(value && cents === null)} aria-describedby={`${id}-supporter-minimum`} />
                   <span className="text-xs">/ {period}</span>
                 </span>
               ) : (
-                <span className="flex h-10 items-center whitespace-nowrap text-petrol">
+                <span className={`flex items-center whitespace-nowrap text-petrol ${editorial ? "h-9 md:h-10" : "h-10"}`}>
                   <span className="display monetary-amount text-3xl leading-none">
                     {contribution(price, locale)}{key === "custom" && "+"}
                   </span>
@@ -124,7 +133,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
               <div className="flex flex-wrap gap-2">
                 {SUPPORTER_CONTRIBUTION_PRESETS.map(amount => <button key={amount} type="button" aria-pressed={value === String(amount)}
                   className={`btn ${value === String(amount) ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => setValue(String(amount))}>{contribution(amount * 100, locale)}</button>)}
+                  onClick={() => changeAmount(String(amount))}>{contribution(amount * 100, locale)}</button>)}
               </div>
               <p id={`${id}-supporter-minimum`} className="text-sm text-ink-muted">
                 {de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.

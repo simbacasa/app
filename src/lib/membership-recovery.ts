@@ -18,7 +18,7 @@ export function renewalRecoveryEdition(scenario: "renewal-confirmation-required"
   const locale = recordedEmailLanguage(preference);
   const params = new URLSearchParams({ lang: locale });
   if (confirmation) params.set("recover", invoiceId);
-  const actionUrl = siteUrl(`/profile/membership?${params}`);
+  const actionUrl = siteUrl(`/membership?${params}`);
   const de = locale === "de";
   const text = confirmation
     ? (de ? "Deine Bank bittet dich, die Zahlung für deine Verlängerung zu bestätigen. Öffne deine Rechnung bei Stripe, um dieselbe Zahlung abzuschließen. Du brauchst keine neue Mitgliedschaft."

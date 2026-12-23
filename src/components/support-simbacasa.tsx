@@ -10,7 +10,7 @@ import styles from "./support-simbacasa.module.css";
 const presets = [5, 10, 25] as const;
 type Step = "amount" | "checkout" | "thanks";
 
-export function SupportSimbaCasa({ profileHref, de = false }: { profileHref: string; de?: boolean }) {
+export function SupportSimbaCasa({ profileHref, de = false, fromMembership = false }: { profileHref: string; de?: boolean; fromMembership?: boolean }) {
   const [step, setStep] = useState<Step>("amount");
   const [selection, setSelection] = useState<number | "other" | null>(null);
   const [custom, setCustom] = useState("");
@@ -35,7 +35,7 @@ export function SupportSimbaCasa({ profileHref, de = false }: { profileHref: str
     maximumFractionDigits: 2,
   }).format(amount);
 
-  const profileLabel = de ? "Zurück zum Profil" : "Back to profile";
+  const profileLabel = fromMembership ? (de ? "Zurück zur Mitgliedschaft" : "Back to membership") : de ? "Zurück zum Profil" : "Back to profile";
   const continueLabel = de ? "Weiter zur Zahlung" : "Continue to payment";
   const title = step === "amount" ? (de ? "SimbaCasa unterstützen" : "Support SimbaCasa")
     : step === "checkout" ? (de ? "Bestätige deinen Beitrag" : "Confirm your contribution")

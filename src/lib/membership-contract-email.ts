@@ -3,7 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBillingMail } from "@/db/schema";
 import type { Executor } from "./post-limits";
-import { billingDate, contribution, type MembershipLocale } from "./membership-contract";
+import { ROARING_MEMBERSHIP_NAME, billingDate, contribution, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 
 type ContractDetails = {
@@ -15,26 +15,27 @@ export function membershipContractEmail({ locale, reference, version, terms, amo
   const de = locale === "de";
   const amount = contribution(amountCents, locale);
   return {
-    design: { scenario: "membership-contract", locale, actionUrl: siteUrl(`/profile/membership?lang=${locale}`), contractTerms: terms, summary: [
+    design: { scenario: "membership-contract", locale, actionUrl: siteUrl(`/membership?lang=${locale}`), contractTerms: terms, summary: [
       { label: interval === "year" ? (de ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax") : (de ? "Monatsbeitrag inkl. Steuern" : "Monthly contribution incl. tax"), value: amount },
       { label: de ? "Beginn" : "Membership starts", value: billingDate(startsAt, locale) },
       { label: de ? "Erste Verlängerung" : "First renewal", value: billingDate(renewsAt, locale) },
       { label: de ? "Vertragsreferenz" : "Contract reference", value: reference },
       { label: de ? "Bedingungen" : "Terms version", value: version },
+      ...(interval === "year" ? [{ label: de ? "Mitgliedschaft" : "Membership", value: ROARING_MEMBERSHIP_NAME }] : []),
     ] } satisfies EmailDesign,
     subject: de ? "Bestätigung deiner SimbaCasa-Mitgliedschaft" : "Your SimbaCasa membership contract",
     text: [
       de ? "Bestätigung deiner Mitgliedschaft" : "Confirmation of your membership",
       `${de ? "Vertragsreferenz" : "Contract reference"}: ${reference}`,
       `${de ? "Bedingungen" : "Terms version"}: ${version}`,
-      `${interval === "year" ? (de ? "Jahresbeitrag inklusive Steuern" : "Annual contribution including tax")
+      `${interval === "year" ? `${ROARING_MEMBERSHIP_NAME} · ${de ? "Jahresbeitrag inklusive Steuern" : "Annual contribution including tax"}`
         : (de ? "Monatsbeitrag inklusive Steuern" : "Monthly contribution including tax")}: ${amount}`,
       `${de ? "Beginn" : "Membership starts"}: ${billingDate(startsAt, locale)}`,
       `${de ? "Erste Verlängerung" : "First renewal"}: ${billingDate(renewsAt, locale)}`,
       "",
       terms,
       "",
-      `${de ? "Mitgliedschaft verwalten" : "Manage your membership"}: ${siteUrl(`/profile/membership?lang=${locale}`)}`,
+      `${de ? "Mitgliedschaft verwalten" : "Manage your membership"}: ${siteUrl(`/membership?lang=${locale}`)}`,
       `${de ? "Vertrag kündigen" : "Cancel your contract"}: ${siteUrl(`/membership/cancel?lang=${locale}`)}`,
       `${de ? "Vertrag widerrufen" : "Withdraw from your contract"}: ${siteUrl(`/membership/withdraw?lang=${locale}`)}`,
       `${de ? "Kontakt" : "Contact"}: hello@simbacasa.com`,

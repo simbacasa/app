@@ -60,7 +60,7 @@ export function SearchAlertFields({ options, value, onChange, onTelegramConnecte
     <p className="text-sm text-ink-muted">Get notified when a new home matches your search.</p>
     {enabled && <>
       <fieldset>
-        <legend className="font-retro text-lg">How often?</legend>
+        <legend className="label">How often?</legend>
         {([["daily", "Daily summary (suggested)"], ["instant", "As soon as a matching home appears"]] as const).map(([mode, label]) => (
           <label key={mode} className="flex min-h-9 items-center gap-2 text-sm">
             <input type="radio" name={`${id}-frequency`} checked={value.mode === mode}
@@ -70,7 +70,7 @@ export function SearchAlertFields({ options, value, onChange, onTelegramConnecte
         ))}
       </fieldset>
       <fieldset>
-        <legend className="font-retro text-lg">Via</legend>
+        <legend className="label">Via</legend>
         {([["email", "Email"], ["telegram", "Telegram"]] as const).map(([transport, label]) => <label key={transport} className="flex min-h-9 items-center gap-2 text-sm">
           <input type="checkbox" name={`${id}-delivery`} checked={channels.includes(transport)} disabled={!options[transport] && !channels.includes(transport)}
             onChange={event => toggleChannel(transport, event.target.checked)} />

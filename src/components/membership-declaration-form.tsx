@@ -16,7 +16,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
 }) {
   const router = useRouter();
   const id = useId();
-  const back = `${prefill?.name ? "/profile/membership" : "/membership"}${locale === "de" ? "?lang=de" : ""}`;
+  const back = `/membership${locale === "de" ? "?lang=de" : ""}`;
   const de = locale === "de";
   const [extraordinary, setExtraordinary] = useState(false);
   const [requestedDate, setRequestedDate] = useState("");

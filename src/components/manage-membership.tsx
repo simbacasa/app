@@ -6,20 +6,23 @@ import { Notification } from "@/components/v6/notification";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { membershipCopy } from "@/lib/membership-copy";
-import { contribution, type MembershipLocale } from "@/lib/membership-contract";
+import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, billingDate, contribution, type MembershipLocale } from "@/lib/membership-contract";
 import { MembershipPicker } from "./membership-picker";
 import { BackChevron } from "./v6/back-link";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
-export function ManageMembership({ interval = "month", locale, cents, paidCents, renewal, canReactivate, canAdjust, preview, hasPaymentHistory }: {
-  locale: MembershipLocale; cents: number; paidCents: number; renewal: string;
+export function ManageMembership({ interval = "month", locale, cents, paidCents, renewalAt, canReactivate, canAdjust, preview, hasPaymentHistory }: {
+  locale: MembershipLocale; cents: number; paidCents: number; renewalAt: string | null;
   interval?: "month" | "year";
   canReactivate: boolean; canAdjust: boolean; preview: boolean; hasPaymentHistory: boolean;
 }) {
   const copy = membershipCopy[locale];
   const de = locale === "de";
   const router = useRouter();
+  const renewal = renewalAt ? billingDate(new Date(renewalAt), locale) : "";
+  const [consentDate, setConsentDate] = useState<string | null>(null);
+  const confirmed = Boolean(renewalAt && consentDate === renewalAt);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -86,24 +89,41 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
   }
 
   async function act(kind: string, amount?: number, nextInterval?: typeof interval) {
-    if (busy) return;
+    if (busy || (kind === "amount" && interval === "year" && !confirmed)) return;
+    if (preview) {
+      setConsentDate(null);
+      setStatus(de ? "Vorschau gespeichert. Es wurde keine Zahlung ausgelöst." : "Preview saved. No payment was made.");
+      return;
+    }
     setBusy(true);
     setError("");
     setStatus("");
     try {
       const response = await fetch("/api/membership/manage", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, amount, interval: nextInterval }),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+          kind, amount, interval: nextInterval,
+          consent: kind === "amount" && amount !== undefined && interval === "year" && confirmed
+            ? { version: ANNUAL_CHANGE_CONSENT_VERSION, amountCents: Math.round(amount * 100), renewalAt, locale } : undefined,
+        }),
       });
       const result = await response.json() as { url?: string; code?: string };
-      if (!response.ok) return setError(result.code === "amountError" ? copy.amountError
+      if (result.code === "renewalChanged") {
+        setConsentDate(null);
+        router.refresh();
+        return setError(de ? "Das Verlängerungsdatum hat sich geändert. Prüfe deinen Beitrag und stimme erneut zu."
+          : "Your renewal date changed. Review your contribution and confirm it again.");
+      }
+      if (!response.ok) return setError(result.code === "consent" ? copy.consentError
+        : result.code === "amountError" ? copy.amountError
         : result.code === "billingDetailsRequired" ? (de
           ? "Ergänze unter Zahlungsmethode und Belege deinen Namen und deine Rechnungsadresse. Versuch es dann erneut."
-          : "Add your name and billing address under Manage payment method and receipts, then try changing your contribution again.")
+          : "Add your name and billing address under Manage payment method, then try changing your contribution again.")
           : copy.unavailable);
       if (result.url) return window.location.assign(result.url);
       if (kind === "reactivate") trackLaunchEvent("membership_reactivated");
       if (kind === "amount" && nextInterval && nextInterval !== interval) trackLaunchEvent("membership_interval_change_scheduled");
       if (amount !== undefined) {
+        setConsentDate(null);
         const value = contribution(Math.round(amount * 100), locale);
         setStatus(de ? `Dein neuer Beitrag von ${value} gilt ab dem ${renewal}.`
           : `Your new contribution of ${value} applies from ${renewal}.`);
@@ -121,7 +141,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
       <div className="flex flex-wrap gap-2">
         {canReactivate && <button className="btn btn-primary min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
         <button className="btn btn-secondary min-h-11" disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
-          {de ? "Zahlungsdaten verwalten" : "Manage payment details"}
+          {de ? "Zahlungsdaten verwalten" : "Manage payment method"}
         </button>
       </div>
       {canAdjust && (
@@ -131,11 +151,20 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
             <span className="shrink-0 -rotate-90 group-open:rotate-90"><BackChevron /></span>
           </summary>
           <div className="mt-4">
-            <MembershipPicker fixedInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
-              beforeAction={(amount) => <p className="mt-4 text-sm">
+            <MembershipPicker compact fixedInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy || (interval === "year" && !confirmed) ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
+              onContributionChange={() => { setConsentDate(null); setStatus(""); setError(""); }}
+              beforeAction={(amount) => <div className="mt-4 space-y-3 text-sm"><p>
                 {de ? "Aktueller Beitrag" : "Current contribution"} {contribution(paidCents, locale)} · {de ? "Neuer Beitrag" : "New contribution"} {contribution(Math.round(amount * 100), locale)}
                 <br />{de ? "Gültig ab" : "Applies from"} {renewal}. {copy.today}
-              </p>} />
+              </p>
+              {interval === "year" && renewalAt && (
+                <label className="flex items-start gap-2 leading-relaxed">
+                  <input type="checkbox" className="mt-1 accent-petrol" checked={confirmed}
+                    onChange={event => setConsentDate(event.target.checked ? renewalAt : null)} />
+                  <span>{annualChangeConsent(Math.round(amount * 100), new Date(renewalAt), locale)}</span>
+                </label>
+              )}
+              </div>} />
           </div>
         </details>
       )}

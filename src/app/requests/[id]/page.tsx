@@ -206,7 +206,7 @@ export default async function RequestPage({ params, searchParams }: {
 
           {match && (
             <section className={styles.match} aria-labelledby="home-search-match">
-              <h3 id="home-search-match" className="font-retro text-xl text-petrol">{de ? "Könnte dein Zuhause passen?" : "Could your home be a match?"}</h3>
+              <h3 id="home-search-match" className="v6-h3 text-petrol">{de ? "Könnte dein Zuhause passen?" : "Could your home be a match?"}</h3>
               <p className="mt-2 text-sm text-ink-muted">
                 {de ? "Verglichen mit deinem Angebot " : "Compared with your offer "}
                 <Link className="v6-link" href={`/listing/${match.home.id}${de ? "?lang=de" : ""}`}>{match.home.title}</Link>.

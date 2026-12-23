@@ -1,5 +1,14 @@
 # SimbaCasa V1.0 staging preflight
 
+## Latest staging integration
+
+The staging integration combines Ezequiel’s staging baseline `f6341dc` with release candidate `a225f88`. It includes the compact mobile membership layout, direct support contact, shared typography, mutual-consent invitation connections, contextual membership and annual contribution consent, and English/German Stripe Checkout branding.
+
+Type checking, all 801 regression tests, and both matching parity checks passed on the combined tree. A fresh disposable PostGIS-compatible database accepted the migration sequence through 0089. This merge adds no migrations or changes to the hosted build hook. Earlier sections below record the work leading up to this integration.
+
+Hosted acceptance remains with Ezequiel. Verify the staging deployment and hosted database ledger, then review synthetic account journeys and Stripe test-mode Checkout. Use the existing staging provider configuration and keep production out of this acceptance pass.
+
+
 **Code candidate ready for joint review. Staging acceptance and deployment remain gated.** The application audited in this pass is [`7c3ec31db7476c6f1fe09efa9d1eca8fbbb8e8cb`](https://github.com/simbacasa/app/commit/7c3ec31db7476c6f1fe09efa9d1eca8fbbb8e8cb). This audit updates the handover only. [Draft PR #7](https://github.com/simbacasa/app/pull/7) tracks the release branch tip. Remote staging was verified at `235b32b0bb87b42e79dc707c2cfad0be813e8fbb` and the proposed target remains [SimbaCasa staging](https://staging.simbacasa.com).
 
 No hosted database, deployment, live billing or real notification settings were changed.
@@ -47,6 +56,20 @@ The mobile publishing entry and Home Offer description start shorter. The descri
 - The local Home Offer publication used a bundled JPEG and a local storage fixture. The app ran normal image validation and publication against the disposable database. On hosted staging, verify a real upload and crop, replacement and reordering, a failed upload and retry, and the final Save action on a physical iPhone with the keyboard open and closed.
 - The contribution layouts were captured without contacting a payment provider. In the local annual form, consent started unchecked, changed amounts required fresh consent for the new amount and €29 was rejected as a custom contribution. The optional publishing sharing checkbox also started unchecked and could be toggled and cleared. Hosted acceptance still covers the isolated Stripe checkout handoff, return and cancellation with test accounts, and the private contact handoff with an authorised test recipient. No real messages or payments were sent.
 - Further changes to the review headers or the annual contribution composition remain subject to visual approval.
+
+## Final V1.0 typography
+
+The approved shared hierarchy uses Fraunces for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).
+
+- Type checking and all 790 regression tests across 117 files passed on a clean copy of the approved typography changes.
+- A verified synthetic member loaded the mobile homepage and Explore at 320 and 390 px. The homepage artwork rendered, two bundled listing photographs decoded in Explore and neither page had horizontal overflow. Existing artwork assets and responsive layout structure were retained.
+- The typography changes require no migrations, provider configuration or changes to publishing permissions. Include the same visual checks on a physical phone during joint staging acceptance. Further design changes can follow staging and pilot feedback.
+
+## Invitation connections
+
+The approved profile section uses compact, clickable stickers for inviters and invitees and is hidden when there are no mutually visible connections. Members can manage their consent under Account settings → Privacy → Invitation connections. The invitation explains that profile visibility is optional. Existing consent records and the separate invitation-history privacy setting are preserved.
+
+Local browser checks covered zero, one and several connections at 320, 390 and 1440 px, consent withdrawal, signed-out access and the public shared-post preview. The database regression covers mutual consent, attribution, restricted viewers and withdrawal. No migration or hosted configuration change is needed.
 
 ## Integrated baseline verification
 
@@ -256,6 +279,23 @@ The existing authenticated Stripe CLI reached the test-only SimbaCasa membership
 - **124 focused regression tests and 41 PostgreSQL integration tests passed.** They include launch waivers and paid-post protection for both listing types, historical terms, signing and payment state, invoice and refund documents, joining and voluntary support.
 - The development-only Support SimbaCasa journey remained an explicitly simulated one-time payment. It made no Stripe request and created no membership. The six-week launch rules and protected launch listings were verified using local database fixtures.
 - Contract payloads and PDFs were verified locally. Email delivery was disabled, so the run did not verify email as received by an inbox.
+
+### Contextual membership acceptance
+
+The Membership gallery is visually approved. The English and German review covers all eight account states, payment in progress and an existing member’s contribution change. The picker starts at the current amount, clears consent after changes and shows the new recurring amount and date before saving.
+
+- **Fresh Stripe sandbox Checkout:** Both a standard €20 annual Checkout and a €30 card-only diagnostic Checkout used EUR and a one-year recurring interval. Fictional members paid with Stripe’s test card after explicitly accepting the recurring terms. The local app processed Stripe-signed Checkout and invoice events and recorded one active subscription, one paid period and one contract for each. The authenticated contract PDFs downloaded.
+- **Duplicate and invalid deliveries:** Each original Stripe-signed paid invoice was delivered twice more to the normal app webhook. The paid period, contract snapshot, renewal date and stored event rows stayed unchanged. Invalid signatures returned HTTP 400.
+- **Contribution at renewal:** The app rejected missing or stale consent and booked a €50 next-renewal phase for the newly paid €20 subscription. The original amount, paid term, contract snapshot and PDF, invoice and renewal date were preserved. No immediate charge, proration or duplicate subscription occurred. An earlier synthetic clock run also verified increases, decreases, repeated changes, cancellation, reactivation, a €42 renewal, a failed renewal and recovery on the original invoice.
+- **Card-form investigation:** Stripe included Card in the original unpaid sessions, but the Stripe-hosted payment frame stayed blank in the standalone Chrome test runs. In the in-app browser, the card-only diagnostic rendered, and the unmodified default session rendered the fields after selecting Card. The precise Chrome frame failure was not established. The card-only setting was diagnostic and is excluded from the release. No Stripe Dashboard settings were changed.
+- **Local checks:** Type checking and 790 regression tests passed. The 28 database integration tests use mocked Stripe and cover consent, repeated changes, paid periods and lifecycle behaviour. The local gallery passed 50 English and German layout and state checks. No schema migration is required.
+- **Hosted acceptance:** Ezequiel still needs to verify the staging test key, product, endpoint signing secret and return URL on the deployed candidate, then run standard Checkout in a regular browser and confirm signed delivery and replay at the staging endpoint. Use authorised synthetic recipients for any confirmation email or receipt delivery checks. The local replay used a temporary authenticated Stripe CLI transport and did not verify hosted delivery. Live billing and deployments stayed off.
+
+### Checkout branding acceptance
+
+New annual Checkout sessions show SimbaCasa as the session display name and use the existing SimbaCasa Roaring Membership product. Stripe displayed the monthly equivalent alongside the annual price in the English sandbox session. Checkout adds a localized line beside the submit button with the actual annual amount. The hosted sandbox displayed the English €20 and German €42 examples. The sandbox customer portal displayed the same product name and retained Space Time Studios UG as the business name. New annual confirmations include the product name. Contract histories and the registered business name on legal documents and invoices are preserved.
+
+The change was verified against a local copy of the staging source and by inspecting real unpaid Stripe sandbox Checkout sessions and the synthetic customer portal. Hosted staging still needs to open a fresh English and German Checkout from the deployed app, check the header and annual line, and confirm the registered business name on an invoice. No Stripe account-wide settings, migrations or live billing changes are needed for this patch.
 
 ### Hosted acceptance and remaining approvals
 

@@ -21,7 +21,7 @@ import { LionSeal } from "@/components/v6/lion-seal";
 import type { User } from "@/db/schema";
 import type { MembershipLocale } from "@/lib/membership-contract";
 
-export async function PersonalMembership({ user, billing, payments, locale, checkout, available = true, standalone = false, launchPreview }: {
+export async function PersonalMembership({ user, billing, payments, locale, checkout, available = true, standalone = false, historyOnly = false, contributionLocked = false, launchPreview }: {
   user: User;
   billing: Awaited<ReturnType<typeof billingFor>>;
   payments: Awaited<ReturnType<typeof membershipHistory>>;
@@ -30,6 +30,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   available?: boolean;
   standalone?: boolean;
   launchPreview?: boolean;
+  contributionLocked?: boolean;
+  historyOnly?: boolean;
 }) {
   const de = locale === "de";
   const taxNote = membershipTaxNote(locale);
@@ -82,7 +84,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   return (
     <MembershipManagement details={declarationDetails(user, billing, payments, locale)} locale={locale}>
     <div className={communityOnly ? "space-y-2" : "space-y-3"} lang={locale}>
-      <section className={communityOnly ? "space-y-2" : "space-y-3"}>
+      {!historyOnly && <section className={communityOnly ? "space-y-2" : "space-y-3"}>
         {billingActive && billing && paidCents !== null ? (
           <>
             <section aria-labelledby="membership-summary" className="space-y-2">
@@ -95,6 +97,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               {cancelAt && <p className="text-sm font-semibold text-petrol">
                 {de ? "Aktiv bis" : "Active until"} {billingDate(cancelAt, locale)}
               </p>}
+              {!cancelAt && !failed && <p className="text-sm font-semibold text-petrol">{de ? "Mitgliedschaft aktiv" : "Membership active"}</p>}
               {failed && <p className="text-sm font-semibold text-petrol">{de ? "Zahlung offen" : "Payment due"}</p>}
               {cancelAt ? <>
                 <p className="text-sm text-ink-muted">
@@ -124,10 +127,10 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             {failed && billing.failedInvoiceId && !billingPreview && <a className="v6-link inline-flex min-h-11 items-center" href={`/api/membership/recover?${new URLSearchParams({ invoice: billing.failedInvoiceId, lang: locale })}`}>
               {de ? "Offene Rechnung bei Stripe öffnen" : "Open outstanding invoice on Stripe"}
             </a>}
-            {membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={billing.contributionCents} paidCents={paidCents}
-              renewal={renewalAt ? billingDate(renewalAt, locale) : ""}
+            {membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={paidCents} paidCents={paidCents}
+              renewalAt={renewalAt?.toISOString() ?? null}
               canReactivate={Boolean(cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
-              canAdjust={!cancelAt && !failed} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
+              canAdjust={!cancelAt && !failed && Boolean(expectedPaymentAt)} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
             <details>
               <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Rechnungsdetails" : "Billing details"}</summary>
               <dl className="space-y-2">
@@ -143,7 +146,9 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
 
           </>
         ) : processing ? (
-          <Notification>{copy.processing}</Notification>
+          <Notification action={<Link href={`/membership?lang=${locale}`}>{de ? "Mitgliedschaft ansehen" : "Check membership status"}</Link>}>
+            {copy.processing}
+          </Notification>
         ) : current ? (
           <>
             <h2 className="v6-h2 text-petrol">{current.source === "payment"
@@ -172,7 +177,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
                 : "Posting is free during our launch. Supporting us from the beginning is entirely optional."}
             </Notification>}
             <p className="text-sm text-ink-muted">{de ? "Jahresmitgliedschaft zum Veröffentlichen ab 20 € / Jahr." : "Annual publishing membership from €20 / year."}</p>
-            <Link href={`/membership?lang=${locale}`} className="btn btn-primary min-h-11">{de ? "Wähle deinen Beitrag ›" : "Choose your contribution ›"}</Link>
+            {!contributionLocked && <Link href={`/membership?lang=${locale}#choose-contribution`} className="btn btn-primary min-h-11">{de ? "Wähle deinen Beitrag ›" : "Choose your contribution ›"}</Link>}
           </>
         ) : (
           <h2 className="v6-h2 text-petrol">{de ? "Einrichtung läuft" : "Setup in progress"}</h2>
@@ -187,7 +192,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             </MembershipDeclarationLink>
           </div>
         )}
-      </section>
+      </section>}
       {(current || grace || checkout === "returned") && <ReturnToPublishingDraft german={de} ownerId={user.id}
         paid={Boolean(current?.source === "payment")} canResume={Boolean(current || grace)} checkoutReturned={checkout === "returned"} />}
       {paidHistory.length > 0 && (
@@ -222,7 +227,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
       {contract && <a className="v6-link inline-flex min-h-11 items-center text-sm" href="/api/membership/contract">
         {de ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
       </a>}
-      {footer}
+      {!historyOnly && footer}
     </div>
     </MembershipManagement>
   );

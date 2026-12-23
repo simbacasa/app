@@ -57,7 +57,7 @@ export const membershipCopy = {
     consentError: "Stimme der automatischen Verlängerung zu, um fortzufahren.",
     alreadyPaid: "Dein bezahlter Zeitraum bleibt bestehen. Danach kannst du die automatische Verlängerung aktivieren.",
     alreadySubscribed: "Du hast bereits eine aktive Mitgliedschaft.",
-    processing: "Stripe bestätigt deine Zahlung noch. Schau gleich noch einmal in deinem Profil nach.",
+    processing: "Stripe bestätigt deine Zahlung noch. Prüfe gleich noch einmal den Status deiner Mitgliedschaft.",
     joinRequired: "Schließe zuerst die Einrichtung deines SimbaCasa-Kontos ab.",
     language: "English",
   },

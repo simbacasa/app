@@ -6,7 +6,25 @@ A verified, member-to-member home-sharing community rooted in Berlin and grown f
 
 ## Visual system
 Use the original lion geometry, not a redraw or mascot. Prefer the existing approved transparent/vector asset; supplied original raster is the fallback. V6 uses a circular crop, not a new logo. Preserve the existing wordmark. Palette: petrol #014E4C; gold #FDA52F; canvas #FAF6EF; ink #102624; muted #5B6B69; petrol tint #E6EFEE; gold tint #FFF1DC; line #DED8CC. Petrol is functional; gold is an occasional accent (roughly 10% maximum on ordinary screens, not a literal quota for campaign artwork). Never use gold text on white. Use dark ink on gold. Normalize incidental prototype CSS colours to these tokens.
-Fraunces regular/medium for editorial headings, Inter for UI and body, VT323 only for intentional retro moments. Avoid repeated heavy serif plus coloured italic headline formulas. Suggested mobile scale: editorial headline 34–45px, page heading 30–34px, section heading 24–27px, body 15–16px, labels 13–14px. These are starting points, not fixed requirements. Use readable line height, visible focus, and 44px minimum target size. Use existing licensed fonts; do not bundle font files from this package.
+### Typography
+
+SimbaCasa uses the existing self-hosted Fraunces, Inter and VT323 families in both English and German. Use shared roles from `src/app/globals.css`.
+
+| Role | Family | Shared style |
+| --- | --- | --- |
+| Editorial hero | Fraunces regular | `.v6-display` scales from 34 to 60 px |
+| Page title | Fraunces regular | `.v6-h1` scales from 30 to 40 px |
+| Section heading | Fraunces regular | `.v6-h2` scales from 24 to 28 px |
+| Compact heading and dialog content heading | Fraunces regular | `.v6-h3` scales from 20 to 22 px |
+| Retro window title | VT323 regular | `WindowTitleBar` uses the 20 px window role |
+| Buttons, navigation, tabs and category selectors | VT323 regular | Shared action styles use 20 px, 18 px for compact controls and 16 px for taskbar labels |
+| Form labels and legends | Inter medium | `.label` uses 13 px with 1.4 line height |
+| Fields and dropdown values | Inter regular | `.field` and `RetroDropdown` use 16 px with 1.4 line height |
+| Body, descriptions, validation and contractual copy | Inter regular | Inherit the body role. Shared notices and validation use 14 px with 1.45 line height. Legal and contractual prose stays sans-serif. |
+
+Keep window titles in the title bar and use the heading hierarchy inside the window. Contact uses the compact serif heading, the standard field and label styles and the existing pixel Send message action. Keep field text at 16 px for touch editing and reuse the existing focus and target-size rules.
+
+Preserve lettering in approved artwork, profile stickers, editorial listing spreads, monetary display and guide illustrations. Treat their typography as part of the composition. Use the same shared roles for translated text and allow wrapping where the copy is longer.
 
 ### Post category accents
 

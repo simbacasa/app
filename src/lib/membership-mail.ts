@@ -67,7 +67,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
   for (const { message, member, scheduled, dispatchState } of queue) {
     const { kind, periodAt, key, payload } = message;
     const locale = communityEmailLanguage;
-    const manage = siteUrl("/profile/membership");
+    const manage = siteUrl("/membership");
     const scenario: EmailScenario | undefined = ({
       contract: "membership-contract", refund: "refund-confirmed", cancelled: "cancellation-confirmed",
       "cancellation-date": "cancellation-confirmed", "ended-unpaid": "unpaid-ended",
@@ -109,7 +109,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     if (!member || kind === "contract" || kind === "refund" || kind === "cancellation-date" || kind === "publishing-notice") continue;
     const edition = (locale: "en" | "de") => {
       const language = locale === "de" ? "?lang=de" : "";
-      const actionUrl = siteUrl(`/profile/membership${language}`);
+      const actionUrl = siteUrl(`/membership${language}`);
       const cancel = siteUrl(`/membership/cancel${language}`);
       const date = billingDate(periodAt, locale);
       const amount = contribution(scheduled?.contributionCents ?? member.contributionCents, locale);

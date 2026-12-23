@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase } from "@/test/db-fixtures";
 import { getDb, getSql } from "@/db";
 import { hasActiveMembership } from "@/lib/publishing-rights";
-import { MEMBERSHIP_TERMS_VERSION } from "@/lib/membership-contract";
+import { ANNUAL_CHANGE_CONSENT_VERSION, MEMBERSHIP_TERMS_VERSION } from "@/lib/membership-contract";
 import { billingFor, closeUnpaidRenewals, manageRecurringMembership, processRenewalEvent, startRenewalCheckout } from "@/lib/membership-renewal";
 
 const api = vi.hoisted(() => ({
@@ -174,17 +174,39 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     vi.setSystemTime(date("2027-01-15T10:00:00Z"));
     try {
       await expect(manageRecurringMembership(userId, { kind: "amount", cents: 500, interval: "month" })).rejects.toThrow("amountError");
-      await manageRecurringMembership(userId, { kind: "amount", cents: 3000, interval: "year" });
+      const consent = { version: ANNUAL_CHANGE_CONSENT_VERSION, amountCents: 3000, renewalAt: new Date(renewal * 1000).toISOString(), locale: "en" as const };
+      const scheduleWrites = api.subscriptionSchedules.update.mock.calls.length;
+      await expect(manageRecurringMembership(userId, { kind: "amount", cents: 3000 })).rejects.toThrow("consent");
+      await expect(manageRecurringMembership(userId, { kind: "amount", cents: 3000,
+        consent: { ...consent, renewalAt: new Date(next * 1000).toISOString() },
+      })).rejects.toThrow("renewalChanged");
+      await expect(manageRecurringMembership(userId, { kind: "amount", cents: 4200, consent })).rejects.toThrow("consent");
+      expect(api.subscriptionSchedules.update).toHaveBeenCalledTimes(scheduleWrites);
+      await manageRecurringMembership(userId, { kind: "amount", cents: 3000, interval: "year", consent });
       expect(api.subscriptionSchedules.update.mock.calls.at(-1)?.[1]).toMatchObject({
         proration_behavior: "none",
         phases: [{ end_date: renewal }, { start_date: renewal, duration: { interval: "year", interval_count: 1 }, items: [{ price: "price_3000" }] }],
       });
       expect((await billingFor(userId))?.billingInterval).toBe("year");
+      const directUpdates = api.subscriptions.update.mock.calls.length;
+      const checkouts = api.checkout.sessions.create.mock.calls.length;
+      await manageRecurringMembership(userId, { kind: "amount", cents: 4200, consent: { ...consent, amountCents: 4200 } });
+      expect(api.subscriptionSchedules.update.mock.calls.at(-1)?.[1]).toMatchObject({
+        proration_behavior: "none",
+        phases: [{ proration_behavior: "none" }, { proration_behavior: "none", start_date: renewal, items: [{ price: "price_4200" }] }],
+      });
+      const changes = await sql`select details from membership_billing_events where kind='amount' and user_id=${userId}`;
+      expect(changes).toContainEqual({ details: {
+        cents: 4200, interval: "year", subscriptionId: "sub_demo", effectiveAt: new Date(renewal * 1000).toISOString(),
+        consentVersion: ANNUAL_CHANGE_CONSENT_VERSION, locale: "en", consentText: "I agree to pay €42 per year from 1 January 2028 until I cancel.",
+      } });
+      expect(api.subscriptions.update).toHaveBeenCalledTimes(directUpdates);
+      expect(api.checkout.sessions.create).toHaveBeenCalledTimes(checkouts);
       const samePrice = { id: "price_2000", active: true, product: "prod_mock", unit_amount: 2000, currency: "eur",
         billing_scheme: "per_unit", tax_behavior: "inclusive", recurring: { interval: "year", interval_count: 1, usage_type: "licensed" } };
       api.prices.list.mockResolvedValueOnce({ data: [samePrice] });
       const pricesCreated = api.prices.create.mock.calls.length;
-      await manageRecurringMembership(userId, { kind: "amount", cents: 2000 });
+      await manageRecurringMembership(userId, { kind: "amount", cents: 2000, consent: { ...consent, amountCents: 2000 } });
       expect(api.prices.create).toHaveBeenCalledTimes(pricesCreated);
       expect(api.prices.list).toHaveBeenCalledWith({ lookup_keys: ["simbacasa_annual_20"], active: true, limit: 1 });
       expect(api.subscriptionSchedules.update.mock.calls.at(-1)?.[1]).toMatchObject({
@@ -569,7 +591,11 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(request).toMatchObject({
       mode: "subscription", line_items: [{ price: `price_${cents}`, quantity: 1 }],
       metadata: { membershipContributionOption: option },
+      branding_settings: { display_name: "SimbaCasa" },
     });
+    expect(request.custom_text.submit.message.replace(/\s/g, " ")).toBe(locale === "de"
+      ? `Dein jährlicher Mitgliedsbeitrag beträgt ${cents / 100} €.`
+      : `Your annual membership contribution is €${cents / 100}.`);
     expect(request.cancel_url).toContain(`amount=${cents / 100}&interval=year&option=${option}`);
     expect(await billingFor(owner)).toMatchObject({ billingInterval: "year", contributionCents: cents, status: "pending" });
 

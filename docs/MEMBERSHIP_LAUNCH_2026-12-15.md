@@ -50,3 +50,13 @@ Roll back application code first if necessary. Stop the new Checkout and reconci
 - The full database run was interrupted after PGlite's shared engine mixed concurrent database connections and timed out in the Telegram suite. Targeted results were collected with a one-connection application pool and sequential fixture creation where needed. Repeat the full integration suite against standard PostgreSQL/PostGIS before staging sign-off.
 - [Local sign-in and synthetic profiles](http://127.0.0.1:4021/sign-in?next=%2Fjoin%2Factivate). Select Cleo to see the approval and joining-payment screen at desktop and mobile widths. The preview uses a disposable database and disconnected Stripe and Telegram integrations. It therefore displays the unavailable-checkout state.
 - Expiry notices use stored deduplication keys and distinguish known expiry, the grace period and listings actually hidden. End-to-end external delivery and the more detailed funnel and reporting remain open. No external delivery, live Stripe configuration, production data, or deployment was involved.
+
+
+## V1.0 contextual membership acceptance
+
+The information above records the December 15 implementation. New memberships now use the approved annual contributions at `/membership`. Happy Roar is €20, Mighty Roar is €30, and Supporter Roar offers €50, €75, €100 or a custom whole-euro amount from €30. The same publishing benefits apply at every contribution. Existing monthly agreements retain their original terms.
+
+- `/membership` shows information, setup, selection, the paid membership overview or payment recovery as appropriate. The previous profile membership URL redirects there and preserves return and recovery query parameters.
+- Annual contribution changes require fresh consent to the displayed amount and renewal date. The server checks both against the requested amount and Stripe’s current term, then stores the consent wording separately in the existing billing event history. The existing contract snapshot remains available. The next phase uses the same subscription and billing date with no proration.
+- Joining and voluntary support remain separate from publishing membership. The existing Support SimbaCasa screen remains a local or staging preview. Its simulated one-time payment has no membership effects.
+- Visual approval, fresh sandbox Checkout, signed webhook replay and remaining hosted checks are recorded in the [staging preflight](staging-v1-preflight.md#contextual-membership-acceptance). No migration is required.

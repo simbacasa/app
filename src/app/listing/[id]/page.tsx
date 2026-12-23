@@ -281,7 +281,7 @@ export default async function ListingPage({ params, searchParams }: {
         <OfferStickySidebar className={styles.offerSidebar}>
           <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} min-w-0 space-y-3`}>
             <div>
-              <h2 className="mb-1 font-retro text-lg text-petrol">{de ? "Miete" : "Rent"}</h2>
+              <h2 className="mb-1 v6-h3 text-petrol">{de ? "Miete" : "Rent"}</h2>
               {price}
             </div>
             {listing.depositCents > 0 && <p className="monetary-amount text-sm text-ink-soft">{de ? "Erstattungsfähige Kaution" : "Refundable deposit"} · {formatMoney(listing.depositCents, listing.currency, true, locale)}</p>}

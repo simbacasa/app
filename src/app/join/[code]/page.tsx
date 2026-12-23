@@ -24,7 +24,7 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
     const de = lang === "de";
     return (
       <div className="mx-auto max-w-md px-4 py-16">
-        <h1 className="text-2xl font-medium tracking-tight">{de ? "Dieser Einladungslink funktioniert nicht" : "This invitation link doesn’t work"}</h1>
+        <h1 className="v6-h1">{de ? "Dieser Einladungslink funktioniert nicht" : "This invitation link doesn’t work"}</h1>
         <p className="mt-3 text-sm text-ink-soft">
           {de ? "Bitte die Person, die dich eingeladen hat, um einen neuen Link." : "Ask the person who invited you for a new link."}
         </p>

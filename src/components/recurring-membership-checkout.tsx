@@ -62,6 +62,7 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
   return (
     <div aria-busy={busy}>
       <MembershipPicker editorial={editorial} locale={locale} initial={amount} initialOption={initialOption} taxNote={taxNote} onContinue={busy ? undefined : checkout}
+        onContributionChange={() => { setConsent(null); setError(""); }}
         beforeAction={state === "ready" ? (value, interval) => (
           <div className="mt-5 space-y-3">
             {publishAfterPayment && <p className="text-sm">{locale === "de"

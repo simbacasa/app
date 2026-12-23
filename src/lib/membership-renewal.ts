@@ -11,7 +11,7 @@ import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
-import { MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, stripeSetting, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
+import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, stripeSetting, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
@@ -121,12 +121,17 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
       previousCheckout = session.id;
     }
 
-    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION]))
+    const key = Buffer.from(JSON.stringify([userId, previousCheckout, interval, cents, option, locale, checkoutLocale, taxMode, taxPhase, MEMBERSHIP_TERMS_VERSION, "annual-checkout-branding-v1"]))
       .toString("base64url");
     const attempt = createHash("sha256").update(key).digest("hex");
     const metadata = { userId, membershipAttempt: attempt, membershipContributionOption: option, membershipTaxMode: taxMode, membershipTaxPhase: taxPhase };
+    const annualAmount = contribution(cents, locale);
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
+      branding_settings: { display_name: "SimbaCasa" },
+      custom_text: { submit: { message: locale === "de"
+        ? `Dein jährlicher Mitgliedsbeitrag beträgt ${annualAmount}.`
+        : `Your annual membership contribution is ${annualAmount}.` } },
       client_reference_id: userId,
       ...(account?.email && account.verified ? { customer_email: account.email } : {}),
       ...membershipCheckoutBilling(cents),
@@ -139,7 +144,7 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
         quantity: 1,
         price: await recurringPrice(cents, interval),
       }],
-      success_url: siteUrl(`/profile/membership?checkout=returned&lang=${locale}`),
+      success_url: siteUrl(`/membership?checkout=returned&lang=${locale}`),
       cancel_url: siteUrl(`/membership?lang=${locale}&amount=${cents / 100}&interval=${interval}&option=${option}`),
     }, { idempotencyKey: `membership-checkout-${attempt}` });
     if (!session.url) throw new Error("Missing Checkout URL");
@@ -436,7 +441,7 @@ export async function syncBillingEmail(customerId: string) {
   });
 }
 
-type BillingAction = { kind: "amount"; cents: number; interval?: MembershipInterval } | { kind: "cancel"; declaration?: true } | { kind: "reactivate" | "portal" };
+type BillingAction = { kind: "amount"; cents: number; interval?: MembershipInterval; consent?: { version: string; amountCents: number; renewalAt: string; locale: MembershipLocale } } | { kind: "cancel"; declaration?: true } | { kind: "reactivate" | "portal" };
 
 export async function manageRecurringMembership(userId: string, action: BillingAction) {
   if (!membershipPaymentsEnabled()) throw new BillingConflict("unavailable");
@@ -449,7 +454,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
     if (withdrawing) throw new BillingConflict("processing");
     if (action.kind === "portal") {
       const session = await stripe().billingPortal.sessions.create({
-        customer: row.customerId, locale: row.locale, return_url: siteUrl(`/profile/membership?billing=returned&lang=${row.locale}`),
+        customer: row.customerId, locale: row.locale, return_url: siteUrl(`/membership?billing=returned&lang=${row.locale}`),
       });
       return { url: session.url };
     }
@@ -464,6 +469,14 @@ export async function manageRecurringMembership(userId: string, action: BillingA
       if (item.price.recurring?.interval !== row.billingInterval || current.items.data.length !== 1 || (item.quantity ?? 1) !== 1
         || (current.discounts?.length ?? 0) > 0 || current.status !== "active" || current.cancel_at || current.cancel_at_period_end
         || item.current_period_end * 1000 <= now.getTime()) throw new BillingConflict("changeUnavailable");
+      const effectiveAt = asDate(item.current_period_end);
+      const consent = interval === "year" ? action.consent : undefined;
+      if (interval === "year") {
+        if (consent?.version !== ANNUAL_CHANGE_CONSENT_VERSION || consent.amountCents !== action.cents) {
+          throw new BillingConflict("consent");
+        }
+        if (consent.renewalAt !== effectiveAt.toISOString()) throw new BillingConflict("renewalChanged");
+      }
       if (!hasSimplifiedInvoiceAmount(action.cents) && process.env.STRIPE_SIMPLIFIED_INVOICES === "1") {
         const customer = await stripe().customers.retrieve(row.customerId);
         if (customer.deleted || !customer.name || !customer.address?.line1 || !customer.address.city || !customer.address.country) {
@@ -473,7 +486,14 @@ export async function manageRecurringMembership(userId: string, action: BillingA
       await scheduleMembershipPrice(tx, row, current, item, interval, action.cents);
       await tx.insert(membershipBillingEvents).values({
         key: `action:${randomUUID()}`, userId, kind: "amount",
-        details: { cents: action.cents, interval, effectiveAt: asDate(item.current_period_end).toISOString() },
+        details: {
+          cents: action.cents, interval, effectiveAt: effectiveAt.toISOString(), subscriptionId: current.id,
+          ...(consent ? {
+            consentVersion: ANNUAL_CHANGE_CONSENT_VERSION,
+            locale: consent.locale,
+            consentText: annualChangeConsent(action.cents, effectiveAt, consent.locale),
+          } : {}),
+        },
       });
       return { ok: true };
     } else if (action.kind === "cancel") {

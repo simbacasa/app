@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const locale = query.get("lang") === "de" ? "de" : "en";
   const settings = () => new Response(null, { status: 303, headers: {
-    ...headers, Location: siteUrl(`/profile/membership?lang=${locale}`),
+    ...headers, Location: siteUrl(`/membership?lang=${locale}`),
   } });
   try {
     const user = await requireUser();
