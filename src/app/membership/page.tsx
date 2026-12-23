@@ -1,3 +1,4 @@
+import { ContactUs } from "@/components/contact-us";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { Notification } from "@/components/v6/notification";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
@@ -66,13 +67,13 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-4 pb-8 sm:px-8 sm:pt-6" lang={locale}>
+    <div className="mx-auto max-w-4xl px-5 pt-1 pb-8 sm:px-8 sm:pt-6" lang={locale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <HistoryBack fallback="/" />
         <LegalLanguageSelector locale={locale} />
       </div>
 
-      <header className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:mt-8 sm:gap-x-8">
+      <header className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:mt-8 sm:gap-x-8">
         <div className="min-w-0">
           <h1 className="v6-display text-balance text-petrol">{copy.title}</h1>
           <p className="mt-2 max-w-prose text-pretty leading-relaxed text-ink-muted">
@@ -81,10 +82,10 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </p>
         </div>
         <Image src="/brand/membership/contribution-jar.webp" width={512} height={512} alt=""
-          sizes="(max-width: 639px) 96px, 160px" className="h-auto w-24 sm:w-40" loading="eager" />
+          sizes="(max-width: 639px) 72px, 160px" className="h-auto w-[72px] sm:w-40" loading="eager" />
       </header>
 
-      <section lang={locale} aria-labelledby="membership-annual" className="mt-7 sm:mt-8">
+      <section lang={locale} aria-labelledby="membership-annual" className="mt-4 sm:mt-8">
         <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">
           {de ? "Wähle deinen Roar." : "Choose your roar."}
         </h2>
@@ -102,13 +103,13 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         {hasSubscription || until ? (
           <Link href={`/profile/membership?lang=${locale}`} className="btn btn-primary mt-5">{membershipCopy[locale].manage}</Link>
         ) : recurring ? (
-          <div className="mt-5">
+          <div className="mt-3 sm:mt-5">
             <RecurringMembershipCheckout editorial state={checkoutState}
               locale={locale} amount={annualAmount === null ? ANNUAL_CONTRIBUTION_EUROS.mighty : annualAmount / 100} initialOption={annualAmount !== null && option === "custom" ? "custom" : undefined} ownerId={viewer?.id} taxNote={taxNote} />
           </div>
         ) : (
           <>
-            <div className="mt-5"><MembershipPicker editorial locale={locale} taxNote={taxNote} /></div>
+            <div className="mt-3 sm:mt-5"><MembershipPicker editorial locale={locale} taxNote={taxNote} /></div>
             <p className="mt-2 text-sm text-ink-muted">{de ? "Mitgliedschaftszahlungen sind noch nicht verfügbar." : "Membership payments aren’t open yet."}</p>
           </>
         )}
@@ -153,9 +154,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             {de ? "Wenn du dir eine Roaring Membership nicht leisten kannst, melde dich bei uns. Wir schauen gemeinsam, was möglich ist."
               : "If you can't afford a Roaring Membership, get in touch with us. We'll see what we can do, together."}
           </p>
-          <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/membership/support?lang=${locale}`}>
-            {de ? "Kontakt aufnehmen" : "Get in touch"}
-          </Link>
+          <ContactUs topic="account" context="membership" label={de ? "Kontakt aufnehmen" : "Get in touch"}
+            className="v6-link inline-flex min-h-11 items-center text-sm" />
         </section>
 
         <section aria-labelledby="membership-details" className="text-left">
