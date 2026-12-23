@@ -163,6 +163,7 @@ export async function saveListing(
   hostId: string,
   existingId?: number,
   db: Executor = getDb(),
+  beforeMatchEdit?: () => Promise<() => Promise<void>>,
 ): Promise<number> {
   const now = Date.now();
 
@@ -251,17 +252,29 @@ export async function saveListing(
   };
 
   let id: number;
+  let finishMatchEdit: (() => Promise<void>) | undefined;
   if (existingId) {
     const [storedBlocks, storedFlex, [stored]] = await Promise.all([
       db.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, existingId)),
       db.select({ day: flexibleDays.day }).from(flexibleDays).where(eq(flexibleDays.listingId, existingId)),
-      db.select({ openEndedStartDay: listings.openEndedStartDay }).from(listings).where(eq(listings.id, existingId)),
+      db.select(listingReadFields).from(listings).where(eq(listings.id, existingId)),
     ]);
     const previousBlocks = mergeBlocks(storedBlocks);
     const previousFlex = pruneFlexibleDays(storedFlex.map(({ day }) => day), previousBlocks);
     const datesChanged = values.openEndedStartDay !== stored?.openEndedStartDay || blocks.length !== previousBlocks.length || blocks.some((block, index) =>
       block.startDay !== previousBlocks[index].startDay || block.endDay !== previousBlocks[index].endDay)
       || flex.length !== previousFlex.length || flex.some((day, index) => day !== previousFlex[index]);
+    const matchFields = [
+      "status", "pausedReason", "roomType", "maxGuests", "minNights", "maxNights", "petsAllowed", "anmeldung", "flintaOnly",
+      "priceNightCents", "priceWeekCents", "priceMonthCents", "mandatoryCosts", "utilityStatus", "utilitiesIncluded",
+      "recurringMandatoryCost", "oneTimeMandatoryCostCents", "fixedStayCents", "fixedStayStartDay", "fixedStayEndDay", "swapDestination",
+    ] as const;
+    const matchChanged = datesChanged || Boolean(stored && (
+      (!geo.reuseStored && (values.city !== stored.city || values.country !== stored.country
+        || values.neighbourhood !== stored.neighbourhood || values.lat !== stored.lat || values.lng !== stored.lng))
+      || matchFields.some(field => values[field] !== undefined && JSON.stringify(values[field]) !== JSON.stringify(stored[field]))
+    ));
+    if (matchChanged && beforeMatchEdit) finishMatchEdit = await beforeMatchEdit();
     await db.update(listings).set({
       ...values,
       currency: sql`${listings.currency}`,
@@ -270,7 +283,8 @@ export async function saveListing(
         city: undefined, country: undefined, neighbourhood: undefined, locationIsCoarse: undefined,
         lat: undefined, lng: undefined, location: undefined,
       } : {}),
-      ...(datesChanged ? { availabilityConfirmedAt: new Date(now), matchChangedAt: now } : {}),
+      ...(datesChanged ? { availabilityConfirmedAt: new Date(now) } : {}),
+      ...(matchChanged ? { matchChangedAt: now } : {}),
     }).where(eq(listings.id, existingId));
     id = existingId;
   } else {
@@ -293,6 +307,7 @@ export async function saveListing(
   }
 
   await replaceListingPhotos(db, id, input.photoKeys, now);
+  await finishMatchEdit?.();
   return id;
 }
 

@@ -46,6 +46,8 @@ The shared Home Offer uploader now uses a compact desktop photo drop area and de
 
 The listing editor requests instant matching after a saved edit advances the existing match revision. Scheduled summaries use the same revision and delivery history. Cosmetic-only edits leave the match revision alone. The isolated local database suite covered older offers becoming eligible on price or dates, duplicate processing, opt-out and daily delivery with simulated providers. Hosted verification tracks the retained Hamburg search #6 and offer #53 separately from local results.
 
+Migration `0090_search_alert_edit_matches.sql` depends on the existing listings, housing requests and Search Alert consent schema. It adds a transition record keyed by offer and search, scoped to the subscription's consent timestamp. It has no backfill and does not change delivery history. The staging migration gate requires Ezequiel to approve through `0090`. After deployment, retest the controlled Hamburg journey and confirm provider receipts independently.
+
 ## Final V1.0 typography
 
 The approved shared hierarchy uses Fraunces for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).
