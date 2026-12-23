@@ -151,7 +151,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
         item.deliveryId === attempt.id && item.listingId === candidate.id && item.requestId === candidate.requestId)))?.attempt : undefined;
     const previousItems = previous ? await tx.select({ id: matchNotificationItems.listingId })
       .from(matchNotificationItems).where(eq(matchNotificationItems.deliveryId, previous.id)) : [];
-    let attempt;
+    let attempt: { id: number };
     if (previous && previousItems.length === selected.length) {
       [attempt] = await tx.update(matchNotificationDeliveries).set({ state: "uncertain", retryAt: null, deliveryDay: day })
         .where(eq(matchNotificationDeliveries.id, previous.id)).returning({ id: matchNotificationDeliveries.id });
