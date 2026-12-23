@@ -691,10 +691,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </p>}
         <p className="text-xs italic text-ink-muted">{de ? "Deine genaue Adresse bleibt privat." : "Your exact address stays private."}</p>
       </Section>
-        <Section title={de ? "Fotos" : "Photographs"}><div id="publishing-photos">
-          <h2 className="v6-h2">Show us your home.</h2>
-          <p id="publishing-photo-requirement" tabIndex={-1} className="my-2 text-sm text-ink-muted">{OFFER_PHOTO_REQUIRED} A few photographs of the living area, bedroom, kitchen and bathroom are a great starting point.</p>
-          <PhotoUploader keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming}
+        <Section title={de ? "Zeig uns dein Zuhause." : "Show us your home."}><div id="publishing-photos">
+          <PhotoUploader showPublishingRequirement keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming}
             onChange={keys => {
               if (keys[0] !== photoKeys[0]) setPropertyDetails(details => ({ ...details, coverFraming: null }));
               setPhotoKeys(keys);

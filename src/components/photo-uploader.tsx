@@ -7,7 +7,8 @@ import { RetroError } from "@/components/v6/retro-error";
 import { useSearchParams } from "next/navigation";
 import { coverPosition, type CoverFraming } from "@/lib/property-details";
 import { useEffect, useRef, useState } from "react";
-import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_LISTING_PHOTO_DIMENSION, photoUrl } from "@/lib/photos";
+import styles from "./photo-uploader.module.css";
+import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_LISTING_PHOTO_DIMENSION, OFFER_PHOTO_REQUIRED, photoUrl } from "@/lib/photos";
 
 /**
  * Photos go straight from the browser to R2 via a presigned URL, so the image
@@ -15,11 +16,12 @@ import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_
  * a 12 MP phone photo is pointless on a listing card and would blow the 5 MB cap.
  */
 export function PhotoUploader({
-  keys, keepPhoto = false,
+  keys, keepPhoto = false, showPublishingRequirement = false,
   onChange, onBusyChange, framing, onFramingChange,
 }: {
   keys: string[];
   keepPhoto?: boolean;
+  showPublishingRequirement?: boolean;
   framing?: CoverFraming | null;
   onFramingChange: (framing: CoverFraming | null) => void;
   onChange: (keys: string[]) => void;
@@ -30,6 +32,10 @@ export function PhotoUploader({
   const position = framing ?? { x: 50, y: 50 };
   const inFlight = useRef(false);
   const dragged = useRef<number | null>(null);
+  const uploader = useRef<HTMLDivElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [fileHover, setFileHover] = useState(false);
   const [progress, setProgress] = useState("");
   const [failed, setFailed] = useState<{ files: File[]; replacing?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +47,22 @@ export function PhotoUploader({
     const urls = previewUrls.current;
     return () => { for (const url of urls) URL.revokeObjectURL(url); };
   }, []);
+
+  useEffect(() => {
+    function preventFileNavigation(event: DragEvent) {
+      if (event.dataTransfer?.types.includes("Files") && uploader.current?.getClientRects().length) {
+        event.preventDefault();
+      }
+    }
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
+  }, []);
+
+  const canAdd = !busy && keys.length < MAX_PHOTOS_PER_LISTING;
 
   function updateOrder(next: string[]) {
     if (keys[0] !== next[0]) onFramingChange(null);
@@ -119,26 +141,23 @@ export function PhotoUploader({
   }
 
   return (
-    <div onDragOver={(event) => {
-      if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-    }} onDrop={(event) => {
-      if (!event.dataTransfer.files.length) return;
-      event.preventDefault();
-      void addFiles(event.dataTransfer.files);
-    }}>
-      <p className="mb-2 text-sm text-petrol">{de ? "Fotos im Querformat eignen sich am besten. Wähle ein paar Bilder, die einen Eindruck von deinem Zuhause vermitteln." : "Landscape photographs work best. Choose a few pictures that give people a feeling for your space."}</p>
+    <div ref={uploader}>
+      <p className="mb-2 text-sm text-petrol">{de ? "Wähle ein paar Fotos, die einen Eindruck von deinem Zuhause vermitteln. Querformat eignet sich am besten." : "Choose a few photographs that give people a feeling for your space. Landscape photographs work best."}</p>
+      {showPublishingRequirement && <p id="publishing-photo-requirement" tabIndex={-1} className="mb-2 text-sm text-ink-muted">
+        {de ? "Füge vor dem Veröffentlichen mindestens ein Foto deines Zuhauses hinzu." : OFFER_PHOTO_REQUIRED}
+      </p>}
       <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: Querformat in 3:2 oder 4:3. Hochformat und quadratische Fotos sind auch möglich." : "Landscape in 3:2 or 4:3 works best. Portrait and square photographs are welcome too."}</p>
       {keys.length > 0 && <p className="retro text-lg text-petrol" aria-live="polite">
         {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photographs
       </p>}
       {keys.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-3">
+        <div className={styles.grid}>
           {keys.map((key, i) => (
             <div key={key} draggable={!busy} onDragStart={event => { dragged.current = i; event.dataTransfer.setData("text/plain", key); event.dataTransfer.effectAllowed = "move"; }}
               onDragEnd={() => { dragged.current = null; }}
-              onDragOver={(event) => { if (dragged.current !== null) event.preventDefault(); }}
+              onDragOver={(event) => { if (dragged.current !== null && !event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
               onDrop={(event) => {
-                if (dragged.current === null) return;
+                if (dragged.current === null || event.dataTransfer.types.includes("Files")) return;
                 event.preventDefault();
                 move(dragged.current, i);
                 dragged.current = null;
@@ -154,7 +173,7 @@ export function PhotoUploader({
               <button
                 type="button" disabled={busy || (keepPhoto && keys.length === 1)}
                 onClick={() => updateOrder(keys.filter((k) => k !== key))}
-                className="absolute right-1 top-1 size-8 border border-line bg-paper text-ink"
+                className="absolute right-1 top-1 size-11 border border-line bg-paper text-ink"
                 aria-label="Remove photo"
               >
                 <PixelIcon name="close" size={14} className="mx-auto" />
@@ -190,18 +209,42 @@ export function PhotoUploader({
         </div>}
       </div>}
 
-      <div className="flex flex-wrap gap-2">
-        <label className="btn btn-secondary cursor-pointer focus-within:outline-2">
-          <input suppressHydrationWarning type="file" accept={PHOTO_ACCEPT} multiple className="sr-only" aria-label="Add photographs"
-                 disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
-                 onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-          {busy ? "Uploading…" : "+ Add photographs"}
-        </label>
-        <label className="btn btn-secondary cursor-pointer focus-within:outline-2 sm:hidden">
-          <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photograph" disabled={busy || keys.length >= MAX_PHOTOS_PER_LISTING}
-            onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
-          Take a photograph
-        </label>
+      <input ref={gallery} type="file" accept={PHOTO_ACCEPT} multiple hidden disabled={!canAdd}
+        onChange={event => { void addFiles(event.target.files); event.target.value = ""; }} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden disabled={!canAdd}
+        onChange={event => { void addFiles(event.target.files); event.target.value = ""; }} />
+      <div className={styles.dropzone} data-compact={keys.length > 0} data-file-hover={fileHover}
+        onDragOver={event => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          const acceptsImages = canAdd && Array.from(event.dataTransfer.items).some(item =>
+            item.kind === "file" && (!item.type || item.type.startsWith("image/")));
+          event.dataTransfer.dropEffect = acceptsImages ? "copy" : "none";
+          setFileHover(acceptsImages);
+        }}
+        onDragLeave={event => {
+          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFileHover(false);
+        }}
+        onDrop={event => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          setFileHover(false);
+          void addFiles(event.dataTransfer.files);
+        }}>
+        <PixelIcon name="photo" size={24} />
+        <span>{de ? "Zieh deine Fotos hierher" : "Drag your photographs here"}</span>
+        <span className="text-xs text-ink-muted">{de ? "oder" : "or"}</span>
+        <button type="button" className="btn btn-primary" disabled={!canAdd} onClick={() => gallery.current?.click()}>
+          {busy ? "Uploading…" : de ? "+ Fotos auswählen" : "+ Choose photographs"}
+        </button>
+      </div>
+      <div className={styles.touchActions}>
+        <button type="button" className="btn btn-primary" disabled={!canAdd} onClick={() => gallery.current?.click()}>
+          {busy ? "Uploading…" : de ? "Fotos hinzufügen" : "Add photographs"}
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={!canAdd} onClick={() => camera.current?.click()}>
+          {de ? "Foto aufnehmen" : "Take a photograph"}
+        </button>
       </div>
       {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
       {failed && <div className="mt-2 flex gap-3">
@@ -209,7 +252,7 @@ export function PhotoUploader({
         <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); }}>Dismiss</button>
       </div>}
       <p className="mt-2 text-xs text-ink-faint">
-        Add up to {MAX_PHOTOS_PER_LISTING} photographs, up to 20 MB each. We suggest 4–8.
+        {de ? `Bis zu ${MAX_PHOTOS_PER_LISTING} Fotos · je 20 MB` : `Up to ${MAX_PHOTOS_PER_LISTING} photographs · 20 MB each`}
       </p>
       {error && <RetroError className="mt-1.5">{error}</RetroError>}
     </div>
