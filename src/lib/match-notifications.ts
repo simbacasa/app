@@ -1,3 +1,4 @@
+import { isEmailDispatchRetry } from "./email-dispatch-status";
 import { accommodationQuote } from "./accommodation-cost";
 import { formatMoney } from "./pricing";
 import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne } from "drizzle-orm";
@@ -144,12 +145,24 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
       selected.push({ candidate, item });
     }
     if (!selected.length) return null;
-    const [attempt] = await tx.insert(matchNotificationDeliveries).values({
-      memberId, channel: frequency, transport, deliveryDay: day, state: "uncertain",
-    }).returning({ id: matchNotificationDeliveries.id });
-    await tx.insert(matchNotificationItems).values(selected.map(({ candidate }) => ({
-      deliveryId: attempt.id, requestId: candidate.requestId, listingId: candidate.id, quality: "exact" as const,
-    })));
+    const previous = transport === "email" ? recorded.find(({ attempt }) =>
+      attempt.channel === frequency && attempt.state === "retry"
+      && selected.every(({ candidate }) => recorded.some(({ item }) =>
+        item.deliveryId === attempt.id && item.listingId === candidate.id && item.requestId === candidate.requestId)))?.attempt : undefined;
+    const previousItems = previous ? await tx.select({ id: matchNotificationItems.listingId })
+      .from(matchNotificationItems).where(eq(matchNotificationItems.deliveryId, previous.id)) : [];
+    let attempt;
+    if (previous && previousItems.length === selected.length) {
+      [attempt] = await tx.update(matchNotificationDeliveries).set({ state: "uncertain", retryAt: null, deliveryDay: day })
+        .where(eq(matchNotificationDeliveries.id, previous.id)).returning({ id: matchNotificationDeliveries.id });
+    } else {
+      [attempt] = await tx.insert(matchNotificationDeliveries).values({
+        memberId, channel: frequency, transport, deliveryDay: day, state: "uncertain",
+      }).returning({ id: matchNotificationDeliveries.id });
+      await tx.insert(matchNotificationItems).values(selected.map(({ candidate }) => ({
+        deliveryId: attempt.id, requestId: candidate.requestId, listingId: candidate.id, quality: "exact" as const,
+      })));
+    }
     return { id: attempt.id, destination, message: { frequency, stopUrl: searchAlertStopUrl(attempt.id), firstName: member.name?.trim().split(/\s+/)[0] || null, listings: selected.map(row => row.item) } satisfies SearchAlertMessage };
   });
   if (!reservation) return false;
@@ -163,7 +176,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
       { scenario: "search-alert", locale: "en", searchAlert: message })) {
       const [attempt] = await db.select({ state: billingEmailDispatches.state, retryAt: billingEmailDispatches.retryAt })
         .from(billingEmailDispatches).where(eq(billingEmailDispatches.key, key));
-      if (!attempt || attempt.state === "retry") await update("retry", attempt?.retryAt ?? new Date(Date.now() + RETRY_DELAY_MS));
+      if (!attempt || isEmailDispatchRetry(attempt.state)) await update("retry", attempt?.retryAt ?? new Date(Date.now() + RETRY_DELAY_MS));
       return false;
     }
   } else {

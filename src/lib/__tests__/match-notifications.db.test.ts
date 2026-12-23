@@ -363,14 +363,14 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   vi.stubEnv("SEARCH_ALERT_TEST_EMAILS", address);
   vi.stubEnv("MEMBERSHIP_TEST_EMAILS", address);
   vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic-only");
-  const mail: { subject: string; htmlbody: string; textbody: string }[] = [];
+  const mail: { subject: string; htmlbody: string; textbody: string; idempotency_key: string }[] = [];
   let retry = true;
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     if (input.toString() !== "https://cpaas.zoho.eu/v1.1/email") return captureTelegram(input, init);
     const payload = JSON.parse(String(init?.body));
     expect(payload.to[0].email_address.address).toBe(address);
     mail.push(payload);
-    if (retry) return new Response(null, { status: 429, headers: { "Retry-After": "60" } });
+    if (retry) return Response.json({ error: { code: "TM_5001", details: [{ code: "LE_102" }] } }, { status: 500 });
     return Response.json({ request_id: "synthetic-delivery" });
   });
   const primary = await search(owner, "off");
@@ -390,9 +390,12 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   expect(mail).toHaveLength(1);
   retry = false;
   await db!`UPDATE match_notification_deliveries SET retry_at = now() - interval '1 second' WHERE member_id = ${owner}`;
+  await db!`UPDATE billing_email_dispatches SET retry_at = now() - interval '1 second' WHERE key IN
+    (SELECT 'search-alert:' || id FROM match_notification_deliveries WHERE member_id = ${owner})`;
   await sendDailyMatchNotifications();
   await sendDailyMatchNotifications();
   expect(mail).toHaveLength(2);
+  expect(mail[1].idempotency_key).toBe(mail[0].idempotency_key);
   expect(mail[1].subject).toMatch(/^SimbaCasa 🦁 — A home matching your search in /u);
   expect(mail[1].htmlbody).toContain("/search-alerts/stop?token=");
   expect(mail[1].textbody).toContain("Based on your Home Search for");
