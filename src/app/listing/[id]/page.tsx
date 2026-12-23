@@ -144,7 +144,7 @@ export default async function ListingPage({ params, searchParams }: {
   const registration = addressRegistrationStatus(listing.anmeldung, details);
   const facts: OverviewFact[] = [
     ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
-    ...(listing.maxGuests !== null ? [{ icon: "people" as const, text: copy.sleeps(listing.maxGuests) }] : []),
+    ...(listing.maxGuests !== null ? [{ icon: "capacity" as const, text: copy.sleeps(listing.maxGuests) }] : []),
     ...(listing.country === "DE" && registration !== "unspecified"
       ? [{ icon: "pin" as const, text: addressRegistrationLabel(registration, locale) }] : []),
   ];

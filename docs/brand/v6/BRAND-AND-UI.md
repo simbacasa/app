@@ -83,6 +83,8 @@ Successful publishing uses the approved Savanna Island scene. The original sprit
 
 ### Pixel icon families
 
-Use illustrated pixel icons for navigation, categories, listing facts and community guidance. Listing information uses the approved location, dates, home type and people PNGs at 24 × 24 CSS pixels beside their text labels. Keep the approved source art, transparency and proportions.
+Use illustrated pixel icons for navigation, categories, listing facts and community guidance. Listing information uses the approved location, dates, home type, people and capacity PNGs at 24 × 24 CSS pixels beside their text labels. Keep the approved source art, transparency and proportions.
+
+Use the bed-and-person icon for Home Offer accommodation capacity. It represents the number of people the home can accommodate. Use the two-people icon for existing household members and the number of people in a Home Search. Use the illustrated house for home type.
 
 Use monochrome teal pixel icons for functional controls such as closing a window, expanding a section, filtering and moving between views. Keep existing labels and focus treatment.

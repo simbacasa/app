@@ -1,10 +1,9 @@
-import { ListingFactIcon } from "@/components/listing-info-icon";
+import { ListingFactIcon, type ListingFactIconName } from "@/components/listing-info-icon";
 import type { ReactNode } from "react";
-import type { IconName } from "@/components/v3/kit";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { listingDetailCopy, type ListingLocale } from "@/lib/listing-detail-copy";
 
-export type OverviewFact = { icon: IconName | "pixel-house"; text: string; label?: string };
+export type OverviewFact = { icon: ListingFactIconName; text: string; label?: string };
 
 export function ListingOverview({ kind, facts, locale, children }: {
   kind: "offer" | "search";

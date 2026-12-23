@@ -247,19 +247,17 @@ function StayPrice({ listing, stay, partial = false, locale }:
 
 /** One quiet line of the facts that decide whether a place is for you. */
 function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap?: boolean; locale: "en" | "de" }) {
-  const occupancy = [
-    listing.maxGuests !== null ? `suitable for up to ${listing.maxGuests}` : null,
-    listing.roomType === "shared" && listing.flatmateCount ? listingDetailCopy[locale].flatmates(listing.flatmateCount) : null,
-  ].filter(Boolean).join(" · ");
-
   return (
     <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
       <span className="inline-flex min-w-0 items-center gap-1">
         <ListingInfoIcon name="home-type" />{homeTypeCopy[locale].options[listing.roomType]}
       </span>
-      {occupancy && <span className="inline-flex min-w-0 items-center gap-1">
-        <ListingInfoIcon name="people" />{occupancy}
+      {listing.maxGuests !== null && <span className="inline-flex min-w-0 items-center gap-1">
+        <ListingInfoIcon name="capacity" />suitable for up to {listing.maxGuests}
       </span>}
+      {listing.roomType === "shared" && listing.flatmateCount ? <span className="inline-flex min-w-0 items-center gap-1">
+        <ListingInfoIcon name="people" />{listingDetailCopy[locale].flatmates(listing.flatmateCount)}
+      </span> : null}
       {listing.flintaOnly && <span>FLINTA only</span>}
       {swap && (
         <span className="inline-flex items-center gap-1 text-petrol font-medium"
