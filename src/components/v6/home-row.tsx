@@ -3,6 +3,7 @@ import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
+import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { ResultHost } from "@/lib/search";
@@ -84,6 +85,12 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             <span className="inline-flex min-w-0 max-w-full items-center gap-1">
               <ListingInfoIcon name="home-type" /><span className="min-w-0">{homeTypeCopy[locale].options[home.roomType]}</span>
             </span>
+            {!homepage && home.maxGuests != null && <span className="inline-flex min-w-0 items-center gap-1">
+              <ListingInfoIcon name="capacity" />{listingDetailCopy[locale].sleeps(home.maxGuests)}
+            </span>}
+            {!homepage && home.roomType === "shared" && home.flatmateCount ? <span className="inline-flex min-w-0 items-center gap-1">
+              <ListingInfoIcon name="people" />{listingDetailCopy[locale].flatmates(home.flatmateCount)}
+            </span> : null}
           </div>
           {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
             <ListingInfoIcon name="dates" />
