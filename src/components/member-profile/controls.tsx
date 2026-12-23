@@ -1,6 +1,7 @@
 "use client";
 
 
+import { changeConnectionVisibility } from "@/app/profile/connection-visibility";
 import { objectToInvitationVisibility } from "@/app/profile/invitation-privacy";
 import Image from "next/image";
 import Link from "next/link";
@@ -45,10 +46,10 @@ export function EditProfileTrigger({ profile, next, photograph = false, introduc
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, invitationHidden, supportHref }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, connectionVisibility, invitationHidden, supportHref }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
-  membershipContent?: ReactNode; membershipTitle: string; invitationHidden?: boolean; supportHref?: string;
+  membershipContent?: ReactNode; membershipTitle: string; connectionVisibility?: boolean; invitationHidden?: boolean; supportHref?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -148,14 +149,32 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
             <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
           </section>
         </>}
-        {invitationHidden !== undefined && (
-          <section aria-labelledby="account-invitation-privacy">
-            <h3 id="account-invitation-privacy" className="v6-h2">{de ? "Datenschutz für Einladungen" : "Invitation privacy"}</h3>
-            {invitationHidden ? <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Beitritt ist im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "Your join is hidden from invitation history and join notifications."}</p> : (
-              <form action={objectToInvitationVisibility}>
-                <p className="mt-1 text-sm text-ink-muted">{de ? "Du kannst der Mitteilung deines Beitritts an die Person widersprechen, die dich eingeladen hat. Dein Beitritt wird dann im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications."}</p>
-                <button className="v6-link min-h-11">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</button>
-              </form>
+        {(connectionVisibility !== undefined || invitationHidden !== undefined) && (
+          <section aria-labelledby="account-privacy">
+            <h3 id="account-privacy" className="v6-h2">{de ? "Datenschutz" : "Privacy"}</h3>
+            {connectionVisibility !== undefined && (
+              <details className="mt-1">
+                <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Einladungsverbindungen" : "Invitation connections"}</summary>
+                <form action={changeConnectionVisibility}>
+                  <p className="text-sm text-ink-muted">{de
+                    ? "Eingeladene und einladende Mitglieder erscheinen auf Profilen nur, wenn beide zustimmen. Ihr könnt eure Zustimmung jederzeit zurückziehen."
+                    : "Inviters and the members they invited appear on profiles only when both choose to show the connection. Either of you can hide it at any time."}</p>
+                  <button type="submit" className="v6-link min-h-11 text-sm" name="visibility" value={connectionVisibility ? "hide" : "show"}>
+                    {connectionVisibility ? (de ? "Verbindungen ausblenden" : "Hide invitation connections") : (de ? "Verbindungen anzeigen" : "Show invitation connections")}
+                  </button>
+                </form>
+              </details>
+            )}
+            {invitationHidden !== undefined && (
+              <section aria-labelledby="account-invitation-privacy">
+                <h3 id="account-invitation-privacy" className="font-medium">{de ? "Datenschutz für Einladungen" : "Invitation privacy"}</h3>
+                {invitationHidden ? <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Beitritt ist im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "Your join is hidden from invitation history and join notifications."}</p> : (
+                  <form action={objectToInvitationVisibility}>
+                    <p className="mt-1 text-sm text-ink-muted">{de ? "Du kannst der Mitteilung deines Beitritts an die Person widersprechen, die dich eingeladen hat. Dein Beitritt wird dann im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications."}</p>
+                    <button className="v6-link min-h-11">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</button>
+                  </form>
+                )}
+              </section>
             )}
           </section>
         )}

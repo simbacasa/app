@@ -1,5 +1,4 @@
 import { invitationConnections, type InvitationConnectionPerson } from "@/lib/invitation-connections";
-import { changeConnectionVisibility } from "@/app/profile/connection-visibility";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { supportPreviewEnabled } from "@/lib/support-preview";
 import { ReportButton } from "@/components/report-button";
@@ -157,24 +156,24 @@ export async function MemberProfile({ id, lang, owner, next }: {
           )}
         </div>
       </section>
+      {(connections.invitedBy || connections.invited.length > 0) && (
+        <section className={styles.connections} aria-labelledby="profile-connections">
+          <h2 id="profile-connections" className="v6-h2">
+            {isSelf ? (de ? "Menschen, mit denen ich verbunden bin." : "People I’m connected to.")
+              : (de ? `Menschen, mit denen ${firstName} verbunden ist.` : `People ${firstName} is connected to.`)}
+          </h2>
+          <div className={styles.connectionGroups}>
+            {connections.invitedBy && <ConnectionGroup id="profile-inviter" people={[connections.invitedBy]} localeQuery={localeQuery}
+              heading={isSelf ? (de ? "Hat mich eingeladen" : "Invited me") : (de ? "Eingeladen von" : "Invited by")}
+              fallback={de ? "Mitglied" : "Member"} />}
+            {connections.invited.length > 0 && <ConnectionGroup id="profile-invitees" people={connections.invited} localeQuery={localeQuery}
+              heading={isSelf ? (de ? "Von mir eingeladen" : "I invited") : (de ? `Von ${firstName} eingeladen` : `Invited by ${firstName}`)}
+              fallback={de ? "Mitglied" : "Member"} />}
+          </div>
+        </section>
+      )}
       {sharedAnswers.length > 0 && <ProfileQuestions answers={sharedAnswers} locale={locale}
         heading={locale === "de" ? `${firstName} kennenlernen.` : PROFILE_QUESTIONS_HEADING} />}
-      {(connections.invitedBy || connections.invited.length > 0) && <div className={styles.connections}>
-        {connections.invitedBy && <ConnectionGroup id="profile-inviter" people={[connections.invitedBy]} localeQuery={localeQuery}
-          heading={de ? "Eingeladen von" : "Invited by"} fallback={de ? "Mitglied" : "Member"} />}
-        {connections.invited.length > 0 && <ConnectionGroup id="profile-connections" people={connections.invited} localeQuery={localeQuery}
-          heading={isSelf ? (de ? "Deine Verbindungen" : "Your connections") : (de ? "Verbindungen" : "Connections")} fallback={de ? "Mitglied" : "Member"} />}
-      </div>}
-      {owner && onboardingReady(owner) && <details className={styles.visibility}>
-        <summary>{de ? "Sichtbarkeit von Einladungen" : "Invitation visibility"}</summary>
-        <form action={changeConnectionVisibility}>
-          <p>{de ? "Eingeladene und einladende Mitglieder erscheinen auf Profilen nur, wenn beide zustimmen. Ihr könnt eure Zustimmung jederzeit zurückziehen."
-            : "Inviters and the members they invited appear on profiles only when both choose to show the connection. Either of you can hide it at any time."}</p>
-          <button type="submit" className="v6-link min-h-11 text-sm" name="visibility" value={connections.visible ? "hide" : "show"}>
-            {connections.visible ? (de ? "Verbindungen ausblenden" : "Hide invitation connections") : (de ? "Verbindungen anzeigen" : "Show invitation connections")}
-          </button>
-        </form>
-      </details>}
 
       {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>
         <p className="text-sm">{application.message}</p>
@@ -258,6 +257,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
         de={de}
         membershipTitle={membershipLocale === "de" ? "Deine Mitgliedschaft" : "Your membership"}
         membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={membershipLocale} />}
+        connectionVisibility={onboardingReady(owner) ? connections.visible : undefined}
         invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
         />
       </section>}
@@ -270,7 +270,7 @@ function ConnectionGroup({ id, heading, people, localeQuery, fallback }: {
   id: string; heading: string; people: InvitationConnectionPerson[]; localeQuery: string; fallback: string;
 }) {
   return <section aria-labelledby={id}>
-    <h2 id={id} className={styles.connectionHeading}>{heading}</h2>
+    <h3 id={id} className={styles.connectionHeading}>{heading}</h3>
     <ul className={styles.connectionStickers}>
       {people.map(person => {
         const name = person.name?.trim() || fallback;

@@ -18,5 +18,9 @@ export function InvitationPrivacyNotice({ de: initialGerman = false, language, s
       {de ? "Datenschutzerklärung" : "Privacy policy"}
     </Link></>}
     </p>
+    <p className="mt-2 text-sm leading-relaxed text-ink-muted" lang={de ? "de" : "en"}>
+      {de ? "Wenn ihr beide möchtet, könnt ihr eure Verbindung später in den Datenschutzeinstellungen auf euren Profilen sichtbar machen."
+        : "If you both want to, you can choose to show your connection on your profiles later in your privacy settings."}
+    </p>
   </div>;
 }

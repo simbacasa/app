@@ -48,6 +48,12 @@ The approved shared hierarchy uses Fraunces for editorial headings, VT323 for re
 - A verified synthetic member loaded the mobile homepage and Explore at 320 and 390 px. The homepage artwork rendered, two bundled listing photographs decoded in Explore and neither page had horizontal overflow. Existing artwork assets and responsive layout structure were retained.
 - The typography changes require no migrations, provider configuration or changes to publishing permissions. Include the same visual checks on a physical phone during joint staging acceptance. Further design changes can follow staging and pilot feedback.
 
+## Invitation connections
+
+The approved profile section uses compact, clickable stickers for inviters and invitees and is hidden when there are no mutually visible connections. Members can manage their consent under Account settings → Privacy → Invitation connections. The invitation explains that profile visibility is optional. Existing consent records and the separate invitation-history privacy setting are preserved.
+
+Local browser checks covered zero, one and several connections at 320, 390 and 1440 px, consent withdrawal, signed-out access and the public shared-post preview. The database regression covers mutual consent, attribution, restricted viewers and withdrawal. No migration or hosted configuration change is needed.
+
 ## Integrated baseline verification
 
 | Check | Result |
