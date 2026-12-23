@@ -14,17 +14,12 @@ function env(values: Record<string, string>) {
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("requires a staging provider and explicit recipient approval", () => {
-  env({ NODE_ENV: "production", VERCEL_ENV: "preview", STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: tester });
-  expect(accountEmailDeliveryAvailable(tester)).toBe(false);
-  vi.stubEnv("STAGING_EMAIL_DELIVERY", "on");
-  expect(accountEmailDeliveryAvailable(tester)).toBe(false);
-  vi.stubEnv("STAGING_MEMBERSHIP_EMAIL_FROM", "staging@example.com");
-  vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "token");
-  expect(accountEmailDeliveryAvailable(tester)).toBe(false);
-  vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "isolated-token");
-  expect(accountEmailDeliveryAvailable(tester)).toBe(true);
-  expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
+// Testers use their own addresses. With a one-inbox limit, only one staging account could confirm its email.
+it("sends to anyone on hosted staging", () => {
+  env({ NODE_ENV: "production", VERCEL_ENV: "preview" });
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
+  env({ NODE_ENV: "production", VERCEL_ENV: "", APP_ENV: "staging" });
+  expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
 });
 
 it("keeps local staging setups to test inboxes", () => {
@@ -52,7 +47,7 @@ it("sends nothing without an email provider", () => {
 });
 
 it("never sends account emails to reserved .invalid addresses", () => {
-  env({ VERCEL_ENV: "preview", STAGING_EMAIL_DELIVERY: "on", STAGING_MEMBERSHIP_EMAIL_FROM: "staging@example.com", STAGING_ZEPTOMAIL_SEND_TOKEN: "isolated-token", STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS: `${stranger},tg_123@users.telegram.invalid` });
+  env({ VERCEL_ENV: "preview" });
   expect(accountEmailDeliveryAvailable("tg_123@users.telegram.invalid")).toBe(false);
   expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
 });

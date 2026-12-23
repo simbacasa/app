@@ -95,7 +95,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       <ReturnToPublishingDraft german={confirmationLocale === "de"} ownerId={viewer.id} paid canResume checkoutReturned />
     </div>;
   }
-  const justPaid = viewer && paid && isStripeConfigured() && /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "")
+  const justPaid = viewer && paid && isStripeConfigured()
     ? payments.find(period => period.externalRef === paid && period.endsAt > now) : null;
   if (justPaid) {
     return <div className="mx-auto max-w-xl px-5 py-6 sm:py-10">
@@ -206,7 +206,9 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst kostenlos beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
               : "When joining the community, we suggest a one-time contribution of €5. You can join for free or choose a whole-euro contribution of €1 or more."}</p>
             <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
-              : "A Roaring Membership allows you to publish your own home offers and searches."}</p>
+              : "A Roaring Membership allows you to publish your own home offers and searches."}
+            {de ? " Außerdem kannst du Suchalarme einschalten: Wir schreiben dir per E-Mail oder Telegram, wenn ein neues Zuhause zu deinem Gesuch passt."
+              : " It also includes search alerts: we email or message you on Telegram when a new home matches your search."}</p>
           </div>
         </section>
 
@@ -219,6 +221,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
               : "For our first six weeks, you can publish home offers and searches without a Roaring Membership."}</p>
             <p>{de ? "Beiträge aus dieser Zeit bleiben kostenlos, solange sie aktiv sind und die üblichen Voraussetzungen erfüllen."
               : "Any posts published during this time remain free for as long as they remain active and eligible."}</p>
+            <p>{de ? "Suchalarme gehören von Anfang an zur Roaring Membership."
+              : "Search alerts are part of the Roaring Membership from day one."}</p>
           </div>
         </section>}
 

@@ -124,7 +124,8 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
     const periods = r.flexibleDuration && requested[0]
       ? flexibleStays({ startDay: Math.max(requested[0].startDay, todayInBerlin()), endDay: requested[0].endDay },
         r.flexibleDuration, c.availability !== undefined || c.checkIn != null || c.checkOut != null || c.openEndedStartDay != null
-          ? availabilityThrough(availability, c.openEndedStartDay, requested[0].endDay) : requested, c)
+          ? availabilityThrough(availability, c.openEndedStartDay, requested[0].endDay) : requested,
+          { ...c, tentativeDays: c.flexibleDays, priceWeekCents: c.prices?.priceWeekCents ?? (c.pricePeriod === "week" ? c.priceCents : null) })
       : requested;
     for (const original of periods) {
       const period = { ...original, startDay: Math.max(original.startDay, c.asOfDay ?? original.startDay) };

@@ -15,7 +15,7 @@ type Choices = Awaited<ReturnType<typeof identitySandboxChoices>>;
 export function HostedIdentityWindow({ choices, german, unavailable, applicationHref }: {
   choices: Choices; german: boolean; unavailable: boolean; applicationHref: string;
 }) {
-  const { attempt, request, stripe, didit } = choices;
+  const { attempt, request, stripe, didit, canSwitch } = choices;
   const de = german;
   const lang = de ? "de" : "en";
   const expired = !!attempt && attempt.status === "pending" && attempt.expiresAt <= new Date();
@@ -92,6 +92,12 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
   const showManual = showActions || screen === "consent" || screen === "preparing";
   const manualPrimary = showManual && (!showActions || (!didit && !stripeAvailable));
   const backAction = screen === "review" || screen === "manual";
+  const switchable = canSwitch && (showActions || screen === "processing" || screen === "preparing");
+  const consent = <label className={styles.consentRow}>
+    <input type="checkbox" name="automatedMatching" value="yes" required />
+    <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
+      : "I agree to an automated comparison of my selfie with the photo on my ID."}</span>
+  </label>;
   return <div className="mx-auto w-full max-w-[510px] px-3 pt-3 pb-8 sm:px-[18px] sm:pt-8" lang={lang}>
     {!backAction && <BackToSimbaCasa de={de} />}
     <section className={`special-window ${styles.window}`} aria-labelledby="hosted-identity-heading">
@@ -121,12 +127,19 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
         {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
           label={stripeAttempt || !didit ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}
           buttonClassName={didit ? "btn btn-secondary w-full" : styles.primary}>
-          <label className={styles.consentRow}>
-            <input type="checkbox" name="automatedMatching" value="yes" required />
-            <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
-              : "I agree to an automated comparison of my selfie with the photo on my ID."}</span>
-          </label>
+          {consent}
         </IdentityStartForm>}
+        {switchable && <details className={styles.switch}>
+          <summary>{de ? "Probleme mit dieser Verifizierung?" : "Having problems with this verification?"}</summary>
+          <p className={styles.description}>{de
+            ? "Kein Problem. Wir bringen dich zu einer anderen Verifizierungsmethode, die Stripe für uns durchführt. Du brauchst wieder deinen Ausweis und ein kurzes Selfie."
+            : "No problem. We’ll take you to another verification method, run by Stripe. You’ll need your ID and a quick selfie again."}</p>
+          <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
+            label={de ? "Mit der anderen Methode weiter" : "Continue with the other method"} buttonClassName="btn btn-secondary w-full">
+            <input type="hidden" name="switch" value="yes" />
+            {consent}
+          </IdentityStartForm>
+        </details>}
         {showManual && <form action="/api/id-check/manual-review" method="post">
           <input type="hidden" name="lang" value={lang} />
           <button type="submit" className={manualPrimary ? styles.primary : "v6-link min-h-11"}>{de ? "Manuelle Prüfung anfragen" : "Request manual verification"}</button>

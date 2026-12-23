@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { emailRetryStates, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
 import { brandedEmailSubject } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
@@ -7,51 +9,43 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches } from "@/db/schema";
 import {
-  billingEmailAllowed, isHostedStaging, isStagingEmailEnvironment, membershipPaymentsEnabled,
+  billingEmailAllowed, billingEmailsToEveryone, isHostedStaging, isStagingEmailEnvironment, membershipPaymentsEnabled,
   membershipTestEmails, membershipTestInbox, undeliverableAddress,
 } from "./membership-contract";
 
 export function billingEmailConfigured() {
-  return membershipPaymentsEnabled() && Boolean(emailProvider());
+  return membershipPaymentsEnabled() && emailProviderConfigured();
 }
 
-function emailProvider() {
-  const env = process.env;
-  if (isHostedStaging()) {
-    const from = env.STAGING_MEMBERSHIP_EMAIL_FROM?.trim();
-    if (!from || !membershipTestEmails().length) return null;
-    const zepto = env.STAGING_ZEPTOMAIL_SEND_TOKEN?.trim();
-    const resend = env.STAGING_RESEND_API_KEY?.trim();
-    if (zepto && zepto === env.ZEPTOMAIL_SEND_TOKEN?.trim()) return null;
-    if (resend && resend === env.RESEND_API_KEY?.trim()) return null;
-    return zepto || resend ? { zepto, resend, from } : null;
-  }
-  const zepto = env.ZEPTOMAIL_SEND_TOKEN;
-  const resend = env.RESEND_API_KEY;
-  if (!zepto && !(resend && env.MEMBERSHIP_EMAIL_FROM)) return null;
-  return { zepto, resend, from: env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com" };
+function emailProviderConfigured() {
+  return Boolean(process.env.ZEPTOMAIL_SEND_TOKEN || (process.env.RESEND_API_KEY && process.env.MEMBERSHIP_EMAIL_FROM));
 }
 
 function productionAccountEmail() {
   return !isStagingEmailEnvironment() && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production";
 }
 
+/**
+ * Account emails. Production needs its on-switch; hosted staging sends to anyone, because testers
+ * sign up with their own addresses; local development only to test inboxes.
+ * Billing emails follow billingEmailAllowed() in membership-contract.ts.
+ */
 export function accountEmailDeliveryAvailable(to: string) {
-  if (!emailProvider() || undeliverableAddress(to)) return false;
+  if (!emailProviderConfigured() || undeliverableAddress(to)) return false;
   if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
-  return membershipTestInbox(to);
+  return isHostedStaging() || membershipTestInbox(to);
 }
 
 /** SQL version of billingEmailAllowed(), for picking queued billing emails. */
 export function billingRecipientCondition(email: SQLWrapper) {
-  const recipients = membershipTestEmails();
-  if (!isHostedStaging()) return inArray(email, recipients);
-  return recipients.length ? inArray(sql`lower(trim(${email}))`, recipients) : sql`false`;
+  return billingEmailsToEveryone()
+    ? sql`lower(${email}) not like '%.invalid'`
+    : inArray(email, membershipTestEmails());
 }
 
 /** Whether any address at all may receive billing emails here. */
 export function billingRecipientsExist() {
-  return membershipTestEmails().length > 0;
+  return billingEmailsToEveryone() || membershipTestEmails().length > 0;
 }
 
 export async function sendAccountEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
@@ -73,8 +67,6 @@ export async function sendBillingEmail(key: string, to: string, subject: string,
 // Subjects are sent exactly as written, with no test mark, so staging mail matches production
 // (decided by Ezequiel on 19 Dec 2026: staging testers know they are on staging).
 async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
-  const provider = emailProvider();
-  if (!provider) return false;
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)
@@ -92,19 +84,25 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   let retryAt: Date | null = null;
   let providerReference: string | null = null;
   try {
-    const { zepto, resend, from } = provider;
-    const rendered = design && renderDeliveryEmail(design, text);
+    const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
+    const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
+    const wordmark = zepto && design
+      ? await readFile(join(process.cwd(), "public/brand/email/wordmark.png")).catch(() => undefined)
+      : undefined;
+    const wordmarkCid = "simbacasa-wordmark";
+    const rendered = design && renderDeliveryEmail(design, text, undefined, wordmark ? `cid:${wordmarkCid}` : undefined);
     const approvedSubject = brandedEmailSubject(rendered?.subject ?? subject);
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
         body: JSON.stringify({ from: { address: from, name: "SimbaCasa" }, to: [{ email_address: { address: to } }],
           subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
+          ...(wordmark ? { inline_images: [{ cid: wordmarkCid, name: "wordmark.png", mime_type: "image/png", content: wordmark.toString("base64") }] } : {}),
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })
       : await fetch("https://api.resend.com/emails", {
-        method: "POST", headers: { Authorization: `Bearer ${resend}`, "content-type": "application/json", "Idempotency-Key": key },
+        method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify({ from, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
       });
     const result = await response.json().catch(() => null);

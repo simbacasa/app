@@ -104,10 +104,10 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={Boolean(requirement)}>
           <ScrollStep key={entryVisible ? "entry" : step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
-            ? <ListingForm telegramListingSharing={ready.telegramListingSharing} aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
+            ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
                 wizard={{ step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />
-            : <RequestForm telegramListingSharing={ready.telegramListingSharing} searchAlerts={ready.searchAlerts} aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
+            : <RequestForm searchAlerts={ready.searchAlerts} aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
                 wizard={{ step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />}
           {step === 1 && !ready.hasDirectContact && <p className="mt-4 text-sm text-ink-muted">

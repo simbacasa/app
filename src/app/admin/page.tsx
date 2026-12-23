@@ -1,12 +1,13 @@
+import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
-import { identitySandboxOverview, identitySandboxStats } from "@/lib/identity-sandbox-overview";
+import { identityMethodLabel, identityProviderSwitches, identitySandboxOverview, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
-import { sandboxIdentityEnvironment } from "@/lib/hosted-identity-policy";
+import { identityChecksMode } from "@/lib/hosted-identity-policy";
 import { HqSupportControls } from "@/components/hq-support-controls";
 import { supportTopics } from "@/lib/support-topics";
-import { diditSandboxConfig } from "@/lib/didit-sandbox";
+import { diditConfig } from "@/lib/didit-sandbox";
 import { currentIdentityProviderStatuses } from "@/lib/identity-provider";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
@@ -57,6 +58,7 @@ function InboxNotification({ dispatch, notifiedAt }: {
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
+  const notificationBlocker = owner ? supportNotificationBlocker() : undefined;
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
@@ -141,7 +143,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       ((SELECT count(*) FROM listings WHERE status='paused' AND paused_reason='membership_expiry') +
        (SELECT count(*) FROM housing_requests WHERE status='paused' AND paused_reason='membership_expiry'))::int
   ` : [];
-  const testWithdrawalReviewsEnabled = membershipPaymentsEnabled();
+  const withdrawalReviewsEnabled = membershipPaymentsEnabled();
   const declarations = owner ? await getDb().select().from(membershipDeclarations)
     .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;
@@ -157,10 +159,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
-  const showSandboxIdentity = canReadIdentity && sandboxIdentityEnvironment();
+  const manualRequests = canReadIdentity ? await manualIdentityRequests() : [];
+  const showSandboxIdentity = canReadIdentity && Boolean(identityChecksMode());
   const identityOverview = showSandboxIdentity ? await identitySandboxOverview(members.map(({ person }) => person.id)) : null;
-  const [identityStats, identityPrimary] = showSandboxIdentity
-    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary()]) : [[], "didit-sandbox"];
+  const [identityStats, identityPrimary, identitySwitches] = showSandboxIdentity
+    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary(), identityProviderSwitches()]) : [[], "didit-sandbox", []];
+  const switched = new Set(identitySwitches.map(person => person.id));
   const stripeSettings = stripeIdentitySandboxConfig();
   const checks = new Map(idChecks.map(check => [check.id, check]));
   const requested = new Set(requests.map(({ person }) => person.id));
@@ -180,7 +184,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     && (application !== "identity" || idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)) && (application !== "community" || community))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const sandboxTesters = diditSandboxConfig()?.testers;
+  const sandboxTesters = diditConfig()?.testers;
   const providerStatuses = canReadIdentity
     ? await currentIdentityProviderStatuses(queue.map(entry => entry.person.id))
     : new Map();
@@ -207,6 +211,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="#applications">{requests.length}</Link></dd></div>
         <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="#verification">{idChecks.length}</Link></dd></div>
+        {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="#manual-id-checks">{manualRequests.length}</Link></dd></div>}
         {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="#reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
         {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="#stay-feedback">{openFlags}</Link></dd></div>}
         {metrics && <>
@@ -234,9 +239,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </details>}
 
       <section id="applications">
-        {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary}
-          canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditSandboxConfig()
+        {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
+          canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
+        {canReadIdentity && <section id="manual-id-checks" className="mt-4">
+          <h2 className="v6-h2 text-petrol">Manual ID check requests</h2>
+          <p className="text-sm text-ink-muted">{manualRequests.length
+            ? "These people asked for a manual check instead of Didit. We’ve told them we’ll be in touch."
+            : "Nobody is waiting for a manual ID check."}</p>
+          {manualRequests.length > 0 && <ul className="my-3 divide-y divide-line border border-line bg-paper">
+            {manualRequests.map(person => <li key={person.id} className="p-3 text-sm">
+              <Link className="v6-link" href={`/admin?member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}>{who(person)}</Link>
+              <span className="block break-words text-ink-muted">{[person.email, `Requested ${date(person.requestedAt)}`].filter(Boolean).join(" · ")}</span>
+            </li>)}
+          </ul>}
+        </section>}
         <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
           <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
@@ -250,7 +267,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div className="flex items-start gap-3">
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
-                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}</p>
+                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}{identityMethodLabel(person)}</p>
                 <p className="text-sm">{person.accountEmailVerifiedAt
                   ? (deReports ? "E-Mail-Adresse bestätigt" : "Email confirmed")
                   : (deReports ? "E-Mail-Adresse noch nicht bestätigt" : "Email not yet confirmed")}</p>
@@ -275,22 +292,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </p>)}
               </div>}
               <ApplicationDetails application={person.applicationProfile} de={deReports} />
-              {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview}
+              {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview} switched={switched.has(person.id)}
                 canReview={recentMfa && identitySandboxTester(person.id)}
                 stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}
-              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && canReadIdentity && recentMfa &&
+              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && providerStatuses.get(person.id) !== "verified" && person.idCheckStatus !== "verified" && canReadIdentity && recentMfa &&
                 <form action="/api/admin/didit-sandbox/review" method="post" className="mt-2 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="userId" value={person.id} />
                   <label>
-                    <span className="label">Sandbox review justification</span>
+                    <span className="label">Identity check note</span>
                     <select className="field" name="reason">
-                      {providerStatuses.get(person.id) === "verified"
-                        ? <option value="provider-result-verified">Verified provider result reviewed</option>
-                        : <><option value="more-evidence-needed">Insufficient evidence</option>
-                            <option value="technical-retry">Technical retry needed</option></>}
+                      <option value="more-evidence-needed">Insufficient evidence</option>
+                      <option value="technical-retry">Technical retry needed</option>
                     </select>
                   </label>
-                  <button type="submit" className="btn btn-secondary">Record sandbox review</button>
+                  <button type="submit" className="btn btn-secondary">Record note</button>
                 </form>}
 
               {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
@@ -303,7 +318,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
                   <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} canApproveWithoutId={
-                  !idCheck && !person.communityActivationRequired && !person.invitedById
+                  !idCheck && (person.idCheckStatus === "verified" || (!person.communityActivationRequired && !person.invitedById))
                   && (!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt))
                 } />}
                 {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
@@ -316,6 +331,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {owner && <>
       <h2 id="reports" className="mt-12 v6-h2">Support &amp; Reports</h2>
+      {notificationBlocker && <p className="mt-2 text-sm text-ink-muted">{notificationBlocker} New requests and reports can remain pending without a send attempt.</p>}
       <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
         {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "Feedback"]] as const).map(([key, label]) =>
           <Link key={key} href={`/admin?supportTab=${key}#reports`} aria-current={tab === key ? "page" : undefined}
@@ -454,7 +470,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
             {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
-            {canWrite && testWithdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
+            {canWrite && withdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
           </li>)}
         </ul>
       </section>}
@@ -465,7 +481,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </p>
       {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
         <h3 className="v6-h2">{who(selectedMember.person)}</h3>
-        <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}</p>
+        <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}{identityMethodLabel(selectedMember.person)}</p>
         {selectedMember.inviter && <p>Invited by {who(selectedMember.inviter)}</p>}
         {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
         <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>

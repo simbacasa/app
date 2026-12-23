@@ -39,16 +39,15 @@ export function fromDayNumber(day: number): string {
   return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+// en-CA formats as YYYY-MM-DD, which is what toDayNumber expects. Shared, because creating a
+// formatter is slow and searches ask for today's date thousands of times.
+const berlinDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
 /** Today in Europe/Berlin, as a day number. */
 export function todayInBerlin(now: Date = new Date()): number {
-  // en-CA formats as YYYY-MM-DD, which is what toDayNumber expects.
-  const iso = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-  return toDayNumber(iso);
+  return toDayNumber(berlinDate.format(now));
 }
 
 /** Nights in the half-open interval [start, end). */

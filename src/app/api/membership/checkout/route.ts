@@ -5,7 +5,7 @@ import { BillingConflict, startRenewalCheckout } from "@/lib/membership-renewal"
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { authErrorResponse, requireUser } from "@/lib/session";
 
-/** Start a recurring membership checkout in test mode. */
+/** Start a recurring membership checkout. */
 export async function POST(request: Request) {
   try {
     const user = await requireUser();

@@ -133,7 +133,6 @@ export function listingSchemaForEdit(previousTitle?: string) {
       flexibleDays: z.array(isoDate).max(366),
       photoKeys: z.array(z.string()),
       allowPublicSharing: z.boolean().optional(),
-      shareOnTelegram: z.boolean().optional(),
     })
     .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(mandatoryCostDetails(listing.mandatoryCosts)), {
       message: "Describe the additional mandatory costs.",
@@ -232,7 +231,6 @@ export const requestSchema = z
     currency: z.string().refine(code => supportedCurrencies.includes(code), "Choose a supported currency.").optional(),
     maxBudgetCents: z.number().int().min(0).max(maxStoredMoney).nullable(),
     allowPublicSharing: z.boolean().optional(),
-    shareOnTelegram: z.boolean().optional(),
     matchNotificationMode: z.enum(matchNotificationModes).optional(),
     matchNotificationTransport: z.enum(matchNotificationSelections).nullable().optional(),
     budgetPeriod: z.enum(["night", "week", "month", "total"]),

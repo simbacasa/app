@@ -14,6 +14,12 @@ const migrations = [
   "0081_open_ended_availability.sql",
   "0082_shared_post_invitation_requests.sql",
   "0083_invitation_connection_visibility.sql",
+  "0084_search_alert_channels.sql",
+  "0085_telegram_listing_sharing.sql",
+  "0086_search_alert_multiple_channels.sql",
+  "0087_public_sharing_opt_in.sql",
+  "0088_report_outdated_posts.sql",
+  "0089_search_alert_consents.sql",
 ];
 const env = process.env;
 
@@ -60,8 +66,9 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
         if (migration.startsWith("0082") && env.STAGING_SHARED_POST_SCHEMA_APPROVED !== "0082") {
           throw new Error("Shared post invitation requests require separate approval for staging migration 0082.");
         }
-        if (migration >= "0077" && migration < "0082" && env.STAGING_SCHEMA_APPROVED_THROUGH !== "0081") {
-          throw new Error("Pending V1.0 staging migrations require STAGING_SCHEMA_APPROVED_THROUGH=0081 after approval.");
+        const number = migration.slice(0, 4);
+        if (number >= "0077" && number !== "0082" && number !== "0083" && (env.STAGING_SCHEMA_APPROVED_THROUGH ?? "") < number) {
+          throw new Error(`Staging migration ${number} requires STAGING_SCHEMA_APPROVED_THROUGH=${number} or later, after approval.`);
         }
         const ddl = await readFile(new URL("../drizzle/migrations/" + migration, import.meta.url), "utf8");
         await tx.unsafe(ddl);

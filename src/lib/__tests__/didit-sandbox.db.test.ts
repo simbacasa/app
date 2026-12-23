@@ -52,7 +52,6 @@ describe.skipIf(!hasTestDatabase)("Didit sandbox routes with simulated provider 
     vi.stubEnv("APP_ENV", "staging");
     vi.stubEnv("VERCEL_ENV", "preview");
     vi.stubEnv("BETTER_AUTH_URL", base);
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "true");
     vi.stubEnv("DIDIT_SANDBOX_API_KEY", "sk_test_synthetic");
     vi.stubEnv("DIDIT_SANDBOX_WEBHOOK_SECRET", signingSecret);
     vi.stubEnv("DIDIT_SANDBOX_WORKFLOW_ID", workflow);
@@ -134,7 +133,7 @@ describe.skipIf(!hasTestDatabase)("Didit sandbox routes with simulated provider 
       const review = await recordSandboxIdentityReview(tester, existingMember, "provider-result-verified");
       expect(review?.task).toEqual(expect.any(Number));
       const [person] = await db`select id_check_status, community_approved_at, community_activated_at from users where id=${tester}`;
-      expect(person).toEqual({ id_check_status: "none", community_approved_at: null, community_activated_at: null });
+      expect(person).toEqual({ id_check_status: "verified", community_approved_at: null, community_activated_at: null });
 
       expect(await processDeletionCleanup([review!.task!])).toMatchObject({ failed: 1 });
       failDeletion = false;

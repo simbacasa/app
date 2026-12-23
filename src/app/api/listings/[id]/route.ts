@@ -1,4 +1,3 @@
-import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
@@ -94,7 +93,7 @@ export async function PUT(
     }
 
     // Exact addresses written into the text come out before the post is saved.
-    const { listing: data, addresses } = await removeAddressesFromListing({ ...parsed.data, shareOnTelegram: telegramListingSharingEnabled() ? parsed.data.shareOnTelegram : undefined });
+    const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),
@@ -116,7 +115,7 @@ export async function PUT(
         summary: comparableCopy(originalCopy.summary, addresses),
       } : null;
       await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
-      await saveListing({ ...data, shareOnTelegram: data.shareOnTelegram ?? (data.allowPublicSharing && !current.allowPublicSharing ? false : undefined) }, geo.result, user.id, id, tx, () => trackOfferMatchEdit(tx, id, user.id));
+      await saveListing(data, geo.result, user.id, id, tx, () => trackOfferMatchEdit(tx, id, user.id));
       const [updated] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id));
       return { matchChanged: previous.matchRevision !== updated.matchRevision };
     });

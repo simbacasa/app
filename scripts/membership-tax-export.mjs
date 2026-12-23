@@ -11,16 +11,16 @@ if (extra.length || !/^\d{4}-\d{2}-\d{2}$/.test(fromText ?? "") || !/^\d{4}-\d{2
 const key = process.env.STRIPE_SECRET_KEY;
 const recurring = process.env.STRIPE_MEMBERSHIP_PRODUCT;
 const joiningPriceId = process.env.STRIPE_COMMUNITY_JOINING_PRICE;
-if (!/^(sk|rk)_test_/.test(key ?? "") || !recurring || !joiningPriceId) {
-  throw new Error("Configure a sandbox Stripe key, recurring product and joining price.");
+if (!key || !recurring || !joiningPriceId) {
+  throw new Error("Configure a Stripe key, and for the same mode the recurring product and joining price.");
 }
 
 const stripe = new Stripe(key, { timeout: 15_000, maxNetworkRetries: 2 });
 const joiningPrice = await stripe.prices.retrieve(joiningPriceId);
 const idOf = value => typeof value === "string" ? value : value?.id;
 const joining = idOf(joiningPrice.product);
-if (joiningPrice.livemode || !joining || joining === recurring || joiningPrice.type !== "one_time"
-    || joiningPrice.unit_amount !== 500 || joiningPrice.currency !== "eur" || joiningPrice.tax_behavior !== "inclusive") throw new Error("Unexpected sandbox joining price.");
+if (!joining || joining === recurring || joiningPrice.type !== "one_time"
+    || joiningPrice.unit_amount !== 500 || joiningPrice.currency !== "eur" || joiningPrice.tax_behavior !== "inclusive") throw new Error("Unexpected joining price.");
 
 const euCountries = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
 const inPeriod = date => Number.isInteger(date) && date >= from && date < to;
@@ -36,7 +36,6 @@ console.log(csv(cells));
 
 // Older invoices can receive refunds or credit notes in this reporting period.
 for await (const invoice of stripe.invoices.list({ status: "paid", created: { lt: to }, limit: 100 })) {
-  if (invoice.livemode) throw new Error("Live invoices are outside this export.");
   const productIds = new Set();
   for await (const line of stripe.invoices.listLineItems(invoice.id, { limit: 100 })) {
     productIds.add(idOf(line.pricing?.price_details?.product));

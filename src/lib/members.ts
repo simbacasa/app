@@ -25,7 +25,7 @@ const inviterFields = {
 const personFields = {
   id: users.id, name: users.name, image: users.image, profileSticker: users.profileSticker, bio: users.bio, socialUrl: users.socialUrl,
   telegramHandle: users.telegramHandle, memberStatus: users.memberStatus,
-  isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt,
+  isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, idCheckedAt: users.idCheckedAt, idVerificationMethod: users.idVerificationMethod,
   idCheckedBy: sql<string | null>`(SELECT c.name FROM users c WHERE c.id = ${users.idCheckedById})`,
   joinRequestedAt: users.joinRequestedAt, createdAt: users.createdAt, communityEntrySource: users.communityEntrySource,
   communityActivationRequired: users.communityActivationRequired, invitedById: users.invitedById,

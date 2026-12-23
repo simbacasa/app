@@ -1,9 +1,9 @@
 import { isEmailDispatchRetry } from "./email-dispatch-status";
 import { accommodationQuote } from "./accommodation-cost";
 import { formatMoney } from "./pricing";
-import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
-import { billingEmailDispatches, housingRequests, listings, matchNotificationDeliveries, matchNotificationEditMatches, matchNotificationItems, users, type User } from "@/db/schema";
+import { billingEmailDispatches, housingRequests, listings, matchNotificationDeliveries, matchNotificationEditMatches, matchNotificationItems, publishingMemberships, users, type User } from "@/db/schema";
 import { siteUrl } from "./message-links";
 import { todayInBerlin, formatRange } from "./dates";
 import { onboardingReady } from "./onboarding-progress";
@@ -13,9 +13,10 @@ import { requestPeriods } from "./request-periods";
 import { runOpenEndedSearch, runSearch } from "./search";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
-import { searchAlertsEnabled } from "./search-alert-settings";
+import { searchAlertsHosted } from "./search-alert-settings";
+import { searchAlertStopUrl } from "./search-alert-consent";
+import { hasActiveMembership, publishingNow } from "./publishing-rights";
 import { loadSearchAlertOffer } from "./shared-posts";
-import { illustratedOfferArtwork } from "./sharing-illustration";
 import { accountEmailDeliveryAvailable, sendAccountEmail } from "./billing-email";
 import { selectedNotificationChannels, type MatchNotificationTransport } from "./match-notification-preference";
 
@@ -32,8 +33,9 @@ type Candidate = {
 };
 const RETRY_DELAY_MS = 60_000;
 
+/** A local machine only writes to its own test recipients. Staging and production write to whoever asked for alerts. */
 function allowlisted(value: string, names?: string) {
-  return names?.split(",").some(entry => entry.trim().toLowerCase() === value.toLowerCase()) ?? false;
+  return searchAlertsHosted() || (names?.split(",").some(entry => entry.trim().toLowerCase() === value.toLowerCase()) ?? false);
 }
 
 function recipient(user: User, transport: MatchNotificationTransport) {
@@ -127,7 +129,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
   const reservation = await withPostOwnerLock(memberId, async tx => {
     const [member] = await tx.select().from(users).where(eq(users.id, memberId));
     const destination = member && recipient(member, transport);
-    if (!destination) return null;
+    if (!destination || !await hasActiveMembership(tx, memberId, publishingNow())) return null;
     if (frequency === "digest") {
       const [alreadySent] = await tx.select({ id: matchNotificationDeliveries.id }).from(matchNotificationDeliveries)
         .where(and(eq(matchNotificationDeliveries.memberId, memberId), eq(matchNotificationDeliveries.channel, "digest"),
@@ -171,7 +173,6 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
         price: post.price, estimate: candidate.total, matchedStay: candidate.matchedStay, qualification: post.qualification,
         deposit: listing.deposit ? `Refundable deposit: ${formatMoney(listing.deposit, listing.currency, true, "en")}` : null,
         url: siteUrl(`/listing/${listing.id}`), requestId: candidate.requestId,
-        cover: siteUrl(post.cover ?? (post.publicSharing ? `/api/sharing/share/offer/${listing.id}/landscape` : illustratedOfferArtwork(post.city, post.country))), illustrated: !post.cover,
       };
       selected.push({ candidate, item });
     }
@@ -194,7 +195,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
         deliveryId: attempt.id, requestId: candidate.requestId, listingId: candidate.id, quality: "exact" as const,
       })));
     }
-    return { id: attempt.id, destination, message: { frequency, firstName: member.name?.trim().split(/\s+/)[0] || null, listings: selected.map(row => row.item) } satisfies SearchAlertMessage };
+    return { id: attempt.id, destination, message: { frequency, stopUrl: searchAlertStopUrl(attempt.id), firstName: member.name?.trim().split(/\s+/)[0] || null, listings: selected.map(row => row.item) } satisfies SearchAlertMessage };
   });
   if (!reservation) return false;
   const update = (state: "retry" | "sent", retryAt: Date | null = null) =>
@@ -214,17 +215,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
     try {
       const payload = searchAlertTelegram(message);
       if (!payload) return false;
-      await botCall(payload.method, { chat_id: Number(destination), ...payload.params });
-      if ("followup" in payload && payload.followup) {
-        // The album has arrived. A failed companion message must not cause the album to be replayed.
-        await update("sent");
-        try {
-          await botCall("sendMessage", { chat_id: Number(destination), ...payload.followup });
-        } catch (error) {
-          console.warn("Search alert album companion could not be delivered", error instanceof Error ? error.name : "UnknownError");
-        }
-        return true;
-      }
+      await botCall("sendMessage", { chat_id: Number(destination), ...payload });
     } catch (error) {
       if (isBlockedByUser(error)) {
         await db.update(users).set({ botDmStatus: "blocked" })
@@ -241,14 +232,19 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
 }
 
 async function deliver(frequency: Frequency, listingId?: number, edited = false) {
-  if (!searchAlertsEnabled() || process.env.SEARCH_ALERT_DELIVERY_ENABLED !== "1") return 0;
   const rows = await getDb().select({ request: requestFields, member: users }).from(housingRequests)
     .innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(liveSearchFilter(), eq(housingRequests.matchNotificationMode, frequency === "instant" ? "instant" : "daily"),
       isNotNull(housingRequests.matchNotificationTransport), isNotNull(housingRequests.matchNotificationSince)))
     .orderBy(asc(housingRequests.id));
+  // Alerts belong to the paid membership. A lapsed member keeps the setting, and sending resumes on renewal.
+  const now = publishingNow();
+  const paying = rows.length ? new Set((await getDb().selectDistinct({ id: publishingMemberships.userId }).from(publishingMemberships)
+    .where(and(inArray(publishingMemberships.userId, [...new Set(rows.map(row => row.member.id))]),
+      lte(publishingMemberships.startsAt, now), gt(publishingMemberships.endsAt, now)))).map(row => row.id)) : new Set<string>();
   const groups = new Map<string, { transport: MatchNotificationTransport; rows: typeof rows }>();
   for (const row of rows) {
+    if (!paying.has(row.member.id)) continue;
     for (const transport of selectedNotificationChannels(row.request.matchNotificationTransport)) {
       if (!recipient(row.member, transport)) continue;
       const key = `${row.member.id}:${transport}`;

@@ -43,3 +43,7 @@
 ## Latest branch comparison and staging email
 
 See the [functional and migration comparison](v1-branch-reconciliation.md). Zoho quota recovery, HQ notification status and the mandatory production artwork gate were integrated across the acceptance worktrees. The inline wordmark remains staging-only. The fresh app-triggered verification reached the authorised team inbox in desktop Outlook, with the centred PNG visible while external images were blocked. No verification link was opened, so Finn's existing verified address was preserved. The fresh approval and personal Search Alert, Gmail and native mobile checks are incomplete. Staging HQ showed both report notifications pending without a dispatch record. No synthetic applicant met all approval prerequisites and Gil's Didit attempt was expired.
+
+## Final reconciliation and acceptance
+
+See the [V1.0 branch comparison and open acceptance checks](v1-branch-reconciliation.md). Verify the hosted migration ledger before approving migration 0090. Confirm provider acceptance and inbox receipt separately.

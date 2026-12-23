@@ -1,4 +1,5 @@
-import { searchAlertFields, searchAlertsEnabled } from "./search-alert-settings";
+import { recordSearchAlertChoice } from "./search-alert-consent";
+import { searchAlertFields } from "./search-alert-settings";
 import { SuspendedPostError } from "./post-moderation-policy";
 import { approvedPostOwner, liveSearchFilter } from "./post-discovery";
 import { homeTypeCopy } from "@/lib/home-type-copy";
@@ -188,7 +189,6 @@ function requestValues(input: RequestInput) {
   const last = ranges[ranges.length - 1];
   return {
     allowPublicSharing: input.allowPublicSharing,
-    shareOnTelegram: input.allowPublicSharing === false ? false : input.shareOnTelegram,
     city: input.city,
     country: input.country,
     cityLat: input.cityLat,
@@ -238,8 +238,10 @@ export async function saveRequest(
     ...searchAlertFields(input.matchNotificationMode ?? "off", input.matchNotificationTransport ?? null, now),
     createdAt: now,
     updatedAt: now,
-  }).returning({ id: housingRequests.id });
-  return inserted[0].id;
+  }).returning({ id: housingRequests.id, mode: housingRequests.matchNotificationMode, transport: housingRequests.matchNotificationTransport });
+  const [{ id, mode, transport }] = inserted;
+  if (mode !== "off") await recordSearchAlertChoice(db, { memberId: seekerId, requestId: id, mode, transport, source: "settings" });
+  return id;
 }
 
 /** Edit a seeker's own request. Saving new dates reopens it. */
@@ -256,11 +258,11 @@ export async function updateRequest(
     throw new SearchPeriodError("Restore covered dates before adding them to your open periods.");
   }
   const values = requestValues(input);
+  const alertsChanged = Boolean(input.matchNotificationMode &&
+    (input.matchNotificationMode !== current.matchNotificationMode || (input.matchNotificationTransport ?? null) !== current.matchNotificationTransport));
   const updated = await db.update(housingRequests)
     .set({ ...values, ...(current.flexibleDuration ? { coveredPeriods: null } : {}),
-      ...(searchAlertsEnabled() && input.matchNotificationMode &&
-        (input.matchNotificationMode !== current.matchNotificationMode || (input.matchNotificationTransport ?? null) !== current.matchNotificationTransport)
-        ? searchAlertFields(input.matchNotificationMode, input.matchNotificationTransport ?? null) : {}),
+      ...(alertsChanged ? searchAlertFields(input.matchNotificationMode!, input.matchNotificationTransport ?? null) : {}),
       currency: input.currency ?? current.currency, status: "open", updatedAt: Date.now(),
       availabilityConfirmedAt: sql`case
         when ${housingRequests.checkIn} <> ${values.checkIn} or ${housingRequests.checkOut} is distinct from ${values.checkOut}
@@ -271,7 +273,8 @@ export async function updateRequest(
         then now() else ${housingRequests.availabilityConfirmedAt} end`,
     })
     .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)))
-    .returning({ id: housingRequests.id });
+    .returning({ mode: housingRequests.matchNotificationMode, transport: housingRequests.matchNotificationTransport });
+  if (alertsChanged && updated[0]) await recordSearchAlertChoice(db, { memberId: seekerId, requestId: id, ...updated[0], source: "settings" });
   return updated.length > 0;
 }
 

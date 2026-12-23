@@ -10,7 +10,6 @@ import { processRenewalEvent, syncBillingEmail } from "@/lib/membership-renewal"
 export async function POST(request: Request) {
   const event = await verifyWebhook(await request.text(), request.headers.get("stripe-signature"));
   if (!event) return new Response("Bad signature", { status: 400 });
-  if (event.livemode) return new Response("Test mode only", { status: 400 });
   if ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded")
     && event.data.object.metadata?.purpose === JOINING_PURPOSE) {
     const member = await recordJoiningPayment(event.data.object, new Date(event.created * 1000));

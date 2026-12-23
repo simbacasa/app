@@ -74,11 +74,12 @@ async function exportCollection() {
       if (scenario === "search-alert") previewDesign.searchAlert = {
         frequency: "instant",
         firstName: null,
+        stopUrl: "https://simbacasa.com/search-alerts/stop?token=PREVIEW-ONLY",
         listings: [{
           title: "Synthetic fixture", type: "Entire home", city: "Hamburg", country: "DE", location: "Hamburg",
           dates: "17–25 May 2027", price: "€12 / night", qualification: null, deposit: null,
           matchedStay: { dates: "17–25 May 2027", nights: 8, total: "€96", flexible: false },
-          requestId: 7, cover: "", illustrated: false, url: "https://simbacasa.com/listing/42",
+          requestId: 7, url: "https://simbacasa.com/listing/42",
         }],
       };
       const retainedGerman = locale === "de" && emailPurpose[design.scenario] !== "contract";

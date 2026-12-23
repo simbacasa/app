@@ -10,7 +10,7 @@
  *    repeated (that is how duplicate group posts happen).
  */
 import { isTelegramOn } from "./env";
-import { isHostedStaging, isStagingEmailEnvironment } from "./membership-contract";
+import { isStagingEmailEnvironment } from "./membership-contract";
 const API = "https://api.telegram.org";
 
 export class TelegramError extends Error {
@@ -26,7 +26,7 @@ export class TelegramUnreachableError extends Error {
 }
 
 export function isBotConfigured(): boolean {
-  return isTelegramOn() && Boolean(botToken());
+  return isTelegramOn() && Boolean(process.env.TELEGRAM_BOT_TOKEN);
 }
 
 /**
@@ -35,51 +35,29 @@ export function isBotConfigured(): boolean {
  */
 const PRODUCTION_BOT_ID = "9269403599";
 
+/**
+ * Staging and preview builds run their own test bot. Telegram only lets a bot message people who
+ * opened it and post in groups it belongs to, so they send like production does, without a list of
+ * allowed chats. The one mistake to guard against is a staging or preview build set up with the
+ * production bot. Then it would reach real members and the real group, so it sends nothing at all.
+ */
 export function productionBotOutsideProduction(env: Record<string, string | undefined> = process.env): boolean {
   return isStagingEmailEnvironment(env) && (env.TELEGRAM_BOT_TOKEN ?? "").trim().split(":")[0] === PRODUCTION_BOT_ID;
 }
 
+/** True when the configured bot is the one named, and not the production bot. */
 export function isIsolatedTelegramBot(expected: string | undefined) {
   const id = process.env.TELEGRAM_BOT_TOKEN?.split(":")[0];
   return Boolean(isBotConfigured() && expected && /^\d+$/.test(expected) && id === expected && id !== PRODUCTION_BOT_ID);
 }
-
-function stagingChatIds() {
-  return new Set((process.env.STAGING_TELEGRAM_ALLOWED_CHAT_IDS ?? "").split(",")
-    .map(id => id.trim()).filter(id => /^-?[1-9]\d*$/.test(id)));
-}
-
-function botToken() {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (productionBotOutsideProduction()) return undefined;
-  if (!isHostedStaging()) return token;
-  const botId = token?.split(":")[0];
-  if (process.env.STAGING_TELEGRAM_DELIVERY !== "on" || !botId || !/^[1-9]\d*$/.test(botId)
-    || botId !== process.env.STAGING_TELEGRAM_BOT_ID || !stagingChatIds().size) return undefined;
-  return token;
-}
-
-const stagingChatMethods = new Set([
-  "sendMessage", "sendSticker", "sendChatAction", "editMessageText", "deleteMessage",
-  "getChatMember", "approveChatJoinRequest", "declineChatJoinRequest",
-]);
 
 /** One Bot API call. Throws TelegramError or TelegramUnreachableError. */
 export async function botCall<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
   if (productionBotOutsideProduction()) {
     throw new TelegramError(method, "This staging or preview build has the production bot, so it sends nothing");
   }
-  const token = botToken();
-  if (!token) throw new TelegramError(method, "Telegram delivery isn't configured for this environment");
-  if (isHostedStaging() && method !== "getMe") {
-    const allowed = stagingChatIds();
-    const userId = String(params.user_id ?? "");
-    const allowedUser = userId === "" || allowed.has(userId)
-      || (method === "getChatMember" && userId === process.env.STAGING_TELEGRAM_BOT_ID);
-    if (!stagingChatMethods.has(method) || !allowed.has(String(params.chat_id ?? "")) || !allowedUser) {
-      throw new TelegramError(method, "Telegram destination isn't allowlisted for staging");
-    }
-  }
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) throw new TelegramError(method, "TELEGRAM_BOT_TOKEN isn't set");
   let response: Response;
   try {
     response = await fetch(`${API}/bot${token}/${method}`, {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSql } from "@/db";
 import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import { formatRange, todayInBerlin } from "@/lib/dates";
+import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { postModerationHistory } from "@/lib/post-moderation";
 import { hidingReasons, isHidingReason } from "@/lib/post-moderation-policy";
@@ -39,9 +40,9 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     const rows = await db`
       SELECT l.id, l.title, l.city, l.neighbourhood, l.currency, l.price_night_cents, l.price_week_cents,
              l.price_month_cents, l.fixed_stay_cents, l.fair_rent_pledged_at, l.created_at, l.availability_confirmed_at,
-             l.status AS stored_status, u.name AS host, p.state AS telegram,
+             l.open_ended_start_day, l.min_nights, l.status AS stored_status, u.name AS host, p.state AS telegram,
              EXISTS (SELECT 1 FROM reports r WHERE r.listing_id=l.id AND r.status='open') AS reported,
-             CASE WHEN l.status='published' AND NOT EXISTS (
+             CASE WHEN l.status='published' AND l.open_ended_start_day IS NULL AND NOT EXISTS (
                SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${today}
              ) THEN 'expired' ELSE l.status END AS status,
              ARRAY(SELECT a.start_day FROM availability_blocks a WHERE a.listing_id=l.id ORDER BY a.start_day) AS starts,
@@ -65,7 +66,8 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         [row.host, row.city, row.neighbourhood].filter(Boolean).join(" · "),
         <div key="rates">{[[row.price_night_cents,"night"],[row.price_week_cents,"week"],[row.price_month_cents,"month"],[row.fixed_stay_cents,"stay"]]
           .filter(([amount]) => amount != null).map(([amount, unit]) => `${money(Number(amount), row.currency)} / ${unit}`).join(" · ")}
-          <div>{row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])).join(" · ") || "No dates"}</div></div>,
+          <div>{[...row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])),
+            ...(row.open_ended_start_day === null ? [] : [formatOpenEnded(row.open_ended_start_day, row.min_nights)])].join(" · ") || "No dates"}</div></div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
           <br />Created {date(Number(row.created_at))}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
         <Link key="action" href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">Moderate</Link>,
@@ -76,7 +78,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       SELECT city, areas, note, status FROM housing_requests WHERE id=${searchId}
     ` : [];
     const rows = await db`
-      SELECT s.id,s.city,s.areas,s.currency,s.max_budget_cents,s.budget_period,s.guests,s.check_in,s.check_out,
+      SELECT s.id,s.city,s.areas,s.currency,s.max_budget_cents,s.budget_period,s.guests,s.check_in,s.check_out,s.open_ended_minimum_nights,
              s.requested_periods,s.availability_confirmed_at,u.name,p.state AS telegram,
              CASE WHEN s.status='open' AND s.check_out <= ${today} THEN 'expired' ELSE s.status END AS status
       FROM housing_requests s JOIN users u ON s.seeker_id=u.id
@@ -93,7 +95,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <Filters tab={section} q={q} status={status} options={["open","paused","found","expired","closed","hidden"]} />
       <Table columns={["Search", "Member", "Dates and budget", "Status"]} rows={rows.filter(row => !status || status === row.status).map(row => [
         <Link key="search" className="v6-link" href={`/admin/operations?tab=searches&search=${row.id}`}>{[`Looking in ${row.city}`, ...row.areas].join(" · ")}</Link>, row.name ?? "No name",
-        <div key="dates">{(row.requested_periods ?? [{startDay: row.check_in, endDay: row.check_out}]).map(({startDay, endDay}: {startDay: number; endDay: number}) => formatRange(startDay, endDay)).join(" · ") || "No dates remaining"}<br />
+        <div key="dates">{row.check_out === null ? formatOpenEnded(row.check_in, row.open_ended_minimum_nights) : (row.requested_periods ?? [{startDay: row.check_in, endDay: row.check_out}]).map(({startDay, endDay}: {startDay: number; endDay: number}) => formatRange(startDay, endDay)).join(" · ") || "No dates remaining"}<br />
           {row.max_budget_cents == null ? "No budget supplied" : `${money(row.max_budget_cents, row.currency)} / ${row.budget_period ?? "period"}`} · {row.guests} people</div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
       ])} /></>;

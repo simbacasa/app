@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { emailAlias, emailCatalogue, renderEmailTemplate, renderTransactionalEmail, type EmailDesign, type EmailScenario } from "../transactional-email/render";
+import { renderDeliveryEmail, emailAlias, emailCatalogue, renderEmailTemplate, renderTransactionalEmail, type EmailDesign, type EmailScenario } from "../transactional-email/render";
 
 describe("approved transactional email collection", () => {
   it("renders 46 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
@@ -143,4 +143,16 @@ describe("approved transactional email collection", () => {
       expect(renderTransactionalEmail({ ...design, actionUrl: "https://lookalike.invalid/" }, known).html).not.toContain("lookalike");
     } finally { vi.unstubAllEnvs(); }
   });
+});
+
+
+it("preserves the centred wordmark slot when Zoho embeds the image", () => {
+  const design = { scenario: "verify-email", locale: "en" } as const;
+  const getLogo = (src?: string) => renderDeliveryEmail(design, "", "https://staging.simbacasa.com/brand/email", src)
+    .html.match(/<img class="logo"[^>]+>/)?.[0];
+  const remoteLogo = getLogo();
+  expect(remoteLogo).toContain('width="175" height="58" alt="SimbaCasa"');
+  expect(remoteLogo).toContain("margin:0 auto");
+  expect(getLogo("cid:simbacasa-wordmark"))
+    .toBe(remoteLogo?.replace("https://staging.simbacasa.com/brand/email/wordmark.png", "cid:simbacasa-wordmark"));
 });

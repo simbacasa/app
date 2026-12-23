@@ -25,9 +25,9 @@ export function WithdrawalReview({ id }: { id: string }) {
     } finally { setBusy(false); }
   }
   return <div className="mt-3 space-y-2">
-    {confirm && <p className="text-sm">Confirm only after checking that the member has a valid right of withdrawal. This refunds the test payment and ends its publishing access.</p>}
+    {confirm && <p className="text-sm">Confirm only after checking that the member has a valid right of withdrawal. This refunds the payment and ends its publishing access.</p>}
     <button className="btn btn-secondary" disabled={busy} onClick={() => confirm ? approve() : setConfirm(true)}>
-      {confirm ? "Approve test withdrawal" : "Review withdrawal"}
+      {confirm ? "Approve withdrawal" : "Review withdrawal"}
     </button>
     {error && <Notification tone="error">{error}</Notification>}
   </div>;

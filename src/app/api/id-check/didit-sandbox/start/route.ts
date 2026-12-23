@@ -1,12 +1,12 @@
 import { allowStripeAfterDiditRefusal, diditIdentityAllowed } from "@/lib/identity-sandbox-routing";
 import { applicationFormOrigin } from "@/lib/application-form-origin";
-import { DiditSandboxCreateRefused, createSandboxHostedSession, diditProvider, diditSandboxConfig } from "@/lib/didit-sandbox";
+import { DiditSandboxCreateRefused, createSandboxHostedSession, diditProvider, diditConfig } from "@/lib/didit-sandbox";
 import { startHostedIdentityAttempt } from "@/lib/identity-provider";
 import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
 
 export async function POST(request: Request) {
-  const config = diditSandboxConfig();
+  const config = diditConfig();
   if (!config) return new Response(null, { status: 404 });
   const origin = applicationFormOrigin(request);
   if (!origin) return new Response(null, { status: 403 });

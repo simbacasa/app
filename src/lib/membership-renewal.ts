@@ -11,7 +11,7 @@ import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
-import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
+import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, stripeSetting, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
@@ -36,10 +36,10 @@ export async function membershipHistory(userId: string) {
 }
 
 async function recurringPrice(cents: number, interval: MembershipInterval): Promise<string> {
-  const product = process.env.STRIPE_MEMBERSHIP_PRODUCT!;
+  const product = stripeSetting("MEMBERSHIP_PRODUCT")!;
   const configuredProduct = await stripe().products.retrieve(product);
   const taxCode = process.env.STRIPE_MEMBERSHIP_TAX_CODE;
-  if (!configuredProduct.active || configuredProduct.livemode ||
+  if (!configuredProduct.active ||
     (taxCode && stripeId(configuredProduct.tax_code) !== taxCode)) throw new BillingConflict("unavailable");
   const lookup = `simbacasa-${interval === "month" ? "monthly" : "annual"}-${product}-eur-inclusive-${cents}`;
   const api = stripe().prices;
@@ -267,8 +267,8 @@ async function subscriptionState(db: Executor, row: Billing, subscription: Strip
   return item;
 }
 
-export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "livemode" | "type" | "data">) {
-  if (!membershipPaymentsEnabled() || event.livemode) return;
+export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type" | "data">) {
+  if (!membershipPaymentsEnabled()) return;
   const object = event.data.object;
   const invoice = object.object === "invoice" ? object as Stripe.Invoice : null;
   const checkout = object.object === "checkout.session" ? object as Stripe.Checkout.Session : null;
@@ -298,7 +298,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
     let email = row.email || checkoutEmail;
     if (!email && customerId) {
       const customer = await stripe().customers.retrieve(customerId);
-      if (!customer.deleted && !customer.livemode) email = customer.email?.trim().toLowerCase();
+      if (!customer.deleted) email = customer.email?.trim().toLowerCase();
     }
     if (!email) throw new Error("Missing membership billing email");
 
@@ -337,7 +337,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "live
     const billingInvoice = await stripe().invoices.retrieve(invoiceId, recoveryEvent ? {
       expand: ["payments.data.payment.payment_intent"],
     } : undefined);
-    if (billingInvoice.livemode || stripeId(billingInvoice.parent?.subscription_details?.subscription) !== subId) return;
+    if (stripeId(billingInvoice.parent?.subscription_details?.subscription) !== subId) return;
     const charges = billingInvoice.lines.data.filter((line) => {
       const details = line.parent?.subscription_item_details;
       if (!details || details.proration) return false;
@@ -435,7 +435,7 @@ export async function syncBillingEmail(customerId: string) {
     const row = await billingFor(owner.userId, tx);
     if (!row || row.customerId !== customerId) return;
     const customer = await stripe().customers.retrieve(customerId);
-    if (customer.deleted || customer.livemode) return;
+    if (customer.deleted) return;
     const email = customer.email?.trim().toLowerCase();
     if (email && email !== row.email) {
       await tx.update(membershipBilling).set({ email }).where(eq(membershipBilling.userId, owner.userId));
@@ -542,7 +542,6 @@ export async function closeBillingBeforeAccountDeletion(userId: string, db: Exec
   const row = await billingFor(userId, db);
   if (!row?.subscriptionId && !row?.checkoutId) return;
   if (row.subscriptionId && ["canceled", "incomplete_expired", "withdrawn"].includes(row.status)) return;
-  if (!/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "")) throw new Error("Cannot close test billing");
   if (row.subscriptionId) {
     const current = await stripe().subscriptions.retrieve(row.subscriptionId);
     if (current.status !== "canceled" && current.status !== "incomplete_expired") {
@@ -577,7 +576,7 @@ export async function closeUnpaidRenewals(now = new Date()) {
         .where(eq(membershipBillingEvents.key, `withdrawal-pending:${row.subscriptionId}`));
       if (withdrawing) return false;
       const invoice = await stripe().invoices.retrieve(row.failedInvoiceId);
-      if (invoice.livemode || invoice.status === "paid") return false;
+      if (invoice.status === "paid") return false;
       if (invoice.status === "open" || invoice.status === "uncollectible") {
         await stripe().invoices.voidInvoice(invoice.id, {}, { idempotencyKey: `waive-renewal:${invoice.id}` });
       } else if (invoice.status !== "void") {
@@ -625,7 +624,7 @@ export async function reconcileRecurringMemberships(now = new Date(), limit = 30
   for (const candidate of candidates) {
     try {
       const session = await stripe().checkout.sessions.retrieve(candidate.checkoutId!);
-      if (session.status !== "complete" || session.livemode) continue;
+      if (session.status !== "complete") continue;
       const subscription = stripeId(session.subscription) ?? candidate.subscriptionId;
       if (!subscription) continue;
       const remote = await stripe().subscriptions.retrieve(subscription);
@@ -634,10 +633,10 @@ export async function reconcileRecurringMemberships(now = new Date(), limit = 30
       if (invoice?.status === "paid" || (invoice && ["past_due", "unpaid"].includes(remote.status))) {
         const type = invoice.status === "paid" ? "invoice.paid" : "invoice.payment_failed";
         await processRenewalEvent({ id: `reconcile:${invoice.id}:${type}:${remote.status}`,
-          livemode: false, type, data: { object: invoice } });
+          type, data: { object: invoice } });
       } else {
         await processRenewalEvent({ id: `reconcile:${remote.id}:${remote.status}:${remote.cancel_at ?? "none"}:${remote.items.data[0]?.price.id ?? "none"}`,
-          livemode: false, type: remote.status === "canceled" ? "customer.subscription.deleted" : "customer.subscription.updated",
+          type: remote.status === "canceled" ? "customer.subscription.deleted" : "customer.subscription.updated",
           data: { object: remote } });
       }
     } catch {

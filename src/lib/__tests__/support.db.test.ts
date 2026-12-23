@@ -28,9 +28,6 @@ describe.skipIf(!hasTestDatabase)("support and reports", () => {
     vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
     vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-local-support-test");
     vi.stubEnv("APP_ENV", "staging");
-    vi.stubEnv("STAGING_EMAIL_DELIVERY", "on");
-    vi.stubEnv("STAGING_MEMBERSHIP_EMAIL_FROM", "staging@example.test");
-    vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "isolated-staging-provider-fixture");
     vi.stubEnv("SUPPORT_NOTIFICATION_ENABLED", "1");
     vi.stubEnv("SUPPORT_TEST_INBOX", "hello@simbacasa.com");
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");

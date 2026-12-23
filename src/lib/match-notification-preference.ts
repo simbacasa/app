@@ -10,6 +10,9 @@ export function selectedNotificationChannels(selection?: MatchNotificationSelect
   return selection === "both" ? matchNotificationTransports : selection ? [selection] : [];
 }
 
+/** Shown next to the choice and stored with it. Change the text here and new records keep the new wording. */
+export const SEARCH_ALERT_CONSENT = "By saving, you agree that SimbaCasa sends you new homes matching this search, as often and through the channels you choose here. You can turn this off at any time in My Posts or through the link in every alert.";
+
 export type MatchNotificationConnection = {
   connected: boolean;
   href?: string;

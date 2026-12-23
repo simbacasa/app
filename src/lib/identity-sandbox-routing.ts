@@ -2,9 +2,9 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { identityProviderAttempts, identitySandboxRequests, identitySandboxRouting, users } from "@/db/schema";
 import { currentHostedIdentityAttempt, queueSandboxEvidence, type IdentityTransaction } from "./identity-provider";
-import { diditSandboxConfig } from "./didit-sandbox";
+import { diditConfig } from "./didit-sandbox";
 import { canSubmitIdentity } from "./onboarding-progress";
-import { diditProvider, stripeIdentityProvider, type HostedIdentityProvider } from "./hosted-identity-policy";
+import { diditProvider, providerSwitchAction, stripeIdentityProvider, type HostedIdentityProvider } from "./hosted-identity-policy";
 import { stripeIdentitySandboxConfig } from "./stripe-identity-sandbox";
 
 type Attempt = typeof identityProviderAttempts.$inferSelect;
@@ -18,7 +18,7 @@ export async function sandboxIdentityPrimary(db: RoutingExecutor = getDb()): Pro
 }
 
 export function identitySandboxTester(userId: string) {
-  return diditSandboxConfig()?.testers.has(userId) === true || stripeIdentitySandboxConfig()?.testers.has(userId) === true;
+  return diditConfig()?.testers.has(userId) === true || stripeIdentitySandboxConfig()?.testers.has(userId) === true;
 }
 
 async function requested(userId: string, db: RoutingExecutor = getDb()) {
@@ -29,15 +29,41 @@ async function canStartStripe(db: RoutingExecutor, userId: string, current?: Att
   const stripe = stripeIdentitySandboxConfig();
   if (!stripe?.startEnabled || !stripe.testers.has(userId) || request?.manualRequestedAt) return false;
   if (current?.provider === stripeIdentityProvider) return true;
-  if (current) return current.provider === diditProvider && !!current.evidenceCleanupCompletedAt
+  // The deletion at Didit is queued and retried on its own. Waiting for it would strand people while Didit is down.
+  if (current) return current.provider === diditProvider && !!current.evidenceCleanupQueuedAt
     && current.status !== "verified" && request?.fallbackAttemptId === current.id && !!request.fallbackReason;
   return (request?.fallbackReason === "technical" && !request.fallbackAttemptId)
     || await sandboxIdentityPrimary(db) === stripeIdentityProvider
-    || (!diditSandboxConfig()?.testers.has(userId) && process.env.STRIPE_IDENTITY_SANDBOX_STANDALONE === "true");
+    || (!diditConfig()?.testers.has(userId) && process.env.STRIPE_IDENTITY_SANDBOX_STANDALONE === "true");
 }
 
 export async function stripeIdentityAllowed(tx: IdentityTransaction, userId: string, current?: Attempt) {
   return canStartStripe(tx, userId, current, await requested(userId, tx));
+}
+
+/** Someone Didit isn't working for may move to Stripe by themselves. A finished or human-reviewed check stays put. */
+function canSwitchToStripe(userId: string, current?: Attempt, request?: Request) {
+  const stripe = stripeIdentitySandboxConfig();
+  if (!stripe?.startEnabled || !stripe.testers.has(userId) || request?.manualRequestedAt) return false;
+  return !current || (current.provider === diditProvider && current.status !== "verified"
+    && current.failureReason !== "human-review" && current.failureReason !== "consent-declined");
+}
+
+/**
+ * Runs inside the transaction that opens the Stripe check, so if Stripe can't open one
+ * nothing changes and Didit is still there. HQ sees who switched.
+ */
+export async function switchToStripe(tx: IdentityTransaction, userId: string, current?: Attempt) {
+  const request = await requested(userId, tx);
+  if (await canStartStripe(tx, userId, current, request)) return true;
+  if (!canSwitchToStripe(userId, current, request)) return false;
+  const fallback = { fallbackReason: "technical" as const, fallbackAttemptId: current?.id ?? null };
+  await tx.insert(identitySandboxRequests).values({ userId, ...fallback })
+    .onConflictDoUpdate({ target: identitySandboxRequests.userId, set: fallback });
+  if (current) await queueSandboxEvidence(tx, current.id, new Date());
+  await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
+    VALUES (${userId}, ${providerSwitchAction}, ${userId}, 'applicant-reported-problem')`);
+  return true;
 }
 
 export async function diditIdentityAllowed(tx: IdentityTransaction, userId: string, current?: Attempt) {
@@ -50,10 +76,11 @@ export async function diditIdentityAllowed(tx: IdentityTransaction, userId: stri
 export async function identitySandboxChoices(userId: string) {
   const [attempt, request] = await Promise.all([currentHostedIdentityAttempt(userId), requested(userId)]);
   const stripe = await canStartStripe(getDb(), userId, attempt, request);
-  const didit = diditSandboxConfig()?.testers.has(userId) === true && !request?.manualRequestedAt
+  const didit = diditConfig()?.testers.has(userId) === true && !request?.manualRequestedAt
     && attempt?.provider !== stripeIdentityProvider && !(request?.fallbackReason && request.fallbackAttemptId === (attempt?.id ?? null))
     && (!!attempt || await sandboxIdentityPrimary() === diditProvider);
-  return { attempt, request, stripe, didit };
+  const canSwitch = !stripe && canSwitchToStripe(userId, attempt, request);
+  return { attempt, request, stripe, didit, canSwitch };
 }
 
 export async function requestSandboxManualReview(userId: string, actor = userId) {
@@ -97,7 +124,7 @@ export async function authoriseStripeFallback(userId: string, actor: string, rea
 
 export async function setSandboxProviderOrder(actor: string, primaryProvider: HostedIdentityProvider) {
   const stripe = stripeIdentitySandboxConfig();
-  if (!stripe?.startEnabled || !diditSandboxConfig() || process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY !== "true") return false;
+  if (!stripe?.startEnabled || !diditConfig() || process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY !== "true") return false;
   return getDb().transaction(async tx => {
     await tx.insert(identitySandboxRouting).values({ id: 1, primaryProvider })
       .onConflictDoUpdate({ target: identitySandboxRouting.id, set: { primaryProvider } });

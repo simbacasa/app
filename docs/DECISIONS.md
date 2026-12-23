@@ -96,7 +96,7 @@ explain, and something that can go wrong. Add one only when there is a real
 problem it solves, not a theoretical one. Being careful with our own data does
 not mean being exaggerated about it.
 
-Applied so far:
+Applied so far (the ID photo entries describe our own upload, which Didit has replaced):
 
 - **No automatic expiry of ID photos.** Admins look at submissions often and
   the photos are deleted as soon as an admin decides. A job that deletes
@@ -108,7 +108,8 @@ Applied so far:
   under 1 MB. The photos are deleted right after review and storage is cheap,
   so a tight limit (2 or 5 MB, with several compression passes) only causes
   failed uploads.
-- **Posts stay up until their dates pass, also when a membership ends.**
+- **Posts stay up until their dates pass, also when a membership ends.** *(Changed: since V1.0 this only
+  applies to posts from the free period. See the list at the top.)*
   Pausing offers when a membership ended would bother members and add ways
   for things to break (paused posts, Telegram posts removed, renewing and
   "putting it back up") for a problem we don't have. Without a membership a
@@ -120,6 +121,9 @@ bucket, admins reading them only through the site with each view logged,
 upload keys tied to the uploader.
 
 ## Who sees what (Ezequiel, 9 Dec 2026)
+
+> **Changed since.** Posts are now visible only to approved members who passed the ID check. See
+> [Post visibility](#post-visibility) and the list at the top.
 
 Three levels, in `src/lib/access.ts`:
 
@@ -164,6 +168,12 @@ The group has one topic per place (Ezequiel, 10 Dec 2026), in
 - **Swaps** are also posted in Home Swapping: a home with a swap destination,
   and a search that offers the searcher's own home.
 - When an edit changes the place or the length of stay, the post moves to its new topic.
+- An open-ended home or search counts as the longest stay.
+
+**Confirmed 23 Dec 2026 (Ezequiel):** every home and search gets its own post in the group, so people can search
+and scroll there. This replaces the daily summary of counts per city and the separate "Also share on Telegram"
+option, which are removed. Posts are text with a link: no photos, names or contact details. The owner's public
+sharing choice only affects the public link on the website.
 
 
 ## The bot must be able to message you (Ezequiel, 9 Dec 2026)
@@ -182,7 +192,7 @@ sites can't turn it on. So:
 
 - Published Home Seeker posts can explicitly opt in during publishing or from My Posts. Alerts start off. One frequency applies to all selected authorised channels. Bot connection is independent of permission to publish. Independent saved searches and Browse-only alerts are deferred to V1.1.
 - Alerts use confirmed matches for newly published offers and offers that qualify after match-relevant edits. An offer already announced to the same member on a channel is not sent again. Near matches, tentative dates and uncertain budget comparisons can remain in Explore and are excluded from alert delivery.
-- The worker groups eligible matches by member and delivery channel. It sends a daily summary or an immediate alert according to the saved preference, deduplicates per channel, and retries explicit delivery failures while avoiding repeats of uncertain sends. Search Alert settings and delivery remain restricted to isolated local testing until hosted technical and legal approval.
+- The worker groups eligible matches by member and delivery channel. It sends a daily summary or an immediate alert according to the saved preference, deduplicates per channel, and retries explicit delivery failures while avoiding repeats of uncertain sends. Alerts are part of the launch (Ezequiel, 23 Dec 2026). They have no on/off setting: decided features are simply on. A local machine only writes to the test recipients in `SEARCH_ALERT_TEST_EMAILS` and `SEARCH_ALERT_TEST_CHAT_IDS`. They are a paid feature from launch day, including during the free publishing weeks, so memberships must be on sale from day one (Ezequiel, 23 Dec 2026). They need an active membership (paid, or granted by the team), checked when saving and again before each send. Everyone else sees the feature with an invitation to join. If a membership lapses, sending pauses and the setting is kept. Alerts are text only, without home photos. Every alert has a signed link that turns all alerts off without signing in, and each choice is recorded with its time, channel and wording. Before switching alerts on, the pending migrations up to 0089 must be applied and the privacy notice wording approved.
 - AI-assisted matching, reciprocal matching for open-ended swaps and a dedicated personal matching dashboard remain post-launch work.
 
 ### Launch membership contributions
@@ -191,6 +201,26 @@ New publishing memberships are annual. Happy Roar is â‚¬20 and Mighty Roar is â‚
 
 The six-week free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
 
+
+## Identity check with Didit (Ezequiel, 23 Dec 2026)
+
+Didit replaces our own ID photo and selfie upload. Passing it marks the person's ID as checked and nothing more:
+the team still approves every application in HQ. Approving asks Didit to delete the documents.
+
+Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). Production has one switch,
+`IDENTITY_CHECKS=sandbox` or `live`; `live` uses `DIDIT_LIVE_API_KEY`, `DIDIT_LIVE_WEBHOOK_SECRET`,
+`DIDIT_LIVE_APPLICATION_ID` and `DIDIT_LIVE_WORKFLOW_ID`. Didit's webhook address is `/api/id-check/didit-sandbox/webhook` in both modes.
+
+### Stripe Identity when Didit doesn't work (Ezequiel, 23 Dec 2026)
+
+A Didit problem must not stop anyone from joining. The verify screen offers "Having problems with this verification?".
+It explains the change and takes the person straight to Stripe Identity, without waiting for the team or for Didit's deletion.
+If Stripe can't open a check, nothing changes and Didit is still offered. HQ shows which provider each person used and
+lists everyone who switched, so the team can ask them what happened. No staff notification is sent.
+
+It is open to everyone. Stripe follows the same `IDENTITY_CHECKS` mode as Didit, with `STRIPE_IDENTITY_SANDBOX_*` or
+`STRIPE_IDENTITY_LIVE_*`: `KEY`, `WEBHOOK_SECRET`, `SCOPE` (any fixed UUID) and `REFERENCE_SECRET` (32 characters or more).
+Its webhook address is `/api/id-check/stripe-sandbox/webhook` in both modes.
 
 ## Essential email and Telegram
 
@@ -212,4 +242,4 @@ HQ has no 15-minute fresh sign-in window for sensitive actions: staff who signed
 
 ## Post visibility
 
-Browsing real Home Offers and Home Searches on NoticeGlobe or elsewhere on the website requires sign-in, community approval, completed onboarding and identity verification. Visitors can see the Globe artwork and information about joining. Each post owner can separately opt in to a limited preview for anyone with its shared link. This is off by default and can be withdrawn. Opting in never makes a post discoverable on the public Globe. Full post details, profiles and contact details remain subject to existing member access rules. Telegram announcements require a separate opt-in.
+Browsing real Home Offers and Home Searches on NoticeGlobe or elsewhere on the website requires sign-in, community approval, completed onboarding and identity verification. Visitors can see the Globe artwork and information about joining. Each post owner can separately opt in to a limited preview for anyone with its shared link. This is off by default and can be withdrawn. Opting in never makes a post discoverable on the public Globe. Full post details, profiles and contact details remain subject to existing member access rules. Every post is also announced in the Telegram group, whatever its public link setting.

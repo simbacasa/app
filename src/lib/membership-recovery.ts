@@ -40,7 +40,7 @@ export function renewalRecoveryEmail(scenario: "renewal-confirmation-required" |
 export function renewalHostedInvoice(invoice: Stripe.Invoice, expected: { invoiceId: string; customerId: string; subscriptionId: string }) {
   const id = (value: string | { id: string } | null | undefined) => typeof value === "string" ? value : value?.id;
   if (!invoiceIdPattern.test(expected.invoiceId) || invoice.id !== expected.invoiceId
-    || invoice.livemode || invoice.status !== "open" || invoice.amount_remaining <= 0
+    || invoice.status !== "open" || invoice.amount_remaining <= 0
     || invoice.billing_reason !== "subscription_cycle" || id(invoice.customer) !== expected.customerId
     || id(invoice.parent?.subscription_details?.subscription) !== expected.subscriptionId) return null;
   const href = invoice.hosted_invoice_url;

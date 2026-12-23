@@ -8,10 +8,12 @@ import { POST as webhook } from "@/app/api/id-check/stripe-sandbox/webhook/route
 import { POST as withdraw } from "@/app/api/id-check/stripe-sandbox/withdraw/route";
 import { POST as manualReview } from "@/app/api/id-check/manual-review/route";
 import { getDb } from "@/db";
-import { authoriseStripeFallback } from "@/lib/identity-sandbox-routing";
+import { authoriseStripeFallback, identitySandboxChoices } from "@/lib/identity-sandbox-routing";
+import { identityProviderSwitches } from "@/lib/identity-sandbox-overview";
 import { finishHostedEvidenceCleanup, recordIdentityProviderEvent, startHostedIdentityAttempt } from "@/lib/identity-provider";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
+import { manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 
 const controls = vi.hoisted(() => ({ create: vi.fn(), retrieve: vi.fn(), redact: vi.fn(), user: vi.fn() }));
@@ -41,6 +43,9 @@ const failed = "itest_stripe_identity_failed";
 const expired = "itest_stripe_identity_expired";
 const refused = "itest_stripe_identity_refused";
 const ambiguous = "itest_stripe_identity_ambiguous";
+// HQ audit entries can't be deleted, so these two are new people on every run.
+const switcher = `itest_stripe_identity_switcher_${randomUUID().slice(0, 8)}`;
+const firstTime = `itest_stripe_identity_first_time_${randomUUID().slice(0, 8)}`;
 
 function post(fields: Record<string, string> = {}, origin = base) {
   return new Request(base, { method: "POST", headers: { origin }, body: new URLSearchParams(fields) });
@@ -63,7 +68,7 @@ function state(id: string, opaque: string, values: Partial<Stripe.Identity.Verif
 describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
   const sql = hasTestDatabase ? testSql() : null!;
   const sessions = new Map<string, ReturnType<typeof state>>();
-  const userIds = [main, fallback, optedOut, verified, failed, expired, refused, ambiguous];
+  const userIds = [main, fallback, optedOut, verified, failed, expired, refused, ambiguous, switcher, firstTime];
 
   async function selectUser(id: string) {
     controls.user.mockResolvedValue(await getDb().query.users.findFirst({ where: (u, { eq }) => eq(u.id, id) }));
@@ -85,7 +90,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     vi.stubEnv("STRIPE_IDENTITY_SANDBOX_REFERENCE_SECRET", "synthetic-reference-secret-over-32-characters");
     vi.stubEnv("STRIPE_IDENTITY_SANDBOX_SCOPE", stripeScope);
     vi.stubEnv("STRIPE_IDENTITY_SANDBOX_USER_IDS", userIds.join(","));
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "false");
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "");
     let sequence = 0;
     controls.create.mockImplementation(async (params, options) => {
       expect(params.type).toBe("document");
@@ -158,7 +163,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     const [events] = await sql`SELECT count(*)::int count FROM identity_provider_events WHERE event_ref = ${retryEvent}`;
     expect(events.count).toBe(1);
     const [user] = await sql`SELECT id_check_status,member_status,community_activated_at FROM users WHERE id = ${main}`;
-    expect(user).toMatchObject({ id_check_status: "none", member_status: "pending", community_activated_at: null });
+    expect(user).toMatchObject({ id_check_status: "verified", member_status: "pending", community_activated_at: null });
     await recordIdentityProviderEvent({ provider: "stripe-sandbox", applicationId: stripeScope, sessionRef: id, eventRef: "evt_old",
       status: "inconclusive", failureReason: "human-review", observedAt: new Date(0) });
     expect(await sql`SELECT status FROM identity_provider_attempts WHERE user_id = ${main}`).toEqual([{ status: "verified" }]);
@@ -179,8 +184,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     expect(completed.session_ref).toMatch(/^redacted-/);
   });
 
-  it("requires HQ to authorise an alternative and waits for Didit cleanup before switching", async () => {
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "true");
+  it("lets HQ authorise an alternative without waiting for Didit to confirm the deletion", async () => {
     vi.stubEnv("DIDIT_SANDBOX_API_KEY", "sk_test_synthetic");
     vi.stubEnv("DIDIT_SANDBOX_WEBHOOK_SECRET", "synthetic");
     vi.stubEnv("DIDIT_SANDBOX_APPLICATION_ID", diditScope);
@@ -194,14 +198,13 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     }));
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
     expect(await authoriseStripeFallback(fallback, "itest_hq", "unsupported-document")).toBe(true);
-    expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
-    await finishHostedEvidenceCleanup("didit_sandbox", `${diditScope}:${ref}`);
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toMatch(/^https:\/\/verify\.stripe\.com\//);
+    await finishHostedEvidenceCleanup("didit_sandbox", `${diditScope}:${ref}`);
     await recordIdentityProviderEvent({ provider: "didit-sandbox", applicationId: diditScope, sessionRef: ref,
       eventRef: "late-didit-approval", status: "verified" });
     expect(await sql`SELECT provider,status FROM identity_provider_attempts WHERE user_id = ${fallback} AND superseded_at IS NULL`)
       .toEqual([{ provider: "stripe-sandbox", status: "pending" }]);
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "false");
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "");
   });
 
   it("keeps mismatches for human review and reconciles missing callbacks, cancellation and expired sessions", async () => {
@@ -246,10 +249,14 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
       .toEqual([{ status: "inconclusive", failure_reason: "consent-declined" }]);
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
     expect((await manualReview(post())).status).toBe(303);
+    expect((await manualIdentityRequests()).map(person => person.id)).toContain(fallback);
+    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = ${fallback}`;
+    expect((await manualIdentityRequests()).map(person => person.id)).not.toContain(fallback);
+    await sql`UPDATE users SET id_check_status = 'none' WHERE id = ${fallback}`;
   });
 
   it("offers Stripe after an explicit first Didit refusal, but keeps ambiguous timeouts with Didit", async () => {
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "true");
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "sk_test_synthetic");
     vi.stubEnv("DIDIT_SANDBOX_USER_IDS", `${refused},${ambiguous}`);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 }))
       .mockRejectedValueOnce(new Error("synthetic transport timeout")));
@@ -265,4 +272,53 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     }
   });
 
+  it("lets a person with a Didit problem switch to Stripe at once and shows HQ who did", async () => {
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "sk_test_synthetic");
+    vi.stubEnv("DIDIT_SANDBOX_USER_IDS", "*");
+    const switching = { automatedMatching: "yes", switch: "yes" };
+    const current = (id: string) => sql`SELECT provider,status FROM identity_provider_attempts WHERE user_id = ${id} AND superseded_at IS NULL`;
+    const audited = async (id: string) => (await sql`SELECT 1 FROM hq_audit WHERE action = 'identity-provider-switched' AND target = ${id}`).length;
+    try {
+      await selectUser(switcher);
+      const ref = randomUUID();
+      await startHostedIdentityAttempt(switcher, "didit-sandbox", diditScope, async () => ({
+        hosted: new URL("https://verify.didit.me/session/synthetic"), sessionRef: ref, expiresAt: new Date(Date.now() + 60_000),
+      }));
+      expect((await identitySandboxChoices(switcher)).canSwitch).toBe(true);
+      expect((await start(post({ switch: "yes" }))).headers.get("location")).toBe(base + "/verify");
+
+      // Stripe is down too: the Didit check stays exactly as it was.
+      controls.create.mockRejectedValueOnce(new Error("synthetic provider timeout"));
+      expect((await start(post(switching))).headers.get("location")).toContain("sandbox=unavailable");
+      expect(await current(switcher)).toEqual([{ provider: "didit-sandbox", status: "pending" }]);
+      expect(await audited(switcher)).toBe(0);
+      expect(await identitySandboxChoices(switcher)).toMatchObject({ didit: true, canSwitch: true });
+
+      const moved = await start(post(switching));
+      expect(moved.headers.get("location")).toMatch(/^https:\/\/verify\.stripe\.com\//);
+      expect(await current(switcher)).toEqual([{ provider: "stripe-sandbox", status: "pending" }]);
+      expect(await sql`SELECT done_at FROM deletion_cleanup WHERE kind = 'didit_sandbox' AND ref = ${`${diditScope}:${ref}`}`)
+        .toEqual([{ done_at: null }]);
+      expect(await audited(switcher)).toBe(1);
+      // Coming back and continuing reopens the same Stripe check and isn't a second switch.
+      expect((await start(post(switching))).headers.get("location")).toBe(moved.headers.get("location"));
+      expect(await audited(switcher)).toBe(1);
+      expect(await identityProviderSwitches()).toContainEqual(expect.objectContaining({ id: switcher, passed: false }));
+
+      const id = moved.headers.get("location")!.split("synthetic-")[1];
+      sessions.set(id, { ...sessions.get(id)!, status: "verified" });
+      expect((await webhook(signed(id, "verified"))).status).toBe(204);
+      expect(await sql`SELECT id_check_status,id_verification_method,member_status FROM users WHERE id = ${switcher}`)
+        .toEqual([{ id_check_status: "verified", id_verification_method: "stripe", member_status: "pending" }]);
+      expect(await identityProviderSwitches()).toContainEqual(expect.objectContaining({ id: switcher, passed: true }));
+
+      // Also before ever starting Didit.
+      await selectUser(firstTime);
+      expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
+      expect((await start(post(switching))).headers.get("location")).toMatch(/^https:\/\/verify\.stripe\.com\//);
+      expect(await audited(firstTime)).toBe(1);
+    } finally {
+      vi.stubEnv("DIDIT_SANDBOX_API_KEY", "");
+    }
+  });
 });

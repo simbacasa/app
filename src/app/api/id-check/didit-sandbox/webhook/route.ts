@@ -1,9 +1,9 @@
 import { authenticateDiditIdentityEvent } from "@/lib/didit-identity-event";
-import { diditSandboxConfig } from "@/lib/didit-sandbox";
+import { diditConfig } from "@/lib/didit-sandbox";
 import { recordIdentityProviderEvent } from "@/lib/identity-provider";
 
 export async function POST(request: Request) {
-  const config = diditSandboxConfig();
+  const config = diditConfig();
   if (!config) return new Response(null, { status: 404 });
   if (!request.body) return new Response(null, { status: 400 });
   const reader = request.body.getReader();

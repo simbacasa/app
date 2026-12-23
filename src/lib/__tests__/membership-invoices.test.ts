@@ -19,13 +19,14 @@ describe("membership invoices", () => {
     expect(membershipBillingAddressCollection(cents)).toBe(amount <= 250 ? "auto" : "required");
   });
 
-  it("only recognises recurring invoice and legacy test checkout references", () => {
+  it("only recognises recurring invoice and checkout references", () => {
     expect(hasInvoiceReference("renewal:sub_member:in_paid")).toBe(true);
     expect(hasInvoiceReference("cs_test_payment")).toBe(true);
-    expect(hasInvoiceReference("cs_live_payment")).toBe(false);
+    expect(hasInvoiceReference("cs_live_payment")).toBe(true);
     expect(hasInvoiceReference("administrator")).toBe(false);
   });
   it("uses the original test invoice PDF and checks legacy ownership", async () => {
+    vi.stubEnv("MEMBERSHIP_PAYMENTS", "sandbox");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_mock");
     api.invoices.retrieve.mockResolvedValue({
       livemode: false, status: "paid", invoice_pdf: "https://pay.stripe.com/invoice/sample/pdf",
@@ -36,11 +37,12 @@ describe("membership invoices", () => {
     expect(await membershipInvoiceUrl("member", "renewal:sub_member:in_paid")).toMatch(/stripe\.com/);
     expect(await membershipInvoiceUrl("member", "cs_test_payment")).toMatch(/stripe\.com/);
     expect(await membershipInvoiceUrl("someone-else", "cs_test_payment")).toBeNull();
-    api.invoices.retrieve.mockResolvedValue({ livemode: true, status: "paid", invoice_pdf: "https://pay.stripe.com/invoice/sample/pdf" });
+    vi.stubEnv("MEMBERSHIP_PAYMENTS", "off");
     expect(await membershipInvoiceUrl("member", "renewal:sub_member:in_paid")).toBeNull();
   });
 
   it("requests Stripe invoice creation and standard billing details on a €250.01 one-time test payment", async () => {
+    vi.stubEnv("MEMBERSHIP_PAYMENTS", "sandbox");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_mock");
     vi.stubEnv("STRIPE_SIMPLIFIED_INVOICES", "1");
     api.checkout.sessions.create.mockResolvedValue({ url: "https://checkout.stripe.test/demo" });

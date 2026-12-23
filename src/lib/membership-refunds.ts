@@ -10,7 +10,7 @@ export async function refundAnnualInvoice(invoiceId: string, cents: number, key:
   if (!membershipPaymentsEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Refund is unavailable");
   if (cents <= 0) return null;
   const invoice = await stripe().invoices.retrieve(invoiceId);
-  if (invoice.livemode || invoice.status !== "paid" || invoice.currency !== "eur" || cents > invoice.amount_paid) {
+  if (invoice.status !== "paid" || invoice.currency !== "eur" || cents > invoice.amount_paid) {
     throw new Error("Unexpected invoice for membership refund");
   }
   const payments = await stripe().invoicePayments.list({ invoice: invoiceId, status: "paid", limit: 2 });
@@ -31,7 +31,7 @@ export async function documentInvoiceRefund(invoiceId: string, refund: { id: str
     if (note.status === "issued" && note.metadata?.simbacasa_refund === refund.id) return;
   }
   const invoice = await stripe().invoices.retrieve(invoiceId);
-  if (invoice.livemode || invoice.status !== "paid") throw new Error("Unexpected invoice for credit note");
+  if (invoice.status !== "paid") throw new Error("Unexpected invoice for credit note");
   const taxed = invoice.total_taxes?.some((tax) => tax.amount > 0);
   let credited: Pick<Stripe.CreditNoteCreateParams, "amount" | "lines"> = { amount: refund.amount };
   if (taxed) {

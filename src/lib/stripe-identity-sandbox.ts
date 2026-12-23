@@ -1,21 +1,30 @@
 import { createHmac } from "node:crypto";
 import Stripe from "stripe";
 import { z } from "zod";
-import { sandboxIdentityEnvironment, type IdentityFailureReason } from "./hosted-identity-policy";
+import { identityTesters, identityChecksMode, type IdentityFailureReason } from "./hosted-identity-policy";
 
 const reference = /^vs_[a-zA-Z0-9]+$/;
 const uuid = z.uuid();
 const sessionLifetime = 48 * 60 * 60 * 1000;
 
+/**
+ * The test account's settings are STRIPE_IDENTITY_SANDBOX_*, the real account's are STRIPE_IDENTITY_LIVE_*.
+ * The mode comes from identityChecksMode, like Didit's. A key for the other mode turns Stripe off.
+ */
 export function stripeIdentitySandboxConfig(env = process.env) {
-  const key = env.STRIPE_IDENTITY_SANDBOX_KEY;
-  const secret = env.STRIPE_IDENTITY_SANDBOX_WEBHOOK_SECRET;
-  const scope = uuid.safeParse(env.STRIPE_IDENTITY_SANDBOX_SCOPE);
-  const referenceSecret = env.STRIPE_IDENTITY_SANDBOX_REFERENCE_SECRET;
-  if (!sandboxIdentityEnvironment(env) || !key?.startsWith("rk_test_") || !secret?.startsWith("whsec_")
-    || !scope.success || !referenceSecret || referenceSecret.length < 32) return null;
-  const testers = new Set((env.STRIPE_IDENTITY_SANDBOX_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
-  return { key, secret, scope: scope.data, referenceSecret, testers, startEnabled: env.STRIPE_IDENTITY_SANDBOX_ENABLED === "true" };
+  const mode = identityChecksMode(env);
+  if (!mode) return null;
+  const setting = (name: string) => env[`STRIPE_IDENTITY_${mode === "live" ? "LIVE" : "SANDBOX"}_${name}`];
+  const key = setting("KEY");
+  const secret = setting("WEBHOOK_SECRET");
+  const scope = uuid.safeParse(setting("SCOPE"));
+  const referenceSecret = setting("REFERENCE_SECRET");
+  // Everyone can use it. A list of ids can still narrow the test account to named testers.
+  const testers = identityTesters(mode === "live" ? "*" : setting("USER_IDS") || "*");
+  if (!key?.startsWith(mode === "live" ? "rk_live_" : "rk_test_") || !secret?.startsWith("whsec_")
+    || !scope.success || !referenceSecret || referenceSecret.length < 32 || !testers) return null;
+  // ENABLED=false stops new checks while results and deletions still arrive.
+  return { mode, key, secret, scope: scope.data, referenceSecret, testers, startEnabled: setting("ENABLED") !== "false" };
 }
 
 type Config = NonNullable<ReturnType<typeof stripeIdentitySandboxConfig>>;
@@ -23,8 +32,8 @@ function sessions(config: Config) {
   return new Stripe(config.key, { maxNetworkRetries: 0, timeout: 8000 }).identity.verificationSessions;
 }
 
-function testSession(session: Stripe.Identity.VerificationSession) {
-  if (session.livemode !== false || !reference.test(session.id) || session.type !== "document") {
+function ownSession(config: Config, session: Stripe.Identity.VerificationSession) {
+  if (session.livemode !== (config.mode === "live") || !reference.test(session.id) || session.type !== "document") {
     throw new Error("Unexpected Identity session.");
   }
   return session;
@@ -32,7 +41,7 @@ function testSession(session: Stripe.Identity.VerificationSession) {
 
 export async function retrieveStripeIdentity(config: Config, id: string) {
   if (!reference.test(id)) throw new Error("Invalid Identity session.");
-  return testSession(await sessions(config).retrieve(id));
+  return ownSession(config, await sessions(config).retrieve(id));
 }
 
 function opaqueReference(config: Config, attemptKey: string) {
@@ -43,7 +52,7 @@ export async function startStripeIdentity(config: Config, attemptKey: string, ca
   const opaque = opaqueReference(config, attemptKey);
   const session = reuse
     ? await retrieveStripeIdentity(config, reuse)
-    : testSession(await sessions(config).create({
+    : ownSession(config, await sessions(config).create({
       type: "document",
       options: { document: { require_matching_selfie: true } },
       metadata: { simba_attempt: opaque },
@@ -94,7 +103,7 @@ export async function redactStripeIdentity(scopedRef: string) {
   if (session.redaction?.status === "redacted") return "confirmed";
   if (session.redaction?.status === "processing") return "requested";
   if (session.status === "processing") return "waiting";
-  const updated = testSession(await sessions(config).redact(id, {}, { idempotencyKey: "simbacasa-identity-redact-" + id }));
+  const updated = ownSession(config, await sessions(config).redact(id, {}, { idempotencyKey: "simbacasa-identity-redact-" + id }));
   if (updated.redaction?.status === "redacted") return "confirmed";
   if (updated.redaction?.status === "processing") return "requested";
   throw new Error("Identity redaction not acknowledged.");

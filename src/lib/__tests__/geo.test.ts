@@ -50,8 +50,7 @@ it("retains a validated offer location during a Photon outage", async () => {
   });
   expect(unavailable).not.toHaveBeenCalled();
   expect(await geocodeOfferEditLocation({ ...city, city: "Bremen" }, existing))
-    .toMatchObject({ ok: false });
+    .toMatchObject({ ok: false, reason: "unavailable" });
   expect(await geocodeOfferEditLocation(city, { ...existing, lat: NaN }))
-    .toMatchObject({ ok: false });
-  expect(unavailable).toHaveBeenCalledTimes(2);
+    .toMatchObject({ ok: false, reason: "unavailable" });
 });

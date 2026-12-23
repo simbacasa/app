@@ -332,3 +332,7 @@ See the [V1.0 release checklist](v1-release-checklist.md) for staging evidence, 
 ### Zoho queue recovery and HQ
 
 Definite expiry, exhaustion and daily quota rejections enter the existing retry queue with a safe reason and next eligible time. Scheduled support, billing and match delivery retry after recovery without replaying accepted or uncertain sends. An email confirmation with an expired link still needs a fresh confirmation request. HQ Support & Reports distinguishes pending, retrying, sent to provider, failed and manual review without returning provider payloads or recipient data in the status. Provider acceptance alone does not establish mailbox delivery. Use Zoho's delivery log for that check. Before enabling production email, complete the mandatory anonymous artwork check in the release checklist.
+
+## Final reconciliation and acceptance
+
+See the [V1.0 branch comparison and open acceptance checks](v1-branch-reconciliation.md). Verify the hosted migration ledger before approving migration 0090. Confirm provider acceptance and inbox receipt separately.

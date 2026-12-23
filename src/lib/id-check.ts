@@ -183,6 +183,34 @@ export async function reviewIdCheck(
   return true;
 }
 
+/** The person passed the hosted identity check. The team decides on the account, with no photos to look at. */
+export async function approveCheckedApplication(userId: string, adminId: string): Promise<boolean> {
+  const { currentHostedIdentityAttempt, queueSandboxEvidence } = await import("./identity-provider");
+  const queued = await getDb().transaction(async tx => {
+    const [person] = await tx.select().from(users).where(and(eq(users.id, userId), eq(users.memberStatus, "pending"),
+      eq(users.idCheckStatus, "verified"))).for("update");
+    if (!person || !canSubmitIdentity(person) || !person.joinRequestedAt) return null;
+    if (person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
+    if (person.communityActivationRequired && !person.communityEntrySource) return null;
+    const now = new Date();
+    const waiver = person.communityActivationRequired ? launchWaiverAt(person) : null;
+    await tx.update(users).set({
+      memberStatus: "member", reviewedById: adminId, reviewedAt: now, updatedAt: now,
+      ...(person.communityActivationRequired ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
+      ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
+      ...(!person.communityActivationRequired && !accountEmailNeeded(person)
+        ? { onboardingCompletedAt: person.onboardingCompletedAt ?? now } : {}),
+    }).where(eq(users.id, userId));
+    // Nothing more to check, so the provider can delete its copy of the documents.
+    const attempt = await currentHostedIdentityAttempt(userId, tx);
+    const task = attempt ? await queueSandboxEvidence(tx, attempt.id, now) : null;
+    return task === null ? [] : [task];
+  });
+  if (!queued) return false;
+  await startEvidenceCleanup(queued);
+  return true;
+}
+
 /** Queue metadata only. The admin endpoint authenticates and logs each photo read. */
 export async function pendingIdChecks() {
   const rows = await getDb().select({

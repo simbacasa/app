@@ -1,47 +1,38 @@
-import { isHostedStaging } from "./membership-contract";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 
-import { sandboxIdentityEnvironment } from "./hosted-identity-policy";
+import { identityChecksMode, identityTesters } from "./hosted-identity-policy";
 export { diditProvider } from "./hosted-identity-policy";
 const validitySeconds = 3600;
 const endpoint = "https://verification.didit.me/v3/session/";
 const uuid = z.string().uuid();
 
-/**
- * Who may use the Didit sandbox: a comma-separated list of user ids, or "*" for every user.
- * "*" was chosen by Ezequiel on 19 Dec 2026 for local testing;
- * it is only reachable where sandboxIdentityEnvironment() allows (local development and hosted staging). Hosted staging requires explicit tester IDs.
- */
-export function sandboxTesters(value: string | undefined): { has(userId: string): boolean } | null {
-  const ids = (value ?? "").split(",").map(id => id.trim()).filter(Boolean);
-  if (ids.length === 1 && ids[0] === "*") return { has: userId => !!userId };
-  if (!ids.length || ids.includes("*")) return null;
-  const set = new Set(ids);
-  return { has: userId => set.has(userId) };
+/** The test account's settings are DIDIT_SANDBOX_*, the real account's are DIDIT_LIVE_*. */
+function readDiditConfig(mode: "sandbox" | "live", env: NodeJS.ProcessEnv) {
+  const setting = (name: string) => env[`DIDIT_${mode === "live" ? "LIVE" : "SANDBOX"}_${name}`];
+  const apiKey = setting("API_KEY");
+  const application = uuid.safeParse(setting("APPLICATION_ID"));
+  const workflow = uuid.safeParse(setting("WORKFLOW_ID"));
+  const webhookSecret = setting("WEBHOOK_SECRET");
+  // Everyone can use it. A list of ids can still narrow the test account to named testers.
+  const testers = identityTesters(mode === "live" ? "*" : setting("USER_IDS") || "*");
+  if (!apiKey || apiKey.startsWith("sk_test_") !== (mode === "sandbox")
+    || !webhookSecret || !workflow.success || !application.success || !testers) return null;
+  return { mode, apiKey, applicationId: application.data, workflowId: workflow.data, webhookSecret, testers };
 }
 
-export function diditSandboxConfig(env = process.env) {
-
-  const apiKey = env.DIDIT_SANDBOX_API_KEY;
-  const application = uuid.safeParse(env.DIDIT_SANDBOX_APPLICATION_ID);
-  const workflow = uuid.safeParse(env.DIDIT_SANDBOX_WORKFLOW_ID);
-  const webhookSecret = env.DIDIT_SANDBOX_WEBHOOK_SECRET;
-  const testerIds = env.DIDIT_SANDBOX_USER_IDS;
-  if (isHostedStaging(env) && testerIds?.split(",").some(id => id.trim() === "*")) return null;
-  const testers = sandboxTesters(testerIds);
-  if (!sandboxIdentityEnvironment(env) || env.DIDIT_SANDBOX_ENABLED !== "true"
-    || !apiKey?.startsWith("sk_test_") || !webhookSecret || !workflow.success || !application.success || !testers) return null;
-  return { apiKey, applicationId: application.data, workflowId: workflow.data, webhookSecret, testers };
+export function diditConfig(env = process.env) {
+  const mode = identityChecksMode(env);
+  return mode && readDiditConfig(mode, env);
 }
 
-type SandboxConfig = NonNullable<ReturnType<typeof diditSandboxConfig>>;
+type DiditConfig = NonNullable<ReturnType<typeof diditConfig>>;
 const responseSession = z.object({ session_id: uuid, url: z.string().url(), expires_at: z.iso.datetime({ offset: true }) });
 
 /** These HTTP responses explicitly refuse creation. A timeout is ambiguous. */
 export class DiditSandboxCreateRefused extends Error {}
 
-export async function createSandboxHostedSession(config: SandboxConfig, attemptKey: string, callback: URL) {
+export async function createSandboxHostedSession(config: DiditConfig, attemptKey: string, callback: URL) {
   const opaque = createHmac("sha256", config.webhookSecret).update(attemptKey).digest("hex");
   const create = (returnUrl: URL) => fetch(endpoint, {
     method: "POST",
@@ -74,8 +65,11 @@ export async function createSandboxHostedSession(config: SandboxConfig, attemptK
 
 export async function deleteSandboxSession(scopedRef: string) {
   const [applicationId, sessionRef, extra] = scopedRef.split(":");
-  const config = diditSandboxConfig();
-  if (!config || applicationId !== config.applicationId || extra !== undefined || !uuid.safeParse(sessionRef).success) throw new Error("Didit sandbox deletion is unavailable.");
+  // After production moves from test to real checks, the test sessions still have to be deleted with the test key.
+  const mode = identityChecksMode();
+  const config = mode && [readDiditConfig(mode, process.env), readDiditConfig("sandbox", process.env)]
+    .find(candidate => candidate?.applicationId === applicationId);
+  if (!config || extra !== undefined || !uuid.safeParse(sessionRef).success) throw new Error("Didit sandbox deletion is unavailable.");
   const response = await fetch(`${endpoint}${sessionRef}/delete/`, {
     method: "DELETE", headers: { "x-api-key": config.apiKey, "content-type": "application/json" },
     body: JSON.stringify({ retain_face_embeddings: false }), redirect: "error",
