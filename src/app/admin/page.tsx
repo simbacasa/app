@@ -1,5 +1,5 @@
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
-import { identitySandboxOverview, identitySandboxStats } from "@/lib/identity-sandbox-overview";
+import { identitySandboxOverview, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 import { identityChecksMode } from "@/lib/hosted-identity-policy";
@@ -140,6 +140,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
+  const manualRequests = canReadIdentity ? await manualIdentityRequests() : [];
   const showSandboxIdentity = canReadIdentity && Boolean(identityChecksMode());
   const identityOverview = showSandboxIdentity ? await identitySandboxOverview(members.map(({ person }) => person.id)) : null;
   const [identityStats, identityPrimary] = showSandboxIdentity
@@ -190,6 +191,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="#applications">{requests.length}</Link></dd></div>
         <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="#verification">{idChecks.length}</Link></dd></div>
+        {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="#manual-id-checks">{manualRequests.length}</Link></dd></div>}
         {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="#reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
         {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="#stay-feedback">{openFlags}</Link></dd></div>}
         {metrics && <>
@@ -220,6 +222,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary}
           canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
+        {canReadIdentity && <section id="manual-id-checks" className="mt-4">
+          <h2 className="v6-h2 text-petrol">Manual ID check requests</h2>
+          <p className="text-sm text-ink-muted">{manualRequests.length
+            ? "These people asked for a manual check instead of Didit. We’ve told them we’ll be in touch."
+            : "Nobody is waiting for a manual ID check."}</p>
+          {manualRequests.length > 0 && <ul className="my-3 divide-y divide-line border border-line bg-paper">
+            {manualRequests.map(person => <li key={person.id} className="p-3 text-sm">
+              <Link className="v6-link" href={`/admin?member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}>{who(person)}</Link>
+              <span className="block break-words text-ink-muted">{[person.email, `Requested ${date(person.requestedAt)}`].filter(Boolean).join(" · ")}</span>
+            </li>)}
+          </ul>}
+        </section>}
         <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
           <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>

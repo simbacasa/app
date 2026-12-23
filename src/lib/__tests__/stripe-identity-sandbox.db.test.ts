@@ -12,6 +12,7 @@ import { authoriseStripeFallback } from "@/lib/identity-sandbox-routing";
 import { finishHostedEvidenceCleanup, recordIdentityProviderEvent, startHostedIdentityAttempt } from "@/lib/identity-provider";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
+import { manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 
 const controls = vi.hoisted(() => ({ create: vi.fn(), retrieve: vi.fn(), redact: vi.fn(), user: vi.fn() }));
@@ -245,6 +246,10 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
       .toEqual([{ status: "inconclusive", failure_reason: "consent-declined" }]);
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
     expect((await manualReview(post())).status).toBe(303);
+    expect((await manualIdentityRequests()).map(person => person.id)).toContain(fallback);
+    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = ${fallback}`;
+    expect((await manualIdentityRequests()).map(person => person.id)).not.toContain(fallback);
+    await sql`UPDATE users SET id_check_status = 'none' WHERE id = ${fallback}`;
   });
 
   it("offers Stripe after an explicit first Didit refusal, but keeps ambiguous timeouts with Didit", async () => {

@@ -1,6 +1,6 @@
-import { desc, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
-import { identityProviderAttempts, identitySandboxRequests } from "@/db/schema";
+import { identityProviderAttempts, identitySandboxRequests, users } from "@/db/schema";
 import { diditProvider, hostedIdentityProviders, stripeIdentityProvider } from "./hosted-identity-policy";
 
 export async function identitySandboxOverview(userIds: string[]) {
@@ -24,6 +24,16 @@ export async function identitySandboxOverview(userIds: string[]) {
     byUser.set(row.userId, entries);
   }
   return { history: byUser, requests: new Map(manual.map(entry => [entry.userId, entry])) };
+}
+
+/** Everyone who asked for a manual identity check and still needs one, oldest first. */
+export async function manualIdentityRequests() {
+  return getDb().select({ id: users.id, name: users.name, telegramHandle: users.telegramHandle, email: users.accountEmail,
+    requestedAt: identitySandboxRequests.manualRequestedAt })
+    .from(identitySandboxRequests).innerJoin(users, eq(identitySandboxRequests.userId, users.id))
+    .where(and(isNotNull(identitySandboxRequests.manualRequestedAt), ne(users.idCheckStatus, "verified"),
+      ne(users.memberStatus, "rejected"), eq(users.isBanned, false)))
+    .orderBy(asc(identitySandboxRequests.manualRequestedAt));
 }
 
 function estimate(envName: string, count: number) {
