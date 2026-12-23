@@ -121,7 +121,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       </div>
     </div>;
   }
-  const showCheckoutConsent = recurring && checkoutState === "ready";
+  const showCheckoutDetails = recurring && checkoutState === "ready";
   const applicationStep = viewer && checkoutState === "joining" ? noticeGlobeApplicationAction(viewer, locale) : null;
   const expired = checkoutState === "ready" && (paidHistory.length > 0 || billing?.status === "canceled");
   const pendingCheckout = checkoutState === "ready" && billing?.status === "pending" && Boolean(billing.checkoutId);
@@ -184,11 +184,11 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </>
         )}
         <p className="mt-4 max-w-prose text-sm text-ink-muted">
-          {!showCheckoutConsent && (de ? "Die Jahresmitgliedschaft verlängert sich automatisch bis zur Kündigung. " : "Annual membership renews automatically until you cancel. ")}
+          {!showCheckoutDetails && (de ? "Die Jahresmitgliedschaft verlängert sich automatisch bis zur Kündigung. " : "Annual membership renews automatically until you cancel. ")}
           {de ? "Nach einer Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen."
             : "If you cancel, you keep publishing access through the paid period."}
         </p>
-        {!showCheckoutConsent && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"}>
+        {!showCheckoutDetails && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"}>
           {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
       </section>

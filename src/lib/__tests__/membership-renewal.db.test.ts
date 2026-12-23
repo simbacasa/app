@@ -41,6 +41,8 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     id: "cs_test_renewal", url: "https://checkout.stripe.test/demo", status: "open",
     consent: { terms_of_service: "accepted" }, locale: "de",
     metadata: {} as Record<string, string>,
+    custom_text: undefined as Stripe.Checkout.Session["custom_text"] | undefined,
+    consent_collection: undefined as Stripe.Checkout.Session["consent_collection"] | undefined,
   };
   const subscriptionEvent = (id: string, type: string, object: unknown) =>
     ({ id, type, livemode: false, data: { object } }) as Stripe.Event;
@@ -69,6 +71,8 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     api.checkout.sessions.create.mockImplementation(async (params) => {
       checkout.metadata = params.metadata;
       checkout.locale = params.locale;
+      checkout.custom_text = params.custom_text;
+      checkout.consent_collection = params.consent_collection;
       subscription.metadata = params.subscription_data.metadata;
       return checkout;
     });
@@ -593,9 +597,10 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       metadata: { membershipContributionOption: option },
       branding_settings: { display_name: "SimbaCasa" },
     });
-    expect(request.custom_text.submit.message.replace(/\s/g, " ")).toBe(locale === "de"
-      ? `Dein jährlicher Mitgliedsbeitrag beträgt ${cents / 100} €.`
-      : `Your annual membership contribution is €${cents / 100}.`);
+    expect(request.custom_text.submit.message.replace(/\s/g, " ")).toContain(locale === "de"
+      ? `${cents / 100} € heute, danach ${cents / 100} € pro Jahr bis zur Kündigung.`
+      : `€${cents / 100} today, then €${cents / 100} every year until you cancel.`);
+    expect(request.consent_collection).toEqual({ terms_of_service: "required" });
     expect(request.cancel_url).toContain(`amount=${cents / 100}&interval=year&option=${option}`);
     expect(await billingFor(owner)).toMatchObject({ billingInterval: "year", contributionCents: cents, status: "pending" });
 

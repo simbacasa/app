@@ -327,3 +327,9 @@ Home Offers use a bed-and-person icon for accommodation capacity. The people ico
 ### Transactional email rendering
 
 The received Outlook Hamburg alert referenced a missing production panorama. Its staging asset was publicly accessible. Staging now generates artwork links against its own public host. Automated coverage exercises subject branding, Search Alert copy and imagery. Confirm fresh Zoho delivery and render the updated emails in Outlook, Apple Mail and Gmail as separate hosted acceptance checks. No Zoho configuration change is required for the missing URL.
+
+### Annual membership Checkout layout
+
+Finn’s existing €20 Stripe Sandbox checkout returned to SimbaCasa with an active annual membership and a renewal date of 23 December 2027. The contract confirmation download worked. The hosted English and German Sandbox previews showed the annual total, renewal and cancellation disclosure, required terms checkbox and explicit payment buttons. The two preview sessions were left unpaid. Stripe also displays its monthly equivalent, labelled as billed annually.
+
+The staging membership picker now shows the selected amount and annual disclosure immediately above Continue to checkout. The required acceptance remains on Stripe and is checked server-side before activation. A stale open session is replaced if its disclosure or required terms setting differs. The publishing draft handoff is unchanged.
