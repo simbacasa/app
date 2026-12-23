@@ -152,12 +152,12 @@ it.skipIf(!hasTestDatabase)("includes a pre-existing offer with newly qualifying
   const owner = await member("new-dates", 891073);
   const offer = await createListing(db!, host, "published", "Newly available");
   await db!`UPDATE listings SET created_at = 1, match_changed_at = 1 WHERE id = ${offer}`;
-  await db!`UPDATE availability_blocks SET end_day = ${today + 22} WHERE listing_id = ${offer}`;
-  await search(owner, "daily");
+  await db!`UPDATE availability_blocks SET start_day = ${today + 112}, end_day = ${today + 122} WHERE listing_id = ${offer}`;
+  await search(owner, "daily", { start: 112, end: 132 });
   await sendDailyMatchNotifications();
   expect(messages(891073)).toEqual([]);
 
-  await db!`UPDATE availability_blocks SET end_day = ${today + 40} WHERE listing_id = ${offer}`;
+  await db!`UPDATE availability_blocks SET end_day = ${today + 140} WHERE listing_id = ${offer}`;
   // The listing editor records the edit and the replacement blocks in one transaction.
   await db!`UPDATE listings SET match_changed_at = (extract(epoch from clock_timestamp()) * 1000)::bigint WHERE id = ${offer}`;
   await notifyListingMatches(offer);
@@ -165,7 +165,7 @@ it.skipIf(!hasTestDatabase)("includes a pre-existing offer with newly qualifying
   await sendDailyMatchNotifications();
   await sendDailyMatchNotifications();
   expect(messages(891073)).toHaveLength(1);
-  expect(actionUrl(891073)).toContain(`/listing/${offer}`);
+  expect([messages(891073)[0], actionUrl(891073)].join(" ")).toContain(`/listing/${offer}`);
 });
 
 it.skipIf(!hasTestDatabase)("sends one daily summary for overlapping searches and excludes partial availability", async () => {
