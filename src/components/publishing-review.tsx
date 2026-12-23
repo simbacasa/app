@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
 import { homeSharingGuidePath } from "@/lib/home-sharing-guide";
 import type { StickerPreferences } from "@/lib/profile-sticker";
-import type { IconName } from "./v3/kit";
-import { ListingFactIcon } from "./listing-info-icon";
+import { ListingFactIcon, type ListingFactIconName } from "./listing-info-icon";
 import { ProfileSticker } from "./profile-sticker";
 
 export type ReviewMember = { name: string | null; image: string | null; profileSticker: StickerPreferences | null };
 
 export function PublishingReview({ title, media, price, facts, children }: {
   title: string; media?: ReactNode; price?: ReactNode;
-  facts: { label: string; value: ReactNode; icon?: IconName }[]; children?: ReactNode;
+  facts: { label: string; value: ReactNode; icon?: ListingFactIconName }[]; children?: ReactNode;
 }) {
   return <article className="space-y-5" data-publishing-review>
     <div className={media ? "grid min-w-0 items-center gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "min-w-0"}>

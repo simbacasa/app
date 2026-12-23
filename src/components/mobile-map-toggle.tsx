@@ -6,6 +6,7 @@ import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 
 import { PixelIcon } from "@/components/brand/v2/analog";
 
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
@@ -153,9 +154,16 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
             <p className="mt-1 text-sm font-medium tabular-nums monetary-amount">
               {formatAdvertisedPrice(listing, listing.currency, "en", true)}
             </p>
-            <p className="text-xs text-ink-faint">
-              {listing.maxGuests !== null && `Suitable for up to ${listing.maxGuests} · `}{homeTypeCopy.en.options[listing.roomType]}
-              {listing.roomType === "shared" && listing.flatmateCount ? ` · shared with ${listing.flatmateCount}` : ""}
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
+              {listing.maxGuests !== null && <span className="inline-flex items-center gap-1">
+                <ListingInfoIcon name="capacity" />Suitable for up to {listing.maxGuests}
+              </span>}
+              <span className="inline-flex items-center gap-1">
+                <ListingInfoIcon name="home-type" />{homeTypeCopy.en.options[listing.roomType]}
+              </span>
+              {listing.roomType === "shared" && listing.flatmateCount ? <span className="inline-flex items-center gap-1">
+                <ListingInfoIcon name="people" />shared with {listing.flatmateCount}
+              </span> : null}
             </p>
           </div>
         </Link>

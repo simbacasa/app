@@ -293,3 +293,7 @@ Boris should confirm the final bilingual contract, tax and invoice wording, volu
 ## Publishing public-link permission
 
 Migration 0087 adds default-off public-link permissions for Home Offers and Home Searches without backfilling existing posts. The signed-out NoticeGlobe remains separate from the shared preview. Apply 0087 to the verified staging database before running code that reads the new columns and verify opt-in, withdrawal and existing post access in staging acceptance. Hosted migration approval remains required.
+
+## Accommodation capacity icon
+
+Home Offers use a bed-and-person icon for accommodation capacity. The people icon identifies existing household members and Home Search party size. This update has no schema dependencies and does not change posting or search behaviour.

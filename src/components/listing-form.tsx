@@ -570,7 +570,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               !publicLocation?.neighbourhood && countryName(selectedCity.country, locale)].filter(Boolean).join(", ") : cityHint },
             { label: "Home type", icon: "house", value: homeTypeCopy[locale].options[roomType] },
             { label: "Availability", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
-            { label: "Guests", icon: "people", value: maxGuests ? `Suitable for up to ${maxGuests} ${String(maxGuests) === "1" ? "person" : "people"}` : null },
+            { label: "Guests", icon: "capacity", value: maxGuests ? `Suitable for up to ${maxGuests} ${String(maxGuests) === "1" ? "person" : "people"}` : null },
             { label: "Length of stay", value: !openEnded && (minNights || maxNights) ? stayLengthLabel(Number(minNights) || null, Number(maxNights) || null) : null },
             { label: "Rent before additional costs", value: previewAmounts.recurringMandatoryCost
               ? quotedRates(previewAmounts).map(([period, cents]) => formatRate(cents, period, currency, locale)).join(" · ") : null },
