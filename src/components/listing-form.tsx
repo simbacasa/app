@@ -591,10 +591,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}
             {description.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{description}</p>}
           </PublishingReview>
-          <ReviewPrivacy offer>
+          <ReviewPrivacy offer telegramSharingAvailable={telegramListingSharing}>
             {publicSharingOption}
-            {telegramOption}
           </ReviewPrivacy>
+          {telegramOption}
         </>
       ) : !wizard && (
         <>

@@ -1,3 +1,4 @@
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -12,7 +13,6 @@ import { type HousingRequest, type listMemberSearches } from "@/lib/requests";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { profileStickerFrame } from "./polaroid";
 import { PreviewContactRow } from "@/components/member-contact-row";
-import { Icon } from "@/components/v3/kit";
 
 type SearchMemberRow = Awaited<ReturnType<typeof listMemberSearches>>[number]["member"];
 type SearchMember = Omit<SearchMemberRow, "profileSticker"> & Partial<Pick<SearchMemberRow, "profileSticker">>;
@@ -51,7 +51,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   ].filter(Boolean).join(" · ");
   const portrait = <ProfileSticker size={discovery ? "medium" : "full"} name={name} image={identity?.image} preferences={identity?.profileSticker}
     className={discovery ? undefined : "mx-auto max-w-40"} />;
-  const headingClass = "public-card-title text-petrol-deep no-underline underline-offset-2";
+  const headingClass = "public-card-title flex min-w-0 items-start gap-1 text-petrol-deep no-underline underline-offset-2";
   const description = publishedSearchHomeTypes[locale][request.roomType];
   return (
     <article data-discovery-card="search" data-listing-group={!previewOnly || undefined} className={`${profileStickerFrame} relative !pb-2 sm:!pb-2`}>
@@ -60,20 +60,22 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           data-postcard-sticker={discovery || undefined} aria-label={`${description} · ${where}`}
           className={`block ${discovery ? "" : "px-2 pt-2"}`}>{portrait}</Link>}
       <div className="min-w-0" data-postcard-copy={discovery || undefined} data-seeker-copy>
-        {previewOnly ? <p className={headingClass}>{description}</p> : (
+        {previewOnly ? <p className={headingClass}><ListingInfoIcon name="home-type" /><span>{description}</span></p> : (
           <Link prefetch={false} href={destination} data-listing-trigger data-listing-label
-            data-seeker-heading={!homepage || undefined} className={`block ${headingClass}`}>
-            {description}
+            data-seeker-heading={!homepage || undefined} className={headingClass}>
+            <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
             {homepage && where && <span className="sr-only"> · {where}</span>}
           </Link>
         )}
-        {where && <p className="mt-1 truncate text-sm text-ink-muted" title={where}>{where}</p>}
+        {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
+          <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
+        </p>}
         {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
-          <Icon name="calendar" className="mt-0.5 size-4" />
+          <ListingInfoIcon name="dates" />
           <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale)}</span>
         </p>}
         {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
-          <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
+          <ListingInfoIcon name="dates" />
           <span>{compactDateRange(first.startDay, first.endDay, locale)}
             {secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
               {discovery ? "" : " · "}{secondaryDates}

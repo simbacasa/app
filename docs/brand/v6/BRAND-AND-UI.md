@@ -62,3 +62,9 @@ Share a home and Post your search use the same signature teal primary action wit
 Keep related fields together with consistent label spacing and editorial dividers. Review places the optional public-link setting with visibility guidance. The Home Offer declaration and its guide link share a separate section beneath it.
 
 Successful publishing uses the approved Savanna Island scene. The original sprite pins a house or search postcard and celebrates. It plays once for 4.8 seconds and settles on the final frame. Show the final frame immediately for reduced motion. The primary action opens the post. My Posts is secondary. Both actions are available during playback.
+
+### Pixel icon families
+
+Use illustrated pixel icons for navigation, categories, listing facts and community guidance. Listing information uses the approved location, dates, home type and people PNGs at 24 × 24 CSS pixels beside their text labels. Keep the approved source art, transparency and proportions.
+
+Use monochrome teal pixel icons for functional controls such as closing a window, expanding a section, filtering and moving between views. Keep existing labels and focus treatment.

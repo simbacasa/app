@@ -1,7 +1,7 @@
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { AvailabilityDialog } from "@/components/availability-dialog";
 import { availabilityOverview } from "@/lib/availability-overview";
-import { Icon } from "@/components/v3/kit";
 import { AvailabilityMonths } from "@/components/availability-months";
 import { listingDetailCopy, type ListingLocale } from "@/lib/listing-detail-copy";
 import { calendarMonth, fromDayNumber, rentalDateHint, rentalDateRange, todayInBerlin } from "@/lib/dates";
@@ -86,7 +86,7 @@ export function AvailabilityCalendar({
   return (
     <div>
       <div className="flex items-start gap-2">
-        <Icon name="calendar" className="mt-0.5 size-4 text-petrol" />
+        <ListingInfoIcon name="dates" />
         <div className="min-w-0">
           <p className="text-xs text-ink-muted" id="listing-available-dates">{copy.available}{!open && ` · ${rentalDateHint[locale]}`}</p>
           <ul className="mt-0.5 space-y-0.5" aria-labelledby="listing-available-dates">

@@ -1,3 +1,4 @@
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
@@ -265,7 +266,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
         <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
         {price && <p className="mt-1 text-sm font-semibold monetary-amount text-petrol">{price}</p>}
         {dates && <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-muted">
-          <Icon name="calendar" className="mt-0.5 size-4 shrink-0 text-petrol" />{dates}
+          <ListingInfoIcon name="dates" />{dates}
         </p>}
       </div>
     </div>

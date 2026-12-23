@@ -413,10 +413,10 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             ]}>
             {note.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{note}</p>}
           </PublishingReview>
-          <ReviewPrivacy>
+          <ReviewPrivacy telegramSharingAvailable={telegramListingSharing}>
             {publicSharingOption}
-            {telegramOption}
           </ReviewPrivacy>
+          {telegramOption}
         </>
       ) : !wizard && (
         <>

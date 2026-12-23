@@ -1,3 +1,4 @@
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
@@ -259,7 +260,10 @@ export default async function ListingPage({ params, searchParams }: {
       <div className={styles.spread}>
         <header className={styles.offerHeader}>
           <h1 id="listing-title" className={styles.headline} data-long-title={listing.title.length > 105 ? "extra" : listing.title.length > 70 ? "long" : undefined}>{listing.title}</h1>
-          <p className="mt-2 text-sm text-ink-muted">{place} · {homeType}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+            <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="location" />{place}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="home-type" />{homeType}</span>
+          </div>
         </header>
 
         <div className={`${styles.media} ${styles.frame}`}>

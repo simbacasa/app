@@ -1,3 +1,4 @@
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { accommodationQuote, formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { PixelIcon } from "@/components/brand/v2/analog";
@@ -182,7 +183,7 @@ function FitsStamp({ flexibleNights }: { flexibleNights: number }) {
 function Area({ area }: { area: string }) {
   return (
     <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted">
-      <PixelIcon name="location" size={12} className="shrink-0 text-petrol" />
+      <ListingInfoIcon name="location" />
       <span className="truncate">{area}</span>
     </p>
   );
@@ -246,16 +247,20 @@ function StayPrice({ listing, stay, partial = false, locale }:
 
 /** One quiet line of the facts that decide whether a place is for you. */
 function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap?: boolean; locale: "en" | "de" }) {
-  const facts = [
-    homeTypeCopy[locale].options[listing.roomType],
-    listing.maxGuests !== null && `suitable for up to ${listing.maxGuests}`,
-  ];
-  if (listing.roomType === "shared" && listing.flatmateCount) facts.push(listingDetailCopy[locale].flatmates(listing.flatmateCount));
-  if (listing.flintaOnly) facts.push("FLINTA only");
+  const occupancy = [
+    listing.maxGuests !== null ? `suitable for up to ${listing.maxGuests}` : null,
+    listing.roomType === "shared" && listing.flatmateCount ? listingDetailCopy[locale].flatmates(listing.flatmateCount) : null,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <p className="mt-2.5 text-xs text-ink-muted flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span>{facts.join(" · ")}</span>
+    <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <ListingInfoIcon name="home-type" />{homeTypeCopy[locale].options[listing.roomType]}
+      </span>
+      {occupancy && <span className="inline-flex min-w-0 items-center gap-1">
+        <ListingInfoIcon name="people" />{occupancy}
+      </span>}
+      {listing.flintaOnly && <span>FLINTA only</span>}
       {swap && (
         <span className="inline-flex items-center gap-1 text-petrol font-medium"
               title="The host is open to swapping this place">

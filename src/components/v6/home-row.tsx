@@ -1,3 +1,4 @@
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
@@ -13,7 +14,6 @@ import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { cardPhotoAspect, cardPhotoFrame, polaroidGridCard } from "./polaroid";
 import { advertisedPrice } from "@/lib/accommodation-cost";
-import { Icon } from "@/components/v3/kit";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
 
@@ -77,13 +77,20 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             <Link prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 text-petrol-deep no-underline underline-offset-2">
               {home.title}
             </Link>}
-          <p className="mt-1 truncate text-sm text-ink-muted" title={home.area}>{home.area} · {homeTypeCopy[locale].options[home.roomType]}</p>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-muted">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={home.area}>
+              <ListingInfoIcon name="location" /><span className="truncate">{home.area}</span>
+            </span>
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+              <ListingInfoIcon name="home-type" /><span className="min-w-0">{homeTypeCopy[locale].options[home.roomType]}</span>
+            </span>
+          </div>
           {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
-            <Icon name="calendar" className="mt-0.5 size-4" />
+            <ListingInfoIcon name="dates" />
             <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale)}</span>
           </p>}
           {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
-            <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
+            <ListingInfoIcon name="dates" />
             <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span>{rentalDateRange(next.startDay, next.endDay, locale)}
               {(later.length > 0 || tentative) && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
                 {later.length > 0 && <>{discovery ? "" : " · "}+{later.length} {de ? "weitere" : "more"}</>}
