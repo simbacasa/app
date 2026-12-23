@@ -12,12 +12,23 @@ import type { Block } from "./matching";
 
 /** A published home for Explore: the noticeboard card plus what the fit meter needs. */
 export interface ExploreHome extends ShowcaseHome {
+  // Required, though optional on the card: a home without them would show and filter by rent alone.
+  mandatoryCosts: typeof listings.$inferSelect.mandatoryCosts;
+  utilityStatus: typeof listings.$inferSelect.utilityStatus;
+  recurringMandatoryCost: typeof listings.$inferSelect.recurringMandatoryCost;
+  oneTimeMandatoryCostCents: typeof listings.$inferSelect.oneTimeMandatoryCostCents;
   neighbourhood: string | null;
   city: string; country: string; lat: number; lng: number;
   propertyDetails: typeof listings.$inferSelect.propertyDetails;
   utilitiesIncluded: boolean | null; anmeldung: boolean; petsAllowed: boolean; flintaOnly: boolean;
   blocks: Block[]; minNights: number | null; maxNights: number | null; maxGuests: number | null;
   priceNightCents: number | null; priceWeekCents: number | null; priceMonthCents: number | null;
+}
+
+/** Null when the host didn't say, so the price isn't marked as having extra costs. */
+function utilitiesIncluded(row: Pick<typeof listings.$inferSelect, "utilityStatus" | "utilitiesIncluded">) {
+  const status = readUtilityStatus(row.utilityStatus, row.utilitiesIncluded);
+  return status === null ? null : status === "included";
 }
 
 /** Every eligible published home, newest first. */
@@ -38,8 +49,9 @@ export async function exploreHomes(includeGallery = false): Promise<ExploreHome[
   return rows.map((r) => ({
     id: r.id, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)?.[0] ?? null, photoKeys: galleries.get(r.id),
     fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
+    mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents,
     roomType: r.roomType, flatmateCount: r.flatmateCount, createdAt: Number(r.createdAt), city: r.city, country: r.country, lat: r.lat, lng: r.lng,
-    propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: readUtilityStatus(r.utilityStatus, r.utilitiesIncluded) === "included", anmeldung: r.anmeldung,
+    propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: utilitiesIncluded(r), anmeldung: r.anmeldung,
     petsAllowed: r.petsAllowed, flintaOnly: r.flintaOnly,
     blocks: blocks.get(r.id) ?? [], openEndedStartDay: r.openEndedStartDay, tentativeDays: tentative.get(r.id) ?? [], minNights: r.minNights, maxNights: r.maxNights, maxGuests: r.maxGuests,
     priceNightCents: r.priceNightCents, priceWeekCents: r.priceWeekCents,

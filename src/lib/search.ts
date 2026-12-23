@@ -289,6 +289,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     else if (amount <= limit) exact.push(listing);
     else overBudget.push(listing);
   }
+  exact.sort((a, b) => (quote(a)?.totalCents ?? Infinity) - (quote(b)?.totalCents ?? Infinity) || a.id - b.id);
   const nearMisses = [...overBudget, ...relaxedRows.map(toResult)]
     .map((listing) => {
       const limit = budgetInListingCurrency(listing);
