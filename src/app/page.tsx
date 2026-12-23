@@ -6,7 +6,7 @@ import { destinationKey } from "@/lib/noticeglobe-destination-rules";
 import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
 import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
-import { noticeGlobeCityApplication, noticeGlobeApplicationAction, type NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
+import { communityEntryAction, noticeGlobeCityApplication, noticeGlobeApplicationAction, type NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { type GlobeFilter } from "@/lib/noticeglobe";
 import { ApplicationNotice } from "@/components/application-notice";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -54,7 +54,7 @@ export default async function HomePage({ searchParams }: {
   const invitation = inviter && invite && inviter.id !== viewer?.id
     ? noticeGlobeApplicationAction(viewer, locale, invite)
     : null;
-  const welcomeAction = homepageWelcomeAction(viewer, locale, invitation ?? application);
+  const welcomeAction = admitted ? null : communityEntryAction(viewer, locale, invitation ?? application);
   const showCommunity = !admitted && !viewer?.joinRequestedAt && viewer?.memberStatus !== "member"
     && viewer?.memberStatus !== "rejected" && !viewer?.isBanned;
   const finalGlobeReview = admitted && process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
@@ -81,17 +81,8 @@ export default async function HomePage({ searchParams }: {
   );
 }
 
-function homepageWelcomeAction(viewer: User | null, locale: "en" | "de", application: ReturnType<typeof noticeGlobeApplicationAction>) {
-  const de = locale === "de";
-  const href = application?.href ?? (de ? "/join?lang=de" : "/join");
-  if (viewer?.isBanned || viewer?.memberStatus === "rejected") return null;
-  if (!viewer) return { href, label: de ? "Teil der Community werden" : "Join the community" };
-  if (application) return { href, label: application.label, note: application.message };
-  return { href, label: de ? "Teil der Community werden" : "Join the community" };
-}
-
 function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, locale }: {
-  loggedOut: boolean; admitted: boolean; showInvitation: boolean; welcomeAction: ReturnType<typeof homepageWelcomeAction>;
+  loggedOut: boolean; admitted: boolean; showInvitation: boolean; welcomeAction: NoticeGlobeApplicationAction | null;
   action?: string; locale: "en" | "de";
 }) {
   const de = locale === "de";
@@ -127,7 +118,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
                   <Image src="/brand/mascot/lion-welcome-bow.svg" alt="" width={34} height={20} />
                 </span>
               </p>}
-              {welcomeAction?.note && !admitted && <p className="text-sm text-ink-muted">{welcomeAction.note}</p>}
+              {!loggedOut && welcomeAction?.message && <p className="text-sm text-ink-muted">{welcomeAction.message}</p>}
             </div>
             {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : welcomeAction && (
               <div className="landing-community-actions">
