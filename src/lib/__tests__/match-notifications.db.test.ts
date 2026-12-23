@@ -392,7 +392,9 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   expect(mail[1].subject).toMatch(/^A new home matching your search in /);
   expect(mail[1].htmlbody).toContain(`searchAlerts=off&amp;searchAlert=${primary}`);
   expect(mail[1].textbody).toContain("One new home matching your search criteria");
-  expect(mail[1].htmlbody).toContain(`/api/shared-cover/${offer}`);
+  // This fixture has a photograph, but the owner has not enabled public sharing.
+  expect(mail[1].htmlbody).not.toContain(`/api/shared-cover/${offer}`);
+  expect(mail[1].htmlbody).toContain(`/listing/${offer}`);
   expect(mail[1].htmlbody).toContain("See all matching homes");
   expect(mail[1].htmlbody).toContain("/my-listings");
   expect(mail[1].textbody.split("One email offer")).toHaveLength(2);
