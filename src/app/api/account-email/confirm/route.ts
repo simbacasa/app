@@ -16,7 +16,9 @@ export async function POST(request: Request) {
   if (viewer && !viewer.isBanned && viewer.accountEmailVerifiedAt && !(await pendingAccountEmail(viewer.id))) {
     const activatedWithEmail = success && viewer.communityActivatedAt
       && viewer.communityActivatedAt.getTime() === viewer.accountEmailVerifiedAt.getTime();
-    const next = activatedWithEmail ? "/join/activate" : viewer.onboardingCompletedAt ? "/profile" : "/join";
+    const next = activatedWithEmail ? "/join/activate"
+      : viewer.memberStatus === "pending" && viewer.joinRequestedAt ? "/join?step=status"
+      : viewer.onboardingCompletedAt ? "/profile" : "/join";
     return redirect(next);
   }
 
