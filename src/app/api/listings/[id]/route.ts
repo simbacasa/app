@@ -18,7 +18,7 @@ import {
   saveListing, getListing, setListingStatus,
   activeListingCount, MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS,
 } from "@/lib/listings";
-import { geocodePublicLocation } from "@/lib/geo";
+import { geocodeOfferEditLocation, retainOfferLocation } from "@/lib/geo";
 import { deletePhoto, listingPhotoError, OFFER_PHOTO_REQUIRED } from "@/lib/photos";
 import { requireActivatedMember, requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
@@ -85,7 +85,7 @@ export async function PUT(
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
-    const geo = await geocodePublicLocation(parsed.data.publicLocation);
+    const geo = await geocodeOfferEditLocation(parsed.data.publicLocation, existing);
     if (!geo.ok) return Response.json({ error: geo.message }, { status: 400 });
 
     if (!await checkNewListingPhotos(parsed.data.photoKeys, existing.photoKeys)) {
@@ -106,7 +106,8 @@ export async function PUT(
     }, async (tx, freeCorrection) => {
       const [previous] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id)).for("update");
       const current = await getListing(id, tx);
-      if (!previous || !current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address) return false;
+      if (!previous || !current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address
+        || ("reuseStored" in geo.result && !retainOfferLocation(parsed.data.publicLocation, current))) return false;
       const originalCopy = current.correctionBaseline ?? current;
       const baseline = freeCorrection ? {
         title: comparableCopy(originalCopy.title, addresses),

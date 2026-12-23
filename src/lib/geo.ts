@@ -136,6 +136,36 @@ export type GeocodeOutcome =
   | { ok: false; reason: "not_found" | "unavailable"; message: string };
 
 /** Resolve only a confirmed city and an optional known neighbourhood. */
+type StoredOfferLocation = Pick<GeocodeResult, "city" | "country" | "lat" | "lng"> & {
+  neighbourhood: string | null;
+  cityProviderId?: string | null;
+};
+
+export function retainOfferLocation(
+  input: Parameters<typeof geocodePublicLocation>[0], stored: StoredOfferLocation,
+) {
+  const name = (value: string | null) => value?.trim().toLowerCase() || null;
+  if (!name(stored.city) || !/^[A-Z]{2}$/.test(stored.country)
+    || !Number.isFinite(stored.lat) || Math.abs(stored.lat) > 90
+    || !Number.isFinite(stored.lng) || Math.abs(stored.lng) > 180
+    || name(input.city) !== name(stored.city) || input.country !== stored.country
+    || name(input.neighbourhood) !== name(stored.neighbourhood)
+    || (input.providerId && input.providerId !== stored.cityProviderId)) return null;
+
+  return {
+    city: stored.city, country: stored.country, lat: stored.lat, lng: stored.lng,
+    publicLocation: { neighbourhood: stored.neighbourhood, cityLat: stored.lat, cityLng: stored.lng },
+    reuseStored: true as const,
+  };
+}
+
+export async function geocodeOfferEditLocation(
+  input: Parameters<typeof geocodePublicLocation>[0], stored: StoredOfferLocation,
+) {
+  const retained = retainOfferLocation(input, stored);
+  return retained ? { ok: true as const, result: retained } : geocodePublicLocation(input);
+}
+
 export async function geocodePublicLocation(input: {
   city: string; country: string; providerId?: string; neighbourhood: string | null;
 }): Promise<GeocodeOutcome> {
