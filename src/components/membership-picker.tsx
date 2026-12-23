@@ -10,7 +10,7 @@ import {
   type AnnualContributionOption, type MembershipInterval,
 } from "@/lib/membership-contribution";
 
-export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, onContributionChange, taxNote, editorial = false, contributionPreview = false }: {
+export function MembershipPicker({ onContinue, locale = "en", initial, initialOption, fixedInterval = "year", action, beforeAction, onContributionChange, taxNote, editorial = false, compact = false, contributionPreview = false }: {
   onContinue?: (amount: number, interval: MembershipInterval, option?: AnnualContributionOption) => void;
   locale?: MembershipLocale;
   initial?: number;
@@ -21,6 +21,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   beforeAction?: (amount: number, interval: MembershipInterval) => ReactNode;
   taxNote?: string | null;
   editorial?: boolean;
+  compact?: boolean;
   contributionPreview?: boolean;
 }) {
   const de = locale === "de";
@@ -65,7 +66,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   </div>;
 
   return <div className="space-y-4">
-    {annual && <fieldset className={`grid min-w-0 md:auto-rows-fr md:grid-cols-3 ${editorial ? "gap-2.5 md:gap-3" : "gap-3"}`}>
+    {annual && <fieldset className={`grid min-w-0 ${compact ? "" : "md:auto-rows-fr md:grid-cols-3"} ${editorial ? "gap-2.5 md:gap-3" : "gap-3"}`}>
       <legend className="sr-only">{de ? "Jahresbeitrag auswählen" : "Choose an annual contribution"}</legend>
       {options.map(({ key, label, artwork, animation, description }) => {
         const selected = key === option;

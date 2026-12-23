@@ -1,3 +1,4 @@
+import { loadPersonalMembership } from "@/lib/personal-membership";
 import { invitationConnections, type InvitationConnectionPerson } from "@/lib/invitation-connections";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { supportPreviewEnabled } from "@/lib/support-preview";
@@ -40,8 +41,6 @@ import type { User } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { pendingAccountEmail } from "@/lib/account-email";
-import { PersonalMembership } from "@/components/personal-membership";
-import { loadPersonalMembership } from "@/lib/personal-membership";
 import { EditProfileTrigger, ProfileAccountActions } from "./controls";
 import styles from "./view.module.css";
 
@@ -104,8 +103,6 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const searchTitles = publishedSearchHomeTypes[locale];
   const application = owner && !onboardingReady(owner) ? noticeGlobeApplicationAction(owner, locale) : null;
 
-  const billing = billingInformation?.billing ?? null;
-  const membershipPayments = billingInformation?.payments ?? [];
   const membershipLocale = owner ? legalLanguage((await cookies()).get(legalLanguageCookie)?.value ?? locale) : locale;
   const editableProfile = owner && !owner.isBanned ? {
     name: owner.name, bio: owner.bio, socialUrl: owner.socialUrl, profileAnswers: owner.profileAnswers, image: owner.image, profileSticker: owner.profileSticker,
@@ -252,11 +249,10 @@ export async function MemberProfile({ id, lang, owner, next }: {
         canInvite={onboardingReady(owner)}
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
-        suggestedEmail={billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
+        suggestedEmail={billingInformation?.billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
         de={de}
-        membershipTitle={membershipLocale === "de" ? "Deine Mitgliedschaft" : "Your membership"}
-        membershipContent={!owner.isBanned && <PersonalMembership user={owner} billing={billing} payments={membershipPayments} available={billingInformation?.available ?? false} locale={membershipLocale} />}
+        membershipHref={`/membership?lang=${membershipLocale}`}
         connectionVisibility={onboardingReady(owner) ? connections.visible : undefined}
         invitationHidden={owner.invitedById ? owner.invitationHistoryHidden : undefined}
         />

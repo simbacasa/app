@@ -46,10 +46,10 @@ export function EditProfileTrigger({ profile, next, photograph = false, introduc
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, connectionVisibility, invitationHidden, supportHref }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
-  membershipContent?: ReactNode; membershipTitle: string; connectionVisibility?: boolean; invitationHidden?: boolean; supportHref?: string;
+  membershipContent?: ReactNode; membershipTitle?: string; membershipHref?: string; connectionVisibility?: boolean; invitationHidden?: boolean; supportHref?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -97,8 +97,9 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     <div className={supportHref ? styles.profileGrid : "grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-4"}>
       {!isBanned && <>
         <MyPostsLink className={actionClass}><Icon name="my-posts" /> {de ? "Meine Beiträge" : "My Posts"}</MyPostsLink>
+        {membershipHref ? <Link href={membershipHref} className={actionClass}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</Link> :
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
-          onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</button>
+          onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</button>}
         {canInvite && <InviteTrigger className={actionClass}>
           <Image alt="" src="/landing/community-together.png" width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />
           {de ? "Freunde einladen" : "Invite a friend"}
@@ -113,7 +114,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
       </Link>}
     </div>
 
-    {membershipOpen && membershipContent && <RetroDialog title={declarationTitle ?? membershipTitle} lockScroll seafoam onClose={() => {
+    {membershipOpen && membershipContent && <RetroDialog title={declarationTitle ?? membershipTitle ?? "Membership"} lockScroll seafoam onClose={() => {
       setMembershipOpen(false);
       setDeclarationTitle(undefined);
       requestAnimationFrame(() => membershipTrigger.current?.focus({ preventScroll: true }));

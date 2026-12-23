@@ -4,18 +4,27 @@ import { Notification } from "@/components/v6/notification";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
+import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import Image from "next/image";
 import { RecurringMembershipCheckout } from "@/components/recurring-membership-checkout";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { membershipCopy, membershipLocale } from "@/lib/membership-copy";
-import { billingFor, membershipHistory } from "@/lib/membership-renewal";
+import { redirect } from "next/navigation";
+import { readContractConfirmation } from "@/lib/membership-contract-email";
+import { syncBillingEmail } from "@/lib/membership-renewal";
+import { loadPersonalMembership, personalMembership } from "@/lib/personal-membership";
+import { PersonalMembership } from "@/components/personal-membership";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
+import { supportPreviewEnabled } from "@/lib/support-preview";
+import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { ANNUAL_CONTRIBUTION_EUROS, recurringContributionCents } from "@/lib/membership-contribution";
 import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
 import { formatDay, todayInBerlin } from "@/lib/dates";
 import { chargingHasStarted, publishingNow } from "@/lib/publishing-rights";
 import { currentUser } from "@/lib/session";
-import { isStripeConfigured, membershipEnd } from "@/lib/stripe-membership";
+import { isStripeConfigured } from "@/lib/stripe-membership";
 
 export const metadata = { title: "Membership · SimbaCasa", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -41,35 +50,87 @@ const membershipDetails = {
   ],
 };
 
-export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
+export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; recover?: string; paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
   const launchEnded = chargingHasStarted(publishingNow());
-  const [viewer, { paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
-  const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
-  const recurring = membershipPaymentsEnabled();
+  const [user, { checkout, billing: portal, recover, paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
+  const viewer = user && !user.isBanned ? user : null;
   const locale = membershipLocale(lang);
   const de = locale === "de";
-  const taxNote = de ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT.";
+  const invoice = typeof recover === "string" && /^in_[A-Za-z0-9_]+$/.test(recover) ? recover : null;
+  if (!viewer && !user && (invoice || checkout === "returned" || portal === "returned")) {
+    const resume = new URLSearchParams({ lang: locale });
+    if (invoice) resume.set("recover", invoice);
+    if (checkout === "returned") resume.set("checkout", checkout);
+    if (portal === "returned") resume.set("billing", portal);
+    redirect(`/sign-in?${new URLSearchParams({ next: `/membership?${resume}` })}`);
+  }
+  const recurring = membershipPaymentsEnabled();
   const copy = membershipCopy[locale];
-  const billing = recurring && viewer ? await billingFor(viewer.id) : null;
-  const payments = isStripeConfigured() && /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "");
-  const hasSubscription = billing?.subscriptionId && !["canceled", "incomplete_expired", "withdrawn"].includes(billing.status);
-  // The return view only reads previously confirmed payment records.
-  const justPaid = viewer && paid && payments ? (await membershipHistory(viewer.id)).find(period => period.externalRef === paid)?.endsAt ?? null : null;
-  const endsAt = viewer ? justPaid ?? await membershipEnd(viewer.id) : null;
-  const until = endsAt && formatDay(todayInBerlin(endsAt));
-  const checkoutState = !viewer ? "visitor" : onboardingReady(viewer) ? "ready" : "joining";
-  const showCheckoutConsent = recurring && checkoutState === "ready" && !hasSubscription && !until;
-  if (viewer && justPaid && justPaid > new Date()) {
-    const payment = (await membershipHistory(viewer.id)).find(term => term.source === "payment" && term.externalRef === paid);
-    return <div className="mx-auto max-w-xl px-5 py-6 sm:py-10">
-      <MembershipCelebration locale={locale} periodEnd={justPaid} cents={payment?.amountCents} />
+  const taxNote = de ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT.";
+  const annualAmount = interval !== "month" ? recurringContributionCents(amount, "year", option) : null;
+  let membership = viewer ? await loadPersonalMembership(viewer.id) : null;
+  if (portal === "returned" && viewer && membership?.billing?.customerId) {
+    await syncBillingEmail(membership.billing.customerId).catch(() => undefined);
+    membership = await loadPersonalMembership(viewer.id);
+  }
+  const { billing, payments, available } = membership ?? { billing: null, payments: [], available: true };
+  if (invoice && billing?.failedInvoiceId === invoice && ["past_due", "unpaid"].includes(billing.status)) {
+    redirect(`/api/membership/recover?${new URLSearchParams({ invoice, lang: locale })}`);
+  }
+  const now = new Date();
+  const paidTerm = checkout === "returned" && billing?.status === "active" && billing.subscriptionId
+    ? payments.find(payment => payment.source === "payment" && payment.amountCents && payment.amountCents > 0
+      && payment.externalRef?.startsWith(`renewal:${billing.subscriptionId}:`)
+      && payment.startsAt <= now && payment.endsAt > now)
+    : null;
+  if (viewer && paidTerm) {
+    const confirmationLocale = billing?.locale ?? locale;
+    const contract = await readContractConfirmation(viewer.id, billing?.subscriptionId ?? undefined);
+    return <div data-focused-screen className="mx-auto max-w-xl px-5 py-6 sm:py-10">
+      <MembershipCelebration locale={confirmationLocale} periodEnd={paidTerm.endsAt} cents={paidTerm.amountCents}
+        renewalAt={!billing?.cancelAt && billing?.renewalAt && billing.renewalAt > now ? billing.renewalAt : null} />
+      {contract && <a className="v6-link mt-3 inline-flex min-h-11 items-center" href="/api/membership/contract">
+        {confirmationLocale === "de" ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
+      </a>}
+      <ReturnToPublishingDraft german={confirmationLocale === "de"} ownerId={viewer.id} paid canResume checkoutReturned />
     </div>;
   }
+  const justPaid = viewer && paid && isStripeConfigured() && /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "")
+    ? payments.find(period => period.externalRef === paid && period.endsAt > now) : null;
+  if (justPaid) {
+    return <div className="mx-auto max-w-xl px-5 py-6 sm:py-10">
+      <MembershipCelebration locale={locale} periodEnd={justPaid.endsAt} cents={justPaid.amountCents} />
+    </div>;
+  }
+  const checkoutState = !viewer ? "visitor" : onboardingReady(viewer) ? "ready" : "joining";
+  const { current, paidHistory } = personalMembership(billing, payments, now);
+  const hasSubscription = billing?.subscriptionId && !["canceled", "incomplete_expired", "withdrawn"].includes(billing.status);
+  const endsAt = !hasSubscription && !current ? payments.find(period => period.endsAt > now)?.endsAt : null;
+  if (viewer && (!available || hasSubscription || current || endsAt || checkout === "returned")) {
+    return <div className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background shadow-[3px_3px_0_color-mix(in_srgb,var(--color-petrol-deep)_26%,transparent)]">
+      <WindowTitleBar label={<h1>{de ? "Deine Mitgliedschaft" : "Your membership"}</h1>}
+        action={<LegalLanguageSelector locale={locale} titleBar />} />
+      <div className="space-y-3 p-4 sm:p-5">
+        <HistoryBack fallback="/profile">{de ? "Zurück" : "Back"}</HistoryBack>
+        {endsAt && <Notification>{de ? "Veröffentlichen möglich bis" : "Publishing access until"} {formatDay(todayInBerlin(endsAt))}.</Notification>}
+        <PersonalMembership user={viewer} billing={billing} payments={payments} available={available}
+          locale={locale} checkout={checkout} standalone contributionLocked={Boolean(endsAt)} />
+        {supportPreviewEnabled() && <Link href={`/profile/support?lang=${locale}&from=membership`} className="v6-link inline-flex min-h-11 items-center text-sm">
+          {de ? "SimbaCasa unterstützen" : "Support SimbaCasa"}
+        </Link>}
+      </div>
+    </div>;
+  }
+  const showCheckoutConsent = recurring && checkoutState === "ready";
+  const applicationStep = viewer && checkoutState === "joining" ? noticeGlobeApplicationAction(viewer, locale) : null;
+  const expired = checkoutState === "ready" && (paidHistory.length > 0 || billing?.status === "canceled");
+  const pendingCheckout = checkoutState === "ready" && billing?.status === "pending" && Boolean(billing.checkoutId);
+  const freeLaunch = checkoutState === "ready" && inFreeLaunch(now);
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-1 pb-8 sm:px-8 sm:pt-6" lang={locale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <HistoryBack fallback="/" />
+        <HistoryBack fallback="/">{de ? "Zurück" : "Back"}</HistoryBack>
         <LegalLanguageSelector locale={locale} />
       </div>
 
@@ -89,23 +150,32 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         <h2 id="membership-annual" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">
           {de ? "Wähle deinen Roar." : "Choose your roar."}
         </h2>
-        {!hasSubscription && !until && <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
           {de ? "Alle drei Optionen bieten dieselben Vorteile. Wähle den Beitrag, der für dich passt."
             : "All three options include the same membership benefits. Choose the contribution that feels right for you."}
-        </p>}
-        {until && (
-          <Notification tone={justPaid ? "success" : "info"} className="mt-5">
-            {justPaid && (de ? "Danke! " : "Thank you! ")}
-            {de ? "Deine Mitgliedschaft läuft bis zum" : "Your membership runs until"} <strong>{until}</strong>.
-          </Notification>
-        )}
+        </p>
+        {applicationStep && <Notification className="mt-3">
+          {applicationStep.message}
+          <Link className="v6-link ml-2" href={`${applicationStep.href}${applicationStep.href.includes("?") ? "&" : "?"}${new URLSearchParams({ next: `/membership?lang=${locale}` })}`}>
+            {applicationStep.label}
+          </Link>
+        </Notification>}
+        {expired && <Notification className="mt-3">{billing?.status === "withdrawn"
+          ? (de ? "Deine zahlende Mitgliedschaft wurde widerrufen." : "Your paid membership was withdrawn.")
+          : (de ? "Deine zahlende Mitgliedschaft ist beendet. Wähle einen Beitrag, um sie zu erneuern."
+            : "Your paid membership has ended. Choose a contribution to renew.")}</Notification>}
+        {freeLaunch && <Notification className="mt-3">{de
+          ? "Während der Startphase kannst du kostenlos veröffentlichen."
+          : "You can publish for free during our launch. Contributing now is optional."}</Notification>}
+        {pendingCheckout && <Notification className="mt-3">
+          {de ? "Es gibt einen begonnenen Zahlungsvorgang. Du kannst unten zur Zahlung zurückkehren."
+            : "You’ve started a payment. You can return to checkout below."}
+        </Notification>}
         <div id="choose-contribution" className="scroll-mt-4" />
-        {hasSubscription || until ? (
-          <Link href={`/profile/membership?lang=${locale}`} className="btn btn-primary mt-5">{membershipCopy[locale].manage}</Link>
-        ) : recurring ? (
+        {recurring ? (
           <div className="mt-3 sm:mt-5">
             <RecurringMembershipCheckout editorial state={checkoutState}
-              locale={locale} amount={annualAmount === null ? ANNUAL_CONTRIBUTION_EUROS.mighty : annualAmount / 100} initialOption={annualAmount !== null && option === "custom" ? "custom" : undefined} ownerId={viewer?.id} taxNote={taxNote} />
+              locale={locale} amount={annualAmount === null ? (pendingCheckout && billing?.billingInterval === "year" ? billing.contributionCents / 100 : ANNUAL_CONTRIBUTION_EUROS.mighty) : annualAmount / 100} initialOption={annualAmount !== null && option === "custom" ? "custom" : undefined} ownerId={viewer?.id} taxNote={taxNote} />
           </div>
         ) : (
           <>
@@ -122,6 +192,10 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
       </section>
+
+      {viewer && paidHistory.length > 0 && <div className="mt-4 border-t border-line pt-2">
+        <PersonalMembership user={viewer} billing={billing} payments={payments} locale={locale} historyOnly />
+      </div>}
 
       <div className="mt-7 space-y-7 sm:mt-8 sm:space-y-8">
         <section aria-labelledby="membership-community">

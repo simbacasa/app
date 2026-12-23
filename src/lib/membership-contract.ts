@@ -1,6 +1,16 @@
 import { todayInBerlin } from "./dates";
 
 export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.9-annual-launch-test-draft";
+export const ANNUAL_CHANGE_CONSENT_VERSION = "annual-contribution-change-v1";
+
+export function annualChangeConsent(cents: number, renewalAt: Date, locale: MembershipLocale) {
+  const amount = contribution(cents, locale);
+  const date = billingDate(renewalAt, locale);
+  return locale === "de"
+    ? `Ich stimme zu, ab dem ${date} jährlich ${amount} zu zahlen, bis ich kündige.`
+    : `I agree to pay ${amount} per year from ${date} until I cancel.`;
+}
+
 export function cancelsAtPeriodEnd(version: string | null | undefined) {
   return version === MEMBERSHIP_TERMS_VERSION
     || version === "2026-12-v0.8-annual-launch-test-draft"

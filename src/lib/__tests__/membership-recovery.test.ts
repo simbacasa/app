@@ -38,7 +38,7 @@ describe("membership renewal recovery", () => {
     const email = renderDeliveryEmail(pending.design, pending.text);
     expect(email.html).toContain("Confirm payment");
     expect(email.html).not.toContain("Zahlung bestätigen");
-    expect(email.html).toContain("/profile/membership?lang=en&amp;recover=in_test");
+    expect(email.html).toContain("/membership?lang=en&amp;recover=in_test");
     const recovered = renewalRecoveryEmail("renewal-recovered", invoice.id);
     const confirmation = renderDeliveryEmail(recovered.design, recovered.text);
     expect(confirmation.text).toContain("Your renewal payment went through");
