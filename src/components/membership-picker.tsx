@@ -33,9 +33,6 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
     }
     return "";
   });
-  const [customAmount, setCustomAmount] = useState(() => initial !== undefined
-    && annualContributionOption(initial * 100, initialOption) === "custom"
-    && !SUPPORTER_CONTRIBUTION_PRESETS.some(amount => amount === initial));
   const [playing, setPlaying] = useState<AnnualContributionOption | null>(null);
   const custom = !annual || option === "custom";
   const cents = recurringContributionCents(custom ? value : ANNUAL_CONTRIBUTION_EUROS[option], interval, option);
@@ -69,8 +66,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
         const artworkPosition = `absolute left-1/2 -translate-x-1/2 ${key === "custom" ? "-top-3 size-20" : "-top-4 size-[5.75rem]"}`;
         const stopAnimation = () => setPlaying(current => current === key ? null : current);
         const background = selected ? "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]" : "bg-paper";
-        const selectedPrice = key === "custom" && selected ? cents : null;
-        const price = selectedPrice ?? (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
+        const price = (key === "custom" ? minimum : ANNUAL_CONTRIBUTION_EUROS[key]) * 100;
         return <div key={key} className={`relative flex min-w-0 flex-col border border-petrol ${editorial ? "px-4 py-3.5" : "px-3 py-2.5"} has-[:focus-visible]:z-10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${background} ${key === "mighty" ? "shadow-[inset_0_2px_0_#d8ae59]" : ""}`}>
           <span className="flex min-h-8 items-start justify-between gap-1">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -78,7 +74,6 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                 setOption(key);
                 if (key === "custom") {
                   setValue(String(SUPPORTER_CONTRIBUTION_PRESETS[0]));
-                  setCustomAmount(false);
                 }
                 setPlaying(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? null : key);
               }} className="shrink-0 accent-petrol" />
@@ -87,12 +82,25 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
           </span>
           <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_5rem] items-start gap-1">
             <span className="min-w-0">
-              <span className="flex h-10 items-center whitespace-nowrap text-petrol">
-                <span className="display monetary-amount text-3xl leading-none" aria-live={key === "custom" ? "polite" : undefined}>
-                  {contribution(price, locale)}{key === "custom" && selectedPrice === null && "+"}
+              {key === "custom" && selected ? (
+                <span className="relative z-[1] flex items-center gap-1 whitespace-nowrap text-petrol">
+                  <label htmlFor={`${id}-supporter-amount`} className="sr-only">
+                    {de ? "Gesamtbeitrag pro Jahr" : "Total contribution per year"}
+                  </label>
+                  <span aria-hidden="true" className="display text-3xl leading-none">€</span>
+                  <input id={`${id}-supporter-amount`} className="field min-h-11 w-20 min-w-0 px-2 font-serif text-2xl"
+                    inputMode="numeric" value={value} onChange={event => setValue(event.target.value)}
+                    aria-invalid={Boolean(value && cents === null)} aria-describedby={`${id}-supporter-minimum`} />
+                  <span className="text-xs">/ {period}</span>
                 </span>
-                <span className="ml-1 text-xs">/ {period}</span>
-              </span>
+              ) : (
+                <span className="flex h-10 items-center whitespace-nowrap text-petrol">
+                  <span className="display monetary-amount text-3xl leading-none">
+                    {contribution(price, locale)}{key === "custom" && "+"}
+                  </span>
+                  <span className="ml-1 text-xs">/ {period}</span>
+                </span>
+              )}
               <span className="mt-1 block text-sm leading-tight text-ink-soft">{description}</span>
             </span>
             <span className="relative -mt-1 flex h-[3.875rem] w-20 shrink-0 items-center justify-center overflow-hidden [image-rendering:pixelated]">
@@ -114,13 +122,13 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
           {selected && key === "custom" && <fieldset className="relative z-[1] mt-3 min-w-0 space-y-2">
               <legend className="sr-only">{de ? "Jahresbeitrag" : "Annual contribution"}</legend>
               <div className="flex flex-wrap gap-2">
-                {SUPPORTER_CONTRIBUTION_PRESETS.map(amount => <button key={amount} type="button" aria-pressed={!customAmount && value === String(amount)}
-                  className={`btn ${!customAmount && value === String(amount) ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => { setCustomAmount(false); setValue(String(amount)); }}>{contribution(amount * 100, locale)}</button>)}
-                <button type="button" aria-pressed={customAmount} className={`btn ${customAmount ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => { setCustomAmount(true); setValue(""); }}>{de ? "Anderer Betrag" : "Other"}</button>
+                {SUPPORTER_CONTRIBUTION_PRESETS.map(amount => <button key={amount} type="button" aria-pressed={value === String(amount)}
+                  className={`btn ${value === String(amount) ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setValue(String(amount))}>{contribution(amount * 100, locale)}</button>)}
               </div>
-              {customAmount && amountField}
+              <p id={`${id}-supporter-minimum`} className="text-sm text-ink-muted">
+                {de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.
+              </p>
             </fieldset>}
         </div>;
       })}
