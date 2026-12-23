@@ -34,7 +34,8 @@ export async function submitCommunityApplication(user: User, input: z.infer<type
     const delivery = current.accountEmail && current.accountEmailVerifiedAt
       ? { status: "verified" } as const
       : await prepareAccountEmail(tx, current, input.email);
-    if (delivery.status === "unavailable" || delivery.status === "wait") return delivery;
+    if (delivery.status === "unavailable") return { status: "email-unavailable" } as const;
+    if (delivery.status === "wait") return delivery;
     const now = new Date();
     const [saved] = await tx.update(users).set({
       applicationProfile: {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { useEffect, useRef, useState } from "react";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/application-profile";
@@ -81,6 +82,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
             : data?.code === "invalid-invitation"
             ? (de ? "Für deine Bewerbung brauchst du eine gültige Einladung von einem SimbaCasa-Mitglied." : "You need a valid invitation from a SimbaCasa member to apply.")
             : data?.code === "invalid-social-url" ? linkError
+            : data?.code === "email-unavailable" ? accountEmailUnavailableMessage(de)
             : de ? "Prüfe deine Angaben und versuch es erneut." : "Check your details and try again.");
         return;
       }
