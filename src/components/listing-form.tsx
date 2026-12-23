@@ -1,5 +1,7 @@
 "use client";
 
+import { illustratedOfferArtwork, illustratedOfferLabel } from "@/lib/sharing-illustration";
+
 import { returnFromPostEditor } from "./post-edit-link";
 
 import { formatOpenEnded } from "@/lib/open-ended-availability";
@@ -15,7 +17,6 @@ import { AccordionSummary } from "@/components/v6/accordion-summary";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
-import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
@@ -55,8 +56,9 @@ import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatMoney, formatRate, quotedRates } from "@/lib/pricing";
 import { rentalDateRange } from "@/lib/dates";
+import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
+import { PublicSharingOption } from "./public-sharing-option";
 import { TelegramListingOption } from "./telegram-listing-option";
-import { illustratedOfferArtwork, illustratedOfferLabel } from "@/lib/sharing-illustration";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
 
@@ -75,7 +77,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const start = existing ? undefined : prefill;
   const startPrice = (period: "night" | "week" | "month") =>
     start?.price?.period === period ? String(start.price.amount) : "";
-  const [shareOnTelegram, setShareOnTelegram] = useState(existing?.shareOnTelegram ?? false);
+  const [allowPublicSharing, setAllowPublicSharing] = useState(existing?.allowPublicSharing ?? false);
+  const [shareOnTelegram, setShareOnTelegram] = useState(Boolean(existing?.allowPublicSharing && existing.shareOnTelegram));
   const router = useRouter();
   const de = useSearchParams().get("lang") === "de";
 
@@ -249,9 +252,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     showEntry(false);
     const { values } = draft;
+    if (typeof values.allowPublicSharing === "boolean") setAllowPublicSharing(values.allowPublicSharing);
+    if (typeof values.shareOnTelegram === "boolean") setShareOnTelegram(values.shareOnTelegram);
     setPersonalHome(values.personalHome === true);
     setAuthorisedToRent(values.authorisedToRent === true);
-    if (typeof values.shareOnTelegram === "boolean") setShareOnTelegram(values.shareOnTelegram);
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if ("title" in values) setTitle(values.title as string);
     if ("description" in values) setDescription(values.description as string);
@@ -302,7 +306,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   function draftValues() {
     return {
-      shareOnTelegram, personalHome, authorisedToRent, title, description, summary, sourceText,
+      allowPublicSharing, shareOnTelegram, personalHome, authorisedToRent, title, description, summary, sourceText,
       offerSwap, swapDestination, addressCity, cityHint, neighbourhood, fixedStay, priceNight, priceWeek,
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
@@ -426,7 +430,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       };
       const publicCosts = hasAdditionalMandatoryCosts ? mandatoryCostDetails(mandatoryCosts) : null;
       const payload = JSON.stringify({
-        ...(telegramListingSharing && { shareOnTelegram }),
+        allowPublicSharing,
+        ...(telegramListingSharing && { shareOnTelegram: allowPublicSharing && shareOnTelegram }),
         personalHome,
         authorisedToRent,
         currency,
@@ -480,7 +485,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (readPublishingDraft(wizard?.ownerId)?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
       if (wizard) {
         if (typeof body.id !== "number") throw new Error("Missing published post ID");
-        wizard.onPublished(body.id);
+        wizard.onPublished(body.id, allowPublicSharing);
         return;
       }
       if (returnHref) returnFromPostEditor(router, returnHref, true);
@@ -512,7 +517,11 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     recurringMandatoryCost: recurringAmount ? { cents: recurringAmount, period: recurringCostPeriod } : null,
   };
   const previewPrice = advertisedPrice(previewAmounts, currency, de ? "de" : "en", true);
-  const telegramOption = telegramListingSharing && <TelegramListingOption checked={shareOnTelegram} onChange={setShareOnTelegram}
+  const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={checked => {
+    setAllowPublicSharing(checked);
+    if (!checked) setShareOnTelegram(false);
+  }} />;
+  const telegramOption = allowPublicSharing && telegramListingSharing && <TelegramListingOption checked={shareOnTelegram} onChange={setShareOnTelegram}
     artwork={photoKeys[0] ? photoUrl(photoKeys[0], 400) : illustratedOfferArtwork(selectedCity?.name, selectedCity?.country)}
     artworkLabel={photoKeys.length ? undefined : illustratedOfferLabel}
     preview={{ kind: "offer", title, location: selectedCity?.name ?? cityHint, price: previewPrice.text,
@@ -545,7 +554,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
 
   return (
-    <form aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([shareOnTelegram, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, shareOnTelegram, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -582,8 +591,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}
             {description.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{description}</p>}
           </PublishingReview>
-          <ReviewPrivacy offer />
-          {telegramOption}
+          <ReviewPrivacy offer>
+            {publicSharingOption}
+            {telegramOption}
+          </ReviewPrivacy>
         </>
       ) : !wizard && (
         <>
@@ -593,8 +604,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </>
       ))}
 
-      <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-5" : "space-y-5"}>
-      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-5">
+      <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-6" : "space-y-6"}>
+      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-6">
       {!existing && (aiEnabled || wizard) && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000}
         enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
         onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
@@ -602,7 +613,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         onEditText={() => showEntry(true)} onReview={setReviewExtraction} onBusy={wizard?.setBusy}
         onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
         missing={clarifications} />}
-      <div hidden={choosingMethod} className="space-y-5">
+      <div hidden={choosingMethod} className="space-y-6">
       <Section title="The place">
         <div>
           <label className="label" htmlFor="title">Title</label>
@@ -698,7 +709,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       </div>
       </div>
-      <div data-publishing-step hidden={Boolean(choosingMethod || (wizard && wizard.step !== 0))} className="space-y-5">
+      <div data-publishing-step hidden={Boolean(choosingMethod || (wizard && wizard.step !== 0))} className="space-y-6">
       <Section title="About your home">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -724,22 +735,21 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </div>
         </div>
 
-      </Section>
-
-      <Section title={de ? "Wohnungstausch" : "Home swap"}>
-        <label className="flex min-h-14 cursor-pointer items-center gap-3 border border-petrol/40 bg-paper px-3 py-2 text-petrol has-checked:bg-petrol-tint focus-within:outline-2 focus-within:outline-offset-2">
-          <input suppressHydrationWarning type="checkbox" className="size-4 shrink-0" checked={offerSwap}
-            onChange={event => setOfferSwap(event.target.checked)} />
-          <PixelIcon name="swap" size={20} className="shrink-0" />
-          <span>
-            <span className="block font-medium">{de ? "Ich bin offen für einen Wohnungstausch." : "I'm open to a home swap."}</span>
-          </span>
-        </label>
-        {offerSwap && <div>
-          <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
-          <input suppressHydrationWarning id="swap-destination" className="field" placeholder={de ? "Stadt oder Region" : "City or area"}
-            required maxLength={120} value={swapDestination} onChange={event => setSwapDestination(event.target.value)} />
-        </div>}
+        <div className="space-y-3">
+          <label className="flex min-h-14 cursor-pointer items-center gap-3 border border-petrol/40 bg-paper px-3 py-2 text-petrol has-checked:bg-petrol-tint focus-within:outline-2 focus-within:outline-offset-2">
+            <input suppressHydrationWarning type="checkbox" className="size-4 shrink-0" checked={offerSwap}
+              onChange={event => setOfferSwap(event.target.checked)} />
+            <PixelIcon name="swap" size={20} className="shrink-0" />
+            <span>
+              <span className="block font-medium">{de ? "Ich bin offen für einen Wohnungstausch." : "I'm open to a home swap."}</span>
+            </span>
+          </label>
+          {offerSwap && <div>
+            <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
+            <input suppressHydrationWarning id="swap-destination" className="field" placeholder={de ? "Stadt oder Region" : "City or area"}
+              required maxLength={120} value={swapDestination} onChange={event => setSwapDestination(event.target.value)} />
+          </div>}
+        </div>
       </Section>
 
       <Section title="Availability">
@@ -788,7 +798,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </fieldset>
       </Section>
 
-      <Section title="Rent"
+      <Section title={de ? "Miete und Kosten" : "Rent and costs"}
                hint={`Fill in whichever rates you offer, in ${currencyName}. People searching a long stay will see your monthly rate, short stays the nightly one.`}>
         {currencyReview && <p role="status" className="text-sm text-ink-muted">The location changed the currency to {currency}. Enter your rent, deposit and any additional costs again.</p>}
         {existing?.pausedReason === "pricing_review" && <RetroError title="Review your price">
@@ -801,22 +811,23 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             {previewLabel} · {previewPrice.text}
             {previewPrice.qualification && <span className="block text-xs text-ink-muted">{previewPrice.qualification}</span>}
           </p>}
-          <label className="block">
-            <span className="label">Rent unit</span>
-            <RetroDropdown label="Rent unit" className="flex w-full" value={primaryRate}
-              disabled={rateFields.some(rate => Boolean(rate.value))}
-              onChange={value => {
-                const rate = rateFields.find(option => option.unit === value);
-                if (rate) setRentUnit(rate.unit);
-              }} options={availableRateFields.map(rate => ({ value: rate.unit, label: rate.label }))} />
-          </label>
-          {availableRateFields.filter((rate) => rate.unit === primaryRate || rate.value ||
-            (showOtherRates && primaryRate !== "total" && rate.unit !== "total")).map((rate) => (
-            <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value} onChange={(value) => {
-              if (rate.unit === primaryRate) setRentUnit(rate.unit);
-              rate.update(value);
-            }} />
-          ))}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {!rateFields.some(rate => Boolean(rate.value)) && <label className="block">
+              <span className="label">Rent unit</span>
+              <RetroDropdown label="Rent unit" className="flex w-full" value={primaryRate}
+                onChange={value => {
+                  const rate = rateFields.find(option => option.unit === value);
+                  if (rate) setRentUnit(rate.unit);
+                }} options={availableRateFields.map(rate => ({ value: rate.unit, label: rate.label }))} />
+            </label>}
+            {availableRateFields.filter((rate) => rate.unit === primaryRate || rate.value ||
+              (showOtherRates && primaryRate !== "total" && rate.unit !== "total")).map((rate) => (
+              <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value} onChange={(value) => {
+                if (rate.unit === primaryRate) setRentUnit(rate.unit);
+                rate.update(value);
+              }} />
+            ))}
+          </div>
           {!showOtherRates && primaryRate !== "total" && <button type="button" className="v6-link min-h-11"
             onClick={() => setShowOtherRates(true)}>+ Add another rate</button>}
         </div>
@@ -937,11 +948,11 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </div>
 
       {!existing && (preview || !flow) && !choosingMethod && (
-        <fieldset className="mt-4 space-y-3">
+        <fieldset className="mt-6 space-y-3 border-t border-line pb-3 pt-4">
           <legend className="text-sm text-ink-muted">{confirmations.explanation}</legend>
           <div className="space-y-1">
-            <label className="flex items-start gap-2 text-sm">
-              <input id="home-offer-declaration" type="checkbox" className="mt-0.5"
+            <label className="flex items-start gap-3 text-sm">
+              <input id="home-offer-declaration" type="checkbox" className="mt-1 size-4 shrink-0"
                 checked={personalHome && authorisedToRent} aria-required="true"
                 onChange={event => {
                   setPersonalHome(event.target.checked);
@@ -949,7 +960,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
                 }} />
               {confirmations.declaration}
             </label>
-            <a className="v6-link ml-5 inline-flex min-h-11 items-center text-sm underline"
+            <a className="v6-link ml-7 inline-flex min-h-11 items-center text-sm underline"
               href={`${homeSharingGuideHref(de ? "de" : "en")}#safe-home-permission`}
               target="_blank" rel="noopener noreferrer">
               {confirmations.guide}
@@ -978,10 +989,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </RetroError>
       )}
 
-      {existing && telegramOption}
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
+      {existing && <div className="mt-5 space-y-3">{publicSharingOption}{telegramOption}</div>}
       <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>

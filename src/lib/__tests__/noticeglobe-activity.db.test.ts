@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { noticeGlobeCities, noticeGlobeCityActivity } from "@/lib/noticeglobe";
+import { recentHomes } from "@/lib/showcase";
+import { exploreHomes } from "@/lib/explore";
+import { loadSharedPost } from "@/lib/shared-posts";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
 
 describe.skipIf(!hasTestDatabase)("NoticeGlobe city activity", () => {
@@ -47,6 +50,11 @@ describe.skipIf(!hasTestDatabase)("NoticeGlobe city activity", () => {
     expect(await noticeGlobeCityActivity(city)).toEqual({ homes: 1, searches: 1 });
     const areas = await noticeGlobeCities();
     expect(areas.find(place => place.name === city.name)).toMatchObject({ homes: 1, searches: 1 });
+    const [photoFree] = await recentHomes(5, undefined, true, city);
+    expect(photoFree).toMatchObject({ city: city.name, coverPhotoKey: null });
+    expect((await exploreHomes()).find(home => home.id === photoFree.id)?.coverPhotoKey).toBeNull();
+    await db`update listings set allow_public_sharing=true where id=${photoFree.id}`;
+    expect(await loadSharedPost("offer", photoFree.id)).toMatchObject({ city: city.name, cover: null });
     await db`update housing_requests set status='found' where city=${city.name}`;
     expect(await noticeGlobeCityActivity(city)).toEqual({ homes: 1, searches: 0 });
     expect(await noticeGlobeCityActivity({ ...city, name: "Synthetic Empty City" })).toEqual({ homes: 0, searches: 0 });

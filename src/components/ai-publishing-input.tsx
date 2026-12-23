@@ -87,29 +87,32 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
 
   if (entryVisible) return (
     <section className="relative">
-      <div className={`space-y-2 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
-      <>
-        <EntryHeading icon="post">Write or paste a text.</EntryHeading>
-        <p id={`${id}-hint`} className="text-sm text-ink-muted">{copy[kind].description}</p>
-        <label className="sr-only" htmlFor={id}>Post text</label>
-        <textarea id={id} rows={3} maxLength={6000} aria-describedby={`${id}-hint ${id}-privacy`}
-          className="field min-h-21 resize-y sm:min-h-29" value={post} disabled={busy}
-          onChange={event => onTextChange(event.target.value)} placeholder={copy[kind].placeholder} />
-        <p id={`${id}-privacy`} className="text-xs text-ink-muted">
-          You’ll be able to review and edit everything before publishing. Claude processes your text. Leave out exact addresses, contact details, identity documents and bank details.
-        </p>
-        {!enabled && <Notification announce="off">Text assistance is unavailable. You can still enter the details manually.</Notification>}
-        {error && <RetroError>{error}</RetroError>}
-        <button type="button" onClick={run} disabled={!enabled || busy || !post.trim()} className="btn btn-primary w-full">Continue with text ›</button>
+      <div className={`space-y-3 ${showTuning ? "invisible" : ""}`} inert={showTuning}>
+        <div className="space-y-2">
+          <EntryHeading icon="post">Write or paste a text.</EntryHeading>
+          <p id={`${id}-hint`} className="text-sm text-ink-muted">{copy[kind].description}</p>
+          <label className="sr-only" htmlFor={id}>Post text</label>
+          <textarea id={id} rows={4} maxLength={6000} aria-describedby={`${id}-hint ${id}-review ${id}-privacy`}
+            className="field min-h-28 resize-y sm:min-h-32" value={post} disabled={busy}
+            onChange={event => onTextChange(event.target.value)} placeholder={copy[kind].placeholder} />
+          <p id={`${id}-review`} className="text-sm text-ink-muted">You’ll be able to review and edit everything before publishing.</p>
+          <p id={`${id}-privacy`} className="text-xs text-ink-muted">
+            Claude processes your text. Leave out exact addresses, contact details, identity documents and bank details.
+          </p>
+          {!enabled && <Notification announce="off">Text assistance is unavailable. You can still enter the details manually.</Notification>}
+          {error && <RetroError>{error}</RetroError>}
+          <button type="button" onClick={run} disabled={!enabled || busy || !post.trim()} className={`btn w-full ${enabled ? "publishing-primary" : "btn-secondary"}`}>Continue with text ›</button>
+        </div>
         <div className="flex items-center gap-3 text-xs text-ink-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</div>
-      </>
-      <EntryHeading icon="my-posts">Fill in the details.</EntryHeading>
-      <p className="text-sm text-ink-muted">Create your post step by step using our form.</p>
-      <button type="button" disabled={busy} className="btn btn-primary w-full" onClick={() => {
-        setReview(null);
-        onReview?.(false);
-        onManual?.();
-      }}>Enter details manually ›</button>
+        <div className="space-y-2">
+          <EntryHeading icon="my-posts">Fill in the details.</EntryHeading>
+          <p className="text-sm text-ink-muted">Create your post step by step using our form.</p>
+          <button type="button" disabled={busy} className={`btn w-full ${enabled ? "btn-secondary" : "publishing-primary"}`} onClick={() => {
+            setReview(null);
+            onReview?.(false);
+            onManual?.();
+          }}>Enter details manually ›</button>
+        </div>
       </div>
       {showTuning && <TelevisionLoading className="absolute inset-0 grid content-center" />}
     </section>

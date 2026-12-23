@@ -1,10 +1,12 @@
 "use client";
 
 import { SharePost } from "./post-sharing";
+
 import { UnsavedChanges } from "./unsaved-changes";
 
 import { Notification } from "@/components/v6/notification";
-import { CompletionBanner, CompletionBody } from "./v6/completion-banner";
+import { CompletionBody } from "./v6/completion-banner";
+import { PublishingCelebration } from "./v6/publishing-celebration";
 import { TelevisionLoading, useDelayedPending } from "./v6/television-loading";
 import { PublishingStepTabs } from "./v6/step-progress";
 import { explorePublishingCopy } from "@/lib/explore-copy";
@@ -46,6 +48,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lateRequirement, setLateRequirement] = useState<PublishingRequirement | null>(null);
+  const [publishedPublicly, setPublishedPublicly] = useState(false);
   const [published, setPublished] = useState<number | null>(null);
   useEffect(() => {
     if (!dirty && !busy) return;
@@ -78,17 +81,17 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     if (dirty && !published) setClosing(true);
     else onClose();
   };
-  const publish = (id: number) => { setPublished(id); setBusy(false); setDirty(false); };
+  const publish = (id: number, publicSharing: boolean) => { setPublishedPublicly(publicSharing); setPublished(id); setBusy(false); setDirty(false); };
   const offer = kind === "offer";
 
   const showForm = Boolean(ready && !entryVisible && !published && !requirement);
-  const showFooter = Boolean(kind && (closing || showForm || requirement || limit || error || published));
+  const showFooter = Boolean(kind && (closing || showForm || requirement || limit || error));
   if (pending && !showTuning && !choices) return null;
 
   const showChoices = !kind || (pending && !showTuning);
   const sizeEntry = showTuning && !ready;
   return (
-    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-4 p-4 sm:p-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
         <PublishingStepTabs focusRef={stepLabel} step={step} />
@@ -123,21 +126,12 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       </RetroError>}
       {error && <RetroError>{error}</RetroError>}
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
-      {published && <>
-        <CompletionBanner scene={offer ? "offer" : "search"} play />
-        <CompletionBody headline={offer ? "Your home is on the map!" : "Your search is on the map!"} actions={<>
-          <Link className="btn btn-primary" href={offer ? `/listing/${published}` : `/requests/${published}`} onNavigate={onNavigate}>{offer ? "View your post" : "View your search"}</Link>
-          <SharePost path={`/share/${offer ? "offer" : "search"}/${published}`} title={offer ? "Share your home offer" : "Share your home search"} />
-          <MyPostsLink className="v6-link inline-flex min-h-11 items-center" onNavigate={onNavigate}>My Posts</MyPostsLink>
-        </>}>
-          <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."} Share your post with friends if you like.</p>
-        </CompletionBody>
-      </>}
+      {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} onNavigate={onNavigate} />}
       {footer && createPortal(showForm ? <>
         <button type="button" className={`btn btn-secondary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : ""}`} disabled={busy} onClick={() => step === 0 ? setEntryVisible(true) : setStep(0)}>
           {step === 1 ? "Back to editing" : "‹ Back"}
         </button>
-        <button type="submit" form={formId} className={`btn btn-primary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : "max-[359px]:w-full"}`} disabled={busy}>
+        <button type="submit" form={formId} className={`btn publishing-primary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : "max-[359px]:w-full"}`} disabled={busy}>
           {busy ? "Publishing…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue ›"}
         </button>
       </> : <button type="button" className="btn btn-secondary ml-auto" onClick={close}>Close</button>, footer)}
@@ -145,6 +139,29 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     {closing && <UnsavedChanges kind="post" onKeep={() => setClosing(false)} onDiscard={onClose} />}
     </>
   );
+}
+
+export function PublishingSuccess({ kind, postId, publicSharing, onNavigate }: {
+  kind: PublishingKind;
+  postId: number;
+  publicSharing?: boolean;
+  onNavigate?: () => void;
+}) {
+  const offer = kind === "offer";
+  return <section className="publishing-success bg-paper">
+    <PublishingCelebration kind={kind} />
+    <CompletionBody headline={offer ? "Your home is on the map!" : "Your search is on the map!"} actions={<>
+      <Link className="btn publishing-primary" href={offer ? `/listing/${postId}` : `/requests/${postId}`} onNavigate={onNavigate}>
+        {offer ? "View your post" : "View your search"}
+      </Link>
+      <MyPostsLink className="btn btn-secondary" onNavigate={onNavigate}>My Posts</MyPostsLink>
+    </>}>
+      <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."}</p>
+    </CompletionBody>
+    {publicSharing && <div className="flex justify-center px-4 pb-4">
+      <SharePost path={`/share/${kind}/${postId}`} title={offer ? "Share your home offer" : "Share your home search"} />
+    </div>}
+  </section>;
 }
 
 function ScrollStep({ focusTarget, stepLabel }: {

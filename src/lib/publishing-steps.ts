@@ -9,7 +9,7 @@ export type PublishingSteps = {
   entryVisible: boolean;
   setEntryVisible: (visible: boolean) => void;
   onEditStep?: (step: 0 | 1, target?: string) => void;
-  onPublished: (id: number) => void;
+  onPublished: (id: number, publicSharing: boolean) => void;
   setBusy: (busy: boolean) => void;
 };
 

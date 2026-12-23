@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     }
     // Exact addresses written into the note come out before the search is saved.
     const { search: data } = await removeAddressesFromSearch(parsed.data);
-    const shareOnTelegram = telegramListingSharingEnabled() && data.shareOnTelegram === true;
+    const shareOnTelegram = data.allowPublicSharing === true && telegramListingSharingEnabled() && data.shareOnTelegram === true;
     const { id, created } = await publishOnce("search", user.id, attempt,
       (tx) => saveRequest({ ...data, shareOnTelegram }, user.id, tx));
     if (created) after(() => enqueueArtworkForPost("search", id));

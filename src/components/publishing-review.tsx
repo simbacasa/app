@@ -1,5 +1,5 @@
-import { homeSharingGuidePath } from "@/lib/home-sharing-guide";
 import type { ReactNode } from "react";
+import { homeSharingGuidePath } from "@/lib/home-sharing-guide";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { Icon, type IconName } from "./v3/kit";
 import { ProfileSticker } from "./profile-sticker";
@@ -39,24 +39,19 @@ export function ReviewSticker({ member, mini = false }: { member: ReviewMember; 
     size={mini ? "compact" : "full"} className={mini ? undefined : "mx-auto max-w-36 sm:max-w-44"} />;
 }
 
-export function ReviewPrivacy({ offer }: { offer?: boolean }) {
-  return <section className="mt-5 space-y-2 text-sm text-ink-muted">
+export function ReviewPrivacy({ offer, children }: { offer?: boolean; children?: ReactNode }) {
+  return <section className="mt-6 space-y-3 text-sm text-ink-muted">
     <h2 className="v6-h2 text-petrol">Who can see your post?</h2>
-    <dl className="space-y-2">
-      <div><dt className="font-medium text-petrol">Public visitors</dt><dd>They can explore the globe. A shared link shows a public preview with limited information.</dd></div>
-      <div>
-        <dt className="font-medium text-petrol">Members with full access</dt>
-        <dd>
-          {offer ? "They can see your offer, photos and profile. Share your exact address privately when arranging a stay."
-            : "They can see your search and profile."}{" "}
-          Members need community approval, a verified identity and a completed account setup to view full posts and contact each other on SimbaCasa. Contact is via Telegram where available.
-        </dd>
-      </div>
+    <dl className="space-y-4 [&_dd]:mt-1">
+      <div><dt className="font-medium text-petrol">SimbaCasa members</dt><dd>{offer
+        ? "Signed-in members who have been approved and completed their identity check can see your offer, photos and profile. Share your exact address privately when arranging a stay."
+        : "Signed-in members who have been approved and completed their identity check can see your search and profile."}</dd></div>
       <div><dt className="font-medium text-petrol">Telegram community</dt><dd>City activity summaries can count your post. They share city totals and a link to SimbaCasa.</dd></div>
     </dl>
     <a className="v6-link inline-flex min-h-11 items-center"
       href={`${homeSharingGuidePath}#${offer ? "trust-goes-both-ways" : "safe-home-viewing"}`} target="_blank" rel="noopener noreferrer">
       {offer ? "Home Sharing Guide" : "Viewing tips in the Home Sharing Guide"}
     </a>
+    {children}
   </section>;
 }

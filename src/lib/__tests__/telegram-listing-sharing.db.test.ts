@@ -38,7 +38,7 @@ it.skipIf(!hasTestDatabase)("shares opted-in active offers once, edits the same 
   const id = await createListing(sql, owner, "published", "Light & quiet");
   await sql`UPDATE listings SET city = 'Berlin', description = 'Private details', address = 'Private street' WHERE id = ${id}`;
   expect(await syncTelegramListing("offer", id)).toBe("unchanged");
-  await sql`UPDATE listings SET share_on_telegram = true, status = 'paused' WHERE id = ${id}`;
+  await sql`UPDATE listings SET share_on_telegram = true, allow_public_sharing = true, status = 'paused' WHERE id = ${id}`;
   expect(await syncTelegramListing("offer", id)).toBe("unchanged");
   await sql`UPDATE listings SET status = 'published' WHERE id = ${id}`;
   expect(await Promise.all([syncTelegramListing("offer", id), syncTelegramListing("offer", id)])).toContain("sent");
@@ -57,7 +57,7 @@ it.skipIf(!hasTestDatabase)("shares opted-in active offers once, edits the same 
   await sql`UPDATE listings SET title = 'New title' WHERE id = ${id}`;
   expect(await syncTelegramListing("offer", id)).toBe("edited");
   expect(mock.sends()).toHaveLength(1);
-  await sql`UPDATE listings SET share_on_telegram = false WHERE id = ${id}`;
+  await sql`UPDATE listings SET allow_public_sharing = false WHERE id = ${id}`;
   expect(await syncTelegramListing("offer", id)).toBe("removed");
   expect(mock.messages.size).toBe(0);
 });
@@ -69,7 +69,7 @@ it.skipIf(!hasTestDatabase)("restricts test delivery to the isolated group and r
     city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405, checkIn: fromDayNumber(today + 4), checkOut: fromDayNumber(today + 24),
     datesFlexible: false, guests: 1, areas: ["Private areas"], roomType: "either", note: "Private search description",
     withPets: false, withChildren: false, maxBudgetCents: 5000, budgetPeriod: "night", needsAnmeldung: false,
-    flintaOnly: false, swapListingId: null, shareOnTelegram: true,
+    flintaOnly: false, swapListingId: null, allowPublicSharing: true, shareOnTelegram: true,
   }, owner);
   vi.stubEnv("VERCEL_ENV", "preview");
   expect(await syncTelegramListing("search", id)).toBe("skipped");

@@ -114,7 +114,7 @@ export async function PUT(
         summary: comparableCopy(originalCopy.summary, addresses),
       } : null;
       await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
-      return saveListing(data, geo.result, user.id, id, tx);
+      return saveListing({ ...data, shareOnTelegram: data.shareOnTelegram ?? (data.allowPublicSharing && !current.allowPublicSharing ? false : undefined) }, geo.result, user.id, id, tx);
     });
     if (saved === false) {
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });

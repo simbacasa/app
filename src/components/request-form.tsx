@@ -1,5 +1,7 @@
 "use client";
 
+import { sharingIllustration } from "@/lib/sharing-illustration";
+
 import { returnFromPostEditor } from "./post-edit-link";
 
 import { searchAlertChoiceComplete, SearchAlertFields, type SearchAlertChoice, type SearchAlertOptions } from "./search-alert-settings";
@@ -51,8 +53,8 @@ import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatRate } from "@/lib/pricing";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { PublicSharingOption } from "./public-sharing-option";
 import { TelegramListingOption } from "./telegram-listing-option";
-import { sharingIllustration } from "@/lib/sharing-illustration";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
 
@@ -75,7 +77,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   fromMyPosts?: string | null;
   returnHref?: string;
 }) {
-  const [shareOnTelegram, setShareOnTelegram] = useState(existing?.shareOnTelegram ?? false);
+  const [allowPublicSharing, setAllowPublicSharing] = useState(existing?.allowPublicSharing ?? false);
+  const [shareOnTelegram, setShareOnTelegram] = useState(Boolean(existing?.allowPublicSharing && existing.shareOnTelegram));
   const router = useRouter();
   const de = useSearchParams().get("lang") === "de";
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -225,12 +228,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
     showEntry(false);
     const { values } = draft;
+    if (typeof values.allowPublicSharing === "boolean") setAllowPublicSharing(values.allowPublicSharing);
+    if (typeof values.shareOnTelegram === "boolean") setShareOnTelegram(values.shareOnTelegram);
     if (values.alert && typeof values.alert === "object" && "mode" in values.alert && "transport" in values.alert) {
       const { mode, transport } = values.alert;
       if ((mode === null || mode === "off" || mode === "daily" || mode === "instant") &&
           (transport === null || transport === "email" || transport === "telegram" || transport === "both")) setAlert({ mode, transport });
     }
-    if (typeof values.shareOnTelegram === "boolean") setShareOnTelegram(values.shareOnTelegram);
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
     if (typeof values.openMinimum === "string") setOpenMinimum(values.openMinimum);
@@ -316,7 +320,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       const previous = readPublishingDraft(wizard?.ownerId);
       const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
       const payload = JSON.stringify({
-        ...(telegramListingSharing && { shareOnTelegram }),
+        allowPublicSharing,
+        ...(telegramListingSharing && { shareOnTelegram: allowPublicSharing && shareOnTelegram }),
         city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
         checkIn, checkOut: openEnded ? null : checkOut,
         openEndedMinimumNights: openEnded && openMinimum ? Number(openMinimum) : null,
@@ -338,7 +343,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ shareOnTelegram, alert, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ allowPublicSharing, shareOnTelegram, alert, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
@@ -348,7 +353,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (readPublishingDraft(wizard?.ownerId)?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
       if (wizard) {
         if (typeof body.id !== "number") throw new Error("Missing published post ID");
-        wizard.onPublished(body.id);
+        wizard.onPublished(body.id, allowPublicSharing);
         return;
       }
       if (returnHref) returnFromPostEditor(router, returnHref, true);
@@ -372,7 +377,11 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     return issue && <p className="publishing-clarification mt-1 text-xs text-petrol">{issue.label}</p>;
   }
 
-  const telegramOption = telegramListingSharing && <TelegramListingOption checked={shareOnTelegram} onChange={setShareOnTelegram}
+  const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={checked => {
+    setAllowPublicSharing(checked);
+    if (!checked) setShareOnTelegram(false);
+  }} />;
+  const telegramOption = allowPublicSharing && telegramListingSharing && <TelegramListingOption checked={shareOnTelegram} onChange={setShareOnTelegram}
     artwork={sharingIllustration({ city: place?.name ?? "", country: place?.country ?? "" })}
     preview={{ kind: "search", title: `Looking for a home in ${place?.name ?? "your chosen city"}`, location: place?.name ?? "",
       dates: openEnded ? (checkIn ? formatOpenEnded(toDayNumber(checkIn), Number(openMinimum) || null) : "")
@@ -380,7 +389,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           .map(period => formatRange(toDayNumber(period.start), toDayNumber(period.end))).join(" · "),
       price: budget ? `Up to ${formatRate(Math.round(Number(budget) * 100), budgetPeriod, currency, "en", budgetPeriod === "total")}` : null }} />;
   return (
-    <form aria-busy={saving} data-edit-state={e ? JSON.stringify([shareOnTelegram, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, shareOnTelegram, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -404,21 +413,23 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             ]}>
             {note.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{note}</p>}
           </PublishingReview>
-          <ReviewPrivacy />
-          {telegramOption}
+          <ReviewPrivacy>
+            {publicSharingOption}
+            {telegramOption}
+          </ReviewPrivacy>
         </>
       ) : !wizard && (
         <>
           <StepBar step={2} back="/post" />
           <h1 className="v6-h1">Tell us what you need.</h1>
           <p className="mt-2 text-[0.9375rem] text-ink-muted">
-            We&apos;ll show you the places that fit right away. Visitors can see the basics of published searches.
+            We&apos;ll show you the places that fit right away. Your published search is visible within the SimbaCasa community.
           </p>
         </>
       ))}
 
-      <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-5" : "space-y-5"}>
-      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-5">
+      <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-6" : "space-y-6"}>
+      <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-6">
       {!existing && (aiEnabled || wizard) && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX}
         enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
         onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
@@ -426,14 +437,34 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         onEditText={() => showEntry(true)} onReview={setReviewExtraction} onBusy={wizard?.setBusy}
         onClarify={wizard?.onEditStep ? ({ step, target }) => wizard.onEditStep?.(step, target) : undefined}
         missing={clarifications} />}
-      <div hidden={choosingMethod} className="space-y-5">
-      <Section title="Availability">
+      <div hidden={choosingMethod} className="space-y-6">
+      <Section title="Where">
+        <div data-validation-anchor>
+        <label className="sr-only" htmlFor="place">City</label>
+        {hint("place")}
+        <PlaceInput key={suggestedCity} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={suggestedCity} required
+          onChange={(selected) => {
+            if (budget.trim()) setCurrency(currency);
+            setPlace(selected);
+            const sameCity = selected?.country === place?.country && selected?.name.toLowerCase() === place?.name.toLowerCase();
+            const matchesDraftCity = selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0;
+            if (selected && matchesDraftCity) {
+              setAreas(normaliseNeighbourhoods(suggestedAreas, areasFor(selected.name, selected.country)));
+            } else if (!sameCity) setAreas([]);
+            if (selected) setSuggestedAreas([]);
+          }} />
+        </div>
+        {place && <PreferredNeighbourhoods key={`${place.name}|${place.country}`}
+          options={cityAreas} selected={areas} onChange={setAreas} de={de} />}
+      </Section>
+
+      <Section title={de ? "Wann" : "When"}>
         {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
-        <fieldset className="flex flex-wrap gap-4">
+        <fieldset className="grid grid-cols-2 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:gap-4">
           <legend className="sr-only">Availability mode</legend>
           <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={!flexibleMode && !openEnded} onChange={() => { setOpenEnded(false); setFlexibleMode(false); }} /> Specific dates</label>
           <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={flexibleMode} onChange={() => { setOpenEnded(false); setFlexibleMode(true); }} /> Flexible dates</label>
-          <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={openEnded} onChange={() => {
+          <label className="col-span-2 inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={openEnded} onChange={() => {
             setOpenEnded(true);
             setFlexibleMode(false);
             if (budgetPeriod === "total") setBudgetPeriod("month");
@@ -486,29 +517,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </>}
       </Section>
 
-      <Section title="Where">
-        <div data-validation-anchor>
-        <label className="sr-only" htmlFor="place">City</label>
-        {hint("place")}
-        <PlaceInput key={suggestedCity} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={suggestedCity} required
-          onChange={(selected) => {
-            if (budget.trim()) setCurrency(currency);
-            setPlace(selected);
-            const sameCity = selected?.country === place?.country && selected?.name.toLowerCase() === place?.name.toLowerCase();
-            const matchesDraftCity = selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0;
-            if (selected && matchesDraftCity) {
-              setAreas(normaliseNeighbourhoods(suggestedAreas, areasFor(selected.name, selected.country)));
-            } else if (!sameCity) setAreas([]);
-            if (selected) setSuggestedAreas([]);
-          }} />
-        </div>
-        {place && <PreferredNeighbourhoods key={`${place.name}|${place.country}`}
-          options={cityAreas} selected={areas} onChange={setAreas} de={de} />}
-      </Section>
-
       </div>
       </div>
-      <div data-publishing-step hidden={Boolean(choosingMethod || (wizard && wizard.step !== 0))} className="space-y-5">
+      <div data-publishing-step hidden={Boolean(choosingMethod || (wizard && wizard.step !== 0))} className="space-y-6">
       <Section title="What you need">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -550,8 +561,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
 
       <Section title="Budget" hint={`Optional. The most you'd pay, in ${currency}.`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:max-w-40">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <div className="relative col-span-2 sm:col-span-1">
             <input id="publishing-budget" suppressHydrationWarning type="number" min={0} step="0.01" className="field pr-12" value={budget}
                    placeholder="Any" onChange={(e) => { setBudget(e.target.value); setReviewBudgetCurrency(false); }}
                    aria-label={`Maximum budget in ${currency}`} />
@@ -636,8 +647,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
-      {existing && telegramOption}
 
+      {e && <div className="mt-5 space-y-3">{publicSharingOption}{telegramOption}</div>}
       <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>

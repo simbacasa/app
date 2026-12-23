@@ -13,7 +13,8 @@ import { runOpenEndedSearch, runSearch } from "./search";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 import { searchAlertsEnabled } from "./search-alert-settings";
-import { loadSharedPost } from "./shared-posts";
+import { loadSearchAlertOffer } from "./shared-posts";
+import { illustratedOfferArtwork } from "./sharing-illustration";
 import { accountEmailDeliveryAvailable, sendAccountEmail } from "./billing-email";
 import { selectedNotificationChannels, type MatchNotificationTransport } from "./match-notification-preference";
 
@@ -91,7 +92,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
   const db = getDb();
   const day = todayInBerlin();
   const ids = [...new Set(candidates.map(candidate => candidate.id))];
-  const ready = await Promise.all(ids.map(async id => [id, await loadSharedPost("offer", id)] as const));
+  const ready = await Promise.all(ids.map(async id => [id, await loadSearchAlertOffer(id)] as const));
   const posts = new Map(ready);
 
   const reservation = await withPostOwnerLock(memberId, async tx => {
@@ -133,7 +134,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
         price: post.price, estimate: candidate.total, qualification: post.qualification,
         deposit: listing.deposit ? `Refundable deposit: ${formatMoney(listing.deposit, listing.currency, true, "en")}` : null,
         url: siteUrl(`/listing/${listing.id}`), requestId: candidate.requestId,
-        cover: siteUrl(post.cover ?? `/api/sharing/share/offer/${listing.id}/landscape`), illustrated: !post.cover,
+        cover: siteUrl(post.cover ?? (post.publicSharing ? `/api/sharing/share/offer/${listing.id}/landscape` : illustratedOfferArtwork(post.city, post.country))), illustrated: !post.cover,
       };
       selected.push({ candidate, item });
     }

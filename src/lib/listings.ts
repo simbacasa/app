@@ -79,6 +79,7 @@ export interface FullListing {
   host: { id: string; name: string | null; image: string | null; idChecked: boolean };
   /** When it was posted (ms since epoch). */
   createdAt: number;
+  allowPublicSharing: boolean;
   shareOnTelegram: boolean;
 }
 
@@ -110,7 +111,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
 
   return {
     id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
-    swapDestination: l.swapDestination, shareOnTelegram: l.shareOnTelegram,
+    swapDestination: l.swapDestination, allowPublicSharing: l.allowPublicSharing, shareOnTelegram: l.shareOnTelegram,
     address: l.address, cityId: l.cityId, neighbourhood: l.neighbourhood, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
     fixedStayPrice: l.pausedReason === "pricing_review" ? null : readFixedStayPrice(l),
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
@@ -196,7 +197,8 @@ export async function saveListing(
 
   const values = {
     hostId,
-    shareOnTelegram: input.shareOnTelegram,
+    allowPublicSharing: input.allowPublicSharing,
+    shareOnTelegram: input.allowPublicSharing === false ? false : input.shareOnTelegram,
     title: input.title,
     description: input.description ?? null,
     summary: input.summary || null,

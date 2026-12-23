@@ -184,3 +184,7 @@ Anyone with a simbacasa.com Google account who signs in with two-step verificati
 Google does not reliably say in its sign-in token whether two-step verification was used. So the Google organisation enforces two-step verification for every account (with a one-week setup period for new people), and at each sign-in HQ also asks Google's directory whether the person has two-step verification turned on, which closes the setup-week gap. No answer means no entry. HQ asks without a stored key: Vercel's production identity is trusted by Google (workload identity pool "vercel") to act briefly as the "HQ directory reader", whose only privilege is reading users. If Google does report the method in the token, HQ still requires two-step. Refused HQ sign-ins log the reason, never the token.
 
 HQ has no 15-minute fresh sign-in window for sensitive actions: staff who signed in with two steps can act for their whole four-hour session.
+
+## Post visibility
+
+Browsing real Home Offers and Home Searches on NoticeGlobe or elsewhere on the website requires sign-in, community approval, completed onboarding and identity verification. Visitors can see the Globe artwork and information about joining. Each post owner can separately opt in to a limited preview for anyone with its shared link. This is off by default and can be withdrawn. Opting in never makes a post discoverable on the public Globe. Full post details, profiles and contact details remain subject to existing member access rules. Telegram announcements require a separate opt-in.

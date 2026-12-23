@@ -129,7 +129,7 @@ export async function PUT(
         if (!current || current.seekerId !== user.id) return false;
         const baseline = freeCorrection ? { note: comparableCopy((current.correctionBaseline ?? current).note, addresses) } : null;
         await tx.update(housingRequests).set({ correctionBaseline: baseline }).where(eq(housingRequests.id, id));
-        return updateRequest(id, data, user.id, tx);
+        return updateRequest(id, { ...data, shareOnTelegram: data.shareOnTelegram ?? (data.allowPublicSharing && !current.allowPublicSharing ? false : undefined) }, user.id, tx);
       });
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });

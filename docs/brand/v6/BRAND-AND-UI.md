@@ -54,3 +54,11 @@ The Noticeboard previews the three newest eligible offers and searches, each wit
 The seven 32×32 PNGs are drawn as original flat-colour pixel sprites by `scripts/draw-lion-avatars.py`. The user-supplied SimbaCasa reference informed the proportions, palette and accessories. The sprites were drawn from geometric primitives without copied pixels, third-party artwork or generative image assets. No third-party artwork licence is included or required for the new sprite files. The collection is intended for SimbaCasa’s commercial use subject to the project’s ownership terms and approval of the user-supplied reference. No separate licence grant is inferred for that reference.
 
 The collection is enabled for local development review only. The profile stores a fixed lion asset path in the existing portrait field. Existing personal-photo URLs remain valid. A skipped picture assigns Classic to new onboarding profiles without a picture. Existing empty profiles display Classic during the preview. The selection does not read or modify identity documents, selfie storage or verification status.
+
+## V1.0 publishing
+
+Share a home and Post your search use the same signature teal primary action with dark teal text, cream secondary actions and the shared retro window. Create post and Review post use the same tab treatment for both categories. The active tab is teal and underlined. Pastel blue and warm apricot identify Home Offers and Home Seekers.
+
+Keep related fields together with consistent label spacing and editorial dividers. Review places the optional public-link setting with visibility guidance. The Home Offer declaration and its guide link share a separate section beneath it.
+
+Successful publishing uses the approved Savanna Island scene. The original sprite pins a house or search postcard and celebrates. It plays once for 4.8 seconds and settles on the final frame. Show the final frame immediately for reduced motion. The primary action opens the post. My Posts is secondary. Both actions are available during playback.

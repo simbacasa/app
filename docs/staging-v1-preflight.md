@@ -249,3 +249,7 @@ Boris should confirm the final bilingual contract, tax and invoice wording, volu
 - **Ezequiel:** Review PR #7. Verify Vercel branch mapping, the staging database, and provider credentials, allowlists and webhook destinations using dashboard access. Keep the candidate unmerged and staging delivery and scheduled jobs off until the checks above are documented. Use only synthetic accounts and destinations for acceptance.
 - **After approval:** Apply the migration plan to the verified staging target, verify the deployed SHA in Vercel, smoke-test the staged app and complete controlled Stripe, Didit, Zoho and Telegram checks. Verify daily-job and retry behaviour before enabling schedules.
 - **Deferred:** Recurring 14-day reconfirmation stays disabled. Reciprocal matching for open-ended home swaps is deferred to V1.1. Historical multi-period search data remains unchanged pending a product decision about overlapping periods. The workstream is under feature freeze after code review delivery, with subsequent work focused on acceptance defects.
+
+## Publishing public-link permission
+
+Migration 0087 adds default-off public-link permissions for Home Offers and Home Searches without backfilling existing posts. The signed-out NoticeGlobe remains separate from the shared preview. Apply 0087 to the verified staging database before running code that reads the new columns and verify opt-in, withdrawal and existing post access in staging acceptance. Hosted migration approval remains required.

@@ -187,7 +187,8 @@ function requestValues(input: RequestInput) {
   const ranges = normaliseRequestPeriods(input);
   const last = ranges[ranges.length - 1];
   return {
-    shareOnTelegram: input.shareOnTelegram,
+    allowPublicSharing: input.allowPublicSharing,
+    shareOnTelegram: input.allowPublicSharing === false ? false : input.shareOnTelegram,
     city: input.city,
     country: input.country,
     cityLat: input.cityLat,

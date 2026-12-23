@@ -115,7 +115,7 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   expect(messages(891001)).toHaveLength(1);
   expect(actionUrl(891001)).toContain(`/listing/${offer}`);
   expect(messages(891001)[0]).toContain("Matches your saved search criteria.");
-  expect(deliveries.find(row => row.chat_id === 891001)?.photo).toContain(`/api/sharing/share/offer/${offer}/landscape`);
+  expect(deliveries.find(row => row.chat_id === 891001)?.photo).toContain("/brand/noticeglobe/illustrations/");
   expect(messages(891002)).toEqual([]);
   await db!`UPDATE housing_requests SET match_notification_mode = 'daily' WHERE id IN (${first}, ${second})`;
   await sendDailyMatchNotifications();

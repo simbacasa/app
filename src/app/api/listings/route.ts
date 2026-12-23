@@ -88,7 +88,7 @@ export async function POST(request: Request) {
 
     // Exact addresses written into the text come out before the post is saved.
     const { listing: data } = await removeAddressesFromListing(parsed.data);
-    const shareOnTelegram = telegramListingSharingEnabled() && data.shareOnTelegram === true;
+    const shareOnTelegram = data.allowPublicSharing === true && telegramListingSharingEnabled() && data.shareOnTelegram === true;
     const { id, created } = await publishOnce("offer", user.id, attempt,
       (tx) => saveListing({ ...data, shareOnTelegram, flexibleDays: [] }, geo.result, user.id, undefined, tx));
     if (created) after(() => enqueueArtworkForPost("offer", id));
