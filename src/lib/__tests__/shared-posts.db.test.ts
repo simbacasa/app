@@ -109,5 +109,10 @@ it.skipIf(!hasTestDatabase)("verifies before inbox delivery and prevents duplica
     for (let attempt = 0; attempt < 3; attempt++) await beginSharedInvitation(request, origin, details);
     expect(await beginSharedInvitation(request, origin, details)).toBe("limited");
     expect(mail).toHaveBeenCalledTimes(3);
+    const unsent = { ...details, email: "unsent@example.test" };
+    vi.mocked(sendAccountEmail).mockResolvedValueOnce(false);
+    expect(await beginSharedInvitation(request, origin, unsent)).toBe("unavailable");
+    expect(await db`select id from shared_post_invitation_requests where email='unsent@example.test'`).toHaveLength(0);
+    expect(await beginSharedInvitation(request, origin, unsent)).toBe("check-email");
   } finally { vi.unstubAllEnvs(); }
 });

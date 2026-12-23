@@ -46,7 +46,10 @@ export async function beginSharedInvitation(request: Request, origin: string, in
   url.searchParams.set("token", token);
   const sent = await sendAccountEmail(`shared-invite-verify:${created.id}`, email, "Confirm your SimbaCasa invitation request",
     `Confirm your email address to send your invitation request to the member who created the post.\n\n${url}\n\nThis link expires in 24 hours. If you did not ask for an invitation, you can ignore this email.`);
-  return sent ? "check-email" : "unavailable";
+  if (sent) return "check-email";
+  // Without the email nobody can confirm this request, so don't let it block another try.
+  await db.delete(requests).where(and(eq(requests.id, created.id), eq(requests.status, "unverified")));
+  return "unavailable";
 }
 
 export async function verifySharedInvitation(token: string) {

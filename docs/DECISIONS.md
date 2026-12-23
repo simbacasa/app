@@ -8,6 +8,31 @@ rule, a limit, an expiry, a safeguard or a new level of access. If a change
 would contradict an entry here, ask Ezequiel or Boris first instead of
 building it.
 
+## V1.0 as agreed (Ezequiel, 23 Dec 2026)
+
+This is the current list. Where an older entry or document says something else, this list wins.
+Do not change these back without asking Ezequiel.
+
+| Topic | How we want it | Earlier plan |
+|---|---|---|
+| Membership price | €20, €30 (preselected) or a custom amount from €30 a year. Renews automatically. | €25 a year, no automatic renewal |
+| Payments | Memberships are on sale from launch day. | Only when the free period ends |
+| Free period | Publishing is free until `CHARGING_STARTS`. Search alerts are paid from day one. | Everything free |
+| Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
+| Editing an open-ended post | Counts as a new publication. | Not covered |
+| Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
+| When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
+| Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
+| Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
+| Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. | Not covered |
+| Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
+| Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
+| Text limits | Display names up to 16 characters, home titles up to 70. | No limit |
+| Public link to a post | The owner's choice, off by default. | Listing basics open to visitors |
+| ID check | Didit instead of our own photo and selfie upload. The team still approves every account. | Manual check of a photo and selfie |
+| Staging | Open to every tester, and looks the same as production. | Limited to approved testers |
+| Settings | Decided features are simply on. The only switches wanted are test or real, for payments and ID checks, in production. | Several on/off settings |
+
 ## Platform language for V1.0
 
 Launch with an English-only interface. This covers the homepage, Explore,
