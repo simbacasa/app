@@ -2,10 +2,10 @@ import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/component
 import { identitySandboxOverview, identitySandboxStats } from "@/lib/identity-sandbox-overview";
 import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
-import { sandboxIdentityEnvironment } from "@/lib/hosted-identity-policy";
+import { identityChecksMode } from "@/lib/hosted-identity-policy";
 import { HqSupportControls } from "@/components/hq-support-controls";
 import { supportTopics } from "@/lib/support-topics";
-import { diditSandboxConfig } from "@/lib/didit-sandbox";
+import { diditConfig } from "@/lib/didit-sandbox";
 import { currentIdentityProviderStatuses } from "@/lib/identity-provider";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
@@ -124,7 +124,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       ((SELECT count(*) FROM listings WHERE status='paused' AND paused_reason='membership_expiry') +
        (SELECT count(*) FROM housing_requests WHERE status='paused' AND paused_reason='membership_expiry'))::int
   ` : [];
-  const testWithdrawalReviewsEnabled = membershipPaymentsEnabled();
+  const withdrawalReviewsEnabled = membershipPaymentsEnabled();
   const declarations = owner ? await getDb().select().from(membershipDeclarations)
     .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;
@@ -140,7 +140,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
-  const showSandboxIdentity = canReadIdentity && sandboxIdentityEnvironment();
+  const showSandboxIdentity = canReadIdentity && Boolean(identityChecksMode());
   const identityOverview = showSandboxIdentity ? await identitySandboxOverview(members.map(({ person }) => person.id)) : null;
   const [identityStats, identityPrimary] = showSandboxIdentity
     ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary()]) : [[], "didit-sandbox"];
@@ -163,7 +163,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     && (application !== "identity" || idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)) && (application !== "community" || community))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const sandboxTesters = diditSandboxConfig()?.testers;
+  const sandboxTesters = diditConfig()?.testers;
   const providerStatuses = canReadIdentity
     ? await currentIdentityProviderStatuses(queue.map(entry => entry.person.id))
     : new Map();
@@ -218,7 +218,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <section id="applications">
         {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary}
-          canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditSandboxConfig()
+          canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
         <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
@@ -261,19 +261,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview}
                 canReview={recentMfa && identitySandboxTester(person.id)}
                 stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}
-              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && canReadIdentity && recentMfa &&
+              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && providerStatuses.get(person.id) !== "verified" && person.idCheckStatus !== "verified" && canReadIdentity && recentMfa &&
                 <form action="/api/admin/didit-sandbox/review" method="post" className="mt-2 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="userId" value={person.id} />
                   <label>
-                    <span className="label">Sandbox review justification</span>
+                    <span className="label">Identity check note</span>
                     <select className="field" name="reason">
-                      {providerStatuses.get(person.id) === "verified"
-                        ? <option value="provider-result-verified">Verified provider result reviewed</option>
-                        : <><option value="more-evidence-needed">Insufficient evidence</option>
-                            <option value="technical-retry">Technical retry needed</option></>}
+                      <option value="more-evidence-needed">Insufficient evidence</option>
+                      <option value="technical-retry">Technical retry needed</option>
                     </select>
                   </label>
-                  <button type="submit" className="btn btn-secondary">Record sandbox review</button>
+                  <button type="submit" className="btn btn-secondary">Record note</button>
                 </form>}
 
               {idCheck && canReadIdentity && <HqIdPhotos documentUrl={idCheck.docUrl} selfieUrl={idCheck.selfieUrl} />}
@@ -286,7 +284,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
                   <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} canApproveWithoutId={
-                  !idCheck && !person.communityActivationRequired && !person.invitedById
+                  !idCheck && (person.idCheckStatus === "verified" || (!person.communityActivationRequired && !person.invitedById))
                   && (!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt))
                 } />}
                 {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
@@ -436,7 +434,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
             {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
-            {canWrite && testWithdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
+            {canWrite && withdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
           </li>)}
         </ul>
       </section>}

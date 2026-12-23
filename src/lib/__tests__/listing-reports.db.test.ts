@@ -84,6 +84,14 @@ describe.skipIf(!hasTestDatabase)("listing reports", () => {
     expect((await moderate(request(decision))).status).toBe(409);
     expect(await sql`select status from reports where id=${decision.reportId}`).toEqual([{ status: "actioned" }]);
   });
+  it("accepts a taken or unanswered post without a written explanation", async () => {
+    await sql`DELETE FROM reports WHERE reporter_id = ${reporter}`;
+    for (const body of [{ kind: "offer", listingId }, { kind: "search", listingId: searchId }]) {
+      expect((await report(request({ ...body, category: "outdated" }))).status).toBe(200);
+    }
+    expect(await sql`SELECT category, reason FROM reports WHERE reporter_id = ${reporter}`)
+      .toEqual([{ category: "outdated", reason: "" }, { category: "outdated", reason: "" }]);
+  });
   it("records confidential member reports once and rejects self-reports", async () => {
     const input = { kind: "member", memberId: "itest_report_host", details: "Synthetic member concern." };
     expect((await report(request({ ...input, memberId: reporter }))).status).toBe(404);

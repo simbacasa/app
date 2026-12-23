@@ -12,11 +12,17 @@ import type { RequestInput } from "@/lib/validation";
 import type { MatchNotificationMode } from "@/lib/match-notification-preference";
 import { TelegramError, TelegramUnreachableError } from "@/lib/telegram-api";
 import { withPostOwnerLock } from "@/lib/post-limits";
+import { stopSearchAlerts } from "@/lib/search-alert-consent";
+import { SEARCH_ALERT_CONSENT } from "@/lib/match-notification-preference";
+import { searchAlertOptions, searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
+import { users } from "@/db/schema";
+import { getDb } from "@/db";
+import { eq } from "drizzle-orm";
 
 const { exchangeRateSnapshot } = vi.hoisted(() => ({ exchangeRateSnapshot: vi.fn() }));
 vi.mock("@/lib/frankfurter-rates", () => ({ exchangeRateSnapshot }));
 
-const deliveries: { chat_id: number; text: string; caption?: string; photo?: string; media?: { media: string; caption: string }[]; disable_notification?: boolean; link_preview_options?: { is_disabled: boolean }; reply_markup?: unknown }[] = [];
+const deliveries: { chat_id: number; text: string; link_preview_options?: { is_disabled: boolean }; reply_markup?: unknown }[] = [];
 const failures = new Map<number, Error>();
 const allowedChats = new Set<number>();
 const unexpected: string[] = [];
@@ -25,11 +31,12 @@ const testToken = "777777777:fixture-only";
 async function captureTelegram(input: string | URL | Request, init?: RequestInit) {
   const url = input.toString();
   const body = JSON.parse(String(init?.body)) as (typeof deliveries)[number];
-  if (!["sendMessage", "sendPhoto", "sendMediaGroup"].some(method => url === `https://api.telegram.org/bot${testToken}/${method}`) || !allowedChats.has(body.chat_id)) {
+  // Text messages only: a photo endpoint here fails the test.
+  if (url !== `https://api.telegram.org/bot${testToken}/sendMessage` || !allowedChats.has(body.chat_id)) {
     unexpected.push("Unexpected notification endpoint or recipient");
     throw new Error("Unapproved delivery in the test");
   }
-  deliveries.push({ ...body, text: body.media?.map(item => item.caption).join("\n") ?? body.caption ?? body.text });
+  deliveries.push(body);
   const failure = failures.get(body.chat_id);
   if (failure instanceof TelegramError) return Response.json({
     ok: false, description: failure.description, error_code: failure.code,
@@ -49,10 +56,9 @@ beforeEach(() => {
   unexpected.length = 0;
   failures.clear();
   exchangeRateSnapshot.mockReset();
-  vi.stubEnv("SEARCH_ALERTS_ENABLED", "1");
-  vi.stubEnv("SEARCH_ALERT_DELIVERY_ENABLED", "1");
   vi.stubEnv("SEARCH_ALERT_TEST_CHAT_IDS", [...allowedChats].join(","));
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:4000");
+  vi.stubEnv("BETTER_AUTH_SECRET", "fixture-only-secret-for-alert-links");
   vi.stubEnv("TELEGRAM", "on");
   vi.stubEnv("TELEGRAM_BOT_TOKEN", testToken);
   vi.stubGlobal("fetch", captureTelegram);
@@ -91,6 +97,8 @@ async function member(suffix: string, telegramId: number, status: "ok" | "blocke
   const id = "itest_notify_" + suffix;
   await createUser(db!, id, { telegramId });
   await db!`UPDATE users SET bot_dm_status = ${status} WHERE id = ${id}`;
+  await db!`INSERT INTO publishing_memberships (user_id, starts_at, ends_at, source)
+    VALUES (${id}, now() - interval '1 day', now() + interval '1 year', 'payment')`;
   return id;
 }
 
@@ -115,7 +123,6 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   expect(messages(891001)).toHaveLength(1);
   expect(actionUrl(891001)).toContain(`/listing/${offer}`);
   expect(messages(891001)[0]).toContain("Matches your saved search criteria.");
-  expect(deliveries.find(row => row.chat_id === 891001)?.photo).toContain("/brand/noticeglobe/illustrations/");
   expect(messages(891002)).toEqual([]);
   await db!`UPDATE housing_requests SET match_notification_mode = 'daily' WHERE id IN (${first}, ${second})`;
   await sendDailyMatchNotifications();
@@ -141,11 +148,8 @@ it.skipIf(!hasTestDatabase)("sends one daily summary for overlapping searches an
   await sendDailyMatchNotifications();
   await sendDailyMatchNotifications();
   const [digest] = messages(891003);
-  expect(messages(891003)).toHaveLength(2);
-  const [album, companion] = deliveries.filter(row => row.chat_id === 891003);
-  expect(album.media).toHaveLength(2);
-  expect(companion.disable_notification).toBe(true);
-  expect(companion.link_preview_options).toEqual({ is_disabled: true });
+  expect(messages(891003)).toHaveLength(1);
+  expect(deliveries.find(row => row.chat_id === 891003)?.link_preview_options).toEqual({ is_disabled: true });
   expect(digest).not.toContain("One partial offer");
   expect(digest.split("One qualifying offer")).toHaveLength(2);
   expect(digest.indexOf("Later qualifying offer")).toBeLessThan(digest.indexOf("One qualifying offer"));
@@ -347,9 +351,9 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   await sendDailyMatchNotifications();
   expect(mail).toHaveLength(2);
   expect(mail[1].subject).toMatch(/^A new home matching your search in /);
-  expect(mail[1].htmlbody).toContain(`searchAlerts=off&amp;searchAlert=${primary}`);
+  expect(mail[1].htmlbody).toContain("/search-alerts/stop?token=");
   expect(mail[1].textbody).toContain("One new home matching your search criteria");
-  expect(mail[1].htmlbody).toContain(`/api/shared-cover/${offer}`);
+  expect(mail[1].htmlbody).not.toMatch(/shared-cover|api\/sharing|altbau-main/);
   expect(mail[1].htmlbody).toContain("See all matching homes");
   expect(mail[1].htmlbody).toContain("/my-listings");
   expect(mail[1].textbody.split("One email offer")).toHaveLength(2);
@@ -395,7 +399,7 @@ it.skipIf(!hasTestDatabase)("uses edited search criteria and never sends after o
   expect(messages(891053)).toEqual([]);
 });
 
-it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and separate deposit while hosted delivery stays disabled", async () => {
+it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and separate deposit on hosted staging, to anyone who asked", async () => {
   const owner = await member("instant-email", 891054);
   const address = "instant-alert@example.test";
   await db!`UPDATE users SET name = 'Anna Example', account_email = ${address}, account_email_verified_at = now() WHERE id = ${owner}`;
@@ -410,23 +414,81 @@ it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and sepa
     mail.push(payload);
     return Response.json({ request_id: "synthetic-instant-delivery" });
   });
-  const request = await saveRequest({ ...searchInput("instant"), matchNotificationTransport: "email" }, owner);
+  await saveRequest({ ...searchInput("instant"), matchNotificationTransport: "email" }, owner);
   const offer = await createListing(db!, host, "published", "Light-filled Berlin apartment");
   await db!`UPDATE listings SET deposit_cents = 25000, one_time_mandatory_cost_cents = 5000 WHERE id = ${offer}`;
-  vi.stubEnv("VERCEL_ENV", "preview");
+  // Someone's own computer writes only to its test recipients. Staging and production need no setting.
+  for (const name of ["SEARCH_ALERT_TEST_EMAILS", "MEMBERSHIP_TEST_EMAILS"]) vi.stubEnv(name, undefined);
   await notifyListingMatches(offer);
   expect(mail).toHaveLength(0);
-  vi.stubEnv("VERCEL_ENV", undefined);
+  vi.stubEnv("VERCEL_ENV", "preview");
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(mail).toHaveLength(1);
   expect(mail[0].subject).toBe("A new home matching your search in Berlin");
   expect(mail[0].htmlbody).toContain("A new home in Berlin.");
-  expect(mail[0].htmlbody).toContain("/brand/noticeglobe/illustrations/home-1.webp");
-  expect(mail[0].htmlbody).toContain("Illustrated for now. No photo yet.");
   expect(mail[0].textbody).toContain("Hi Anna,");
   expect(mail[0].textbody).toContain("€650 for your requested 20-night stay");
   expect(mail[0].textbody).toContain("Refundable deposit: €250");
-  expect(mail[0].textbody).toContain(`searchAlerts=off&searchAlert=${request}`);
+  expect(mail[0].textbody).toMatch(/Turn off alerts: \S+\/search-alerts\/stop\?token=\d+\.[\w-]{43}/);
   await db!`DELETE FROM billing_email_dispatches WHERE key IN
     (SELECT 'search-alert:' || id FROM match_notification_deliveries WHERE member_id = ${owner})`;
+});
+
+it.skipIf(!hasTestDatabase)("is for paying members only: checked when saving and again when sending", async () => {
+  const owner = await member("paying", 891061);
+  const load = async () => (await getDb().select().from(users).where(eq(users.id, owner)))[0];
+  expect(await searchAlertPreferenceAllowed(await load(), "instant", "telegram")).toBe(true);
+  await search(owner, "instant");
+  await search(owner, "daily");
+
+  await db!`UPDATE publishing_memberships SET ends_at = now() - interval '1 minute' WHERE user_id = ${owner}`;
+  // Someone without a membership still gets the section, so the page can invite them, but can only switch alerts off.
+  expect(await searchAlertOptions(await load())).toMatchObject({ membership: false });
+  expect(await searchAlertPreferenceAllowed(await load(), "instant", "telegram")).toBe(false);
+  expect(await searchAlertPreferenceAllowed(await load(), "off", null)).toBe(true);
+  const missed = await createListing(db!, host, "published", "While the membership was over");
+  await notifyListingMatches(missed);
+  await sendDailyMatchNotifications();
+  expect(messages(891061)).toEqual([]);
+
+  await db!`UPDATE publishing_memberships SET ends_at = now() + interval '1 year' WHERE user_id = ${owner}`;
+  await notifyListingMatches(missed);
+  expect(messages(891061)).toHaveLength(1);
+});
+
+it.skipIf(!hasTestDatabase)("turns off every alert from a signed link and keeps a record of each choice", async () => {
+  const owner = await member("stop-link", 891062);
+  const bystander = await member("stop-bystander", 891063);
+  const first = await search(owner, "instant");
+  const second = await search(owner, "daily");
+  const other = await search(bystander, "instant");
+  const offer = await createListing(db!, host, "published", "Before stopping");
+  await notifyListingMatches(offer);
+  const markup = deliveries.find(row => row.chat_id === 891062)!.reply_markup as { inline_keyboard: { text: string; url: string }[][] };
+  const token = new URL(markup.inline_keyboard.flat().find(button => button.text === "Turn off alerts")!.url).searchParams.get("token")!;
+
+  const [id, signature] = token.split(".");
+  for (const bad of [undefined, "", id, `${Number(id) + 1}.${signature}`, `${id}.${signature.slice(1)}A`, `99999999999.${signature}`]) {
+    expect(await stopSearchAlerts(bad)).toBe(false);
+  }
+  expect((await getRequest(first))?.matchNotificationMode).toBe("instant");
+
+  expect(await stopSearchAlerts(token)).toBe(true);
+  expect(await stopSearchAlerts(token)).toBe(true);
+  for (const request of [first, second]) expect(await getRequest(request)).toMatchObject(searchAlertFields("off", null));
+  expect((await getRequest(other))?.matchNotificationMode).toBe("instant");
+  const history = await db!`SELECT request_id, mode, transport, wording, source FROM search_alert_consents WHERE member_id = ${owner} ORDER BY id`;
+  expect(history.slice(0, 2).map(row => ({ ...row }))).toEqual([
+    { request_id: first, mode: "instant", transport: "telegram", wording: SEARCH_ALERT_CONSENT, source: "settings" },
+    { request_id: second, mode: "daily", transport: "telegram", wording: SEARCH_ALERT_CONSENT, source: "settings" },
+  ]);
+  expect(history.slice(2).map(row => [row.request_id, row.mode, row.source]).sort()).toEqual([[first, "off", "stop_link"], [second, "off", "stop_link"]].sort());
+
+  const after = await createListing(db!, host, "published", "After stopping");
+  await notifyListingMatches(after);
+  await sendDailyMatchNotifications();
+  expect(messages(891062)).toHaveLength(1);
+  // The record outlives the search.
+  await deleteRequest(first, owner);
+  expect(await db!`SELECT 1 FROM search_alert_consents WHERE request_id = ${first}`).toHaveLength(2);
 });

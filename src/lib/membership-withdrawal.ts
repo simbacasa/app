@@ -50,7 +50,7 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
   const [declaration] = await db.select().from(membershipDeclarations).where(eq(membershipDeclarations.id, id));
   if (!declaration || declaration.kind !== "withdraw" || declaration.reviewedAt) return null;
   const reference = declaration.contractRef;
-  if (/^cs_test_[A-Za-z0-9_]+$/.test(reference)) return approveOneTimeWithdrawal(declaration, approvedBy);
+  if (/^cs_(test|live)_[A-Za-z0-9_]+$/.test(reference)) return approveOneTimeWithdrawal(declaration, approvedBy);
   const invoiceReference = /^in_[A-Za-z0-9_]+$/.test(reference) ? reference : null;
   // Accept a profile's subscription reference or the immutable Stripe invoice ID.
   const [invoicePayment] = invoiceReference ? await db.select().from(publishingMemberships)
@@ -86,7 +86,6 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
     if (!payment?.externalRef || payment.amountCents === null || payment.currency !== "eur") return null;
     const invoiceId = payment.externalRef.split(":")[2];
     const current = await stripe().subscriptions.retrieve(subId);
-    if (current.livemode) throw new Error("Cannot withdraw a live Stripe subscription");
     if (current.status !== "canceled") {
       await clearMembershipSchedule(tx, owner.userId, current);
       await stripe().subscriptions.cancel(subId, { invoice_now: false, prorate: false });
@@ -127,7 +126,7 @@ async function approveOneTimeWithdrawal(declaration: typeof membershipDeclaratio
   if (!payment || payment.currency !== "eur" || !payment.amountCents) return null;
   const session = await stripe().checkout.sessions.retrieve(declaration.contractRef);
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-  if (session.livemode || session.mode !== "payment" || session.payment_status !== "paid" || !intent
+  if (session.mode !== "payment" || session.payment_status !== "paid" || !intent
     || session.client_reference_id !== payment.userId
     || (payment.userId !== declaration.accountUserId
       && (session.customer_details?.email ?? session.customer_email)?.toLowerCase() !== declaration.email)) return null;

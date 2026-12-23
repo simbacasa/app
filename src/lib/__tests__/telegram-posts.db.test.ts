@@ -29,15 +29,10 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
   });
 
   const bot = () => import("@/lib/bot");
-  const syncTransport = async (id: number) => {
-    const { syncTelegramPost } = await import("@/lib/telegram-posts");
-    const { listingPostText } = await bot();
-    return syncTelegramPost(`offer:${id}`, (tx) => listingPostText(id, tx));
-  };
   const row = async () => (await sql`SELECT * FROM telegram_posts WHERE post_key = ${"offer:" + listingId}`)[0];
 
   it("posts once, then repeated syncs with unchanged text do nothing", async () => {
-    const syncListingPost = syncTransport;
+    const { syncListingPost } = await bot();
     await syncListingPost(listingId);
     await syncListingPost(listingId);
     await syncListingPost(listingId);
@@ -72,7 +67,7 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
   });
 
   it("an edit updates the same message, never a new one", async () => {
-    const syncListingPost = syncTransport;
+    const { syncListingPost } = await bot();
     await syncListingPost(listingId);
     await sql`UPDATE listings SET title = 'Sunny room, now with a desk' WHERE id = ${listingId}`;
     await syncListingPost(listingId);
@@ -82,8 +77,7 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
   });
 
   it("an edit that times out or is rate-limited is retried as an edit, not reposted", async () => {
-    const { retryTelegramPosts } = await bot();
-    const syncListingPost = syncTransport;
+    const { syncListingPost, retryTelegramPosts } = await bot();
     await syncListingPost(listingId);
     await sql`UPDATE listings SET title = 'Edited title' WHERE id = ${listingId}`;
     tg.script((c) => c.method === "editMessageText" ? "timeout" : undefined);
@@ -93,14 +87,15 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
     expect(tg.sends()).toHaveLength(1);
     expect((await row()).last_error).toBeTruthy();
     tg.script(() => undefined);
-    await syncListingPost(listingId);
+    const result = await retryTelegramPosts();
+    expect(result.retried).toBeGreaterThanOrEqual(1);
     expect(tg.sends()).toHaveLength(1);
     expect([...tg.messages.values()][0]).toMatch(/Edited title/);
     expect((await row()).last_error).toBeNull();
   });
 
   it("a post someone deleted by hand is posted again (once)", async () => {
-    const syncListingPost = syncTransport;
+    const { syncListingPost } = await bot();
     await syncListingPost(listingId);
     tg.messages.clear();
     await sql`UPDATE listings SET title = 'Changed' WHERE id = ${listingId}`;
@@ -111,8 +106,7 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
   });
 
   it("a send with no answer is never re-sent automatically", async () => {
-    const { retryTelegramPosts } = await bot();
-    const syncListingPost = syncTransport;
+    const { syncListingPost, retryTelegramPosts } = await bot();
     tg.script((c) => c.method === "sendMessage" ? "timeout" : undefined);
     await syncListingPost(listingId);
     tg.script(() => undefined);
@@ -123,62 +117,41 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
     expect(result.heldUnknown).toBe(1);
   });
 
-  it("a send Telegram refused can retry on a subsequent sync", async () => {
-    const { retryTelegramPosts } = await bot();
-    const syncListingPost = syncTransport;
+  it("a send Telegram refused is retried by the daily job", async () => {
+    const { syncListingPost, retryTelegramPosts } = await bot();
     tg.script((c) => c.method === "sendMessage" ? { ok: false, description: "Bad Request: not enough rights", error_code: 400 } : undefined);
     await syncListingPost(listingId);
     expect((await row()).state).toBe("failed");
     tg.script(() => undefined);
-    await syncListingPost(listingId);
+    await retryTelegramPosts();
     expect((await row()).state).toBe("sent");
     expect(tg.messages.size).toBe(1);
   });
 
   it("ten concurrent syncs of a new post send exactly one message", async () => {
-    const syncListingPost = syncTransport;
+    const { syncListingPost } = await bot();
     await Promise.all(Array.from({ length: 10 }, () => syncListingPost(listingId)));
     expect(tg.sends()).toHaveLength(1);
   });
 
   it("taking the place down deletes the post; deleting the listing removes it too", async () => {
     const { syncListingPost, removeListingPost } = await bot();
-    await syncTransport(listingId);
+    await syncListingPost(listingId);
     await sql`UPDATE listings SET status = 'taken' WHERE id = ${listingId}`;
     await syncListingPost(listingId);
     expect(tg.messages.size).toBe(0);
     expect((await row()).state).toBe("removed");
     await sql`UPDATE listings SET status = 'published' WHERE id = ${listingId}`;
-    await syncTransport(listingId);
+    await syncListingPost(listingId);
     expect(tg.messages.size).toBe(1);
     await sql`DELETE FROM listings WHERE id = ${listingId}`;
     await removeListingPost(listingId);
     expect(tg.messages.size).toBe(0);
   });
 
-  it("never creates individual announcements and deduplicates the actual daily summary", async () => {
-    const { syncListingPost } = await bot();
-    const { sendDailyPublicationSummary } = await import("@/lib/telegram-publication-summary");
-    await syncListingPost(listingId);
-    expect(tg.sends()).toHaveLength(0);
-
-    const now = new Date();
-    const yesterday = Date.parse(now.toISOString().slice(0, 10)) - 86_400_000;
-    const digestKey = "digest:" + now.toISOString().slice(0, 10).replaceAll("-", "");
-    await sql`UPDATE listings SET created_at = ${yesterday}, city = 'Isolated Test City' WHERE id = ${listingId}`;
-    try {
-      await Promise.all([sendDailyPublicationSummary(now), sendDailyPublicationSummary(now)]);
-      expect(tg.sends()).toHaveLength(1);
-      expect([...tg.messages.values()][0]).toContain("Isolated Test City — 1 new home · 0 new searches");
-      expect([...tg.messages.values()][0]).not.toContain("Sunny room");
-    } finally {
-      await sql`DELETE FROM telegram_posts WHERE post_key = ${digestKey}`;
-    }
-  });
-
   it("does nothing at all without a bot token", async () => {
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
-    const syncListingPost = syncTransport;
+    const { syncListingPost } = await bot();
     await syncListingPost(listingId);
     expect(tg.calls).toHaveLength(0);
   });

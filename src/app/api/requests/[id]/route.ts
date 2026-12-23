@@ -1,4 +1,3 @@
-import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { removeAddressesFromSearch } from "@/lib/address-check";
 import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
@@ -110,11 +109,11 @@ export async function PUT(
     if (parsed.data.checkOut !== null && toDayNumber(parsed.data.checkOut) <= todayInBerlin()) {
       return Response.json({ error: "Add dates that have not passed." }, { status: 400 });
     }
-    if (!searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
+    if (!await searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
       return Response.json({ error: "Choose an available delivery channel for search notifications." }, { status: 400 });
     }
     // Exact addresses written into the note come out before the search is saved.
-    const { search: data, addresses } = await removeAddressesFromSearch({ ...parsed.data, shareOnTelegram: telegramListingSharingEnabled() ? parsed.data.shareOnTelegram : undefined });
+    const { search: data, addresses } = await removeAddressesFromSearch(parsed.data);
     // Saving reopens the search, so a closed or found one counts against the limit again.
     const saved = await publishWithinLimit("search", user.id,
       {
@@ -129,7 +128,7 @@ export async function PUT(
         if (!current || current.seekerId !== user.id) return false;
         const baseline = freeCorrection ? { note: comparableCopy((current.correctionBaseline ?? current).note, addresses) } : null;
         await tx.update(housingRequests).set({ correctionBaseline: baseline }).where(eq(housingRequests.id, id));
-        return updateRequest(id, { ...data, shareOnTelegram: data.shareOnTelegram ?? (data.allowPublicSharing && !current.allowPublicSharing ? false : undefined) }, user.id, tx);
+        return updateRequest(id, data, user.id, tx);
       });
     if (!saved) {
       return Response.json({ error: "Not found." }, { status: 404 });

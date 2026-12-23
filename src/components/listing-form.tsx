@@ -1,6 +1,5 @@
 "use client";
 
-import { illustratedOfferArtwork, illustratedOfferLabel } from "@/lib/sharing-illustration";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
@@ -58,17 +57,15 @@ import { formatMoney, formatRate, quotedRates } from "@/lib/pricing";
 import { rentalDateRange } from "@/lib/dates";
 import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
 import { PublicSharingOption } from "./public-sharing-option";
-import { TelegramListingOption } from "./telegram-listing-option";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
 
-export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = false, prefill, wizard, onAdvance, locationReview, reviewMember, telegramListingSharing }: {
+export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = false, prefill, wizard, onAdvance, locationReview, reviewMember }: {
   existing?: Omit<FullListing, "address" | "lat" | "lng" | "correctionBaseline">; aiEnabled?: boolean;
   /** Share a home's quick start, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
   reviewMember?: ReviewMember;
-  telegramListingSharing?: boolean;
   onAdvance?: () => void;
   fromMyPosts?: string | null;
   returnHref?: string;
@@ -78,7 +75,6 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const startPrice = (period: "night" | "week" | "month") =>
     start?.price?.period === period ? String(start.price.amount) : "";
   const [allowPublicSharing, setAllowPublicSharing] = useState(existing?.allowPublicSharing ?? false);
-  const [shareOnTelegram, setShareOnTelegram] = useState(Boolean(existing?.allowPublicSharing && existing.shareOnTelegram));
   const router = useRouter();
   const de = useSearchParams().get("lang") === "de";
 
@@ -253,7 +249,6 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     showEntry(false);
     const { values } = draft;
     if (typeof values.allowPublicSharing === "boolean") setAllowPublicSharing(values.allowPublicSharing);
-    if (typeof values.shareOnTelegram === "boolean") setShareOnTelegram(values.shareOnTelegram);
     setPersonalHome(values.personalHome === true);
     setAuthorisedToRent(values.authorisedToRent === true);
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
@@ -306,7 +301,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   function draftValues() {
     return {
-      allowPublicSharing, shareOnTelegram, personalHome, authorisedToRent, title, description, summary, sourceText,
+      allowPublicSharing, personalHome, authorisedToRent, title, description, summary, sourceText,
       offerSwap, swapDestination, addressCity, cityHint, neighbourhood, fixedStay, priceNight, priceWeek,
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
@@ -431,7 +426,6 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       const publicCosts = hasAdditionalMandatoryCosts ? mandatoryCostDetails(mandatoryCosts) : null;
       const payload = JSON.stringify({
         allowPublicSharing,
-        ...(telegramListingSharing && { shareOnTelegram: allowPublicSharing && shareOnTelegram }),
         personalHome,
         authorisedToRent,
         currency,
@@ -517,16 +511,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     recurringMandatoryCost: recurringAmount ? { cents: recurringAmount, period: recurringCostPeriod } : null,
   };
   const previewPrice = advertisedPrice(previewAmounts, currency, de ? "de" : "en", true);
-  const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={checked => {
-    setAllowPublicSharing(checked);
-    if (!checked) setShareOnTelegram(false);
-  }} />;
-  const telegramOption = allowPublicSharing && telegramListingSharing && <TelegramListingOption checked={shareOnTelegram} onChange={setShareOnTelegram}
-    artwork={photoKeys[0] ? photoUrl(photoKeys[0], 400) : illustratedOfferArtwork(selectedCity?.name, selectedCity?.country)}
-    artworkLabel={photoKeys.length ? undefined : illustratedOfferLabel}
-    preview={{ kind: "offer", title, location: selectedCity?.name ?? cityHint, price: previewPrice.text,
-      dates: openEnded ? (openStart ? formatOpenEnded(toDayNumber(openStart)) : "") : availabilityPeriods.filter(period => period.start && period.end)
-        .map(period => rentalDateRange(toDayNumber(period.start), toDayNumber(period.end))).join(" · ") }} />;
+  const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={setAllowPublicSharing} />;
   const previewLabel = recurringCostsUnknown(previewAmounts) ? "Advertised rent" : "Advertised price";
 
   const rateFields = [
@@ -554,7 +539,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
 
   return (
-    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, shareOnTelegram, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -591,10 +576,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}
             {description.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{description}</p>}
           </PublishingReview>
-          <ReviewPrivacy offer telegramSharingAvailable={telegramListingSharing}>
+          <ReviewPrivacy offer>
             {publicSharingOption}
           </ReviewPrivacy>
-          {telegramOption}
         </>
       ) : !wizard && (
         <>
@@ -992,7 +976,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
-      {existing && <div className="mt-5 space-y-3">{publicSharingOption}{telegramOption}</div>}
+      {existing && <div className="mt-5 space-y-3">{publicSharingOption}</div>}
       <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>

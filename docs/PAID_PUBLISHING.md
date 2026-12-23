@@ -66,6 +66,20 @@ cancellation, requested alternate termination dates and unmatched references
 require staff review. A matching test Checkout Session and billing email also
 support one-time withdrawals.
 
+## The payments switch
+
+`MEMBERSHIP_PAYMENTS` is the only switch (Ezequiel, 23 Dec 2026). Changing it takes a redeploy.
+
+| Value | Where | Effect |
+| --- | --- | --- |
+| `off` or unset | Anywhere | Nothing can be bought, changed or refunded. |
+| `sandbox` | Local, staging, production | Stripe test mode: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRODUCT`, `STRIPE_COMMUNITY_JOINING_PRICE`. |
+| `live` | Production only | Real money: the same four names starting with `STRIPE_LIVE_`, for example `STRIPE_LIVE_SECRET_KEY`. |
+
+Keep both sets in production so the switch is one value. Each mode needs its own webhook endpoint in Stripe, both pointing at `/api/stripe-webhook`. `COMMUNITY_JOINING_TEST` is no longer used.
+
+Before going from `sandbox` to `live`, remove the memberships bought in test mode from the production database. Otherwise those members keep free access and can't buy a real membership, because their test subscription doesn't exist in live mode.
+
 ## Test setup
 
 Apply the ordered migrations through `0059_essential_billing_email.sql` with `scripts/migrate.mjs` to an isolated
@@ -221,8 +235,8 @@ evidence intake or entitlement workflow.
 ### Joining contribution sandbox
 
 Use the existing one-time, tax-inclusive €5 EUR sandbox price
-`price_1UnfdKK9W380OhRQoDvRREw9` as `STRIPE_COMMUNITY_JOINING_PRICE`. Enable
-`COMMUNITY_JOINING_TEST=1` only in the isolated test environment. Confirm both
+`price_1UnfdKK9W380OhRQoDvRREw9` as `STRIPE_COMMUNITY_JOINING_PRICE`. It
+follows the payments switch above. Confirm both
 launch flags and the exact six-week window before testing launch eligibility.
 Completed applications submitted within that window can recover a missing
 waiver from their original submission date. Previously recorded sandbox

@@ -9,9 +9,9 @@ export async function membershipDeclarationPrefill(locale: MembershipLocale) {
   const billing = await billingFor(member.id).catch(() => null);
   const payments = await membershipHistory(member.id).catch(() => []);
   const details = declarationDetails(member, billing, payments, locale);
-  if (!billing?.subscriptionId && details.contractRef?.startsWith("cs_test_")) {
+  if (!billing?.subscriptionId && details.contractRef && /^cs_(test|live)_/.test(details.contractRef)) {
     const session = await stripe().checkout.sessions.retrieve(details.contractRef).catch(() => null);
-    if (session && !session.livemode && session.mode === "payment" && session.payment_status === "paid"
+    if (session && session.mode === "payment" && session.payment_status === "paid"
       && session.client_reference_id === member.id) {
       details.email = session.customer_details?.email ?? session.customer_email ?? details.email;
     }
@@ -27,7 +27,7 @@ export function declarationDetails(
 ) {
   const legacy = !billing?.subscriptionId
     ? payments.find(payment =>
-      payment.source === "payment" && payment.externalRef?.startsWith("cs_test_")) : undefined;
+      payment.source === "payment" && /^cs_(test|live)_/.test(payment.externalRef ?? "")) : undefined;
   const paidPeriods = billing?.subscriptionId ? payments.filter(payment =>
     payment.source === "payment" && payment.externalRef?.startsWith(`renewal:${billing.subscriptionId}:`)) : [];
   const firstPayment = paidPeriods.at(-1) ?? legacy;

@@ -228,7 +228,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
       let confirmed: ResultListing | undefined;
       let uncertain: ResultListing | undefined;
       let nearMatch: SearchResults["nearMisses"][number] | undefined;
-      for (const { startDay, endDay } of flexibleStays(window, params.flexibleDuration, availabilityThrough(listing.blocks, listing.openEndedStartDay, window.endDay), listing)) {
+      for (const { startDay, endDay } of flexibleStays(window, params.flexibleDuration, availabilityThrough(listing.blocks, listing.openEndedStartDay, window.endDay), { ...listing, tentativeDays: flexByListing.get(listing.id) })) {
         const matchingStay = { checkIn: startDay, checkOut: endDay };
         const nights = endDay - startDay;
         const flexibleNights = countFlexibleNights(flexByListing.get(listing.id) ?? [], matchingStay);
@@ -277,6 +277,8 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     else if (amount <= limit) exact.push(listing);
     else overBudget.push(listing);
   }
+  // Cheapest first by what the stay costs in full, not by rent alone.
+  exact.sort((a, b) => (quote(a)?.totalCents ?? Infinity) - (quote(b)?.totalCents ?? Infinity) || a.id - b.id);
   const nearMisses = [...overBudget, ...relaxedRows.map(toResult)]
     .map((listing) => {
       const limit = budgetInListingCurrency(listing);

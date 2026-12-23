@@ -1,5 +1,4 @@
 import { syncSearchPost } from "@/lib/bot";
-import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
@@ -34,16 +33,15 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
+    if (!await searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
       return Response.json({ error: "Choose an available delivery channel for search notifications." }, { status: 400 });
     }
     // Exact addresses written into the note come out before the search is saved.
     const { search: data } = await removeAddressesFromSearch(parsed.data);
-    const shareOnTelegram = data.allowPublicSharing === true && telegramListingSharingEnabled() && data.shareOnTelegram === true;
     const { id, created } = await publishOnce("search", user.id, attempt,
-      (tx) => saveRequest({ ...data, shareOnTelegram }, user.id, tx));
+      (tx) => saveRequest(data, user.id, tx));
     if (created) after(() => enqueueArtworkForPost("search", id));
-    if (created && shareOnTelegram) after(() => syncSearchPost(id));
+    if (created) after(() => syncSearchPost(id));
     if (created) after(() => notifyNewPublication(user.id, "search", id, undefined, attempt));
     return Response.json({ id, created });
   } catch (error) {

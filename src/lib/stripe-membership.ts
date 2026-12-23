@@ -1,4 +1,4 @@
-import { isHostedStaging } from "./membership-contract";
+import { paymentsMode, stripeKey, stripeSetting } from "./membership-contract";
 import { crossBorderTurnoverHold } from "./membership-turnover";
 import { membershipCheckoutTax, membershipTaxMode, membershipTaxPhase } from "./membership-tax";
 /**
@@ -15,6 +15,7 @@ import { membershipCheckoutTax, membershipTaxMode, membershipTaxPhase } from "./
  *  - the webhook (/api/stripe-webhook), and
  *  - the membership page, when Stripe sends the member back after paying.
  *
+ * Test settings below; real payments use the same names starting with STRIPE_LIVE_ (see paymentsMode).
  *   STRIPE_SECRET_KEY      secret or restricted key (needs Checkout Sessions: write)
  *   STRIPE_WEBHOOK_SECRET  signing secret of the /api/stripe-webhook endpoint
  */
@@ -31,14 +32,12 @@ const MAX_CENTS = 99_999_999;
 let client: Stripe | null = null;
 
 export function isStripeConfigured(): boolean {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (isHostedStaging()) return process.env.MEMBERSHIP_PAYMENTS === "sandbox" && /^(sk|rk)_test_/.test(key ?? "");
-  return Boolean(key);
+  return stripeKey() !== null;
 }
 
 export function stripe(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key || !isStripeConfigured()) throw new Error("Stripe is not configured for this environment.");
+  const key = stripeKey();
+  if (!key) throw new Error("Stripe is not configured for this environment.");
   client ??= new Stripe(key);
   return client;
 }
@@ -70,29 +69,28 @@ export function membershipCheckoutBilling(cents: number): Pick<Stripe.Checkout.S
 }
 
 export function hasInvoiceReference(reference: string | null): boolean {
-  return Boolean(reference && (/^renewal:sub_[A-Za-z0-9_]+:in_[A-Za-z0-9_]+$/.test(reference) || /^cs_test_[A-Za-z0-9_]+$/.test(reference)));
+  return Boolean(reference && (/^renewal:sub_[A-Za-z0-9_]+:in_[A-Za-z0-9_]+$/.test(reference) || /^cs_(test|live)_[A-Za-z0-9_]+$/.test(reference)));
 }
 
 export async function membershipInvoiceUrl(userId: string, reference: string): Promise<string | null> {
-  if (!/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") || !hasInvoiceReference(reference)) return null;
+  if (!isStripeConfigured() || !hasInvoiceReference(reference)) return null;
   let invoiceId: string | undefined;
   if (reference.startsWith("renewal:")) {
     invoiceId = reference.split(":")[2];
   } else {
     const session = await stripe().checkout.sessions.retrieve(reference);
-    if (session.livemode || session.client_reference_id !== userId || session.payment_status !== "paid") return null;
+    if (session.client_reference_id !== userId || session.payment_status !== "paid") return null;
     invoiceId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
   }
   if (!invoiceId) return null;
   const invoice = await stripe().invoices.retrieve(invoiceId);
-  if (invoice.livemode || invoice.status !== "paid" || !invoice.invoice_pdf) return null;
+  if (invoice.status !== "paid" || !invoice.invoice_pdf) return null;
   const url = new URL(invoice.invoice_pdf);
   return url.protocol === "https:" && url.hostname.endsWith(".stripe.com") ? url.href : null;
 }
 
 /** A Stripe Checkout page for one year of membership. Returns its URL. */
 export async function startCheckout(userId: string, cents: number): Promise<string> {
-  if (!/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "")) throw new Error("Membership checkout requires Stripe test mode");
   const taxMode = membershipTaxMode();
   const taxPhase = membershipTaxPhase();
   if (taxPhase === "destination-test" && (taxMode !== "stripe-tax" || crossBorderTurnoverHold(new Date(), undefined, cents))) {
@@ -163,11 +161,11 @@ export async function recordReturn(userId: string, sessionId: string): Promise<D
 
 /** A verified webhook event, or null if the signature doesn't match. */
 export async function verifyWebhook(body: string, signature: string | null): Promise<Stripe.Event | null> {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secret = stripeSetting("WEBHOOK_SECRET");
   if (!secret || !signature) return null;
   try {
     const event = await stripe().webhooks.constructEventAsync(body, signature, secret);
-    return isHostedStaging() && event.livemode ? null : event;
+    return event.livemode === (paymentsMode() === "live") ? event : null;
   } catch {
     return null;
   }

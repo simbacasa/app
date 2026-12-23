@@ -1,3 +1,4 @@
+import { stripeKey, stripeSetting } from "./membership-contract";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -14,10 +15,8 @@ export { JOINING_CENTS, parseJoiningAmount } from "./community-activation-policy
 const LEGACY_JOINING_CENTS = 700;
 export const JOINING_PURPOSE = "community-joining";
 
-export function joiningCheckoutEnabled(env = process.env) {
-  return env.VERCEL_ENV !== "production" && env.APP_ENV !== "production"
-    && env.COMMUNITY_JOINING_TEST === "1" && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "")
-    && Boolean(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_COMMUNITY_JOINING_PRICE);
+export function joiningCheckoutEnabled() {
+  return Boolean(stripeKey() && stripeSetting("WEBHOOK_SECRET") && stripeSetting("COMMUNITY_JOINING_PRICE"));
 }
 
 export class JoiningCheckoutError extends Error {}
@@ -53,8 +52,8 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
         && session.amount_total === cents && session.locale === checkoutLocale && session.metadata?.joiningTaxMode === taxMode) return session.url;
       if (session.status === "open") await client.checkout.sessions.expire(session.id);
     }
-    const price = await client.prices.retrieve(process.env.STRIPE_COMMUNITY_JOINING_PRICE!);
-    if (!price.active || price.livemode || price.type !== "one_time" || price.currency !== "eur"
+    const price = await client.prices.retrieve(stripeSetting("COMMUNITY_JOINING_PRICE")!);
+    if (!price.active || price.type !== "one_time" || price.currency !== "eur"
       || price.unit_amount !== JOINING_CENTS || price.tax_behavior !== "inclusive") throw new JoiningCheckoutError("unavailable");
     const key = createHash("sha256").update(JSON.stringify([userId, approvalAt.toISOString(), previous?.checkoutId ?? "", price.id, taxMode, locale, checkoutLocale, cents])).digest("hex");
     // The configured €5 price is the suggestion. Other amounts reuse its product so reports stay together.
@@ -106,7 +105,7 @@ export async function recordJoiningPayment(session: Stripe.Checkout.Session, pai
   // Accept in-flight checkouts created before whole-euro contributions were introduced.
   if (!Number.isInteger(expectedAmount) || (amount !== undefined
     && (expectedAmount < HISTORICAL_MIN_PAID_JOINING_CENTS || expectedAmount > MAX_JOINING_CENTS))) return null;
-  if (!userId || !paymentIntentId || session.livemode || session.metadata?.purpose !== JOINING_PURPOSE
+  if (!userId || !paymentIntentId || session.metadata?.purpose !== JOINING_PURPOSE
     || session.mode !== "payment" || session.payment_status !== "paid" || session.currency !== "eur"
     || session.amount_total !== expectedAmount) return null;
   return getDb().transaction(async tx => {

@@ -12,7 +12,7 @@
  */
 
 import { formatMoney } from "./currency";
-import { rentalDateRange, formatRange, fromDayNumber, toDayNumber } from "./dates";
+import { rentalDateRange, formatRange } from "./dates";
 
 export { formatMoney };
 
@@ -97,11 +97,11 @@ const AVERAGE_MONTH_NIGHTS = 30.4375;
 
 /** The same day of the month, n months later (31 Jan + 1 month = 28/29 Feb). */
 export function addMonths(day: number, n: number): number {
-  const [y, m, d] = fromDayNumber(day).split("-").map(Number);
-  const first = new Date(Date.UTC(y, m - 1 + n, 1));
-  const year = first.getUTCFullYear(), month = first.getUTCMonth();
+  // Plain day arithmetic: searches call this thousands of times.
+  const date = new Date(day * 86_400_000);
+  const year = date.getUTCFullYear(), month = date.getUTCMonth() + n;
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return toDayNumber(`${year}-${String(month + 1).padStart(2, "0")}-${String(Math.min(d, daysInMonth)).padStart(2, "0")}`);
+  return Date.UTC(year, month, Math.min(date.getUTCDate(), daysInMonth)) / 86_400_000;
 }
 
 export interface StaySplit {

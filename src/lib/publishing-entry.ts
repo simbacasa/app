@@ -1,4 +1,3 @@
-import { telegramListingSharingEnabled } from "./telegram-listing-sharing";
 import { searchAlertOptions } from "./search-alert-settings";
 import { eligibleForActivation } from "./community-activation-policy";
 import { knownNotificationConnection } from "@/lib/bot-messages";
@@ -58,10 +57,10 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
     if (!needsVerification && await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
       return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
-    return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), telegramListingSharing: telegramListingSharingEnabled(), ownPlaces: [] } };
+    return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
   if (!needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), telegramListingSharing: telegramListingSharingEnabled(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: searchAlertOptions(user) } };
+  return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: await searchAlertOptions(user) } };
 }

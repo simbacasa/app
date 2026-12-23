@@ -8,6 +8,31 @@ rule, a limit, an expiry, a safeguard or a new level of access. If a change
 would contradict an entry here, ask Ezequiel or Boris first instead of
 building it.
 
+## V1.0 as agreed (Ezequiel, 23 Dec 2026)
+
+This is the current list. Where an older entry or document says something else, this list wins.
+Do not change these back without asking Ezequiel.
+
+| Topic | How we want it | Earlier plan |
+|---|---|---|
+| Membership price | €20, €30 (preselected) or a custom amount from €30 a year. Renews automatically. | €25 a year, no automatic renewal |
+| Payments | Memberships are on sale from launch day. | Only when the free period ends |
+| Free period | Publishing is free until `CHARGING_STARTS`. Search alerts are paid from day one. | Everything free |
+| Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
+| Editing an open-ended post | Counts as a new publication. | Not covered |
+| Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
+| When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
+| Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
+| Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
+| Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. | Not covered |
+| Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
+| Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
+| Text limits | Display names up to 16 characters, home titles up to 70. | No limit |
+| Public link to a post | The owner's choice, off by default. | Listing basics open to visitors |
+| ID check | Didit instead of our own photo and selfie upload. The team still approves every account. | Manual check of a photo and selfie |
+| Staging | Open to every tester, and looks the same as production. | Limited to approved testers |
+| Settings | Decided features are simply on. The only switches wanted are test or real, for payments and ID checks, in production. | Several on/off settings |
+
 ## Platform language for V1.0
 
 Launch with an English-only interface. This covers the homepage, Explore,
@@ -71,7 +96,7 @@ explain, and something that can go wrong. Add one only when there is a real
 problem it solves, not a theoretical one. Being careful with our own data does
 not mean being exaggerated about it.
 
-Applied so far:
+Applied so far (the ID photo entries describe our own upload, which Didit has replaced):
 
 - **No automatic expiry of ID photos.** Admins look at submissions often and
   the photos are deleted as soon as an admin decides. A job that deletes
@@ -83,7 +108,8 @@ Applied so far:
   under 1 MB. The photos are deleted right after review and storage is cheap,
   so a tight limit (2 or 5 MB, with several compression passes) only causes
   failed uploads.
-- **Posts stay up until their dates pass, also when a membership ends.**
+- **Posts stay up until their dates pass, also when a membership ends.** *(Changed: since V1.0 this only
+  applies to posts from the free period. See the list at the top.)*
   Pausing offers when a membership ended would bother members and add ways
   for things to break (paused posts, Telegram posts removed, renewing and
   "putting it back up") for a problem we don't have. Without a membership a
@@ -95,6 +121,9 @@ bucket, admins reading them only through the site with each view logged,
 upload keys tied to the uploader.
 
 ## Who sees what (Ezequiel, 9 Dec 2026)
+
+> **Changed since.** Posts are now visible only to approved members who passed the ID check. See
+> [Post visibility](#post-visibility) and the list at the top.
 
 Three levels, in `src/lib/access.ts`:
 
@@ -139,6 +168,12 @@ The group has one topic per place (Ezequiel, 10 Dec 2026), in
 - **Swaps** are also posted in Home Swapping: a home with a swap destination,
   and a search that offers the searcher's own home.
 - When an edit changes the place or the length of stay, the post moves to its new topic.
+- An open-ended home or search counts as the longest stay.
+
+**Confirmed 23 Dec 2026 (Ezequiel):** every home and search gets its own post in the group, so people can search
+and scroll there. This replaces the daily summary of counts per city and the separate "Also share on Telegram"
+option, which are removed. Posts are text with a link: no photos, names or contact details. The owner's public
+sharing choice only affects the public link on the website.
 
 
 ## The bot must be able to message you (Ezequiel, 9 Dec 2026)
@@ -157,7 +192,7 @@ sites can't turn it on. So:
 
 - Published Home Seeker posts can explicitly opt in during publishing or from My Posts. Alerts start off. One frequency applies to all selected authorised channels. Bot connection is independent of permission to publish. Independent saved searches and Browse-only alerts are deferred to V1.1.
 - Alerts use confirmed matches for newly published offers. Near matches, tentative dates and uncertain budget comparisons can remain in Explore and are excluded from alert delivery.
-- The worker groups eligible matches by member and delivery channel. It sends a daily summary or an immediate alert according to the saved preference, deduplicates per channel, and retries explicit delivery failures while avoiding repeats of uncertain sends. Search Alert settings and delivery remain restricted to isolated local testing until hosted technical and legal approval.
+- The worker groups eligible matches by member and delivery channel. It sends a daily summary or an immediate alert according to the saved preference, deduplicates per channel, and retries explicit delivery failures while avoiding repeats of uncertain sends. Alerts are part of the launch (Ezequiel, 23 Dec 2026). They have no on/off setting: decided features are simply on. A local machine only writes to the test recipients in `SEARCH_ALERT_TEST_EMAILS` and `SEARCH_ALERT_TEST_CHAT_IDS`. They are a paid feature from launch day, including during the free publishing weeks, so memberships must be on sale from day one (Ezequiel, 23 Dec 2026). They need an active membership (paid, or granted by the team), checked when saving and again before each send. Everyone else sees the feature with an invitation to join. If a membership lapses, sending pauses and the setting is kept. Alerts are text only, without home photos. Every alert has a signed link that turns all alerts off without signing in, and each choice is recorded with its time, channel and wording. Before switching alerts on, the pending migrations up to 0089 must be applied and the privacy notice wording approved.
 - AI-assisted matching, reciprocal matching for open-ended swaps and a dedicated personal matching dashboard remain post-launch work.
 
 ### Launch membership contributions
@@ -166,6 +201,15 @@ New publishing memberships are annual. Happy Roar is €20 and Mighty Roar is �
 
 The six-week free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
 
+
+## Identity check with Didit (Ezequiel, 23 Dec 2026)
+
+Didit replaces our own ID photo and selfie upload. Passing it marks the person's ID as checked and nothing more:
+the team still approves every application in HQ. Approving asks Didit to delete the documents.
+
+Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). Production has one switch,
+`IDENTITY_CHECKS=sandbox` or `live`; `live` uses `DIDIT_LIVE_API_KEY`, `DIDIT_LIVE_WEBHOOK_SECRET`,
+`DIDIT_LIVE_APPLICATION_ID` and `DIDIT_LIVE_WORKFLOW_ID`. Didit's webhook address is `/api/id-check/didit-sandbox/webhook` in both modes.
 
 ## Essential email and Telegram
 
@@ -187,4 +231,4 @@ HQ has no 15-minute fresh sign-in window for sensitive actions: staff who signed
 
 ## Post visibility
 
-Browsing real Home Offers and Home Searches on NoticeGlobe or elsewhere on the website requires sign-in, community approval, completed onboarding and identity verification. Visitors can see the Globe artwork and information about joining. Each post owner can separately opt in to a limited preview for anyone with its shared link. This is off by default and can be withdrawn. Opting in never makes a post discoverable on the public Globe. Full post details, profiles and contact details remain subject to existing member access rules. Telegram announcements require a separate opt-in.
+Browsing real Home Offers and Home Searches on NoticeGlobe or elsewhere on the website requires sign-in, community approval, completed onboarding and identity verification. Visitors can see the Globe artwork and information about joining. Each post owner can separately opt in to a limited preview for anyone with its shared link. This is off by default and can be withdrawn. Opting in never makes a post discoverable on the public Globe. Full post details, profiles and contact details remain subject to existing member access rules. Every post is also announced in the Telegram group, whatever its public link setting.

@@ -56,6 +56,6 @@ export async function identitySandboxStats() {
 }
 
 export const identitySandboxProviderLabels: Record<string, string> = {
-  [diditProvider]: "Didit Sandbox",
-  [stripeIdentityProvider]: "Stripe Identity Test mode",
+  [diditProvider]: "Didit",
+  [stripeIdentityProvider]: "Stripe Identity",
 };

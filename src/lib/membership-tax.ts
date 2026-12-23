@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import type { MembershipLocale } from "./membership-contract";
+import { paymentsMode, type MembershipLocale } from "./membership-contract";
 
 export const GERMAN_STANDARD_VAT_BASIS_POINTS = 1900;
 
@@ -21,7 +21,7 @@ export function joiningTaxMode(env = process.env): ReturnType<typeof membershipT
  */
 export function membershipTaxPhase(now = new Date(), env: Record<string, string | undefined> = process.env): "german-launch" | "destination-test" {
   if (!env.STRIPE_MEMBERSHIP_DESTINATION_APPROVAL || !env.STRIPE_MEMBERSHIP_DESTINATION_FROM
-    || !/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "")) return "german-launch";
+    || paymentsMode(env) !== "sandbox") return "german-launch";
   const effective = Date.parse(env.STRIPE_MEMBERSHIP_DESTINATION_FROM);
   return Number.isFinite(effective) && effective <= now.getTime() ? "destination-test" : "german-launch";
 }

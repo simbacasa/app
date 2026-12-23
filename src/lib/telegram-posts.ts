@@ -27,7 +27,7 @@ import { todayInBerlin } from "./dates";
 import type { Executor, Tx } from "./post-limits";
 
 /** "offer:12" is the post in the place's topic; "offer:12:swap" its copy in Home Swapping. */
-export type PostKey = `digest:${number}` | `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap` | `${"offer" | "search"}:${number}:listing`;
+export type PostKey = `offer:${number}` | `search:${number}` | `offer:${number}:swap` | `search:${number}:swap`;
 
 export const searchKey = (requestId: number) => `search:${requestId}` as const;
 
@@ -68,7 +68,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).s
  * Never throws for Telegram problems: they are recorded on the row.
  */
 export async function syncTelegramPost(
-  key: PostKey, content: string | null | ((tx: Tx) => Promise<string | { text: string; previewUrl: string } | null>),
+  key: PostKey, content: string | null | ((tx: Tx) => Promise<string | null>),
   target: PostTarget | null = offerTarget(),
   button?: { text: string; url: string },
 ): Promise<SyncOutcome> {
@@ -76,11 +76,8 @@ export async function syncTelegramPost(
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('telegram_post'), hashtext(${key}))`);
     const [row] = await tx.select().from(telegramPosts).where(eq(telegramPosts.postKey, key)).limit(1);
-    if (key.endsWith(":listing") && row?.chatId && row.chatId !== target.chatId) return "skipped";
     const chatId = row?.chatId ?? target.chatId;
-    const payload = typeof content === "function" ? await content(tx) : content;
-    const text = typeof payload === "object" && payload ? payload.text : payload;
-    const previewUrl = typeof payload === "object" && payload ? payload.previewUrl : undefined;
+    const text = typeof content === "function" ? await content(tx) : content;
 
     if (text === null) {
       if (!row?.messageId) {
@@ -89,13 +86,7 @@ export async function syncTelegramPost(
         await mirror(tx, key, null);
         return "unchanged";
       }
-      try {
-        await deleteOrStrike(chatId, row.messageId, key);
-      } catch (error) {
-        if (!key.endsWith(":listing")) throw error;
-        await save(tx, key, { lastError: errorText(error), attempts: row.attempts + 1 });
-        return "edit_deferred";
-      }
+      await deleteOrStrike(chatId, row.messageId, key);
       await save(tx, key, { state: "removed", messageId: null, contentHash: null, lastError: null });
       await mirror(tx, key, null);
       return "removed";
@@ -108,9 +99,8 @@ export async function syncTelegramPost(
     const messageId = moved ? null : row?.messageId;
 
     const replyMarkup = button ? { inline_keyboard: [[button]] } : undefined;
-    const preview = previewUrl ? { url: previewUrl, prefer_large_media: true } : { is_disabled: true };
-    const hash = contentHash(previewUrl ? JSON.stringify([text, button, previewUrl])
-      : button ? JSON.stringify([text, button]) : text);
+    const preview = { is_disabled: true };
+    const hash = contentHash(button ? JSON.stringify([text, button]) : text);
     if (messageId && row!.state === "sent" && row!.contentHash === hash) return "unchanged";
 
     if (row && messageId) {
@@ -248,7 +238,7 @@ async function save(tx: Executor, key: PostKey, values: Partial<typeof telegramP
 /** Keep listings.telegram_message_id in step, for the previous app version. */
 async function mirror(tx: Tx, key: PostKey, messageId: number | null) {
   const [kind, id, copy] = key.split(":");
-  if (copy || kind === "digest") return; // the Home Swapping copy isn't mirrored on the post
+  if (copy) return; // the Home Swapping copy isn't mirrored on the post
   if (kind === "offer") {
     await tx.update(listings).set({ telegramMessageId: messageId }).where(eq(listings.id, Number(id)));
   } else {

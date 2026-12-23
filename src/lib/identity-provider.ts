@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { identityProviderAttempts as attempts, identityProviderEvents as events, deletionCleanup, identitySandboxRequests, users } from "@/db/schema";
 import { diditProvider, stripeIdentityProvider, hostedIdentityProviders, failureReasons } from "./hosted-identity-policy";
-import { canSubmitIdentity } from "./onboarding-progress";
+import { launchWaiverAt } from "./community-activation-policy";
+import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 const providerName = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 const opaqueRef = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
@@ -149,10 +150,59 @@ export async function startHostedIdentityAttempt(
   });
 }
 
-/** Only an authenticated adapter may call this. Provider outcomes never modify member or approval state. */
+/**
+ * A provider pass settles the identity check only. An applicant stays pending until the team
+ * approves the account (approveCheckedApplication). Existing members keep the approval they had.
+ */
+async function markIdentityVerified(tx: IdentityTransaction, userId: string, provider: string, now: Date) {
+  const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+  if (!person || person.idCheckStatus === "verified" || !canSubmitIdentity(person)) return null;
+  const member = person.memberStatus === "member";
+  const submittedAt = person.joinRequestedAt ?? (member ? null : now);
+  const waiver = person.communityActivationRequired ? launchWaiverAt({ ...person, joinRequestedAt: submittedAt }) : null;
+  await tx.update(users).set({
+    idCheckStatus: "verified", idCheckedAt: now, idCheckedById: null, updatedAt: now,
+    idVerificationMethod: provider === stripeIdentityProvider ? "stripe" : "didit",
+    ...(submittedAt ? { joinRequestedAt: submittedAt } : {}),
+    ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
+    ...(member && person.communityActivationRequired ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
+    ...(member && !person.communityActivationRequired && !accountEmailNeeded(person)
+      ? { onboardingCompletedAt: person.onboardingCompletedAt ?? now } : {}),
+  }).where(eq(users.id, userId));
+  return { userId, member };
+}
+
+/** Tell the person their application is with the team, or that they're in if they already were a member. */
+async function announceIdentityVerified(result: { userId: string; member: boolean } | null) {
+  if (!result) return;
+  try {
+    const { onApplicationSubmitted, onMemberApproved } = await import("./bot");
+    await (result.member ? onMemberApproved(result.userId) : onApplicationSubmitted(result.userId));
+  } catch {
+    console.warn("Could not send the identity check notification.");
+  }
+}
+
+/** Checks that passed before a pass counted as the identity check are settled when the person returns. */
+export async function settleVerifiedIdentity(userId: string) {
+  const result = await getDb().transaction(async tx => {
+    const [person] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    const [current] = await tx.select().from(attempts).where(and(eq(attempts.userId, userId), isNull(attempts.supersededAt)));
+    return person && current?.status === "verified" ? markIdentityVerified(tx, userId, current.provider, new Date()) : null;
+  });
+  await announceIdentityVerified(result);
+  return result !== null;
+}
+
+/** Only an authenticated adapter may call this. A pass verifies the identity; account approval stays with the team. */
 export async function recordIdentityProviderEvent(input: z.infer<typeof providerEvent>, receivedAt = new Date()) {
   const event = providerEvent.parse(input);
-  return getDb().transaction(async tx => {
+  let passed: Awaited<ReturnType<typeof markIdentityVerified>> = null;
+  const outcome = await getDb().transaction(async tx => {
+    const [owner] = await tx.select({ userId: attempts.userId }).from(attempts)
+      .where(and(eq(attempts.provider, event.provider), eq(attempts.sessionRef, event.sessionRef)));
+    // Lock the person before the attempt, in the same order as starting a check.
+    if (owner) await tx.select({ id: users.id }).from(users).where(eq(users.id, owner.userId)).for("update");
     const [attempt] = await tx.select().from(attempts)
       .where(and(eq(attempts.provider, event.provider), eq(attempts.sessionRef, event.sessionRef))).for("update");
     if (!attempt || (attempt.providerApplicationId && attempt.providerApplicationId !== event.applicationId)) return "unknown" as const;
@@ -170,8 +220,11 @@ export async function recordIdentityProviderEvent(input: z.infer<typeof provider
     }
     await tx.update(attempts).set({ status: event.status, resolvedAt: event.status === "pending" ? null : receivedAt,
       failureReason: event.failureReason ?? null, providerObservedAt: event.observedAt }).where(eq(attempts.id, attempt.id));
+    if (event.status === "verified") passed = await markIdentityVerified(tx, attempt.userId, event.provider, receivedAt);
     return "applied" as const;
   });
+  await announceIdentityVerified(passed);
+  return outcome;
 }
 
 export async function currentIdentityProviderStatuses(userIds: string[], now = new Date()) {
@@ -201,8 +254,8 @@ export async function finishHostedEvidenceCleanup(kind: "didit_sandbox" | "strip
   });
 }
 
-export async function currentHostedIdentityAttempt(userId: string) {
-  return getDb().query.identityProviderAttempts.findFirst({
+export async function currentHostedIdentityAttempt(userId: string, db: Pick<IdentityTransaction, "query"> = getDb()) {
+  return db.query.identityProviderAttempts.findFirst({
     where: and(eq(attempts.userId, userId), isNull(attempts.supersededAt)),
   });
 }

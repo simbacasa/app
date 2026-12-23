@@ -4,6 +4,7 @@ import { HostedIdentityWindow } from "@/components/hosted-identity-window";
 import { identitySandboxChoices, identitySandboxTester } from "@/lib/identity-sandbox-routing";
 import { stripeIdentityProvider } from "@/lib/hosted-identity-policy";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
+import { settleVerifiedIdentity } from "@/lib/identity-provider";
 import { syncStripeIdentity } from "@/lib/stripe-identity-events";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { ApplicationFollowupForm } from "@/components/application-followup-form";
@@ -103,6 +104,7 @@ export default async function VerifyPage({ searchParams }: {
         } catch { /* The authenticated webhook or worker can reconcile later. */ }
       }
     }
+    if (choices.attempt?.status === "verified" && await settleVerifiedIdentity(user.id)) redirect(join);
     return <HostedIdentityWindow choices={choices} german={de} applicationHref={`/join?${new URLSearchParams({ next, ...language, step: "status" })}`} unavailable={query.sandbox === "unavailable"} />;
   }
   const showUpload = idPhotoUploadsAvailable();

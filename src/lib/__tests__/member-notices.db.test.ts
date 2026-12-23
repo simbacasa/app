@@ -37,12 +37,6 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     vi.stubEnv("STRIPE_MEMBERSHIP_PRODUCT", "prod_mock");
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "test-provider");
     vi.stubEnv("APP_ENV", "staging");
-    vi.stubEnv("STAGING_EMAIL_DELIVERY", "on");
-    vi.stubEnv("STAGING_MEMBERSHIP_EMAIL_FROM", "staging@example.test");
-    vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "isolated-staging-provider-fixture");
-    vi.stubEnv("STAGING_TELEGRAM_DELIVERY", "on");
-    vi.stubEnv("STAGING_TELEGRAM_BOT_ID", "777777777");
-    vi.stubEnv("STAGING_TELEGRAM_ALLOWED_CHAT_IDS", "990001");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "777777777:fixture-only");
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
   }
@@ -222,12 +216,6 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     const { reviewIdCheck } = await import("../id-check");
     configureLaunch();
     vi.stubEnv("APP_ENV", "staging");
-    vi.stubEnv("STAGING_EMAIL_DELIVERY", "on");
-    vi.stubEnv("STAGING_MEMBERSHIP_EMAIL_FROM", "staging@example.test");
-    vi.stubEnv("STAGING_ZEPTOMAIL_SEND_TOKEN", "isolated-staging-provider-fixture");
-    vi.stubEnv("STAGING_TELEGRAM_DELIVERY", "on");
-    vi.stubEnv("STAGING_TELEGRAM_BOT_ID", "777777777");
-    vi.stubEnv("STAGING_TELEGRAM_ALLOWED_CHAT_IDS", "990001");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "777777777:fixture-only");
     vi.stubEnv("BETTER_AUTH_URL", "https://staging.simbacasa.test");
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic");

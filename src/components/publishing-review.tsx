@@ -40,18 +40,15 @@ export function ReviewSticker({ member, mini = false }: { member: ReviewMember; 
     size={mini ? "compact" : "full"} className={mini ? undefined : "mx-auto max-w-36 sm:max-w-44"} />;
 }
 
-export function ReviewPrivacy({ offer, telegramSharingAvailable, children }: {
+export function ReviewPrivacy({ offer, children }: {
   offer?: boolean;
-  telegramSharingAvailable?: boolean;
   children?: ReactNode;
 }) {
   return <section className="mt-6 space-y-3 text-sm text-ink-muted">
     <h2 className="v6-h2 text-petrol">Who can see your post?</h2>
     <p>
       Your post is visible to signed-in, verified SimbaCasa members.{" "}
-      {telegramSharingAvailable
-        ? "You can also choose to share it in the relevant Telegram group."
-        : "Our Telegram summaries may include it in city totals."}{" "}
+      We also share its main details in our Telegram group with a link, without your name, contact details or photos.{" "}
       {offer
         ? "Members with matching searches can receive notifications via Telegram or email if they’ve enabled Search Alerts."
         : "If you turn on Search Alerts, you can receive notifications about matching homes via Telegram or email."}

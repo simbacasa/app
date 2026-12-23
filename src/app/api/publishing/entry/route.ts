@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   if (kind === "search" && query.get("section") === "search-alert-status") {
     try {
-      return Response.json({ telegram: searchAlertOptions(await requirePublisher())?.telegram ?? false }, { headers });
+      return Response.json({ telegram: (await searchAlertOptions(await requirePublisher())).telegram }, { headers });
     } catch (error) {
       return authErrorResponse(error) ?? Response.json({ telegram: false }, { status: 500, headers });
     }

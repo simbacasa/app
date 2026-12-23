@@ -51,11 +51,11 @@ describe("membership tax", () => {
     const env = {
       STRIPE_MEMBERSHIP_DESTINATION_APPROVAL: "test-approval",
       STRIPE_MEMBERSHIP_DESTINATION_FROM: "2027-01-02T00:00:00Z",
-      STRIPE_SECRET_KEY: "sk_test_mock",
+      MEMBERSHIP_PAYMENTS: "sandbox",
     };
     expect(membershipTaxPhase(new Date("2027-01-01"), env)).toBe("german-launch");
     expect(membershipTaxPhase(new Date("2027-01-02"), env)).toBe("destination-test");
-    expect(membershipTaxPhase(new Date("2027-01-02"), { ...env, STRIPE_SECRET_KEY: "sk_live_mock" })).toBe("german-launch");
+    expect(membershipTaxPhase(new Date("2027-01-02"), { ...env, MEMBERSHIP_PAYMENTS: "live", VERCEL_ENV: "production" })).toBe("german-launch");
     expect(membershipTaxPhase(new Date("2027-01-02"), { ...env, STRIPE_MEMBERSHIP_DESTINATION_APPROVAL: "" })).toBe("german-launch");
   });
 });

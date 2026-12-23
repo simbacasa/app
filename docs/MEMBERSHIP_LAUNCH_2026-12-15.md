@@ -4,6 +4,8 @@ Implementation and staging handover for the 15 December 2026 product decisions. 
 
 For the subsequent standard PostgreSQL run, connected Stripe sandbox results and completed HQ follow-up, see [Staging verification](./MEMBERSHIP_STAGING_VERIFICATION_2026-12-15.md).
 
+> **23 December 2026.** Prices and rules below are historical where they differ from [V1.0 as agreed](DECISIONS.md#v10-as-agreed-ezequiel-23-dec-2026).
+
 ## Previous state
 
 The feature branch had Telegram sign-in and group checks, reusable private invites, protected ID evidence, HQ review, email verification, Stripe test-mode recurring monthly billing, cancellation and withdrawal declarations, publication idempotency, post limits and individual publication history. Group membership previously promoted a pending user to member status. ID approval completed onboarding immediately. Test billing and listings still used older contribution labels and the retry period could grant publishing rights.

@@ -85,7 +85,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     vi.stubEnv("STRIPE_IDENTITY_SANDBOX_REFERENCE_SECRET", "synthetic-reference-secret-over-32-characters");
     vi.stubEnv("STRIPE_IDENTITY_SANDBOX_SCOPE", stripeScope);
     vi.stubEnv("STRIPE_IDENTITY_SANDBOX_USER_IDS", userIds.join(","));
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "false");
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "");
     let sequence = 0;
     controls.create.mockImplementation(async (params, options) => {
       expect(params.type).toBe("document");
@@ -158,7 +158,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     const [events] = await sql`SELECT count(*)::int count FROM identity_provider_events WHERE event_ref = ${retryEvent}`;
     expect(events.count).toBe(1);
     const [user] = await sql`SELECT id_check_status,member_status,community_activated_at FROM users WHERE id = ${main}`;
-    expect(user).toMatchObject({ id_check_status: "none", member_status: "pending", community_activated_at: null });
+    expect(user).toMatchObject({ id_check_status: "verified", member_status: "pending", community_activated_at: null });
     await recordIdentityProviderEvent({ provider: "stripe-sandbox", applicationId: stripeScope, sessionRef: id, eventRef: "evt_old",
       status: "inconclusive", failureReason: "human-review", observedAt: new Date(0) });
     expect(await sql`SELECT status FROM identity_provider_attempts WHERE user_id = ${main}`).toEqual([{ status: "verified" }]);
@@ -180,7 +180,6 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
   });
 
   it("requires HQ to authorise an alternative and waits for Didit cleanup before switching", async () => {
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "true");
     vi.stubEnv("DIDIT_SANDBOX_API_KEY", "sk_test_synthetic");
     vi.stubEnv("DIDIT_SANDBOX_WEBHOOK_SECRET", "synthetic");
     vi.stubEnv("DIDIT_SANDBOX_APPLICATION_ID", diditScope);
@@ -201,7 +200,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
       eventRef: "late-didit-approval", status: "verified" });
     expect(await sql`SELECT provider,status FROM identity_provider_attempts WHERE user_id = ${fallback} AND superseded_at IS NULL`)
       .toEqual([{ provider: "stripe-sandbox", status: "pending" }]);
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "false");
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "");
   });
 
   it("keeps mismatches for human review and reconciles missing callbacks, cancellation and expired sessions", async () => {
@@ -249,7 +248,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
   });
 
   it("offers Stripe after an explicit first Didit refusal, but keeps ambiguous timeouts with Didit", async () => {
-    vi.stubEnv("DIDIT_SANDBOX_ENABLED", "true");
+    vi.stubEnv("DIDIT_SANDBOX_API_KEY", "sk_test_synthetic");
     vi.stubEnv("DIDIT_SANDBOX_USER_IDS", `${refused},${ambiguous}`);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 }))
       .mockRejectedValueOnce(new Error("synthetic transport timeout")));

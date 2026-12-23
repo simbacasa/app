@@ -1,11 +1,11 @@
-import { diditSandboxConfig } from "@/lib/didit-sandbox";
+import { diditConfig } from "@/lib/didit-sandbox";
 import { requireHqFreshOwner, requireHqIdentityAccess } from "@/lib/hq-session";
 import { recordSandboxIdentityReview } from "@/lib/identity-provider";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { authErrorResponse } from "@/lib/session";
 
 export async function POST(request: Request) {
-  const config = diditSandboxConfig();
+  const config = diditConfig();
   if (!config) return new Response(null, { status: 404 });
   try {
     const admin = await requireHqFreshOwner();

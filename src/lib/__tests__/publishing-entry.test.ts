@@ -8,6 +8,9 @@ const { currentUser, countOffers, countSearches } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/db", () => ({ getDb: () => ({}) }));
+vi.mock("@/lib/publishing-rights", async importOriginal => ({
+  ...await importOriginal<typeof import("../publishing-rights")>(), hasActiveMembership: async () => false,
+}));
 vi.mock("@/lib/listing-draft", () => ({ isAiConfigured: () => false }));
 vi.mock("@/lib/swap", () => ({ ownPublishedPlaces: async () => [] }));
 vi.mock("@/lib/post-limits", () => ({ countActiveOffers: countOffers, countActiveSearches: countSearches }));

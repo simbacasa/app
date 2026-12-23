@@ -226,7 +226,7 @@ export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
     const requested = requestPeriods(r);
     const periods = r.flexibleDuration && requested[0]
       ? flexibleStays({ startDay: Math.max(requested[0].startDay, todayInBerlin()), endDay: requested[0].endDay },
-        r.flexibleDuration, availabilityThrough(home.blocks, home.openEndedStartDay, requested[0].endDay), home)
+        r.flexibleDuration, availabilityThrough(home.blocks, home.openEndedStartDay, requested[0].endDay), { ...home, tentativeDays: home.flexibleDays ?? home.tentativeDays })
       : requested;
     for (const { startDay, endDay } of periods) {
       const period = { ...r, checkIn: Math.max(startDay, todayInBerlin()), checkOut: endDay };

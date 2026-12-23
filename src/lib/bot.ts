@@ -1,4 +1,3 @@
-import { syncTelegramListing } from "./telegram-listing-sharing";
 import { escapeHtml, siteUrl } from "./message-links";
 export { escapeHtml, siteUrl } from "./message-links";
 import { formatOpenEnded } from "./open-ended-availability";
@@ -23,7 +22,9 @@ import { liveOfferFilter } from "./post-discovery";
  *  - Lets approved members into the group: the group's invite link only
  *    creates a join request, and the bot approves it if that Telegram account
  *    is an approved member here.
- *  - Removes legacy announcements for listings that are no longer available.
+ *  - Posts each published home and search in the group's topic for its place,
+ *    with a link, never the member's name or username, and takes the post
+ *    down when it's taken, archived, expired or removed.
  *
  * It never replies in the group and doesn't read its messages.
  *
@@ -36,13 +37,18 @@ import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
-import { getActiveMemberSearch } from "./requests";
+import { getActiveMemberSearch, REQUEST_ROOM_LABEL, type HousingRequest } from "./requests";
+import { isOwnPublishedListing } from "./swap";
+import { formatRate } from "./pricing";
+import { formatRequestedPeriods, requestPeriods } from "./request-periods";
+import { stayLengthEnd } from "./flexible-search";
+import { longestStay, swapTopicId, topicFor, topicId, type Place } from "./telegram-topics";
 import { formatRange, todayInBerlin } from "./dates";
 import { reviewsEnabled } from "./pilot-flags";
 import { botCall, isBotConfigured } from "./telegram-api";
 import {
-  removeTelegramPost, offerKey, searchKey, swapKey,
-  inactiveOfferPosts, inactiveSearchPosts, postsNeedingAttention, postsWithDeferredEdits,
+  syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget,
+  inactiveOfferPosts, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
 } from "./telegram-posts";
 
 export { botCall, isBotConfigured };
@@ -342,27 +348,89 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   ].join("\n");
 }
 
-/** Legacy individual announcements can be removed, but new group posts are summaries only. */
+/**
+ * Bring the group post in line with the listing: post it when it goes up,
+ * update it when it's edited, take it down when it's no longer available.
+ * Idempotent and safe to retry: see src/lib/telegram-posts.ts.
+ */
 export async function syncListingPost(listingId: number) {
-  await quietly(`clean up the group post for listing ${listingId}`, async () => {
-    if (await listingPostText(listingId, getDb()) === null) await removeListingPost(listingId);
-    else await syncTelegramListing("offer", listingId);
+  await quietly(`update the group post for listing ${listingId}`, async () => {
+    const listing = await getListing(listingId);
+    const text = (tx: Executor) => listingPostText(listingId, tx);
+    const today = todayInBerlin();
+    // An open-ended home belongs with the longest stays.
+    const nights = !listing ? 0 : listing.openEndedStartDay !== null ? Infinity
+      : longestStay(listing.blocks.filter((block) => block.endDay > today));
+    const button = { text: "View home", url: siteUrl(`/listing/${listingId}`) };
+    const outcome = await syncTelegramPost(offerKey(listingId), text, placeTarget(listing, nights), button);
+    if (outcome === "send_unknown" || outcome === "held_unknown" || outcome === "send_failed" || outcome === "edit_deferred") {
+      console.warn(`Bot: group post for listing ${listingId}: ${outcome}`);
+    }
+    await syncSwapCopy(offerKey(listingId), Boolean(listing?.swapDestination), text, button);
   });
 }
 
+/** The group, in the topic for this place (or the single listings topic when topics aren't set up). */
+function placeTarget(place: Place | null, nights: number): PostTarget | null {
+  const group = offerTarget();
+  if (!group || !place) return group;
+  return { chatId: group.chatId, topicId: topicId(topicFor(place, nights)) };
+}
+
+/** A home swap's second post, in Home Swapping (decided 9 Dec 2026). Taken down when it's no longer a swap. */
+async function syncSwapCopy(
+  key: `offer:${number}` | `search:${number}`, isSwap: boolean, text: (tx: Executor) => Promise<string | null>,
+  button: { text: string; url: string },
+) {
+  const group = offerTarget();
+  const topic = swapTopicId();
+  if (!group) return;
+  const swapping = isSwap && topic !== null;
+  await syncTelegramPost(swapKey(key), swapping ? text : null, swapping ? { chatId: group.chatId, topicId: topic } : group, button);
+}
+
+/** How long someone wants to stay: open-ended is the longest, and flexible dates count the stay, not the whole window. */
+function searchNights(search: HousingRequest) {
+  if (search.checkOut === null) return Infinity;
+  const stay = search.flexibleDuration;
+  if (stay) return stayLengthEnd(search.checkIn, { amount: stay.desired, unit: stay.unit }) - search.checkIn;
+  return longestStay(requestPeriods(search).filter(period => period.endDay > todayInBerlin()));
+}
+
+/** Share only structured search details. The member-only page holds the note. */
 export async function syncSearchPost(id: number) {
-  await quietly(`clean up the group post for home search ${id}`, async () => {
-    await syncTelegramListing("search", id);
-    if (await getActiveMemberSearch(id)) return;
-    await removeTelegramPost(searchKey(id));
-    await removeTelegramPost(swapKey(searchKey(id)));
+  await quietly(`update the group post for home search ${id}`, async () => {
+    const found = await getActiveMemberSearch(id);
+    const place = found && { country: found.country, city: found.city, lat: found.cityLat, lng: found.cityLng };
+    const target = found ? searchTarget() && placeTarget(place, searchNights(found)) : offerTarget();
+    const text = async (tx: Executor) => {
+      const search = await getActiveMemberSearch(id, tx);
+      if (!search || !target) return null;
+      const people = search.guests === 1 ? "1 person" : `${search.guests} people`;
+      const budget = search.maxBudgetCents !== null && search.budgetPeriod
+        ? formatRate(search.maxBudgetCents, search.budgetPeriod, search.currency) : null;
+      const budgetNeedsReview = search.budgetPeriod === "total" &&
+        (requestPeriods(search).length !== 1 || search.checkIn !== search.budgetStartDay || search.checkOut !== search.budgetEndDay);
+      const swap = search.swapListingId !== null
+        && await isOwnPublishedListing(search.swapListingId, search.seekerId, tx);
+      return [
+        `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
+        `${REQUEST_ROOM_LABEL[search.roomType]} · ${people}`,
+        `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
+        ...(budgetNeedsReview ? ["Total budget to be confirmed for these dates"] : budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
+        ...(swap ? ["Swap possible"] : []),
+      ].join("\n");
+    };
+    const button = { text: "View search", url: siteUrl(`/requests/${id}`) };
+    await syncTelegramPost(searchKey(id), text, target, button);
+    const swap = found?.swapListingId != null && await isOwnPublishedListing(found.swapListingId, found.seekerId, getDb());
+    await syncSwapCopy(searchKey(id), swap, text, button);
   });
 }
 
 /** For a listing that's about to be (or was just) deleted outright. */
 export async function removeListingPost(listingId: number, legacyMessageId: number | null = null) {
   await quietly("take down a group post", async () => {
-    await syncTelegramListing("offer", listingId);
     await removeTelegramPost(offerKey(listingId), legacyMessageId);
     await removeTelegramPost(swapKey(offerKey(listingId)));
   });
@@ -376,10 +444,10 @@ export async function removeListingPost(listingId: number, legacyMessageId: numb
 export async function retryTelegramPosts(): Promise<{ retried: number; heldUnknown: number }> {
   if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
   const attention = await postsNeedingAttention();
+  const deferred = await postsWithDeferredEdits();
   const [inactiveOffers, inactiveSearches] = await Promise.all([inactiveOfferPosts(), inactiveSearchPosts()]);
-  const keys = new Set([...inactiveOffers, ...inactiveSearches,
-    ...attention.filter(post => post.state === "failed" && post.postKey.endsWith(":listing")),
-    ...(await postsWithDeferredEdits()).filter(post => post.postKey.endsWith(":listing"))]
+  const expiredPeriods = searchTarget() ? await offersWithExpiredPeriods() : [];
+  const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactiveOffers, ...inactiveSearches, ...expiredPeriods]
     .map((post) => post.postKey));
   let retried = 0;
   for (const key of keys) {

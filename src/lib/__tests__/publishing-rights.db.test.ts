@@ -212,7 +212,7 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     const notPersonal = await POST(jsonReq("POST", { ...offerBody(), personalHome: false }));
     for (const response of [noPermission, notPersonal]) {
       expect(response.status).toBe(400);
-      expect(await response.json()).toMatchObject({ error: expect.stringContaining("authorised") });
+      expect(await response.json()).toMatchObject({ error: expect.stringContaining("allowed to rent or sublet") });
     }
   });
 

@@ -11,7 +11,7 @@ import { getDb } from "@/db";
 import { reports, housingRequests, listings, users } from "@/db/schema";
 import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
-import { reviewIdCheck } from "@/lib/id-check";
+import { approveCheckedApplication, reviewIdCheck } from "@/lib/id-check";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
 import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, notifyModerationSuspension, syncListingPost, syncSearchPost } from "@/lib/bot";
 
@@ -101,7 +101,8 @@ export async function POST(request: Request) {
 
       case "approve":
       case "reject":
-        if (!userId || !(await reviewJoinRequest(userId, action === "approve" ? "member" : "rejected", admin.id))) {
+        if (!userId || !((action === "approve" && await approveCheckedApplication(userId, admin.id))
+          || await reviewJoinRequest(userId, action === "approve" ? "member" : "rejected", admin.id))) {
           if (action === "approve" && userId) {
             const [person] = await db.select({
               status: users.memberStatus,
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
               invitedById: users.invitedById,
             }).from(users).where(eq(users.id, userId));
             if (person?.status === "pending" && (person.identityRequired || person.invitedById)) {
-              return Response.json({ error: "Review the ID and selfie before approving this application. Use the approval action beside the identity check." }, { status: 409 });
+              return Response.json({ error: "This application can't be approved yet. The identity check has to pass first, and any question you asked needs an answer." }, { status: 409 });
             }
           }
           return Response.json({ error: "This application is no longer available for that decision. Refresh the review queue and try again." }, { status: 409 });

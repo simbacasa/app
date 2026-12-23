@@ -92,7 +92,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     } as unknown as Stripe);
     vi.stubEnv("APP_ENV", "test");
     vi.stubEnv("VERCEL_ENV", "preview");
-    vi.stubEnv("COMMUNITY_JOINING_TEST", "1");
+    vi.stubEnv("MEMBERSHIP_PAYMENTS", "sandbox");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_synthetic");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_synthetic");
     vi.stubEnv("STRIPE_COMMUNITY_JOINING_PRICE", "price_test_joining");
@@ -277,7 +277,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     } as unknown as Stripe);
     vi.stubEnv("APP_ENV", "test");
     vi.stubEnv("VERCEL_ENV", "preview");
-    vi.stubEnv("COMMUNITY_JOINING_TEST", "1");
+    vi.stubEnv("MEMBERSHIP_PAYMENTS", "sandbox");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_synthetic");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_synthetic");
     vi.stubEnv("STRIPE_COMMUNITY_JOINING_PRICE", "price_test_joining");

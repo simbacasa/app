@@ -8,17 +8,36 @@ export function cancelsAtPeriodEnd(version: string | null | undefined) {
 }
 export type MembershipLocale = "en" | "de";
 
+type Env = Record<string, string | undefined>;
+
+const isProduction = (env: Env) => !isHostedStaging(env) && (env.VERCEL_ENV === "production" || env.APP_ENV === "production");
+
 /**
- * Annual membership payments switch, set with MEMBERSHIP_PAYMENTS:
- * - "off" (or unset): no membership checkout, billing changes, refunds or renewal handling.
- * - "sandbox": all of that, but only with a Stripe test key (sk_test_/rk_test_), the webhook
- *   secret and the membership product. Used locally and on staging.
- * Live payments are not built yet, so any other value, or a live key, counts as "off".
+ * The one payments switch, MEMBERSHIP_PAYMENTS (Ezequiel, 23 Dec 2026):
+ * - "off" (or unset): nothing can be bought, changed or refunded.
+ * - "sandbox": Stripe's test mode, with the STRIPE_* settings.
+ * - "live": real money, with the STRIPE_LIVE_* settings. Production only; staging and local stay in test mode.
+ * Both sets of keys can sit in production, so changing mode is changing this one value.
  */
-export function membershipPaymentsEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.MEMBERSHIP_PAYMENTS === "sandbox"
-    && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "")
-    && Boolean(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_MEMBERSHIP_PRODUCT);
+export function paymentsMode(env: Env = process.env): "off" | "sandbox" | "live" {
+  const mode = env.MEMBERSHIP_PAYMENTS;
+  if (mode === "live") return isProduction(env) ? "live" : "off";
+  return mode === "sandbox" ? "sandbox" : "off";
+}
+
+export function stripeSetting(name: "SECRET_KEY" | "WEBHOOK_SECRET" | "MEMBERSHIP_PRODUCT" | "COMMUNITY_JOINING_PRICE", env: Env = process.env) {
+  return env[`${paymentsMode(env) === "live" ? "STRIPE_LIVE_" : "STRIPE_"}${name}`];
+}
+
+/** The secret key for the current mode, or null. A key pasted into the wrong slot doesn't count, so test mode can never charge. */
+export function stripeKey(env: Env = process.env): string | null {
+  const mode = paymentsMode(env);
+  const key = stripeSetting("SECRET_KEY", env) ?? "";
+  return mode !== "off" && (mode === "live" ? /^(sk|rk)_live_/ : /^(sk|rk)_test_/).test(key) ? key : null;
+}
+
+export function membershipPaymentsEnabled(env: Env = process.env): boolean {
+  return Boolean(stripeKey(env) && stripeSetting("WEBHOOK_SECRET", env) && stripeSetting("MEMBERSHIP_PRODUCT", env));
 }
 
 export function isStagingEmailEnvironment(env: Record<string, string | undefined> = process.env): boolean {
@@ -28,12 +47,6 @@ export function isStagingEmailEnvironment(env: Record<string, string | undefined
 }
 
 export function membershipTestEmails(env: Record<string, string | undefined> = process.env): string[] {
-  if (isHostedStaging(env)) {
-    if (env.STAGING_EMAIL_DELIVERY !== "on") return [];
-    return [...new Set((env.STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS ?? "").split(",")
-      .map(entry => entry.trim().toLowerCase())
-      .filter(email => /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email) && !undeliverableAddress(email)))];
-  }
   const staging = isStagingEmailEnvironment(env);
   const input = staging ? env.STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS : env.MEMBERSHIP_TEST_EMAILS;
   const recipients = (input ?? "").split(",").map(entry => entry.trim().toLowerCase()).filter(Boolean);
@@ -54,7 +67,19 @@ export function undeliverableAddress(email: string): boolean {
   return /\.invalid$/i.test(email.trim());
 }
 
+/**
+ * Who receives billing emails (contract, invoices, renewal, payment and cancellation notices).
+ *
+ * Staging and production: every member who pays, in test mode too, so both behave the same.
+ * ".invalid" addresses (placeholders for accounts without an email) are skipped, since no inbox
+ * exists behind them. Local development: only the test inboxes from membershipTestEmails().
+ */
+export function billingEmailsToEveryone(env: Env = process.env): boolean {
+  return isHostedStaging(env) || isProduction(env);
+}
+
 export function billingEmailAllowed(email: string, env: Record<string, string | undefined> = process.env): boolean {
+  if (billingEmailsToEveryone(env)) return !undeliverableAddress(email);
   return membershipTestInbox(email, env);
 }
 

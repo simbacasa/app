@@ -57,8 +57,8 @@ export function HqIdentitySandboxSummary({ stats, primary, canConfigure }: {
   primary: string;
   canConfigure: boolean;
 }) {
-  return <section className="mt-4 space-y-2 text-sm" aria-label="Sandbox verification providers">
-    <h3 className="font-medium">Sandbox verification providers</h3>
+  return <section className="mt-4 space-y-2 text-sm" aria-label="Verification providers">
+    <h3 className="font-medium">Verification providers</h3>
     <p>Primary: {identitySandboxProviderLabels[primary]} · Secondary: {identitySandboxProviderLabels[primary === diditProvider ? stripeIdentityProvider : diditProvider]}</p>
     {stats.map(row => <p key={row.provider}>{identitySandboxProviderLabels[row.provider]} · {row.verified}/{row.starts} verified
       · {row.retries} same-provider retries · {row.switches}/{row.starts} starts after fallback
@@ -66,7 +66,7 @@ export function HqIdentitySandboxSummary({ stats, primary, canConfigure }: {
       {row.estimate !== null ? ` · estimated USD ${row.estimate.toFixed(2)} at configured cost per start` : ""}</p>)}
     {canConfigure && <form action="/api/admin/identity-sandbox" method="post" className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="action" value="routing" />
-      <label><span className="label">Primary sandbox provider</span>
+      <label><span className="label">Primary provider</span>
         <select name="provider" className="field" defaultValue={primary}>
           <option value={diditProvider}>{identitySandboxProviderLabels[diditProvider]}</option>
           <option value={stripeIdentityProvider}>{identitySandboxProviderLabels[stripeIdentityProvider]}</option>

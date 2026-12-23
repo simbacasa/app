@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { identityProviderAttempts, identitySandboxRequests, identitySandboxRouting, users } from "@/db/schema";
 import { currentHostedIdentityAttempt, queueSandboxEvidence, type IdentityTransaction } from "./identity-provider";
-import { diditSandboxConfig } from "./didit-sandbox";
+import { diditConfig } from "./didit-sandbox";
 import { canSubmitIdentity } from "./onboarding-progress";
 import { diditProvider, stripeIdentityProvider, type HostedIdentityProvider } from "./hosted-identity-policy";
 import { stripeIdentitySandboxConfig } from "./stripe-identity-sandbox";
@@ -18,7 +18,7 @@ export async function sandboxIdentityPrimary(db: RoutingExecutor = getDb()): Pro
 }
 
 export function identitySandboxTester(userId: string) {
-  return diditSandboxConfig()?.testers.has(userId) === true || stripeIdentitySandboxConfig()?.testers.has(userId) === true;
+  return diditConfig()?.testers.has(userId) === true || stripeIdentitySandboxConfig()?.testers.has(userId) === true;
 }
 
 async function requested(userId: string, db: RoutingExecutor = getDb()) {
@@ -33,7 +33,7 @@ async function canStartStripe(db: RoutingExecutor, userId: string, current?: Att
     && current.status !== "verified" && request?.fallbackAttemptId === current.id && !!request.fallbackReason;
   return (request?.fallbackReason === "technical" && !request.fallbackAttemptId)
     || await sandboxIdentityPrimary(db) === stripeIdentityProvider
-    || (!diditSandboxConfig()?.testers.has(userId) && process.env.STRIPE_IDENTITY_SANDBOX_STANDALONE === "true");
+    || (!diditConfig()?.testers.has(userId) && process.env.STRIPE_IDENTITY_SANDBOX_STANDALONE === "true");
 }
 
 export async function stripeIdentityAllowed(tx: IdentityTransaction, userId: string, current?: Attempt) {
@@ -50,7 +50,7 @@ export async function diditIdentityAllowed(tx: IdentityTransaction, userId: stri
 export async function identitySandboxChoices(userId: string) {
   const [attempt, request] = await Promise.all([currentHostedIdentityAttempt(userId), requested(userId)]);
   const stripe = await canStartStripe(getDb(), userId, attempt, request);
-  const didit = diditSandboxConfig()?.testers.has(userId) === true && !request?.manualRequestedAt
+  const didit = diditConfig()?.testers.has(userId) === true && !request?.manualRequestedAt
     && attempt?.provider !== stripeIdentityProvider && !(request?.fallbackReason && request.fallbackAttemptId === (attempt?.id ?? null))
     && (!!attempt || await sandboxIdentityPrimary() === diditProvider);
   return { attempt, request, stripe, didit };
@@ -97,7 +97,7 @@ export async function authoriseStripeFallback(userId: string, actor: string, rea
 
 export async function setSandboxProviderOrder(actor: string, primaryProvider: HostedIdentityProvider) {
   const stripe = stripeIdentitySandboxConfig();
-  if (!stripe?.startEnabled || !diditSandboxConfig() || process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY !== "true") return false;
+  if (!stripe?.startEnabled || !diditConfig() || process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY !== "true") return false;
   return getDb().transaction(async tx => {
     await tx.insert(identitySandboxRouting).values({ id: 1, primaryProvider })
       .onConflictDoUpdate({ target: identitySandboxRouting.id, set: { primaryProvider } });

@@ -1,6 +1,5 @@
 import { sendDailyMatchNotifications } from "@/lib/match-notifications";
 import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
-import { isHostedStaging } from "@/lib/membership-contract";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
 import { queueAgedSandboxEvidence } from "@/lib/identity-provider";
@@ -11,7 +10,6 @@ import { expireHqSafetyFlags } from "@/lib/hq-member-safety";
 import { dispatchMembershipNotices } from "@/lib/telegram-membership";
 import { reconcileListingVisibility } from "@/lib/membership-visibility";
 import { sendInvitationNotices } from "@/lib/invitation-notices";
-import { sendDailyPublicationSummary } from "@/lib/telegram-publication-summary";
 import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
 import { closeUnpaidRenewals, reconcileRecurringMemberships } from "@/lib/membership-renewal";
@@ -37,9 +35,6 @@ export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
-  }
-  if (isHostedStaging() && process.env.STAGING_CRON_ENABLED !== "1") {
-    return new Response("Staging cron is disabled", { status: 503 });
   }
   // Each step runs on its own: one failure is logged and reported, and the
   // later steps (deletion cleanup, notices, emails) still run.
@@ -79,11 +74,10 @@ export async function GET(request: Request) {
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
   await step("sendDailyMatchNotifications", sendDailyMatchNotifications, null);
-  const publicationSummary = await step("sendDailyPublicationSummary", sendDailyPublicationSummary, null);
-  const billingTestEnabled = membershipPaymentsEnabled();
-  const declarations = billingTestEnabled ? await step("retryDeclarationConfirmations", retryDeclarationConfirmations, null) : 0;
+  const billingEnabled = membershipPaymentsEnabled();
+  const declarations = billingEnabled ? await step("retryDeclarationConfirmations", retryDeclarationConfirmations, null) : 0;
   const membershipEmails = await step("sendMembershipMail", () => sendMembershipMail(), null);
-  const membershipEmailDelivery = billingTestEnabled ? await step("billingEmailDeliveryCounts", billingEmailDeliveryCounts, null) : {};
+  const membershipEmailDelivery = billingEnabled ? await step("billingEmailDeliveryCounts", billingEmailDeliveryCounts, null) : {};
   const taxAlert = await step("taxTurnoverReview", async () => {
     const taxInbox = process.env.MEMBERSHIP_TAX_REPORT_INBOX;
     const report = turnoverReview();
@@ -100,6 +94,6 @@ export async function GET(request: Request) {
   const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
   if (cityArtwork === "failed") failed.push("cityArtwork");
   return Response.json({
-    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, publicationSummary, invitationNotices,
+    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, invitationNotices,
   }, { status: failed.length ? 500 : 200 });
 }

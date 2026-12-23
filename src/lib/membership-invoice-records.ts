@@ -2,26 +2,15 @@ import { getDb } from "@/db";
 import { communityJoiningPayments, membershipBilling, membershipBillingEvents, publishingMemberships, users } from "@/db/schema";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import type Stripe from "stripe";
-import { hasInvoiceReference, stripe } from "./stripe-membership";
+import { hasInvoiceReference, isStripeConfigured, stripe } from "./stripe-membership";
 import { renderMembershipInvoice, stripeInvoiceLink } from "./membership-invoice-pdf";
 
 export const invoiceHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
-export function invoiceModeAvailable() {
-  const key = process.env.STRIPE_SECRET_KEY ?? "";
-  const live = process.env.APP_ENV !== "staging" && process.env.VERCEL_ENV !== "preview"
-    && (process.env.APP_ENV === "production" || process.env.VERCEL_ENV === "production");
-  return live ? /^(sk|rk)_live_/.test(key) : /^(sk|rk)_test_/.test(key);
-}
-
-function sameMode(invoice: Stripe.Invoice) {
-  return invoiceModeAvailable() && invoice.livemode === /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "");
-}
+export const invoiceModeAvailable = isStripeConfigured;
 
 export function hasDownloadableInvoice(reference: string | null) {
-  return invoiceModeAvailable() && (hasInvoiceReference(reference) || (
-    /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "") && /^cs_live_[A-Za-z0-9_]+$/.test(reference ?? "")
-  ));
+  return invoiceModeAvailable() && hasInvoiceReference(reference);
 }
 
 export async function invoiceForPayment(userId: string, reference: string) {
@@ -29,15 +18,13 @@ export async function invoiceForPayment(userId: string, reference: string) {
   const renewal = reference.startsWith("renewal:") && hasInvoiceReference(reference);
   const invoiceId = renewal ? reference.split(":")[2] : await checkoutInvoice(userId, reference);
   if (!invoiceId) return null;
-  const invoice = await stripe().invoices.retrieve(invoiceId);
-  return sameMode(invoice) ? invoice : null;
+  return stripe().invoices.retrieve(invoiceId);
 }
 
 async function checkoutInvoice(userId: string, reference: string) {
-  const live = /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "");
-  if (!(live ? /^cs_live_[A-Za-z0-9_]+$/ : /^cs_test_[A-Za-z0-9_]+$/).test(reference)) return null;
+  if (!hasInvoiceReference(reference)) return null;
   const session = await stripe().checkout.sessions.retrieve(reference);
-  if (session.livemode !== live || session.client_reference_id !== userId) return null;
+  if (session.client_reference_id !== userId) return null;
   return typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
 }
 
@@ -97,7 +84,6 @@ export async function invoiceOwners() {
   }
   const byOption = new Map(options.map(record => [record.key.replace("annual-payment:", ""), record.option]));
   return (invoice: Stripe.Invoice) => {
-    if (!sameMode(invoice)) return null;
     const customer = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
     const owner = byInvoice.get(invoice.id) ?? byCustomer.get(customer ?? null);
     const recordedOption = byOption.get(invoice.id) ?? invoice.parent?.subscription_details?.metadata?.membershipContributionOption;

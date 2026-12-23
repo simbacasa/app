@@ -1,4 +1,3 @@
-import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { searchAlertOptions } from "@/lib/search-alert-settings";
 import { myPostsOrigin, postEditorHref, postEditorReturn, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { SavedPostEditor } from "@/components/saved-post-editor";
@@ -35,7 +34,7 @@ export default async function EditRequestPage({ params, searchParams }: { params
         <DeleteButton returnHref={postsHref} endpoint={`/api/requests/${request.id}`} what="request" />
       </div>
       <div className="mt-8">
-        <RequestForm telegramListingSharing={telegramListingSharingEnabled()} searchAlerts={searchAlertOptions(user)} fromMyPosts={from} returnHref={back} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
+        <RequestForm searchAlerts={await searchAlertOptions(user)} fromMyPosts={from} returnHref={back} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
       </div>
     </SavedPostEditor>
   );

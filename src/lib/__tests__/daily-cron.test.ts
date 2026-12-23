@@ -13,7 +13,6 @@ vi.mock("@/lib/hq-member-safety", () => ({ expireHqSafetyFlags: vi.fn(async () =
 vi.mock("@/lib/telegram-membership", () => ({ dispatchMembershipNotices: ok("dispatchMembershipNotices") }));
 vi.mock("@/lib/membership-visibility", () => ({ reconcileListingVisibility: ok("reconcileListingVisibility", []) }));
 vi.mock("@/lib/invitation-notices", () => ({ sendInvitationNotices: ok("sendInvitationNotices") }));
-vi.mock("@/lib/telegram-publication-summary", () => ({ sendDailyPublicationSummary: ok("sendDailyPublicationSummary") }));
 vi.mock("@/lib/publishing-extraction-limit", () => ({ prunePublishingExtractions: ok("prunePublishingExtractions") }));
 vi.mock("@/lib/membership-turnover", () => ({ turnoverReview: () => ({ missing: false, stale: false, level: "none", years: [] }) }));
 vi.mock("@/lib/membership-renewal", () => ({ closeUnpaidRenewals: ok("closeUnpaidRenewals"), reconcileRecurringMemberships: ok("reconcileRecurringMemberships") }));
@@ -32,6 +31,7 @@ vi.mock("@/lib/bot", () => ({
   retryTelegramPosts: ok("retryTelegramPosts"),
 }));
 vi.mock("@/lib/account-deletion", () => ({ processDeletionCleanup: ok("processDeletionCleanup") }));
+vi.mock("@/lib/match-notifications", () => ({ sendDailyMatchNotifications: ok("sendDailyMatchNotifications") }));
 vi.mock("@/lib/member-notices", () => ({ sendMemberNotices: ok("sendMemberNotices") }));
 
 vi.mock("@/lib/listing-reconfirmation", () => ({
@@ -47,17 +47,13 @@ describe("daily cron", () => {
     vi.restoreAllMocks();
   });
 
-  it("does not run staging jobs before explicit opt-in", async () => {
+  it("runs on hosted staging without an extra switch, like production", async () => {
     vi.stubEnv("VERCEL_ENV", "preview");
-    vi.stubEnv("STAGING_CRON_ENABLED", "");
     const { GET } = await import("@/app/api/cron/daily/route");
-    const request = new Request("https://x/api/cron/daily", { headers: { authorization: "Bearer s" } });
-    expect((await GET(request)).status).toBe(503);
-    expect(calls).toEqual([]);
-
-    vi.stubEnv("STAGING_CRON_ENABLED", "1");
-    await GET(request);
+    await GET(new Request("https://x/api/cron/daily", { headers: { authorization: "Bearer s" } }));
     expect(calls).toContain("expireListingPeriods");
+    expect(calls).toContain("sendMemberNotices");
+    expect(calls).toContain("sendDailyMatchNotifications");
     expect(calls).not.toContain("dueConfirmationNotices");
     expect(calls).not.toContain("pauseUnconfirmedPosts");
   });

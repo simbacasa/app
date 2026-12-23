@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireHqFreshOwner, requireHqIdentityAccess } from "@/lib/hq-session";
-import { hostedIdentityProviders, sandboxIdentityEnvironment } from "@/lib/hosted-identity-policy";
+import { hostedIdentityProviders, identityChecksMode } from "@/lib/hosted-identity-policy";
 import { authoriseStripeFallback, requestSandboxManualReview, setSandboxProviderOrder } from "@/lib/identity-sandbox-routing";
 import { authErrorResponse } from "@/lib/session";
 
@@ -11,7 +11,7 @@ const input = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: Request) {
-  if (!sandboxIdentityEnvironment()) return new Response(null, { status: 404 });
+  if (!identityChecksMode()) return new Response(null, { status: 404 });
   try {
     const admin = await requireHqFreshOwner();
     requireHqIdentityAccess(admin);

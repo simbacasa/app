@@ -115,7 +115,7 @@ export const users = pgTable("users", {
   idDocKey: text("id_doc_key"),
   idSelfieKey: text("id_selfie_key"),
   idSubmittedAt: timestamp("id_submitted_at", { withTimezone: true }),
-  idVerificationMethod: text("id_verification_method", { enum: ["manual"] }),
+  idVerificationMethod: text("id_verification_method", { enum: ["manual", "didit", "stripe"] }),
   idCheckedAt: timestamp("id_checked_at", { withTimezone: true }),
   idCheckedById: text("id_checked_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
 
@@ -459,8 +459,8 @@ export const reports = pgTable("reports", {
     OR (NOT ${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 1)`),
   check("report_category_matches_target", sql`
     ${t.category} IS NULL
-    OR (${t.listingId} IS NOT NULL AND ${t.category} IN ('scam', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))
-    OR (${t.requestId} IS NOT NULL AND ${t.category} IN ('scam', 'misleading_search', 'commercial_search', 'inappropriate_search', 'other'))
+    OR (${t.listingId} IS NOT NULL AND ${t.category} IN ('scam', 'outdated', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))
+    OR (${t.requestId} IS NOT NULL AND ${t.category} IN ('scam', 'outdated', 'misleading_search', 'commercial_search', 'inappropriate_search', 'other'))
   `),
   check("report_other_requires_details", sql`${t.category} IS DISTINCT FROM 'other' OR ${t.reason} ~ '[^[:space:]]'`),
 ]);
@@ -577,6 +577,22 @@ export const matchNotificationDeliveries = pgTable("match_notification_deliverie
   retryAt: timestamp("retry_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("idx_match_notification_deliveries_member").on(table.memberId, table.channel, table.deliveryDay)]);
+
+/** What each member chose for search alerts, when, and the text they saw. Rows are only added. */
+export const searchAlertConsents = pgTable("search_alert_consents", {
+  id: serial("id").primaryKey(),
+  memberId: text("member_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  // Not a reference: the record stays when the search is deleted.
+  requestId: integer("request_id").notNull(),
+  mode: text("mode", { enum: ["instant", "daily", "off"] }).notNull(),
+  transport: text("transport", { enum: ["email", "telegram", "both"] }),
+  wording: text("wording"),
+  source: text("source", { enum: ["settings", "stop_link"] }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("idx_search_alert_consents_member").on(table.memberId, table.createdAt),
+  check("search_alert_consents_choice_check", sql`(${table.mode} = 'off') = (${table.transport} IS NULL) AND (${table.mode} = 'off') = (${table.wording} IS NULL)`),
+]);
 
 export const matchNotificationItems = pgTable("match_notification_items", {
   deliveryId: integer("delivery_id").notNull().references(() => matchNotificationDeliveries.id, { onDelete: "cascade" }),

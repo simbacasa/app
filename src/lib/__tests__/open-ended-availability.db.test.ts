@@ -9,6 +9,7 @@ import { runOpenEndedSearch, runSearch } from "../search";
 import { listingSchema, requestSchema } from "../validation";
 import { listMemberSearches } from "../requests";
 import { exploreHomes } from "../explore";
+import { advertisedPrice } from "../accommodation-cost";
 
 const db = hasTestDatabase ? testSql() : null;
 const owner = "itest_open_host";
@@ -47,6 +48,25 @@ it.skipIf(!hasTestDatabase)("persists unbounded dates, matches real stays and pr
   expect(open).toMatchObject({ checkIn: today + 8, checkOut: null, openEndedMinimumNights: 30, requestedPeriods: [] });
   expect((await listMemberSearches({ location: "city:Berlin", limit: 50 })).some(row => row.request.id === searchId)).toBe(true);
   expect((await exploreHomes()).some(row => row.id === offerId && row.openEndedStartDay === today + 10)).toBe(true);
+  // Explore must advertise the same full cost as the listing page, whatever the host filled in.
+  for (const costs of [
+    { recurring_mandatory_cost: { cents: 20000, period: "month" }, one_time_mandatory_cost_cents: 5000, mandatory_costs: null, utility_status: null, utilities_included: null },
+    { recurring_mandatory_cost: null, one_time_mandatory_cost_cents: null, mandatory_costs: "None", utility_status: null, utilities_included: null },
+    { recurring_mandatory_cost: null, one_time_mandatory_cost_cents: null, mandatory_costs: "", utility_status: null, utilities_included: null },
+    { recurring_mandatory_cost: null, one_time_mandatory_cost_cents: null, mandatory_costs: null, utility_status: "not_included", utilities_included: null },
+  ]) {
+    const [before] = await db!`SELECT recurring_mandatory_cost, one_time_mandatory_cost_cents, mandatory_costs, utility_status, utilities_included FROM listings WHERE id=${offerId}`;
+    const save = (row: Record<string, unknown>) => db!`UPDATE listings SET
+      recurring_mandatory_cost=${row.recurring_mandatory_cost === null ? null : db!.json(row.recurring_mandatory_cost as never)},
+      one_time_mandatory_cost_cents=${row.one_time_mandatory_cost_cents as number | null}, mandatory_costs=${row.mandatory_costs as string | null},
+      utility_status=${row.utility_status as string | null}, utilities_included=${row.utilities_included as boolean | null} WHERE id=${offerId}`;
+    await save(costs);
+    const card = (await exploreHomes()).find(row => row.id === offerId)!;
+    const page = (await getListing(offerId))!;
+    expect(advertisedPrice(card, card.currency)).toEqual(advertisedPrice(page, page.currency));
+    if (costs.recurring_mandatory_cost) expect(advertisedPrice(card, card.currency).text).not.toEqual(advertisedPrice({ ...card, recurringMandatoryCost: null }, card.currency).text);
+    await save(before);
+  }
   expect((await runOpenEndedSearch(open)).find(row => row.id === offerId)).toMatchObject({
     startDay: today + 10, minimumNights: 30, budgetFit: "fits",
   });

@@ -5,7 +5,7 @@ import type { ProviderIdentityStatus } from "./identity-provider";
 
 const envelope = z.object({
   webhook_type: z.literal("status.updated"),
-  environment: z.literal("sandbox").optional(),
+  environment: z.enum(["sandbox", "live"]).optional(),
   application_id: z.string().uuid().optional(),
   workflow_id: z.string().uuid().optional(),
   event_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
@@ -24,9 +24,9 @@ const statusMap: Record<z.infer<typeof envelope>["status"], ProviderIdentityStat
   "Kyc Expired": "expired",
 };
 
-/** Raw-body X-Signature path for the sandbox adapter. Never logs or returns the decision payload. */
+/** Raw-body X-Signature path for the Didit adapter. Never logs or returns the decision payload. */
 export function authenticateDiditIdentityEvent(
-  rawBody: Uint8Array, headers: Headers, secret: string, now = new Date(), sandbox?: { workflowId: string; applicationId: string },
+  rawBody: Uint8Array, headers: Headers, secret: string, now = new Date(), config?: { mode: "sandbox" | "live"; workflowId: string; applicationId: string },
 ) {
   const signature = headers.get("x-signature");
   const timestamp = headers.get("x-timestamp");
@@ -38,11 +38,11 @@ export function authenticateDiditIdentityEvent(
   if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) return null;
   try {
     const event = envelope.safeParse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rawBody)));
-    if (!event.success || (sandbox && (event.data.environment !== "sandbox" || event.data.workflow_id !== sandbox.workflowId
-      || event.data.application_id !== sandbox.applicationId))) return null;
+    if (!event.success || (config && (event.data.environment !== config.mode || event.data.workflow_id !== config.workflowId
+      || event.data.application_id !== config.applicationId))) return null;
     return {
-      provider: sandbox ? diditProvider : "didit",
-      ...(sandbox ? { applicationId: sandbox.applicationId } : {}),
+      provider: config ? diditProvider : "didit",
+      ...(config ? { applicationId: config.applicationId } : {}),
       sessionRef: event.data.session_id,
       eventRef: event.data.event_id,
       status: statusMap[event.data.status],

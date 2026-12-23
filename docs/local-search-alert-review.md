@@ -1,12 +1,14 @@
 # Home Search alerts local review
 
+**Changed 23 Dec 2026 (Ezequiel's decision):** alerts are wanted on staging and production. There is no on/off setting, and alerts go to every member who turned them on, as in production. The recipient lists below apply to local machines only. Where this page says hosted delivery is disabled or needs an allowlist, this paragraph replaces it. Alerts need an active membership, are text only, and every message has a link that turns alerts off without signing in. The photo, album and opt-out descriptions below are replaced by this. All pending migrations up to 0089 must be applied first, and the privacy notice wording still needs approval.
+
 Search alerts remain off until a member selects a frequency and a delivery channel. Verified account email or an authorised Telegram chat is required for the chosen channel. Members can change or disable alerts from My Posts. Legacy frequency values without a channel do not opt anyone in.
 
 Alerts use the existing saved-search filters, qualified results and current posting visibility. They cover offers published after opt-in, display newest first in daily summaries and omit near matches. The worker deduplicates by member and offer across searches and delivery channels. Known delivery failures follow the existing retry path. Ambiguous failures are held to avoid sending duplicates. The daily job processes daily summaries and eligible instant retries. Reciprocal matching for indefinite swaps remains deferred.
 
 Migration 0084 adds the channel preference and delivery transport, and retains opaque search IDs in the member’s alert delivery history so deleting one overlapping search does not cause a second delivery. Account and listing deletion still cascade. Apply 0084 to a disposable database before running this code locally. This migration has no backfill and has not been added to the hosted migration hook.
 
-Set `SEARCH_ALERTS_ENABLED=1` in a development environment with loopback application and database URLs to show the settings. Keep `SEARCH_ALERT_DELIVERY_ENABLED` unset for visual review. Controlled delivery additionally requires that setting, explicit test email or chat allowlists and the existing provider restrictions. The automated delivery tests intercept provider requests. Hosted and production environments cannot activate the worker through these flags.
+The settings always show. Local delivery requires explicit test email or chat allowlists and the existing provider restrictions. The automated delivery tests intercept provider requests.
 
 Local galleries:
 

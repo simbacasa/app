@@ -71,7 +71,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id) : [];
   const photosFor = Map.groupBy(covers, photo => photo.listingId);
   const now = new Date();
-  const alerts = searchAlertOptions(user);
+  const alerts = await searchAlertOptions(user);
   const today = todayInBerlin(now);
   const priority = (attention: boolean, active: boolean) => attention ? 0 : active ? 1 : 2;
   const offerPriority = (post: typeof listings[number]) => priority(
@@ -217,8 +217,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
                     {shareable.search.has(r.id) && <SharePost path={sharedPostPath("search", r.id)} title={`Looking for a home in ${r.city}`} detail={r.city} />}
-                    {alerts && <ManageSearchAlerts id={r.id} options={alerts}
-                      linkMode={linkedId ? linkedId === String(r.id) ? linkMode : undefined : r.matchNotificationTransport ? linkMode : undefined} initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />}
+                    <ManageSearchAlerts id={r.id} options={alerts}
+                      linkMode={linkedId ? linkedId === String(r.id) ? linkMode : undefined : r.matchNotificationTransport ? linkMode : undefined} initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />
                     {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center">See matching homes</Link>}
                   </>}>
                   {status !== "hidden" && <RequestActions management from={from} language={language} id={r.id} status={status}

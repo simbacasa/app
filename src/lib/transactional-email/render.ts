@@ -1,6 +1,5 @@
 import { postCategoryColour, type PostCategory } from "../post-category-colours";
 import { searchAlertPanorama } from "./search-alert-art";
-import { illustratedOfferArtwork, illustratedOfferLabel } from "../sharing-illustration";
 import { searchAlertEmailAction, searchAlertClosing, searchAlertCopy, searchAlertEmailText, searchAlertEmailOverflow, searchAlertListings, type SearchAlertMessage } from "../search-alert-message";
 import catalogue from "./catalogue.json";
 import { communityEmailLanguage, emailPurpose, recordedEmailLanguage } from "./language";
@@ -184,22 +183,11 @@ function renderSearchAlert(message: SearchAlertMessage) {
   const copy = searchAlertCopy(message);
   const listings = searchAlertListings(message);
   const instant = message.frequency === "instant";
-  const origin = new URL(process.env.BETTER_AUTH_URL ?? "https://simbacasa.com").origin;
   const entries = listings.map(listing => {
-    const cover = safeAction(listing.illustrated
-      ? origin + illustratedOfferArtwork(listing.city, listing.country)
-      : listing.cover.replace(/(\/api\/shared-cover\/\d+)$/, "$1?illustration=1"));
-    const alt = listing.illustrated ? "SimbaCasa home illustration" : `Cover photograph of ${listing.title}`;
-    const image = cover ? `<img src="${escape(cover)}" width="${instant ? 522 : 190}" alt="${escape(alt)}"
-style="display:block;width:100%;height:auto;border:0;color:#315451">` : "";
-    const frame = `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="#F9F1E2" style="background-color:#F9F1E2"><tr>
-<td style="padding:${instant ? 8 : 5}px">${image}${listing.illustrated ? `<div style="font:11px/1.3 Arial,sans-serif;color:#315451;padding-top:5px">${illustratedOfferLabel}</div>` : ""}</td></tr></table>`;
     const title = instant ? escape(listing.title) : alertLink(listing.url, listing.title);
     const details = `<h2 class="alert-listing-title" style="font:normal ${instant ? 28 : 21}px/1.18 Georgia,serif;color:#014E4C;margin:0 0 6px;overflow-wrap:anywhere">${title}</h2>
-${listing.details.filter(line => line !== illustratedOfferLabel).map(line => `<div${line === listing.price ? ' style="font-weight:bold;font-size:16px"' : ""}>${escape(line)}</div>`).join("")}`;
-    return instant ? `<div style="margin:0 0 22px">${frame}<div style="padding-top:14px">${details}${alertButton(listing.url, "View home", "offer")}</div></div>`
-      : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 19px;table-layout:fixed">
-<tr><td width="38%" valign="top">${frame}</td><td class="body-copy" valign="top" style="${paragraph}padding-left:12px;font-size:14px">${details}</td></tr></table>`;
+${listing.details.map(line => `<div${line === listing.price ? ' style="font-weight:bold;font-size:16px"' : ""}>${escape(line)}</div>`).join("")}`;
+    return `<div class="body-copy" style="${paragraph}margin:0 0 ${instant ? 22 : 19}px;padding-top:14px;border-top:1px solid #D5CDB8">${details}${instant ? alertButton(listing.url, "View home", "offer") : ""}</div>`;
   }).join("");
   const overflow = searchAlertEmailOverflow(message);
   const compact = overflow.items.length ? `<h2 class="body-copy" style="font:normal 17px/1.3 Courier New,monospace;color:#315451;margin:22px 0 13px">${escape(overflow.heading)}</h2>

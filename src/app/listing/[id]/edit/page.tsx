@@ -1,4 +1,3 @@
-import { telegramListingSharingEnabled } from "@/lib/telegram-listing-sharing";
 import { myPostsOrigin, postEditorHref, postEditorReturn, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { SavedPostEditor } from "@/components/saved-post-editor";
 import { notFound, redirect } from "next/navigation";
@@ -32,7 +31,7 @@ export default async function EditListingPage({ params, searchParams }: { params
   return (
     <SavedPostEditor title="Edit home offer" back={back} de={query.lang === "de"}>
       <div className="mt-8">
-        <ListingForm telegramListingSharing={telegramListingSharingEnabled()} fromMyPosts={from} returnHref={back} existing={editable} />
+        <ListingForm fromMyPosts={from} returnHref={back} existing={editable} />
       </div>
       <div className="mt-6">
         <DeleteButton secondary returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />

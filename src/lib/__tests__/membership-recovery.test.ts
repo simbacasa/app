@@ -23,9 +23,9 @@ describe("membership renewal recovery", () => {
     expect(renewalNeedsConfirmation(invoice, "invoice.payment_failed")).toBe(false);
   });
 
-  it("opens only the matching outstanding Sandbox renewal on Stripe's invoice host", () => {
+  it("opens only the matching outstanding renewal on Stripe's invoice host", () => {
     expect(renewalHostedInvoice(invoice, expected)).toBe(invoice.hosted_invoice_url);
-    for (const mismatch of [{ livemode: true }, { status: "paid" }, { amount_remaining: 0 },
+    for (const mismatch of [{ status: "paid" }, { amount_remaining: 0 },
       { customer: "cus_other" }, { hosted_invoice_url: "https://invoice.stripe.com.example.org/i/test" }]) {
       expect(renewalHostedInvoice({ ...invoice, ...mismatch } as Stripe.Invoice, expected)).toBeNull();
     }
