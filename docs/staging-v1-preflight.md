@@ -324,3 +324,7 @@ The received Outlook Hamburg alert referenced a missing production panorama. Its
 Finn’s existing €20 Stripe Sandbox checkout returned to SimbaCasa with an active annual membership and a renewal date of 23 December 2027. The contract confirmation download worked. The hosted English and German Sandbox previews showed the annual total, renewal and cancellation disclosure, required terms checkbox and explicit payment buttons. The two preview sessions were left unpaid. Stripe also displays its monthly equivalent, labelled as billed annually.
 
 The staging membership picker now shows the selected amount and annual disclosure immediately above Continue to checkout. The required acceptance remains on Stripe and is checked server-side before activation. A stale open session is replaced if its disclosure or required terms setting differs. The publishing draft handoff is unchanged.
+
+### Final staged acceptance and branch comparison
+
+See the [V1.0 release checklist](v1-release-checklist.md) for staging evidence, local verification, the scoped release synchronisation and outstanding acceptance ownership. The annual Checkout layout is aligned in the verified local and release candidate worktrees. Migration 0090 remains outside staging.
