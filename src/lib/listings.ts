@@ -43,6 +43,7 @@ export interface FullListing {
   swapDestination: string | null;
   address: string;
   cityId: number | null;
+  cityProviderId?: string | null;
   neighbourhood: string | null;
   city: string;
   country: string;
@@ -91,15 +92,17 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
   const rows = await db
     .select({
       listing: listingReadFields,
+      cityProviderId: listingCities.providerId,
       host: { id: users.id, name: users.name, image: users.image, idCheckStatus: users.idCheckStatus },
     })
     .from(listings)
     .innerJoin(users, eq(listings.hostId, users.id))
+    .leftJoin(listingCities, eq(listings.cityId, listingCities.id))
     .where(eq(listings.id, id))
     .limit(1);
 
   if (rows.length === 0) return null;
-  const { listing: l, host } = rows[0];
+  const { listing: l, host, cityProviderId } = rows[0];
 
   const [blocks, flex, photos] = await Promise.all([
     db.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, id))
@@ -112,7 +115,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
   return {
     id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
     swapDestination: l.swapDestination, allowPublicSharing: l.allowPublicSharing, shareOnTelegram: l.shareOnTelegram,
-    address: l.address, cityId: l.cityId, neighbourhood: l.neighbourhood, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
+    address: l.address, cityId: l.cityId, cityProviderId, neighbourhood: l.neighbourhood, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
     fixedStayPrice: l.pausedReason === "pricing_review" ? null : readFixedStayPrice(l),
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
     priceMonthCents: l.priceMonthCents, pricePerNightCents: l.pricePerNightCents,
@@ -156,7 +159,7 @@ export async function getListingsByHost(hostId: string) {
 /** Insert or update a listing, normalising availability along the way. */
 export async function saveListing(
   input: ListingInput,
-  geo: Omit<GeocodeResult, "displayName"> & { displayName?: string },
+  geo: Omit<GeocodeResult, "displayName"> & { displayName?: string; reuseStored?: true },
   hostId: string,
   existingId?: number,
   db: Executor = getDb(),
@@ -262,6 +265,11 @@ export async function saveListing(
     await db.update(listings).set({
       ...values,
       currency: sql`${listings.currency}`,
+      ...(geo.reuseStored ? {
+        address: undefined, privateAddress: undefined, cityId: undefined, neighbourhoodId: undefined,
+        city: undefined, country: undefined, neighbourhood: undefined, locationIsCoarse: undefined,
+        lat: undefined, lng: undefined, location: undefined,
+      } : {}),
       ...(datesChanged ? { availabilityConfirmedAt: new Date(now), matchChangedAt: now } : {}),
     }).where(eq(listings.id, existingId));
     id = existingId;

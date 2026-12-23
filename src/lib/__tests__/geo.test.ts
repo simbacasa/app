@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { boxAround, geocodePublicLocation } from "../geo";
+import { boxAround, geocodeOfferEditLocation, geocodePublicLocation } from "../geo";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,4 +36,21 @@ it("accepts a known neighbourhood result without using a street or house number"
   vi.stubGlobal("fetch", fetchPlaces);
   expect(await geocodePublicLocation({ city: "Berlin", country: "DE", neighbourhood: "Neukölln" }))
     .toMatchObject({ ok: true, result: { lat: 52.48, lng: 13.45, displayName: "Neukölln, Berlin" } });
+});
+
+
+it("retains a validated offer location during a Photon outage", async () => {
+  const unavailable = vi.fn(async () => new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", unavailable);
+  const city = { city: "Hamburg", country: "DE", neighbourhood: null };
+  const existing = { ...city, lat: 53.55, lng: 10, cityProviderId: "R62422" };
+
+  expect(await geocodeOfferEditLocation(city, existing)).toMatchObject({
+    ok: true, result: { reuseStored: true, lat: 53.55, lng: 10 },
+  });
+  expect(unavailable).not.toHaveBeenCalled();
+  expect(await geocodeOfferEditLocation({ ...city, city: "Bremen" }, existing))
+    .toMatchObject({ ok: false, reason: "unavailable" });
+  expect(await geocodeOfferEditLocation(city, { ...existing, lat: NaN }))
+    .toMatchObject({ ok: false, reason: "unavailable" });
 });
