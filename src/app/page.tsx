@@ -2,12 +2,11 @@ import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
 import { featuredGlobeDestinations, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
-import { destinationFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
+import { destinationKey } from "@/lib/noticeglobe-destination-rules";
 import { RefinedNoticeGlobe } from "@/components/noticeglobe/refined-noticeglobe";
 import { Suspense } from "react";
 import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
 import { noticeGlobeCityApplication, noticeGlobeApplicationAction, type NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
-import { boxAround } from "@/lib/geo";
 import { type GlobeFilter } from "@/lib/noticeglobe";
 import { ApplicationNotice } from "@/components/application-notice";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -221,16 +220,13 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
   const selected = cities.findIndex(place => knownLocation(place) || place.locations.some(knownLocation));
   const canonical = cities[selected];
   const selectedScope = canonical && citySurroundings(canonical) && (area === "city" || area === "surroundings") ? area : undefined;
-  const names = canonical?.locations.length
-    ? destinationLocations(canonical, selectedScope).flatMap(place => place.names)
-    : location ? [location.name] : [];
-  const sameNamedPlace = location && cities.some(place => [place, ...place.locations].some(candidate =>
-    destinationKey(candidate) === destinationKey(location)));
-  const cards = location && !restricted && (!sameNamedPlace || canonical) ? await (async () => {
+  const names = canonical ? destinationLocations(canonical, selectedScope).flatMap(place => place.names) : [];
+  const cards = canonical && !restricted ? await (async () => {
+    if (!names.length) return { home: [], search: [] };
     const limit = 12;
     const [homes, people] = await Promise.all([
-      recentHomes(limit, undefined, false, { name: location.name, names, country: location.country, requireAvailableData: true }),
-      listMemberSearches({ location: "", names, country: location.country, limit }),
+      recentHomes(limit, undefined, false, { name: canonical.name, names, country: canonical.country, requireAvailableData: true }),
+      listMemberSearches({ location: "", names, country: canonical.country, limit }),
     ]);
     const hosts = !restricted && canSeeNames(viewer)
       ? await hostsForListings(homes.map(home => home.id)).catch(() => new Map())
@@ -260,11 +256,8 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
   const destination = canonical ? {
     name: canonical.name, country: canonical.country, label: canonical.label,
     lat: canonical.lat, lng: canonical.lng, bbox: canonical.bbox,
-  } : (location && coordinates
-    ? { name: location.name, country: location.country, label: location.name, ...coordinates,
-        bbox: boxAround(coordinates.lat, coordinates.lng) }
-    : undefined);
-  const panoramaPlace = destination && (canonical ? destination : destinationFor(destination, new Map()));
+  } : undefined;
+  const panoramaPlace = destination;
   const artworkUrl = panoramaPlace ? await activeCityArtwork(panoramaPlace) : undefined;
 
   const activity = restricted ? {
@@ -276,7 +269,7 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
       cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
       selected: selected < 0 ? null : selected,
-      loaded: destination ?? location, destination, cards, activity, restricted, inviteCode, artworkUrl, panoramaPlace, postcardLighting, quietArtwork, mobileVerticalOffers,
+      loaded: destination ?? null, destination, cards, activity, restricted, inviteCode, artworkUrl, panoramaPlace, postcardLighting, quietArtwork, mobileVerticalOffers,
       area: selectedScope, unavailable: activeDestinations === null,
     }} />
 

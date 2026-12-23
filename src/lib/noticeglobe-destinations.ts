@@ -1,11 +1,11 @@
 import { getSql } from "@/db";
 import { noticeGlobeCities, type GlobeCity } from "./noticeglobe";
-import { berlinDistrict, configuredDestinations, destinationFor, destinationKey } from "./noticeglobe-destination-rules";
-import { includeFeaturedDestinations } from "./noticeglobe-featured";
+import { berlinDistrict, configuredDestinations, noticeGlobeHubFor, noticeGlobeHubs, destinationKey } from "./noticeglobe-destination-rules";
+import { featuredDestinations } from "./noticeglobe-featured";
 import type { PlaceSuggestion } from "./geo";
 
 export type DestinationLocation = PlaceSuggestion & { names: string[] };
-export type GlobeDestination = GlobeCity & { featured?: boolean; locations: DestinationLocation[] };
+export type GlobeDestination = GlobeCity & { featured?: boolean; kind?: "city" | "region"; locations: DestinationLocation[] };
 
 export async function noticeGlobeDestinationOverrides() {
   const rows = await getSql()<{ location_key: string; destination_key: string }[]>`
@@ -20,7 +20,8 @@ export async function noticeGlobeDestinationOverrides() {
 export function groupNoticeGlobeDestinations(cities: readonly GlobeCity[], overrides: ReadonlyMap<string, string>): GlobeDestination[] {
   const groups = new Map<string, GlobeDestination>();
   for (const city of cities) {
-    const parent = destinationFor(city, overrides, city.canonicalCentre);
+    const parent = noticeGlobeHubFor(city, overrides, city.canonicalCentre);
+    if (!parent) continue;
     const key = destinationKey(parent);
     const group = groups.get(key) ?? {
       ...parent, homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null, locations: [],
@@ -51,13 +52,15 @@ export async function noticeGlobeDestinations() {
 
 export function featuredGlobeDestinations(groups: GlobeDestination[], restricted: boolean) {
   const grouped = new Map(groups.map(destination => [destinationKey(destination), destination]));
-  const featured = includeFeaturedDestinations(groups, restricted);
-  if (restricted) {
-    for (const parent of configuredDestinations) {
-      if (!featured.some(place => destinationKey(place) === destinationKey(parent))) {
-        featured.push({ ...parent, featured: true, homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null });
-      }
-    }
-  }
-  return featured.map(place => ({ ...place, locations: grouped.get(destinationKey(place))?.locations ?? [] }));
+  const pinned = new Set([
+    ...featuredDestinations.map(([name, country]) => destinationKey({ name, country })),
+    ...configuredDestinations.map(destinationKey),
+  ]);
+  return noticeGlobeHubs.map(place => {
+    const group = restricted ? undefined : grouped.get(destinationKey(place));
+    return {
+      ...place, homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null, locations: [],
+      ...group, featured: restricted || pinned.has(destinationKey(place)),
+    };
+  });
 }

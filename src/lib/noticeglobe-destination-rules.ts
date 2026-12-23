@@ -1,7 +1,8 @@
 import { areasFor } from "./areas";
 import boundaries from "./noticeglobe-boundaries.json";
 import { boxAround, type PlaceSuggestion } from "./geo";
-import { noticeGlobeCityKey } from "./noticeglobe-featured";
+import { sphericalDistanceM } from "./search-distance";
+import { noticeGlobeCityKey, publicFeaturedDestinations } from "./noticeglobe-featured";
 
 type DestinationPoint = Pick<PlaceSuggestion, "name" | "country" | "lat" | "lng">;
 type Ring = number[][];
@@ -58,4 +59,45 @@ export function berlinDistrict(place: DestinationPoint, canonical = true) {
   if (place.country !== "DE") return false;
   return canonical ? insideBoundary(place, "Berlin") : areasFor("Berlin", "DE").some(name =>
     destinationKey({ name, country: "DE" }) === destinationKey(place));
+}
+
+// The existing illustrated directory is the allowlist. Polygon regions take
+// precedence over city catchments. Explicit HQ assignments take precedence
+// over automatic grouping. Radii here are discovery settings, independent of Explore.
+const hubPlaces = [
+  ...publicFeaturedDestinations.map(([name, country, lat, lng]) =>
+    configuredDestinations.find(place => destinationKey(place) === noticeGlobeCityKey(name, country))
+    ?? { name, country, lat, lng, label: name, bbox: boxAround(lat, lng) }),
+  ...configuredDestinations.filter(place => !publicFeaturedDestinations.some(([name, country]) =>
+    destinationKey(place) === noticeGlobeCityKey(name, country))),
+];
+
+export const noticeGlobeHubs = hubPlaces.map(hub => ({
+  ...hub,
+  kind: definitions.some(place => place.name !== "Berlin" && place.name === hub.name && place.country === hub.country)
+    ? "region" as const : "city" as const,
+  surroundingsKm: hub.name === "Berlin" ? 45 : 25,
+}));
+
+export function noticeGlobeHubFor(place: DestinationPoint, overrides: ReadonlyMap<string, string>, canonical = true) {
+  const key = destinationKey(place);
+  const override = overrides.get(key);
+  if (override) return noticeGlobeHubs.find(hub => hub.country === place.country && destinationKey(hub) === override);
+  const exact = noticeGlobeHubs.find(hub => destinationKey(hub) === key);
+  if (exact) return exact;
+
+  const region = definitions.find(({ name, country }) => name !== "Berlin" && country === place.country
+    && canonical && insideBoundary(place, name));
+  if (region) return noticeGlobeHubs.find(hub => hub.name === region.name && hub.country === region.country);
+
+  const named = destinationFor(place, new Map(), canonical);
+  if (destinationKey(named) !== key) return noticeGlobeHubs.find(hub => destinationKey(hub) === destinationKey(named));
+  if (!canonical) return undefined;
+
+  const candidates = noticeGlobeHubs.flatMap(hub => {
+    if (hub.country !== place.country || hub.kind !== "city") return [];
+    const distance = sphericalDistanceM(place, hub);
+    return distance <= hub.surroundingsKm * 1000 ? [{ hub, distance }] : [];
+  });
+  return candidates.sort((a, b) => a.distance - b.distance || destinationKey(a.hub).localeCompare(destinationKey(b.hub)))[0]?.hub;
 }

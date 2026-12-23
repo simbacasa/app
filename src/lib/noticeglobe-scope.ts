@@ -2,11 +2,12 @@ import { noticeGlobeCityKey } from "./noticeglobe-featured";
 import type { DestinationLocation } from "./noticeglobe-destinations";
 import type { PlaceSuggestion } from "./geo";
 
-type Destination = Pick<PlaceSuggestion, "name" | "country"> & { locations?: readonly DestinationLocation[] };
+type Destination = Pick<PlaceSuggestion, "name" | "country"> & { kind?: "city" | "region"; locations?: readonly DestinationLocation[] };
 
 export function citySurroundings(place: Destination) {
-  return noticeGlobeCityKey(place.name, place.country) === "DE:berlin"
-    && Boolean(place.locations?.some(location => noticeGlobeCityKey(location.name, location.country) !== "DE:berlin"));
+  const key = noticeGlobeCityKey(place.name, place.country);
+  return (place.kind === "city" || key === "DE:berlin")
+    && Boolean(place.locations?.some(location => noticeGlobeCityKey(location.name, location.country) !== key));
 }
 
 export function destinationLocations(place: Destination, scope?: string) {

@@ -2,7 +2,7 @@ import { getSql } from "@/db";
 import { cityArtwork } from "@/components/noticeglobe/city-registry";
 import { noticeGlobeCityKey } from "./noticeglobe-featured";
 import { noticeGlobeDestinations, noticeGlobeDestinationOverrides } from "./noticeglobe-destinations";
-import { destinationFor } from "./noticeglobe-destination-rules";
+import { noticeGlobeHubFor } from "./noticeglobe-destination-rules";
 import { generateCityArtwork } from "./city-artwork-generator";
 
 type City = { name: string; country: string; lat: number; lng: number };
@@ -43,7 +43,8 @@ export async function enqueueArtworkForPost(kind: "offer" | "search", id: number
       from housing_requests where id = ${id}
     `;
     if (!city) return;
-    const destination = destinationFor(city, await noticeGlobeDestinationOverrides());
+    const destination = noticeGlobeHubFor(city, await noticeGlobeDestinationOverrides());
+    if (!destination) return;
     await enqueueCityArtwork(destination);
     const identity = cityArtworkIdentity(destination);
     const key = process.env.CITY_ARTWORK_OPENAI_API_KEY;

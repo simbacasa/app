@@ -11,7 +11,7 @@ import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import type { GlobeDestination } from "@/lib/noticeglobe-destinations";
 import type { PlaceSuggestion } from "@/lib/geo";
 
-type FilterDestination = Pick<GlobeDestination, "name" | "country" | "lat" | "lng" | "locations">;
+type FilterDestination = Pick<GlobeDestination, "name" | "country" | "lat" | "lng" | "kind" | "locations">;
 
 export function LocationFilter({ city, cityLabel, destination }: {
   city: string; cityLabel: string; destination?: FilterDestination;

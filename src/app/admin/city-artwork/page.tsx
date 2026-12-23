@@ -3,7 +3,7 @@ import { CityPostcard } from "@/components/noticeglobe/city-postcard";
 import { hqCanWrite, hqPageAdmin } from "@/lib/hq-session";
 import { noticeGlobeCities } from "@/lib/noticeglobe";
 import { noticeGlobeDestinationOverrides } from "@/lib/noticeglobe-destinations";
-import { configuredDestinations, destinationFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
+import { noticeGlobeHubs, noticeGlobeHubFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
 import { changeCityArtwork, changeDestinationAssignment } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -34,17 +34,18 @@ export default async function CityArtworkPage({ searchParams }: { searchParams: 
     {result && Object.hasOwn(feedback, result) && <p role="status">{feedback[result]}</p>}
     {canWrite && <details className="space-y-3 border border-petrol bg-paper p-4">
       <summary className="cursor-pointer font-retro">Destination assignments</summary>
-      <p className="text-sm">Choose a destination for an active location or give it its own pin. Listing locations stay as entered.</p>
+      <p className="text-sm">Choose a destination for an active location or keep it in Explore only. Listing locations stay as entered.</p>
       {locations.map(location => {
         const key = destinationKey(location);
-        const targets = configuredDestinations.filter(place => place.country === location.country && destinationKey(place) !== key);
-        if (!targets.length) return null;
+        const targets = noticeGlobeHubs.filter(place => place.country === location.country && destinationKey(place) !== key);
+        const hasHub = noticeGlobeHubs.some(place => destinationKey(place) === key);
+        if (hasHub && !targets.length) return null;
         return <form key={key} action={changeDestinationAssignment} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="location" value={key} />
           <label className="grid gap-1 text-sm">{location.name}, {location.country}
             <select className="field" name="destination" defaultValue={overrides.get(key) ?? ""}>
-              <option value="">Automatic · {destinationFor(location, new Map(), location.canonicalCentre).name}</option>
-              <option value={key}>Own pin</option>
+              <option value="">Automatic · {noticeGlobeHubFor(location, new Map(), location.canonicalCentre)?.name ?? "Explore only"}</option>
+              {!hasHub && <option value={key}>Explore only</option>}
               {targets.map(place => <option key={destinationKey(place)} value={destinationKey(place)}>{place.name}</option>)}
             </select>
           </label>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getSql } from "@/db";
 import { requireHqWrite, recordHqOutcome } from "@/lib/hq-session";
 import { noticeGlobeCities } from "@/lib/noticeglobe";
-import { configuredDestinations, destinationFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
+import { noticeGlobeHubs, noticeGlobeHubFor, destinationKey } from "@/lib/noticeglobe-destination-rules";
 import { enqueueCityArtwork } from "@/lib/city-artwork-jobs";
 import { normaliseCityArtwork } from "@/lib/city-artwork-generator";
 
@@ -74,7 +74,7 @@ export async function changeDestinationAssignment(form: FormData) {
   const targetKey = form.get("destination");
   if (typeof locationKey !== "string" || typeof targetKey !== "string") redirect(`${page}?result=invalid-assignment`);
   const location = (await noticeGlobeCities()).find(place => destinationKey(place) === locationKey);
-  const destination = configuredDestinations.find(place => destinationKey(place) === targetKey);
+  const destination = noticeGlobeHubs.find(place => destinationKey(place) === targetKey);
   if (!location || (targetKey && targetKey !== locationKey && destination?.country !== location.country)) {
     redirect(`${page}?result=invalid-assignment`);
   }
@@ -86,7 +86,8 @@ export async function changeDestinationAssignment(form: FormData) {
     await db`delete from noticeglobe_destination_assignments where location_key = ${locationKey}`;
   }
   if (process.env.CITY_ARTWORK_GENERATION_ENABLED === "true" && (location.homes || location.searches)) {
-    await enqueueCityArtwork(destinationFor(location, new Map(targetKey ? [[locationKey, targetKey]] : []), location.canonicalCentre))
+    const hub = noticeGlobeHubFor(location, new Map(targetKey ? [[locationKey, targetKey]] : []), location.canonicalCentre);
+    if (hub) await enqueueCityArtwork(hub)
       .catch(() => console.error("Could not queue destination artwork", { locationKey }));
   }
   await recordHqOutcome(admin.id, "noticeglobe_destination_assignment", locationKey);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boxAround } from "../geo";
-import { destinationFor, destinationKey } from "../noticeglobe-destination-rules";
+import { destinationFor, destinationKey, noticeGlobeHubFor } from "../noticeglobe-destination-rules";
 import { groupNoticeGlobeDestinations, featuredGlobeDestinations } from "../noticeglobe-destinations";
 import type { GlobeCity } from "../noticeglobe";
 
@@ -22,12 +22,26 @@ describe("NoticeGlobe destination discovery", () => {
 
   it("uses explicit or boundary-based groups and keeps actual posting locations as filter scopes", () => {
     const groups = groupNoticeGlobeDestinations([berlin, district, potsdam, ubud, canggu, santaEulalia, tuscanVillage, outside, rural], new Map());
-    expect(groups.map(group => group.name)).toEqual(["Berlin", "Bali", "Ibiza", "Tuscany", outside.name, rural.name]);
+    expect(groups.map(group => group.name)).toEqual(["Berlin", "Bali", "Ibiza", "Tuscany"]);
     expect(groups[0].locations.map(location => location.names)).toEqual([["Berlin", "Kreuzberg"], ["Potsdam"]]);
     expect(groups[1].locations.map(location => location.name)).toEqual(["Canggu", "Ubud"]);
     expect(groups[1]).toMatchObject({ homes: 2, searches: 2 });
     expect(groups[3].locations[0].names).toEqual(["Monticchiello"]);
-    expect(groups.at(-1)).toMatchObject({ name: rural.name, lat: rural.lat, lng: rural.lng });
+    expect(featuredGlobeDestinations(groups, false).map(hub => hub.name)).not.toContain(rural.name);
+  });
+
+  it("groups canonical suburbs and island towns without assigning remote or ambiguous locations", () => {
+    const werder = place("Werder", "DE", 52.38, 12.94);
+    const sanur = place("Sanur", "ID", -8.69, 115.26);
+    const haarlem = place("Haarlem", "NL", 52.38, 4.64);
+    expect(noticeGlobeHubFor(werder, new Map())?.name).toBe("Berlin");
+    expect(noticeGlobeHubFor(sanur, new Map())?.name).toBe("Bali");
+    expect(noticeGlobeHubFor(haarlem, new Map())?.name).toBe("Amsterdam");
+    expect(noticeGlobeHubFor(haarlem, new Map(), false)).toBeUndefined();
+    expect(noticeGlobeHubFor(rural, new Map())).toBeUndefined();
+    expect(noticeGlobeHubFor(outside, new Map())).toBeUndefined();
+    expect(noticeGlobeHubFor(ubud, new Map([[destinationKey(ubud), destinationKey(ubud)]]))).toBeUndefined();
+    expect(noticeGlobeHubFor(berlin, new Map([[destinationKey(berlin), "DE:uckermark"]]))?.name).toBe("Uckermark");
   });
 
   it("supports an HQ override and avoids boundary assignment from rounded legacy coordinates", () => {

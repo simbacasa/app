@@ -50,7 +50,7 @@ function distanceKm(a: Pick<PlaceSuggestion, "lat" | "lng">, b: Pick<PlaceSugges
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 type Filter = GlobeFilter;
 type Review = { cards: Record<string, ReactNode>; selected: number; markerSize: 24 | 28 | 32; previousMarkers?: boolean; automatic?: boolean; inHomepage?: boolean; state?: string; palette?: GlobePalette; atmosphere?: GlobeAtmosphere; utc?: number; view?: View; night?: GlobeNight; still?: boolean };
-type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean; featured?: boolean; locations?: DestinationLocation[] };
+type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean; featured?: boolean; kind?: "city" | "region"; locations?: DestinationLocation[] };
 type CityActivity = {
   submittedAt?: number;
   application: (NoticeGlobeApplicationAction & { heading?: string }) | null;
@@ -119,7 +119,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
 }) {
   const router = useRouter();
   const baseCities = live?.cities ?? fixtureCities;
-  const contextCity = live?.destination;
+  const contextCity = live?.reviewOnly ? live.destination : undefined;
   const cities = useMemo(() => contextCity && !baseCities.some(city => sameCity(city, contextCity))
     ? [...baseCities, { ...contextCity, featured: true, homes: false, searches: false }] : baseCities,
   [baseCities, contextCity]);
@@ -397,11 +397,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const markerCity = city === null ? undefined : live?.cities[city];
   const locations = markerCity?.locations ?? [];
   const surroundingScope = Boolean(markerCity && citySurroundings(markerCity));
-  const destinationTitle = place ? destinationScopeName({ ...place, locations }, undefined, de) : "";
-  const listingScopeTitle = place ? destinationScopeName({ ...place, locations }, live?.area, de) : "";
-  const knownPlaces = useMemo(() => [...cities, ...(live?.cities.flatMap(place =>
-    place.locations?.filter(location => !sameCity(location, place)) ?? []) ?? [])],
-  [cities, live?.cities]);
+  const destinationTitle = place ? destinationScopeName({ ...place, kind: markerCity?.kind, locations }, undefined, de) : "";
+  const listingScopeTitle = place ? destinationScopeName({ ...place, kind: markerCity?.kind, locations }, live?.area, de) : "";
   const searchOnly = cards
     ? !cards.home.length && cards.search.length > 0
     : markerCity?.searches && !markerCity.homes;
@@ -424,7 +421,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     cityLink.set("boardCountry", place.country);
     cityLink.set("boardLat", String(place.lat));
     cityLink.set("boardLng", String(place.lng));
-    if (locations.length > 1 || locations.some(location => !sameCity(location, place))) {
+    if (markerCity) {
       cityLink.set("boardDestination", "1");
       if (live?.area) cityLink.set("boardDestinationArea", live.area);
     }
@@ -681,14 +678,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     travelTo(destination, anchored, area);
     requestAnimationFrame(() => cityPicker.current?.focus({ preventScroll: true }));
   }
-  function revealPlace(destination: PlaceSuggestion) {
-    const parent = live?.cities.find(candidate => candidate.locations?.some(location =>
-      sameCity(location, destination) || (location.country === destination.country
-        && location.names.some(name => noticeGlobeCityKey(name, location.country) === noticeGlobeCityKey(destination.name, destination.country))
-        && distanceKm(location, destination) <= 40)));
-    revealDestination(parent ?? destination, undefined, true);
-  }
-
   function dismissCityPicker() {
     if (closing) return;
     pendingOpening.current = null;
@@ -892,8 +881,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               }
             }}>
               <label className="sr-only" htmlFor="globe-destination">{browseLabel}</label>
-              <PlaceInput id="globe-destination" place={null} inlineSuggestions knownPlaces={knownPlaces} destinationSearch
-                placeholder={de ? "Ort eingeben..." : "Enter a destination..."} onChange={destination => { if (destination) revealPlace(destination); }} />
+              <PlaceInput id="globe-destination" place={null} inlineSuggestions localPlaces={cities}
+                placeholder={de ? "Ort eingeben..." : "Enter a destination..."} onChange={destination => { if (destination) revealDestination(destination, undefined, true); }} />
             </div>}
           </div> : <div className={styles.under}>
             <div className={styles.legend}><span><i className={styles.homePin} />{labels.home}</span><span><i className={styles.searchPin} />{labels.search}</span></div>

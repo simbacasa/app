@@ -358,7 +358,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <Suspense fallback={<div className="h-11" />}>
             <LocationFilter city={selectedCity}
               cityLabel={selectedCity && selectedCountry ? `${selectedCity}, ${countryName(selectedCountry)}` : selectedCity}
-              destination={matchingDestination ? { name: matchingDestination.name, country: matchingDestination.country, lat: matchingDestination.lat, lng: matchingDestination.lng, locations: matchingDestination.locations } : undefined} />
+              destination={matchingDestination ? { name: matchingDestination.name, country: matchingDestination.country, lat: matchingDestination.lat, lng: matchingDestination.lng, kind: matchingDestination.kind, locations: matchingDestination.locations } : undefined} />
           </Suspense>
         </div>
         <div className="explore-when min-w-0">
