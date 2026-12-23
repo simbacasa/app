@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { cityArtwork } from "@/components/noticeglobe/city-registry";
-import { noticeGlobeCityApplication, noticeGlobeApplicationAction } from "../noticeglobe-application";
+import { communityEntryAction, noticeGlobeCityApplication, noticeGlobeApplicationAction } from "../noticeglobe-application";
 
 describe("public NoticeGlobe", () => {
   it("does not offer an application action to signed-out visitors in either language", () => {
     expect(noticeGlobeApplicationAction(null, "en")).toBeNull();
     expect(noticeGlobeApplicationAction(null, "de")).toBeNull();
+  });
+
+  it("offers sign-in on both entry surfaces without an invitation", () => {
+    expect(communityEntryAction(null, "en", null)).toMatchObject({ label: "Sign in", href: "/sign-in" });
+    expect(noticeGlobeCityApplication(null, "de", null)).toMatchObject({ label: "Anmelden", href: "/sign-in?lang=de" });
+    const invitation = noticeGlobeApplicationAction(null, "en", "valid-code");
+    expect(communityEntryAction(null, "en", invitation))
+      .toMatchObject({ label: "Join the community", href: "/join/valid-code" });
   });
 
   it("links verified invitations and preserves the action for returning applicants", () => {
@@ -18,6 +26,13 @@ describe("public NoticeGlobe", () => {
       applicationFollowupRequestedAt: null, applicationFollowupAnsweredAt: null,
     } as const;
     const at = new Date();
+    const telegram = { ...invited, invitedById: null, communityEntrySource: "telegram" } as const;
+    expect(noticeGlobeApplicationAction(telegram, "en")).toMatchObject({ label: "Join the community", href: "/join" });
+    const unconfirmed = { ...telegram, communityEntrySource: null };
+    expect(noticeGlobeApplicationAction(unconfirmed, "en")).toBeNull();
+    expect(noticeGlobeCityApplication(unconfirmed, "en", null))
+      .toMatchObject({ label: "Check whether you can join", href: "/join" });
+    expect(communityEntryAction({ ...unconfirmed, isBanned: true }, "en", null)).toBeNull();
     expect(noticeGlobeApplicationAction(null, "de", "valid-code"))
       .toMatchObject({ label: "Teil der Community werden", href: "/join/valid-code?lang=de" });
     expect(noticeGlobeCityApplication(invited, "en", null)).toMatchObject({

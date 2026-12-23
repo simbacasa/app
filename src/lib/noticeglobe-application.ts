@@ -19,10 +19,23 @@ export const applicationWaitingCopy = {
   },
 };
 
+export function communityEntryAction(
+  viewer: Applicant | null, locale: "en" | "de", application: NoticeGlobeApplicationAction | null,
+): NoticeGlobeApplicationAction | null {
+  if (viewer?.isBanned || viewer?.memberStatus === "rejected") return null;
+  if (application) return application;
+  const de = locale === "de";
+  return {
+    message: "",
+    label: viewer ? (de ? "Zugang zur Community prüfen" : "Check whether you can join") : (de ? "Anmelden" : "Sign in"),
+    href: `${viewer ? "/join" : "/sign-in"}${de ? "?lang=de" : ""}`,
+  };
+}
+
 export function noticeGlobeCityApplication(
   viewer: Applicant | null, locale: "en" | "de", invitation: NoticeGlobeApplicationAction | null,
 ): (NoticeGlobeApplicationAction & { heading?: string }) | null {
-  const action = invitation ?? noticeGlobeApplicationAction(viewer, locale);
+  const action = communityEntryAction(viewer, locale, invitation ?? noticeGlobeApplicationAction(viewer, locale));
   if (!action) return null;
   if (viewer?.joinRequestedAt && awaitingManualReview(viewer)
     && !(viewer.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt)) {

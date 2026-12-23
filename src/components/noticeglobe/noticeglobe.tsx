@@ -1034,7 +1034,7 @@ function EmptyListingCategory({ de, city, tab, prefill, preview }: {
 function CommunityAccess({ de, activity }: { de: boolean; activity?: CityActivity }) {
   const application = activity?.application;
   return <div className={styles.communityActivity}>
-    {!application && <div className={styles.visitorInvitation}>
+    {!application?.message && !application?.heading && <div className={styles.visitorInvitation}>
       <p className="display">{de ? "SimbaCasa ist eine ausgewählte Gemeinschaft." : "SimbaCasa is a curated community."}</p>
       <p className="font-retro">
         {de ? "Kennst du jemanden aus dem Rudel? Bitte um eine Einladung." : "Know someone in the pride? Ask them to invite you."}
