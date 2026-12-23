@@ -28,6 +28,7 @@ type Candidate = {
   searchUpdatedAt: number;
   revision: number;
   total?: string;
+  matchedStay?: SearchAlertListing["matchedStay"];
 };
 const RETRY_DELAY_MS = 60_000;
 
@@ -50,8 +51,8 @@ function recipient(user: User, transport: MatchNotificationTransport) {
 async function candidatesFor(search: HousingRequest, listingId?: number): Promise<Candidate[]> {
   const since = search.matchNotificationSince ?? undefined;
   const swap = search.swapListingId !== null ? todayInBerlin() : undefined;
-  const match = (id: number, revision: number, total?: string) => ({
-    id, revision, requestId: search.id, searchUpdatedAt: search.updatedAt, total,
+  const match = (id: number, revision: number, total?: string, matchedStay?: Candidate["matchedStay"]) => ({
+    id, revision, requestId: search.id, searchUpdatedAt: search.updatedAt, total, matchedStay,
   });
   if (search.checkOut === null) {
     // Open-ended discovery checks actual move-in compatibility, capacity and recurring budget.
@@ -80,7 +81,10 @@ async function candidatesFor(search: HousingRequest, listingId?: number): Promis
       const total = amount ? search.flexibleDuration || search.datesFlexible
         ? `Estimated total for a qualifying ${duration} (${formatRange(stay.checkIn, stay.checkOut)}): ${amount}`
         : `${amount} for your requested ${duration}` : undefined;
-      matches.set(listing.id, match(listing.id, listing.matchChangedAt, total));
+      matches.set(listing.id, match(listing.id, listing.matchChangedAt, total, {
+        dates: formatRange(stay.checkIn, stay.checkOut), nights, total: amount ?? undefined,
+        flexible: Boolean(search.flexibleDuration || search.datesFlexible),
+      }));
     }
   }
   return [...matches.values()];
@@ -133,7 +137,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
       if (!candidate) continue;
       const item: SearchAlertListing = {
         title: post.title, city: post.city, country: post.country, location: post.place, type: post.type, dates: post.dates,
-        price: post.price, estimate: candidate.total, qualification: post.qualification,
+        price: post.price, estimate: candidate.total, matchedStay: candidate.matchedStay, qualification: post.qualification,
         deposit: listing.deposit ? `Refundable deposit: ${formatMoney(listing.deposit, listing.currency, true, "en")}` : null,
         url: siteUrl(`/listing/${listing.id}`), requestId: candidate.requestId,
       };

@@ -323,3 +323,7 @@ Migration 0087 adds default-off public-link permissions for Home Offers and Home
 ## Accommodation capacity icon
 
 Home Offers use a bed-and-person icon for accommodation capacity. The people icon identifies existing household members and Home Search party size. This update has no schema dependencies and does not change posting or search behaviour.
+
+### Transactional email rendering
+
+The received Outlook Hamburg alert referenced a missing production panorama. Its staging asset was publicly accessible. Staging now generates artwork links against its own public host. Automated coverage exercises subject branding, Search Alert copy and imagery. Confirm fresh Zoho delivery and render the updated emails in Outlook, Apple Mail and Gmail as separate hosted acceptance checks. No Zoho configuration change is required for the missing URL.

@@ -70,7 +70,18 @@ async function exportCollection() {
       if (de) url.searchParams.set("lang", "de");
       const recovery = scenario === "renewal-confirmation-required" || scenario === "renewal-recovered"
         ? renewalRecoveryEdition(scenario, "in_preview_only", locale) : undefined;
-      const previewDesign = recovery?.design ?? { ...design, summary, contractTerms, actionUrl: url.href };
+      const previewDesign: EmailDesign = recovery?.design ?? { ...design, summary, contractTerms, actionUrl: url.href };
+      if (scenario === "search-alert") previewDesign.searchAlert = {
+        frequency: "instant",
+        firstName: null,
+        stopUrl: "https://simbacasa.com/search-alerts/stop?token=PREVIEW-ONLY",
+        listings: [{
+          title: "Synthetic fixture", type: "Entire home", city: "Hamburg", country: "DE", location: "Hamburg",
+          dates: "17–25 May 2027", price: "€12 / night", qualification: null, deposit: null,
+          matchedStay: { dates: "17–25 May 2027", nights: 8, total: "€96", flexible: false },
+          requestId: 7, url: "https://simbacasa.com/listing/42",
+        }],
+      };
       const retainedGerman = locale === "de" && emailPurpose[design.scenario] !== "contract";
       const result = (retainedGerman ? renderTransactionalEmail : renderDeliveryEmail)(previewDesign,
         recovery?.text ?? text, "./assets");
@@ -82,7 +93,7 @@ async function exportCollection() {
         : `{{#message_lines}}{{line}}\n{{/message_lines}}\n{{#action_url}}${copy.action}: {{action_url}}\n{{/action_url}}`;
       await writeFile(join(imports, alias + ".html"), renderEmailTemplate(design));
       await writeFile(join(imports, alias + ".txt"), plain);
-      items.push({ alias, templateAlias: alias.replaceAll("_", "-"), scenario, locale, label: copy.label, subject: copy.subject, preheader: result.preheader, preview });
+      items.push({ alias, templateAlias: alias.replaceAll("_", "-"), scenario, locale, label: copy.label, subject: result.subject, preheader: result.preheader, preview });
     }
   }
   await writeFile(join(output, "manifest.json"), JSON.stringify(items.map(({ preview, ...metadata }) => metadata), null, 2));

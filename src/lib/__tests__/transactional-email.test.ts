@@ -45,7 +45,7 @@ describe("approved transactional email collection", () => {
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
         const result = renderTransactionalEmail({ scenario, locale }, "Example");
-        expect(result.subject).toMatch(/^🦁 /u);
+        expect(result.subject).toMatch(/^SimbaCasa 🦁 — /u);
         expect(result.subject.match(/🦁/gu)).toHaveLength(1);
         expect(result.html).toContain("prefers-color-scheme:dark");
         expect(result.html).toContain(".paper{background-color:#1C302E!important");

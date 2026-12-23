@@ -6,6 +6,7 @@ import { renderTransactionalEmail } from "../transactional-email/render";
 const home = {
   title: "An attic & garden <Berlin>", city: "Berlin", location: "Berlin · Kreuzberg", type: "Entire home",
   dates: "15 Feb – 30 Apr 2027", price: "€850 / month", estimate: "€350 for your requested 7-night stay",
+  matchedStay: { dates: "17–24 May 2027", nights: 7, total: "€350", flexible: false },
   qualification: null, deposit: "Refundable deposit: €400", url: "https://simbacasa.com/listing/1",
   requestId: 7,
 } satisfies SearchAlertListing;
@@ -19,17 +20,18 @@ afterEach(() => vi.unstubAllEnvs());
 describe("search alert communication", () => {
   it("uses the immediate subject and separates availability, advertised price, stay price and deposit", () => {
     const { subject, html, text } = email(instant);
-    expect(subject).toBe("A new home matching your search in Berlin");
-    expect(html).toContain("A new home in Berlin.");
+    expect(subject).toBe("SimbaCasa 🦁 — A home matching your search in Berlin");
+    expect(html).toContain("A home matching your search in Berlin.");
     expect(html).toContain("search-alert-berlin.png");
-    expect(html).toContain(">View home<");
+    expect(html).toContain(">View listing ›<");
     expect(html).toContain(`bgcolor="${postCategoryColour.offer}"`);
-    expect(html).toContain("An attic &amp; garden &lt;Berlin&gt;");
+    expect(html).toContain("A home in Berlin");
+    expect(html).not.toContain("An attic");
     // Home photos and drawings stay out: a message outlives the post.
     expect(html).not.toMatch(/shared-cover|api\/sharing|illustrations\//);
-    expect(html).not.toContain("Born in Berlin");
-    expect(text).toContain("Hi Anna,");
-    expect(text).toContain("Availability: 15 Feb – 30 Apr 2027\n€850 / month\n€350 for your requested 7-night stay\nRefundable deposit: €400");
+    expect(html).toContain("Born in Berlin");
+    expect(text).toContain("Based on your Home Search for 17–24 May 2027.");
+    expect(text).toContain("17–24 May 2027 · 7 nights\n€350 total\n€850 / month\nRefundable deposit: €400");
     expect(text).toContain(`Turn off alerts: ${stopUrl}`);
     expect(html).toContain(`href="${stopUrl}"`);
   });
@@ -38,8 +40,8 @@ describe("search alert communication", () => {
     const listings = [home, { ...home, city: "London", requestId: 8, title: "A London room", price: "£520 / week" }, home, home, home];
     const message = { ...instant, frequency: "digest", listings } as const;
     const { subject, html, text } = email(message);
-    expect(subject).toBe("5 new homes matching your search");
-    expect(html).toContain("New homes.");
+    expect(subject).toBe("SimbaCasa 🦁 — New homes matching your search");
+    expect(html).toContain("New homes matching your search.");
     expect(html).toContain('search-alert-noticeglobe.png');
     expect(html).toContain(">View matching searches<");
     expect(html).toContain(`bgcolor="${postCategoryColour.search}"`);
@@ -64,9 +66,9 @@ describe("search alert communication", () => {
     }));
     const message = { ...instant, frequency: "digest", listings } as const;
     const rendered = email(message);
-    expect(rendered.subject).toBe("12 new homes matching your search in Berlin");
+    expect(rendered.subject).toBe("SimbaCasa 🦁 — New homes matching your search");
     expect(rendered.html).toContain("7 more homes");
-    expect(rendered.html).toContain('href="https://simbacasa.com/listing/12">Home 12');
+    expect(rendered.html).toContain('href="https://simbacasa.com/listing/12">A home in Berlin');
     const daily = searchAlertTelegram(message)!;
     expect(daily.text).toContain("12 new homes");
     expect(daily.text).toContain("/listing/12");

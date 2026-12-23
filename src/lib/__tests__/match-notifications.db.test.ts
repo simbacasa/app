@@ -393,13 +393,13 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   await sendDailyMatchNotifications();
   await sendDailyMatchNotifications();
   expect(mail).toHaveLength(2);
-  expect(mail[1].subject).toMatch(/^A new home matching your search in /);
+  expect(mail[1].subject).toMatch(/^SimbaCasa 🦁 — A home matching your search in /u);
   expect(mail[1].htmlbody).toContain("/search-alerts/stop?token=");
-  expect(mail[1].textbody).toContain("One new home matching your search criteria");
+  expect(mail[1].textbody).toContain("Based on your Home Search for");
   expect(mail[1].htmlbody).not.toMatch(/shared-cover|api\/sharing|altbau-main/);
   expect(mail[1].htmlbody).toContain("See all matching homes");
   expect(mail[1].htmlbody).toContain("/my-listings");
-  expect(mail[1].textbody.split("One email offer")).toHaveLength(2);
+  expect(mail[1].textbody.split(`/listing/${offer}`)).toHaveLength(2);
   expect(messages(891044)).toHaveLength(1);
   await db!`DELETE FROM housing_requests WHERE id = ${primary}`;
   await db!`UPDATE housing_requests SET match_notification_mode = 'instant', match_notification_transport = 'telegram' WHERE id = ${overlapping}`;
@@ -467,10 +467,10 @@ it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and sepa
   vi.stubEnv("VERCEL_ENV", "preview");
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(mail).toHaveLength(1);
-  expect(mail[0].subject).toBe("A new home matching your search in Berlin");
-  expect(mail[0].htmlbody).toContain("A new home in Berlin.");
-  expect(mail[0].textbody).toContain("Hi Anna,");
-  expect(mail[0].textbody).toContain("€650 for your requested 20-night stay");
+  expect(mail[0].subject).toBe("SimbaCasa 🦁 — A home matching your search in Berlin");
+  expect(mail[0].htmlbody).toContain("A home matching your search in Berlin.");
+  expect(mail[0].textbody).toContain("Based on your Home Search for");
+  expect(mail[0].textbody).toContain("€650 total");
   expect(mail[0].textbody).toContain("Refundable deposit: €250");
   expect(mail[0].textbody).toMatch(/Turn off alerts: \S+\/search-alerts\/stop\?token=\d+\.[\w-]{43}/);
   await db!`DELETE FROM billing_email_dispatches WHERE key IN

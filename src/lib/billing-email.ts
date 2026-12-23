@@ -1,3 +1,4 @@
+import { brandedEmailSubject } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -83,7 +84,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
     const rendered = design && renderDeliveryEmail(design, text);
-    const approvedSubject = rendered?.subject ?? subject;
+    const approvedSubject = brandedEmailSubject(rendered?.subject ?? subject);
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
