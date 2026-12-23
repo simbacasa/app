@@ -44,8 +44,13 @@ interface PhotonFeature {
   };
 }
 
-/** Photon features, or null if the service couldn't be reached. */
-async function photon(params: Record<string, string | readonly string[]>): Promise<PhotonFeature[] | null> {
+type PhotonFailure =
+  | { ok: false; reason: "http"; status: number }
+  | { ok: false; reason: "timeout" | "network" | "invalid_response" };
+
+type PhotonResult = { ok: true; features: PhotonFeature[] } | PhotonFailure;
+
+async function photon(params: Record<string, string | readonly string[]>): Promise<PhotonResult> {
   const url = new URL(PHOTON);
   // English names where OpenStreetMap has them: "Lisbon", not "Lisboa".
   url.searchParams.set("lang", "en");
@@ -53,18 +58,29 @@ async function photon(params: Record<string, string | readonly string[]>): Promi
     for (const value of typeof values === "string" ? [values] : values) url.searchParams.append(key, value);
   }
 
+  const signal = AbortSignal.timeout(8000);
   let response: Response;
   try {
     response = await fetch(url, {
       headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+      signal,
     });
   } catch {
-    return null;
+    return { ok: false, reason: signal.aborted ? "timeout" : "network" };
   }
-  if (!response.ok) return null;
-  const body = (await response.json()) as { features?: PhotonFeature[] };
-  return body.features ?? [];
+  if (!response.ok) return { ok: false, reason: "http", status: response.status };
+
+  try {
+    const body = await response.json() as { features?: PhotonFeature[] } | null;
+    if (Array.isArray(body?.features) && body.features.every(feature =>
+      Array.isArray(feature?.geometry?.coordinates) && feature.properties && typeof feature.properties === "object")) {
+      return { ok: true, features: body.features };
+    }
+  } catch {
+    if (signal.aborted) return { ok: false, reason: "timeout" };
+  }
+  return { ok: false, reason: "invalid_response" };
 }
 
 /** A box around a point, for places OpenStreetMap gives no outline for. */
@@ -75,14 +91,17 @@ export function boxAround(lat: number, lng: number, km = 15): Bbox {
 }
 
 /** City suggestions for the search and request forms. */
-export async function suggestPlaces(query: string, limit = 6, destinationSearch = false): Promise<PlaceSuggestion[]> {
-  if (query.trim().length < 2 || looksLikeAddress(query)) return [];
-  const features = await photon(destinationSearch
+export async function lookupPlaceSuggestions(query: string, limit = 6, destinationSearch = false):
+  Promise<{ ok: true; places: PlaceSuggestion[] } | PhotonFailure> {
+  if (query.trim().length < 2 || looksLikeAddress(query)) return { ok: true, places: [] };
+  const lookup = await photon(destinationSearch
     ? { q: query, limit: String(limit * 3), osm_tag: ["place", "boundary:administrative"] }
     : { q: query, limit: String(limit), layer: "city" });
-  const candidates = (features ?? []).filter(({ geometry, properties }) =>
+  if (!lookup.ok) return lookup;
+  const candidates = lookup.features.filter(({ geometry, properties }) =>
     Number.isFinite(geometry?.coordinates?.[0]) && Number.isFinite(geometry?.coordinates?.[1])
-    && properties.name && properties.countrycode && !properties.street && !properties.housenumber
+    && typeof properties.name === "string" && properties.name
+    && typeof properties.countrycode === "string" && properties.countrycode && !properties.street && !properties.housenumber
     && (!destinationSearch || properties.osm_key === "place" || properties.osm_value === "administrative"));
   const out: PlaceSuggestion[] = [];
   const seen = new Set<string>();
@@ -104,7 +123,12 @@ export async function suggestPlaces(query: string, limit = 6, destinationSearch 
     out.push({ name, label, country, lat, lng, bbox, providerId });
   }
   const exact = query.trim().toLocaleLowerCase("en");
-  return out.sort((a, b) => Number(b.name.toLocaleLowerCase("en") === exact) - Number(a.name.toLocaleLowerCase("en") === exact)).slice(0, limit);
+  return { ok: true, places: out.sort((a, b) => Number(b.name.toLocaleLowerCase("en") === exact) - Number(a.name.toLocaleLowerCase("en") === exact)).slice(0, limit) };
+}
+
+export async function suggestPlaces(query: string, limit = 6, destinationSearch = false): Promise<PlaceSuggestion[]> {
+  const lookup = await lookupPlaceSuggestions(query, limit, destinationSearch);
+  return lookup.ok ? lookup.places : [];
 }
 
 export type GeocodeOutcome =
@@ -145,8 +169,11 @@ export async function geocodeOfferEditLocation(
 export async function geocodePublicLocation(input: {
   city: string; country: string; providerId?: string; neighbourhood: string | null;
 }): Promise<GeocodeOutcome> {
-  const cities = await suggestPlaces(input.city, 12);
-  const candidates = cities.filter(city => city.name.toLowerCase() === input.city.toLowerCase() &&
+  const lookup = await lookupPlaceSuggestions(input.city, 12);
+  if (!lookup.ok) {
+    return { ok: false, reason: "unavailable", message: "City lookup is temporarily unavailable. Please try again." };
+  }
+  const candidates = lookup.places.filter(city => city.name.toLowerCase() === input.city.toLowerCase() &&
     city.country === input.country && (!input.providerId || city.providerId === input.providerId));
   const city = candidates.length === 1 ? candidates[0] : null;
   const areas = city ? areasFor(city.name, city.country) : [];
@@ -154,8 +181,9 @@ export async function geocodePublicLocation(input: {
     return { ok: false, reason: "not_found", message: "Choose a city from the suggestions." };
   }
   const district = areas.find(area => input.neighbourhood?.trim().toLowerCase() === area.toLowerCase()) ?? null;
-  const features = district && areas.includes(district) ? await photon({ q: `${district}, ${city.name}`, limit: "10" }) : [];
-  const locality = features?.find(({ properties: p, geometry }) =>
+  const districtLookup = district ? await photon({ q: `${district}, ${city.name}`, limit: "10" }) : null;
+  const districtFeatures = districtLookup?.ok ? districtLookup.features : [];
+  const locality = districtFeatures.find(({ properties: p, geometry }) =>
     p.countrycode === city.country && p.name?.toLowerCase() === district?.toLowerCase() &&
     !p.street && !p.housenumber &&
     ((p.osm_key === "place" && ["neighbourhood", "suburb", "quarter", "city_district"].includes(p.osm_value ?? ""))

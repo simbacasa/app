@@ -30,6 +30,7 @@ export function PlaceInput({
   const [text, setText] = useState(place?.label ?? initialText ?? "");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [keyboardChoice, setKeyboardChoice] = useState<PlaceSuggestion | null>(null);
   // Keep the keyboard choice with the same place when results arrive in a new order.
   const choiceIndex = keyboardChoice ? suggestions.findIndex(candidate =>
@@ -64,6 +65,7 @@ export function PlaceInput({
       if (controller.signal.aborted) return;
       try {
         const response = await fetch(`/api/places?q=${encodeURIComponent(query)}${destinationSearch ? "&scope=destinations" : ""}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("City lookup failed");
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
         const places = destinationSearch
@@ -71,10 +73,15 @@ export function PlaceInput({
             place.name.toLowerCase() === candidate.name.toLowerCase() && place.country === candidate.country
             && Math.hypot(place.lat - candidate.lat, place.lng - candidate.lng) < .2))].slice(0, 12)
           : body.places?.length ? body.places : matchingKnownPlaces;
+        setLookupFailed(false);
         setSuggestions(places);
         setOpen(places.length > 0);
       } catch {
-        if (!controller.signal.aborted && !matchingKnownPlaces.length) setSuggestions([]);
+        if (!controller.signal.aborted && !matchingKnownPlaces.length) {
+          setSuggestions([]);
+          setOpen(false);
+          setLookupFailed(true);
+        }
       }
     }, 400);
     return () => {
@@ -89,6 +96,7 @@ export function PlaceInput({
         request.current?.abort();
         setQuery("");
         setOpen(false);
+        setLookupFailed(false);
         setKeyboardChoice(null);
       }
     };
@@ -100,6 +108,7 @@ export function PlaceInput({
     request.current?.abort();
     setQuery("");
     setOpen(false);
+    setLookupFailed(false);
     setSuggestions([]);
     setKeyboardChoice(null);
   }
@@ -155,6 +164,7 @@ export function PlaceInput({
           if (nextQuery !== query) {
             request.current?.abort();
             setQuery(nextQuery);
+            setLookupFailed(false);
             setSuggestions([]);
             setOpen(false);
             setKeyboardChoice(null);
@@ -177,6 +187,7 @@ export function PlaceInput({
         clear();
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
+      {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
       {open && suggestions.length > 0 && (
         <ul id={`${id}-suggestions`} className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 max-h-56 w-full`}
             role="listbox">
