@@ -74,7 +74,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   if (publishing && !viewer.isBanned && viewer.memberStatus === "member"
     && (!viewer.communityActivationRequired || viewer.communityActivatedAt) && hasAcceptedOnboarding(viewer) && !accountEmailNeeded(viewer) && !needsIdCheckToPublish(viewer)) redirect(publishing);
 
-  if (step === "status" && viewer.joinRequestedAt && canSubmitIdentity(viewer) && identitySandboxTester(viewer.id)) {
+  if (step === "status" && viewer.joinRequestedAt && canSubmitIdentity(viewer)
+      && (viewer.memberStatus === "pending" || identitySandboxTester(viewer.id))) {
     const verifyHref = `/verify?${new URLSearchParams({ next: returnTo, ...language })}`;
     return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
       <BackToSimbaCasa de={de} />
