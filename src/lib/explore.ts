@@ -50,7 +50,7 @@ export async function exploreHomes(includeGallery = false): Promise<ExploreHome[
     id: r.id, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)?.[0] ?? null, photoKeys: galleries.get(r.id),
     fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
     mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents,
-    roomType: r.roomType, createdAt: Number(r.createdAt), city: r.city, country: r.country, lat: r.lat, lng: r.lng,
+    roomType: r.roomType, flatmateCount: r.flatmateCount, createdAt: Number(r.createdAt), city: r.city, country: r.country, lat: r.lat, lng: r.lng,
     propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: utilitiesIncluded(r), anmeldung: r.anmeldung,
     petsAllowed: r.petsAllowed, flintaOnly: r.flintaOnly,
     blocks: blocks.get(r.id) ?? [], openEndedStartDay: r.openEndedStartDay, tentativeDays: tentative.get(r.id) ?? [], minNights: r.minNights, maxNights: r.maxNights, maxGuests: r.maxGuests,
