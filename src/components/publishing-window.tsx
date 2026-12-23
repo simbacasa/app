@@ -6,7 +6,7 @@ import { UnsavedChanges } from "./unsaved-changes";
 import { Notification } from "@/components/v6/notification";
 import { CompletionBanner, CompletionBody } from "./v6/completion-banner";
 import { TelevisionLoading, useDelayedPending } from "./v6/television-loading";
-import { StepProgress } from "./v6/step-progress";
+import { PublishingStepTabs } from "./v6/step-progress";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 
 import Link from "next/link";
@@ -91,8 +91,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-4 p-4 sm:p-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
-        <StepProgress focusRef={stepLabel} publishing step={step}
-          labels={[offer ? "01 Your home" : "01 Your search", "02 Review"]} />
+        <PublishingStepTabs focusRef={stepLabel} step={step} />
       )}
       footer={showFooter ? <div ref={setFooter} className={showForm && step === 1
         ? "grid grid-cols-2 items-stretch gap-2 sm:flex sm:items-center sm:justify-between"

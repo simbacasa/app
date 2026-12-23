@@ -1,18 +1,19 @@
 "use client";
 
 import { BackChevron, BackLink, backLinkClass } from "./back-link";
+import { PublishingStepTabs } from "./step-progress";
 
 /**
  * The three-stage posting flow: 1 choose offer or search, 2 details,
  * 3 preview. Back always keeps what was typed (stage 3 → 2 is the same form).
  */
-export function StepBar({ step, back }: { step: 1 | 2 | 3; back: string | (() => void) }) {
+export function StepBar({ step, back }: { step: 2 | 3; back: string | (() => void) }) {
   return (
-    <div className="mb-6 flex items-center justify-between">
+    <div className="mb-6 space-y-3">
       {typeof back === "string"
         ? <BackLink href={back} />
         : <button type="button" onClick={back} className={backLinkClass}><BackChevron />Back</button>}
-      <span className="text-sm text-ink-muted" aria-label={`Step ${step} of 3`}>{step} of 3</span>
+      <PublishingStepTabs step={step === 2 ? 0 : 1} />
     </div>
   );
 }
