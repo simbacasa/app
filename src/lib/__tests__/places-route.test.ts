@@ -80,3 +80,43 @@ it("classifies an upstream timeout separately without caching the result", async
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(warning).toHaveBeenCalledWith("Photon autocomplete request failed", { scope: "city", ok: false, reason: "timeout" });
 });
+
+it("uses the featured city only as a non-cacheable Explore fallback", async () => {
+  const photon = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ features: [feature("Berlin", [13.395, 52.517], 62422)] }));
+  vi.stubGlobal("fetch", photon);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  const fallback = await GET(request("q=Berlin&scope=destinations"));
+  expect(fallback.status).toBe(200);
+  expect(fallback.headers.get("Cache-Control")).toBe("no-store");
+  expect(await fallback.json()).toMatchObject({ places: [{ name: "Berlin", label: "Berlin, Germany", country: "DE" }] });
+
+  const recovered = await GET(request("q=Berlin&scope=destinations"));
+  expect(recovered.headers.get("Cache-Control")).toContain("s-maxage=86400");
+  expect(await recovered.json()).toMatchObject({ places: [{ providerId: "osm:R:62422", lng: 13.395 }] });
+});
+
+it.each(["Wedding%2C%20Berlin", "Berlin%20Germany", "Bali", "Ber"])(
+  "does not substitute a featured city for the Explore query %s", async query => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const response = await GET(request(`q=${query}&scope=destinations`));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  },
+);
+
+it("forwards client cancellation and does not report it as a provider failure", async () => {
+  const controller = new AbortController();
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async (_url, { signal }: { signal: AbortSignal }) => {
+    controller.abort();
+    expect(signal.aborted).toBe(true);
+    throw signal.reason;
+  }));
+  const response = await GET(new Request("https://staging.simbacasa.com/api/places?q=Berlin", { signal: controller.signal }));
+  expect(response.status).toBe(499);
+  expect(warning).not.toHaveBeenCalled();
+});

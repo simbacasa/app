@@ -50,7 +50,7 @@ type PhotonFailure =
 
 type PhotonResult = { ok: true; features: PhotonFeature[] } | PhotonFailure;
 
-async function photon(params: Record<string, string | readonly string[]>): Promise<PhotonResult> {
+async function photon(params: Record<string, string | readonly string[]>, requestSignal?: AbortSignal): Promise<PhotonResult> {
   const url = new URL(PHOTON);
   // English names where OpenStreetMap has them: "Lisbon", not "Lisboa".
   url.searchParams.set("lang", "en");
@@ -58,7 +58,8 @@ async function photon(params: Record<string, string | readonly string[]>): Promi
     for (const value of typeof values === "string" ? [values] : values) url.searchParams.append(key, value);
   }
 
-  const signal = AbortSignal.timeout(8000);
+  const timeout = AbortSignal.timeout(8000);
+  const signal = requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -67,7 +68,7 @@ async function photon(params: Record<string, string | readonly string[]>): Promi
       signal,
     });
   } catch {
-    return { ok: false, reason: signal.aborted ? "timeout" : "network" };
+    return { ok: false, reason: timeout.aborted ? "timeout" : "network" };
   }
   if (!response.ok) return { ok: false, reason: "http", status: response.status };
 
@@ -78,7 +79,7 @@ async function photon(params: Record<string, string | readonly string[]>): Promi
       return { ok: true, features: body.features };
     }
   } catch {
-    if (signal.aborted) return { ok: false, reason: "timeout" };
+    if (timeout.aborted) return { ok: false, reason: "timeout" };
   }
   return { ok: false, reason: "invalid_response" };
 }
@@ -91,12 +92,12 @@ export function boxAround(lat: number, lng: number, km = 15): Bbox {
 }
 
 /** City suggestions for the search and request forms. */
-export async function lookupPlaceSuggestions(query: string, limit = 6, destinationSearch = false):
+export async function lookupPlaceSuggestions(query: string, limit = 6, destinationSearch = false, requestSignal?: AbortSignal):
   Promise<{ ok: true; places: PlaceSuggestion[] } | PhotonFailure> {
   if (query.trim().length < 2 || looksLikeAddress(query)) return { ok: true, places: [] };
   const lookup = await photon(destinationSearch
     ? { q: query, limit: String(limit * 3), osm_tag: ["place", "boundary:administrative"] }
-    : { q: query, limit: String(limit), layer: "city" });
+    : { q: query, limit: String(limit), layer: "city" }, requestSignal);
   if (!lookup.ok) return lookup;
   const candidates = lookup.features.filter(({ geometry, properties }) =>
     Number.isFinite(geometry?.coordinates?.[0]) && Number.isFinite(geometry?.coordinates?.[1])
