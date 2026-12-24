@@ -1,3 +1,4 @@
+import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-drafts";
 import { syncSearchPost } from "@/lib/bot";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
@@ -25,7 +26,8 @@ export async function POST(request: Request) {
       if (existing !== undefined) return Response.json({ id: existing, created: false });
     }
 
-    const parsed = requestSchema.safeParse(await request.json());
+    const body: unknown = await request.json();
+    const parsed = requestSchema.safeParse(body);
     if (!parsed.success) {
       return Response.json(
         { error: parsed.error.issues[0]?.message ?? "Check the form and try again." },
@@ -39,14 +41,17 @@ export async function POST(request: Request) {
     // Exact addresses written into the note come out before the search is saved.
     const { search: data } = await removeAddressesFromSearch(parsed.data);
     const { id, created } = await publishOnce("search", user.id, attempt,
-      (tx) => saveRequest(data, user.id, tx));
+      async tx => {
+        await consumePublicationDraft(tx, user.id, "search", attempt, body);
+        return saveRequest(data, user.id, tx);
+      });
     if (created) after(() => enqueueArtworkForPost("search", id));
     if (created) after(() => syncSearchPost(id));
     if (created) after(() => notifyNewPublication(user.id, "search", id, undefined, attempt));
     return Response.json({ id, created });
   } catch (error) {
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? draftConflictResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

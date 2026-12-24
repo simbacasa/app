@@ -8,7 +8,7 @@ import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 export function PublishingRoute({ kind, entry }: { kind: PublishingKind; entry: PublishingEntry }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
-  return open && <PublishingWindow kind={kind} entry={entry} onNavigate={() => setOpen(false)} onClose={() => {
+  return open && <PublishingWindow key={"ready" in entry ? entry.ready.accountDraft?.id ?? kind : kind} kind={kind} entry={entry} onNavigate={() => setOpen(false)} onClose={() => {
     setOpen(false);
     router.replace("/my-listings");
   }} />;

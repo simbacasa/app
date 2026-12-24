@@ -10,13 +10,14 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, knownPlaces, inlineSuggestions, destinationSearch, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, knownPlaces, inlineSuggestions, destinationSearch, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
   inlineSuggestions?: boolean;
   destinationSearch?: boolean;
   knownPlaces?: readonly PlaceSuggestion[];
+  onTextChange?: (text: string) => void;
   onEdit?: () => void;
   onClear?: () => void;
   onSubmitText?: (text: string) => void;
@@ -116,6 +117,7 @@ export function PlaceInput({
   function choose(p: PlaceSuggestion) {
     closeSuggestions();
     setText(p.label);
+    onTextChange?.("");
     onChange(p);
   }
 
@@ -170,6 +172,7 @@ export function PlaceInput({
             setKeyboardChoice(null);
           }
           setText(value);
+          onTextChange?.(value);
           onEdit?.();
           if (place) onChange(null);
         }}
@@ -184,6 +187,7 @@ export function PlaceInput({
       {clear && <button type="button" aria-label="Clear city" onClick={() => {
         closeSuggestions();
         setText("");
+        onTextChange?.("");
         clear();
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}

@@ -25,3 +25,10 @@ it("keeps cover, reorder and replacement controls when adding is disabled at the
   expect(html).toContain('aria-label="Move photo 2 earlier"');
   expect(html).toContain('aria-label="Replace photo 12"');
 });
+
+it("pins the cover in the rendered gallery and disables moving the second photo into its slot", () => {
+  const html = renderToStaticMarkup(<PhotoUploader {...callbacks} keys={["cover", "second", "third"]} />);
+  expect(html).toMatch(/data-photo-index="0"[^>]*draggable="false"/);
+  expect(html).toMatch(/disabled=""[^>]*aria-label="Move photo 2 earlier"/);
+  expect(html.match(/Adjust framing/g)).toHaveLength(1);
+});

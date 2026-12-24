@@ -1,5 +1,6 @@
 "use client";
 
+import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
@@ -128,6 +129,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     e?.swapListingId ?? (ownPlaces.length === 1 ? ownPlaces[0].id : null));
   const swapPlace = offerSwap ? ownPlaces.find((p) => p.id === swapListingId) ?? null : null;
 
+  const [unselectedCity, setUnselectedCity] = useState("");
   const [suggestedCity, setSuggestedCity] = useState(p?.city ?? "");
   const [suggestedAreas, setSuggestedAreas] = useState<string[]>(p?.searchAreas ?? []);
 
@@ -219,11 +221,17 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   ]);
   const symbol = currencySymbol(currency);
 
+  const [draftRestored, setDraftRestored] = useState(false);
   useEffect(() => {
+    setDraftRestored(true);
     const draft = readPublishingDraft(wizard?.ownerId);
-    if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
-    showEntry(false);
-    const { values } = draft;
+    const values = wizard?.draftSnapshot ?? (draft?.path === (wizard?.draftPath ?? location.pathname + location.search) ? draft?.values : undefined);
+    if (!values) return;
+    showEntry(values.entryVisible === true);
+    if (typeof values.reviewExtraction === "boolean") setReviewExtraction(values.reviewExtraction);
+    if (typeof values.unselectedCity === "string") setUnselectedCity(values.unselectedCity);
+    if (typeof values.suggestedCity === "string") setSuggestedCity(values.suggestedCity);
+    if (Array.isArray(values.suggestedAreas)) setSuggestedAreas(values.suggestedAreas.filter(area => typeof area === "string"));
     if (typeof values.allowPublicSharing === "boolean") setAllowPublicSharing(values.allowPublicSharing);
     if (values.alert && typeof values.alert === "object" && "mode" in values.alert && "transport" in values.alert) {
       const { mode, transport } = values.alert;
@@ -255,6 +263,14 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
     if ("swapListingId" in values) setSwapListingId(values.swapListingId as typeof swapListingId);
   }, []);
+
+  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
+
+  const serializedDraft = wizard?.onSnapshot && draftRestored ? JSON.stringify(draftValues()) : undefined;
+  const onSnapshot = wizard?.onSnapshot;
+  useEffect(() => {
+    if (serializedDraft !== undefined) onSnapshot?.(serializedDraft);
+  }, [onSnapshot, serializedDraft]);
 
   async function submit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -311,10 +327,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     wizard?.setBusy(true);
     try {
       const endpoint = "/api/requests";
-      const path = wizard?.draftPath ?? location.pathname + location.search;
+      const originalPath = wizard?.draftPath ?? location.pathname + location.search;
       const previous = readPublishingDraft(wizard?.ownerId);
-      const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
+      const accountDraft = wizard?.saveForPublish ? await wizard.saveForPublish(JSON.stringify(draftValues())) : undefined;
+      const key = accountDraft?.id ?? (previous?.path === originalPath && previous.pending ? previous.pending.key : crypto.randomUUID());
+      const path = accountDraft ? draftHref("search", accountDraft.id) : originalPath;
       const payload = JSON.stringify({
+        ...(accountDraft && { accountDraft }),
         allowPublicSharing,
         city: place.name, country: place.country, cityLat: place.lat, cityLng: place.lng,
         checkIn, checkOut: openEnded ? null : checkOut,
@@ -337,14 +356,15 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (!response.ok) {
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
-        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft({ allowPublicSharing, alert, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }, path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
+        if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement();
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
       if (body.created === true) trackLaunchEvent("listing_published");
-      if (readPublishingDraft(wizard?.ownerId)?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
+      const recoveryPath = readPublishingDraft(wizard?.ownerId)?.path;
+      if (recoveryPath === path || recoveryPath === originalPath) clearPublishingDraft();
       if (wizard) {
         if (typeof body.id !== "number") throw new Error("Missing published post ID");
         wizard.onPublished(body.id, allowPublicSharing);
@@ -425,7 +445,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         <div data-validation-anchor>
         <label className="sr-only" htmlFor="place">City</label>
         {hint("place")}
-        <PlaceInput key={suggestedCity} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={suggestedCity} required
+        <PlaceInput key={`${suggestedCity}:${draftRestored}`} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={unselectedCity || suggestedCity} onTextChange={wizard ? setUnselectedCity : undefined} required
           onChange={(selected) => {
             if (budget.trim()) setCurrency(currency);
             setPlace(selected);
