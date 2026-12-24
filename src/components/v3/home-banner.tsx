@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
+import { preload } from "react-dom";
 import { Mascot } from "@/components/brand/mascot";
 import { paintMastheadWater, MASTHEAD_SUN_X, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
@@ -96,7 +97,27 @@ export function HomeBanner({ previewAtmosphere, quiet = false }: { previewAtmosp
     };
   }, []);
 
-  const running = motion && visible && !paused;
+  const wordmark = wordmarkAssets[lettering];
+  const runningLion = "/brand/mascot/lion-approved.png";
+  const [readyWordmark, setReadyWordmark] = useState<string>();
+  if (quiet) {
+    preload(wordmark, { as: "image", fetchPriority: "high" });
+    preload(runningLion, { as: "image", fetchPriority: "high" });
+  }
+  useEffect(() => {
+    if (!quiet) return;
+    let active = true;
+    const ready = [wordmark, runningLion].map(src => {
+      const image = new window.Image();
+      image.src = src;
+      return image.decode();
+    });
+    Promise.all(ready).then(() => { if (active) setReadyWordmark(wordmark); }).catch(() => {});
+    return () => { active = false; };
+  }, [quiet, wordmark, runningLion]);
+
+  const artworkReady = !quiet || readyWordmark === wordmark;
+  const running = artworkReady && motion && visible && !paused;
   useEffect(() => {
     const surface = water.current?.getContext("2d");
     if (!surface) return;
@@ -120,7 +141,7 @@ export function HomeBanner({ previewAtmosphere, quiet = false }: { previewAtmosp
   }, [running, atmosphere, homepage, cloudColour]);
 
   return (
-    <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-local-atmosphere={!previewAtmosphere || undefined} data-running={running}>
+    <div ref={banner} className="home-banner" data-atmosphere={atmosphere} data-local-atmosphere={!previewAtmosphere || undefined} data-running={running} data-artwork-ready={quiet ? artworkReady : undefined}>
       {atmosphere === "daytime" && <SignatureSun enlarged={finalPreview} />}
       {!previewAtmosphere && <span className="home-banner-stars" aria-hidden="true" />}
       <canvas ref={water} className="home-banner-water" width={WATER_WIDTH} height={WATER_HEIGHT} aria-hidden="true" />
@@ -136,7 +157,7 @@ export function HomeBanner({ previewAtmosphere, quiet = false }: { previewAtmosp
       <div className="home-banner-track" aria-hidden="true">
         {Array.from({ length: 10 }, (_, index) => (
           <span className="home-banner-pair" key={index}>
-            <Image className={wordmarkClasses[homepage]} src={wordmarkAssets[lettering]} width={207} height={48} alt="" unoptimized />
+            <Image className={wordmarkClasses[homepage]} src={wordmark} width={207} height={48} alt="" unoptimized loading={quiet ? "eager" : undefined} />
             <Mascot className="home-banner-lion" pose="run" facing="left" rays={atmosphere === "night" ? undefined : atmosphere === "daytime" ? "full" : "soft"} />
           </span>
         ))}

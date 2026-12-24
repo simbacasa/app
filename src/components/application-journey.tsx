@@ -12,6 +12,7 @@ import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { RetroError } from "./v6/retro-error";
 
+const fieldHelp = "mt-1.5 font-sans text-[13px] font-normal leading-snug text-ink-muted";
 const milestones = ["Introduction", "Motivation", "The little things", "Contact details", "House Rules"];
 const art = ["seat", "motivation", "littleThings", "question", "contact", "rules"] as const;
 
@@ -102,8 +103,8 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
       <div tabIndex={-1} ref={heading} className="text-center outline-none">
         {step === 0 && <>
           <h1 className="v6-h1 text-balance">We’d love to get to know you.</h1>
-          <p className="mt-2">Behind every home is a person.</p>
-          <p className="mt-1">Tell us a bit about yourself.</p>
+          <p className="mt-2 font-sans font-normal">Behind every home is a person.</p>
+          <p className="mt-1 font-sans font-normal">Tell us a bit about yourself.</p>
         </>}
         {step === 1 && <h1 className="v6-h1" id="journey-question">What brings you to SimbaCasa?</h1>}
         {step === 2 && <>
@@ -118,12 +119,12 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
           <p className="text-sm text-ink-muted">Click to read</p>
         </>}
       </div>
-      {step === 1 && <>
-        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" aria-describedby="journey-motivation-help"
+      {step === 1 && <div className="mx-auto max-w-md">
+        <textarea className="field block min-h-28 w-full" aria-labelledby="journey-question" aria-describedby="journey-motivation-help"
           placeholder="In your own words…" required maxLength={APPLICATION_MOTIVATION_MAX} value={motivation}
           onChange={event => setDraft({ ...draft, motivation: event.target.value })} />
-        <p id="journey-motivation-help" className="text-sm text-ink-muted">A few words are enough.</p>
-      </>}
+        <p id="journey-motivation-help" className={fieldHelp}>A few words are enough.</p>
+      </div>}
       {step === 2 && <div className="grid gap-2">
         {profilePromptKeys.map(key => <button key={key} type="button" disabled={busy} onClick={() => chooseQuestion(key)}
           className="flex min-h-11 items-center gap-3 border border-petrol bg-paper px-3 py-2 text-left shadow-[2px_2px_0_var(--color-line-strong)] hover:bg-petrol-tint">
@@ -140,20 +141,20 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         <p className="mx-auto max-w-md text-right text-sm tabular-nums text-ink-muted">{answer.length} / {PROFILE_ANSWER_MAX}</p>
       </>}
       {step === 4 && <div className="space-y-4">
-        <label className="block">
+        <div><label className="block">
           <span className="label">Email address</span>
           <input className="field" type="email" placeholder="you@example.com" autoComplete="email" maxLength={254}
             value={confirmedEmail ?? draft.email} readOnly={Boolean(confirmedEmail)} required aria-describedby="journey-email-help"
             onChange={event => setDraft({ ...draft, email: event.target.value })} />
         </label>
-        <p id="journey-email-help" className="text-sm text-ink-muted">To confirm your account and keep you posted. Other members can’t see it.</p>
-        <label className="block">
+        <p id="journey-email-help" className={fieldHelp}>To confirm your account and keep you posted. Other members can’t see it.</p></div>
+        <div><label className="block">
           <span className="label">Social profile or website</span>
           <input className="field" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Link to your profile or website"
             value={socialUrl} maxLength={APPLICATION_SOCIAL_LINK_MAX} aria-describedby="journey-social-help"
             onChange={event => setDraft({ ...draft, socialUrl: event.target.value })} />
         </label>
-        <p id="journey-social-help" className="text-sm text-ink-muted">Only if you’d like to share it.</p>
+        <p id="journey-social-help" className={fieldHelp}>Only if you’d like to share it.</p></div>
       </div>}
       {step === 5 && <>
         <label className="flex min-h-11 items-center justify-center gap-2">
