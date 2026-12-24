@@ -7,14 +7,14 @@ import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 import { identityChecksMode } from "@/lib/hosted-identity-policy";
 import { HqSupportControls } from "@/components/hq-support-controls";
 import { supportTopics } from "@/lib/support-topics";
-import { diditConfig } from "@/lib/didit-sandbox";
-import { currentIdentityProviderStatuses } from "@/lib/identity-provider";
+import { diditConfig, diditProvider, readDiditDecisionStatus } from "@/lib/didit-sandbox";
+import { currentHostedIdentityAttempt, currentIdentityProviderStatuses } from "@/lib/identity-provider";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { applicationApprovalBlocker, applicationIdentityStatus } from "@/lib/hq-application-review";
+import { applicationApprovalBlocker, applicationIdentityStatus, identityStatusExplanation } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -28,7 +28,7 @@ import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
-import { JoinReviewActions, IdReviewActions, HqIdPhotos } from "@/components/join-review-actions";
+import { JoinReviewActions, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
 import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
 import { referralOptions, type ApplicationProfile } from "@/lib/application-profile";
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
@@ -189,6 +189,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const providerStatuses = canReadIdentity
     ? await currentIdentityProviderStatuses(queue.map(entry => entry.person.id))
     : new Map();
+  const focusedApplicant = canReadIdentity && member ? queue.find(({ person }) => person.id === member) : undefined;
+  const focusedAttempt = focusedApplicant ? await currentHostedIdentityAttempt(focusedApplicant.person.id) : null;
+  const diditStatus = focusedAttempt?.provider === diditProvider ? await readDiditDecisionStatus(focusedAttempt) : null;
   const [flags, matches] = await Promise.all([
     owner ? listHqSafetyFlags() : [],
     matchHqSafetyFlags(queue.filter(entry => entry.community).map(entry => entry.person.id)),
@@ -265,6 +268,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="space-y-3">
           {queue.map(({ person, inviter, idCheck, community, date: submitted }, index) => {
             const attempt = providerStatuses.get(person.id);
+            const providerStatus = focusedApplicant?.person.id === person.id ? diditStatus : null;
+            const identity = applicationIdentityStatus(person.idCheckStatus, attempt, providerStatus);
+            const currentDidit = identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === diditProvider;
             const manualApproval = Boolean(idCheck?.memberStatus === "pending" && canReadIdentity && canWrite
               && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt));
             return (
@@ -277,7 +283,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <div><dt className="font-medium">Email confirmation</dt>
                     <dd>{person.accountEmailVerifiedAt ? "Confirmed" : accountEmailNeeded(person) ? "Required for activation" : "Unconfirmed"}</dd></div>
                   <div><dt className="font-medium">Identity verification</dt>
-                    <dd>{applicationIdentityStatus(person.idCheckStatus, attempt)}{identityMethodLabel(person)}</dd></div>
+                    <dd>{identity}{identityMethodLabel(person)}</dd></div>
                   <div><dt className="font-medium">Community approval</dt>
                     <dd>{person.memberStatus === "member" ? "Approved" : person.memberStatus === "rejected" ? "Declined" : "Pending"}</dd></div>
                 </dl>
@@ -302,6 +308,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </p>)}
               </div>}
               <ApplicationDetails application={person.applicationProfile} de={deReports} />
+              {currentDidit && person.idCheckStatus !== "verified" && <div className="text-sm">
+                <Link prefetch={false} href={`/admin?member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
+                  className="v6-link inline-flex min-h-11 items-center">Check Didit status</Link>
+                {focusedApplicant?.person.id === person.id && !providerStatus && <p>Didit’s current status could not be retrieved.</p>}
+              </div>}
               {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview} switched={switched.has(person.id)}
                 canReview={recentMfa && identitySandboxTester(person.id)}
                 stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}
@@ -328,7 +339,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
                   <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} manualApproval={manualApproval}
-                  approvalBlocker={applicationApprovalBlocker(person, attempt, Boolean(idCheck))} />}
+                  approvalBlocker={applicationApprovalBlocker(person, attempt, Boolean(idCheck), providerStatus)} />}
+                {person.memberStatus === "pending" && !manualApproval && (!canWrite || !community) && <UnavailableApplicationApproval reason={
+                  !canWrite ? "This HQ session has read-only access." :
+                    identity === "Verified" ? "This application has not reached the community approval queue." :
+                      identityStatusExplanation(identity)
+                } />}
                 {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
               {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}

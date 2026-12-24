@@ -79,3 +79,24 @@ export async function deleteSandboxSession(scopedRef: string) {
   // Sandbox credentials must retain access to the original workflow for 404 to mean absence.
   if (response.status !== 200 && response.status !== 204 && response.status !== 404) throw new Error("Didit sandbox deletion failed.");
 }
+
+const decisionStatus = z.object({
+  session_id: uuid,
+  session_kind: z.literal("user"),
+  status: z.enum(["Not Started", "In Progress", "Awaiting User", "Resubmitted", "In Review", "Approved", "Declined", "Expired", "Abandoned", "Kyc Expired"]),
+});
+
+/** HQ reads the state of a scoped attempt. Provider decisions here never grant access. */
+export async function readDiditDecisionStatus(attempt: { sessionRef: string; providerApplicationId: string | null }, config = diditConfig()) {
+  if (!config || attempt.providerApplicationId !== config.applicationId || !uuid.safeParse(attempt.sessionRef).success) return null;
+  try {
+    const response = await fetch(`${endpoint}${attempt.sessionRef}/decision/`, {
+      headers: { "x-api-key": config.apiKey }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) return null;
+    const parsed = decisionStatus.safeParse(await response.json());
+    return parsed.success && parsed.data.session_id === attempt.sessionRef ? parsed.data.status : null;
+  } catch {
+    return null;
+  }
+}
