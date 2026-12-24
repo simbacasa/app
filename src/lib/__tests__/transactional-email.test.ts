@@ -41,12 +41,14 @@ describe("approved transactional email collection", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
-  it("uses one lion face in every subject, with readable dark colours and the approved turquoise action", () => {
+  it("keeps subjects plain and the existing dark colours and action styles", () => {
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
         const result = renderTransactionalEmail({ scenario, locale }, "Example");
-        expect(result.subject).toMatch(/^SimbaCasa 🦁 — /u);
-        expect(result.subject.match(/🦁/gu)).toHaveLength(1);
+        const copy = emailCatalogue[scenario][locale];
+        expect(result.subject).toBe(copy.subject);
+        expect(result.subject).not.toMatch(/[—–]|\p{Extended_Pictographic}/u);
+        expect([copy.heading, copy.intro, copy.action, copy.preheader].join("\n")).not.toMatch(/[—–]/u);
         expect(result.html).toContain("prefers-color-scheme:dark");
         expect(result.html).toContain(".paper{background-color:#1C302E!important");
         expect(result.html).toContain(".body-copy{color:#F4F1E9!important}");
@@ -109,7 +111,7 @@ describe("approved transactional email collection", () => {
   });
 
   it("keeps the original contract text and escapes untrusted records in HTML", () => {
-    const text = 'Contract reference: SC-42\nName: <img src=x onerror=alert(1)>\n{{action_url}}';
+    const text = 'Contract reference: SC-42\nName: <img src=x onerror=alert(1)>\nHistorical wording — retained.\n{{action_url}}';
     const result = renderTransactionalEmail({ scenario: "membership-contract", locale: "en" }, text);
     expect(result.text.startsWith(text)).toBe(true);
     expect(result.text).toContain("/membership/withdraw");

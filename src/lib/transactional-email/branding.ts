@@ -1,14 +1,12 @@
-const subjectPrefix = "SimbaCasa 🦁 — ";
+export const emailSenderName = "SimbaCasa 🦁";
 const staging = "https://staging.simbacasa.com";
 
-export function brandedEmailSubject(subject: string) {
-  if (subject.startsWith(subjectPrefix)) return subject;
-  const label = subject.trim()
+/** Previously queued messages can still have the old prefix. */
+export function cleanEmailSubject(subject: string) {
+  return subject.trim()
+    .replace(/^SimbaCasa\s+🦁\s*[—–-]\s*/u, "")
     .replace(/^🦁\s*/u, "")
-    .replace(/\s+(?:to|from|bei|von|für) SimbaCasa(?=[.!?]?$)/giu, "")
-    .replace(/\bSimbaCasa(?:[- ]+|$)/giu, "")
-    .trim();
-  return subjectPrefix + (label ? label[0].toUpperCase() + label.slice(1) : "Update");
+    .trim() || "Update";
 }
 
 export function emailArtworkOrigin() {

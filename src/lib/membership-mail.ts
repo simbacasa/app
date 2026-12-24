@@ -143,7 +143,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     const finalDesign = design && { ...design, actionUrl: variant.actionUrl,
       ...(isReminder || kind === "failed" || kind === "failed-7" || kind === "ended-unpaid" || kind === "cancelled"
         ? { delivery: { en: variant, de: edition("de") } } : {}) };
-    if (await sendBillingEmail(key, member.email, "SimbaCasa membership notice", variant.text, finalDesign)) {
+    if (await sendBillingEmail(key, member.email, "An update about your membership", variant.text, finalDesign)) {
       await db.update(membershipBillingMail).set({ sentAt: now }).where(eq(membershipBillingMail.key, key));
       sent++;
     }

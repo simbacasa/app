@@ -435,7 +435,7 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   await sendDailyMatchNotifications();
   expect(mail).toHaveLength(2);
   expect(mail[1].idempotency_key).toBe(mail[0].idempotency_key);
-  expect(mail[1].subject).toMatch(/^SimbaCasa 🦁 — A home matching your search in /u);
+  expect(mail[1].subject).toMatch(/^A home matching your search in /u);
   expect(mail[1].htmlbody).toContain("/search-alerts/stop?token=");
   expect(mail[1].textbody).toContain("Based on your Home Search for");
   expect(mail[1].htmlbody).not.toMatch(/shared-cover|api\/sharing|altbau-main/);
@@ -509,7 +509,7 @@ it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and sepa
   vi.stubEnv("VERCEL_ENV", "preview");
   await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
   expect(mail).toHaveLength(1);
-  expect(mail[0].subject).toBe("SimbaCasa 🦁 — A home matching your search in Berlin");
+  expect(mail[0].subject).toBe("A home matching your search in Berlin");
   expect(mail[0].htmlbody).toContain("A home matching your search in Berlin.");
   expect(mail[0].textbody).toContain("Based on your Home Search for");
   expect(mail[0].textbody).toContain("€650 total");

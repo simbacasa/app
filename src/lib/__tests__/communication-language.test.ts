@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emailPurpose } from "../transactional-email/language";
-import { brandedEmailSubject } from "../transactional-email/branding";
+import { cleanEmailSubject } from "../transactional-email/branding";
 import { emailCatalogue, renderDeliveryEmail, type EmailScenario } from "../transactional-email/render";
 import { publishingEmailPayload } from "../transactional-email/publishing";
 import { englishCommunityMessage } from "../telegram-direct";
@@ -16,7 +16,7 @@ describe("automated communication languages", () => {
       const mail = renderDeliveryEmail({ scenario, locale: "en", delivery: {
         en: { text: "English edition" }, de: { text: "DE_ONLY_MARKER" },
       } }, "English original");
-      expect(mail.subject).toBe(brandedEmailSubject(emailCatalogue[scenario].en.subject));
+      expect(mail.subject).toBe(cleanEmailSubject(emailCatalogue[scenario].en.subject));
       expect(mail.html).toContain('<html lang="en">');
       expect(mail.html).not.toContain('<tr lang="de">');
       expect(mail.html).not.toContain("DE_ONLY_MARKER");

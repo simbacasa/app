@@ -22,7 +22,7 @@ export async function notifySupport(kind: "contact" | "report", id: number | str
   const { to } = supportNotificationConfig();
   if (!to) return;
   const label = kind === "report" ? "report" : "contact request";
-  if (!await sendAccountEmail(`support:${kind}:${id}`, to, `New SimbaCasa ${label}`,
+  if (!await sendAccountEmail(`support:${kind}:${id}`, to, `New ${label}`,
     `A new ${label} is available in HQ under Support & Reports. Reference: ${id}.`)) return;
   if (kind === "contact") await getDb().update(supportRequests).set({ notifiedAt: new Date() }).where(eq(supportRequests.id, String(id)));
   else await getDb().update(reports).set({ notifiedAt: new Date() }).where(eq(reports.id, Number(id)));

@@ -1,4 +1,4 @@
-import type { EmailDesign } from "./transactional-email/render";
+import { emailCatalogue, type EmailDesign } from "./transactional-email/render";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBillingMail } from "@/db/schema";
@@ -23,7 +23,7 @@ export function membershipContractEmail({ locale, reference, version, terms, amo
       { label: de ? "Bedingungen" : "Terms version", value: version },
       ...(interval === "year" ? [{ label: de ? "Mitgliedschaft" : "Membership", value: ROARING_MEMBERSHIP_NAME }] : []),
     ] } satisfies EmailDesign,
-    subject: de ? "Bestätigung deiner SimbaCasa-Mitgliedschaft" : "Your SimbaCasa membership contract",
+    subject: emailCatalogue["membership-contract"][locale].subject,
     text: [
       de ? "Bestätigung deiner Mitgliedschaft" : "Confirmation of your membership",
       `${de ? "Vertragsreferenz" : "Contract reference"}: ${reference}`,
@@ -64,7 +64,7 @@ export async function queueRefundEmail(db: Executor, userId: string, locale: Mem
   };
   const delivery = { en: edition("en"), de: edition("de") };
   const text = delivery[locale].text;
-  const subject = locale === "de" ? "Bestätigung deiner SimbaCasa-Erstattung" : "Your SimbaCasa refund";
+  const subject = emailCatalogue["refund-confirmed"][locale].subject;
   await db.insert(membershipBillingMail).values({
     key: `refund:${refund.id}`, userId, kind: "refund", periodAt: new Date(),
     payload: { subject, text, recipient: details.recipient || undefined, design: { scenario: "refund-confirmed", locale, delivery } },

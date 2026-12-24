@@ -20,7 +20,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("search alert communication", () => {
   it("uses the immediate subject and separates availability, advertised price, stay price and deposit", () => {
     const { subject, html, text } = email(instant);
-    expect(subject).toBe("SimbaCasa 🦁 — A home matching your search in Berlin");
+    expect(subject).toBe("A home matching your search in Berlin");
     expect(html).toContain("A home matching your search in Berlin.");
     expect(html).toContain("search-alert-berlin.png");
     expect(html).toContain(">View listing ›<");
@@ -40,7 +40,7 @@ describe("search alert communication", () => {
     const listings = [home, { ...home, city: "London", requestId: 8, title: "A London room", price: "£520 / week" }, home, home, home];
     const message = { ...instant, frequency: "digest", listings } as const;
     const { subject, html, text } = email(message);
-    expect(subject).toBe("SimbaCasa 🦁 — New homes matching your search");
+    expect(subject).toBe("New homes matching your search");
     expect(html).toContain("New homes matching your search.");
     expect(html).toContain('search-alert-noticeglobe.png');
     expect(html).toContain(">View matching searches<");
@@ -66,7 +66,7 @@ describe("search alert communication", () => {
     }));
     const message = { ...instant, frequency: "digest", listings } as const;
     const rendered = email(message);
-    expect(rendered.subject).toBe("SimbaCasa 🦁 — New homes matching your search");
+    expect(rendered.subject).toBe("New homes matching your search");
     expect(rendered.html).toContain("7 more homes");
     expect(rendered.html).toContain('href="https://simbacasa.com/listing/12">A home in Berlin');
     const daily = searchAlertTelegram(message)!;

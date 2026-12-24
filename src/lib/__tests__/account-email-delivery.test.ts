@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { accountEmailDeliveryAvailable } from "../billing-email";
+import { accountEmailDeliveryAvailable, sendAccountEmail } from "../billing-email";
 
 const stranger = "someone@example.com";
 const tester = "tester@example.com";
@@ -11,7 +11,17 @@ function env(values: Record<string, string>) {
   for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
 }
 
-afterEach(() => vi.unstubAllEnvs());
+vi.mock("@/db", () => ({
+  getDb: () => ({
+    insert: () => ({ values: () => ({ onConflictDoUpdate: () => ({ returning: async () => [{ key: "test" }] }) }) }),
+    update: () => ({ set: () => ({ where: async () => undefined }) }),
+  }),
+}));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 // Testers use their own addresses. With a one-inbox limit, only one staging account could confirm its email.
 it("sends to anyone on hosted staging", () => {
@@ -47,4 +57,23 @@ it("never sends account emails to reserved .invalid addresses", () => {
   env({ VERCEL_ENV: "preview" });
   expect(accountEmailDeliveryAvailable("tg_123@users.telegram.invalid")).toBe(false);
   expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
+});
+
+
+it.each([
+  ["Zoho", "token", "", { address: "hello@simbacasa.com", name: "SimbaCasa 🦁" }],
+  ["Resend", "", "token", "SimbaCasa 🦁 <hello@simbacasa.com>"],
+] as const)("sends the display name and clean legacy subject through %s", async (_, zoho, resend, from) => {
+  env({ NODE_ENV: "development", VERCEL_ENV: "", APP_ENV: "" });
+  vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", undefined);
+  vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", zoho);
+  vi.stubEnv("RESEND_API_KEY", resend);
+  vi.stubEnv("MEMBERSHIP_EMAIL_FROM", "hello@simbacasa.com");
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ request_id: "synthetic" }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  expect(await sendAccountEmail("test", tester, "SimbaCasa 🦁 — Confirm your email address", "Test body")).toBe(true);
+  const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+  expect(payload).toMatchObject({ from, subject: "Confirm your email address" });
+  expect(payload).not.toHaveProperty("reply_to");
 });
