@@ -1,9 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { membershipBillingMail, publishingMemberships } from "@/db/schema";
+import { membershipBillingEvents, membershipBillingMail, membershipDeclarations, publishingMemberships } from "@/db/schema";
 import { recordHqAudit, requireHqAdmin } from "@/lib/hq-session";
 import { invoiceDownload, invoiceForPayment, invoiceHeaders, invoiceModeAvailable, invoiceOwners } from "@/lib/membership-invoice-records";
 import { membershipContractOrigin, renderMembershipContract } from "@/lib/membership-contract-pdf";
+import { withdrawalDocument } from "@/lib/membership-withdrawal-document";
 import { authErrorResponse } from "@/lib/session";
 import { stripe } from "@/lib/stripe-membership";
 
@@ -25,6 +26,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         headers: { ...invoiceHeaders, "Content-Type": "application/pdf",
           "Content-Disposition": 'attachment; filename="simbacasa-membership-confirmation.pdf"' },
       });
+    }
+    if (id === "withdrawal") {
+      const member = search.get("member");
+      const declarationId = search.get("declaration");
+      if (!member || member.length > 200 || !declarationId || !/^[a-f0-9]{24}$/.test(declarationId)) return missing();
+      const db = getDb();
+      const [event] = await db.select({ cents: sql<unknown>`${membershipBillingEvents.details}->'cents'` })
+        .from(membershipBillingEvents).where(and(eq(membershipBillingEvents.userId, member),
+          eq(membershipBillingEvents.kind, "withdrawal"),
+          sql`${membershipBillingEvents.details}->>'declarationId' = ${declarationId}`)).limit(1);
+      const [declaration] = await db.select().from(membershipDeclarations).where(and(
+        eq(membershipDeclarations.id, declarationId), eq(membershipDeclarations.kind, "withdraw"),
+        isNotNull(membershipDeclarations.effectiveAt),
+        or(eq(membershipDeclarations.accountUserId, member), event ? isNull(membershipDeclarations.accountUserId) : undefined),
+      )).limit(1);
+      if (!declaration) return missing();
+      const document = await withdrawalDocument(declaration, event?.cents);
+      await recordHqAudit(actor.id, "membership-withdrawal-download", declarationId);
+      return document;
     }
     if (!invoiceModeAvailable()) return missing();
     const paymentId = Number(id);
