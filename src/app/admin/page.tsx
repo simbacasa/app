@@ -14,7 +14,7 @@ import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { applicationReviewCase, applicationReviewTiming, identityStatusExplanation } from "@/lib/hq-application-review";
+import { applicationReviewCase, applicationReviewTiming, identityStatusExplanation, providerApprovalPending } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -45,6 +45,18 @@ const hostInviter = alias(users, "host_inviter");
 const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" }) : "");
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
+
+function hqMemberUrl(id: string) {
+  return `/admin?${new URLSearchParams({ view: "members", member: id })}#member-detail`;
+}
+
+function memberStatusLabel(person: Parameters<typeof onboardingReady>[0] & { joinRequestedAt: Date | null }) {
+  if (person.isBanned) return "Suspended";
+  if (onboardingReady(person)) return "Active";
+  if (person.memberStatus === "member") return "Awaiting activation";
+  if (person.memberStatus === "rejected") return "Rejected";
+  return person.joinRequestedAt ? "Application submitted" : "Invited";
+}
 
 function InboxNotification({ dispatch, notifiedAt }: {
   dispatch: { state: EmailDispatchState; attemptedAt: Date; retryAt: Date | null } | null;
@@ -175,6 +187,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT id,city,status FROM housing_requests WHERE seeker_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT listing_title, starts_on, ends_on FROM stays WHERE host_id=${selectedMember.person.id} OR guest_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
+    getDb().select({ application: users.applicationProfile }).from(users).where(eq(users.id, selectedMember.person.id)).limit(1),
+    getDb().select({
+      id: users.id, name: users.name, telegramHandle: users.telegramHandle, memberStatus: users.memberStatus,
+      isBanned: users.isBanned, idCheckStatus: users.idCheckStatus, joinRequestedAt: users.joinRequestedAt,
+      onboardingProfileAt: users.onboardingProfileAt, houseRulesAcceptedAt: users.houseRulesAcceptedAt,
+      onboardingCompletedAt: users.onboardingCompletedAt, communityActivatedAt: users.communityActivatedAt,
+      communityActivationRequired: users.communityActivationRequired, communityEntrySource: users.communityEntrySource,
+      accountEmailRequired: users.accountEmailRequired, accountEmailVerifiedAt: users.accountEmailVerifiedAt,
+    }).from(users).where(and(eq(users.invitedById, selectedMember.person.id),
+      sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})`))
+      .orderBy(desc(users.createdAt), users.id),
   ]) : null;
 
   const manualRequests = canReadIdentity && (area === "overview" || area === "verification") ? await manualIdentityRequests() : [];
@@ -221,7 +244,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     return { ...entry, review, timing, attempt };
   });
   const readyCases = reviewQueue.filter(entry => entry.review.nextStep.kind === "ready");
-  const syncCases = reviewQueue.filter(entry => entry.review.identity === "Awaiting sync");
+  const syncCases = reviewQueue.filter(entry => entry.review.identity === providerApprovalPending);
   const manualCases = reviewQueue.filter(entry => entry.idCheck);
   const filteredQueue = application === "sync" ? syncCases
     : application === "manual" ? manualCases
@@ -272,7 +295,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <dd><Link className="v6-link text-sm" href="/admin?view=applications">All open applications ({requests.length})</Link></dd>
         </div>
         <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{manualCases.length}</Link></dd></div>
-        {canReadIdentity && <div><dt>Verification results awaiting sync</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
+        {canReadIdentity && <div><dt>Provider approvals pending in SimbaCasa</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
         {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
         {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
         {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
@@ -324,7 +347,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
           <input type="hidden" name="view" value={area} />
           <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
-          <label><span className="label">Review type</span><select name="application" defaultValue={application ?? ""} className="field"><option value="">All cases</option>{area === "applications" ? <option value="ready">Ready for community review</option> : <><option value="sync">Awaiting sync</option><option value="manual">Submitted for manual review</option></>}</select></label>
+          <label><span className="label">Review type</span><select name="application" defaultValue={application ?? ""} className="field"><option value="">All cases</option>{area === "applications" ? <option value="ready">Ready for community review</option> : <><option value="sync">{providerApprovalPending}</option><option value="manual">Submitted for manual review</option></>}</select></label>
           <button className="btn btn-secondary">Filter</button>
         </form>
         {visibleQueue.length === 0 && <p className="text-ink-muted">No cases match these filters.</p>}
@@ -362,9 +385,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </p>}
                 {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
                 {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
-                  {inviter ? (deReports ? `Eingeladen von ${who(inviter)}` : `Invited by ${who(inviter)}`)
-                    : (deReports ? "Zugang über eine persönliche Einladung" : "Admission route: personal invitation")}
+                  {inviter ? <>{deReports ? "Eingeladen von " : "Invited by "}
+                    {owner ? <Link href={hqMemberUrl(inviter.id)} className="v6-link">{who(inviter)}</Link> : who(inviter)}
+                  </> : (deReports ? "Zugang über eine persönliche Einladung" : "Admission route: personal invitation")}
                 </p>}
+                {owner && <Link href={hqMemberUrl(person.id)} className="v6-link text-sm">View member record</Link>}
                 <p className="text-sm">{person.houseRulesAcceptedAt ? `House Rules accepted ${date(person.houseRulesAcceptedAt)}` : "House Rules acceptance not recorded"}</p>
                 {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
                 </div>
@@ -596,7 +621,24 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
         <h3 className="v6-h2">{who(selectedMember.person)}</h3>
         <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}{identityMethodLabel(selectedMember.person)}</p>
-        {selectedMember.inviter && <p>Invited by {who(selectedMember.inviter)}</p>}
+        <section aria-labelledby="member-invitations" className="space-y-2 border-y border-line py-3">
+          <h4 id="member-invitations" className="font-medium">Invitations</h4>
+          {selectedMember.inviter ? <p className="text-sm">Invited by{" "}
+            <Link href={hqMemberUrl(selectedMember.inviter.id)} className="v6-link">{who(selectedMember.inviter)}</Link>
+          </p> : selectedMember.person.communityEntrySource === "telegram"
+            ? <p className="text-sm">Joined through the SimbaCasa Telegram group.</p>
+            : <p className="text-sm">No inviter recorded.</p>}
+          <h5 className="text-sm font-medium">People they invited ({memberDetails[5].length})</h5>
+          {memberDetails[5].length ? <ul className="space-y-1 text-sm">
+            {memberDetails[5].map(invitee => <li key={invitee.id}>
+              <Link href={hqMemberUrl(invitee.id)} className="v6-link">{who(invitee)}</Link>
+              {" · "}{memberStatusLabel(invitee)}
+            </li>)}
+          </ul> : <p className="text-sm text-ink-muted">No direct invitations recorded.</p>}
+        </section>
+        {memberDetails[4][0]?.application
+          ? <ApplicationDetails application={memberDetails[4][0].application} de={deReports} />
+          : <p className="text-sm text-ink-muted">No application answer recorded.</p>}
         {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
         <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>
         <h4 className="font-medium">Posts</h4>
@@ -659,7 +701,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {flag.context && <p className="whitespace-pre-wrap break-words">{flag.context}</p>}
                 </details>}
               </div>
-              <HqMemberActions target={person.id} name={who(person)} profile={`/admin?view=members&member=${encodeURIComponent(person.id)}#member-detail`}
+              <HqMemberActions target={person.id} name={who(person)} profile={hqMemberUrl(person.id)}
                 choices={choices} impact={{ offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus }} />
             </div>;
           })}

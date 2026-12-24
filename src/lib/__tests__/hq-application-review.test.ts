@@ -27,7 +27,7 @@ describe("HQ application approval statuses", () => {
     ["In Review", "Processing"],
     ["Declined", "Unsuccessful"],
     ["Expired", "Expired"],
-    ["Approved", "Awaiting sync"],
+    ["Approved", "Provider approved · SimbaCasa update pending"],
   ])("labels Didit %s without granting community approval", (status, label) => {
     expect(applicationIdentityStatus("none", "pending", status)).toBe(label);
     expect(applicationApprovalBlocker(pending, "pending", false, status)).not.toBeNull();
@@ -55,7 +55,7 @@ describe("HQ review queue cases", () => {
     "identifies a provider-approved check awaiting SimbaCasa sync (%j)",
     provider => {
       const review = applicationReviewCase(pending, { community: true, manualCheck: false, ...provider });
-      expect(review.identity).toBe("Awaiting sync");
+      expect(review.identity).toBe("Provider approved · SimbaCasa update pending");
       expect(review.nextStep).toEqual({ kind: "sync", label: "HQ · Check verification sync" });
       expect(review.approvalBlocker).not.toBeNull();
     },

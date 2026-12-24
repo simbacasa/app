@@ -6,9 +6,11 @@ type Applicant = Parameters<typeof canSubmitIdentity>[0] & {
   applicationFollowupAnsweredAt: Date | null;
 };
 
+export const providerApprovalPending = "Provider approved · SimbaCasa update pending";
+
 export function applicationIdentityStatus(status: string, attempt?: string, didit?: string | null) {
   if (status === "verified") return "Verified";
-  if (didit === "Approved" || attempt === "verified") return "Awaiting sync";
+  if (didit === "Approved" || attempt === "verified") return providerApprovalPending;
   if (didit === "Declined") return "Unsuccessful";
   if (didit === "Expired" || didit === "Abandoned" || didit === "Kyc Expired" || attempt === "expired") return "Expired";
   if (didit === "Not Started") return "Not started";
@@ -23,7 +25,7 @@ export function applicationIdentityStatus(status: string, attempt?: string, didi
 
 export function identityStatusExplanation(identity: ReturnType<typeof applicationIdentityStatus>) {
   switch (identity) {
-    case "Awaiting sync": return "The provider approval has yet to be recorded in SimbaCasa. Check signed webhook delivery.";
+    case providerApprovalPending: return "The provider approval has yet to be recorded in SimbaCasa. Check signed webhook delivery.";
     case "Expired": return "The applicant needs to restart identity verification.";
     case "Awaiting applicant": return "The applicant needs to finish a step with Didit.";
     case "Processing": return "Waiting for the verification result.";
@@ -71,7 +73,7 @@ function nextReviewStep(
   if (manualCheck) return { kind: "manual", label: "HQ · Review submitted identity check" } as const;
   if (community && !approvalBlocker) return { kind: "ready", label: "HQ · Review application" } as const;
   switch (identity) {
-    case "Awaiting sync": return { kind: "sync", label: "HQ · Check verification sync" } as const;
+    case providerApprovalPending: return { kind: "sync", label: "HQ · Check verification sync" } as const;
     case "Pending":
     case "Processing": return { kind: "provider", label: "Provider · Verification pending" } as const;
     case "Expired":
