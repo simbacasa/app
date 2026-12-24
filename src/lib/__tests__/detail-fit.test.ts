@@ -18,7 +18,7 @@ describe("detail fit", () => {
 
   it("is 100% for an exact fit and explains a near one", () => {
     const base = { checkIn: d("2027-01-10"), checkOut: d("2027-01-20"), guests: 1, budgetCents: null, budgetPeriod: "night" as const };
-    expect(homeFit(home, base)).toEqual({ percent: 100, reasons: [] });
+    expect(homeFit(home, base)).toMatchObject({ percent: 100, reasons: [] });
     expect(homeFit({ ...home, petsAllowed: false }, { ...base, requirements: { withPets: true } })).toBeNull();
     const over = homeFit(home, { ...base, budgetCents: 3000 });
     expect(over!.percent).toBeLessThan(100);
@@ -37,7 +37,7 @@ describe("detail fit", () => {
     const endDay = d("2027-01-13");
     const offer = { ...home, priceNightCents: null, fixedStayPrice: { startDay, endDay, cents: 10001 } };
     const wants = { checkIn: startDay, checkOut: endDay, guests: 1, budgetCents: 10001, budgetPeriod: "total" as const };
-    expect(homeFit(offer, wants)).toEqual({ percent: 100, reasons: [] });
+    expect(homeFit(offer, wants)).toMatchObject({ percent: 100, reasons: [] });
     expect(homeFit(offer, { ...wants, budgetCents: 10000 })?.reasons).toEqual(["€0.01 over your total budget"]);
   });
 
@@ -77,4 +77,17 @@ it("checks each separate requested period as an opportunity for an individual ho
   expect(bestHomeFit(available, [search])).toMatchObject({
     fit: { percent: 100 }, label: "with your Berlin search, 5 Jan to 15 Jan 2027",
   });
+});
+
+it("quotes matching dates with one-time charges and only marks a comparable budget as exceeded", () => {
+  const offer = { ...home, priceNightCents: 4000, recurringMandatoryCost: { cents: 500, period: "night" as const },
+    oneTimeMandatoryCostCents: 2500, mandatoryCosts: "None" };
+  const search = { checkIn: d("2027-01-10"), checkOut: d("2027-01-18"), guests: 1, budgetCents: 35000,
+    budgetPeriod: "total" as const, budgetCurrency: "EUR" };
+  expect(homeFit(offer, search)).toMatchObject({ percent: 75, stay: {
+    checkIn: search.checkIn, checkOut: search.checkOut, totalCents: 38500, aboveBudget: true,
+  } });
+  expect(homeFit(offer, { ...search, budgetCurrency: "USD" })?.stay?.aboveBudget).toBe(false);
+  const shorter = { ...offer, blocks: [{ startDay: d("2027-01-12"), endDay: search.checkOut }] };
+  expect(homeFit(shorter, search)?.stay).toMatchObject({ checkIn: d("2027-01-12"), totalCents: 29500, aboveBudget: false });
 });

@@ -11,14 +11,14 @@ import type { PropertyDetails } from "./property-details";
 import { matchesHomePreferences, meetsAccommodationRequirements, readHomePreferences, readHomeTypes, type AccommodationCapabilities, type AccommodationRequirements, type HomePreferences, type HomeType, type Amenity } from "./explore-filters";
 import { flexibleStays, formatFlexibleDuration, type FlexibleDuration } from "./flexible-search";
 import { requestPeriods } from "./request-periods";
-import { countFlexibleNights, explainShortfall, isExactMatch, scoreNearMiss, type Block } from "./matching";
+import { bestOverlappingBlock, countFlexibleNights, explainShortfall, isExactMatch, scoreNearMiss, type Block } from "./matching";
 import { fitPercent } from "./fit-meter";
 import { acceptsFixedStay, budgetPerNight, isPricePeriod, nightsPerPeriod, totalBudgetForStay, stayPricePerNight, type Prices, type BudgetPeriod } from "./pricing";
 import { matchPeople, type PeopleCriteria } from "./people-search";
 import { formatRange, toDayNumber } from "./dates";
 
 /** How well one post fits the viewer's search or home: a percent and what doesn't fit. */
-export interface DetailFit { percent: number; reasons: string[]; unknown?: boolean }
+export interface DetailFit { percent: number; reasons: string[]; unknown?: boolean; budgetReason?: string; stay?: { checkIn: number; checkOut: number; totalCents?: number; aboveBudget?: boolean } }
 
 /** What a seeker wants, for comparing with one home. */
 export interface SeekerWants {
@@ -103,6 +103,22 @@ export function homeFit(home: Prices & {
     budgetPeriod: w.budgetPeriod,
     budgetPeriodNights: w.budgetPeriod === "total" ? nights : nightsPerPeriod(w.budgetPeriod, stay),
   };
+  const available = bestOverlappingBlock(host.blocks, stay);
+  const overlap = available && available.startDay < stay.checkOut && available.endDay > stay.checkIn ? { checkIn: Math.max(available.startDay, stay.checkIn), checkOut: Math.min(available.endDay, stay.checkOut) } : undefined;
+  const fullPeriod = overlap?.checkIn === stay.checkIn && overlap.checkOut === stay.checkOut;
+  const overlapNights = overlap ? overlap.checkOut - overlap.checkIn : 0;
+  const overlapCost = overlap && overlapNights >= (home.minNights ?? 0)
+    && (home.maxNights === null || overlapNights <= home.maxNights)
+    ? fullPeriod ? cost : accommodationQuote(home, overlap)
+    : null;
+  const comparable = fullPeriod && overlapCost?.complete && !w.budgetCurrencyUnknown && !w.totalBudgetNeedsReview
+    && (!w.budgetCurrency || w.budgetCurrency === home.currency) && criteria.maxPricePerNightCents !== null;
+  const matchedStay = overlap ? {
+    ...overlap,
+    totalCents: overlapCost?.complete ? overlapCost.totalCents : undefined,
+    aboveBudget: Boolean(comparable && overlapCost && criteria.maxPricePerNightCents !== null
+      && overlapCost.totalCents / nights > criteria.maxPricePerNightCents),
+  } : undefined;
   if (isExactMatch(host, criteria)) {
     const confirmation = matchConfirmationReasons(countFlexibleNights(home.flexibleDays ?? home.tentativeDays ?? [], stay),
       home.maxGuests === null && w.guests !== null, locale);
@@ -116,16 +132,18 @@ export function homeFit(home: Prices & {
     }
     const unknown = district === "unknown" || confirmation.length > 0;
     if (districtReason) confirmation.push(districtReason);
-    return confirmation.length ? { percent: 99, unknown, reasons: confirmation } : { percent: 100, reasons: [] };
+    return confirmation.length ? { percent: 99, unknown, reasons: confirmation, stay: matchedStay } : { percent: 100, reasons: [], stay: matchedStay };
   }
   const near = scoreNearMiss(host, criteria);
   if (!near) return null;
   const confirmation = matchConfirmationReasons(countFlexibleNights(home.flexibleDays ?? home.tentativeDays ?? [], stay),
     home.maxGuests === null && w.guests !== null, locale);
-  const reasons = [...near.shortfalls.map((s) => explainShortfall(s, home.currency, locale)), ...confirmation];
+  const reasons = [...near.shortfalls.map(s => explainShortfall(s, home.currency, locale)), ...confirmation];
   if (districtReason) reasons.push(districtReason);
   if (w.budgetCents !== null && cost && !cost.complete) reasons.push(unknownRecurringCostCopy[locale]);
-  return { percent: fitPercent(near), reasons, ...(confirmation.length || district === "unknown" ? { unknown: true } : {}) };
+  const budgetShortfall = near.shortfalls.find(shortfall => shortfall.kind === "overBudget");
+  const budgetReason = budgetShortfall ? explainShortfall(budgetShortfall, home.currency, locale) : undefined;
+  return { percent: fitPercent(near), reasons, stay: matchedStay, budgetReason, ...(confirmation.length || district === "unknown" ? { unknown: true } : {}) };
 }
 
 /** How well a person looking fits a host's home or filters; null when they don't come close. */
@@ -170,6 +188,7 @@ export function wantsFromRequest(r: {
     roomType: r.roomType, requirements: r,
     preferences: { furnished: false, utilities: false, amenities: r.preferredAmenities ?? [] },
     budgetCents: converted ?? null,
+    budgetCurrency: r.currency,
     budgetCurrencyUnknown: originalBudget != null && converted === undefined,
     budgetPeriod: budget ? r.budgetPeriod! : "night",
     ...(r.flexibleDuration ? { flexibleSearch: true } : {}),
