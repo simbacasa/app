@@ -14,7 +14,7 @@ import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { applicationReviewCase, identityStatusExplanation } from "@/lib/hq-application-review";
+import { applicationReviewCase, applicationReviewTiming, identityStatusExplanation } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -198,8 +198,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const queue = [...pending.values()].map(({ person, inviter }) => {
     const idCheck = checks.get(person.id);
     const community = requested.has(person.id);
-    return { person, inviter, idCheck, community, date: new Date(person.joinRequestedAt ?? idCheck?.idSubmittedAt ?? person.createdAt) };
-  }).sort((a, b) => a.date.getTime() - b.date.getTime());
+    return { person, inviter, idCheck, community, submitted: person.joinRequestedAt ?? idCheck?.idSubmittedAt ?? null };
+  }).sort((a, b) => (a.submitted ?? a.person.createdAt).getTime() - (b.submitted ?? b.person.createdAt).getTime());
 
   const sandboxTesters = diditConfig()?.testers;
   const providerStatuses = canReadIdentity
@@ -208,14 +208,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const focusedApplicant = reviewing && canReadIdentity && member ? queue.find(({ person }) => person.id === member) : undefined;
   const focusedAttempt = focusedApplicant ? await currentHostedIdentityAttempt(focusedApplicant.person.id) : null;
   const diditStatus = focusedAttempt?.provider === diditProvider ? await readDiditDecisionStatus(focusedAttempt) : null;
-  const reviewQueue = queue.map(entry => ({
-    ...entry,
-    review: applicationReviewCase(entry.person, {
+  const providerCheckedAt = diditStatus ? new Date() : null;
+  const now = new Date();
+  const reviewQueue = queue.map(entry => {
+    const attempt = identityOverview?.history.get(entry.person.id)?.find(row => !row.supersededAt);
+    const review = applicationReviewCase(entry.person, {
       community: entry.community,
       manualCheck: Boolean(entry.idCheck),
       attempt: providerStatuses.get(entry.person.id),
-    }),
-  }));
+    });
+    const timing = applicationReviewTiming(entry.person, review, entry.idCheck?.idSubmittedAt, attempt, now);
+    return { ...entry, review, timing, attempt };
+  });
   const readyCases = reviewQueue.filter(entry => entry.review.nextStep.kind === "ready");
   const syncCases = reviewQueue.filter(entry => entry.review.identity === "Awaiting sync");
   const manualCases = reviewQueue.filter(entry => entry.idCheck);
@@ -228,7 +232,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const selectedCase = member ? reviewQueue.find(({ person }) => person.id === member) : undefined;
   if (selectedCase && !visibleQueue.includes(selectedCase)) visibleQueue.push(selectedCase);
   if (area === "applications") {
-    visibleQueue.sort((a, b) => Number(b.review.nextStep.kind === "ready") - Number(a.review.nextStep.kind === "ready"));
+    visibleQueue.sort((a, b) => {
+      const aReady = a.review.nextStep.kind === "ready";
+      const bReady = b.review.nextStep.kind === "ready";
+      if (aReady !== bReady) return Number(bReady) - Number(aReady);
+      if (!aReady) return 0;
+      const aSince = a.timing?.since.getTime() ?? Infinity;
+      const bSince = b.timing?.since.getTime() ?? Infinity;
+      return aSince === bSince ? 0 : aSince - bSince;
+    });
   }
   const [flags, matches] = await Promise.all([
     showMembers ? listHqSafetyFlags() : [],
@@ -317,12 +329,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </form>
         {visibleQueue.length === 0 && <p className="text-ink-muted">No cases match these filters.</p>}
         <div className="space-y-3">
-          {visibleQueue.map(({ person, inviter, idCheck, community, review, date: submitted }, index) => {
+          {visibleQueue.map(({ person, inviter, idCheck, community, review, timing, attempt, submitted }, index) => {
             const providerStatus = focusedApplicant?.person.id === person.id ? diditStatus : null;
-            const { identity, approvalBlocker, nextStep } = providerStatus ? applicationReviewCase(person, {
+            const displayReview = providerStatus ? applicationReviewCase(person, {
               community, manualCheck: Boolean(idCheck), attempt: providerStatuses.get(person.id), providerStatus,
             }) : review;
-            const currentDidit = identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === diditProvider;
+            const { identity, approvalBlocker, nextStep } = displayReview;
+            const displayTiming = providerStatus ? applicationReviewTiming(person, displayReview, idCheck?.idSubmittedAt, attempt, now) : timing;
+            const daysWaiting = displayTiming ? Math.floor((now.getTime() - displayTiming.since.getTime()) / 86400000) : 0;
+            const currentDidit = attempt?.provider === diditProvider;
             const manualApproval = Boolean(idCheck?.memberStatus === "pending" && canReadIdentity && canWrite
               && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt));
             return (
@@ -341,7 +356,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <div><dt className="font-medium">Community approval</dt>
                     <dd>{person.memberStatus === "member" ? "Approved" : person.memberStatus === "rejected" ? "Declined" : "Pending"}</dd></div>
                 </dl>
-                <p className="text-sm">Submitted {date(submitted)} · {Math.max(0, Math.floor((Date.now() - submitted.getTime()) / 86400000))} days waiting</p>
+                {submitted && <p className="text-sm">Submitted {date(submitted)}</p>}
+                {displayTiming && <p className="text-sm">
+                  {displayTiming.label} {date(displayTiming.since)} · {daysWaiting === 0 ? "Less than a day" : `${daysWaiting} ${daysWaiting === 1 ? "day" : "days"}`}
+                </p>}
                 {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
                 {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
                   {inviter ? (deReports ? `Eingeladen von ${who(inviter)}` : `Invited by ${who(inviter)}`)
@@ -365,8 +383,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {currentDidit && person.idCheckStatus !== "verified" && <div className="text-sm">
                 <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
                   className="v6-link inline-flex min-h-11 items-center">Check Didit status</Link>
+                {providerStatus && providerCheckedAt && <p>Provider status checked {providerCheckedAt.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })}</p>}
                 {focusedApplicant?.person.id === person.id && !providerStatus && <p>Didit’s current status could not be retrieved.</p>}
               </div>}
+              {!providerStatus && attempt?.providerObservedAt && <p className="text-sm">
+                Provider update recorded {attempt.providerObservedAt.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })}
+              </p>}
               {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview} switched={switched.has(person.id)}
                 canReview={recentMfa && identitySandboxTester(person.id)}
                 stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}

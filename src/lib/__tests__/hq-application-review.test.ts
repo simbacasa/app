@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationApprovalBlocker, applicationIdentityStatus, applicationReviewCase } from "../hq-application-review";
+import { applicationApprovalBlocker, applicationIdentityStatus, applicationReviewCase, applicationReviewTiming } from "../hq-application-review";
 
 const pending = {
   memberStatus: "pending" as const, idCheckStatus: "none", isBanned: false,
@@ -77,5 +77,41 @@ describe("HQ review queue cases", () => {
     expect(applicationReviewCase({ ...pending, applicationFollowupRequestedAt: new Date() }, {
       community: true, manualCheck: true,
     }).nextStep.label).toBe("Applicant · Reply to the follow-up");
+  });
+});
+
+describe("HQ review timing", () => {
+  const submitted = new Date("2026-12-10T12:00:00Z");
+  const checked = new Date("2026-12-20T12:00:00Z");
+  const reply = new Date("2026-12-22T12:00:00Z");
+  const now = new Date("2026-12-24T12:00:00Z");
+  const applicant = { ...pending, joinRequestedAt: submitted, onboardingProfileAt: submitted,
+    houseRulesAcceptedAt: submitted, idCheckStatus: "verified", idCheckedAt: checked };
+  const options = { community: true, manualCheck: false };
+
+  it("counts time ready from verification or a later follow-up reply", () => {
+    expect(applicationReviewTiming(applicant, applicationReviewCase(applicant, options), null, undefined, now))
+      .toEqual({ label: "Ready since", since: checked });
+    const replied = { ...applicant, applicationFollowupRequestedAt: checked, applicationFollowupAnsweredAt: reply };
+    expect(applicationReviewTiming(replied, applicationReviewCase(replied, options), null, undefined, now)?.since).toEqual(reply);
+  });
+
+  it("uses the follow-up request and manual submission dates for their own states", () => {
+    const waiting = { ...applicant, applicationFollowupRequestedAt: checked };
+    expect(applicationReviewTiming(waiting, applicationReviewCase(waiting, options), null, undefined, now))
+      .toEqual({ label: "Waiting since", since: checked });
+    const manual = applicationReviewCase(applicant, { ...options, manualCheck: true });
+    expect(applicationReviewTiming(applicant, manual, reply, undefined, now))
+      .toEqual({ label: "Ready since", since: reply });
+  });
+
+  it("uses a recorded sync result time and omits unavailable readiness dates", () => {
+    const unknown = { ...applicant, idCheckedAt: null };
+    expect(applicationReviewTiming(unknown, applicationReviewCase(unknown, options), null, undefined, now)).toBeNull();
+    const pendingSync = { ...unknown, idCheckStatus: "none" };
+    const sync = applicationReviewCase(pendingSync, { ...options, attempt: "verified" });
+    expect(applicationReviewTiming(pendingSync, sync, null, { status: "verified", resolvedAt: checked, expiresAt: reply }, now))
+      .toEqual({ label: "Waiting since", since: checked });
+    expect(applicationReviewTiming(pendingSync, sync, null, undefined, now)).toBeNull();
   });
 });

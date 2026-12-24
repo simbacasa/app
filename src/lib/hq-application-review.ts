@@ -66,7 +66,7 @@ function nextReviewStep(
 ) {
   if (person.memberStatus === "rejected") return { kind: "closed", label: "Application declined" } as const;
   if ((community || manualCheck) && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) {
-    return { kind: "applicant", label: "Applicant · Reply to the follow-up" } as const;
+    return { kind: "followup", label: "Applicant · Reply to the follow-up" } as const;
   }
   if (manualCheck) return { kind: "manual", label: "HQ · Review submitted identity check" } as const;
   if (community && !approvalBlocker) return { kind: "ready", label: "HQ · Review application" } as const;
@@ -84,4 +84,48 @@ function nextReviewStep(
       : { kind: "closed", label: "Identity verified" } as const;
     default: return { kind: "applicant", label: "Applicant · Start identity verification" } as const;
   }
+}
+
+type ReviewTiming = Applicant & { idCheckedAt: Date | null };
+type AttemptTiming = { status: string; resolvedAt: Date | null; expiresAt: Date };
+
+export function applicationReviewTiming(
+  person: ReviewTiming,
+  review: ReturnType<typeof applicationReviewCase>,
+  manualSubmittedAt?: Date | null,
+  attempt?: AttemptTiming,
+  now = new Date(),
+) {
+  const followupRequested = person.applicationFollowupRequestedAt;
+  const followupAnswered = followupRequested ? person.applicationFollowupAnsweredAt : null;
+  const latest = (initial: Date, ...dates: (Date | null | undefined)[]) =>
+    dates.reduce<Date>((result, candidate) => candidate && candidate > result ? candidate : result, initial);
+
+  let since: Date | null = null;
+  let label = "Waiting since";
+  if (review.nextStep.kind === "ready" && person.joinRequestedAt) {
+    const identityRequired = person.communityActivationRequired || Boolean(person.invitedById);
+    if (!identityRequired) {
+      since = latest(person.joinRequestedAt, followupAnswered);
+    } else if (person.idCheckedAt) {
+      const onboardingSteps = person.onboardingProfileAt && person.houseRulesAcceptedAt
+        ? latest(person.onboardingProfileAt, person.houseRulesAcceptedAt) : null;
+      const onboarding = onboardingSteps && person.onboardingCompletedAt
+        ? (onboardingSteps < person.onboardingCompletedAt ? onboardingSteps : person.onboardingCompletedAt)
+        : onboardingSteps ?? person.onboardingCompletedAt;
+      if (onboarding) since = latest(person.joinRequestedAt, person.idCheckedAt, onboarding, followupAnswered);
+    }
+    label = "Ready since";
+  } else if (review.nextStep.kind === "followup") {
+    since = followupRequested;
+  } else if (review.nextStep.kind === "manual" && manualSubmittedAt) {
+    since = latest(manualSubmittedAt, followupAnswered);
+    label = "Ready since";
+  } else if (review.nextStep.kind === "sync" && attempt?.status === "verified") {
+    since = attempt.resolvedAt;
+  } else if (review.nextStep.kind === "applicant" && review.identity === "Expired") {
+    if (attempt?.status === "expired") since = attempt.resolvedAt;
+    else if (attempt?.status === "pending" && attempt.expiresAt <= now) since = attempt.expiresAt;
+  }
+  return since && since <= now ? { since, label } : null;
 }

@@ -10,7 +10,7 @@ export async function identitySandboxOverview(userIds: string[]) {
     db.select({
       userId: attempts.userId, id: attempts.id, provider: attempts.provider, status: attempts.status,
       failureReason: attempts.failureReason, createdAt: attempts.createdAt, supersededAt: attempts.supersededAt,
-      expiresAt: attempts.expiresAt, retries: attempts.hostedRetries, queued: attempts.evidenceCleanupQueuedAt, cleaned: attempts.evidenceCleanupCompletedAt,
+      expiresAt: attempts.expiresAt, resolvedAt: attempts.resolvedAt, providerObservedAt: attempts.providerObservedAt, retries: attempts.hostedRetries, queued: attempts.evidenceCleanupQueuedAt, cleaned: attempts.evidenceCleanupCompletedAt,
       redactionRequested: sql<boolean>`exists (select 1 from deletion_cleanup c
         where c.kind='stripe_identity_sandbox' and c.ref = ${attempts.providerApplicationId}::text || ':' || ${attempts.sessionRef}
           and c.provider_requested_at is not null)`,
