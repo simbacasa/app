@@ -8,6 +8,7 @@ import { completeMembershipContact } from "@/lib/membership-support";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipDeclarations, membershipSupportContacts, users } from "@/db/schema";
+import { groupMembershipHistory } from "@/lib/hq-membership-history";
 import { membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution } from "@/lib/membership-contract";
 import { MembershipAdminException } from "@/components/membership-admin-exception";
@@ -60,7 +61,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
   const checkouts = annual.happy + annual.mighty + annual.custom;
   const memberBillingFields = {
     id: users.id, name: users.name, approval: users.memberStatus, idCheck: users.idCheckStatus,
-    billing: membershipBilling.status, amount: membershipBilling.contributionCents,
+    billing: membershipBilling.status, subscription: membershipBilling.subscriptionId, amount: membershipBilling.contributionCents,
     interval: membershipBilling.billingInterval, start: membershipBilling.startsAt, cancel: membershipBilling.cancelAt,
     renewal: membershipBilling.renewalAt, grace: membershipBilling.graceUntil, failedInvoice: membershipBilling.failedInvoiceId,
   };
@@ -82,19 +83,23 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       .from(housingRequests).where(eq(housingRequests.seekerId, owner.id)).orderBy(desc(housingRequests.id)).limit(50),
     db.select().from(listingPublicationEntitlements).where(eq(listingPublicationEntitlements.userId, owner.id))
       .orderBy(desc(listingPublicationEntitlements.id)).limit(75),
-    db.select({ key: membershipBillingMail.key, period: membershipBillingMail.periodAt }).from(membershipBillingMail)
-      .where(and(eq(membershipBillingMail.userId, owner.id), eq(membershipBillingMail.kind, "contract")))
+    db.select({ key: membershipBillingMail.key, periodAt: membershipBillingMail.periodAt }).from(membershipBillingMail)
+      .where(and(eq(membershipBillingMail.userId, owner.id), eq(membershipBillingMail.kind, "contract"), isNotNull(membershipBillingMail.payload)))
       .orderBy(desc(membershipBillingMail.periodAt)),
+    db.select({ data: membershipBillingEvents.details }).from(membershipBillingEvents)
+      .where(and(eq(membershipBillingEvents.userId, owner.id), eq(membershipBillingEvents.kind, "withdrawal")))
+      .orderBy(asc(membershipBillingEvents.createdAt)),
   ]) : null;
 
-  const withdrawals = new Map((details?.[1] ?? []).flatMap(event => {
-    const data = event.details as { declarationId?: string; cents?: number; refundId?: string } | null;
-    return event.kind === "withdrawal" && data?.declarationId ? [[data.declarationId, data] as const] : [];
+  const withdrawals = new Map((details?.[6] ?? []).flatMap(event => {
+    const data = event.data as { declarationId?: string; cents?: number; refundId?: string } | null;
+    return data?.declarationId ? [[data.declarationId, data] as const] : [];
   }));
   const declarations = owner ? await db.select().from(membershipDeclarations)
     .where(or(eq(membershipDeclarations.accountUserId, owner.id),
-      withdrawals.size ? inArray(membershipDeclarations.id, [...withdrawals.keys()]) : undefined))
-    .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
+      withdrawals.size ? and(isNull(membershipDeclarations.accountUserId), inArray(membershipDeclarations.id, [...withdrawals.keys()])) : undefined))
+    .orderBy(desc(membershipDeclarations.submittedAt)) : [];
+  const contracts = groupMembershipHistory(details?.[0] ?? [], declarations, details?.[5] ?? []);
 
   return <div className="mx-auto max-w-4xl px-5 py-8">
     <Link href="/admin" className="v6-link">Back to Admin</Link>
@@ -127,33 +132,49 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         </dd>{owner.renewal && owner.billing === "active" && !owner.cancel && <dd>Renews {billingDate(owner.renewal, "en")}</dd>}
           {owner.cancel && <dd>Scheduled end {billingDate(owner.cancel, "en")}</dd>}</div>
       </dl>
-      {declarations.length > 0 && <section aria-labelledby="membership-timeline">
-        <h3 id="membership-timeline" className="font-medium">Membership declarations</h3>
-        <ul className="divide-y divide-line text-sm">{declarations.map(entry => {
-          const refund = withdrawals.get(entry.id);
-          return <li key={entry.id} className="space-y-1 py-2">
-            <p className="font-medium">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"}</p>
-            <p>Received {billingDate(entry.submittedAt, "en")} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
-            {entry.reviewedAt && <p>Reviewed {billingDate(entry.reviewedAt, "en")}</p>}
-            {entry.effectiveAt && <p>Effective {billingDate(entry.effectiveAt, "en")}</p>}
-            {refund?.refundId && <p>Refund confirmed{typeof refund.cents === "number" ? ` · ${contribution(refund.cents, "en")}` : ""}</p>}
-            {!entry.reviewedAt && entry.kind === "withdraw" && <Link className="v6-link" href={`/admin?view=declarations#declaration-${entry.id}`}>Open withdrawal review</Link>}
-          </li>;
-        })}</ul>
-      </section>}
-      <h3 className="font-medium">Payment and publishing history</h3>
-      <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
-      <ul className="text-sm">{details[0].map((row) => <li key={row.id}>
-        {row.source} · {row.amountCents === null ? "No payment amount" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
-        {hasDownloadableInvoice(row.externalRef) && <> · <a className="v6-link" href={`/api/admin/membership/invoices/${row.id}`}>Invoice PDF</a>
-          {" · "}<a className="v6-link" href={`/api/admin/membership/invoices/${row.id}?original=1`}>Stripe invoice</a></>}
-      </li>)}</ul>
-      {details[5].length > 0 && <><h3 className="font-medium">Contract confirmations</h3>
-        <ul className="text-sm">{details[5].map(record => <li key={record.key}>
-          <a className="v6-link" href={`/api/admin/membership/invoices/contract?${new URLSearchParams({ member: owner.id, key: record.key })}`}>
-            Download confirmation · {billingDate(record.period, "en")}
-          </a>
-        </li>)}</ul></>}
+      <section aria-labelledby="membership-history" className="space-y-2">
+        <h3 id="membership-history" className="font-medium">Contract history</h3>
+        <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
+        {contracts.length === 0 && <p className="text-sm text-ink-muted">No contract history recorded.</p>}
+        {contracts.map(contract => {
+          const current = Boolean(owner.subscription && contract.reference === owner.subscription && owner.billing === "active");
+          const withdrawn = contract.declarations.some(entry => entry.kind === "withdraw" && entry.effectiveAt);
+          const title = current ? "Active membership" : withdrawn ? "Withdrawn contract"
+            : contract.payments.some(row => row.source === "admin") ? "Publishing access granted by HQ"
+            : contract.reference ? "Membership contract" : "Publishing and payment record";
+          return <details key={contract.key} className="border border-line bg-paper p-3">
+            <summary className="cursor-pointer font-medium">{title} · {billingDate(contract.startsAt, "en")}</summary>
+            {contract.reference && <p className="mt-2 break-all text-xs text-ink-muted">Reference {contract.reference}</p>}
+            {contract.confirmations.map(record => <p key={record.key} className="mt-2 text-sm">
+              <a className="v6-link" href={`/api/admin/membership/invoices/contract?${new URLSearchParams({ member: owner.id, key: record.key })}`}>
+                Download contract confirmation
+              </a>
+            </p>)}
+            {contract.payments.length > 0 && <ul className="mt-2 space-y-2 text-sm">{contract.payments.map(row => <li key={row.id}>
+              <p>{row.source === "payment" ? "Payment" : row.source === "admin" ? "HQ grant" : "Voluntary contribution"}
+                {row.amountCents !== null && <> · {contribution(row.amountCents, "en")}</>}</p>
+              <p>{billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}</p>
+              {hasDownloadableInvoice(row.externalRef) && <p>
+                <a className="v6-link" href={`/api/admin/membership/invoices/${row.id}`}>Invoice PDF</a>
+                {" · "}<a className="v6-link" href={`/api/admin/membership/invoices/${row.id}?original=1`}>Stripe invoice</a>
+              </p>}
+            </li>)}</ul>}
+            {contract.declarations.length > 0 && <ul className="mt-2 divide-y divide-line border-t border-line text-sm">{contract.declarations.map(entry => {
+              const refund = withdrawals.get(entry.id);
+              return <li key={entry.id} className="space-y-1 py-2">
+                <p className="font-medium">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"}</p>
+                <p>Received {billingDate(entry.submittedAt, "en")} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
+                {entry.reviewedAt && <p>Reviewed {billingDate(entry.reviewedAt, "en")}</p>}
+                {entry.effectiveAt && <p>Effective {billingDate(entry.effectiveAt, "en")}</p>}
+                {refund?.refundId && <p>Refund confirmed{typeof refund.cents === "number" ? ` · ${contribution(refund.cents, "en")}` : ""}</p>}
+                {entry.kind === "withdraw" && (entry.effectiveAt
+                  ? <a className="v6-link" href={`/api/admin/membership/invoices/withdrawal?${new URLSearchParams({ member: owner.id, declaration: entry.id })}`}>Download withdrawal declaration</a>
+                  : !entry.reviewedAt && <Link className="v6-link" href={`/admin?view=declarations#declaration-${entry.id}`}>Open withdrawal review</Link>)}
+              </li>;
+            })}</ul>}
+          </details>;
+        })}
+      </section>
       <h3 className="font-medium">Posts and launch protection</h3>
       <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
         (index === 0 ? details[2] : details[3]).map((row) => {
