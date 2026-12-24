@@ -2865,3 +2865,49 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   background-size: 100% 3px;
   background-repeat: no-repeat;
 }
+
+/* A compact shared header and quiet reading surface for the application flow. */
+.onboarding-nav {
+  position: relative;
+  height: 0;
+  max-width: 72rem;
+}
+
+.onboarding-nav > div {
+  position: absolute;
+  top: .5rem;
+  inset-inline-end: 1rem;
+}
+
+.onboarding-panel {
+  width: min(100% - 1.5rem, 38rem);
+  margin: 3.75rem auto 1.5rem;
+  padding: clamp(1rem, 3.5vw, 2rem);
+  border: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-paper) 88%, white);
+}
+
+.onboarding-panel h1 {
+  font-weight: 500;
+}
+
+[data-onboarding-header] + main .special-window {
+  border: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-paper) 88%, white);
+  box-shadow: none;
+}
+
+[data-onboarding-header] + main .special-window > .window-title-bar {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-onboarding-header] + main .special-window > .window-title-bar:not(:has(button, select, a, input)) {
+  display: none;
+}
+
+[data-onboarding-header] + main > :first-child:not(.onboarding-panel) {
+  margin-top: 3.75rem;
+}

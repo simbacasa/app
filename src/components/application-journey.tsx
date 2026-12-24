@@ -96,17 +96,13 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
     void go(3, selected);
   }
 
-  return <section className="mx-auto max-w-xl px-4 py-6 sm:px-7 sm:py-9" aria-label="Your application">
-    <div role="group" aria-label={`Step ${milestone + 1} of 5: ${milestones[milestone]}`} className="mx-auto mb-5 flex max-w-48 justify-center gap-1">
-      {milestones.map((name, index) => <span key={name} aria-hidden="true"
-        className={`h-1.5 flex-1 border border-petrol ${index <= milestone ? "bg-petrol" : ""}`} />)}
-    </div>
+  return <section className="onboarding-panel" aria-label="Your application">
     <ApplicationJourneyArt scene={art[step] ?? "seat"} prompt={prompt} />
-    <form onSubmit={submit} className="mx-auto mt-3 max-w-md space-y-4">
+    <form onSubmit={submit} className="mx-auto mt-1 space-y-4">
       <div tabIndex={-1} ref={heading} className="text-center outline-none">
         {step === 0 && <>
           <h1 className="v6-h1 text-balance">We’d love to get to know you.</h1>
-          <p className="mt-2 font-semibold">Behind every home is a person.</p>
+          <p className="mt-2">Behind every home is a person.</p>
           <p className="mt-1">Tell us a bit about yourself.</p>
         </>}
         {step === 1 && <h1 className="v6-h1" id="journey-question">What brings you to SimbaCasa?</h1>}
@@ -123,7 +119,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         </>}
       </div>
       {step === 1 && <>
-        <textarea className="field min-h-24" aria-labelledby="journey-question" aria-describedby="journey-motivation-help"
+        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" aria-describedby="journey-motivation-help"
           placeholder="In your own words…" required maxLength={APPLICATION_MOTIVATION_MAX} value={motivation}
           onChange={event => setDraft({ ...draft, motivation: event.target.value })} />
         <p id="journey-motivation-help" className="text-sm text-ink-muted">A few words are enough.</p>
@@ -138,10 +134,10 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         </button>)}
       </div>}
       {step === 3 && prompt && <>
-        <textarea className="field min-h-24" aria-labelledby="journey-question" placeholder="In your own words…"
+        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" placeholder="In your own words…"
           required maxLength={PROFILE_ANSWER_MAX} value={answer}
           onChange={event => setDraft({ ...draft, answers: { ...answers, [prompt]: event.target.value } })} />
-        <p className="text-right text-sm tabular-nums text-ink-muted">{answer.length} / {PROFILE_ANSWER_MAX}</p>
+        <p className="mx-auto max-w-md text-right text-sm tabular-nums text-ink-muted">{answer.length} / {PROFILE_ANSWER_MAX}</p>
       </>}
       {step === 4 && <div className="space-y-4">
         <label className="block">
@@ -174,6 +170,14 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         {step !== 2 && <button className="btn btn-primary" disabled={busy || (step === 5 && !accepted)}>
           {busy ? "Saving…" : step === 0 ? "Let’s begin" : step === 5 ? "Continue to identity check" : "Continue"}
         </button>}
+      </div>
+      <div role="group" aria-label={`Step ${milestone + 1} of 5: ${milestones[milestone]}`}
+        className="flex items-center justify-center gap-2 font-retro text-base text-petrol">
+        <span className="flex gap-1" aria-hidden="true">
+          {milestones.map((name, index) => <span key={name}
+            className={`size-2 border border-petrol ${index <= milestone ? "bg-petrol" : ""}`} />)}
+        </span>
+        <span aria-hidden="true">{milestone + 1} of 5</span>
       </div>
     </form>
     {rulesOpen && <HouseRulesDialog onClose={() => {

@@ -1,6 +1,5 @@
 import { ApplicationJourney } from "./application-journey";
-import { ApplicationScene } from "./v6/application-scene";
-import { HomeBanner } from "./v3/home-banner";
+import { ApplicationIdentityIntro } from "./onboarding-intros";
 import { ContactUs } from "@/components/contact-us";
 import { ApplicationFollowupForm } from "./application-followup-form";
 import { eligibleForActivation } from "@/lib/community-activation-policy";
@@ -105,22 +104,12 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   if (!de && step === "identity-intro" && viewer.applicationProfile?.littleThing && !viewer.joinRequestedAt
       && viewer.idCheckStatus === "none" && canSubmitIdentity(viewer)) {
-    return <>
-      <HomeBanner quiet />
-      <section className="mx-auto max-w-lg space-y-4 px-5 py-8 text-center">
-        <ApplicationScene scene="identity" />
-        <h1 className="v6-h1">Built on trust.</h1>
-        <p>Knowing who we share our homes with matters. That’s why every member completes an identity check.</p>
-        <Link className="btn btn-primary" href={`/verify?${new URLSearchParams({ next: returnTo })}`}>Verify my identity</Link>
-        <div><Link href="/legal#privacy" className="v6-link inline-flex min-h-11 items-center text-sm">Privacy Notice</Link></div>
-      </section>
-    </>;
+    return <ApplicationIdentityIntro href={`/verify?${new URLSearchParams({ next: returnTo })}`} />;
   }
   if (!de && !failed && viewer.memberStatus === "pending" && !viewer.isBanned && !viewer.joinRequestedAt
       && !viewer.onboardingProfileAt && (!needsInvite || referred || membership === "member")) {
     const identityIntro = `${here}?${new URLSearchParams({ next: returnTo, step: "identity-intro" })}`;
     return <>
-      <HomeBanner quiet />
       <ApplicationJourney code={code} continueHref={identityIntro} profile={viewer.applicationProfile} referred={referred}
         email={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} confirmedEmail={confirmedEmail} />
     </>;

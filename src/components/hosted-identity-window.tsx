@@ -5,7 +5,6 @@ import { IdentityStartForm } from "@/components/identity-start-form";
 import styles from "./hosted-identity-window.module.css";
 import { ContactUs } from "@/components/contact-us";
 import { BackToSimbaCasa } from "@/components/v6/back-link";
-import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { stripeIdentityProvider } from "@/lib/hosted-identity-policy";
 import type { identitySandboxChoices } from "@/lib/identity-sandbox-routing";
@@ -101,8 +100,6 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
   return <div className="mx-auto w-full max-w-[510px] px-3 pt-3 pb-8 sm:px-[18px] sm:pt-8" lang={lang}>
     {!backAction && <BackToSimbaCasa de={de} />}
     <section className={`special-window ${styles.window}`} aria-labelledby="hosted-identity-heading">
-      <WindowTitleBar label={de ? "Deine Bewerbung" : "Your application"} className={styles.titleBar}
-        action={<span className="shrink-0 font-retro text-base sm:text-lg">{de ? "Schritt 2 von 2" : "Step 2 of 2"}</span>} />
       <div className={styles.art}>{poster
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={`/brand/application-journey/${poster}.png`} alt="" width={270} height={90} />

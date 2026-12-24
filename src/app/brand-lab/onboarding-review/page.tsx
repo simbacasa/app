@@ -1,5 +1,5 @@
+import { ApplicationIdentityIntro, InvitationLanding } from "@/components/onboarding-intros";
 import { ApplicationJourney } from "@/components/application-journey";
-import { HomeBanner } from "@/components/v3/home-banner";
 import { InvitationOnlyMessage } from "@/components/invitation-only-message";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -60,14 +60,16 @@ export default async function OnboardingReview({ searchParams }: {
       </details>
       <Link className="v6-link" href={`?state=${state}&lang=${de ? "en" : "de"}`}>{de ? "English" : "Deutsch"}</Link>
     </div>
-    {state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
+    {state === "invitation" && !de ? <InvitationLanding action={<Link className="btn btn-primary" href={review("regular")}>Connect Telegram</Link>} /> :
+      state === "identity" && !de ? <ApplicationIdentityIntro href={review("pending")} /> :
+      state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
       state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
       state === "free-activation" || state === "paid-activation" || state === "profile-active" ?
         <CommunityActivationWindow de={de} active={state === "profile-active"}>
           {state === "profile-active" ? <p>{de ? "Dein Konto ist aktiv." : "Your account is active."}</p> :
             <div inert><JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
         </CommunityActivationWindow> :
-      state === "regular" && !de ? <><HomeBanner quiet /><ApplicationJourney code={null} continueHref={review("identity")} profile={null} preview /></> :
+      state === "regular" && !de ? <ApplicationJourney code={null} continueHref={review("identity")} profile={null} preview /> :
       state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
         <section className="special-window border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
           <WindowTitleBar label="SimbaCasa" />

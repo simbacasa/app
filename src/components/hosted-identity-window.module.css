@@ -5,12 +5,6 @@
   box-shadow: 3px 3px 0 #00525325;
 }
 
-.window .titleBar {
-  min-height: 44px;
-  background: #85b9b6;
-  color: #005253;
-}
-
 .art {
   margin: 10px 10px 0;
   background: #d9e7d9;
