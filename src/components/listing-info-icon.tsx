@@ -1,8 +1,12 @@
 import { Icon, type IconName } from "@/components/v3/kit";
 
-type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity";
+const featureIcons = ["armchair", "bedrooms", "floor-plan", "floor-level", "paw", "document", "smoking", "smoke-free", "dishwasher", "garden", "step-free"] as const;
+type FeatureIcon = typeof featureIcons[number];
+const isFeatureIcon = (name: string): name is FeatureIcon => featureIcons.some(icon => icon === name);
 
-export type ListingFactIconName = IconName | "pixel-house" | "capacity";
+type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity" | FeatureIcon;
+
+export type ListingFactIconName = IconName | "pixel-house" | ListingInfoName | "text-only";
 
 export function ListingInfoIcon({ name, className = "" }: { name: ListingInfoName; className?: string }) {
   // The approved PNGs are kept at their original resolution and colours.
@@ -12,7 +16,12 @@ export function ListingInfoIcon({ name, className = "" }: { name: ListingInfoNam
 }
 
 export function ListingFactIcon({ name, className = "" }: { name: ListingFactIconName; className?: string }) {
+  if (isFeatureIcon(name)) return <ListingInfoIcon name={name} className={className} />;
   switch (name) {
+    case "text-only": return null;
+    case "location":
+    case "dates":
+    case "home-type": return <ListingInfoIcon name={name} className={className} />;
     case "pin": return <ListingInfoIcon name="location" className={className} />;
     case "calendar": return <ListingInfoIcon name="dates" className={className} />;
     case "house":

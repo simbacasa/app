@@ -145,9 +145,9 @@ export default async function RequestPage({ params, searchParams }: {
         ? (de ? "Flexibler Einzug" : "Flexible move-in")
         : copy.flexibleDates });
     }
-    if (request.withPets) facts.push({ icon: "heart", text: copy.withPets });
-    if (request.needsAnmeldung) facts.push({ icon: "pin", text: copy.needsRegistration });
-    if (request.flintaOnly) facts.push({ icon: "verified", text: copy.flinta });
+    if (request.withPets) facts.push({ icon: "paw", text: copy.withPets });
+    if (request.needsAnmeldung) facts.push({ icon: "document", text: copy.needsRegistration });
+    if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
   }
 
   return (

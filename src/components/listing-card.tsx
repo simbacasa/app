@@ -125,7 +125,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
 
 /**
  * How well a near miss fits: a row of pixel blocks filling up like a loading
- * bar, with the percent in VT323. Petrol on petrol tint, no box.
+ * bar, with outlined empty segments and a status label in VT323.
  */
 export function FitMeter({ percent, compact = false, unknown = false, label, locale = "en" }: { percent: number; compact?: boolean; unknown?: boolean; label?: string; locale?: "en" | "de" }) {
   const filled = fitSegments(percent);
@@ -137,7 +137,7 @@ export function FitMeter({ percent, compact = false, unknown = false, label, loc
       <span className="flex gap-[3px]" aria-hidden>
         {Array.from({ length: FIT_SEGMENTS }, (_, i) => (
           <span key={i}
-                className={`fit-seg h-3 w-[7px] ${compact ? "max-md:h-2.5 max-md:w-1.5" : ""} ${i < filled ? "bg-petrol" : "bg-petrol-tint"}`}
+                className={`fit-seg h-3 w-[7px] ${compact ? "max-md:h-2.5 max-md:w-1.5" : ""} ${i < filled ? "bg-petrol" : "border border-petrol"}`}
                 style={{ animationDelay: `${i * 45}ms` }} />
         ))}
       </span>
@@ -258,7 +258,7 @@ function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap
       {listing.roomType === "shared" && listing.flatmateCount ? <span className="inline-flex min-w-0 items-center gap-1">
         <ListingInfoIcon name="people" />{listingDetailCopy[locale].flatmates(listing.flatmateCount)}
       </span> : null}
-      {listing.flintaOnly && <span>FLINTA only</span>}
+      {listing.flintaOnly && <span>FLINTA*</span>}
       {swap && (
         <span className="inline-flex items-center gap-1 text-petrol font-medium"
               title="The host is open to swapping this place">
