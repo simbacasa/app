@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { approvedMemberActivationStatus, applicationApprovalBlocker, applicationIdentityStatus, applicationReviewCase, applicationReviewTiming } from "../hq-application-review";
 
 const pending = {
-  memberStatus: "pending" as const, idCheckStatus: "none", isBanned: false,
+  memberStatus: "pending" as const, idCheckStatus: "none" as const, isBanned: false,
   invitedById: "inviter", communityActivationRequired: true, communityEntrySource: "invitation" as const,
   joinRequestedAt: new Date(), onboardingProfileAt: new Date(), houseRulesAcceptedAt: new Date(),
   onboardingCompletedAt: null, applicationFollowupRequestedAt: null, applicationFollowupAnsweredAt: null,
