@@ -50,7 +50,7 @@ export default async function OnboardingReview({ searchParams }: {
   const text = de ? deBody : enBody;
   const action = de ? deAction : enAction;
   const review = (key: string) => `/brand-lab/onboarding-review?state=${key}&lang=${lang}`;
-  return <div data-focused-screen className="mx-auto max-w-xl px-4 py-8" lang={lang}>
+  return <div data-focused-screen className="mx-auto max-w-[43.5rem] px-4 py-8" lang={lang}>
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3 text-sm">
       <details>
         <summary className="v6-link min-h-9 cursor-pointer">{de ? "Vorschau auswählen" : "Choose a review state"}</summary>

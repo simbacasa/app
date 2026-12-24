@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { preload } from "react-dom";
 import { profilePromptKeys, type ProfilePromptKey } from "@/lib/profile-prompts";
 
 const LION_SPRITES = "/onboarding/lion-original.png";
@@ -63,7 +64,7 @@ function drawSeat(canvas: HTMLCanvasElement){
     [[450,0,1,0],[900,-1,2,1],[1350,-1,3,2],[1800,0,0,2],[2250,1,1,1],[2700,1,2,1],[3150,0,3,0],[3600,0,0,0]].forEach(([ms,tail,steam,glow])=>window.setTimeout(()=>{if(canvas.isConnected){if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)renderRoom();else renderRoom(tail,steam,glow)}},ms));
    }
  };
- lion.src=LION_SPRITES;renderRoom();
+ lion.src=LION_SPRITES;
 }
 function drawMotivationScene(canvas: HTMLCanvasElement){
  const target = canvas.getContext("2d");
@@ -99,7 +100,7 @@ function drawMotivationScene(canvas: HTMLCanvasElement){
    ([[600,true],[1100,false],[1550,true],[2100,false]] as const).forEach(([ms,glow])=>window.setTimeout(()=>{if(canvas.isConnected)paint(glow&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)},ms));
   }
  };
- lion.src=LION_SPRITES;paint();
+ lion.src=LION_SPRITES;
 }
 function drawRulesScene(canvas: HTMLCanvasElement){
  const target = canvas.getContext("2d");
@@ -126,7 +127,7 @@ function drawRulesScene(canvas: HTMLCanvasElement){
   // Original mascot facing the home, keeping the picture friendly and familiar.
   if(lion.complete&&lion.naturalWidth)context.drawImage(lion,0,0,40,26,90,35,40,26);
  }
- lion.onload=paint;lion.src=LION_SPRITES;paint();
+ lion.onload=paint;lion.src=LION_SPRITES;
 }
 function drawLittleThings(canvas: HTMLCanvasElement){
  const target = canvas.getContext("2d");
@@ -162,7 +163,13 @@ function drawQuestionScene(canvas: HTMLCanvasElement, index: number){
   if(symbol.complete&&symbol.naturalWidth)context.drawImage(symbol,0,0,16,16,58,5,32,32);
   if(lion.complete&&lion.naturalWidth){context.save();context.translate(45,18);context.scale(-1,1);context.drawImage(lion,0,0,40,26,0,0,40,26);context.restore();}
  }
- lion.onload=paint;symbol.onload=paint;lion.src=LION_SPRITES;symbol.src=QUESTION_ICONS[index]||QUESTION_ICONS[0];paint();
+ const paintWhenReady = () => {
+  if (lion.naturalWidth && symbol.naturalWidth) paint();
+ };
+ lion.onload = paintWhenReady;
+ symbol.onload = paintWhenReady;
+ lion.src = LION_SPRITES;
+ symbol.src = QUESTION_ICONS[index] ?? QUESTION_ICONS[0];
 }
 function drawContactScene(canvas: HTMLCanvasElement){
  const target = canvas.getContext("2d");
@@ -192,7 +199,7 @@ function drawContactScene(canvas: HTMLCanvasElement){
   r(44,32,4,12,"#d3a153");r(44,43,1,1,"#d3a153");r(47,43,1,1,"#d3a153");
   if(lion.complete&&lion.naturalWidth)context.drawImage(lion,0,0,40,26,88,17,40,26);
  }
- lion.onload=paint;lion.src=LION_SPRITES;paint();
+ lion.onload=paint;lion.src=LION_SPRITES;
 }
 
 const scenes = {
@@ -208,6 +215,8 @@ export function ApplicationJourneyArt({ scene, prompt }: {
   scene: keyof typeof scenes;
   prompt?: ProfilePromptKey;
 }) {
+  preload(LION_SPRITES, { as: "image" });
+  if (prompt) preload(applicationPromptIcons[prompt], { as: "image" });
   const ref = useRef<HTMLCanvasElement>(null);
   const { width, height, draw } = scenes[scene];
   useEffect(() => {
