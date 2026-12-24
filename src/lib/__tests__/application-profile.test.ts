@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applicationQuestions, isApplicationQuestion, saveApplicationAnswer } from "../application-profile";
-import { communityApplicationSchema } from "../community-application";
+import { completeApplicationJourney, applicationQuestions, isApplicationQuestion, saveApplicationAnswer } from "../application-profile";
+import { applicationJourneyDraftSchema, communityApplicationSchema, littleThingSchema } from "../community-application";
 
 const legacy = { referralSource: "friend", motivation: "An earlier answer", socialUrl: null } as const;
 
@@ -25,4 +25,15 @@ describe("private application answers", () => {
     expect(communityApplicationSchema.safeParse({ ...input, motivation: " " }).success).toBe(false);
     expect(communityApplicationSchema.safeParse(input).success).toBe(true);
   });
+});
+
+it("uses canonical prompts, retains the historical answer and discards unselected draft answers", () => {
+  const draft = applicationJourneyDraftSchema.parse({ step: 3, motivation: "", prompt: "littleJoy", email: "", socialUrl: "",
+    answers: { littleJoy: "Tea", homeName: "The reading room" } });
+  const selected = littleThingSchema.parse({ prompt: "littleJoy", answer: " Tea " });
+  expect(littleThingSchema.safeParse({ prompt: "littleJoy", answer: "x".repeat(201) }).success).toBe(false);
+  expect(littleThingSchema.safeParse({ prompt: "other", answer: "Tea" }).success).toBe(false);
+  expect(completeApplicationJourney({ motivation: "Historical answer", question: "home", socialUrl: null, draft }, "Sharing homes", selected))
+    .toEqual({ motivation: "Sharing homes", socialUrl: null, littleThing: selected,
+      previousQuestionAnswer: { question: "home", answer: "Historical answer" } });
 });

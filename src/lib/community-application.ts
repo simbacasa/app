@@ -1,11 +1,39 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { accountEmailInput, prepareAccountEmail } from "./account-email";
-import { APPLICATION_MOTIVATION_MAX, applicationQuestionKeys, saveApplicationAnswer } from "./application-profile";
+import { APPLICATION_MOTIVATION_MAX, applicationQuestionKeys, completeApplicationJourney, saveApplicationAnswer } from "./application-profile";
 import { checkCommunityAccess } from "./onboarding";
-import { normaliseApplicationSocialLink } from "./social-link";
+import { PROFILE_ANSWER_MAX } from "./profile-text";
+import { profilePromptKeys } from "./profile-prompts";
+import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "./social-link";
+
+const promptSchema = z.enum(profilePromptKeys);
+export const applicationJourneyDraftSchema = z.object({
+  step: z.number().int().min(0).max(5),
+  motivation: z.string().max(APPLICATION_MOTIVATION_MAX),
+  prompt: promptSchema.optional(),
+  answers: z.partialRecord(promptSchema, z.string().max(PROFILE_ANSWER_MAX)),
+  email: z.string().max(254),
+  socialUrl: z.string().max(APPLICATION_SOCIAL_LINK_MAX),
+});
+export const littleThingSchema = z.object({
+  prompt: promptSchema,
+  answer: z.string().trim().min(1).max(PROFILE_ANSWER_MAX),
+});
+
+export async function saveCommunityApplicationDraft(user: User, code: string | null, draft: z.infer<typeof applicationJourneyDraftSchema>) {
+  if (user.memberStatus !== "pending" || user.joinRequestedAt) return false;
+  const access = await checkCommunityAccess(user, code);
+  if (!access.ok) return false;
+  const [saved] = await getDb().update(users).set({
+    applicationProfile: sql`coalesce(${users.applicationProfile}, '{"motivation":"","socialUrl":null}'::jsonb) || ${JSON.stringify({ draft })}::jsonb`,
+    updatedAt: new Date(),
+  }).where(and(eq(users.id, user.id), eq(users.memberStatus, "pending"), eq(users.isBanned, false),
+    isNull(users.joinRequestedAt), isNull(users.onboardingProfileAt))).returning({ id: users.id });
+  return Boolean(saved);
+}
 
 export const communityApplicationSchema = z.object({
   question: z.enum(applicationQuestionKeys).optional(),
@@ -24,13 +52,13 @@ export const communityApplicationSchema = z.object({
   de: z.boolean().optional(),
 });
 
-export async function submitCommunityApplication(user: User, input: z.infer<typeof communityApplicationSchema>) {
+export async function submitCommunityApplication(user: User, input: z.infer<typeof communityApplicationSchema> & { littleThing?: z.infer<typeof littleThingSchema> }) {
   const access = await checkCommunityAccess(user, input.code);
   if (!access.ok) return { status: access.code ?? "invalid-invitation" } as const;
   const result = await getDb().transaction(async tx => {
     const [current] = await tx.select().from(users).where(and(eq(users.id, user.id), eq(users.isBanned, false),
       ne(users.memberStatus, "rejected"), isNull(users.onboardingCompletedAt))).for("update");
-    if (!current) return { status: "unavailable" } as const;
+    if (!current || (input.littleThing && (current.memberStatus !== "pending" || current.joinRequestedAt))) return { status: "unavailable" } as const;
     // The application keeps an address that is already confirmed.
     const delivery = current.accountEmail && current.accountEmailVerifiedAt
       ? { status: "verified" } as const
@@ -40,7 +68,9 @@ export async function submitCommunityApplication(user: User, input: z.infer<type
     const now = new Date();
     const [saved] = await tx.update(users).set({
       applicationProfile: {
-        ...saveApplicationAnswer(current.applicationProfile, input.motivation, input.question),
+        ...(input.littleThing
+          ? completeApplicationJourney(current.applicationProfile, input.motivation, input.littleThing)
+          : saveApplicationAnswer(current.applicationProfile, input.motivation, input.question)),
         socialUrl: input.socialUrl === undefined ? current.applicationProfile?.socialUrl ?? null : input.socialUrl,
       },
       accountEmailRequired: true,

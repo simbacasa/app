@@ -10,7 +10,7 @@ import { signIn } from "@/lib/auth-client";
 
 interface TestMember { id: string; label: string; note: string }
 
-export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false, explainMessages = false, autoStart = false }: {
+export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false, explainMessages = false, autoStart = false, connectLabel }: {
   telegram: boolean;
   testMembers: readonly TestMember[];
   testCodeRequired: boolean;
@@ -20,6 +20,7 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   de?: boolean;
   explainMessages?: boolean;
   autoStart?: boolean;
+  connectLabel?: string;
   children: ReactNode;
 }) {
   const telegramError = de ? "Die Verbindung zu Telegram hat nicht geklappt. Versuch es bitte noch einmal." : "We couldn’t connect to Telegram. Please try again.";
@@ -101,7 +102,7 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
         <button type="button" onClick={startTelegram} disabled={!telegram || busy}
                 className="btn btn-primary min-h-11 w-full gap-2">
           <TelegramIcon />
-          {de ? "Mit Telegram fortfahren" : "Continue with Telegram"}
+          {connectLabel ?? (de ? "Mit Telegram fortfahren" : "Continue with Telegram")}
         </button>
       )}
       {!telegram && (
