@@ -73,14 +73,23 @@ export function membershipContractOrigin(env = process.env) {
 }
 
 export function renderMembershipContract(confirmation: Confirmation, site: string): Promise<Buffer> {
-  const snapshot = readSnapshot(confirmation);
+  return renderMembershipDocument(readSnapshot(confirmation), site);
+}
+
+export function renderMembershipWithdrawal(receipt: string, locale: MembershipLocale, site: string) {
+  const title = locale === "de" ? "Dein Widerruf" : "Your withdrawal declaration";
+  return renderMembershipDocument({ locale, title, summary: null, sections: [{ heading: "", body: receipt }] }, site, true);
+}
+
+function renderMembershipDocument(snapshot: ReturnType<typeof readSnapshot>, site: string, withdrawal = false): Promise<Buffer> {
   const language = copy[snapshot.locale];
+  const de = snapshot.locale === "de";
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 108, bottom: 69, left: margin, right: margin },
     bufferPages: true,
     lang: snapshot.locale,
-    info: { Title: language.title, Author: "SimbaCasa" },
+    info: { Title: withdrawal ? snapshot.title : language.title, Author: "SimbaCasa" },
   });
   const chunks: Buffer[] = [];
   const buffer = new Promise<Buffer>((resolve, reject) => {
@@ -180,7 +189,8 @@ export function renderMembershipContract(confirmation: Confirmation, site: strin
     doc.y += 10;
   }
 
-  const paths = ["/profile/membership", "/membership/cancel", "/membership/withdraw"];
+  const paths = withdrawal ? ["/withdrawal-information"] : ["/profile/membership", "/membership/cancel", "/membership/withdraw"];
+  const actions = withdrawal ? (de ? ["Widerrufsbelehrung", "Kontakt"] : ["Withdrawal information", "Contact"]) : language.actions;
   const host = new URL(site).origin;
   const destinations = [...paths.map(path => `${host}${path}?lang=${snapshot.locale}`), "hello@simbacasa.com"];
   const innerWidth = width - 26;
@@ -191,9 +201,9 @@ export function renderMembershipContract(confirmation: Confirmation, site: strin
   const linksTop = doc.y;
   panel(linksTop, linksHeight, language.links);
   let linkY = linksTop + 33;
-  for (const [index, label] of language.actions.entries()) {
+  for (const [index, label] of actions.entries()) {
     const url = destinations[index];
-    const link = index === 3 ? `mailto:${url}` : url;
+    const link = index === paths.length ? `mailto:${url}` : url;
     font("pixel", 12.5, petrol);
     text(label, margin + 13, linkY, innerWidth, { link });
     font("body", 9.5, petrol);
@@ -210,7 +220,8 @@ export function renderMembershipContract(confirmation: Confirmation, site: strin
     const footer = doc.page.height - 55;
     line(margin, footer, right);
     font("pixel", 11, petrol);
-    doc.text(language.footer, margin, footer + 8, { lineBreak: false });
+    const footerLabel = withdrawal ? (de ? "SIMBACASA · WIDERRUF" : "SIMBACASA · WITHDRAWAL") : language.footer;
+    doc.text(footerLabel, margin, footer + 8, { lineBreak: false });
     const pageNumber = `${index + 1} / ${count}`;
     doc.text(pageNumber, right - doc.widthOfString(pageNumber), footer + 8, { lineBreak: false });
     font("italic", 8.5, muted);
