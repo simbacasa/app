@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { hidingReasons } from "@/lib/post-moderation-policy";
 import { RetroDialog } from "./v6/retro-dialog";
 
-type Choice = { action: string; label: string; danger?: boolean };
+type Choice = { action: string; label: string; danger?: boolean; primary?: boolean };
 
 export function HqActions({ choices, target }: {
   choices: readonly Choice[];
@@ -56,7 +56,7 @@ export function HqActions({ choices, target }: {
 
   return <>
     <div className="flex flex-wrap gap-2">
-      {choices.map(choice => <button key={choice.action} type="button" className={choice.danger ? "btn btn-danger" : "btn btn-secondary"}
+      {choices.map(choice => <button key={choice.action} type="button" className={choice.danger ? "btn btn-danger" : choice.primary ? "btn btn-primary" : "btn btn-secondary"}
         onClick={() => { setReason(""); setReasonCode(""); setNotes(""); setQuestion(""); setMemberExplanation(""); setError(""); select(choice); }}>{choice.label}</button>)}
     </div>
     {selected && <RetroDialog title={selected.label} onClose={() => select(null)} busy={busy} lockScroll>

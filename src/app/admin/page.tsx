@@ -367,10 +367,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <article id={`application-${encodeURIComponent(person.id)}`} key={person.id} className="border border-line bg-paper p-4">
               <div className="flex items-start gap-3">
                 <AvatarZoom name={person.name} image={person.image} size={44} />
-                <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
-                <p className="mt-1 text-sm font-medium text-petrol">{nextStep.label}</p>
-                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"}</p>
-                {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}
+                <div className="min-w-0">
+                  <h3 className="v6-h2">{person.name ?? "No name"}</h3>
+                  <p className="text-sm break-words">{person.telegramHandle ?? "No Telegram username"}</p>
+                  {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
+                  {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
+                    {inviter ? <>{deReports ? "Eingeladen von " : "Invited by "}
+                      {owner ? <Link href={hqMemberUrl(inviter.id)} className="v6-link">{who(inviter)}</Link> : who(inviter)}
+                    </> : (deReports ? "Zugang über eine persönliche Einladung" : "Admission route: personal invitation")}
+                  </p>}
+                  {owner && <Link href={hqMemberUrl(person.id)} className="v6-link text-sm">View member record</Link>}
+                </div>
+              </div>
+              <ApplicationDetails application={person.applicationProfile} de={deReports} />
+              {person.bio && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{person.bio}</p>}
+              <section className="mt-4 border-t border-line pt-3">
+                <p className="text-sm font-medium text-petrol">{nextStep.label}</p>
                 <dl className="my-2 grid gap-2 text-sm sm:grid-cols-3">
                   <div><dt className="font-medium">Email confirmation</dt>
                     <dd>{person.accountEmailVerifiedAt ? "Confirmed" : accountEmailNeeded(person) ? "Required for activation" : "Unconfirmed"}</dd></div>
@@ -383,17 +395,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {displayTiming && <p className="text-sm">
                   {displayTiming.label} {date(displayTiming.since)} · {daysWaiting === 0 ? "Less than a day" : `${daysWaiting} ${daysWaiting === 1 ? "day" : "days"}`}
                 </p>}
-                {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
-                {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
-                  {inviter ? <>{deReports ? "Eingeladen von " : "Invited by "}
-                    {owner ? <Link href={hqMemberUrl(inviter.id)} className="v6-link">{who(inviter)}</Link> : who(inviter)}
-                  </> : (deReports ? "Zugang über eine persönliche Einladung" : "Admission route: personal invitation")}
-                </p>}
-                {owner && <Link href={hqMemberUrl(person.id)} className="v6-link text-sm">View member record</Link>}
                 <p className="text-sm">{person.houseRulesAcceptedAt ? `House Rules accepted ${date(person.houseRulesAcceptedAt)}` : "House Rules acceptance not recorded"}</p>
                 {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
-                </div>
-              </div>
+              </section>
               {matchesByApplicant.has(person.id) && <div className="my-3 border border-petrol bg-paper p-3 text-sm">
                 <p className="font-medium">Previous account flagged</p>
                 <p>Manual review required</p>
@@ -404,7 +408,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {match.context && <span className="block whitespace-pre-wrap">{match.context}</span>}
                 </p>)}
               </div>}
-              <ApplicationDetails application={person.applicationProfile} de={deReports} />
               {currentDidit && person.idCheckStatus !== "verified" && <div className="text-sm">
                 <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
                   className="v6-link inline-flex min-h-11 items-center">Check Didit status</Link>
@@ -436,17 +439,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <p className="whitespace-pre-wrap">{person.applicationFollowupQuestion}</p>
                 {person.applicationFollowupAnswer && <p className="whitespace-pre-wrap">{person.applicationFollowupAnswer}</p>}
               </div>}
-              <div className="mt-3 space-y-2">
-                {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
-                  <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
+              <div className="mt-4 space-y-2 border-t border-line pt-3">
+                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} manualApproval={manualApproval}
+                  canRequestInfo={!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt)}
                   approvalBlocker={approvalBlocker} />}
                 {person.memberStatus === "pending" && !manualApproval && (!canWrite || !community) && <UnavailableApplicationApproval reason={
                   !canWrite ? "This HQ session has read-only access." :
                     identity === "Verified" ? "This application has not reached the community approval queue." :
                       identityStatusExplanation(identity)
                 } />}
-                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
               {visibleQueue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(visibleQueue[index + 1].person.id)}`}>Next application ›</a>}
             </article>
