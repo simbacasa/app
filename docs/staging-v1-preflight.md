@@ -1,5 +1,16 @@
 # SimbaCasa V1.0 staging preflight
 
+## 24 December hosted acceptance checkpoint
+
+GitHub and Vercel identify staging as `6ab4e0e`. See the [engineering handover](v1-engineering-handover.md) for reproduction steps, inbox evidence and outstanding acceptance, and the [branch reconciliation](v1-branch-reconciliation.md) for the selective candidate integration.
+
+- The hosted privacy notice names Geoapify in English and German. Explore applies Berlin, Bali and Tuscany and carries the Berlin location into Home Seekers. Berlin and Hamburg are selectable in the offer and search editors respectively. The city-only endpoint does not serve as a standalone neighbourhood lookup. Neukölln worked through the Home Offer’s Berlin neighbourhood selector.
+- Both new support emails appeared in Outlook. HQ marks contact `SC-V1-CONTACT-1224` and report #4 `SC-V1-REPORT-1224` as **Sent to provider**.
+- HQ confirms Gil **Verified with Didit** and **member**. A new synthetic identity attempt is unnecessary for this record.
+- Ezequiel reports 0090 applied. Reconfirm the hosted ledger before closing database acceptance. Keep 0091 subject to its existing staging approval. A successful app deployment alone does not establish either ledger entry.
+- Keep Finn’s contract history intact. Eli’s fresh Sandbox purchase and withdrawal, two-party stay reviews and hosted Search Alert delivery still require their acceptance checks below.
+
+
 **Code candidate ready for joint review. Staging acceptance and deployment remain gated.** The application audited in this pass is [`7c3ec31db7476c6f1fe09efa9d1eca8fbbb8e8cb`](https://github.com/simbacasa/app/commit/7c3ec31db7476c6f1fe09efa9d1eca8fbbb8e8cb). This audit updates the handover only. [Draft PR #7](https://github.com/simbacasa/app/pull/7) tracks the release branch tip. Remote staging was verified at `235b32b0bb87b42e79dc707c2cfad0be813e8fbb` and the proposed target remains [SimbaCasa staging](https://staging.simbacasa.com).
 
 No hosted database, deployment, live billing or real notification settings were changed.

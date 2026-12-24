@@ -1,5 +1,19 @@
 # V1.0 staging and candidate reconciliation
 
+## 24 December implementation update
+
+The comparison starts at hosted staging `6ab4e0e` and candidate `5dc30d9`. The candidate and isolated local preview selectively incorporate Ezequiel’s `8d7c386` and `b23d601` and the saved-drafts change `573d063` already merged into staging. Runtime source matches staging apart from a whitespace difference in membership renewal. The candidate retains its archived artwork and its environment-specific deployment guard. The original working checkout was left intact.
+
+| Area | Reconciled state |
+| --- | --- |
+| Dependencies and sign-in | Staging lockfile preserved. Next.js 16.5.3, better-auth 1.7.32 and sharp 0.35.6. Server session lookup no longer asks Telegram for sign-in settings. |
+| Location and AI | Geoapify, region suggestions, saved neighbourhood coordinates, bilingual privacy text and the revised structured AI extraction are aligned. Geoapify and Anthropic credentials remain environment-specific. |
+| Support and stays | Reviews and support delivery follow the updated staging implementation. Provider acceptance and actual receipt are tracked separately in the [engineering handover](v1-engineering-handover.md). |
+| Search Alerts | The staged 0090 SQL and optimised before/after matcher are aligned. The hosted no-match-to-match delivery matrix is still open. |
+| Private drafts | 0091 and its application code are aligned. This accepts the implementation into source control. Hosted migration approval and ledger verification remain separate. No migration or provider setting was changed. |
+
+## Earlier reconciliation
+
 Compared staging `3789891` with release candidate `218e505` against the approved [V1.0 decisions](DECISIONS.md). The reconciliation uses explicit file selections and manual resolution of the edited-offer matching paths.
 
 | Area | Disposition |
