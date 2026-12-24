@@ -5,9 +5,9 @@ import { hqFreshOwner, hqPageAdmin, hqCanWrite, recordHqOutcome, requireHqWrite 
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { completeMembershipContact } from "@/lib/membership-support";
-import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipSupportContacts, users } from "@/db/schema";
+import { housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipDeclarations, membershipSupportContacts, users } from "@/db/schema";
 import { membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution } from "@/lib/membership-contract";
 import { MembershipAdminException } from "@/components/membership-admin-exception";
@@ -58,16 +58,21 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
     average: sql<number | null>`round(avg((details->>'amountCents')::numeric) filter (where kind in ('annual-first-payment', 'annual-renewal')))`,
   }).from(membershipBillingEvents).where(sql`kind in ('renewal-consent', 'annual-first-payment', 'annual-renewal', 'cancel')`);
   const checkouts = annual.happy + annual.mighty + annual.custom;
-  const people = await db.select({
+  const memberBillingFields = {
     id: users.id, name: users.name, approval: users.memberStatus, idCheck: users.idCheckStatus,
     billing: membershipBilling.status, amount: membershipBilling.contributionCents,
     interval: membershipBilling.billingInterval, start: membershipBilling.startsAt, cancel: membershipBilling.cancelAt,
     renewal: membershipBilling.renewalAt, grace: membershipBilling.graceUntil, failedInvoice: membershipBilling.failedInvoiceId,
-  }).from(users).leftJoin(membershipBilling, eq(membershipBilling.userId, users.id))
-    .where(query ? or(eq(users.id, query), ilike(users.name, `%${query}%`)) : undefined)
-    .orderBy(desc(users.createdAt)).limit(100);
-  const [owner] = typeof member === "string" ? await db.select({ id: users.id, name: users.name }).from(users)
+  };
+  const failedOnly = params.tab === "failed";
+  const memberSearch = query ? or(eq(users.id, query), ilike(users.name, `%${query}%`)) : undefined;
+  const [owner] = typeof member === "string" ? await db.select(memberBillingFields).from(users)
+    .leftJoin(membershipBilling, eq(membershipBilling.userId, users.id))
     .where(eq(users.id, member)).limit(1) : [];
+  const people = member ? [] : await db.select(memberBillingFields).from(users)
+    .leftJoin(membershipBilling, eq(membershipBilling.userId, users.id))
+    .where(and(memberSearch, failedOnly ? isNotNull(membershipBilling.failedInvoiceId) : undefined))
+    .orderBy(desc(users.createdAt)).limit(100);
   const details = owner ? await Promise.all([
     membershipHistory(owner.id),
     db.select().from(membershipBillingEvents).where(eq(membershipBillingEvents.userId, owner.id)).orderBy(desc(membershipBillingEvents.createdAt)).limit(75),
@@ -82,10 +87,103 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       .orderBy(desc(membershipBillingMail.periodAt)),
   ]) : null;
 
+  const withdrawals = new Map((details?.[1] ?? []).flatMap(event => {
+    const data = event.details as { declarationId?: string; cents?: number; refundId?: string } | null;
+    return event.kind === "withdrawal" && data?.declarationId ? [[data.declarationId, data] as const] : [];
+  }));
+  const declarations = owner ? await db.select().from(membershipDeclarations)
+    .where(or(eq(membershipDeclarations.accountUserId, owner.id),
+      withdrawals.size ? inArray(membershipDeclarations.id, [...withdrawals.keys()]) : undefined))
+    .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
+
   return <div className="mx-auto max-w-4xl px-5 py-8">
     <Link href="/admin" className="v6-link">Back to Admin</Link>
     <h1 className="v6-h1 mt-4">Membership</h1>
     <Link href="/admin/membership?tab=invoices" className="v6-link">Invoices</Link>
+    {member && <Link href="/admin/membership" className="v6-link ml-4">Back to memberships</Link>}
+    {member && !owner && <p className="mt-4">Membership record not found.</p>}
+    {!member && <>
+      <nav className="my-4 flex flex-wrap gap-4" aria-label="Membership work">
+        <Link href="/admin?view=declarations" className="v6-link">Membership declarations</Link>
+        <Link href={failedOnly ? "/admin/membership" : "/admin/membership?tab=failed"} className="v6-link">
+          {failedOnly ? "All members" : "Failed payments"}
+        </Link>
+      </nav>
+    <form className="my-4 flex flex-wrap items-end gap-3">
+      {failedOnly && <input type="hidden" name="tab" value="failed" />}
+      <label className="grow"><span className="label">Find by name or account ID</span>
+        <input className="field" name="q" defaultValue={query} /></label>
+      <button className="btn btn-secondary">Search</button>
+    </form>
+    </>}
+    {owner && details && <section className="card mt-4 space-y-4 p-5">
+      <h2 className="v6-h2">{owner.name ?? owner.id}</h2>
+      <Link className="v6-link" href={`/admin?view=members&member=${encodeURIComponent(owner.id)}#member-detail`}>Open member profile</Link>
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <div><dt className="font-medium">Community</dt><dd className="capitalize">{owner.approval}</dd></div>
+        <div><dt className="font-medium">Identity verification</dt><dd className="capitalize">{owner.idCheck}</dd></div>
+        <div><dt className="font-medium">Paid membership</dt><dd className="capitalize">
+          {owner.billing?.replaceAll("_", " ") ?? "No recurring subscription"}
+        </dd>{owner.renewal && owner.billing === "active" && !owner.cancel && <dd>Renews {billingDate(owner.renewal, "en")}</dd>}
+          {owner.cancel && <dd>Scheduled end {billingDate(owner.cancel, "en")}</dd>}</div>
+      </dl>
+      {declarations.length > 0 && <section aria-labelledby="membership-timeline">
+        <h3 id="membership-timeline" className="font-medium">Membership declarations</h3>
+        <ul className="divide-y divide-line text-sm">{declarations.map(entry => {
+          const refund = withdrawals.get(entry.id);
+          return <li key={entry.id} className="space-y-1 py-2">
+            <p className="font-medium">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"}</p>
+            <p>Received {billingDate(entry.submittedAt, "en")} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
+            {entry.reviewedAt && <p>Reviewed {billingDate(entry.reviewedAt, "en")}</p>}
+            {entry.effectiveAt && <p>Effective {billingDate(entry.effectiveAt, "en")}</p>}
+            {refund?.refundId && <p>Refund confirmed{typeof refund.cents === "number" ? ` · ${contribution(refund.cents, "en")}` : ""}</p>}
+            {!entry.reviewedAt && entry.kind === "withdraw" && <Link className="v6-link" href={`/admin?view=declarations#declaration-${entry.id}`}>Open withdrawal review</Link>}
+          </li>;
+        })}</ul>
+      </section>}
+      <h3 className="font-medium">Payment and publishing history</h3>
+      <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
+      <ul className="text-sm">{details[0].map((row) => <li key={row.id}>
+        {row.source} · {row.amountCents === null ? "No payment amount" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
+        {hasDownloadableInvoice(row.externalRef) && <> · <a className="v6-link" href={`/api/admin/membership/invoices/${row.id}`}>Invoice PDF</a>
+          {" · "}<a className="v6-link" href={`/api/admin/membership/invoices/${row.id}?original=1`}>Stripe invoice</a></>}
+      </li>)}</ul>
+      {details[5].length > 0 && <><h3 className="font-medium">Contract confirmations</h3>
+        <ul className="text-sm">{details[5].map(record => <li key={record.key}>
+          <a className="v6-link" href={`/api/admin/membership/invoices/contract?${new URLSearchParams({ member: owner.id, key: record.key })}`}>
+            Download confirmation · {billingDate(record.period, "en")}
+          </a>
+        </li>)}</ul></>}
+      <h3 className="font-medium">Posts and launch protection</h3>
+      <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
+        (index === 0 ? details[2] : details[3]).map((row) => {
+          const publication = details[4].find((item) => item.postId === row.id && item.kind === kind);
+          return <li key={`${kind}:${row.id}`}>{kind} #{row.id} · {row.title} · {row.status}
+            {row.free ? " · launch-protected" : publication ? ` · ${publication.source}${publication.paymentId ? `, payment #${publication.paymentId}` : ""}` : " · no recorded publication source"}</li>;
+        }))}</ul>
+      <details><summary className="cursor-pointer font-medium">Audit history</summary>
+      <ul className="space-y-2 text-sm">{details[1].map((entry) => <li key={entry.key} className="break-all">
+        {entry.createdAt.toISOString()} · {entry.kind} · {entry.key}
+        <details><summary>Details</summary><pre className="whitespace-pre-wrap">{JSON.stringify(entry.details, null, 2)}</pre></details>
+      </li>)}</ul></details>
+      {hqCanWrite(admin) && <MembershipAdminException userId={owner.id} grants={details[0].filter((row) => row.source === "admin" && row.endsAt > new Date()).map((row) => row.id)} />}
+    </section>}
+    {!member && <>
+    {people.length === 0 && <p>No matching members.</p>}
+    <ul className="mt-6 divide-y divide-line border-y border-line">
+      {people.map((person) => <li key={person.id} className="py-3">
+        <Link href={`/admin/membership?${new URLSearchParams({ member: person.id, ...(query ? { q: query } : {}) })}`} className="v6-link">{person.name ?? person.id}</Link>
+        <p className="text-sm">Community {person.approval} · ID {person.idCheck} · Billing {person.billing ?? "no recurring subscription"}</p>
+        <p className="text-sm">
+          {person.amount !== null && <>{"Membership contribution"} · {contribution(person.amount, "en")} / {person.interval ?? "period"} incl. VAT · </>}
+          {person.start && <>Started {billingDate(person.start, "en")} · </>}
+          {person.cancel && <>Cancellation takes effect {billingDate(person.cancel, "en")} · </>}
+          {person.renewal && <>Renewal {billingDate(person.renewal, "en")} · </>}
+          {person.grace && <>Payment retry window through {billingDate(person.grace, "en")} · </>}
+          {person.failedInvoice && "Failed renewal on file"}
+        </p>
+      </li>)}
+    </ul>
     <section id="membership-support-queue" className="my-6" aria-labelledby="membership-support-queue-title">
       <h2 id="membership-support-queue-title" className="v6-h2 text-petrol">Private membership contact requests</h2>
       <p className="mt-2 text-sm">Contact the member privately. Use an approved secure channel for any evidence. This queue records only the request and whether the team has made contact.</p>
@@ -109,53 +207,6 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         {annual.average !== null && <> · Average paid contribution {contribution(Number(annual.average), "en")}</>}
       </p>
     </section>
-    <form className="my-4 flex flex-wrap items-end gap-3">
-      <label className="grow"><span className="label">Find by name or account ID</span>
-        <input className="field" name="q" defaultValue={query} /></label>
-      <button className="btn btn-secondary">Search</button>
-    </form>
-    {owner && details && <section className="card space-y-4 p-5">
-      <h2 className="v6-h2">{owner.name ?? owner.id}</h2>
-      <h3 className="font-medium">Payment and publishing history</h3>
-      <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
-      <ul className="text-sm">{details[0].map((row) => <li key={row.id}>
-        {row.source} · {row.amountCents === null ? "No payment amount" : contribution(row.amountCents, "en")} · {billingDate(row.startsAt, "en")} to {billingDate(row.endsAt, "en")}
-        {hasDownloadableInvoice(row.externalRef) && <> · <a className="v6-link" href={`/api/admin/membership/invoices/${row.id}`}>Invoice PDF</a>
-          {" · "}<a className="v6-link" href={`/api/admin/membership/invoices/${row.id}?original=1`}>Stripe invoice</a></>}
-      </li>)}</ul>
-      {details[5].length > 0 && <><h3 className="font-medium">Contract confirmations</h3>
-        <ul className="text-sm">{details[5].map(record => <li key={record.key}>
-          <a className="v6-link" href={`/api/admin/membership/invoices/contract?${new URLSearchParams({ member: owner.id, key: record.key })}`}>
-            Download confirmation · {billingDate(record.period, "en")}
-          </a>
-        </li>)}</ul></>}
-      <h3 className="font-medium">Posts and launch protection</h3>
-      <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
-        (index === 0 ? details[2] : details[3]).map((row) => {
-          const publication = details[4].find((item) => item.postId === row.id && item.kind === kind);
-          return <li key={`${kind}:${row.id}`}>{kind} #{row.id} · {row.title} · {row.status}
-            {row.free ? " · launch-protected" : publication ? ` · ${publication.source}${publication.paymentId ? `, payment #${publication.paymentId}` : ""}` : " · no recorded publication source"}</li>;
-        }))}</ul>
-      <h3 className="font-medium">Audit history</h3>
-      <ul className="space-y-2 text-sm">{details[1].map((entry) => <li key={entry.key} className="break-all">
-        {entry.createdAt.toISOString()} · {entry.kind} · {entry.key}
-        <details><summary>Details</summary><pre className="whitespace-pre-wrap">{JSON.stringify(entry.details, null, 2)}</pre></details>
-      </li>)}</ul>
-      {hqCanWrite(admin) && <MembershipAdminException userId={owner.id} grants={details[0].filter((row) => row.source === "admin" && row.endsAt > new Date()).map((row) => row.id)} />}
-    </section>}
-    <ul className="mt-6 divide-y divide-line border-y border-line">
-      {people.map((person) => <li key={person.id} className="py-3">
-        <Link href={`/admin/membership?${new URLSearchParams({ member: person.id, ...(query ? { q: query } : {}) })}`} className="v6-link">{person.name ?? person.id}</Link>
-        <p className="text-sm">Community {person.approval} · ID {person.idCheck} · Billing {person.billing ?? "no recurring subscription"}</p>
-        <p className="text-sm">
-          {person.amount !== null && <>{"Membership contribution"} · {contribution(person.amount, "en")} / {person.interval ?? "period"} incl. VAT · </>}
-          {person.start && <>Started {billingDate(person.start, "en")} · </>}
-          {person.cancel && <>Cancellation takes effect {billingDate(person.cancel, "en")} · </>}
-          {person.renewal && <>Renewal {billingDate(person.renewal, "en")} · </>}
-          {person.grace && <>Payment retry window through {billingDate(person.grace, "en")} · </>}
-          {person.failedInvoice && "Failed renewal on file"}
-        </p>
-      </li>)}
-    </ul>
+    </>}
   </div>;
 }
