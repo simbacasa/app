@@ -1,5 +1,4 @@
-import Image from "next/image";
-import { HomeBanner } from "./v3/home-banner";
+import { InvitationLanding } from "./onboarding-intros";
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
@@ -24,22 +23,11 @@ type EntryProps = {
 };
 
 export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
-  if (invited && !embedded && !de) return <>
-    <HomeBanner quiet />
-    <section className="mx-auto max-w-md space-y-3 px-5 py-8 text-center">
-      <h1 className="v6-h3" aria-label="You’ve been invited to SimbaCasa">You’ve been invited to</h1>
-      <Image src="/brand/simbacasa-golden-wordmark.webp" alt="SimbaCasa" width={260} height={72}
-        className="mx-auto h-auto max-w-full object-contain" />
-      <p className="italic">Feeling Home, Wherever You Are!</p>
-      <ApplicationScene scene="invitation" />
-      <p>Connect Telegram to start your application.</p>
-      <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
-        <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
-      </Suspense>
-      <Link href="/legal#privacy" className="v6-link inline-flex min-h-11 items-center text-sm">Privacy Notice</Link>
-      {children}
-    </section>
-  </>;
+  if (invited && !embedded && !de) return <InvitationLanding action={
+    <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
+      <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
+    </Suspense>
+  }>{children}</InvitationLanding>;
   const Heading = embedded ? "h3" : "h1";
   const content = (
     <>

@@ -214,5 +214,5 @@ export function ApplicationJourneyArt({ scene, prompt }: {
     if (ref.current) draw(ref.current, prompt ? profilePromptKeys.indexOf(prompt) : 0);
   }, [draw, prompt]);
   return <canvas key={scene} ref={ref} width={width} height={height} aria-hidden="true"
-    className="mx-auto block h-auto w-full max-w-[16rem] [image-rendering:pixelated]" />;
+    className="mx-auto block h-auto w-full max-w-[19rem] [image-rendering:pixelated]" />;
 }

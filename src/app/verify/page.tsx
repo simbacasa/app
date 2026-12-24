@@ -115,8 +115,7 @@ export default async function VerifyPage({ searchParams }: {
         <WindowTitleBar label="SimbaCasa" />
         {showUpload && <ApplicationScene scene="identity" />}
         <div className="px-4 py-4 sm:p-5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="font-retro text-sm">{de ? "Schritt 2 von 2 · Identität" : "Step 2 of 2 · Identity"}</p>
+          <div className="mb-2 flex items-center justify-end gap-2">
             <LegalLanguageSelector locale={de ? "de" : "en"} />
           </div>
           <h1 id="identity-check-heading" className="v6-h1">{de ? "Deine Identität bestätigen" : "Confirm your identity"}</h1>

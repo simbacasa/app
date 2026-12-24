@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { applicationWaitingCopy } from "@/lib/noticeglobe-application";
-import { WindowTitleBar } from "./window-title-bar";
 import { ApplicationScene } from "./application-scene";
 
 export const applicationSavedKey = "simbacasa:onboarding-submitted";
@@ -21,10 +20,9 @@ export function ApplicationTransmission({ previewPlay = false, de = false, email
   }, []);
 
   return (
-    <section lang={de ? "de" : "en"} className="special-window v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-transmission-heading">
-      <WindowTitleBar label="SimbaCasa" />
+    <section lang={de ? "de" : "en"} className="onboarding-panel" aria-labelledby="application-transmission-heading">
       <ApplicationScene scene={fresh || previewPlay ? "submitted" : "waiting"} />
-      <div className="space-y-3 px-4 py-4 text-center sm:px-6">
+      <div className="mt-2 space-y-3 text-center">
         <h1 id="application-transmission-heading" className="v6-h2 text-petrol">{copy.heading}</h1>
         <div className="mx-auto max-w-[42ch] space-y-2 text-sm text-ink-muted">
           <p role="status">{copy.message}</p>
