@@ -86,7 +86,7 @@ it.skipIf(!enabled)("attributes two registrations to the same personal link and 
   expect(await sendInvitationNotices()).toMatchObject({ sent: 0 });
   expect(botCall).toHaveBeenCalledTimes(2);
   expect(botCall).toHaveBeenCalledWith("sendMessage", expect.objectContaining({
-    chat_id: 987123456, text: "<b>A little news from your pride! 🦁</b>\n\nThere's an update on one of your invitations.",
+    chat_id: 987123456, text: "<b>News about your invitations 🦁</b>\n\nThere's an update on one of your invitations.",
   }));
   expect(JSON.stringify(vi.mocked(botCall).mock.calls)).not.toContain("Test member");
 

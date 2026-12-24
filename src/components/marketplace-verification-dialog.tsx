@@ -60,7 +60,7 @@ export function MarketplaceVerificationDialog({ step }: { step: VerificationStep
       <WindowTitleBar label={<span id="marketplace-verification-title">{de ? "Werde Teil der Community" : "Join the community"}</span>}
         action={<RetroWindowCloseButton label={de ? "Dialog schließen" : "Close dialog"} onClose={dismiss} />} />
       <div className="space-y-3 px-5 py-5 sm:px-6">
-        <h2 className="display text-2xl">{de ? "Werde Teil unseres kleinen Rudels." : "Become part of our little pride."}</h2>
+        <h2 className="display text-2xl">{de ? "Werde Teil der SimbaCasa-Community." : "Join the SimbaCasa community."}</h2>
         <p className="text-sm leading-relaxed">{de
           ? "SimbaCasa ist eine ausgewählte Community. Sobald dein Antrag angenommen und dein Konto aktiviert ist, kannst du alle Beiträge ansehen und andere Mitglieder kontaktieren."
           : "SimbaCasa is a curated community. Once your application has been approved and your account activated, you can explore all postings and connect with other members."}</p>

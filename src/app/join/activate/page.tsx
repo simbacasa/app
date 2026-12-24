@@ -35,8 +35,8 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   const pending = query.status === "return" || query.status === "pending";
   const checkout = joiningCheckoutEnabled() && query.status !== "unavailable";
   const vatNote = joiningTaxNote(de ? "de" : "en");
-  return <CommunityActivationWindow de={de} launch>
-      <p>{de ? "Deine Bewerbung wurde angenommen. Schön, dass du da bist!" : "Your application has been approved. We're happy to have you with us."}</p>
+  return <CommunityActivationWindow de={de}>
+      <p>{de ? "Deine Bewerbung wurde angenommen. Schön, dass du da bist!" : "We're glad you're joining SimbaCasa. Just a few more steps and you're ready to go."}</p>
       {pending && <p role="status">{de ? "Die Zahlungsbestätigung steht noch aus. Lade diese Seite später erneut."
         : "The payment confirmation is still pending. Check this page again in a moment."}</p>}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
@@ -58,7 +58,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
         <JoiningCheckoutForm de={de} next={next} checkout={checkout} />
         {checkout && <p className="text-center text-sm italic text-ink-muted">
           {vatNote && (de ? "Alle Beträge enthalten die MwSt. " : "All amounts include VAT. ")}
-          {de ? "Eine Jahresmitgliedschaft zum Veröffentlichen ist separat." : "Annual publishing membership is separate."}
+          {de ? "Du kannst dein Profil kostenlos aktivieren. Eine Jahresmitgliedschaft zum Veröffentlichen ist separat." : "You can activate your profile for free. Annual publishing membership is separate."}
         </p>}
       </section>}
       <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link">{de ? "Weiter stöbern" : "Keep browsing"}</Link>

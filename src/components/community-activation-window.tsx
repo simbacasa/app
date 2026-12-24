@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { LegalLanguageSelector } from "./legal-language-selector";
 import { WindowTitleBar } from "./v6/window-title-bar";
 
-export function CommunityActivationWindow({ de, active = false, launch = false, children }: { de: boolean; active?: boolean; launch?: boolean; children: ReactNode }) {
+export function CommunityActivationWindow({ de, active = false, children }: { de: boolean; active?: boolean; children: ReactNode }) {
   const scene = active ? "/brand/activation/berghain-welcome" : "/brand/activation/berlin-key";
-  const title = active ? (de ? "Profil aktiv" : "Profile active") : (de ? "Profil aktivieren" : "Activate your profile");
-  const heading = active || launch ? (de ? "Willkommen in unserer Runde!" : "Welcome to the pride!")
-    : (de ? "Deine Bewerbung wurde angenommen!" : "Your application is approved!");
+  const title = active ? (de ? "Profil aktiv" : "Profile active") : (de ? "Deine Bewerbung" : "Your application");
+  const heading = active ? (de ? "Willkommen bei SimbaCasa!" : "Welcome to SimbaCasa!")
+    : (de ? "Du bist dabei!" : "You're in!");
   return (
     <section data-focused-screen className="special-window mx-auto my-8 max-w-lg border border-petrol bg-paper"
              aria-labelledby="community-activation-heading">

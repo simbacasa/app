@@ -1037,7 +1037,7 @@ function CommunityAccess({ de, activity }: { de: boolean; activity?: CityActivit
     {!application?.message && !application?.heading && <div className={styles.visitorInvitation}>
       <p className="display">{de ? "SimbaCasa ist eine ausgewählte Gemeinschaft." : "SimbaCasa is a curated community."}</p>
       <p className="font-retro">
-        {de ? "Kennst du jemanden aus dem Rudel? Bitte um eine Einladung." : "Know someone in the pride? Ask them to invite you."}
+        {de ? "Kennst du jemanden aus der Community? Bitte um eine Einladung." : "Know someone in the community? Ask them to invite you."}
       </p>
     </div>}
     {application && <div className={styles.communityAction}>

@@ -20,7 +20,7 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
         : "Your membership is active. You're ready to share a home or post a search.", membership, "/profile/membership"],
     cancelled: [de ? "Bis bald! 🦁" : "See you around! 🦁",
       de ? `Deine Mitgliedschaft endet am ${end}. Du bleibst Teil unserer Community und kannst jederzeit zurückkommen.${grace ? ` Deine betroffenen Beiträge bleiben bis zum ${grace} online.` : ""}`
-        : `Your membership will end on ${end}. You're still part of the pride, and you can come back whenever you like.${grace ? ` Your affected paid posts will stay online until ${grace}.` : ""}`, membership, "/profile/membership"],
+        : `Your membership will end on ${end}. You're still part of the community, and you can come back whenever you like.${grace ? ` Your affected paid posts will stay online until ${grace}.` : ""}`, membership, "/profile/membership"],
     failed: [de ? "Ein kleiner Schluckauf." : "A little hiccup.",
       de ? "Die Zahlung für deine Mitgliedschaft ist fehlgeschlagen. Hier kannst du deine Zahlungsdaten prüfen. Dein verifizierter Community-Zugang bleibt bestehen."
         : "Your membership payment didn't go through. You can check your payment details here. Your verified community access continues.", membership, "/profile/membership"],

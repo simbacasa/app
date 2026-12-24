@@ -199,7 +199,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
 
       <div className="mt-7 space-y-7 sm:mt-8 sm:space-y-8">
         <section aria-labelledby="membership-community">
-          <h2 id="membership-community" className="v6-h2 text-petrol">{de ? "Teil der Community sein" : "Being part of the pride."}</h2>
+          <h2 id="membership-community" className="v6-h2 text-petrol">{de ? "Teil der Community sein" : "Being part of the community."}</h2>
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
             <p>{de ? "Als verifiziertes Mitglied von SimbaCasa kannst du nach einem Zuhause suchen, mit anderen Mitgliedern in Kontakt treten und Freunde einladen. Dafür brauchst du keine Jahresmitgliedschaft."
               : "Once you're a verified member of SimbaCasa, you can explore homes, connect with other members and invite friends without an annual membership."}</p>

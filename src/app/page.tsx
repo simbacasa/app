@@ -111,7 +111,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
               <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>
               {showInvitation && <p className="landing-welcome-invitation">
                 {de ? "Kennst du jemanden aus der Community? Bitte um " : <>
-                  <span className="landing-invitation-question">Know someone in the pride?</span>{" "}Ask them to{" "}
+                  <span className="landing-invitation-question">Know someone in the community?</span>{" "}Ask them to{" "}
                 </>}
                 <span className="landing-welcome-signature">
                   {de ? "eine Einladung." : "invite you."}

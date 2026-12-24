@@ -31,11 +31,11 @@ const messages = {
   ],
   readyToJoin: [readyToJoin("en"), readyToJoin("de")],
   joiningContribution: [
-    ["You're almost in! 🦁", `Your application has been approved. One last step: activate your account. We suggest a one-time contribution of ${joiningAmount("en-IE")}, but you're welcome to give less, even nothing.`, "Join the pride", "/join/activate"],
+    ["You're almost in! 🦁", `Your application has been approved. One last step: activate your account. We suggest a one-time contribution of ${joiningAmount("en-IE")}, but you're welcome to give less, even nothing.`, "Activate my profile", "/join/activate"],
     ["Du bist fast dabei! 🦁", `Deine Bewerbung wurde angenommen. Ein Schritt fehlt noch: Aktiviere dein Konto. Wir schlagen einen einmaligen Beitrag von ${joiningAmount("de-DE")} vor, du kannst aber auch weniger geben, bis 0 €.`, "Teil der Community werden", "/join/activate"],
   ],
   freeJoining: [
-    ["You're in! 🦁", "Your application has been approved. You can now join SimbaCasa for free.", "Join the pride", "/join/activate"],
+    ["You're in! 🦁", "Your application has been approved. You can now join SimbaCasa for free.", "Activate my profile", "/join/activate"],
     ["Du bist dabei! 🦁", "Deine Bewerbung wurde angenommen. Du kannst jetzt kostenlos bei SimbaCasa mitmachen.", "Teil der Community werden", "/join/activate"],
   ],
   welcome: [
@@ -47,7 +47,7 @@ const messages = {
     ["Danke für dein Interesse an SimbaCasa.", "Leider können wir dich zurzeit nicht in die Community aufnehmen.", "Meine Bewerbung", "/join"],
   ],
   invitation: [
-    ["A little news from your pride! 🦁", "There's an update on one of your invitations.", "My invitations", "/invite"],
+    ["News about your invitations 🦁", "There's an update on one of your invitations.", "My invitations", "/invite"],
     ["Kleine Neuigkeiten aus deiner Runde! 🦁", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
   ],
   connectedGuest: [
