@@ -10,6 +10,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Before adding a rule, limit, expiry, safeguard or access level, read docs/DECISIONS.md: we keep as few rules as we can.
 
+## Reversing collaborator changes
+
+Before reverting or overriding a change made by Ezequiel or Boris, explain to Boris what changed and why the proposed work would reverse it. Wait for Boris's explicit confirmation before making that edit. If you find a conflicting change and cannot establish who made it, flag the uncertainty and ask Boris before overriding it.
+
 ## Launch language
 
 Write general SimbaCasa UI and standard notifications in English unless a
