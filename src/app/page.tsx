@@ -1,3 +1,4 @@
+import { applicationIntroduction } from "@/lib/application-profile";
 import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
 import { featuredGlobeDestinations, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
@@ -118,6 +119,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
                   <Image src="/brand/mascot/lion-welcome-bow.svg" alt="" width={34} height={20} />
                 </span>
               </p>}
+              {showInvitation && !de && <p className="text-sm text-ink-muted">{applicationIntroduction.review}</p>}
               {!loggedOut && welcomeAction?.message && <p className="text-sm text-ink-muted">{welcomeAction.message}</p>}
             </div>
             {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : welcomeAction && (

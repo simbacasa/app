@@ -3,11 +3,12 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { accountEmailInput, prepareAccountEmail } from "./account-email";
-import { APPLICATION_MOTIVATION_MAX } from "./application-profile";
+import { APPLICATION_MOTIVATION_MAX, applicationQuestionKeys, saveApplicationAnswer } from "./application-profile";
 import { checkCommunityAccess } from "./onboarding";
 import { normaliseApplicationSocialLink } from "./social-link";
 
 export const communityApplicationSchema = z.object({
+  question: z.enum(applicationQuestionKeys).optional(),
   motivation: z.string().trim().min(1).max(APPLICATION_MOTIVATION_MAX),
   email: accountEmailInput,
   socialUrl: z.string().nullable().transform((input, ctx) => {
@@ -39,8 +40,7 @@ export async function submitCommunityApplication(user: User, input: z.infer<type
     const now = new Date();
     const [saved] = await tx.update(users).set({
       applicationProfile: {
-        ...current.applicationProfile,
-        motivation: input.motivation,
+        ...saveApplicationAnswer(current.applicationProfile, input.motivation, input.question),
         socialUrl: input.socialUrl === undefined ? current.applicationProfile?.socialUrl ?? null : input.socialUrl,
       },
       accountEmailRequired: true,

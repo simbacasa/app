@@ -39,8 +39,8 @@ describe("public NoticeGlobe", () => {
       message: "Your invitation is waiting.", href: "/join",
     });
     expect(noticeGlobeCityApplication({ ...invited, joinRequestedAt: at }, "en", null)).toMatchObject({
-      heading: "Make yourself comfortable.", href: "/join",
-      message: "Your application is with us. We'll be in touch on Telegram once we've had a chance to review it.",
+      heading: "We’re getting to know you.", href: "/join",
+      message: "We've received your application. Someone from our team will personally review it and get back to you.",
     });
     expect(noticeGlobeApplicationAction(invited, "en")).toMatchObject({ label: "Join the community" });
     expect(noticeGlobeApplicationAction({ ...invited, onboardingProfileAt: at }, "en"))

@@ -1,3 +1,4 @@
+import { applicationIntroduction } from "@/lib/application-profile";
 import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import Image from "next/image";
@@ -101,7 +102,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
               ["Finde oder teile ein Zuhause", "Entdecke Wohnangebote, veröffentliche ein Gesuch oder teile dein eigenes Zuhause."],
               ["Nimm Kontakt auf.", "Vereinbart die Details eures Aufenthalts direkt miteinander."],
             ] : [
-              ["Join the community.", "Receive an invitation from an existing member and apply to become part of SimbaCasa."],
+              ["Join the community.", `Receive an invitation from an existing member and apply to join. ${applicationIntroduction.review}`],
               ["Find or share a home.", "Discover homes, publish your own offer or let the community know what you're looking for."],
               ["Get in touch.", "Arrange the details of your stay directly with each other."],
             ]).map(([title, detail]) => <li key={title} className="md:row-span-2 md:grid md:grid-rows-subgrid">
