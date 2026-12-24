@@ -11,22 +11,29 @@ export function UnavailableApplicationApproval({ reason }: { reason: string }) {
   </div>;
 }
 
-export function JoinReviewActions({ userId, approvalBlocker, manualApproval }: {
-  userId: string; approvalBlocker: string | null; manualApproval: boolean;
+export function JoinReviewActions({ userId, approvalBlocker, manualApproval, canRequestInfo }: {
+  userId: string; approvalBlocker: string | null; manualApproval: boolean; canRequestInfo: boolean;
 }) {
+  const confirmApproval = !manualApproval && !approvalBlocker;
   return <>
-    <HqActions target={{ userId }} choices={[
-      { action: "reject", label: "Decline application", danger: true },
-      ...(!manualApproval && !approvalBlocker ? [{ action: "approve" as const, label: "Approve application" }] : []),
-    ]} />
+    {(confirmApproval || canRequestInfo) && <HqActions target={{ userId }} choices={[
+      ...(confirmApproval ? [{ action: "approve", label: "Approve application", primary: true }] : []),
+      ...(canRequestInfo ? [{ action: "request-application-info", label: "Request additional information" }] : []),
+    ]} />}
     {!manualApproval && approvalBlocker && <UnavailableApplicationApproval reason={approvalBlocker} />}
+    <details>
+      <summary className="w-fit cursor-pointer text-sm font-medium">More review actions</summary>
+      <div className="mt-2">
+        <HqActions target={{ userId }} choices={[{ action: "reject", label: "Decline application", danger: true }]} />
+      </div>
+    </details>
   </>;
 }
 
 export function IdReviewActions({ userId, isApplication }: { userId: string; isApplication: boolean }) {
   return <HqActions target={{ userId }} choices={[
+    { action: isApplication ? "approve-and-welcome" : "verify-id", label: isApplication ? "Approve application" : "Approve identity check", primary: true },
     { action: "reject-id", label: "Request replacement photos", danger: true },
-    { action: isApplication ? "approve-and-welcome" : "verify-id", label: isApplication ? "Approve application" : "Approve identity check" },
   ]} />;
 }
 
