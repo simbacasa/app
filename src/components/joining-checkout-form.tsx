@@ -7,7 +7,7 @@ import { trackLaunchEvent } from "@/lib/launch-analytics";
 export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean; next?: string | null; checkout?: boolean }) {
   const [amount, setAmount] = useState(String(JOINING_CENTS / 100));
   const cents = parseJoiningAmount(amount);
-  const freeLabel = de ? "Kostenlos beitreten" : "Join for free";
+  const freeLabel = de ? "Mein Profil aktivieren" : "Activate my profile";
   const formattedAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
     style: "currency",
     currency: "EUR",

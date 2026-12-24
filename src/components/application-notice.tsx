@@ -22,7 +22,7 @@ export function ApplicationNotice({ notice, href = "/join", locale = "en" }: {
   const de = locale === "de";
   if (notice === "activation") {
     return <Notification announce="off" action={<Link href={de ? "/join/activate?lang=de" : "/join/activate"}>
-      {de ? "Profil aktivieren" : "Activate your profile"} <span aria-hidden="true">›</span>
+      {de ? "Profil aktivieren" : "Activate my profile"} <span aria-hidden="true">›</span>
     </Link>}>
       {de ? "Dein Aufnahmeantrag wurde angenommen. Aktiviere jetzt dein Profil." : "Your application was approved. Activate your profile now."}
     </Notification>;

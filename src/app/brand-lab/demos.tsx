@@ -18,7 +18,7 @@ export function PopupDemo() {
             <button className="btn btn-primary" onClick={() => setOpen(false)}>Make yourself at home</button>
             <button className="btn btn-secondary" onClick={() => setOpen(false)}>Later</button>
           </>}>
-          <p className="display text-[1.25rem] text-ink italic -mt-1 mb-2">Welcome to the pride.</p>
+          <p className="display text-[1.25rem] text-ink italic -mt-1 mb-2">Welcome to SimbaCasa.</p>
           Your identity has been verified. Make yourself at home.
         </HappyPopup>
       ) : (

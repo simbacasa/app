@@ -11,7 +11,7 @@ export function InvitationOnlyMessage({ de, showSignIn }: { de: boolean; showSig
       </h1>
       <p className="mt-4 max-w-[38ch] text-pretty text-body text-ink-muted">
         {de ? "Kennst du jemanden aus der Community? Bitte um eine Einladung."
-          : "Know someone in the pride? Ask them to invite you."}
+          : "Know someone in the community? Ask them to invite you."}
       </p>
       <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="btn btn-primary mt-6">
         {de ? "Unsere Welt entdecken" : "Discover our world"}

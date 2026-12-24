@@ -146,7 +146,7 @@ export default function BrandLabV3() {
           <Asset label="Success: after an ID check is approved">
             <RetroDialog title="SimbaCasa.exe · ID check" className="w-full max-w-md" action={<RetroButton>Make yourself at home</RetroButton>}>
               <p className="display text-[1.75rem] font-[700] leading-tight">You&apos;re in.</p>
-              <p className="mt-1">Welcome to the pride. Your identity has been verified: you can publish homes and searches now.</p>
+              <p className="mt-1">Welcome to SimbaCasa. Your identity has been verified: you can publish homes and searches now.</p>
             </RetroDialog>
           </Asset>
           <Asset label="Error: plain, no retro">
