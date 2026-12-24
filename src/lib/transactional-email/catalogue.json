@@ -2,7 +2,7 @@
   "search-alert": {
     "en": {
       "label": "Search alerts",
-      "subject": "🦁 New homes matching your search",
+      "subject": "New homes matching your search",
       "preheader": "Newly published homes meet your saved search criteria.",
       "window": "Search alerts",
       "heading": "New homes matching your search",
@@ -13,7 +13,7 @@
     },
     "de": {
       "label": "Search alerts",
-      "subject": "🦁 New homes matching your search",
+      "subject": "New homes matching your search",
       "preheader": "Newly published homes meet your saved search criteria.",
       "window": "Search alerts",
       "heading": "New homes matching your search",
@@ -26,9 +26,9 @@
   "verify-email": {
     "en": {
       "label": "Verify email address",
-      "subject": "🦁 Confirm your SimbaCasa email address",
+      "subject": "Confirm your email address",
       "heading": "Confirm your email address",
-      "intro": "You’re one step closer to SimbaCasa.\n\nConfirm your email address to continue. This link is valid for 30 minutes.\n\nIf you didn’t request this, you can ignore this email.",
+      "intro": "Confirm your email address to continue. This link is valid for 30 minutes.\n\nIf you didn’t request this, you can ignore this email.",
       "action": "Confirm my email",
       "lion": "brand-review-lion-1.png",
       "window": "Email confirmation",
@@ -37,9 +37,9 @@
     },
     "de": {
       "label": "Verify email address",
-      "subject": "🦁 Bestätige deine E-Mail-Adresse für SimbaCasa",
+      "subject": "Bestätige deine E-Mail-Adresse",
       "heading": "Bestätige deine E-Mail-Adresse",
-      "intro": "Schön, dass du dabei sein möchtest!\n\nBestätige deine E-Mail-Adresse, damit du weitermachen kannst. Der Link ist 30 Minuten gültig.\n\nDu hast den Link nicht angefordert? Dann kannst du diese E-Mail einfach ignorieren.",
+      "intro": "Bestätige deine E-Mail-Adresse, um fortzufahren. Der Link ist 30 Minuten gültig.\n\nWenn du den Link nicht angefordert hast, kannst du diese E-Mail ignorieren.",
       "action": "E-Mail bestätigen",
       "lion": "brand-review-lion-1.png",
       "window": "E-Mail-Bestätigung",
@@ -61,7 +61,7 @@
     },
     "de": {
       "label": "Bereit zum Beitritt",
-      "subject": "🦁 Du bist dabei!",
+      "subject": "Deine Bewerbung wurde angenommen",
       "heading": "Du bist dabei!",
       "intro": "Schön, dass du Teil von SimbaCasa wirst! Aktiviere dein Profil, dann kann es losgehen.",
       "action": "Profil aktivieren",
@@ -75,8 +75,8 @@
     "en": {
       "label": "Membership confirmation",
       "subject": "Your membership is confirmed",
-      "heading": "Thanks for your roar!",
-      "intro": "Your publishing membership is active. Thanks for helping us keep SimbaCasa independent, fair and accessible.",
+      "heading": "Your membership is active",
+      "intro": "Thanks for your contribution. You can now publish Home Offers and Home Searches.",
       "action": "My membership",
       "lion": "brand-review-lion-3.png",
       "window": "Your annual membership",
@@ -85,9 +85,9 @@
     },
     "de": {
       "label": "Membership confirmation",
-      "subject": "🦁 Dein Vertrag für die Mitgliedschaft zum Veröffentlichen",
-      "heading": "Danke für deinen Beitrag!",
-      "intro": "Deine Mitgliedschaft zum Veröffentlichen ist aktiv. Mit deinem Beitrag hilfst du uns, SimbaCasa unabhängig, fair und zugänglich zu halten.",
+      "subject": "Deine Mitgliedschaft ist bestätigt",
+      "heading": "Deine Mitgliedschaft ist aktiv",
+      "intro": "Danke für deinen Beitrag. Du kannst jetzt Wohnangebote und Wohnungsgesuche veröffentlichen.",
       "action": "Mitgliedschaft verwalten",
       "lion": "brand-review-lion-3.png",
       "window": "Dein Vertrag",
@@ -98,7 +98,7 @@
   "renewal-reminder-30": {
     "en": {
       "label": "Renewal reminder · 30 days",
-      "subject": "🦁 Your SimbaCasa membership renews soon",
+      "subject": "Your membership renews soon",
       "heading": "Your membership renews soon",
       "intro": "Your membership renews on 15 January 2028. Your annual contribution is €20.00 including tax. You can change your contribution for the renewal or cancel. If everything looks good, there’s nothing you need to do.",
       "action": "Manage membership",
@@ -109,7 +109,7 @@
     },
     "de": {
       "label": "Renewal reminder · 30 days",
-      "subject": "🦁 Deine Mitgliedschaft verlängert sich bald",
+      "subject": "Deine Mitgliedschaft verlängert sich bald",
       "heading": "Deine Mitgliedschaft verlängert sich bald",
       "intro": "Deine Mitgliedschaft zum Veröffentlichen verlängert sich am 15. Januar 2028. Dein Jahresbeitrag beträgt 20,00 € inklusive Steuern. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.",
       "action": "Mitgliedschaft verwalten",
@@ -122,7 +122,7 @@
   "renewal-reminder-7": {
     "en": {
       "label": "Renewal reminder · 7 days",
-      "subject": "🦁 Your SimbaCasa membership renews soon",
+      "subject": "Your membership renews soon",
       "heading": "Your membership renews soon",
       "intro": "Your membership renews on 15 January 2028. Your annual contribution is €20.00 including tax. You can change your contribution for the renewal or cancel. If everything looks good, there’s nothing you need to do.",
       "action": "Manage membership",
@@ -133,7 +133,7 @@
     },
     "de": {
       "label": "Renewal reminder · 7 days",
-      "subject": "🦁 Deine Mitgliedschaft verlängert sich bald",
+      "subject": "Deine Mitgliedschaft verlängert sich bald",
       "heading": "Deine Mitgliedschaft verlängert sich bald",
       "intro": "Deine Mitgliedschaft zum Veröffentlichen verlängert sich am 15. Januar 2028. Dein Jahresbeitrag beträgt 20,00 € inklusive Steuern. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.",
       "action": "Mitgliedschaft verwalten",
@@ -146,7 +146,7 @@
   "membership-reactivated": {
     "en": {
       "label": "Membership reactivated",
-      "subject": "🦁 Your SimbaCasa membership is active again",
+      "subject": "Your membership is active again",
       "heading": "Your publishing membership is active again",
       "intro": "Your publishing membership is active again. You can share a home or post a search.",
       "action": "My membership",
@@ -157,7 +157,7 @@
     },
     "de": {
       "label": "Membership reactivated",
-      "subject": "🦁 Du kannst wieder auf SimbaCasa veröffentlichen",
+      "subject": "Deine Mitgliedschaft ist wieder aktiv",
       "heading": "Deine Mitgliedschaft ist wieder aktiv",
       "intro": "Du kannst wieder ein Zuhause anbieten oder eine Suche veröffentlichen.",
       "action": "Mitgliedschaft verwalten",
@@ -170,7 +170,7 @@
   "membership-ending": {
     "en": {
       "label": "Membership ending",
-      "subject": "🦁 Your SimbaCasa membership ends soon",
+      "subject": "Your membership ends soon",
       "heading": "Your membership is ending",
       "intro": "Your membership ends on 15 January 2028. Your affected paid posts remain online until 22 January 2028. Your verified community access continues.",
       "action": "My membership",
@@ -181,7 +181,7 @@
     },
     "de": {
       "label": "Membership ending",
-      "subject": "🦁 Deine Mitgliedschaft zum Veröffentlichen endet bald",
+      "subject": "Deine Mitgliedschaft endet bald",
       "heading": "Deine Mitgliedschaft endet bald",
       "intro": "Deine Mitgliedschaft zum Veröffentlichen endet am 15. Januar 2028. Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 online. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
@@ -194,7 +194,7 @@
   "membership-ended-posts": {
     "en": {
       "label": "Membership ended",
-      "subject": "🦁 Your SimbaCasa membership has ended",
+      "subject": "Your membership has ended",
       "heading": "Your membership has ended",
       "intro": "New posts require an active membership. Your affected posts stay online until 22 January 2028. Your verified community access continues.",
       "action": "My membership",
@@ -205,7 +205,7 @@
     },
     "de": {
       "label": "Membership ended",
-      "subject": "🦁 Deine Mitgliedschaft zum Veröffentlichen ist beendet",
+      "subject": "Deine Mitgliedschaft ist beendet",
       "heading": "Deine Mitgliedschaft ist beendet",
       "intro": "Für neue Beiträge brauchst du eine aktive Mitgliedschaft zum Veröffentlichen. Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 online. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
@@ -218,7 +218,7 @@
   "payment-failed": {
     "en": {
       "label": "Failed renewal payment",
-      "subject": "🦁 Please check your SimbaCasa payment method",
+      "subject": "Please check your payment method",
       "heading": "Your renewal payment didn’t go through",
       "intro": "Your renewal payment didn’t go through. Please check your payment details. New posts require a confirmed payment. Existing eligible paid posts stay visible until 22 January 2028. If the renewal remains unpaid, the pending charge is closed on 29 January 2028. Your verified community access stays active.",
       "action": "Manage membership",
@@ -229,7 +229,7 @@
     },
     "de": {
       "label": "Failed renewal payment",
-      "subject": "🦁 Die Zahlung für deine Mitgliedschaft hat nicht geklappt",
+      "subject": "Deine Zahlung hat nicht geklappt",
       "heading": "Die Zahlung hat nicht geklappt",
       "intro": "Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Deine berechtigten Beiträge bleiben bis zum 22. Januar 2028 online. Wenn die Zahlung ausbleibt, schließen wir den offenen Zahlungsvorgang am 29. Januar 2028. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
@@ -242,7 +242,7 @@
   "payment-failed-reminder": {
     "en": {
       "label": "Outstanding payment reminder",
-      "subject": "🦁 Your SimbaCasa payment is still due",
+      "subject": "Your payment is still due",
       "heading": "Payment still due",
       "intro": "Your renewal payment is still outstanding. Please check your payment details. Existing eligible paid posts stay visible until 22 January 2028; new posts require a confirmed payment. If the renewal remains unpaid, the pending charge is closed on 29 January 2028. Your verified community access stays active.",
       "action": "Manage membership",
@@ -253,7 +253,7 @@
     },
     "de": {
       "label": "Outstanding payment reminder",
-      "subject": "🦁 Deine Zahlung steht noch aus",
+      "subject": "Deine Zahlung steht noch aus",
       "heading": "Deine Zahlung steht noch aus",
       "intro": "Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Deine berechtigten Beiträge bleiben bis zum 22. Januar 2028 online. Wenn die Zahlung ausbleibt, schließen wir den offenen Zahlungsvorgang am 29. Januar 2028. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
@@ -266,7 +266,7 @@
   "refund-confirmed": {
     "en": {
       "label": "Refund confirmation",
-      "subject": "🦁 Your SimbaCasa refund",
+      "subject": "Your refund confirmation",
       "heading": "Your refund has been issued",
       "intro": "Your withdrawal was processed and the relevant membership ended. The refund goes to the original payment method. It may take a few days to appear.",
       "action": "",
@@ -277,7 +277,7 @@
     },
     "de": {
       "label": "Refund confirmation",
-      "subject": "🦁 Deine Rückerstattung für SimbaCasa",
+      "subject": "Deine Rückerstattung ist bestätigt",
       "heading": "Deine Rückerstattung wurde veranlasst",
       "intro": "Wir haben deinen Widerruf bearbeitet und die betroffene Mitgliedschaft beendet. Das Geld geht an das Zahlungsmittel zurück, mit dem du bezahlt hast. Bis zur Gutschrift kann es ein paar Tage dauern.",
       "action": "",
@@ -290,7 +290,7 @@
   "unpaid-ended": {
     "en": {
       "label": "Unpaid membership ended",
-      "subject": "🦁 Your SimbaCasa membership has ended",
+      "subject": "Your membership has ended",
       "heading": "Your membership has ended",
       "intro": "The unpaid contribution has been waived. Your community account remains active. Protected free-launch posts stay eligible for discovery.",
       "action": "My membership",
@@ -301,7 +301,7 @@
     },
     "de": {
       "label": "Unpaid membership ended",
-      "subject": "🦁 Deine Mitgliedschaft zum Veröffentlichen ist beendet",
+      "subject": "Deine Mitgliedschaft ist beendet",
       "heading": "Deine Mitgliedschaft ist beendet",
       "intro": "Wir haben dir den offenen Beitrag erlassen. Du bleibst Teil unserer Community. Deine geschützten Beiträge aus der kostenlosen Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen.",
       "action": "Mitgliedschaft verwalten",
@@ -314,7 +314,7 @@
   "cancellation-received": {
     "en": {
       "label": "Cancellation received",
-      "subject": "🦁 We received your cancellation",
+      "subject": "We received your cancellation",
       "heading": "We’ve received your cancellation",
       "intro": "This email confirms receipt of your cancellation declaration. Your original declaration and the information available at the time of receipt are included below. If the effective date is still being reviewed, we’ll confirm it separately.",
       "action": "",
@@ -325,7 +325,7 @@
     },
     "de": {
       "label": "Cancellation received",
-      "subject": "🦁 Wir haben deine Kündigung erhalten",
+      "subject": "Wir haben deine Kündigung erhalten",
       "heading": "Deine Kündigung ist eingegangen",
       "intro": "Unten findest du deine Kündigung und die Angaben, die uns bei Eingang vorlagen. Falls wir das Vertragsende noch prüfen, bestätigen wir dir den Termin separat.",
       "action": "",
@@ -338,7 +338,7 @@
   "cancellation-confirmed": {
     "en": {
       "label": "Cancellation confirmed",
-      "subject": "🦁 Your cancellation confirmation",
+      "subject": "Your cancellation is confirmed",
       "heading": "Your cancellation is confirmed",
       "intro": "Your membership ends on 15 January 2028. Your verified community account stays active. Keep this confirmation for your records.",
       "action": "My membership",
@@ -349,7 +349,7 @@
     },
     "de": {
       "label": "Cancellation confirmed",
-      "subject": "🦁 Deine Kündigung ist bestätigt",
+      "subject": "Deine Kündigung ist bestätigt",
       "heading": "Deine Kündigung ist bestätigt",
       "intro": "Deine Mitgliedschaft zum Veröffentlichen endet am 15. Januar 2028. Du bleibst Teil unserer Community. Bewahre diese Bestätigung bitte auf.",
       "action": "Mitgliedschaft ansehen",
@@ -362,7 +362,7 @@
   "withdrawal-received": {
     "en": {
       "label": "Withdrawal received",
-      "subject": "🦁 We received your withdrawal",
+      "subject": "We received your withdrawal",
       "heading": "We’ve received your withdrawal",
       "intro": "Your original withdrawal declaration is included below. This email confirms receipt. We still need to determine whether your withdrawal is effective and whether a refund is due. We’ll process any refund due under the applicable statutory rules.",
       "action": "",
@@ -373,7 +373,7 @@
     },
     "de": {
       "label": "Withdrawal received",
-      "subject": "🦁 Wir haben deinen Widerruf erhalten",
+      "subject": "Wir haben deinen Widerruf erhalten",
       "heading": "Dein Widerruf ist eingegangen",
       "intro": "Unten findest du deine Widerrufserklärung. Diese E-Mail bestätigt den Eingang. Ob der Widerruf wirksam ist und ob dir eine Rückerstattung zusteht, prüfen wir noch. Eine fällige Rückerstattung bearbeiten wir nach den gesetzlichen Vorgaben.",
       "action": "",
@@ -386,7 +386,7 @@
   "posts-grace": {
     "en": {
       "label": "Posts in grace period",
-      "subject": "🦁 Your posts are still online",
+      "subject": "Your posts are still online",
       "heading": "Your posts are still online.",
       "intro": "Your affected posts stay visible until 22 January 2028. You can reactivate your membership before then. Your verified community access continues.",
       "action": "My membership",
@@ -397,7 +397,7 @@
     },
     "de": {
       "label": "Posts in grace period",
-      "subject": "🦁 Deine Beiträge sind noch online",
+      "subject": "Deine Beiträge sind noch online",
       "heading": "Deine Beiträge sind noch online",
       "intro": "Deine betroffenen Beiträge bleiben bis zum 22. Januar 2028 sichtbar. Bis dahin kannst du deine Mitgliedschaft zum Veröffentlichen wieder aktivieren. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
@@ -410,7 +410,7 @@
   "posts-paused": {
     "en": {
       "label": "Posts paused",
-      "subject": "🦁 Your SimbaCasa posts are paused",
+      "subject": "Your posts are paused",
       "heading": "Your posts are paused",
       "intro": "We’ve paused 2 of your posts. They’re saved and can go back online when your membership is active and the dates are still valid. Your verified community access continues.",
       "action": "My posts",
@@ -421,7 +421,7 @@
     },
     "de": {
       "label": "Posts paused",
-      "subject": "🦁 Deine Beiträge sind pausiert",
+      "subject": "Deine Beiträge sind pausiert",
       "heading": "Deine Beiträge sind pausiert",
       "intro": "Wir haben zwei deiner Beiträge pausiert. Sie bleiben gespeichert. Sobald deine Mitgliedschaft zum Veröffentlichen wieder aktiv ist, können sie wieder online gehen, sofern die Termine noch passen. Du bleibst Teil unserer Community.",
       "action": "Meine Beiträge ansehen",
@@ -434,7 +434,7 @@
   "posts-restored": {
     "en": {
       "label": "Posts restored",
-      "subject": "🦁 Your SimbaCasa posts are back online",
+      "subject": "Your posts are back online",
       "heading": "Your posts are back online",
       "intro": "Two of your posts are back online. You can see them in My Posts.",
       "action": "My posts",
@@ -445,7 +445,7 @@
     },
     "de": {
       "label": "Posts restored",
-      "subject": "🦁 Deine Beiträge sind wieder online",
+      "subject": "Deine Beiträge sind wieder online",
       "heading": "Deine Beiträge sind wieder online",
       "intro": "Zwei deiner Beiträge sind wieder online. Schau gern bei deinen Beiträgen vorbei.",
       "action": "Meine Beiträge ansehen",
@@ -458,7 +458,7 @@
   "reactivated-combined-offer": {
     "en": {
       "label": "Membership activated + offer published",
-      "subject": "🦁 Your SimbaCasa membership is active again",
+      "subject": "Your home offer is back online",
       "heading": "Your home offer is live",
       "intro": "Your publishing membership is active again and your home is now on the NoticeGlobe.",
       "action": "View my post",
@@ -469,7 +469,7 @@
     },
     "de": {
       "label": "Membership activated + offer published",
-      "subject": "🦁 Dein Wohnangebot ist online",
+      "subject": "Dein Wohnangebot ist wieder online",
       "heading": "Dein Wohnangebot ist online",
       "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Dein Wohnangebot ist jetzt auf dem NoticeGlobe.",
       "action": "Wohnangebot ansehen",
@@ -482,7 +482,7 @@
   "reactivated-combined-search": {
     "en": {
       "label": "Membership activated + search published",
-      "subject": "🦁 Your SimbaCasa membership is active again",
+      "subject": "Your home search is back online",
       "heading": "Your home search is live",
       "intro": "Your publishing membership is active again and your search is now on the NoticeGlobe.",
       "action": "View my search",
@@ -493,7 +493,7 @@
     },
     "de": {
       "label": "Membership activated + search published",
-      "subject": "🦁 Deine Wohnungssuche ist online",
+      "subject": "Deine Wohnungssuche ist wieder online",
       "heading": "Deine Wohnungssuche ist online",
       "intro": "Deine Mitgliedschaft zum Veröffentlichen ist wieder aktiv. Deine Wohnungssuche ist jetzt auf dem NoticeGlobe.",
       "action": "Wohnungssuche ansehen",
@@ -506,7 +506,7 @@
   "renewal-confirmation-required": {
     "en": {
       "label": "Renewal payment confirmation required",
-      "subject": "🦁 Confirm your renewal payment",
+      "subject": "Confirm your renewal payment",
       "heading": "Confirm your renewal payment",
       "intro": "",
       "action": "Confirm payment",
@@ -517,7 +517,7 @@
     },
     "de": {
       "label": "Renewal payment confirmation required",
-      "subject": "🦁 Bestätige deine Verlängerungszahlung",
+      "subject": "Bestätige deine Verlängerungszahlung",
       "heading": "Bestätige deine Verlängerungszahlung",
       "intro": "",
       "action": "Zahlung bestätigen",
@@ -530,7 +530,7 @@
   "renewal-recovered": {
     "en": {
       "label": "Renewal payment recovered",
-      "subject": "🦁 Your membership payment went through",
+      "subject": "Your membership payment went through",
       "heading": "Your membership payment went through",
       "intro": "",
       "action": "Manage membership",
@@ -541,7 +541,7 @@
     },
     "de": {
       "label": "Renewal payment recovered",
-      "subject": "🦁 Deine Mitgliedschaftszahlung war erfolgreich",
+      "subject": "Deine Mitgliedschaftszahlung war erfolgreich",
       "heading": "Deine Mitgliedschaftszahlung war erfolgreich",
       "intro": "",
       "action": "Mitgliedschaft verwalten",

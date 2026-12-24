@@ -1,14 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { brandedEmailSubject, emailArtworkOrigin } from "../transactional-email/branding";
+import { cleanEmailSubject, emailArtworkOrigin } from "../transactional-email/branding";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("brands rendered and plain subjects once without repeating the name", () => {
-  const subject = "SimbaCasa 🦁 — Confirm your email address";
-  expect(brandedEmailSubject("🦁 Confirm your SimbaCasa email address")).toBe(subject);
-  expect(brandedEmailSubject(subject)).toBe(subject);
-  expect(brandedEmailSubject("You’re invited to SimbaCasa")).toBe("SimbaCasa 🦁 — You’re invited");
-  expect(brandedEmailSubject("Deine SimbaCasa-Mitgliedschaft")).toBe("SimbaCasa 🦁 — Deine Mitgliedschaft");
+it("cleans queued subject prefixes and keeps useful branding", () => {
+  const subject = "Confirm your email address";
+  expect(cleanEmailSubject("🦁 Confirm your email address")).toBe(subject);
+  expect(cleanEmailSubject(`SimbaCasa 🦁 — ${subject}`)).toBe(subject);
+  expect(cleanEmailSubject(subject)).toBe(subject);
+  expect(cleanEmailSubject("You’re invited to SimbaCasa")).toBe("You’re invited to SimbaCasa");
+  expect(cleanEmailSubject("Bestätige deine E-Mail-Adresse")).toBe("Bestätige deine E-Mail-Adresse");
 });
 
 it("loads staged artwork from the public staging origin only for that build", () => {

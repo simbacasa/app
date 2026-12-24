@@ -84,7 +84,7 @@ export async function GET(request: Request) {
     return Boolean(taxInbox && (report.missing || report.stale || report.level !== "none") && await sendBillingEmail(
       `membership-tax-review:${new Date().toISOString().slice(0, 10)}:${report.level}:${report.missing}:${report.stale}`,
       taxInbox,
-      "SimbaCasa test billing: VAT turnover review",
+      "VAT turnover review (test billing)",
       `Review: ${report.level}. Missing company turnover data: ${report.missing ? "yes" : "no"}. Current report needs refreshing: ${report.stale ? "yes" : "no"}.\n` +
         report.years.map((year) => `${year.year}: ${year.relevantNetCents === null ? "incomplete" : (year.relevantNetCents / 100).toFixed(2) + " EUR net"}`).join("\n"),
     ));

@@ -1,7 +1,7 @@
 import { postCategoryColour, type PostCategory } from "../post-category-colours";
 import { searchAlertPanorama } from "./search-alert-art";
 import { searchAlertEmailAction, searchAlertCopy, searchAlertEmailText, searchAlertEmailOverflow, searchAlertListings, type SearchAlertMessage } from "../search-alert-message";
-import { brandedEmailSubject, emailArtworkOrigin } from "./branding";
+import { cleanEmailSubject, emailArtworkOrigin } from "./branding";
 import catalogue from "./catalogue.json";
 import { communityEmailLanguage, emailPurpose, recordedEmailLanguage } from "./language";
 
@@ -64,7 +64,7 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
   const cancellation = scenario === "cancellation-confirmed";
   const content = cancellation ? `${delivery}<div style="padding:0 0 2px">${picture}</div>${button}` : accountAction ? `${lead}${button}`
     : record.has(scenario) ? `${lead}${summary}${button}${delivery}${contractualLinks}` : `${delivery}${button}${contractualLinks}`;
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escape(brandedEmailSubject(copy.subject))}</title><style>
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escape(cleanEmailSubject(copy.subject))}</title><style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (prefers-color-scheme:dark){
 .window-bar{background-color:#426862!important;color:#FFF5E3!important;border-color:#759C8F!important}
@@ -237,7 +237,7 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
   const included = new Set([...plainBody.matchAll(webLinks)].map(([url]) => linkKey(url)));
   const missingLinks = [...links].filter(([key]) => !included.has(key)).map(([, link]) => `${link.label}: ${link.url}`);
   const plain = missingLinks.length ? `${plainBody.trimEnd()}\n\n${missingLinks.join("\n")}` : plainBody;
-  return { html, text: plain, subject: brandedEmailSubject(alert ? searchAlertCopy(alert).subject : copy.subject), preheader: alert ? searchAlertCopy(alert).intro : copy.preheader, fields };
+  return { html, text: plain, subject: cleanEmailSubject(alert ? searchAlertCopy(alert).subject : copy.subject), preheader: alert ? searchAlertCopy(alert).intro : copy.preheader, fields };
 }
 
 

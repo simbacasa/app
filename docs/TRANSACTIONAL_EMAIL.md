@@ -93,7 +93,7 @@ Before enabling automatic German documents, legal must approve the required even
 
 ## V1.0 email rendering audit
 
-Transactional subjects use `SimbaCasa 🦁 — [Subject]`. Apply the shared formatter at the transport boundary so catalogue and standalone messages follow the same convention. Existing legal content and German templates retain their wording.
+The sender display name is `SimbaCasa 🦁`. Write short, emoji-free subjects and use the community name only when it adds context. Apply the shared subject formatter at the transport boundary to remove older queued prefixes. Use full stops or natural sentence breaks in editorial copy. Preserve date ranges, accepted terms and historical wording.
 
 Staging email artwork uses the public staging `/brand/email` URLs. The received Hamburg email used the production URL, which returned 404 for the same PNG that returned 200 on staging. Shared artwork uses static PNGs. Keep essential information and actions in HTML text so image blocking does not prevent use. For future animated artwork, use a meaningful first frame and verify the static experience in clients that suppress animation.
 

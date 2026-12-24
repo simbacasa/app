@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { emailRetryStates, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
-import { brandedEmailSubject } from "./transactional-email/branding";
+import { cleanEmailSubject, emailSenderName } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -89,11 +89,11 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
       : undefined;
     const wordmarkCid = "simbacasa-wordmark";
     const rendered = design && renderDeliveryEmail(design, text, undefined, wordmark ? `cid:${wordmarkCid}` : undefined);
-    const approvedSubject = brandedEmailSubject(rendered?.subject ?? subject);
+    const approvedSubject = cleanEmailSubject(rendered?.subject ?? subject);
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: { address: from, name: "SimbaCasa" }, to: [{ email_address: { address: to } }],
+        body: JSON.stringify({ from: { address: from, name: emailSenderName }, to: [{ email_address: { address: to } }],
           subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
           ...(wordmark ? { inline_images: [{ cid: wordmarkCid, name: "wordmark.png", mime_type: "image/png", content: wordmark.toString("base64") }] } : {}),
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
@@ -101,7 +101,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
       })
       : await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ from, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ from: `${emailSenderName} <${from.replace(/^.*<([^<>]+)>\s*$/, "$1")}>`, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
       });
     const result = await response.json().catch(() => null);
     const error = result?.error;
