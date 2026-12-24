@@ -56,6 +56,9 @@ export function searchAlertListings(message: SearchAlertMessage) {
     .map(listing => {
       const stay = listing.matchedStay;
       const price = stay?.total ? `${stay.total} total` : listing.price;
+      // A fixed-stay advertisement can repeat the quoted total and its dates.
+      const advertisedTotal = listing.price?.split(" · ", 1)[0];
+      const advertisedRate = stay?.total && advertisedTotal !== price ? listing.price : undefined;
       return {
         ...listing,
         title: `A home in ${listing.city}`,
@@ -64,7 +67,7 @@ export function searchAlertListings(message: SearchAlertMessage) {
           `${listing.type} · ${listing.location}`,
           stay ? `${stay.dates} · ${stay.nights} ${stay.nights === 1 ? "night" : "nights"}` : `Availability: ${listing.dates}`,
           price,
-          stay?.total ? listing.price : undefined,
+          advertisedRate,
           !stay?.total ? listing.estimate : undefined,
           listing.qualification,
           listing.deposit,

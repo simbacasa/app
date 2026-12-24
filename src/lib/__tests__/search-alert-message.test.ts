@@ -36,6 +36,17 @@ describe("search alert communication", () => {
     expect(html).toContain(`href="${stopUrl}"`);
   });
 
+  it.each(["instant", "digest"] as const)("shows a fixed price once in the %s email", frequency => {
+    const fixed = { ...home, price: "€96 total · 17 May to 25 May 2027",
+      matchedStay: { dates: "17 May to 25 May 2027", nights: 8, total: "€96", flexible: false } };
+    const { html, text } = email({ ...instant, frequency, listings: [fixed] });
+    for (const body of [html, text]) {
+      expect(body.match(/€96 total/g)).toHaveLength(1);
+      expect(body).toContain("17 May to 25 May 2027 · 8 nights");
+      expect(body).toContain(fixed.url);
+    }
+  });
+
   it("keeps a multi-destination digest location-neutral and links to the member's saved searches", () => {
     const listings = [home, { ...home, city: "London", requestId: 8, title: "A London room", price: "£520 / week" }, home, home, home];
     const message = { ...instant, frequency: "digest", listings } as const;
