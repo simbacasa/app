@@ -1,52 +1,49 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/places/route";
+import { BERLIN_ID, berlin, geoapify } from "./geoapify-answers";
 
 const request = (query: string) => new Request(`https://staging.simbacasa.com/api/places?${query}`);
-const feature = (name: string, coordinates: [number, number], id: number) => ({
-  geometry: { coordinates },
-  properties: { name, country: "Germany", countrycode: "DE", osm_type: "R", osm_id: id, osm_key: "place" },
-});
 
+beforeEach(() => vi.stubEnv("GEOAPIFY_API_KEY", "test-key"));
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
-it.each([
-  ["Berlin", false, feature("Berlin", [13.405, 52.52], 62422)],
-  ["Hamburg", true, feature("Hamburg", [9.99, 53.55], 62782)],
-] as const)("caches actual %s results and preserves the Photon parameters", async (city, destinations, entry) => {
-  const fetchPhoton = vi.fn().mockResolvedValue(Response.json({ features: [entry] }));
-  vi.stubGlobal("fetch", fetchPhoton);
+it.each([["city", ""], ["locality", "&scope=destinations"]])("caches results and asks both %s searches", async (type, scope) => {
+  const fetchPlaces = vi.fn(async (url: URL, options: RequestInit) => {
+    expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+    return geoapify({ typeAhead: [berlin], fullName: [berlin] })(url);
+  });
+  vi.stubGlobal("fetch", fetchPlaces);
 
-  const response = await GET(request(`q=${city}${destinations ? "&scope=destinations" : ""}`));
+  const response = await GET(request(`q=Berlin${scope}`));
 
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toContain("s-maxage=86400");
-  expect(await response.json()).toMatchObject({ places: [{
-    name: city, country: "DE", lat: entry.geometry.coordinates[1], lng: entry.geometry.coordinates[0],
-    providerId: `osm:R:${entry.properties.osm_id}`,
+  const body = await response.text();
+  expect(body).not.toContain("test-key");
+  expect(JSON.parse(body)).toEqual({ places: [{
+    name: "Berlin", label: "Berlin, Germany", country: "DE", lat: berlin.lat, lng: berlin.lon, providerId: BERLIN_ID,
+    bbox: { south: 52.3382448, west: 13.088345, north: 52.6755087, east: 13.7611609 },
   }] });
-  const [url, options] = fetchPhoton.mock.calls[0];
-  expect(url.origin).toBe("https://photon.komoot.io");
-  expect(url.searchParams.get("q")).toBe(city);
-  expect(url.searchParams.get("lang")).toBe("en");
-  expect(url.searchParams.get("limit")).toBe(destinations ? "18" : "6");
-  expect(url.searchParams.get("layer")).toBe(destinations ? null : "city");
-  expect(url.searchParams.getAll("osm_tag")).toEqual(destinations ? ["place", "boundary:administrative"] : []);
-  expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+  expect(fetchPlaces.mock.calls.map(([url]) => url.origin + url.pathname)).toEqual([
+    "https://api.geoapify.com/v1/geocode/autocomplete", "https://api.geoapify.com/v1/geocode/search",
+  ]);
+  for (const [url] of fetchPlaces.mock.calls) {
+    expect(Object.fromEntries(url.searchParams)).toEqual({ text: "Berlin", type, limit: "20", format: "json", lang: "en", apiKey: "test-key" });
+  }
 });
 
 it("does not cache a genuinely empty result and can recover on the same query", async () => {
-  vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce(Response.json({ features: [] }))
-    .mockResolvedValueOnce(Response.json({ features: [feature("Berlin", [13.405, 52.52], 62422)] })));
-
+  vi.stubGlobal("fetch", geoapify({}));
   const empty = await GET(request("q=Berlin"));
   expect(empty.status).toBe(200);
   expect(empty.headers.get("Cache-Control")).toBe("no-store");
   expect(await empty.json()).toEqual({ places: [] });
 
+  vi.stubGlobal("fetch", geoapify({ typeAhead: [berlin] }));
   const recovered = await GET(request("q=Berlin"));
   expect(await recovered.json()).toMatchObject({ places: [{ name: "Berlin" }] });
 });
@@ -54,10 +51,11 @@ it("does not cache a genuinely empty result and can recover on the same query", 
 it.each([
   ["provider throttling", () => Promise.resolve(new Response(null, { status: 429 })), { reason: "http", status: 429 }],
   ["invalid JSON", () => Promise.resolve(new Response("not JSON")), { reason: "invalid_response" }],
-  ["invalid envelope", () => Promise.resolve(Response.json({ features: [null] })), { reason: "invalid_response" }],
+  ["invalid envelope", () => Promise.resolve(Response.json({ results: [null] })), { reason: "invalid_response" }],
+  ["a refused key", () => Promise.resolve(new Response(null, { status: 401 })), { reason: "http", status: 401 }],
   ["network failure", () => Promise.reject(new TypeError("fetch failed")), { reason: "network" }],
-] as const)("returns a non-cacheable 503 for %s", async (_, fetchPhoton, failure) => {
-  vi.stubGlobal("fetch", vi.fn(fetchPhoton));
+] as const)("returns a non-cacheable 503 for %s", async (_, fetchPlaces, failure) => {
+  vi.stubGlobal("fetch", vi.fn(fetchPlaces));
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
 
   const response = await GET(request("q=Hamburg"));
@@ -65,7 +63,7 @@ it.each([
   expect(response.status).toBe(503);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(await response.json()).toMatchObject({ places: [], error: expect.any(String) });
-  expect(warning).toHaveBeenCalledWith("Photon autocomplete request failed", { scope: "city", ok: false, ...failure });
+  expect(warning).toHaveBeenCalledWith("City search failed", { scope: "city", ok: false, ...failure });
 });
 
 it("classifies an upstream timeout separately without caching the result", async () => {
@@ -78,14 +76,11 @@ it("classifies an upstream timeout separately without caching the result", async
 
   expect(response.status).toBe(503);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(warning).toHaveBeenCalledWith("Photon autocomplete request failed", { scope: "city", ok: false, reason: "timeout" });
+  expect(warning).toHaveBeenCalledWith("City search failed", { scope: "city", ok: false, reason: "timeout" });
 });
 
 it("uses the featured city only as a non-cacheable Explore fallback", async () => {
-  const photon = vi.fn()
-    .mockResolvedValueOnce(new Response(null, { status: 503 }))
-    .mockResolvedValueOnce(Response.json({ features: [feature("Berlin", [13.395, 52.517], 62422)] }));
-  vi.stubGlobal("fetch", photon);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
   vi.spyOn(console, "warn").mockImplementation(() => {});
 
   const fallback = await GET(request("q=Berlin&scope=destinations"));
@@ -93,14 +88,15 @@ it("uses the featured city only as a non-cacheable Explore fallback", async () =
   expect(fallback.headers.get("Cache-Control")).toBe("no-store");
   expect(await fallback.json()).toMatchObject({ places: [{ name: "Berlin", label: "Berlin, Germany", country: "DE" }] });
 
+  vi.stubGlobal("fetch", geoapify({ typeAhead: [berlin] }));
   const recovered = await GET(request("q=Berlin&scope=destinations"));
   expect(recovered.headers.get("Cache-Control")).toContain("s-maxage=86400");
-  expect(await recovered.json()).toMatchObject({ places: [{ providerId: "osm:R:62422", lng: 13.395 }] });
+  expect(await recovered.json()).toMatchObject({ places: [{ providerId: BERLIN_ID, lng: berlin.lon }] });
 });
 
-it.each(["Wedding%2C%20Berlin", "Berlin%20Germany", "Bali", "Ber"])(
+it.each(["Wedding%2C%20Berlin", "Berlin%20Germany", "Ber"])(
   "does not substitute a featured city for the Explore query %s", async query => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const response = await GET(request(`q=${query}&scope=destinations`));
     expect(response.status).toBe(503);
@@ -119,4 +115,22 @@ it("forwards client cancellation and does not report it as a provider failure", 
   const response = await GET(new Request("https://staging.simbacasa.com/api/places?q=Berlin", { signal: controller.signal }));
   expect(response.status).toBe(499);
   expect(warning).not.toHaveBeenCalled();
+});
+
+it("offers a region first by its full name, without the entries it already covers", async () => {
+  const crete = (country_code: string, name: string, state: string) => ({ ...berlin, name, state, country_code, other_names: {} });
+  vi.stubGlobal("fetch", geoapify({ fullName: [crete("us", "Crete", "Illinois"), crete("gr", "Region of Crete", "Crete")] }));
+  const labels = async (query: string) => ((await (await GET(request(query))).json()) as { places: { label: string }[] }).places.map(place => place.label);
+
+  expect(await labels("q=Crete&scope=destinations")).toEqual(["Crete, Greece", "Crete, United States"]);
+  // Posts need a town, so the posting forms never get regions.
+  expect(await labels("q=Crete")).not.toContain("Crete, Greece");
+});
+
+it("keeps offering regions while the city search is down", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const response = await GET(request("q=Bali&scope=destinations"));
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await response.json()).toMatchObject({ places: [{ name: "Bali", country: "ID", region: true }] });
 });

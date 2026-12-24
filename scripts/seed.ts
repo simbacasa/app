@@ -54,8 +54,8 @@ const MEMBERS = HOSTS.filter((h) => h.status === "member");
  * Who hosts the listings. A member can have two live offers at once
  * (MAX_ACTIVE_LISTINGS), so nobody gets more than that. The approved test
  * sign-in accounts (src/lib/dev-sign-in.ts) get one each, which leaves room
- * to try posting another. Eli and the sample members, who can't sign in,
- * host two each so the board still looks lived in.
+ * to try posting another. Eli, who can sign in too, and the sample members, who
+ * can't, host two each so the board still looks lived in.
  */
 const TEST_SIGN_IN = new Set(["u_anna", "u_ben", "u_cleo", "u_dara"]);
 const OTHER_HOSTS = [...MEMBERS.filter((m) => !TEST_SIGN_IN.has(m.id)).map((m) => m.id), ...SAMPLE_CONTACTS.map((p) => p.id)];

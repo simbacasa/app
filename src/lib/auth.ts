@@ -10,7 +10,7 @@
  * See src/lib/dev-sign-in.ts.
  */
 import { developmentTrustedOrigins } from "./lan";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
@@ -24,8 +24,9 @@ import {
   telegramUserInfo, telegramIdentity, claimsFromStoredIdToken, type TelegramClaims,
 } from "./telegram";
 
-export function getAuth() {
-  return betterAuth({
+/** What both instances below share, so a session made by one is valid for the other. */
+function sharedOptions() {
+  return {
     database: drizzleAdapter(getDb(), {
       provider: "pg",
       schema: {
@@ -66,7 +67,13 @@ export function getAuth() {
       updateAge: 60 * 60 * 24,      // refresh at most daily
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
+  } satisfies BetterAuthOptions;
+}
 
+/** Sign-in itself, behind /api/auth/*. Starting it downloads Telegram's sign-in settings. */
+export function getAuth() {
+  return betterAuth({
+    ...sharedOptions(),
     plugins: [
       ...(isTelegramConfigured()
         ? [genericOAuth({
@@ -94,6 +101,14 @@ export function getAuth() {
       nextCookies(),
     ],
   });
+}
+
+/**
+ * Reads and ends sessions, without the Telegram part: checking who is signed in
+ * never contacts Telegram, so pages keep working when Telegram doesn't answer.
+ */
+export function getSessionAuth() {
+  return betterAuth({ ...sharedOptions(), plugins: [nextCookies()] });
 }
 
 /**

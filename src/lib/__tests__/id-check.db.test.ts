@@ -24,7 +24,7 @@ vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost" }) }));
 vi.mock("@/lib/auth", () => ({
-  getAuth: () => ({ api: { getSession: async () => (currentUserId ? { user: { id: currentUserId } } : null) } }),
+  getSessionAuth: () => ({ api: { getSession: async () => (currentUserId ? { user: { id: currentUserId } } : null) } }),
 }));
 
 const post = (body: unknown) => new Request("http://localhost/api", {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { toDayNumber } from "../dates";
 import { draftFromPost, prepareDraftDescription, redactListingContactDetails, resolveFlexibleDraftWindow, searchDraftFromPost } from "../listing-draft";
+import { propertyDetailsSchema } from "../property-details";
 
 const provider = vi.hoisted(() => ({ parse: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({
@@ -59,8 +60,8 @@ it("returns a reviewable flexible draft from the assisted publishing response", 
     parsed_output: {
       city: "Lisbon", areas: [], description: post, reviewExcerpts: [], periods: [],
       flexibleAvailability: { start: "--03", end: "--06", unit: "month", desired: 2, minimum: 1, maximum: 2 },
-      datesFlexible: true, roomType: null, guests: null, budget: null, budgetPeriod: null,
-      needsAnmeldung: null, withPets: null, flintaOnly: null,
+      openEnded: null, datesFlexible: true, roomType: null, guests: null, budget: null, budgetPeriod: null,
+      needsAnmeldung: null, preferredAmenities: [], withPets: null, flintaOnly: null,
     },
   });
   const result = await searchDraftFromPost(post);
@@ -78,9 +79,9 @@ it("extracts a reviewable open-ended search without inventing a departure", asyn
     model: "test", stop_reason: "end_turn", usage: {},
     parsed_output: {
       city: "Lisbon", areas: [], description: post, reviewExcerpts: [], periods: [],
-      openEnded: { start: "2030-03-01", minimumNights: 30 }, datesFlexible: true,
+      openEnded: { start: "2030-03-01", minimumNights: 30 }, flexibleAvailability: null, datesFlexible: true,
       roomType: null, guests: null, budget: null, budgetPeriod: null,
-      needsAnmeldung: null, withPets: null, flintaOnly: null,
+      needsAnmeldung: null, preferredAmenities: [], withPets: null, flintaOnly: null,
     },
   });
   const result = await searchDraftFromPost(post);
@@ -90,16 +91,20 @@ it("extracts a reviewable open-ended search without inventing a departure", asyn
   expect(result?.flexibleAvailability).toBeFalsy();
 });
 
+const offerAnswer = {
+  title: "Lisbon flat", city: "Lisbon", neighbourhood: null, description: "A flat in Lisbon.", reviewExcerpts: [],
+  fixedStayEuros: null, priceNightEuros: null, priceWeekEuros: null, priceMonthEuros: 950,
+  propertyDetails: { furnishing: null, smoking: null, petPolicy: null, registrationByArrangement: false, amenities: [] },
+  utilityStatus: null, mandatoryCosts: null, depositEuros: null, roomType: "whole_flat", maxGuests: null, flintaOnly: null,
+  anmeldung: null, petsAllowed: null, minNights: null, maxNights: null, openEnded: null, periods: [],
+};
+
 it("extracts an indefinite offer and drops any conflicting finite period from the assistant", async () => {
   const post = "My Lisbon flat is available indefinitely from 1 March 2030, €950 per month, minimum 14 nights.";
   provider.parse.mockResolvedValueOnce({
     model: "test", stop_reason: "end_turn", usage: {},
     parsed_output: {
-      title: "Lisbon flat", city: "Lisbon", description: post, reviewExcerpts: [],
-      fixedStayEuros: null, priceNightEuros: null, priceWeekEuros: null, priceMonthEuros: 950,
-      propertyDetails: { amenities: [] }, utilityStatus: null, mandatoryCosts: null,
-      depositEuros: null, roomType: "whole_flat", maxGuests: null, flintaOnly: null,
-      anmeldung: null, petsAllowed: null, minNights: 14, maxNights: null,
+      ...offerAnswer, description: post, minNights: 14,
       openEnded: { start: "2030-03-01" }, periods: [{ start: "2030-03-01", end: "2030-04-01" }],
     },
   });
@@ -107,4 +112,47 @@ it("extracts an indefinite offer and drops any conflicting finite period from th
   expect(result).toMatchObject({
     periods: [], openEnded: { start: "2030-03-01" }, priceMonthEuros: 950, minNights: 14,
   });
+});
+
+it.each([
+  ["offer", draftFromPost],
+  ["search", searchDraftFromPost],
+] as const)("asks the assistant to answer every %s field, so it cannot skip one the post states", async (_, extract) => {
+  provider.parse.mockResolvedValueOnce({ model: "test", stop_reason: "refusal", usage: {}, parsed_output: null });
+  await extract("A post about a flat in Lisbon.");
+  const { schema } = provider.parse.mock.lastCall![0].output_config.format;
+  const skippable: string[] = [];
+  let fields = 0;
+  (function visit(node: unknown) {
+    if (!node || typeof node !== "object") return;
+    const { properties, required = [] } = node as { properties?: object; required?: string[] };
+    for (const name of Object.keys(properties ?? {})) {
+      fields++;
+      if (!required.includes(name)) skippable.push(name);
+    }
+    Object.values(node).forEach(visit);
+  })(schema);
+  expect(fields).toBeGreaterThan(15);
+  expect(skippable).toEqual([]);
+});
+
+it.each([
+  [{ anmeldung: true, registrationByArrangement: false }, { registrationPossible: true, registrationByArrangement: undefined }],
+  [{ anmeldung: null, registrationByArrangement: true }, { registrationPossible: null, registrationByArrangement: true }],
+  [{ anmeldung: null, registrationByArrangement: false }, { registrationPossible: null, registrationByArrangement: undefined }],
+])("turns the registration answer %j into details the form can publish", async ({ anmeldung, registrationByArrangement }, expected) => {
+  provider.parse.mockResolvedValueOnce({
+    model: "test", stop_reason: "end_turn", usage: {},
+    parsed_output: { ...offerAnswer, anmeldung, propertyDetails: { ...offerAnswer.propertyDetails, registrationByArrangement } },
+  });
+  const result = await draftFromPost("A flat in Lisbon, €950 per month.");
+  expect(result?.propertyDetails).toMatchObject(expected);
+  expect(propertyDetailsSchema.safeParse(result?.propertyDetails).success).toBe(true);
+});
+
+it("does not use an answer that was cut short", async () => {
+  provider.parse.mockResolvedValueOnce({
+    model: "test", stop_reason: "schema_enforcement_failed", usage: {}, parsed_output: offerAnswer,
+  });
+  expect(await draftFromPost("A flat in Lisbon, €950 per month.")).toBeNull();
 });

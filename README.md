@@ -39,7 +39,7 @@ booking site doesn't.
 | Photos | Cloudflare R2, browser uploads via presigned S3 URLs |
 | Auth | better-auth — sign in with Telegram (OpenID Connect) only; no email, no passwords |
 | Maps | MapLibre GL + OpenFreeMap tiles — no key, no limits, commercial use allowed |
-| Geocoding | Photon (komoot, OpenStreetMap data): suggestions while typing an address |
+| City search | Geoapify (OpenStreetMap data), free plan: 3,000 requests a day, credit link required. Needs `GEOAPIFY_API_KEY`. Popular regions in Explore come from our own list, `src/lib/regions.ts` |
 
 **Why Postgres rather than SQLite/D1:** SimbaCasa's later surfaces are
 relational and geographic — "people within 20km, aged 30–45, into meditation,
