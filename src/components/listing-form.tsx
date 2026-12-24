@@ -1,5 +1,6 @@
 "use client";
 
+import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
@@ -100,6 +101,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     neighbourhood: availableAreas.includes(neighbourhood) ? neighbourhood : null,
   } : undefined;
 
+  const [unselectedCity, setUnselectedCity] = useState("");
   const [cityHint, setCityHint] = useState(existing?.city ?? start?.city ?? locationReview?.place?.name ?? "");
   const validLocation = Boolean(publicLocation);
   const euros = (cents: number | null) => (cents === null ? "" : String(cents / 100));
@@ -243,11 +245,15 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const preview = wizard ? wizard.step === 1 : pagePreview;
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
+  const [draftRestored, setDraftRestored] = useState(false);
   useEffect(() => {
+    setDraftRestored(true);
     const draft = readPublishingDraft(wizard?.ownerId);
-    if (!draft || draft.path !== (wizard?.draftPath ?? location.pathname + location.search)) return;
-    showEntry(false);
-    const { values } = draft;
+    const values = wizard?.draftSnapshot ?? (draft?.path === (wizard?.draftPath ?? location.pathname + location.search) ? draft?.values : undefined);
+    if (!values) return;
+    showEntry(values.entryVisible === true);
+    if (typeof values.reviewExtraction === "boolean") setReviewExtraction(values.reviewExtraction);
+    if (typeof values.unselectedCity === "string") setUnselectedCity(values.unselectedCity);
     if (typeof values.allowPublicSharing === "boolean") setAllowPublicSharing(values.allowPublicSharing);
     setPersonalHome(values.personalHome === true);
     setAuthorisedToRent(values.authorisedToRent === true);
@@ -291,6 +297,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       const restored = typeof values.showStayLimits === "boolean" ? values.showStayLimits : Boolean(values.minNights || values.maxNights);
       setShowStayLimits(restored);
     }
+    if (values.rentUnit === "night" || values.rentUnit === "week" || values.rentUnit === "month" || values.rentUnit === "total") setRentUnit(values.rentUnit);
     if (typeof values.cityHint === "string") setCityHint(values.cityHint);
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
@@ -306,7 +313,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
       recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys,
-      availabilityPeriods, openEnded, openStart,
+      availabilityPeriods, openEnded, openStart, rentUnit, unselectedCity, entryVisible: wizard?.entryVisible, reviewExtraction,
     };
   }
 
@@ -314,6 +321,12 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     const saved = savePublishingDraft(draftValues(), wizard?.draftPath, wizard?.ownerId);
     setDraftStatus(saved ? "Draft saved in this tab." : "Couldn’t save your draft. Keep this window open to continue editing.");
   }
+
+  const serializedDraft = wizard?.onSnapshot && draftRestored ? JSON.stringify(draftValues()) : undefined;
+  const onSnapshot = wizard?.onSnapshot;
+  useEffect(() => {
+    if (serializedDraft !== undefined) onSnapshot?.(serializedDraft);
+  }, [onSnapshot, serializedDraft]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -415,16 +428,19 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     wizard?.setBusy(true);
     try {
       const endpoint = "/api/listings";
-      const path = wizard?.draftPath ?? location.pathname + location.search;
+      const originalPath = wizard?.draftPath ?? location.pathname + location.search;
       const previous = readPublishingDraft(wizard?.ownerId);
-      const key = previous?.path === path && previous.pending ? previous.pending.key : crypto.randomUUID();
+      const accountDraft = wizard?.saveForPublish ? await wizard.saveForPublish(JSON.stringify(draftValues())) : undefined;
+      const key = accountDraft?.id ?? (previous?.path === originalPath && previous.pending ? previous.pending.key : crypto.randomUUID());
       const publicDetails = {
         ...propertyDetails,
         floor: propertyDetails.floor || null,
         sharedLiving: roomType === "shared" && propertyDetails.sharedLiving ? propertyDetails.sharedLiving : null,
       };
       const publicCosts = hasAdditionalMandatoryCosts ? mandatoryCostDetails(mandatoryCosts) : null;
+      const path = accountDraft ? draftHref("offer", accountDraft.id) : originalPath;
       const payload = JSON.stringify({
+        ...(accountDraft && { accountDraft }),
         allowPublicSharing,
         personalHome,
         authorisedToRent,
@@ -476,7 +492,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         return;
       }
       if (body.created === true) trackLaunchEvent("listing_published");
-      if (readPublishingDraft(wizard?.ownerId)?.path === (wizard?.draftPath ?? location.pathname + location.search)) clearPublishingDraft();
+      const recoveryPath = readPublishingDraft(wizard?.ownerId)?.path;
+      if (recoveryPath === path || recoveryPath === originalPath) clearPublishingDraft();
       if (wizard) {
         if (typeof body.id !== "number") throw new Error("Missing published post ID");
         wizard.onPublished(body.id, allowPublicSharing);
@@ -639,7 +656,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         <div data-validation-anchor>
           <label className="label" htmlFor="offer-city">{de ? "Stadt" : "City"}</label>
           {hint("offer-city")}
-          <PlaceInput key={cityHint} id="offer-city" place={addressCity} initialText={useExistingCity && existing ? `${existing.city}, ${countryName(existing.country, de ? "de" : "en")}` : cityHint}
+          <PlaceInput key={`${cityHint}:${draftRestored}`} id="offer-city" place={addressCity} initialText={useExistingCity && existing ? `${existing.city}, ${countryName(existing.country, de ? "de" : "en")}` : unselectedCity || cityHint}
+            onTextChange={wizard ? setUnselectedCity : undefined}
             required
             placeholder={de ? "Stadt eingeben…" : "Enter a city…"}
             onEdit={() => setUseExistingCity(false)}
@@ -676,14 +694,14 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         <p className="text-xs italic text-ink-muted">{de ? "Deine genaue Adresse bleibt privat." : "Your exact address stays private."}</p>
       </Section>
         <Section title={de ? "Zeig uns dein Zuhause." : "Show us your home."}><div id="publishing-photos">
-          <PhotoUploader showPublishingRequirement keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming}
-            onChange={keys => {
-              if (keys[0] !== photoKeys[0]) setPropertyDetails(details => ({ ...details, coverFraming: null }));
+          <PhotoUploader showPublishingRequirement keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming} framings={propertyDetails.photoFramings}
+            onChange={(keys, coverFraming, photoFramings) => {
               setPhotoKeys(keys);
+              setPropertyDetails(details => ({ ...details, coverFraming, photoFramings }));
             }}
-            onFramingChange={coverFraming => setPropertyDetails(details => ({ ...details, coverFraming }))}
-            onBusyChange={setPhotosBusy} />
-          {!existing && <div className="mt-2">
+            onUploadFailure={wizard?.setDraftUploadFailure}
+            onBusyChange={next => { setPhotosBusy(next); wizard?.setDraftUploadBusy?.(next); }} />
+          {!existing && !wizard && <div className="mt-2">
             <button type="button" className="v6-link min-h-11 text-sm" disabled={saving || photosBusy} onClick={saveDraft}>Save draft</button>
             {draftStatus && <p role="status" className="text-sm text-ink-muted">{draftStatus}</p>}
           </div>}

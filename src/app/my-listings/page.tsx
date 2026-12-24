@@ -1,8 +1,11 @@
+import { listAccountDrafts } from "@/lib/account-drafts";
+import { draftHref } from "@/lib/account-draft-types";
+import { DeleteAccountDraft } from "@/components/delete-account-draft";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
-import type { CoverFraming } from "@/lib/property-details";
+import type { CoverFraming, PhotoFramings } from "@/lib/property-details";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { ManageSearchAlerts } from "@/components/search-alert-settings";
 import { searchAlertOptions } from "@/lib/search-alert-settings";
@@ -11,7 +14,7 @@ import { shareablePosts, sharedPostPath } from "@/lib/shared-posts";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
-import { coverPosition } from "@/lib/property-details";
+import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
 import { listMemberArrangements } from "@/lib/home-sharing-experiences";
 import { experiencesEnabled } from "@/lib/pilot-flags";
@@ -61,9 +64,9 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
   requireMarketplaceAdmission(user, returnTo);
 
-  const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }] = await Promise.all([
+  const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }, drafts] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
-    feedbackToGive(user.id), query,
+    feedbackToGive(user.id), query, listAccountDrafts(user.id),
   ]);
   const covers = listings.length ? await getDb().select({
     listingId: listingPhotos.listingId, key: listingPhotos.r2Key,
@@ -182,7 +185,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
                 return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
                   city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
-                  photoEdit={l.status !== "hidden" ? { id: l.id, keepPhoto: l.status === "published", keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
+                  photoEdit={l.status !== "hidden" ? { id: l.id, keepPhoto: l.status === "published", keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming, framings: l.propertyDetails?.photoFramings } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                   details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                   price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
                   dates={dates} extra={shareable.offer.has(l.id) && <SharePost path={sharedPostPath("offer", l.id)} title={l.title} detail={l.city} />}>
@@ -194,6 +197,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               })}
             </div>
           )}
+          <Drafts kind="offer" drafts={drafts} />
         </MyPostsScene>
 
         <MyPostsScene kind="search" populated={requests.length > 0}>
@@ -227,10 +231,47 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               })}
             </div>
           )}
+          <Drafts kind="search" drafts={drafts} />
         </MyPostsScene>
       </div>
     </div>
   );
+}
+
+function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<ReturnType<typeof listAccountDrafts>> }) {
+  const matching = drafts.filter(draft => draft.kind === kind);
+  if (!matching.length) return null;
+  const name = (value: unknown) => value && typeof value === "object" && "name" in value && typeof value.name === "string" ? value.name : "";
+  return <section className="mt-5 space-y-3">
+    <h3 className="text-xl text-petrol">Drafts</h3>
+    {matching.map(draft => {
+      const snapshot = draft.snapshot ?? {};
+      const location = name(snapshot.addressCity) || name(snapshot.place) ||
+        (typeof snapshot.cityHint === "string" ? snapshot.cityHint : typeof snapshot.suggestedCity === "string" ? snapshot.suggestedCity : "");
+      const title = kind === "offer" && typeof snapshot.title === "string" && snapshot.title.trim()
+        ? snapshot.title : kind === "search" && location ? `Looking for a home in ${location}` :
+          kind === "offer" ? "Untitled Home Offer" : "Unfinished Home Search";
+      const photo = Array.isArray(snapshot.photoKeys) && typeof snapshot.photoKeys[0] === "string" ? snapshot.photoKeys[0] : null;
+      const framing = propertyDetailsSchema.shape.coverFraming.safeParse(
+        snapshot.propertyDetails && typeof snapshot.propertyDetails === "object" && "coverFraming" in snapshot.propertyDetails
+          ? snapshot.propertyDetails.coverFraming : undefined);
+      return <article key={draft.id} className="flex min-w-0 flex-wrap items-start gap-3 border border-line bg-paper p-3">
+        {photo ? <Image alt="" width={100} height={75} unoptimized src={photoUrl(photo, 400)}
+          className="aspect-[4/3] w-20 shrink-0 object-cover" style={{ objectPosition: coverPosition(framing.data) }} /> : <PostIcon kind={kind} />}
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <h4 className="text-lg text-petrol">{title}</h4>
+          {location && <p className="text-sm">{location}</p>}
+          <p className="text-sm text-ink-muted">Not published · Last edited <time dateTime={draft.updatedAt.toISOString()}>
+            {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Europe/Berlin" }).format(draft.updatedAt)}
+          </time></p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3">
+            <Link href={draftHref(kind, draft.id)} prefetch={false} className="btn btn-primary">Continue editing</Link>
+            <DeleteAccountDraft id={draft.id} version={draft.version} />
+          </div>
+        </div>
+      </article>;
+    })}
+  </section>;
 }
 
 function publicPlace(city: string, areas: (string | null)[]) {
@@ -245,7 +286,7 @@ function PostIcon({ kind }: { kind: "offer" | "search" }) {
 
 function ManagedPost({ kind, title, href, cover, city, country, position, photoEdit, status, attention, details, price, dates, extra, portrait, children }: {
   kind: "offer" | "search"; title: string; href?: string; cover?: string; city?: string; country?: string; position?: string; status: string; attention: boolean;
-  photoEdit?: { id: number; keepPhoto: boolean; keys: string[]; framing?: CoverFraming | null };
+  photoEdit?: { id: number; keepPhoto: boolean; keys: string[]; framing?: CoverFraming | null; framings?: PhotoFramings };
   details: string[]; price: string | null; dates: string; portrait?: ReactNode; extra?: ReactNode; children: ReactNode;
 }) {
   const visual = portrait ?? (kind === "offer" ? <div className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
@@ -254,7 +295,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
   </div> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>);
   return <article className="pinned-listing border border-petrol/55 bg-paper p-3 pt-5 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
     <div className={`grid items-start gap-3 sm:gap-4 ${kind === "offer" ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
-      {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} keepPhoto={photoEdit.keepPhoto} framing={photoEdit.framing} city={city} country={country}>{visual}</OfferPhotoEditor>
+      {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} keepPhoto={photoEdit.keepPhoto} framing={photoEdit.framing} framings={photoEdit.framings} city={city} country={country}>{visual}</OfferPhotoEditor>
         : href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status === "Active" ? "text-petrol" : "text-ink-muted"}`}>

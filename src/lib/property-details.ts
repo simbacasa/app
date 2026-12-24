@@ -23,6 +23,27 @@ export const petPolicies = ["welcome", "by_agreement", "not_allowed"] as const;
 
 export type CoverFraming = { x: number; y: number };
 
+const coverFramingSchema = z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) });
+export const photoFramingsSchema = z.record(z.string().max(512), coverFramingSchema)
+  .refine(framings => Object.keys(framings).length <= 12);
+
+export type PhotoFramings = Record<string, CoverFraming>;
+
+export function retainedPhotoFramings(keys: string[], framings?: PhotoFramings, cover?: CoverFraming | null): PhotoFramings {
+  return Object.fromEntries(keys.flatMap((key, index) => {
+    const framing = index === 0 && cover !== undefined ? cover : Object.hasOwn(framings ?? {}, key) ? framings?.[key] : undefined;
+    return framing ? [[key, framing]] : [];
+  }));
+}
+
+export function reorderGallery(keys: string[], from: number, to: number) {
+  if (from < 1 || to < 1 || from >= keys.length || to >= keys.length || from === to) return keys;
+  const reordered = [...keys];
+  const [photo] = reordered.splice(from, 1);
+  reordered.splice(to, 0, photo);
+  return reordered;
+}
+
 export function coverPosition(framing?: CoverFraming | null) {
   return framing ? `${framing.x}% ${framing.y}%` : undefined;
 }
@@ -38,7 +59,8 @@ export const propertyDetailsSchema = z.object({
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),
   amenities: z.array(z.enum([...retainedHomeFeatures, "accessibleEntrance"])).max(retainedHomeFeatures.length + 1),
-  coverFraming: z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) }).nullish(),
+  coverFraming: coverFramingSchema.nullish(),
+  photoFramings: photoFramingsSchema.optional(),
   featureFlags: z.partialRecord(homeAmenitySchema, z.boolean().nullable()).optional(),
 });
 
