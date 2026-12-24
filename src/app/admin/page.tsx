@@ -14,7 +14,7 @@ import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { applicationApprovalBlocker, applicationIdentityStatus, identityStatusExplanation } from "@/lib/hq-application-review";
+import { applicationReviewCase, identityStatusExplanation } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -208,18 +208,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const focusedApplicant = reviewing && canReadIdentity && member ? queue.find(({ person }) => person.id === member) : undefined;
   const focusedAttempt = focusedApplicant ? await currentHostedIdentityAttempt(focusedApplicant.person.id) : null;
   const diditStatus = focusedAttempt?.provider === diditProvider ? await readDiditDecisionStatus(focusedAttempt) : null;
-  const needsSync = new Set(queue.filter(({ person }) =>
-    applicationIdentityStatus(person.idCheckStatus, providerStatuses.get(person.id)) === "Awaiting sync").map(({ person }) => person.id));
-  const visibleQueue = queue.filter(({ person, idCheck, community }) => {
-    if (member === person.id) return true;
-    if (!who(person).toLowerCase().includes(query)) return false;
-    const attempt = providerStatuses.get(person.id);
-    if (application === "sync") return needsSync.has(person.id);
-    if (application === "manual") return Boolean(idCheck);
-    if (application === "ready") return community && !applicationApprovalBlocker(person, attempt, Boolean(idCheck));
-    if (area === "applications") return community;
-    return Boolean(idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id));
-  });
+  const reviewQueue = queue.map(entry => ({
+    ...entry,
+    review: applicationReviewCase(entry.person, {
+      community: entry.community,
+      manualCheck: Boolean(entry.idCheck),
+      attempt: providerStatuses.get(entry.person.id),
+    }),
+  }));
+  const readyCases = reviewQueue.filter(entry => entry.review.nextStep.kind === "ready");
+  const syncCases = reviewQueue.filter(entry => entry.review.identity === "Awaiting sync");
+  const manualCases = reviewQueue.filter(entry => entry.idCheck);
+  const filteredQueue = application === "sync" ? syncCases
+    : application === "manual" ? manualCases
+    : application === "ready" ? readyCases
+    : reviewQueue.filter(({ person, community, idCheck }) => area === "applications" ? community
+      : Boolean(idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)));
+  const visibleQueue = filteredQueue.filter(({ person }) => who(person).toLowerCase().includes(query));
+  const selectedCase = member ? reviewQueue.find(({ person }) => person.id === member) : undefined;
+  if (selectedCase && !visibleQueue.includes(selectedCase)) visibleQueue.push(selectedCase);
+  if (area === "applications") {
+    visibleQueue.sort((a, b) => Number(b.review.nextStep.kind === "ready") - Number(a.review.nextStep.kind === "ready"));
+  }
   const [flags, matches] = await Promise.all([
     showMembers ? listHqSafetyFlags() : [],
     reviewing ? matchHqSafetyFlags(visibleQueue.filter(entry => entry.community).map(entry => entry.person.id)) : [],
@@ -245,9 +255,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {overdueIdentityCleanup} identity evidence deletion tasks have been unresolved for at least 24 hours. Check the private cleanup queue.
       </p>}
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="/admin?view=applications">{requests.length}</Link></dd></div>
-        <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{idChecks.length}</Link></dd></div>
-        {canReadIdentity && <div><dt>Verification results awaiting sync</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{needsSync.size}</Link></dd></div>}
+        <div><dt>Applications ready for review</dt>
+          <dd className="font-retro text-2xl"><Link href="/admin?view=applications&application=ready">{readyCases.length}</Link></dd>
+          <dd><Link className="v6-link text-sm" href="/admin?view=applications">All open applications ({requests.length})</Link></dd>
+        </div>
+        <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{manualCases.length}</Link></dd></div>
+        {canReadIdentity && <div><dt>Verification results awaiting sync</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
         {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
         {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
         {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
@@ -304,10 +317,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </form>
         {visibleQueue.length === 0 && <p className="text-ink-muted">No cases match these filters.</p>}
         <div className="space-y-3">
-          {visibleQueue.map(({ person, inviter, idCheck, community, date: submitted }, index) => {
-            const attempt = providerStatuses.get(person.id);
+          {visibleQueue.map(({ person, inviter, idCheck, community, review, date: submitted }, index) => {
             const providerStatus = focusedApplicant?.person.id === person.id ? diditStatus : null;
-            const identity = applicationIdentityStatus(person.idCheckStatus, attempt, providerStatus);
+            const { identity, approvalBlocker, nextStep } = providerStatus ? applicationReviewCase(person, {
+              community, manualCheck: Boolean(idCheck), attempt: providerStatuses.get(person.id), providerStatus,
+            }) : review;
             const currentDidit = identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === diditProvider;
             const manualApproval = Boolean(idCheck?.memberStatus === "pending" && canReadIdentity && canWrite
               && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt));
@@ -316,6 +330,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div className="flex items-start gap-3">
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
+                <p className="mt-1 text-sm font-medium text-petrol">{nextStep.label}</p>
                 <p className="text-sm">{person.telegramHandle ?? "No Telegram username"}</p>
                 {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}
                 <dl className="my-2 grid gap-2 text-sm sm:grid-cols-3">
@@ -378,7 +393,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
                   <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} manualApproval={manualApproval}
-                  approvalBlocker={applicationApprovalBlocker(person, attempt, Boolean(idCheck), providerStatus)} />}
+                  approvalBlocker={approvalBlocker} />}
                 {person.memberStatus === "pending" && !manualApproval && (!canWrite || !community) && <UnavailableApplicationApproval reason={
                   !canWrite ? "This HQ session has read-only access." :
                     identity === "Verified" ? "This application has not reached the community approval queue." :

@@ -48,3 +48,40 @@ export function applicationApprovalBlocker(person: Applicant, attempt?: string, 
   }
   return null;
 }
+
+type ReviewOptions = { community: boolean; manualCheck: boolean; attempt?: string; providerStatus?: string | null };
+
+export function applicationReviewCase(person: Applicant, { community, manualCheck, attempt, providerStatus }: ReviewOptions) {
+  const identity = applicationIdentityStatus(person.idCheckStatus, attempt, providerStatus);
+  const approvalBlocker = applicationApprovalBlocker(person, attempt, manualCheck, providerStatus);
+  return { identity, approvalBlocker, nextStep: nextReviewStep(person, community, manualCheck, identity, approvalBlocker) } as const;
+}
+
+function nextReviewStep(
+  person: Applicant,
+  community: boolean,
+  manualCheck: boolean,
+  identity: ReturnType<typeof applicationIdentityStatus>,
+  approvalBlocker: string | null,
+) {
+  if (person.memberStatus === "rejected") return { kind: "closed", label: "Application declined" } as const;
+  if ((community || manualCheck) && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) {
+    return { kind: "applicant", label: "Applicant · Reply to the follow-up" } as const;
+  }
+  if (manualCheck) return { kind: "manual", label: "HQ · Review submitted identity check" } as const;
+  if (community && !approvalBlocker) return { kind: "ready", label: "HQ · Review application" } as const;
+  switch (identity) {
+    case "Awaiting sync": return { kind: "sync", label: "HQ · Check verification sync" } as const;
+    case "Pending":
+    case "Processing": return { kind: "provider", label: "Provider · Verification pending" } as const;
+    case "Expired":
+    case "Unsuccessful":
+    case "Needs another check": return { kind: "applicant", label: "Applicant · Restart identity verification" } as const;
+    case "Awaiting applicant": return { kind: "applicant", label: "Applicant · Finish identity verification" } as const;
+    case "Awaiting manual review": return { kind: "manual", label: "HQ · Review submitted identity check" } as const;
+    case "Verified": return community
+      ? { kind: "hq", label: "HQ · Check application details" } as const
+      : { kind: "closed", label: "Identity verified" } as const;
+    default: return { kind: "applicant", label: "Applicant · Start identity verification" } as const;
+  }
+}
