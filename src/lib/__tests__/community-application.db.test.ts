@@ -33,12 +33,19 @@ async function account(id: string) {
 }
 
 it.skipIf(!hasTestDatabase)("keeps a confirmed address when the application sends another one", async () => {
-  const result = await submitCommunityApplication(await account(confirmed), application("someone-else@example.com"));
+  const historical = { motivation: "A historical introduction.", socialUrl: null };
+  await sql!`UPDATE users SET application_profile = ${JSON.stringify(historical)}::jsonb WHERE id = ${confirmed}`;
+  const result = await submitCommunityApplication(await account(confirmed), {
+    ...application("someone-else@example.com"), question: "home",
+  });
   expect(result.status).toBe("submitted");
   if (result.status !== "submitted") return;
   expect(result.delivery.status).toBe("verified");
   const saved = await account(confirmed);
   expect(saved.accountEmail).toBe(confirmedEmail);
+  expect(saved.applicationProfile).toMatchObject({
+    question: "home", motivation: "Testing the application step.", legacyMotivation: historical.motivation,
+  });
   expect(saved.accountEmailVerifiedAt).toBeTruthy();
   expect(await sql!`SELECT 1 FROM account_email_challenges WHERE user_id = ${confirmed}`).toHaveLength(0);
 });

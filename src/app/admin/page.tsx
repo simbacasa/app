@@ -30,7 +30,7 @@ import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
 import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
-import { referralOptions, type ApplicationProfile } from "@/lib/application-profile";
+import { applicationQuestions, isApplicationQuestion, referralOptions, type ApplicationProfile } from "@/lib/application-profile";
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
@@ -664,6 +664,8 @@ function ApplicationDetails({ application, de }: { application: ApplicationProfi
   if (!application) return null;
   const link = normaliseApplicationSocialLink(application.socialUrl);
   const href = "url" in link ? link.url : null;
+  const legacyQuestion = de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?";
+  const question = isApplicationQuestion(application.question) ? applicationQuestions[application.question] : legacyQuestion;
   return (
     <details open className="mt-3 text-sm text-ink-soft">
       <summary className="cursor-pointer font-medium text-petrol">{de ? "Antworten zur Bewerbung" : "Application answers"}</summary>
@@ -671,7 +673,10 @@ function ApplicationDetails({ application, de }: { application: ApplicationProfi
         {application.referralSource && (
           <div><dt className="font-medium">How did you hear about us?</dt><dd>{referralOptions[application.referralSource]}</dd></div>
         )}
-        <div><dt className="font-medium">{de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?"}</dt><dd className="whitespace-pre-wrap break-words">{application.motivation}</dd></div>
+        <div><dt className="font-medium">{question}</dt><dd className="whitespace-pre-wrap break-words">{application.motivation}</dd></div>
+        {application.legacyMotivation && (
+          <div><dt className="font-medium">{legacyQuestion}</dt><dd className="whitespace-pre-wrap break-words">{application.legacyMotivation}</dd></div>
+        )}
         <div>
           <dt className="font-medium">{de ? "Social Media oder persönliche Website" : "Social media or personal website"}</dt>
           <dd className="break-all">{href ? (

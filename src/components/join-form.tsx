@@ -4,7 +4,7 @@ import Link from "next/link";
 import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { useEffect, useRef, useState } from "react";
-import { APPLICATION_MOTIVATION_MAX, type ApplicationProfile } from "@/lib/application-profile";
+import { APPLICATION_MOTIVATION_MAX, applicationIntroduction, applicationQuestionKeys, applicationQuestions, isApplicationQuestion, type ApplicationProfile, type ApplicationQuestion } from "@/lib/application-profile";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
@@ -40,6 +40,32 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
   const agreement = de ? "Ich akzeptiere die Hausregeln." : "I agree to the House Rules.";
 
   const formRef = useRef<HTMLFormElement>(null);
+  const [question, setQuestion] = useState<ApplicationQuestion | undefined>(defaultApplication?.question);
+  const [answers, setAnswers] = useState<Partial<Record<ApplicationQuestion, string>>>(() =>
+    defaultApplication?.question ? { [defaultApplication.question]: defaultApplication.motivation } : {});
+  const legacyAnswer = defaultApplication && !defaultApplication.question ? defaultApplication.motivation : undefined;
+  const draftKey = viewerId ? `simbacasa:application-answers:${viewerId}` : null;
+
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(draftKey) ?? "null");
+      if (!draft || !isApplicationQuestion(draft.question)) return;
+      const saved = Object.fromEntries(applicationQuestionKeys.flatMap(key =>
+        typeof draft.answers?.[key] === "string" ? [[key, draft.answers[key].slice(0, APPLICATION_MOTIVATION_MAX)]] : []));
+      setQuestion(draft.question);
+      setAnswers(previous => ({ ...previous, ...saved }));
+    } catch { /* The form works without browser storage. */ }
+  }, [draftKey]);
+
+  function updateAnswerDraft(selected: ApplicationQuestion, nextAnswers: Partial<Record<ApplicationQuestion, string>>) {
+    setQuestion(selected);
+    setAnswers(nextAnswers);
+    if (!draftKey) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ question: selected, answers: nextAnswers }));
+    } catch { /* Keep the answers in memory. */ }
+  }
   useEffect(() => {
     if (!viewerId) return;
     if (!applicationDraft || applicationDraft.viewerId !== viewerId) {
@@ -47,7 +73,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
       return;
     }
     const fields = applicationDraft.fields;
-    for (const name of ["motivation", "email", "socialUrl"]) {
+    for (const name of ["email", "socialUrl"]) {
       const field = formRef.current?.elements.namedItem(name);
       if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
         field.value = String(fields.get(name) ?? "");
@@ -71,7 +97,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
     try {
       const response = await fetch("/api/join", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-          step: "application", code, de, motivation: form.get("motivation"), email: confirmedEmail ?? form.get("email"), socialUrl, accepted: form.has("accepted"),
+          step: "application", code, de, question, motivation: question ? answers[question] : legacyAnswer, email: confirmedEmail ?? form.get("email"), socialUrl, accepted: form.has("accepted"),
         }),
       });
       if (!response.ok) {
@@ -87,6 +113,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
         return;
       }
       if (applicationDraft?.viewerId === viewerId) applicationDraft = undefined;
+      try { if (draftKey) sessionStorage.removeItem(draftKey); } catch { /* No local draft to clear. */ }
       trackLaunchEvent("application_started");
       window.location.replace(continueHref);
     } catch {
@@ -102,9 +129,14 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
     }}>
       <p className="font-retro text-sm">{de ? "Schritt 1 von 2 · Deine Bewerbung" : "Step 1 of 2 · Your application"}</p>
       {firstName && <p className="v6-h2 text-petrol">{de ? `Hallo, ${firstName}!` : `Hello, ${firstName}!`}</p>}
-      <h1 className="v6-h2 text-petrol"><label htmlFor="application-motivation">{de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?"}</label></h1>
-      <textarea id="application-motivation" className="field min-h-24" name="motivation" defaultValue={defaultApplication?.motivation}
-        placeholder={de ? "Erzähl uns ein wenig über dich und warum du dabei sein möchtest." : "Tell us a little about yourself and why you'd like to join."} maxLength={APPLICATION_MOTIVATION_MAX} required />
+      <header className="space-y-2">
+        <h1 className="v6-h2 text-petrol">{applicationIntroduction.heading}</h1>
+        <p>{applicationIntroduction.trust}</p>
+        <p>{applicationIntroduction.welcome}</p>
+        <p className="text-sm text-ink-muted">{applicationIntroduction.review}</p>
+      </header>
+      <section className="space-y-2 border-t border-line pt-4" aria-labelledby="application-about">
+        <h2 id="application-about" className="v6-h2 text-petrol">A little about you</h2>
       {confirmedEmail ? <div>
         <p className="label">{de ? "E-Mail-Adresse" : "Email address"}</p>
         <p className="break-words">{confirmedEmail}</p>
@@ -127,7 +159,31 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
           {de ? "So können wir dich noch ein bisschen besser kennenlernen." : "Another way for us to get to know you."}
         </p>
       </div>
-      <div>
+      </section>
+      <fieldset className="min-w-0 space-y-3 border-t border-line pt-4" aria-describedby="application-question-hint">
+        <legend className="v6-h2 text-petrol">Getting to know you</legend>
+        <p id="application-question-hint">Choose one question and tell us a little about yourself.</p>
+        {legacyAnswer && !question && <div className="text-sm text-ink-muted">
+          <p>What brings you to SimbaCasa?</p>
+          <p className="whitespace-pre-wrap break-words">{legacyAnswer}</p>
+          <p>You can keep your previous answer or choose a new question.</p>
+        </div>}
+        <div className="space-y-1">
+          {applicationQuestionKeys.map(key => <label key={key} className="flex min-h-11 cursor-pointer items-start gap-2 py-2">
+            <input type="radio" name="question" value={key} checked={question === key} required={!legacyAnswer}
+              className="mt-1 accent-petrol" onChange={() => updateAnswerDraft(key, answers)} />
+            <span>{applicationQuestions[key]}</span>
+          </label>)}
+        </div>
+        {question && <label className="block">
+          <span className="label">Your answer</span>
+          <textarea className="field min-h-24" name="motivation" value={answers[question] ?? ""}
+            onChange={event => updateAnswerDraft(question, { ...answers, [question]: event.target.value })}
+            maxLength={APPLICATION_MOTIVATION_MAX} required />
+        </label>}
+      </fieldset>
+      <section className="space-y-2 border-t border-line pt-4" aria-labelledby="application-trust">
+        <h2 id="application-trust" className="v6-h2 text-petrol">Building trust</h2>
         {referred && <InvitationPrivacyNotice language={language} showPrivacyLink={false} />}
         <div className="flex min-h-11 items-start gap-2 text-sm">
           <input id="application-house-rules" className="mt-1 accent-petrol" name="accepted" type="checkbox"
@@ -142,7 +198,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
         <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/legal?lang=${language}#privacy`} target="_blank" rel="noopener">
           {de ? "Datenschutzerklärung" : "Privacy Notice"}
         </Link>
-      </div>
+      </section>
       {error && <RetroError>{error}</RetroError>}
       <div className="flex justify-end"><button className="btn btn-primary" disabled={sending}>{sending ? pending : de ? "Weiter zur Identitätsprüfung" : "Continue to identity check"}</button></div>
     </form>

@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { findInviter } from "./invites";
 import type { ProfilePromptKey } from "./profile-prompts";
-import type { ApplicationProfile } from "./application-profile";
+import { saveApplicationAnswer, type ApplicationProfile } from "./application-profile";
 import { normaliseApplicationSocialLink } from "./social-link";
 import { profilePortraitImage } from "./profile-portrait-image";
 import { lionAvatarsEnabled, lionAvatarUrl, type ProfilePortraitChange } from "./lion-avatars";
@@ -46,8 +46,7 @@ export async function saveOnboardingProfile(
   const [saved] = await getDb().update(users).set({
     ...(profile.name.trim() !== user.name?.trim() ? { name: profile.name.trim() } : {}),
     applicationProfile: {
-      ...profile.application,
-      ...(user.applicationProfile?.referralSource ? { referralSource: user.applicationProfile.referralSource } : {}),
+      ...saveApplicationAnswer(user.applicationProfile, profile.application.motivation, profile.application.question),
       socialUrl: social.url,
     },
     ...(profile.profileAnswer ? {

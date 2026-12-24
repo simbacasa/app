@@ -18,7 +18,7 @@ const messages = {
     ["Hey, willkommen bei SimbaCasa! 🦁", "Hier halten wir dich auf dem Laufenden.", "SimbaCasa öffnen", "/"],
   ],
   submitted: [
-    ["Thanks for applying! 🦁", "We'll have a look at your application and be in touch soon.", "My application", "/join"],
+    ["Thanks for applying! 🦁", "Someone from our team will personally review your application and get back to you.", "My application", "/join"],
     ["Danke für deine Bewerbung! 🦁", "Wir schauen sie uns an und melden uns bald bei dir.", "Meine Bewerbung", "/join"],
   ],
   followup: [

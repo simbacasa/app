@@ -10,8 +10,8 @@ export type NoticeGlobeApplicationAction = { message: string; label: string; hre
 
 export const applicationWaitingCopy = {
   en: {
-    heading: "Make yourself comfortable.",
-    message: "Your application is with us. We'll be in touch on Telegram once we've had a chance to review it.",
+    heading: "We’re getting to know you.",
+    message: "We've received your application. Someone from our team will personally review it and get back to you.",
   },
   de: {
     heading: "Mach es dir gemütlich.",

@@ -52,7 +52,8 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
             {de ? "Ein kleiner Beitrag hilft viel." : "A little goes a long way."}
           </h2>
           <p>{de ? "Hilf uns, die Identitätsprüfung zu finanzieren und SimbaCasa weiterzuentwickeln."
-            : "Help us cover identity verification and keep SimbaCasa growing."}</p>
+            : "To help us cover verification costs and keep SimbaCasa running, we suggest a one-time contribution of €5."}</p>
+          {!de && <p>Give what feels right for you.</p>}
         </div> : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
           : "Contributions aren't available right now. You can join for free."}</p>}
         <JoiningCheckoutForm de={de} next={next} checkout={checkout} />
