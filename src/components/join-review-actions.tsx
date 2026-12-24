@@ -3,19 +3,23 @@
 import { useId, useState } from "react";
 import { HqActions } from "./admin-actions";
 
+export function UnavailableApplicationApproval({ reason }: { reason: string }) {
+  const hint = useId();
+  return <div className="space-y-1">
+    <button type="button" className="btn btn-secondary" disabled aria-describedby={hint}>Approve application</button>
+    <p id={hint} className="text-sm text-ink-muted">{reason}</p>
+  </div>;
+}
+
 export function JoinReviewActions({ userId, approvalBlocker, manualApproval }: {
   userId: string; approvalBlocker: string | null; manualApproval: boolean;
 }) {
-  const hint = useId();
   return <>
     <HqActions target={{ userId }} choices={[
       { action: "reject", label: "Decline application", danger: true },
       ...(!manualApproval && !approvalBlocker ? [{ action: "approve" as const, label: "Approve application" }] : []),
     ]} />
-    {!manualApproval && approvalBlocker && <div className="space-y-1">
-      <button type="button" className="btn btn-secondary" disabled aria-describedby={hint}>Approve application</button>
-      <p id={hint} className="text-sm text-ink-muted">{approvalBlocker}</p>
-    </div>}
+    {!manualApproval && approvalBlocker && <UnavailableApplicationApproval reason={approvalBlocker} />}
   </>;
 }
 
