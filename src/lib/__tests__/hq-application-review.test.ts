@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationApprovalBlocker, applicationIdentityStatus } from "../hq-application-review";
+import { applicationApprovalBlocker, applicationIdentityStatus, applicationReviewCase } from "../hq-application-review";
 
 const pending = {
   memberStatus: "pending" as const, idCheckStatus: "none", isBanned: false,
@@ -47,5 +47,35 @@ describe("HQ application approval statuses", () => {
 
   it("preserves legacy approval before identity", () => {
     expect(applicationApprovalBlocker({ ...pending, communityActivationRequired: false, invitedById: null })).toBeNull();
+  });
+});
+
+describe("HQ review queue cases", () => {
+  it.each([{ attempt: "verified" }, { attempt: "pending", providerStatus: "Approved" }])(
+    "identifies a provider-approved check awaiting SimbaCasa sync (%j)",
+    provider => {
+      const review = applicationReviewCase(pending, { community: true, manualCheck: false, ...provider });
+      expect(review.identity).toBe("Awaiting sync");
+      expect(review.nextStep).toEqual({ kind: "sync", label: "HQ · Check verification sync" });
+      expect(review.approvalBlocker).not.toBeNull();
+    },
+  );
+
+  it("moves the same case into community review once SimbaCasa records verification", () => {
+    const review = applicationReviewCase({ ...pending, idCheckStatus: "verified" }, {
+      community: true, manualCheck: false, attempt: "verified",
+    });
+    expect(review.identity).toBe("Verified");
+    expect(review.nextStep.kind).toBe("ready");
+    expect(review.approvalBlocker).toBeNull();
+  });
+
+  it("shows who acts on expired checks, manual submissions and unanswered follow-ups", () => {
+    expect(applicationReviewCase(pending, { community: true, manualCheck: false, attempt: "expired" }).nextStep.label)
+      .toBe("Applicant · Restart identity verification");
+    expect(applicationReviewCase(pending, { community: true, manualCheck: true }).nextStep.kind).toBe("manual");
+    expect(applicationReviewCase({ ...pending, applicationFollowupRequestedAt: new Date() }, {
+      community: true, manualCheck: true,
+    }).nextStep.label).toBe("Applicant · Reply to the follow-up");
   });
 });
