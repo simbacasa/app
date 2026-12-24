@@ -19,7 +19,7 @@ import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
-import { desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { hqPageAdmin, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
@@ -34,13 +34,15 @@ import { referralOptions, type ApplicationProfile } from "@/lib/application-prof
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
+import { HqLegacySection } from "@/components/hq-legacy-section";
+
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · SimbaCasa", robots: { index: false, follow: false } };
 
 const host = alias(users, "host");
 const hostInviter = alias(users, "host_inviter");
 
-const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "");
+const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" }) : "");
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
@@ -56,21 +58,32 @@ function InboxNotification({ dispatch, notifiedAt }: {
   </p>;
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; application?: string; member?: string; reportCategory?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; application?: string; member?: string; reportCategory?: string; offer?: string; search?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
   const notificationBlocker = owner ? supportNotificationBlocker() : undefined;
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
   const canReadIdentity = hqCanReadIdentity(admin);
-  const { q, application, member, reportCategory, memberStatus, supportTab } = await searchParams;
+  const { view, q, application, member, reportCategory, memberStatus, supportTab, offer, search } = await searchParams;
   const reportLocale = generalInterfaceLanguage();
   const deReports = reportLocale === "de";
   const category = reportCategories.find(value => value === reportCategory);
   const query = q?.trim().toLowerCase().slice(0, 100) ?? "";
 
-  const tab = supportTab === "support" || supportTab === "feedback" ? supportTab : "reports";
-  const contacts = owner && tab !== "reports" ? await getDb().select({
+  const postReportFilter = offer && /^\d{1,9}$/.test(offer) ? { kind: "offer", id: offer }
+    : search && /^\d{1,9}$/.test(search) ? { kind: "search", id: search }
+    : null;
+  const tab = supportTab === "support" || supportTab === "feedback" || supportTab === "stays" ? supportTab : "reports";
+  const area = view === "applications" || view === "verification" ? view
+    : owner && (view === "reports" || view === "members" || view === "declarations") ? view
+    : "overview";
+  const reviewing = area === "applications" || area === "verification";
+  const needsApplicationData = reviewing || area === "overview";
+  const showReports = owner && area === "reports";
+  const showMembers = owner && area === "members";
+  const showDeclarations = owner && area === "declarations";
+  const contacts = showReports && (tab === "support" || tab === "feedback") ? await getDb().select({
     request: supportRequests, sender: users.name,
     dispatch: { state: billingEmailDispatches.state, attemptedAt: billingEmailDispatches.attemptedAt, retryAt: billingEmailDispatches.retryAt },
   }).from(supportRequests).leftJoin(users, eq(users.id, supportRequests.accountId))
@@ -79,11 +92,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .orderBy(desc(supportRequests.createdAt)).limit(100) : [];
 
   const [requests, idChecks, members, matchingMembers, rows, feedback, overdueIdentityCleanup] = await Promise.all([
-    pendingJoinRequests(),
-    pendingIdChecks(),
-    allMembers(true, { include: member }),
-    owner && query ? allMembers(true, { search: query }) : null,
-    owner && tab === "reports" ? getDb()
+    needsApplicationData ? pendingJoinRequests() : [],
+    needsApplicationData ? pendingIdChecks() : [],
+    needsApplicationData || showMembers ? allMembers(true, { include: member }) : [],
+    showMembers && query ? allMembers(true, { search: query }) : null,
+    showReports && tab === "reports" ? getDb()
       .select({
         report: reports,
         dispatch: { state: billingEmailDispatches.state, attemptedAt: billingEmailDispatches.attemptedAt, retryAt: billingEmailDispatches.retryAt },
@@ -100,13 +113,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
       .leftJoin(host, eq(sql`coalesce(${reports.reportedMemberId}, ${listings.hostId}, ${housingRequests.seekerId})`, host.id))
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
-      .where(category ? eq(reports.category, category) : reportCategory === "legacy" ? isNull(reports.category) : undefined)
-      .orderBy(desc(reports.createdAt))
+      .where(and(
+        category ? eq(reports.category, category) : reportCategory === "legacy" ? isNull(reports.category) : undefined,
+        postReportFilter ? eq(postReportFilter.kind === "offer" ? reports.listingId : reports.requestId, Number(postReportFilter.id)) : undefined,
+      ))
+      .orderBy(sql`case when ${reports.status} = 'open' then 0 else 1 end`, desc(reports.createdAt))
       .limit(100) : Promise.resolve([]),
-    owner ? feedbackForAdmin() : Promise.resolve([]),
-    owner ? overdueIdentityCleanupCount() : 0,
+    owner && (area === "overview" || (showReports && tab === "stays")) ? feedbackForAdmin() : Promise.resolve([]),
+    owner && area === "overview" ? overdueIdentityCleanupCount() : 0,
   ]);
-  const [metrics] = owner ? await getSql()`
+  const [metrics] = owner && area === "overview" ? await getSql()`
     SELECT
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
       (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,
@@ -122,6 +138,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='month' AND subscription_id IS NOT NULL) AS gross,
       (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='year' AND subscription_id IS NOT NULL) AS annual_gross,
       (SELECT count(*)::int FROM membership_billing WHERE failed_invoice_id IS NOT NULL) AS payments,
+      (SELECT count(*)::int FROM membership_declarations WHERE kind='withdraw' AND reviewed_at IS NULL) AS withdrawals,
       (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram,
       (SELECT count(*)::int FROM listings l JOIN users u ON u.id=l.host_id
          WHERE l.status='published' AND u.member_status='member' AND NOT u.is_banned
@@ -129,7 +146,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT count(*)::int FROM housing_requests r JOIN users u ON u.id=r.seeker_id
          WHERE r.status='open' AND (r.check_out IS NULL OR r.check_out > ${todayInBerlin()}) AND u.member_status='member' AND NOT u.is_banned) AS searches
   ` : [];
-  const funnel = owner ? await getSql()<{ metric: string; total: number }[]>`
+  const funnel = owner && area === "overview" ? await getSql()<{ metric: string; total: number }[]>`
     WITH report_period AS (SELECT now() - interval '30 days' AS cutoff)
     SELECT 'Applications submitted' AS metric, count(*)::int AS total FROM users, report_period WHERE join_requested_at >= cutoff
     UNION ALL SELECT 'Identity checks verified', count(*)::int FROM users, report_period WHERE id_check_status = 'verified' AND id_checked_at >= cutoff
@@ -145,14 +162,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
        (SELECT count(*) FROM housing_requests WHERE status='paused' AND paused_reason='membership_expiry'))::int
   ` : [];
   const withdrawalReviewsEnabled = membershipPaymentsEnabled();
-  const declarations = owner ? await getDb().select().from(membershipDeclarations)
-    .orderBy(desc(membershipDeclarations.submittedAt)).limit(50) : [];
+  const declarations = showDeclarations ? await getDb().select().from(membershipDeclarations)
+    .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openFlags = feedback.filter((f) => f.flagOpen).length;
 
   const open = rows.filter((r) => r.report.status === "open");
   const closed = rows.filter((r) => r.report.status !== "open");
 
-  const selectedMember = owner && member ? members.find(({ person }) => person.id === member) : null;
+  const selectedMember = showMembers && member ? members.find(({ person }) => person.id === member) : null;
   const memberDetails = selectedMember ? await Promise.all([
     getSql()`SELECT id,title,status FROM listings WHERE host_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT id,city,status FROM housing_requests WHERE seeker_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
@@ -160,11 +177,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
   ]) : null;
 
-  const manualRequests = canReadIdentity ? await manualIdentityRequests() : [];
-  const showSandboxIdentity = canReadIdentity && Boolean(identityChecksMode());
+  const manualRequests = canReadIdentity && (area === "overview" || area === "verification") ? await manualIdentityRequests() : [];
+  const showSandboxIdentity = needsApplicationData && canReadIdentity && Boolean(identityChecksMode());
   const identityOverview = showSandboxIdentity ? await identitySandboxOverview(members.map(({ person }) => person.id)) : null;
-  const [identityStats, identityPrimary, identitySwitches] = showSandboxIdentity
-    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary(), identityProviderSwitches()]) : [[], "didit-sandbox", []];
+  const [identityStats, identityPrimary] = area === "verification" && showSandboxIdentity
+    ? await Promise.all([identitySandboxStats(), sandboxIdentityPrimary()]) : [[], "didit-sandbox"];
+  const identitySwitches = reviewing && showSandboxIdentity ? await identityProviderSwitches() : [];
   const switched = new Set(identitySwitches.map(person => person.id));
   const stripeSettings = stripeIdentitySandboxConfig();
   const checks = new Map(idChecks.map(check => [check.id, check]));
@@ -181,23 +199,33 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const idCheck = checks.get(person.id);
     const community = requested.has(person.id);
     return { person, inviter, idCheck, community, date: new Date(person.joinRequestedAt ?? idCheck?.idSubmittedAt ?? person.createdAt) };
-  }).filter(({ person, idCheck, community }) => who(person).toLowerCase().includes(query)
-    && (application !== "identity" || idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)) && (application !== "community" || community))
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }).sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const sandboxTesters = diditConfig()?.testers;
   const providerStatuses = canReadIdentity
     ? await currentIdentityProviderStatuses(queue.map(entry => entry.person.id))
     : new Map();
-  const focusedApplicant = canReadIdentity && member ? queue.find(({ person }) => person.id === member) : undefined;
+  const focusedApplicant = reviewing && canReadIdentity && member ? queue.find(({ person }) => person.id === member) : undefined;
   const focusedAttempt = focusedApplicant ? await currentHostedIdentityAttempt(focusedApplicant.person.id) : null;
   const diditStatus = focusedAttempt?.provider === diditProvider ? await readDiditDecisionStatus(focusedAttempt) : null;
+  const needsSync = new Set(queue.filter(({ person }) =>
+    applicationIdentityStatus(person.idCheckStatus, providerStatuses.get(person.id)) === "Awaiting sync").map(({ person }) => person.id));
+  const visibleQueue = queue.filter(({ person, idCheck, community }) => {
+    if (member === person.id) return true;
+    if (!who(person).toLowerCase().includes(query)) return false;
+    const attempt = providerStatuses.get(person.id);
+    if (application === "sync") return needsSync.has(person.id);
+    if (application === "manual") return Boolean(idCheck);
+    if (application === "ready") return community && !applicationApprovalBlocker(person, attempt, Boolean(idCheck));
+    if (area === "applications") return community;
+    return Boolean(idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id));
+  });
   const [flags, matches] = await Promise.all([
-    owner ? listHqSafetyFlags() : [],
-    matchHqSafetyFlags(queue.filter(entry => entry.community).map(entry => entry.person.id)),
+    showMembers ? listHqSafetyFlags() : [],
+    reviewing ? matchHqSafetyFlags(visibleQueue.filter(entry => entry.community).map(entry => entry.person.id)) : [],
   ]);
   if (matches.length) await recordHqAudit(admin.id, "safety-matches-reviewed");
-  if (owner && (memberStatus === "flagged" || memberStatus === "deleted")) await recordHqAudit(admin.id, "safety-register-reviewed");
+  if (showMembers && (memberStatus === "flagged" || memberStatus === "deleted")) await recordHqAudit(admin.id, "safety-register-reviewed");
   const flagsByMember = new Map(flags.map(flag => [flag.memberId, flag]));
   const matchesByApplicant = new Map<string, typeof matches>();
   for (const match of matches) matchesByApplicant.set(match.applicantId, [...(matchesByApplicant.get(match.applicantId) ?? []), match]);
@@ -208,21 +236,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="v6-h1 text-petrol">Community overview.</h1>
+      <HqLegacySection />
+      <h1 className="v6-h1 text-petrol">{{ overview: "HQ overview", applications: "Applications", verification: "Verification",
+        reports: "Support & Reports", members: "Members", declarations: "Membership declarations" }[area]}</h1>
+      {area === "overview" && <>
+      <h2 className="v6-h2 mt-4">Needs attention</h2>
       {overdueIdentityCleanup > 0 && <p role="status" className="mt-3 border border-line p-3 text-sm">
         {overdueIdentityCleanup} identity evidence deletion tasks have been unresolved for at least 24 hours. Check the private cleanup queue.
       </p>}
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="#applications">{requests.length}</Link></dd></div>
-        <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="#verification">{idChecks.length}</Link></dd></div>
-        {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="#manual-id-checks">{manualRequests.length}</Link></dd></div>}
-        {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="#reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
-        {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="#stay-feedback">{openFlags}</Link></dd></div>}
+        <div><dt>New applications</dt><dd className="font-retro text-2xl"><Link href="/admin?view=applications">{requests.length}</Link></dd></div>
+        <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{idChecks.length}</Link></dd></div>
+        {canReadIdentity && <div><dt>Verification results awaiting sync</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{needsSync.size}</Link></dd></div>}
+        {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
+        {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
+        {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
         {metrics && <>
-          <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership">{metrics.payments}</Link></dd></div>
-          <div><dt>Telegram posts needing review</dt><dd className="font-retro text-2xl"><Link href="/admin/operations?tab=telegram">{metrics.telegram}</Link></dd></div>
+          <div><dt>Withdrawals awaiting review</dt><dd className="font-retro text-2xl"><Link href="/admin?view=declarations">{metrics.withdrawals}</Link></dd></div>
+          <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership?tab=failed">{metrics.payments}</Link></dd></div>
+          <div><dt>Telegram posts needing review</dt><dd className="font-retro text-2xl"><Link href="/admin/operations?tab=telegram&status=attention">{metrics.telegram}</Link></dd></div>
         </>}
       </dl>
+      {metrics && <h2 className="v6-h2 mt-6">Community snapshot</h2>}
       {metrics && <dl className="mb-5 grid grid-cols-2 gap-3 border border-line bg-paper p-4 text-sm sm:grid-cols-3">
         <div><dt>Approved members</dt><dd>{metrics.approved}</dd></div>
         <div><dt>Activated verified members</dt><dd>{metrics.verified}</dd></div>
@@ -242,31 +277,34 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <div key={metric}><dt>{metric}</dt><dd className="font-retro">{total}</dd></div>)}</dl>
       </details>}
 
-      <section id="applications">
-        {showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
+      </>}
+
+      {reviewing && <section id="applications">
+        {area === "verification" && showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
           canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
-        {canReadIdentity && <section id="manual-id-checks" className="mt-4">
+        {area === "verification" && canReadIdentity && <section id="manual-id-checks" className="mt-4">
           <h2 className="v6-h2 text-petrol">Manual ID check requests</h2>
           <p className="text-sm text-ink-muted">{manualRequests.length
             ? "These people asked for a manual check instead of Didit. We’ve told them we’ll be in touch."
             : "Nobody is waiting for a manual ID check."}</p>
           {manualRequests.length > 0 && <ul className="my-3 divide-y divide-line border border-line bg-paper">
             {manualRequests.map(person => <li key={person.id} className="p-3 text-sm">
-              <Link className="v6-link" href={`/admin?member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}>{who(person)}</Link>
+              <Link className="v6-link" href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}>{who(person)}</Link>
               <span className="block break-words text-ink-muted">{[person.email, `Requested ${date(person.requestedAt)}`].filter(Boolean).join(" · ")}</span>
             </li>)}
           </ul>}
         </section>}
-        <h2 id="verification" className="v6-h2 text-petrol">Applications and verification</h2>
+        <h2 id="verification" className="v6-h2 mt-4">{area === "applications" ? "Review queue" : "Identity checks"}</h2>
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
+          <input type="hidden" name="view" value={area} />
           <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
-          <label><span className="label">Review type</span><select name="application" defaultValue={application ?? ""} className="field"><option value="">All outstanding</option><option value="identity">Identity checks</option><option value="community">Community applications</option></select></label>
+          <label><span className="label">Review type</span><select name="application" defaultValue={application ?? ""} className="field"><option value="">All cases</option>{area === "applications" ? <option value="ready">Ready for community review</option> : <><option value="sync">Awaiting sync</option><option value="manual">Submitted for manual review</option></>}</select></label>
           <button className="btn btn-secondary">Filter</button>
         </form>
-        {queue.length === 0 && <p className="text-ink-muted">No outstanding applications match these filters.</p>}
+        {visibleQueue.length === 0 && <p className="text-ink-muted">No cases match these filters.</p>}
         <div className="space-y-3">
-          {queue.map(({ person, inviter, idCheck, community, date: submitted }, index) => {
+          {visibleQueue.map(({ person, inviter, idCheck, community, date: submitted }, index) => {
             const attempt = providerStatuses.get(person.id);
             const providerStatus = focusedApplicant?.person.id === person.id ? diditStatus : null;
             const identity = applicationIdentityStatus(person.idCheckStatus, attempt, providerStatus);
@@ -279,6 +317,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
                 <p className="text-sm">{person.telegramHandle ?? "No Telegram username"}</p>
+                {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}
                 <dl className="my-2 grid gap-2 text-sm sm:grid-cols-3">
                   <div><dt className="font-medium">Email confirmation</dt>
                     <dd>{person.accountEmailVerifiedAt ? "Confirmed" : accountEmailNeeded(person) ? "Required for activation" : "Unconfirmed"}</dd></div>
@@ -295,7 +334,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </p>}
                 <p className="text-sm">{person.houseRulesAcceptedAt ? `House Rules accepted ${date(person.houseRulesAcceptedAt)}` : "House Rules acceptance not recorded"}</p>
                 {person.reviewedAt && <p className="text-sm">Community decision recorded {date(person.reviewedAt)}</p>}
-                {person.bio && <p className="mt-2 whitespace-pre-wrap text-sm">{person.bio}</p>}</div>
+                </div>
               </div>
               {matchesByApplicant.has(person.id) && <div className="my-3 border border-petrol bg-paper p-3 text-sm">
                 <p className="font-medium">Previous account flagged</p>
@@ -303,13 +342,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {owner && matchesByApplicant.get(person.id)?.map(match => <p key={match.flagId} className="mt-2">
                   {safetyReasons[match.reason]} · {date(match.retainedAt)} · Matched {[
                     match.telegram && "Telegram account", match.email && "verified email",
-                  ].filter(Boolean).join(" and ")} · <Link href={`/admin?memberStatus=deleted#safety-flag-${match.flagId}`} className="v6-link">Review retained flag</Link>
+                  ].filter(Boolean).join(" and ")} · <Link href={`/admin?view=members&memberStatus=deleted#safety-flag-${match.flagId}`} className="v6-link">Review retained flag</Link>
                   {match.context && <span className="block whitespace-pre-wrap">{match.context}</span>}
                 </p>)}
               </div>}
               <ApplicationDetails application={person.applicationProfile} de={deReports} />
               {currentDidit && person.idCheckStatus !== "verified" && <div className="text-sm">
-                <Link prefetch={false} href={`/admin?member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
+                <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
                   className="v6-link inline-flex min-h-11 items-center">Check Didit status</Link>
                 {focusedApplicant?.person.id === person.id && !providerStatus && <p>Didit’s current status could not be retrieved.</p>}
               </div>}
@@ -347,21 +386,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 } />}
                 {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
-              {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}
+              {visibleQueue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(visibleQueue[index + 1].person.id)}`}>Next application ›</a>}
             </article>
           ); })}
         </div>
-      </section>
+      </section>}
 
-      {owner && <>
-      <h2 id="reports" className="mt-12 v6-h2">Support &amp; Reports</h2>
+      {showReports && <>
+      <div id="reports" />
       {notificationBlocker && <p className="mt-2 text-sm text-ink-muted">{notificationBlocker} New requests and reports can remain pending without a send attempt.</p>}
       <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
-        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "Feedback"]] as const).map(([key, label]) =>
-          <Link key={key} href={`/admin?supportTab=${key}#reports`} aria-current={tab === key ? "page" : undefined}
+        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "General feedback"], ["stays", "After-stay feedback"]] as const).map(([key, label]) =>
+          <Link key={key} href={`/admin?view=reports&supportTab=${key}`} aria-current={tab === key ? "page" : undefined}
             className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}</Link>)}
       </nav>
-      {tab !== "reports" && <div className="mt-4 space-y-3">
+      {(tab === "support" || tab === "feedback") && <div className="mt-4 space-y-3">
         {!contacts.length && <p className="text-ink-muted">No entries yet.</p>}
         {contacts.map(({ request, sender, dispatch }) => <article key={request.id} className="card p-4">
           <h3 className="font-medium">{supportTopics[request.topic]}</h3>
@@ -375,7 +414,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </article>)}
       </div>}
       {tab === "reports" && <>
-      <form method="get" action="/admin#reports" className="mt-3 flex flex-wrap items-end gap-3">
+      {postReportFilter && <div className="mt-4 flex flex-wrap gap-4 text-sm">
+        <p>Reports for {postReportFilter.kind} #{postReportFilter.id}</p>
+        <Link className="v6-link" href={`/admin/operations?${new URLSearchParams({
+          tab: postReportFilter.kind === "offer" ? "offers" : "searches", [postReportFilter.kind]: postReportFilter.id,
+        })}`}>Back to post</Link>
+        <Link className="v6-link" href="/admin?view=reports">All reports</Link>
+      </div>}
+      <form method="get" action="/admin" className="mt-3 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="view" value="reports" />
+        {postReportFilter && <input type="hidden" name={postReportFilter.kind} value={postReportFilter.id} />}
         <label>
           <span className="label">{deReports ? "Kategorie" : "Category"}</span>
           <select className="field" name="reportCategory" defaultValue={category ?? (reportCategory === "legacy" ? "legacy" : "")}>
@@ -391,7 +439,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <article key={report.id} className="card p-4">
             {report.memberReport
               ? <p className="font-medium">{report.reportedMemberId
-                ? <Link className="v6-link" href={`/admin?member=${encodeURIComponent(report.reportedMemberId)}#members`}>Member report</Link>
+                ? <Link className="v6-link" href={`/admin?view=members&member=${encodeURIComponent(report.reportedMemberId)}#members`}>Member report</Link>
                 : "Member report · deleted account"}</p>
               : <Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
                   className="font-medium hover:underline">
@@ -410,16 +458,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {report.notificationQueued && <InboxNotification dispatch={dispatch} notifiedAt={report.notifiedAt} />}
             <HqSupportControls kind="report" id={report.id} status={report.inProgress ? "in-progress" : "new"}
               notes={report.internalNotes} email={reporter?.email} canWrite={canWrite} />
-            {canDoRoutineWork && <div className="mt-4">
+            {canDoRoutineWork && <details className="mt-4">
+              <summary className="cursor-pointer font-medium">Moderation actions</summary>
               <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
                 hostId={listing?.hostId} hidden={(listing?.status ?? search?.status) === "hidden"} />
-            </div>}
+            </details>}
           </article>
         ))}
       </div> : <p className="card p-8 mt-6 text-center text-ink-soft">{deReports ? "Keine offenen Meldungen." : "No open reports."}</p>}
 
       {closed.length > 0 && (
-        <details className="mt-6">
+        <details className="mt-6" open={Boolean(postReportFilter)}>
           <summary className="text-sm text-ink-soft cursor-pointer">
             {closed.length} {deReports ? "bearbeitet" : "resolved"}
           </summary>
@@ -443,7 +492,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       </>}
 
-      {/* Private feedback after stays: only admins ever see this (docs/STAY_FEEDBACK.md). */}
+      {tab === "stays" && <>
       <h2 id="stay-feedback" className="mt-12 scroll-mt-6 text-xl font-medium tracking-tight">After stays</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Private check-ins from both members. Each response is visible only to the team.
@@ -484,12 +533,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      {declarations.length > 0 && <section className="mt-12">
-        <h2 className="text-xl font-medium">Membership declarations</h2>
+      </>}
+      </>}
+      {showDeclarations && <section className="mt-4">
+        {declarations.length === 0 && <p>No membership declarations recorded.</p>}
         <ul className="mt-3 space-y-3">
-          {declarations.map((entry) => <li key={entry.id} className="card break-words p-4">
+          {declarations.map((entry) => <li key={entry.id} id={`declaration-${entry.id}`} className="card break-words p-4">
             <p className="font-medium">{entry.kind} · {entry.name}</p>
             <p>{entry.email} · {entry.contractRef}</p>
+            {entry.accountUserId && <Link className="v6-link" href={`/admin/membership?member=${encodeURIComponent(entry.accountUserId)}`}>Open membership record</Link>}
             <p>Received {entry.submittedAt.toISOString()} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
             <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
@@ -499,7 +551,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </ul>
       </section>}
 
-      <h2 id="members" className="mt-12 v6-h2">Members</h2>
+      {showMembers && <>
+      <div id="members" />
       <p className="mt-1 text-sm text-ink-soft tabular-nums">
         {members.filter((m) => m.person.memberStatus === "member").length} members
       </p>
@@ -519,7 +572,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {row.action}{row.reason && ` · ${row.reason}`}</li>)}</ul>
       </article>}
       <div className="mt-4 card divide-y divide-line">
-        <form action="/admin#members" className="flex flex-wrap items-end gap-2 p-3">
+        <form action="/admin" className="flex flex-wrap items-end gap-2 p-3">
+          <input type="hidden" name="view" value="members" />
           <label><span className="label">Name, email or Telegram username</span>
             <input name="q" defaultValue={q} className="field max-w-xs" maxLength={100} /></label>
           <label><span className="label">Status</span>
@@ -568,7 +622,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {flag.context && <p className="whitespace-pre-wrap break-words">{flag.context}</p>}
                 </details>}
               </div>
-              <HqMemberActions target={person.id} name={who(person)} profile={`/admin?member=${encodeURIComponent(person.id)}#member-detail`}
+              <HqMemberActions target={person.id} name={who(person)} profile={`/admin?view=members&member=${encodeURIComponent(person.id)}#member-detail`}
                 choices={choices} impact={{ offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus }} />
             </div>;
           })}
@@ -596,7 +650,7 @@ function ApplicationDetails({ application, de }: { application: ApplicationProfi
   const link = normaliseApplicationSocialLink(application.socialUrl);
   const href = "url" in link ? link.url : null;
   return (
-    <details className="mt-3 text-sm text-ink-soft">
+    <details open className="mt-3 text-sm text-ink-soft">
       <summary className="cursor-pointer font-medium text-petrol">{de ? "Antworten zur Bewerbung" : "Application answers"}</summary>
       <dl className="mt-2 space-y-3">
         {application.referralSource && (

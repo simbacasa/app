@@ -20,12 +20,24 @@ const labels = {
   settings: "Settings",
 };
 
+const pageSize = 50;
+
+function operationsUrl(section: string, params: Record<string, string | undefined> = {}) {
+  const values = new URLSearchParams({ tab: section });
+  for (const [key, value] of Object.entries(params)) if (value) values.set(key, value);
+  return `/admin/operations?${values}`;
+}
+
 const money = (cents: number, currency = "EUR") => new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(cents / 100);
 const date = (value: string | Date | number) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" });
 
-export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string; search?: string }> }) {
+export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string; search?: string; page?: string }> }) {
   const admin = await hqPageAdmin(true);
-  const { tab, q, status, offer, search } = await searchParams;
+  const { tab, q, status, offer, search, page: pageParam } = await searchParams;
+  const page = pageParam && /^[1-9][0-9]{0,5}$/.test(pageParam) ? Number(pageParam) : 1;
+  const offset = (page - 1) * pageSize;
+  const listUrl = (section: string, record: Record<string, string> = {}) =>
+    operationsUrl(section, { q, status, page: page > 1 ? String(page) : undefined, ...record });
   const section = tab && Object.hasOwn(labels, tab) ? tab as keyof typeof labels : "offers";
   const term = `%${(q ?? "").trim().slice(0, 100)}%`;
   const db = getSql();
@@ -35,10 +47,10 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
   if (section === "offers") {
     const offerId = offer && /^\d{1,9}$/.test(offer) ? Number(offer) : null;
     const [selected] = offerId ? await db`
-      SELECT title, description, summary, city, neighbourhood, status FROM listings WHERE id=${offerId}
+      SELECT title, description, summary, city, neighbourhood, status, host_id FROM listings WHERE id=${offerId}
     ` : [];
     const rows = await db`
-      SELECT l.id, l.title, l.city, l.neighbourhood, l.currency, l.price_night_cents, l.price_week_cents,
+      WITH matching AS (SELECT l.id, l.title, l.city, l.neighbourhood, l.currency, l.price_night_cents, l.price_week_cents,
              l.price_month_cents, l.fixed_stay_cents, l.fair_rent_pledged_at, l.created_at, l.availability_confirmed_at,
              l.open_ended_start_day, l.min_nights, l.status AS stored_status, u.name AS host, p.state AS telegram,
              EXISTS (SELECT 1 FROM reports r WHERE r.listing_id=l.id AND r.status='open') AS reported,
@@ -50,19 +62,21 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         FROM listings l JOIN users u ON u.id=l.host_id
         LEFT JOIN telegram_posts p ON p.post_key='offer:' || l.id
        WHERE (l.title ILIKE ${term} OR l.city ILIKE ${term} OR u.name ILIKE ${term})
-       ORDER BY l.created_at DESC LIMIT 200
+      )
+      SELECT * FROM matching
+      WHERE ${status ?? ""} = '' OR (${status ?? ""} = 'reported' AND reported) OR status = ${status ?? ""}
+      ORDER BY created_at DESC, id DESC LIMIT ${pageSize + 1} OFFSET ${offset}
     `;
-    const filtered = rows.filter(row => !status || (status === "reported" ? row.reported : status === row.status));
     body = <>{selected && <article className="mb-5 space-y-3 border border-petrol bg-paper p-4">
         <h2 className="v6-h2">{selected.title}</h2>
         <p>{[selected.city, selected.neighbourhood, selected.status].filter(Boolean).join(" · ")}</p>
         <p className="whitespace-pre-wrap">{selected.description ?? selected.summary ?? "No description supplied."}</p>
         <ListingModeration kind="offer" id={offerId!} hidden={selected.status === "hidden"} canWrite={hqCanWrite(admin)} />
-        <Link href="/admin/operations?tab=offers" className="v6-link">Close offer detail</Link>
+        <PostLinks kind="offer" id={offerId!} member={selected.host_id} returnUrl={listUrl(section)} />
       </article>}
       <Filters tab={section} q={q} status={status} options={["published","paused","expired","taken","hidden","reported"]} />
-      <Table columns={["Offer", "Host and location", "Rates and availability", "Status", "Moderation"]} rows={filtered.map(row => [
-        <Link key="offer" className="v6-link" href={`/admin/operations?tab=offers&offer=${row.id}`}>{row.title}</Link>,
+      <Table columns={["Offer", "Host and location", "Rates and availability", "Status", "Moderation"]} rows={rows.slice(0, pageSize).map(row => [
+        <Link key="offer" className="v6-link" href={listUrl(section, { offer: String(row.id) })}>{row.title}</Link>,
         [row.host, row.city, row.neighbourhood].filter(Boolean).join(" · "),
         <div key="rates">{[[row.price_night_cents,"night"],[row.price_week_cents,"week"],[row.price_month_cents,"month"],[row.fixed_stay_cents,"stay"]]
           .filter(([amount]) => amount != null).map(([amount, unit]) => `${money(Number(amount), row.currency)} / ${unit}`).join(" · ")}
@@ -70,39 +84,44 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
             ...(row.open_ended_start_day === null ? [] : [formatOpenEnded(row.open_ended_start_day, row.min_nights)])].join(" · ") || "No dates"}</div></div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
           <br />Created {date(Number(row.created_at))}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
-        <Link key="action" href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">Moderate</Link>,
-      ])} /></>;
+        <Link key="action" href={listUrl(section, { offer: String(row.id) })} className="v6-link">Moderate</Link>,
+      ])} />
+      <Pagination page={page} count={rows.length} href={next => listUrl(section, { page: String(next) })} /></>;
   } else if (section === "searches") {
     const searchId = search && /^\d{1,9}$/.test(search) ? Number(search) : null;
     const [selected] = searchId ? await db`
-      SELECT city, areas, note, status FROM housing_requests WHERE id=${searchId}
+      SELECT city, areas, note, status, seeker_id FROM housing_requests WHERE id=${searchId}
     ` : [];
     const rows = await db`
-      SELECT s.id,s.city,s.areas,s.currency,s.max_budget_cents,s.budget_period,s.guests,s.check_in,s.check_out,s.open_ended_minimum_nights,
+      WITH matching AS (SELECT s.id,s.created_at,s.city,s.areas,s.currency,s.max_budget_cents,s.budget_period,s.guests,s.check_in,s.check_out,s.open_ended_minimum_nights,
              s.requested_periods,s.availability_confirmed_at,u.name,p.state AS telegram,
              CASE WHEN s.status='open' AND s.check_out <= ${today} THEN 'expired' ELSE s.status END AS status
       FROM housing_requests s JOIN users u ON s.seeker_id=u.id
       LEFT JOIN telegram_posts p ON p.post_key='search:' || s.id
-      WHERE s.city ILIKE ${term} OR u.name ILIKE ${term} ORDER BY s.created_at DESC LIMIT 200
+      WHERE s.city ILIKE ${term} OR u.name ILIKE ${term})
+      SELECT * FROM matching WHERE ${status ?? ""} = '' OR status = ${status ?? ""}
+      ORDER BY created_at DESC, id DESC LIMIT ${pageSize + 1} OFFSET ${offset}
     `;
     body = <>{selected && <article className="mb-5 space-y-3 border border-petrol bg-paper p-4">
         <h2 className="v6-h2">Home search in {selected.city}</h2>
         <p>{[...selected.areas, selected.status].filter(Boolean).join(" · ")}</p>
         <p className="whitespace-pre-wrap">{selected.note ?? "No description supplied."}</p>
         <ListingModeration kind="search" id={searchId!} hidden={selected.status === "hidden"} canWrite={hqCanWrite(admin)} />
-        <Link href="/admin#reports" className="v6-link">Back to reports</Link>
+        <PostLinks kind="search" id={searchId!} member={selected.seeker_id} returnUrl={listUrl(section)} />
       </article>}
       <Filters tab={section} q={q} status={status} options={["open","paused","found","expired","closed","hidden"]} />
-      <Table columns={["Search", "Member", "Dates and budget", "Status"]} rows={rows.filter(row => !status || status === row.status).map(row => [
-        <Link key="search" className="v6-link" href={`/admin/operations?tab=searches&search=${row.id}`}>{[`Looking in ${row.city}`, ...row.areas].join(" · ")}</Link>, row.name ?? "No name",
+      <Table columns={["Search", "Member", "Dates and budget", "Status"]} rows={rows.slice(0, pageSize).map(row => [
+        <Link key="search" className="v6-link" href={listUrl(section, { search: String(row.id) })}>{[`Looking in ${row.city}`, ...row.areas].join(" · ")}</Link>, row.name ?? "No name",
         <div key="dates">{row.check_out === null ? formatOpenEnded(row.check_in, row.open_ended_minimum_nights) : (row.requested_periods ?? [{startDay: row.check_in, endDay: row.check_out}]).map(({startDay, endDay}: {startDay: number; endDay: number}) => formatRange(startDay, endDay)).join(" · ") || "No dates remaining"}<br />
           {row.max_budget_cents == null ? "No budget supplied" : `${money(row.max_budget_cents, row.currency)} / ${row.budget_period ?? "period"}`} · {row.guests} people</div>,
         <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
-      ])} /></>;
+      ])} />
+      <Pagination page={page} count={rows.length} href={next => listUrl(section, { page: String(next) })} /></>;
   } else if (section === "connections") {
     const rows = await db`
       WITH confirmed AS (
-        SELECT min(s.id) AS id, max(s.listing_title) AS listing_title, min(s.starts_on) AS starts_on,
+        SELECT min(s.id) AS id, max(s.listing_title) AS listing_title,
+          CASE WHEN count(DISTINCT s.listing_id) = 1 THEN min(s.listing_id) END AS listing_id, min(s.starts_on) AS starts_on,
           max(s.ends_on) AS ends_on, min(s.created_at) AS created_at, max(h.name) AS host, max(g.name) AS guest
         FROM stays s JOIN users h ON h.id=s.host_id JOIN users g ON g.id=s.guest_id
         WHERE s.cancelled_at IS NULL
@@ -119,7 +138,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <Table columns={["Month", "Confirmed arrangements"]} rows={[...months]} />
       <h2 className="v6-h2 mt-5">Recent confirmed arrangements</h2>
       <Table columns={["Offer", "Host", "Guest", "Date range", "Recorded"]} rows={rows.slice(0, 100).map(row => [
-        row.listing_title,row.host ?? "Host",row.guest ?? "Guest",
+        row.listing_id ? <Link key="offer" className="v6-link" href={operationsUrl("offers", { offer: String(row.listing_id) })}>{row.listing_title}</Link> : row.listing_title,row.host ?? "Host",row.guest ?? "Guest",
         row.starts_on == null || row.ends_on == null ? "No dates recorded" : formatRange(row.starts_on,row.ends_on),date(row.created_at),
       ])} /></>;
   } else if (section === "experiences") {
@@ -180,13 +199,18 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <Table columns={["Review","Action","Staff","Reason","Date"]} rows={history.map(row => [row.target,row.action,row.actor_id,row.reason,date(row.created_at)])} />
     </>;
   } else if (section === "telegram") {
+    const attention = status === "attention";
     const [posts, notices] = await Promise.all([
-      db`SELECT post_key,state,attempts,updated_at FROM telegram_posts ORDER BY updated_at DESC LIMIT 100`,
+      db`SELECT post_key,state,attempts,updated_at FROM telegram_posts WHERE (NOT ${attention} OR state IN ('failed', 'unknown')) ORDER BY updated_at DESC LIMIT 100`,
       db`SELECT notice_key,outcome,created_at FROM bot_notices ORDER BY created_at DESC LIMIT 100`,
     ]);
     body = <><p className="mb-3">Live Telegram delivery is disabled in this synthetic workspace. Records below show stored outcomes.</p>
+      <nav className="my-3 flex gap-4" aria-label="Telegram posts">
+        <Link className="v6-link" href="/admin/operations?tab=telegram" aria-current={!attention ? "page" : undefined}>All posts</Link>
+        <Link className="v6-link" href="/admin/operations?tab=telegram&status=attention" aria-current={attention ? "page" : undefined}>Needs attention</Link>
+      </nav>
       <h2 className="v6-h2">Post distribution</h2>
-      <Table columns={["Post", "State", "Attempts", "Updated"]} rows={posts.map(row => [row.post_key,row.state,row.attempts,date(row.updated_at)])} />
+      <Table columns={["Post", "State", "Attempts", "Updated"]} rows={posts.map(row => [row.post_key,row.state === "unknown" ? "Delivery unknown" : row.state,row.attempts,date(row.updated_at)])} />
       <h2 className="v6-h2 mt-5">Recorded notifications</h2>
       <Table columns={["Notification", "Outcome", "Recorded"]} rows={notices.map(row => [row.notice_key,row.outcome,date(row.created_at)])} />
       <p className="mt-4 text-sm">Unknown delivery outcomes need investigation before a retry. This view does not send messages.</p></>;
@@ -216,6 +240,23 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
 
   return <div className="mx-auto max-w-6xl px-3 py-6 sm:px-5">
     <h1 className="v6-h1 mb-4 text-petrol">{labels[section]}</h1>{body}
+  </div>;
+}
+
+function Pagination({ page, count, href }: { page: number; count: number; href: (page: number) => string }) {
+  if (page === 1 && count <= pageSize) return null;
+  return <nav aria-label="Results pages" className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+    {page > 1 && <Link className="v6-link" href={href(page - 1)}>Previous page</Link>}
+    <span>Page {page}</span>
+    {count > pageSize && <Link className="v6-link" href={href(page + 1)}>Next page</Link>}
+  </nav>;
+}
+
+function PostLinks({ kind, id, member, returnUrl }: { kind: "offer" | "search"; id: number; member: string; returnUrl: string }) {
+  return <div className="flex flex-wrap gap-4">
+    <Link href={returnUrl} className="v6-link">Back to results</Link>
+    <Link href={`/admin?view=reports&${new URLSearchParams({ [kind]: String(id) })}`} className="v6-link">Reports for this post</Link>
+    <Link href={`/admin?${new URLSearchParams({ view: "members", member })}#member-detail`} className="v6-link">Member record</Link>
   </div>;
 }
 
