@@ -14,7 +14,8 @@ import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { onboardingReady } from "@/lib/onboarding-progress";
+import { applicationApprovalBlocker, applicationIdentityStatus } from "@/lib/hq-application-review";
+import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
@@ -262,15 +263,24 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </form>
         {queue.length === 0 && <p className="text-ink-muted">No outstanding applications match these filters.</p>}
         <div className="space-y-3">
-          {queue.map(({ person, inviter, idCheck, community, date: submitted }, index) => (
+          {queue.map(({ person, inviter, idCheck, community, date: submitted }, index) => {
+            const attempt = providerStatuses.get(person.id);
+            const manualApproval = Boolean(idCheck?.memberStatus === "pending" && canReadIdentity && canWrite
+              && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt));
+            return (
             <article id={`application-${encodeURIComponent(person.id)}`} key={person.id} className="border border-line bg-paper p-4">
               <div className="flex items-start gap-3">
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div><h3 className="v6-h2">{person.name ?? "No name"}</h3>
-                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"} · Community: {person.memberStatus} · ID: {person.idCheckStatus}{identityMethodLabel(person)}</p>
-                <p className="text-sm">{person.accountEmailVerifiedAt
-                  ? (deReports ? "E-Mail-Adresse bestätigt" : "Email confirmed")
-                  : (deReports ? "E-Mail-Adresse noch nicht bestätigt" : "Email not yet confirmed")}</p>
+                <p className="text-sm">{person.telegramHandle ?? "No Telegram username"}</p>
+                <dl className="my-2 grid gap-2 text-sm sm:grid-cols-3">
+                  <div><dt className="font-medium">Email confirmation</dt>
+                    <dd>{person.accountEmailVerifiedAt ? "Confirmed" : accountEmailNeeded(person) ? "Required for activation" : "Unconfirmed"}</dd></div>
+                  <div><dt className="font-medium">Identity verification</dt>
+                    <dd>{applicationIdentityStatus(person.idCheckStatus, attempt)}{identityMethodLabel(person)}</dd></div>
+                  <div><dt className="font-medium">Community approval</dt>
+                    <dd>{person.memberStatus === "member" ? "Approved" : person.memberStatus === "rejected" ? "Declined" : "Pending"}</dd></div>
+                </dl>
                 <p className="text-sm">Submitted {date(submitted)} · {Math.max(0, Math.floor((Date.now() - submitted.getTime()) / 86400000))} days waiting</p>
                 {person.communityEntrySource === "telegram" && <p className="text-sm">{deReports ? "Zugang über die SimbaCasa-Telegram-Gruppe" : "Admission route: SimbaCasa Telegram group"}</p>}
                 {(inviter || person.communityEntrySource === "invitation") && <p className="text-sm">
@@ -317,15 +327,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div className="mt-3 space-y-2">
                 {community && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) &&
                   <HqActions target={{ userId: person.id }} choices={[{ action: "request-application-info", label: "Request additional information" }]} />}
-                {community && canWrite && <JoinReviewActions userId={person.id} canApproveWithoutId={
-                  !idCheck && (person.idCheckStatus === "verified" || (!person.communityActivationRequired && !person.invitedById))
-                  && (!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt))
-                } />}
+                {community && canWrite && <JoinReviewActions userId={person.id} manualApproval={manualApproval}
+                  approvalBlocker={applicationApprovalBlocker(person, attempt, Boolean(idCheck))} />}
                 {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
               </div>
               {queue[index + 1] && <a className="v6-link mt-2 inline-flex min-h-11 items-center" href={`#application-${encodeURIComponent(queue[index + 1].person.id)}`}>Next application ›</a>}
             </article>
-          ))}
+          ); })}
         </div>
       </section>
 
