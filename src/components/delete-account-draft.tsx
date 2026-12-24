@@ -1,0 +1,40 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { RetroDialog } from "./v6/retro-dialog";
+import type { DraftRevision } from "@/lib/account-draft-types";
+
+export function DeleteAccountDraft({ id, version }: DraftRevision) {
+  const router = useRouter();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function remove() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await fetch(`/api/publishing/drafts/${id}?version=${version}`, { method: "DELETE" });
+      if (!result.ok) throw new Error((await result.json()).error);
+      setConfirm(false);
+      router.refresh();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t delete this draft. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <button type="button" className="v6-link min-h-11 text-sm" onClick={() => { setError(""); setConfirm(true); }}>Delete draft</button>
+    {confirm && <RetroDialog title="Delete this draft?" compactFooter busy={busy} onClose={() => setConfirm(false)}
+      footer={<div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirm(false)}>Keep draft</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void remove()}>Delete draft</button>
+      </div>}>
+      <p>This permanently deletes the draft from My Posts.</p>
+      {error && <p role="alert" className="mt-2">{error}</p>}
+    </RetroDialog>}
+  </>;
+}

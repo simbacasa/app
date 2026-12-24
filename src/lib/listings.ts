@@ -1,4 +1,4 @@
-import { emptyPropertyDetails, mergeTypedHomeFeatures, retainedHomeFeatures, type HomeAmenity } from "./property-details";
+import { emptyPropertyDetails, mergeTypedHomeFeatures, retainedHomeFeatures, retainedPhotoFramings, type HomeAmenity } from "./property-details";
 import type { GeocodeResult } from "./geo";
 import { readFixedStayPrice } from "./pricing";
 import { readUtilityStatus, type UtilityStatus } from "./utilities";
@@ -190,7 +190,10 @@ export async function saveListing(
     }
   }
 
-  const properties = input.propertyDetails;
+  const details = input.propertyDetails;
+  const properties = details?.photoFramings ? {
+    ...details, photoFramings: retainedPhotoFramings(input.photoKeys, details.photoFramings, details.coverFraming),
+  } : details;
   const featureColumns = Object.fromEntries(retainedHomeFeatures.map(key => [
     key, properties === undefined ? undefined
       : properties?.featureFlags && key in properties.featureFlags

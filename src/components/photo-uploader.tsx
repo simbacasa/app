@@ -5,9 +5,10 @@ import { decodePhoto, PHOTO_ACCEPT } from "@/lib/decode-photo";
 import { Notification } from "@/components/v6/notification";
 import { RetroError } from "@/components/v6/retro-error";
 import { useSearchParams } from "next/navigation";
-import { coverPosition, type CoverFraming } from "@/lib/property-details";
+import { coverPosition, reorderGallery, retainedPhotoFramings, type CoverFraming, type PhotoFramings } from "@/lib/property-details";
 import { useEffect, useRef, useState } from "react";
 import styles from "./photo-uploader.module.css";
+import { CoverFramingEditor } from "./cover-framing-editor";
 import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_LISTING_PHOTO_DIMENSION, OFFER_PHOTO_REQUIRED, photoUrl } from "@/lib/photos";
 
 /**
@@ -17,21 +18,25 @@ import { MAX_PHOTOS_PER_LISTING, MAX_PHOTO_BYTES, MAX_ORIGINAL_PHOTO_BYTES, MAX_
  */
 export function PhotoUploader({
   keys, keepPhoto = false, showPublishingRequirement = false,
-  onChange, onBusyChange, framing, onFramingChange,
+  onChange, onBusyChange, onUploadFailure, framing, framings,
 }: {
   keys: string[];
   keepPhoto?: boolean;
   showPublishingRequirement?: boolean;
   framing?: CoverFraming | null;
-  onFramingChange: (framing: CoverFraming | null) => void;
-  onChange: (keys: string[]) => void;
+  framings?: PhotoFramings;
+  onChange: (keys: string[], framing: CoverFraming | null, framings: PhotoFramings) => void;
   onBusyChange: (busy: boolean) => void;
+  onUploadFailure?: (failed: boolean) => void;
 }) {
   const de = useSearchParams()?.get("lang") === "de";
   const [framingOpen, setFramingOpen] = useState(false);
-  const position = framing ?? { x: 50, y: 50 };
   const inFlight = useRef(false);
   const dragged = useRef<number | null>(null);
+  const [orderStatus, setOrderStatus] = useState("");
+  const [dragTarget, setDragTarget] = useState<number | null>(null);
+  const touchDrag = useRef<{ x: number; y: number; frame: number; scroll: HTMLElement } | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const uploader = useRef<HTMLDivElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -62,11 +67,15 @@ export function PhotoUploader({
     };
   }, []);
 
+  useEffect(() => () => {
+    if (touchDrag.current) cancelAnimationFrame(touchDrag.current.frame);
+  }, []);
+
   const canAdd = !busy && keys.length < MAX_PHOTOS_PER_LISTING;
 
   function updateOrder(next: string[]) {
-    if (keys[0] !== next[0]) onFramingChange(null);
-    onChange(next);
+    const retained = retainedPhotoFramings(next, retainedPhotoFramings(keys, framings, framing));
+    onChange(next, retained[next[0]] ?? null, retained);
   }
 
   async function addFiles(files: FileList | File[] | null, replacing?: string) {
@@ -126,6 +135,7 @@ export function PhotoUploader({
     setPreviews((p) => ({ ...p, ...newPreviews }));
     if (added.length) updateOrder(replacing ? keys.map(key => key === replacing ? added[0] : key) : [...keys, ...added]);
     setFailed(unsuccessful.length ? { files: unsuccessful, replacing } : null);
+    onUploadFailure?.(unsuccessful.length > 0);
     setProgress("");
     inFlight.current = false;
     setBusy(false);
@@ -133,15 +143,42 @@ export function PhotoUploader({
   }
 
   function move(from: number, to: number) {
-    if (busy || from === to || to < 0 || to >= keys.length) return;
-    const reordered = [...keys];
-    const [photo] = reordered.splice(from, 1);
-    reordered.splice(to, 0, photo);
-    updateOrder(reordered);
+    if (busy) return;
+    const reordered = reorderGallery(keys, from, to);
+    if (reordered !== keys) {
+      updateOrder(reordered);
+      setOrderStatus(de ? `Foto an Position ${to + 1} verschoben.` : `Photo moved to position ${to + 1}.`);
+    }
+  }
+
+  function finishDrag() {
+    if (touchDrag.current) cancelAnimationFrame(touchDrag.current.frame);
+    touchDrag.current = null;
+    dragged.current = null;
+    setDragTarget(null);
+  }
+
+  function touchTarget(x: number, y: number) {
+    const card = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-photo-index]");
+    if (!card || !grid.current?.contains(card)) return null;
+    const index = Number(card.dataset.photoIndex);
+    return index > 0 && index !== dragged.current ? index : null;
+  }
+
+  function scrollDuringDrag() {
+    const pointer = touchDrag.current;
+    if (!pointer) return;
+    const { top, bottom } = pointer.scroll.getBoundingClientRect();
+    const edge = 48;
+    if (pointer.y < top + edge) pointer.scroll.scrollTop -= 8;
+    if (pointer.y > bottom - edge) pointer.scroll.scrollTop += 8;
+    setDragTarget(touchTarget(pointer.x, pointer.y));
+    pointer.frame = requestAnimationFrame(scrollDuringDrag);
   }
 
   return (
     <div ref={uploader}>
+      <span className="sr-only" role="status">{orderStatus}</span>
       <p className="mb-2 text-sm text-petrol">{de ? "Wähle ein paar Fotos, die einen Eindruck von deinem Zuhause vermitteln. Querformat eignet sich am besten." : "Choose a few photographs that give people a feeling for your space. Landscape photographs work best."}</p>
       {showPublishingRequirement && <p id="publishing-photo-requirement" tabIndex={-1} className="mb-2 text-sm text-ink-muted">
         {de ? "Füge vor dem Veröffentlichen mindestens ein Foto deines Zuhauses hinzu." : OFFER_PHOTO_REQUIRED}
@@ -151,16 +188,20 @@ export function PhotoUploader({
         {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photographs
       </p>}
       {keys.length > 0 && (
-        <div className={styles.grid}>
+        <div ref={grid} className={styles.grid}>
           {keys.map((key, i) => (
-            <div key={key} draggable={!busy} onDragStart={event => { dragged.current = i; event.dataTransfer.setData("text/plain", key); event.dataTransfer.effectAllowed = "move"; }}
-              onDragEnd={() => { dragged.current = null; }}
-              onDragOver={(event) => { if (dragged.current !== null && !event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+            <div key={key} data-photo-index={i} data-reorder-target={dragTarget === i} draggable={!busy && i > 0} onDragStart={event => { dragged.current = i; event.dataTransfer.setData("text/plain", key); event.dataTransfer.effectAllowed = "move"; }}
+              onDragEnd={finishDrag}
+              onDragOver={event => {
+                if (dragged.current === null || event.dataTransfer.types.includes("Files")) return;
+                setDragTarget(i > 0 && i !== dragged.current ? i : null);
+                if (i > 0) event.preventDefault();
+              }}
               onDrop={(event) => {
                 if (dragged.current === null || event.dataTransfer.types.includes("Files")) return;
                 event.preventDefault();
                 move(dragged.current, i);
-                dragged.current = null;
+                finishDrag();
               }} className="relative min-w-0 border border-line bg-paper p-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {/* Just uploaded: the local preview. Already saved: the stored photo. */}
@@ -179,9 +220,38 @@ export function PhotoUploader({
                 <PixelIcon name="close" size={14} className="mx-auto" />
               </button>
               <div className="flex flex-wrap justify-between text-xs text-petrol">
-                {i !== 0 && <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => move(i, 0)}>Make cover photo</button>}
-                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i === 0} onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}><PixelIcon name="arrow" size={14} className="rotate-180" /></button>
-                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i === keys.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`}><PixelIcon name="arrow" size={14} /></button>
+                {i > 0 && keys.length > 2 && <button type="button" className={styles.touchReorder}
+                  disabled={busy} aria-label={`Drag photo ${i + 1} to reorder`}
+                  onPointerDown={event => {
+                    if (event.pointerType === "mouse" || !event.isPrimary) return;
+                    dragged.current = i;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    const scroll = event.currentTarget.closest<HTMLElement>("[data-dialog-body]");
+                    if (scroll) touchDrag.current = { x: event.clientX, y: event.clientY, scroll, frame: requestAnimationFrame(scrollDuringDrag) };
+                  }}
+                  onPointerMove={event => {
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    if (touchDrag.current) {
+                      touchDrag.current.x = event.clientX;
+                      touchDrag.current.y = event.clientY;
+                    }
+                    setDragTarget(touchTarget(event.clientX, event.clientY));
+                  }}
+                  onPointerUp={event => {
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    const target = touchTarget(event.clientX, event.clientY);
+                    if (target !== null) move(i, target);
+                    finishDrag();
+                  }}
+                  onLostPointerCapture={finishDrag}>
+                  <PixelIcon name="arrow" size={14} aria-hidden="true" />
+                </button>}
+                {i === 0 ? <button type="button" className="inline-flex min-h-11 items-center gap-1 underline" disabled={busy} onClick={() => setFramingOpen(true)}>
+                  <span aria-hidden="true" className="inline-block size-3 border-l-2 border-b-2 border-petrol before:block before:size-2 before:-translate-y-0.5 before:translate-x-1 before:border-r-2 before:border-t-2 before:border-petrol" />
+                  {de ? "Ausschnitt anpassen" : "Adjust framing"}
+                </button> : <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => updateOrder([key, ...keys.filter(photo => photo !== key)])}>Make cover photo</button>}
+                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i <= 1} onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}><PixelIcon name="arrow" size={14} className="rotate-180" /></button>
+                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i === 0 || i === keys.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`}><PixelIcon name="arrow" size={14} /></button>
                 <label className="inline-flex min-h-11 cursor-pointer items-center underline focus-within:outline-2">
                   <input type="file" accept={PHOTO_ACCEPT} className="sr-only" aria-label={`Replace photo ${i + 1}`} disabled={busy}
                     onChange={event => { void addFiles(event.target.files, key); event.target.value = ""; }} />
@@ -193,21 +263,11 @@ export function PhotoUploader({
         </div>
       )}
 
-      {keys[0] && <div className="mb-3">
-        <button type="button" className="v6-link min-h-11" aria-expanded={framingOpen} onClick={() => setFramingOpen(!framingOpen)}>
-          {de ? "Ausschnitt des Titelbilds" : "Adjust cover framing"}
-        </button>
-        {framingOpen && <div className="grid max-w-xs gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={previews[keys[0]] ?? photoUrl(keys[0], 800)} alt={de ? "Titelbildvorschau" : "Cover photograph preview"}
-            className="aspect-[4/3] w-full border border-petrol object-cover" style={{ objectPosition: coverPosition(position) }} />
-          {(["x", "y"] as const).map(axis => <label key={axis} className="flex min-h-9 items-center justify-between gap-2 text-sm">
-            {axis === "x" ? "Horizontal" : (de ? "Vertikal" : "Vertical")}
-            <input type="range" min="0" max="100" value={position[axis]} onChange={event => onFramingChange({ ...position, [axis]: Number(event.target.value) })} />
-          </label>)}
-          <button type="button" className="v6-link min-h-11 justify-self-start" onClick={() => onFramingChange(null)}>{de ? "Zurücksetzen" : "Reset framing"}</button>
-        </div>}
-      </div>}
+      {framingOpen && keys[0] && <CoverFramingEditor src={previews[keys[0]] ?? photoUrl(keys[0], 800)}
+        framing={framing} de={de} onClose={() => setFramingOpen(false)} onSave={value => {
+          onChange(keys, value, retainedPhotoFramings(keys, framings, value));
+          setFramingOpen(false);
+        }} />}
 
       <input ref={gallery} type="file" accept={PHOTO_ACCEPT} multiple hidden disabled={!canAdd}
         onChange={event => { void addFiles(event.target.files); event.target.value = ""; }} />
@@ -249,7 +309,7 @@ export function PhotoUploader({
       {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
       {failed && <div className="mt-2 flex gap-3">
         <button type="button" className="v6-link min-h-11" onClick={() => void addFiles(failed.files, failed.replacing)}>Retry failed uploads</button>
-        <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); }}>Dismiss</button>
+        <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); onUploadFailure?.(false); }}>Dismiss</button>
       </div>}
       <p className="mt-2 text-xs text-ink-faint">
         {de ? `Bis zu ${MAX_PHOTOS_PER_LISTING} Fotos · je 20 MB` : `Up to ${MAX_PHOTOS_PER_LISTING} photographs · 20 MB each`}

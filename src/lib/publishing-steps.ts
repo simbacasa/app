@@ -1,7 +1,13 @@
+import type { DraftRevision, DraftSnapshot } from "./account-draft-types";
 import type { FormEvent } from "react";
 
 export type PublishingSteps = {
   draftPath: string;
+  draftSnapshot?: DraftSnapshot;
+  onSnapshot?: (snapshot: string) => void;
+  setDraftUploadBusy?: (busy: boolean) => void;
+  setDraftUploadFailure?: (failed: boolean) => void;
+  saveForPublish?: (snapshot: string) => Promise<DraftRevision>;
   ownerId: string;
   onRequirement: () => void;
   step: 0 | 1;

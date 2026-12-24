@@ -359,3 +359,11 @@ The staging Zoho sender embeds the approved PNG in the existing centred wordmark
 ## Final reconciliation and acceptance
 
 See the [V1.0 branch comparison and open acceptance checks](v1-branch-reconciliation.md). Verify the hosted migration ledger before approving migration 0090. Confirm provider acceptance and inbox receipt separately.
+
+### Gallery cover and framing follow-up
+
+Local implementation pins the cover in the first position. **Make cover photo** explicitly changes it, and removal promotes the next photo. Framing is stored per photograph in existing property details. Older offers retain their original cover crop. This change uses the existing JSON field and requires no schema migration.
+
+Before staging sign-off, verify on desktop and a physical phone that ordinary reordering cannot displace the cover, that switching covers or removing the first photo restores the right framing, and that reopening both a saved draft and an existing offer retains the order and framing. Check that the touch handle scrolls the editor near the grid edges and that cancelling a crop leaves the saved framing intact. Account-based draft persistence is tracked separately.
+
+Account-based Home Offer and Home Search drafts require the additive migration `0091_publishing_drafts.sql`. See [the publishing drafts preflight](v1-publishing-drafts-preflight.md) for staging sequencing, recovery and verification.

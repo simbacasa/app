@@ -1,3 +1,4 @@
+import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-drafts";
 import { syncListingPost } from "@/lib/bot";
 import { notifyListingMatches } from "@/lib/match-notifications";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
@@ -88,7 +89,10 @@ export async function POST(request: Request) {
     // Exact addresses written into the text come out before the post is saved.
     const { listing: data } = await removeAddressesFromListing(parsed.data);
     const { id, created } = await publishOnce("offer", user.id, attempt,
-      (tx) => saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx));
+      async tx => {
+        await consumePublicationDraft(tx, user.id, "offer", attempt, body);
+        return saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx);
+      });
     if (created) after(() => enqueueArtworkForPost("offer", id));
     if (created) after(() => syncListingPost(id));
     if (created) after(async () => { await notifyListingMatches(id); });
@@ -97,7 +101,7 @@ export async function POST(request: Request) {
     });
     return Response.json({ id, created });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? draftConflictResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

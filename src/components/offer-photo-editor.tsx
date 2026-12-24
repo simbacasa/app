@@ -3,20 +3,20 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { OFFER_PHOTO_REQUIRED } from "@/lib/photos";
-import type { CoverFraming } from "@/lib/property-details";
+import { retainedPhotoFramings, type CoverFraming, type PhotoFramings } from "@/lib/property-details";
 import { IllustratedHomeOffer } from "./illustrated-home-offer";
 import { PhotoUploader } from "./photo-uploader";
 import { UnsavedChanges } from "./unsaved-changes";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 
-export function OfferPhotoEditor({ id, photoKeys, framing, city, country, keepPhoto, children }: {
-  id: number; photoKeys: string[]; framing?: CoverFraming | null; city?: string; country?: string; keepPhoto: boolean; children?: ReactNode;
+export function OfferPhotoEditor({ id, photoKeys, framing, framings, city, country, keepPhoto, children }: {
+  id: number; photoKeys: string[]; framing?: CoverFraming | null; framings?: PhotoFramings; city?: string; country?: string; keepPhoto: boolean; children?: ReactNode;
 }) {
   const router = useRouter();
   const formId = useId();
-  const [draft, setDraft] = useState<{ keys: string[]; framing: CoverFraming | null } | null>(null);
-  const [original, setOriginal] = useState<{ keys: string[]; framing: CoverFraming | null } | null>(null);
+  const [draft, setDraft] = useState<{ keys: string[]; framing: CoverFraming | null; framings: PhotoFramings } | null>(null);
+  const [original, setOriginal] = useState<{ keys: string[]; framing: CoverFraming | null; framings: PhotoFramings } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -73,7 +73,7 @@ export function OfferPhotoEditor({ id, photoKeys, framing, city, country, keepPh
       {children}
       <button type="button" className={children ? "v6-link min-h-11 text-left text-sm after:absolute after:inset-0" : "v6-link inline-flex min-h-11 items-center text-sm"}
         onClick={() => {
-          const selection = { keys: photoKeys, framing: framing ?? null };
+          const selection = { keys: photoKeys, framing: framing ?? null, framings: retainedPhotoFramings(photoKeys, framings, framing) };
           setOriginal(selection);
           setError(null);
           setDraft(selection);
@@ -84,9 +84,8 @@ export function OfferPhotoEditor({ id, photoKeys, framing, city, country, keepPh
       footer={<div className="flex flex-wrap justify-end gap-2">{actions}</div>}>
       <form id={formId} className="space-y-4" onSubmit={save} aria-busy={saving || uploading}>
         {keepPhoto && <p className="text-sm text-ink-muted">Keep at least one photograph of your home. Use Replace photo to change the last one.</p>}
-        <PhotoUploader keepPhoto={keepPhoto} keys={draft.keys} framing={draft.framing} onBusyChange={setUploading}
-          onChange={keys => setDraft(value => value && ({ ...value, keys }))}
-          onFramingChange={next => setDraft(value => value && ({ ...value, framing: next }))} />
+        <PhotoUploader keepPhoto={keepPhoto} keys={draft.keys} framing={draft.framing} framings={draft.framings} onBusyChange={setUploading}
+          onChange={(keys, framing, framings) => setDraft({ keys, framing, framings })} />
         {draft.keys.length === 0 && <div className="max-w-40"><IllustratedHomeOffer city={city} country={country} compact /></div>}
         {error && <RetroError title="Couldn’t save photos">{error}</RetroError>}
         <div className="hidden flex-wrap justify-end gap-2 sm:flex">{actions}</div>

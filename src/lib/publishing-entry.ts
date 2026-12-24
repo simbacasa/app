@@ -1,3 +1,4 @@
+import { draftId, getAccountDraft } from "./account-drafts";
 import { searchAlertOptions } from "./search-alert-settings";
 import { eligibleForActivation } from "./community-activation-policy";
 import { knownNotificationConnection } from "@/lib/bot-messages";
@@ -15,7 +16,10 @@ import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
 export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams | Record<string, string | string[] | undefined>, publishing = false): Promise<PublishingEntry> {
   const offer = kind === "offer";
-  const path = offer ? postFormHref(raw) : searchPostHref(raw);
+  const base = offer ? postFormHref(raw) : searchPostHref(raw);
+  const candidate = raw instanceof URLSearchParams ? raw.get("draft") : raw.draft;
+  const parsedDraft = draftId.safeParse(candidate);
+  const path = parsedDraft.success ? `${base}${base.includes("?") ? "&" : "?"}draft=${parsedDraft.data}` : base;
   const next = new URLSearchParams({ next: path });
   const user = await currentUser();
   const signIn = { href: `/sign-in?${next}`, label: "Sign in with Telegram" };
@@ -52,15 +56,20 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
     action: { href: `/verify?${next}`, label: "Open verification" },
   } };
 
+  const draft = parsedDraft.success ? await getAccountDraft(user.id, parsedDraft.data) : undefined;
+  if (candidate != null && (!draft?.snapshot || draft.kind !== kind)) return {
+    limit: { title: "Draft unavailable", message: "Open My Posts to find your saved drafts." },
+  };
+  const accountDraft = draft?.snapshot ? { id: draft.id, version: draft.version, snapshot: draft.snapshot } : undefined;
   const member = { name: user.name, image: user.image, profileSticker: user.profileSticker };
   if (offer) {
-    if (!needsVerification && await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
+    if (publishing && !needsVerification && await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
       return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
-    return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
+    return { ready: { ownerId: user.id, member, path, accountDraft, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
-  if (!needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
+  if (publishing && !needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { ownerId: user.id, member, path, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: await searchAlertOptions(user) } };
+  return { ready: { ownerId: user.id, member, path, accountDraft, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: await searchAlertOptions(user) } };
 }
