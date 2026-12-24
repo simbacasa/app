@@ -1,3 +1,5 @@
+import type { ProfileAnswers, ProfilePromptKey } from "./profile-prompts";
+
 export const referralOptions = {
   friend: "A friend",
   telegram: "Telegram",
@@ -29,6 +31,9 @@ export const applicationIntroduction = {
 
 export type ApplicationProfile = {
   question?: ApplicationQuestion;
+  littleThing?: { prompt: ProfilePromptKey; answer: string };
+  previousQuestionAnswer?: { question: ApplicationQuestion; answer: string };
+  draft?: ApplicationJourneyDraft;
   legacyMotivation?: string;
   referralSource?: ReferralSource;
   motivation: string;
@@ -36,10 +41,19 @@ export type ApplicationProfile = {
   socialUrl: string | null;
 };
 
+export type ApplicationJourneyDraft = {
+  step: number;
+  motivation: string;
+  prompt?: ProfilePromptKey;
+  answers: ProfileAnswers;
+  email: string;
+  socialUrl: string;
+};
+
 export const APPLICATION_MOTIVATION_MAX = 600;
 
 export function saveApplicationAnswer(profile: ApplicationProfile | null, motivation: string, question?: ApplicationQuestion): ApplicationProfile {
-  if (!question && profile?.question) return profile;
+  if (profile?.littleThing || (!question && profile?.question)) return profile;
   const legacyMotivation = profile?.legacyMotivation || (question && !profile?.question ? profile?.motivation : undefined);
   return {
     ...profile,
@@ -47,5 +61,15 @@ export function saveApplicationAnswer(profile: ApplicationProfile | null, motiva
     ...(legacyMotivation ? { legacyMotivation } : {}),
     motivation,
     socialUrl: profile?.socialUrl ?? null,
+  };
+}
+
+export function completeApplicationJourney(profile: ApplicationProfile | null, motivation: string, littleThing: NonNullable<ApplicationProfile["littleThing"]>): ApplicationProfile {
+  const { draft: _draft, question, ...saved } = profile ?? { motivation: "", socialUrl: null };
+  return {
+    ...saved,
+    ...(question ? { previousQuestionAnswer: { question, answer: saved.motivation } } : {}),
+    motivation,
+    littleThing,
   };
 }

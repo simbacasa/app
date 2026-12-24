@@ -3,10 +3,11 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { communityApplicationSchema, submitCommunityApplication } from "../community-application";
+import { communityApplicationSchema, saveCommunityApplicationDraft, submitCommunityApplication } from "../community-application";
 
 const confirmed = "itest_application_confirmed_email";
 const unconfirmed = "itest_application_new_email";
+const journeyUser = "itest_application_journey";
 const confirmedEmail = "application-confirmed@example.com";
 const sql = hasTestDatabase ? testSql() : null;
 
@@ -14,12 +15,14 @@ beforeAll(async () => {
   if (!sql) return;
   await createUser(sql, confirmed);
   await createUser(sql, unconfirmed);
+  await createUser(sql, journeyUser);
+  await sql`UPDATE users SET member_status = 'pending', community_entry_source = 'invitation', onboarding_profile_at = NULL, house_rules_accepted_at = NULL, id_check_status = 'none' WHERE id = ${journeyUser}`;
   await sql`UPDATE users SET account_email = ${confirmedEmail}, account_email_verified_at = now() WHERE id = ${confirmed}`;
 });
 
 afterAll(async () => {
   if (!sql) return;
-  await sql`DELETE FROM users WHERE id IN (${confirmed}, ${unconfirmed})`;
+  await sql`DELETE FROM users WHERE id IN (${confirmed}, ${unconfirmed}, ${journeyUser})`;
   await sql.end();
 });
 
@@ -64,4 +67,26 @@ it.skipIf(!hasTestDatabase)("sends a confirmation link when the account has no c
   expect(result.status).toBe("submitted");
   if (result.status !== "submitted") return;
   expect(result.delivery.status).toBe("send");
+});
+
+it.skipIf(!hasTestDatabase)("resumes a private draft and saves only the chosen answer on submission", async () => {
+  const draft = { step: 4, motivation: "Sharing homes when I travel.", prompt: "homeName" as const,
+    answers: { homeName: "The reading room", littleJoy: "Tea" }, email: "private-journey@example.com", socialUrl: "" };
+  expect(await saveCommunityApplicationDraft(await account(journeyUser), null, draft)).toBe(true);
+  const resumed = await account(journeyUser);
+  expect(resumed.applicationProfile?.draft).toEqual(draft);
+  expect(resumed.onboardingProfileAt).toBeNull();
+  expect(await sql!`SELECT 1 FROM account_email_challenges WHERE user_id = ${journeyUser}`).toHaveLength(0);
+  const result = await submitCommunityApplication(resumed, {
+    ...application(draft.email), motivation: draft.motivation,
+    littleThing: { prompt: draft.prompt, answer: draft.answers.homeName },
+  });
+  expect(result.status).toBe("submitted");
+  const saved = await account(journeyUser);
+  expect(saved.applicationProfile).toMatchObject({
+    motivation: draft.motivation, littleThing: { prompt: draft.prompt, answer: draft.answers.homeName },
+  });
+  expect(saved.applicationProfile?.draft).toBeUndefined();
+  expect(saved.profileAnswers).not.toHaveProperty("homeName");
+  expect(await saveCommunityApplicationDraft(saved, null, draft)).toBe(false);
 });

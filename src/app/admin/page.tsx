@@ -1,3 +1,4 @@
+import { profilePrompts } from "@/lib/profile-prompts";
 import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
@@ -728,7 +729,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 }
 
 function ApplicationDetails({ application, de }: { application: ApplicationProfile | null; de: boolean }) {
-  if (!application) return null;
+  if (!application || !application.motivation) return null;
   const link = normaliseApplicationSocialLink(application.socialUrl);
   const href = "url" in link ? link.url : null;
   const legacyQuestion = de ? "Was führt dich zu SimbaCasa?" : "What brings you to SimbaCasa?";
@@ -741,6 +742,14 @@ function ApplicationDetails({ application, de }: { application: ApplicationProfi
           <div><dt className="font-medium">How did you hear about us?</dt><dd>{referralOptions[application.referralSource]}</dd></div>
         )}
         <div><dt className="font-medium">{question}</dt><dd className="whitespace-pre-wrap break-words">{application.motivation}</dd></div>
+        {application.littleThing && (
+          <div><dt className="font-medium">{profilePrompts[application.littleThing.prompt]}</dt>
+            <dd className="whitespace-pre-wrap break-words">{application.littleThing.answer}</dd></div>
+        )}
+        {application.previousQuestionAnswer && (
+          <div><dt className="font-medium">{applicationQuestions[application.previousQuestionAnswer.question]}</dt>
+            <dd className="whitespace-pre-wrap break-words">{application.previousQuestionAnswer.answer}</dd></div>
+        )}
         {application.legacyMotivation && (
           <div><dt className="font-medium">{legacyQuestion}</dt><dd className="whitespace-pre-wrap break-words">{application.legacyMotivation}</dd></div>
         )}

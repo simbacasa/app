@@ -21,7 +21,7 @@ const wordmarkClasses = {
   composition: "home-banner-word",
 } as const;
 
-export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: MastheadAtmosphere }) {
+export function HomeBanner({ previewAtmosphere, quiet = false }: { previewAtmosphere?: MastheadAtmosphere; quiet?: boolean }) {
   const [manual, setManual] = useState<number | null>(null);
   const [showSelector, setShowSelector] = useState(false);
   const [lettering, setLettering] = useState<keyof typeof wordmarkAssets>("original");
@@ -32,7 +32,7 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
 
   useEffect(() => {
     // Banner experiments are available only in the local design review.
-    if (process.env.NODE_ENV !== "development" || previewAtmosphere) return;
+    if (process.env.NODE_ENV !== "development" || previewAtmosphere || quiet) return;
     const params = new URLSearchParams(location.search);
     const requested = params.get("masthead");
     const requestedHomepage = params.get("homepage");
@@ -47,7 +47,7 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
     setShowSelector(requested === "review" || Boolean(stop || (requested && requested in aliases)));
     if (stop) setManual(stop.hour);
     else if (requested && requested in aliases) setManual(aliases[requested]);
-  }, [previewAtmosphere]);
+  }, [previewAtmosphere, quiet]);
 
   useEffect(() => {
     if (previewAtmosphere) return;
@@ -76,7 +76,7 @@ export function HomeBanner({ previewAtmosphere }: { previewAtmosphere?: Masthead
 
   const banner = useRef<HTMLDivElement>(null);
   const water = useRef<HTMLCanvasElement>(null);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(quiet);
   const [visible, setVisible] = useState(false);
   const [motion, setMotion] = useState(false);
   const elapsed = useRef(0);

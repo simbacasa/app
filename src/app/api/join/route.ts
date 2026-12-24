@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { sendAccountEmailLink } from "@/lib/account-email";
-import { communityApplicationSchema, submitCommunityApplication } from "@/lib/community-application";
+import { applicationJourneyDraftSchema, communityApplicationSchema, littleThingSchema, saveCommunityApplicationDraft, submitCommunityApplication } from "@/lib/community-application";
 import { z } from "zod";
 import { joinSchema } from "@/lib/validation";
 import { acceptHouseRules, finishOnboarding } from "@/lib/onboarding";
@@ -8,6 +8,8 @@ import { requireUser, authErrorResponse } from "@/lib/session";
 
 const actionSchema = z.discriminatedUnion("step", [
   communityApplicationSchema.extend({ step: z.literal("application") }),
+  communityApplicationSchema.extend({ step: z.literal("application-journey"), littleThing: littleThingSchema }),
+  z.object({ step: z.literal("application-draft"), code: joinSchema.shape.code, draft: applicationJourneyDraftSchema }),
   z.object({ step: z.literal("rules"), accepted: z.literal(true), code: joinSchema.shape.code }),
   z.object({ step: z.literal("complete") }),
 ]);
@@ -25,7 +27,11 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
-    if (input.step === "application") {
+    if (input.step === "application-draft") {
+      const saved = await saveCommunityApplicationDraft(user, input.code, input.draft);
+      return Response.json({ ok: saved }, { status: saved ? 200 : 409 });
+    }
+    if (input.step === "application" || input.step === "application-journey") {
       const result = await submitCommunityApplication(user, input);
       if (result.status !== "submitted") return Response.json({ code: result.status }, { status: result.status === "telegram-unavailable" ? 503 : 409 });
       if (result.delivery.status === "send") {
