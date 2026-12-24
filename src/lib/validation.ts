@@ -91,7 +91,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
       publicLocation: z.object({
         city: z.string().trim().min(1).max(100),
         country: z.string().regex(/^[A-Z]{2}$/),
-        providerId: z.string().regex(/^osm:[A-Z]:[0-9]+$/i).optional(),
+        providerId: z.string().regex(/^(osm:[A-Z]:[0-9]+|[0-9a-f]{20,400})$/i).optional(),
         neighbourhood: z.string().trim().min(1).max(100).nullable(),
       }, { error: "Choose your city from the suggestions." }),
 

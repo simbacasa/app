@@ -48,15 +48,15 @@ const Draft = z.object({
 
 export type ListingDraft = z.infer<typeof Draft>;
 
-// Anthropic limits the number of union fields in a structured output schema.
-const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, flatmateCount: true }).extend({
-  utilityStatus: z.enum(utilityStatuses).nullable(),
-  neighbourhood: z.string().optional(),
+// Every field sent to the AI is required, with null for "not stated". It may leave out an
+// optional field even when the post states it. Opus 5.5 and earlier reject a schema with
+// more than 16 nullable fields, so ANTHROPIC_LISTING_MODEL has to name a newer model.
+const ProviderOfferDraft = Draft.omit({ utilitiesIncluded: true, flatmateCount: true }).required().extend({
   propertyDetails: z.object({
-    furnishing: propertyDetailsSchema.shape.furnishing.unwrap().optional(),
-    smoking: z.enum(indoorSmokingOptions).optional(),
-    petPolicy: z.enum(petPolicies).optional(),
-    registrationByArrangement: z.literal(true).optional(),
+    furnishing: propertyDetailsSchema.shape.furnishing,
+    smoking: z.enum(indoorSmokingOptions).nullable(),
+    petPolicy: z.enum(petPolicies).nullable(),
+    registrationByArrangement: z.boolean(),
     amenities: z.array(homeAmenitySchema).max(retainedHomeFeatures.length),
   }),
 });
@@ -89,7 +89,7 @@ const SearchDraft = z.object({
 });
 
 export type SearchListingDraft = z.infer<typeof SearchDraft>;
-const ProviderSearchDraft = SearchDraft.omit({ withChildren: true });
+const ProviderSearchDraft = SearchDraft.omit({ withChildren: true }).required();
 
 const REVIEW_INSTRUCTIONS = `In reviewExcerpts, give exact, contiguous excerpts from the supplied post for every
 relevant detail that the current form cannot represent or that is too ambiguous to populate.
@@ -130,13 +130,12 @@ Rules:
 - neighbourhood: the explicitly stated neighbourhood. Omit street addresses, building numbers and precise landmarks.
 - fixedStayEuros: only extract an explicit total for one continuous stated period. Never convert it to other rates.
 - Prices are whole numbers as the post gives them, in the local currency (£ in the UK, $ in the US, € in the euro area); the form uses the currency of the selected city. Don't convert between currencies. "Warm" rent is the price; ignore "kalt" rent if a warm one is given. Put a monthly price in priceMonthEuros, a weekly one in priceWeekEuros, a nightly one in priceNightEuros.
-- Omit neighbourhood and individual optional propertyDetails keys if missing or ambiguous. Do not write null for those optional fields.
 - propertyDetails: extract explicitly stated furnishing and available Wi-Fi, workspace, elevator, step-free entrance, balcony, bathtub, washing machine, dishwasher, terrace and garden access. Only list clearly available amenities. Missing or unclear information stays unknown. Set stepFreeEntrance only if the post explicitly describes step-free access at the entrance. Leave other amenities and home details in the personal description. Omit other occupants’ personal information.
 - utilityStatus: included, partly_included or not_included, only when explicitly stated. mandatoryCosts: describe mandatory costs outside rent in the original language, including any stated amount and billing frequency. Use "None" only if the post explicitly rules out additional mandatory costs. Set it to null if unknown.
 - roomType: "whole_flat" for an entire private home (apartment, house, studio, or another self-contained living space), "shared" for a room in a shared home (including a shared house or WG). Use null if the post does not establish whether the home is shared or private.
 - flintaOnly: true only for an explicitly stated FLINTA-only requirement. FLINTA household and FLINTA-friendly describe the household and must stay in the original description. Never infer anyone’s identity.
-- anmeldung: refers to officially registering the address as a residence, including Anmeldung, municipal address registration and empadronamiento. Use true for explicit permission, false for explicit refusal and null when unstated. For explicit permission by arrangement, use null and set propertyDetails.registrationByArrangement to true. Preserve the wording in the description if it is ambiguous. petsAllowed: true only for confirmed welcome. propertyDetails.petPolicy is welcome, by_agreement (including Haustiere nach Absprache), or not_allowed. Omit unknown policies.
-- propertyDetails.smoking concerns indoors only. Nichtraucherwohnung or smoking permitted only on a balcony means Not allowed indoors. Omit the field when the policy is unclear.
+- anmeldung: refers to officially registering the address as a residence, including Anmeldung, municipal address registration and empadronamiento. Use true for explicit permission, false for explicit refusal and null when unstated. For explicit permission by arrangement, use null and set propertyDetails.registrationByArrangement to true. Preserve the wording in the description if it is ambiguous. petsAllowed: true only for confirmed welcome. propertyDetails.petPolicy is welcome, by_agreement (including Haustiere nach Absprache), or not_allowed. Use null for unknown policies.
+- propertyDetails.smoking concerns indoors only. Nichtraucherwohnung or smoking permitted only on a balcony means Not allowed indoors. Use null when the policy is unclear.
 - periods: when the place is free, as dates in YYYY-MM-DD; end is the move-out day. Understand English and German wording for availability, prices and dates. If the year is ambiguous, leave the period out. Never guess a price unit or convert a total-stay price into a recurring rate. For explicitly indefinite availability, use openEnded with the stated start and leave periods empty. Leave the start null when its date or year is unclear. Never invent a checkout. Treat weeks as seven days. Add months and years by calendar date, clamping to the last day of the destination month if necessary.
 - minNights/maxNights: only if the post states a minimum or maximum stay; convert weeks and months to nights (a month is 30 nights).
 ${REVIEW_INSTRUCTIONS}`;
@@ -158,9 +157,13 @@ type ReportUsage = (usage: ExtractionUsage) => void;
 
 export async function draftFromPost(post: string, reportUsage?: ReportUsage): Promise<ListingDraft | null> {
   const draft = await extractDraft(post, ProviderOfferDraft, SYSTEM, reportUsage);
-  return draft ? {
+  if (!draft) return null;
+  // The form stores this as true or not at all.
+  const registrationByArrangement = draft.propertyDetails.registrationByArrangement || undefined;
+  const registrationPossible = registrationByArrangement ? null : draft.anmeldung;
+  return {
     ...draft,
-    anmeldung: draft.propertyDetails.registrationByArrangement ? null : draft.anmeldung,
+    anmeldung: registrationPossible,
     openEnded: draft.openEnded ? { start: resolveFlexibleDraftWindow({ start: draft.openEnded.start, end: null }, post).start } : undefined,
     periods: draft.openEnded ? [] : draft.periods,
     title: shortenGeneratedOfferTitle(redactAddressLabelsAndCoordinates(draft.title)),
@@ -169,11 +172,8 @@ export async function draftFromPost(post: string, reportUsage?: ReportUsage): Pr
     mandatoryCosts: draft.mandatoryCosts ? redactAddressLabelsAndCoordinates(draft.mandatoryCosts) : null,
     utilitiesIncluded: draft.utilityStatus === null ? null : draft.utilityStatus === "included",
     flatmateCount: null,
-    propertyDetails: {
-      ...emptyPropertyDetails, ...draft.propertyDetails,
-      registrationPossible: draft.propertyDetails.registrationByArrangement ? null : draft.anmeldung,
-    },
-  } : null;
+    propertyDetails: { ...emptyPropertyDetails, ...draft.propertyDetails, registrationByArrangement, registrationPossible },
+  };
 }
 
 export async function searchDraftFromPost(post: string, reportUsage?: ReportUsage): Promise<SearchListingDraft | null> {
@@ -235,10 +235,11 @@ async function extractDraft<T extends { description: string; reviewExcerpts: str
   const redactedPost = redactListingContactDetails(post);
 
   const response = await client.beta.messages.parse({
-    model: process.env.ANTHROPIC_LISTING_MODEL || "claude-opus-5-5",
+    model: process.env.ANTHROPIC_LISTING_MODEL || "claude-opus-5-6",
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(schema) },
-    // If the model declines, the API retries on another model in the same call.
+    // If the model declines, the API can retry on another model in the same call. The older
+    // ones can't take this many nullable fields, so then the member fills in the form.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system,
@@ -249,7 +250,8 @@ async function extractDraft<T extends { description: string; reviewExcerpts: str
   });
 
   reportUsage?.({ model: response.model, inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens });
-  if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return null;
+  // Anything else is a refusal or an answer that was cut short or does not fit the form.
+  if (response.stop_reason !== "end_turn") return null;
   const result = schema.safeParse(response.parsed_output);
   if (!result.success) return null;
   const draft = result.data;

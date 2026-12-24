@@ -18,6 +18,7 @@ export const DEV_TEST_MEMBERS = [
   { id: "u_cleo", label: "Cleo", note: "Approved member" },
   { id: "u_ben", label: "Ben", note: "Approved member · no Telegram handle" },
   { id: "u_dara", label: "Dara", note: "Identity verification" },
+  { id: "u_eli", label: "Eli", note: "Approved member · no Telegram handle" },
   { id: "u_finn", label: "Finn", note: "Waiting for review" },
   { id: "u_gil", label: "Gil", note: "Start onboarding" },
 ] as const;

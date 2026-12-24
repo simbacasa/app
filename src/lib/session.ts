@@ -8,7 +8,7 @@
  */
 import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
-import { getAuth } from "./auth";
+import { getSessionAuth } from "./auth";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { hasContact } from "./contact";
@@ -18,7 +18,7 @@ import { idCheckRequiredToPublish } from "./pilot-flags";
 
 /** The signed-in user, or null. */
 export async function currentUser(): Promise<User | null> {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  const session = await getSessionAuth().api.getSession({ headers: await headers() });
   if (!session?.user?.id) return null;
 
   const rows = await getDb().select().from(users).where(eq(users.id, session.user.id)).limit(1);

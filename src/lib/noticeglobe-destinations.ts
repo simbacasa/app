@@ -2,6 +2,7 @@ import { getSql } from "@/db";
 import { noticeGlobeCities, type GlobeCity } from "./noticeglobe";
 import { berlinDistrict, configuredDestinations, noticeGlobeHubFor, noticeGlobeHubs, destinationKey } from "./noticeglobe-destination-rules";
 import { featuredDestinations } from "./noticeglobe-featured";
+import { popularRegion } from "./regions";
 import type { PlaceSuggestion } from "./geo";
 
 export type DestinationLocation = PlaceSuggestion & { names: string[] };
@@ -48,6 +49,20 @@ export function groupNoticeGlobeDestinations(cities: readonly GlobeCity[], overr
 export async function noticeGlobeDestinations() {
   const cities = await noticeGlobeCities();
   return groupNoticeGlobeDestinations(cities, await noticeGlobeDestinationOverrides());
+}
+
+/** The place picked in Explore, with the posted places inside it. */
+export async function exploreDestination(name: string, country: string): Promise<GlobeDestination | undefined> {
+  const region = popularRegion(name, country);
+  if (!region) return (await noticeGlobeDestinations()).find(place => destinationKey(place) === destinationKey({ name, country }));
+  const { contains, ...place } = region;
+  // Rounded positions of older homes can't say which side of a border they're on.
+  const inside = (await noticeGlobeCities()).filter(city => city.canonicalCentre && contains(city));
+  return {
+    ...place, kind: "region", homes: 0, searches: 0, latestHomeAt: null, latestSearchAt: null,
+    locations: inside.map(({ name, label, country, lat, lng, bbox }) => ({ name, label, country, lat, lng, bbox, names: [name] }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }
 
 export function featuredGlobeDestinations(groups: GlobeDestination[], restricted: boolean) {

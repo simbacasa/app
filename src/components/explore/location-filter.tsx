@@ -63,18 +63,20 @@ export function LocationFilter({ city, cityLabel, destination }: {
   const radius = params.get("radiusKm") ?? "";
   const grouped = params.get("boardDestination") === "1";
   const hasSurroundings = destination && citySurroundings(destination);
+  const area = grouped ? params.get("boardDestinationArea") ?? "" : hasSurroundings ? "city" : "exact";
+  // "This place only" means homes filed under the region's own name, such as the town of Rhodes.
+  const ownName = area === "exact" || destination?.locations.some(place => place.name === destination.name);
   const areas = destination ? [
     { value: "", label: destinationScopeName(destination, undefined, german) },
     ...(hasSurroundings ? [
       { value: "city", label: destination.name },
       { value: "surroundings", label: german ? "Umgebung" : "Surroundings" },
     ] : []),
-    ...(!hasSurroundings ? [{ value: "exact", label: german ? "Nur dieser Ort" : "This place only" }] : []),
+    ...(!hasSurroundings && ownName ? [{ value: "exact", label: german ? "Nur dieser Ort" : "This place only" }] : []),
     ...destination.locations.filter(place => place.name !== destination.name).map(place =>
       ({ value: noticeGlobeCityKey(place.name, place.country), label: place.name })),
   ] : [];
 
-  const area = grouped ? params.get("boardDestinationArea") ?? "" : hasSurroundings ? "city" : "exact";
   const centreName = grouped && area && area !== "city" && area !== "surroundings"
     ? areas.find(option => option.value === area)?.label ?? city
     : city;
@@ -102,6 +104,7 @@ export function LocationFilter({ city, cityLabel, destination }: {
       next.set("boardCountry", place.country);
       next.set("boardLat", String(place.lat));
       next.set("boardLng", String(place.lng));
+      if (place.region) next.set("boardDestination", "1");
     }
     navigate(next);
   }

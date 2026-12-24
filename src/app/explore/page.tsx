@@ -21,8 +21,7 @@ import { PreviewContactRow } from "@/components/member-contact-row";
 import { hostsForListings } from "@/lib/search";
 import { exploreRadius, insideExploreRadius } from "@/lib/explore-radius";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
-import { noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
-import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
+import { exploreDestination } from "@/lib/noticeglobe-destinations";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -127,8 +126,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     .sort((a, b) => b.request.createdAt - a.request.createdAt || b.request.id - a.request.id);
   const requestedScope = noticeboardScope(raw);
   const matchingDestination = requestedScope.city && requestedScope.country
-    ? (await noticeGlobeDestinations().catch(() => [])).find(place =>
-      noticeGlobeCityKey(place.name, place.country) === noticeGlobeCityKey(requestedScope.city, requestedScope.country))
+    ? await exploreDestination(requestedScope.city, requestedScope.country).catch(() => undefined)
     : undefined;
   const destination = raw.boardDestination === "1" ? matchingDestination : undefined;
   const area = typeof raw.boardDestinationArea === "string" ? raw.boardDestinationArea : undefined;
@@ -150,14 +148,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const scopeCountry = scope.country || places.find(({ city, country }) => scope.city && cityMatches(city, country))?.country;
   const selectedCity = scope.city || picked.city || (typeof raw.city === "string" ? raw.city : "");
   const selectedCountry = scopeCountry || picked.country || undefined;
+  // A post needs a town, so a picked region isn't carried into the form.
+  const postCity = matchingDestination?.kind === "region" ? undefined : selectedCity || undefined;
   const prefill = postPrefillQuery(tab === "homes" ? {
-    ...raw, place: selectedCity || undefined, city: selectedCity || undefined, country: selectedCountry,
-    lat: scalar("boardLat") ?? (matchingDestination ? String(matchingDestination.lat) : scalar("lat")),
-    lng: scalar("boardLng") ?? (matchingDestination ? String(matchingDestination.lng) : scalar("lng")),
+    ...raw, place: postCity, city: postCity, country: selectedCountry,
+    lat: !postCity ? undefined : scalar("boardLat") ?? (matchingDestination ? String(matchingDestination.lat) : scalar("lat")),
+    lng: !postCity ? undefined : scalar("boardLng") ?? (matchingDestination ? String(matchingDestination.lng) : scalar("lng")),
     districts: scope.districts.join("|"),
     roomType: roomTypes.length === 1 ? roomTypes[0] : undefined,
     swap: canFilterSwaps ? scalar("swap") : undefined,
-  } : { ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scopeCountry });
+  } : { ...raw, guests: undefined, city: raw.city ?? postCity, country: raw.country ?? scopeCountry });
 
   // The fit meter: with your own search post (homes) or your own home that's up (people).
   // A Newest / Best fit switch for members with a post to compare with.

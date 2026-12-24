@@ -189,8 +189,8 @@ export function PlaceInput({
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
       {open && suggestions.length > 0 && (
-        <ul id={`${id}-suggestions`} className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 max-h-56 w-full`}
-            role="listbox">
+        <div className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 w-full`}>
+        <ul id={`${id}-suggestions`} className="max-h-56 overflow-auto overscroll-contain" role="listbox">
           {suggestions.map((s, i) => (
             <li key={`${s.label},${i}`} role="presentation">
               <button
@@ -208,6 +208,13 @@ export function PlaceInput({
             </li>
           ))}
         </ul>
+        {/* Geoapify's free plan and OpenStreetMap's licence both ask for this. */}
+        {!localPlaces && <p className="border-t border-petrol/20 px-2.5 py-1 text-xs text-ink-muted">
+          <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Powered by Geoapify</a>
+          {" · "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap</a>
+        </p>}
+        </div>
       )}
     </div>
   );
