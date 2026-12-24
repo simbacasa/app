@@ -14,7 +14,7 @@ import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { applicationReviewCase, applicationReviewTiming, identityStatusExplanation, providerApprovalPending } from "@/lib/hq-application-review";
+import { approvedMemberActivationStatus, applicationReviewCase, applicationReviewTiming, identityStatusExplanation, providerApprovalPending } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -53,7 +53,7 @@ function hqMemberUrl(id: string) {
 function memberStatusLabel(person: Parameters<typeof onboardingReady>[0] & { joinRequestedAt: Date | null }) {
   if (person.isBanned) return "Suspended";
   if (onboardingReady(person)) return "Active";
-  if (person.memberStatus === "member") return "Awaiting activation";
+  if (person.memberStatus === "member") return approvedMemberActivationStatus(person) ?? "Awaiting activation";
   if (person.memberStatus === "rejected") return "Rejected";
   return person.joinRequestedAt ? "Application submitted" : "Invited";
 }
@@ -623,6 +623,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
         <h3 className="v6-h2">{who(selectedMember.person)}</h3>
         <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}{identityMethodLabel(selectedMember.person)}</p>
+        {approvedMemberActivationStatus(selectedMember.person) && <p className="text-sm font-medium">{approvedMemberActivationStatus(selectedMember.person)}</p>}
         <section aria-labelledby="member-invitations" className="space-y-2 border-y border-line py-3">
           <h4 id="member-invitations" className="font-medium">Invitations</h4>
           {selectedMember.inviter ? <p className="text-sm">Invited by{" "}
@@ -690,7 +691,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               if (canRetain) choices.push({ action: "delete-and-flag", label: "Delete and flag member", categories: retentionReasons });
             }
             const status = person.isBanned ? "Suspended" : onboardingReady(person) ? "Active" :
-              person.memberStatus === "member" ? "Awaiting activation" : person.memberStatus === "rejected" ? "Rejected" : "Applicant";
+              person.memberStatus === "member" ? (approvedMemberActivationStatus(person) ?? "Awaiting activation") : person.memberStatus === "rejected" ? "Rejected" : "Applicant";
             return <div key={person.id} className="flex items-start gap-3 p-3 text-sm">
               <AvatarZoom name={person.name} image={person.image} size={32} />
               <div className="min-w-0 flex-1">

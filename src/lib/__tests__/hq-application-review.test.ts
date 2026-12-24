@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationApprovalBlocker, applicationIdentityStatus, applicationReviewCase, applicationReviewTiming } from "../hq-application-review";
+import { approvedMemberActivationStatus, applicationApprovalBlocker, applicationIdentityStatus, applicationReviewCase, applicationReviewTiming } from "../hq-application-review";
 
 const pending = {
   memberStatus: "pending" as const, idCheckStatus: "none", isBanned: false,
@@ -114,4 +114,13 @@ describe("HQ review timing", () => {
       .toEqual({ label: "Waiting since", since: checked });
     expect(applicationReviewTiming(pendingSync, sync, null, undefined, now)).toBeNull();
   });
+});
+
+it("distinguishes confirmed approval from email confirmation and activation", () => {
+  const approved = { ...pending, memberStatus: "member" as const, idCheckStatus: "verified" as const };
+  expect(approvedMemberActivationStatus(approved)).toBe("Waiting for email confirmation");
+  const confirmed = { ...approved, accountEmailVerifiedAt: new Date() };
+  expect(approvedMemberActivationStatus(confirmed)).toBe("Waiting for the member to activate their profile");
+  expect(approvedMemberActivationStatus({ ...confirmed, communityActivatedAt: new Date() })).toBeNull();
+  expect(approvedMemberActivationStatus(pending)).toBeNull();
 });
