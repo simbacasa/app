@@ -1,4 +1,4 @@
-import { ListingInfoIcon } from "@/components/listing-info-icon";
+import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
@@ -136,10 +136,6 @@ export default async function ListingPage({ params, searchParams }: {
     wifi: "WLAN", workspace: "Arbeitsplatz", elevator: "Aufzug", stepFreeEntrance: "Stufenloser Eingang",
     balcony: "Balkon", bathtub: "Badewanne", washer: "Waschmaschine", dishwasher: "Geschirrspüler", terrace: "Terrasse", garden: "Gartenzugang",
   } : amenityLabels;
-  const amenityIcons: Partial<Record<HomeAmenity, OverviewFact["icon"]>> = {
-    wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step-free",
-    balcony: "balcony", terrace: "balcony", bathtub: "bath", washer: "washer", dishwasher: "dishwasher", garden: "garden",
-  };
   const registration = addressRegistrationStatus(listing.anmeldung, details);
   const facts: OverviewFact[] = [
     ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
@@ -168,10 +164,10 @@ export default async function ListingPage({ params, searchParams }: {
     if (details.floor) facts.push({ icon: "floor-level", label: de ? "Etage" : "Floor", text: details.floor });
     for (const key of retainedHomeFeatures) {
       const known = details.featureFlags?.[key];
-      if (known === true || details.amenities.includes(key)) facts.push({ icon: amenityIcons[key] ?? "room", text: amenityNames[key] });
-      else if (known === false) facts.push({ icon: amenityIcons[key] ?? "room", label: amenityNames[key], text: de ? "Nicht vorhanden" : "Not available" });
+      if (known === true || details.amenities.includes(key)) facts.push({ icon: amenityFactIcons[key], text: amenityNames[key] });
+      else if (known === false) facts.push({ icon: amenityFactIcons[key], label: amenityNames[key], text: de ? "Nicht vorhanden" : "Not available" });
     }
-    if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: "access", text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
+    if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: amenityFactIcons.accessibleEntrance, text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
   }
 
   const hasSharedLiving = listing.roomType === "shared" && Boolean(details?.sharedLiving);

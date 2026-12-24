@@ -1,5 +1,6 @@
 "use client";
 
+import { amenityFactIcons } from "@/components/listing-info-icon";
 import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
@@ -34,7 +35,7 @@ import { homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PropertyDetailsFields } from "./property-details-fields";
-import { amenityLabels, coverPosition, describeProperty, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
+import { amenityLabels, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
 import { AvailabilityEditor } from "./availability-editor";
 import { OfferNeighbourhood } from "./publishing-neighbourhoods";
 import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availability";
@@ -583,11 +584,19 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               ? formatRate(previewAmounts.oneTimeMandatoryCostCents, "total", currency, locale, true) : null },
             { label: "Additional cost details", value: hasAdditionalMandatoryCosts ? mandatoryCosts.trim() : null },
             { label: "Refundable deposit", value: rateCents(deposit) ? formatMoney(rateCents(deposit)!, currency, true, locale) : null },
-            { label: "Home details", value: describeProperty(propertyDetails).join(" · ") },
+            { label: "Floor area", icon: "floor-plan", value: propertyDetails.sizeSqm != null && `${propertyDetails.sizeSqm} m²` },
+            { label: "Bedrooms", icon: "bedrooms", value: propertyDetails.bedrooms?.toString() },
+            { label: "Furnishing", icon: "armchair", value: propertyDetails.furnishing },
+            { label: "Smoking indoors", icon: propertyDetails.smoking === "Not allowed" ? "smoke-free" : "smoking", value: propertyDetails.smoking },
+            { label: "Floor", icon: "floor-level", value: propertyDetails.floor },
             { label: "Sharing", value: roomType === "shared" && propertyDetails.sharedLiving },
-            { label: "Amenities", value: propertyDetails.amenities.map(amenity => amenityLabels[amenity]).join(" · ") },
-            { label: "Preferences", value: [flintaOnly && "FLINTA only", hasAnmeldung(country) && registration !== "unspecified" && addressRegistrationLabel(registration, locale),
-              petsAllowed && "Pets allowed"].filter(Boolean).join(" · ") },
+            ...propertyDetails.amenities.map(amenity => ({
+              label: amenityLabels[amenity], icon: amenityFactIcons[amenity], value: "Included",
+            })),
+            { label: "Preferences", value: flintaOnly && "FLINTA*" },
+            { label: "Anmeldung", icon: "document", value: hasAnmeldung(country) && registration !== "unspecified" && addressRegistrationLabel(registration, locale) },
+            { label: "Pets", icon: "paw", value: propertyDetails.petPolicy === "by_agreement" ? "By agreement"
+              : propertyDetails.petPolicy === "not_allowed" ? "Not allowed" : petsAllowed || propertyDetails.petPolicy === "welcome" ? "Welcome" : null },
             { label: "Home swap", value: offerSwap && swapDestination.trim() },
           ]}>
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}
