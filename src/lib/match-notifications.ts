@@ -10,7 +10,7 @@ import { onboardingReady } from "./onboarding-progress";
 import { withPostOwnerLock, type Tx } from "./post-limits";
 import { requestFields, requestToSearch, type HousingRequest } from "./requests";
 import { requestPeriods } from "./request-periods";
-import { runOpenEndedSearch, runSearch } from "./search";
+import { runOpenEndedSearch, runSearch, type SharedAvailability } from "./search";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 import { searchAlertsHosted } from "./search-alert-settings";
@@ -49,7 +49,7 @@ function recipient(user: User, transport: MatchNotificationTransport) {
     allowlisted(String(user.telegramId), process.env.SEARCH_ALERT_TEST_CHAT_IDS) ? String(user.telegramId) : null;
 }
 
-async function candidatesFor(search: HousingRequest, listingId?: number, tx?: Tx): Promise<Candidate[]> {
+async function candidatesFor(search: HousingRequest, listingId?: number, tx?: Tx, shared?: SharedAvailability): Promise<Candidate[]> {
   // Before/after comparison must include offers that already matched before opt-in.
   const since = tx ? undefined : search.matchNotificationSince ?? undefined;
   const swap = search.swapListingId !== null ? todayInBerlin() : undefined;
@@ -72,7 +72,7 @@ async function candidatesFor(search: HousingRequest, listingId?: number, tx?: Tx
     if (search.budgetPeriod === "total" && (params.totalBudgetCents === undefined ||
       (!search.flexibleDuration && params.checkIn < todayInBerlin()))) continue;
     const result = await runSearch({ ...params, candidateListingId: listingId, swapOnly: swap !== undefined,
-      excludeHostId: search.seekerId, matchChangedSince: since }, tx);
+      excludeHostId: search.seekerId, matchChangedSince: since, exactOnly: true }, tx, shared);
     for (const listing of result.exact) {
       if (listing.matchChangedAt === undefined || matches.has(listing.id)) continue;
       const stay = listing.matchingStay ?? { checkIn: result.checkIn, checkOut: result.checkOut };
@@ -92,19 +92,27 @@ async function candidatesFor(search: HousingRequest, listingId?: number, tx?: Tx
   return [...matches.values()];
 }
 
+/** Searches this offer doesn't fit. One query at a time: they share the edit transaction's connection. */
+async function searchesWithoutOffer(tx: Tx, requests: HousingRequest[], listingId: number) {
+  const shared: SharedAvailability = new Map();
+  const unmatched: HousingRequest[] = [];
+  for (const request of requests) {
+    if (!(await candidatesFor(request, listingId, tx, shared)).length) unmatched.push(request);
+  }
+  return unmatched;
+}
+
 /** Capture the old comparison under the same listing lock as the edit and record only new matches. */
 export async function trackOfferMatchEdit(tx: Tx, listingId: number, hostId: string) {
   const requests = await tx.select(requestFields).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(liveSearchFilter(), ne(housingRequests.seekerId, hostId), ne(housingRequests.matchNotificationMode, "off"),
       isNotNull(housingRequests.matchNotificationTransport), isNotNull(housingRequests.matchNotificationSince)));
-  const unmatched: HousingRequest[] = [];
-  for (const request of requests) {
-    if (!(await candidatesFor(request, listingId, tx)).length) unmatched.push(request);
-  }
+  const before = await searchesWithoutOffer(tx, requests, listingId);
 
   return async () => {
-    for (const request of unmatched) {
-      if (!(await candidatesFor(request, listingId, tx)).length) continue;
+    const after = new Set(await searchesWithoutOffer(tx, before, listingId));
+    for (const request of before) {
+      if (after.has(request)) continue;
       const [current] = await tx.select({ since: housingRequests.matchNotificationSince }).from(housingRequests)
         .where(and(eq(housingRequests.id, request.id), eq(housingRequests.updatedAt, request.updatedAt))).for("key share");
       if (current?.since == null || current.since !== request.matchNotificationSince) continue;

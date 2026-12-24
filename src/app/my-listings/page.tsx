@@ -14,7 +14,6 @@ import { ProfileSticker } from "@/components/profile-sticker";
 import { coverPosition } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
 import { listMemberArrangements } from "@/lib/home-sharing-experiences";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
 import Image from "next/image";
@@ -82,7 +81,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     const status = effectiveStatus(post, today);
     return priority(status === "paused" && post.pausedReason === "confirmation", status === "open");
   };
-  const arrangements = experiencesEnabled() && user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
+  const arrangements = user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
 
   const language = lang === "de" ? "de" : "en";
   const graceLabel = listings.length || requests.length ? await listingMembershipVisibilityLabel(user.id, language, now) : null;

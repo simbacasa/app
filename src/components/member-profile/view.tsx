@@ -31,7 +31,6 @@ import { ProfileSticker } from "@/components/profile-sticker";
 import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
 import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 import { PROFILE_QUESTIONS_HEADING, answeredProfilePrompts } from "@/lib/profile-prompts";
 import { ProfileQuestions } from "@/components/profile-questions";
 import { socialLabel } from "@/lib/social-link";
@@ -69,7 +68,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
   const publicSocialLabel = socialLabel(person.socialUrl);
   const db = getDb();
   const today = todayInBerlin();
-  const showExperiences = experiencesEnabled() && viewer.memberStatus === "member" && !viewer.isBanned
+  const showExperiences = viewer.memberStatus === "member" && !viewer.isBanned
     && person.memberStatus === "member" && !person.isBanned;
   const [reviews, experienceCount, places, searches, billingInformation, pendingEmail] = await Promise.all([
     showExperiences ? publishedExperiences(id) : [],

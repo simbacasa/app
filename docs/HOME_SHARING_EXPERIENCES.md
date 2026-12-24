@@ -42,15 +42,15 @@ remaining periods, while a fully cancelled arrangement drops out of eligibility
 and the HQ connection total. Cancelling dates does not automatically republish
 an offer or change membership entitlements.
 
-`HOME_SHARING_EXPERIENCES=true` enables the new route, profile section and
-Telegram review notices after the migration. Migration `0054_confidential_stay_concerns.sql` separates confidential concerns from ordinary check-ins in the existing private feedback table. Keep `REVIEWS_ENABLED` off. The
+The review route, profile section and Telegram review notices are always on
+(Ezequiel, 24 Dec 2026). There is no on/off setting. Migration `0054_confidential_stay_concerns.sql` separates confidential concerns from ordinary check-ins in the existing private feedback table. Keep `REVIEWS_ENABLED` off. The
 existing reviews table stores one row per arrangement and author. Immediate
 mutual publication is set in the submission transaction. Unilateral publication
 after the deadline is enforced by the profile query. The query projects the
 approved community fields explicitly. Telegram deduplication uses the existing
 notice records to distinguish the invitation from the reminder.
 
-## Legal review before activation
+## Legal review before launch
 
 Prepare matched German and English amendments for the Privacy Notice and
 Terms. Cover eligibility, voluntary participation, the 14-day window,

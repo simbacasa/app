@@ -1,4 +1,3 @@
-import { experiencesEnabled } from "./pilot-flags";
 /**
  * Private feedback after a stay (decided by Boris, 8 Dec 2026: "Only the
  * SimbaCasa team"). See docs/STAY_FEEDBACK.md.
@@ -121,7 +120,7 @@ export async function feedbackToGive(userId: string, now: Date = new Date()): Pr
       isNotNull(stays.guestId),
       or(eq(stays.hostId, userId), eq(stays.guestId, userId)),
       isNull(stays.cancelledAt),
-      experiencesEnabled() ? isNull(stays.arrangementId) : undefined,
+      isNull(stays.arrangementId),
       lte(stays.endsOn, today),
       gt(stays.endsOn, today - FEEDBACK_PROMPT_DAYS),
       isNull(stayFeedback.id),
@@ -271,7 +270,7 @@ export async function feedbackRemindersDue(today: number): Promise<FeedbackRemin
     .innerJoin(guest, eq(guest.id, stays.guestId))
     .where(and(
       isNull(stays.cancelledAt),
-      experiencesEnabled() ? isNull(stays.arrangementId) : undefined,
+      isNull(stays.arrangementId),
       lte(stays.endsOn, today - 1),
       gt(stays.endsOn, today - 1 - FEEDBACK_REMINDER_WINDOW_DAYS),
     ))

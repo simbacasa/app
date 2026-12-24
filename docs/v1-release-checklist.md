@@ -18,10 +18,10 @@
 ## Ezequiel
 
 - Use the existing authorised Didit Sandbox configuration for Gil's existing session. No matching credential was available locally. Check signed delivery and HQ independently of email and approval. Stripe Identity has local callback coverage and remains open for synthetic staging completion.
-- Check `HOME_SHARING_EXPERIENCES` and the arrangement ID for Cleo and Finn's completed stay. Two private check-ins are separate from public review eligibility. The public route requires a recognised arrangement, two eligible participants, a completed end date and the 14-day window. The public flow, notifications and reveal remain unverified on staging.
+- Check the arrangement ID for Cleo and Finn's completed stay. Two private check-ins are separate from public review eligibility. The public route requires a recognised arrangement, two eligible participants, a completed end date and the 14-day window. The public flow, notifications and reveal remain unverified on staging.
 - Check Stripe delivery attempts for Finn's two events. The enabled staging subscription destination subscribes to both events. Stripe still reported one pending destination per event, which does not identify the pending endpoint.
 - Inspect the hosting log for the Home Offer extraction error reproduced in staging. Finn reached the active-search limit before the Home Seeker extraction form. Use a second authorised fixture to exercise that category.
-- Confirm native PostgreSQL/PostGIS, the migration ledger and approval for 0090. Do not deploy the candidate's strict edit-transition logic on staging before that gate.
+- Migration 0090 and its edit-transition logic are approved for V1.0 (Ezequiel, 24 Dec 2026). Staging needs `STAGING_SCHEMA_APPROVED_THROUGH=0090` before the deploy that applies it.
 - Track the two HQ report dispatches with the separate Zoho audit in the preflight. No test resend, queue drain or Zoho change was made during this pass.
 
 ## Mandatory email launch gate
@@ -37,7 +37,7 @@
 ## Development state
 
 - Hosted staging baseline `1cd1d0d` passed Vercel deployment. Local worktree `local/v1-staging-acceptance` mirrors it and served the verified €42 picker. The ordinary local checkout `local/simbacasa-next` remains at `235b32b`, a staging ancestor with untracked work and a filesystem index timeout during inspection. Use the separate worktree for the V1.0 preview.
-- The release branch and staging still differ in Ezequiel's approved automatic Telegram announcements, Search Alert consent and delivery, payment/identity configuration, and migrations 0088–0089 versus candidate-only 0090. The scoped release update retains those branch differences pending a dedicated reconciliation and staging approval. Do not promote the current candidate as interchangeable with staging.
+- The release branch and staging still differ in Ezequiel's approved automatic Telegram announcements, Search Alert consent and delivery, payment/identity configuration, and migrations 0088–0089. Migration 0090 is now on both. The scoped release update retains those branch differences pending a dedicated reconciliation and staging approval. Do not promote the current candidate as interchangeable with staging.
 - The branch difference audit also confirmed that the local branch has no committed work outside staging's ancestry. Preserve its uncommitted material and ad hoc review assets.
 
 ## Latest branch comparison and staging email

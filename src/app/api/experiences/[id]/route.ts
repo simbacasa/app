@@ -2,10 +2,8 @@ import { z } from "zod";
 import { authErrorResponse, requireApprovedMember } from "@/lib/session";
 import { cancelExperiencePeriod, confirmedExperienceReview, submitExperience } from "@/lib/home-sharing-experiences";
 import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!experiencesEnabled()) return new Response(null, { status: 404 });
   try {
     const member = await requireApprovedMember();
     if (awaitingMarketplaceAdmission(member)) return new Response(null, { status: 403 });

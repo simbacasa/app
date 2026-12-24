@@ -132,7 +132,12 @@ async function searchRows<Row extends Record<string, unknown>>(query: SearchQuer
   return (await db.execute(statement)) as unknown as Row[];
 }
 
-export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includeGallery?: boolean }, db?: Executor): Promise<SearchResults> {
+/** Dates of the same homes, read once and shared by several searches over unchanged data. */
+export type SharedAvailability = Map<string, Promise<[Map<number, Block[]>, Map<number, number[]>]>>;
+
+/** `exactOnly` skips near misses and photos, for callers that only need to know what matches. */
+export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includeGallery?: boolean; exactOnly?: boolean },
+  db?: Executor, shared?: SharedAvailability): Promise<SearchResults> {
   // Never search the past: a block that has expired must not match.
   const today = todayInBerlin();
   const params: SearchParams = {
@@ -154,8 +159,8 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   const exactRows = await searchRows<ListingRow & Record<string, unknown>>(exactQ, db);
 
   // 2. relaxed net for near-misses, excluding what already matched
-  const relaxedQ = relaxedQuery(candidates, exactRows.map((r) => r.id));
-  const relaxedRows = params.flexibleDuration ? [] : await searchRows<ListingRow & Record<string, unknown>>(relaxedQ, db);
+  const relaxedRows = params.flexibleDuration || raw.exactOnly ? []
+    : await searchRows<ListingRow & Record<string, unknown>>(relaxedQuery(candidates, exactRows.map((r) => r.id)), db);
 
   const allIds = [...exactRows, ...relaxedRows].map((r) => r.id);
   if (allIds.length === 0) {
@@ -163,10 +168,15 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   }
 
   // 3-5. batched lookups: blocks, flexible days, cover photos
-  const [blocksByListing, flexByListing, photoByListing] = await Promise.all([
-    fetchBlocks(allIds, db),
-    fetchFlexibleDays(allIds, db),
-    fetchListingPhotos(allIds, raw.includeGallery, db),
+  const key = allIds.join();
+  let availability = shared?.get(key);
+  if (!availability) {
+    availability = Promise.all([fetchBlocks(allIds, db), fetchFlexibleDays(allIds, db)]);
+    shared?.set(key, availability);
+  }
+  const [[blocksByListing, flexByListing], photoByListing] = await Promise.all([
+    availability,
+    raw.exactOnly ? new Map<number, string[]>() : fetchListingPhotos(allIds, raw.includeGallery, db),
   ]);
 
   const toResult = (row: ListingRow): ResultListing => ({

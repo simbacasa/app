@@ -1,6 +1,5 @@
 import { publishingEmailPayload } from "./transactional-email/publishing";
 import { experienceNotices } from "./home-sharing-experiences";
-import { experiencesEnabled } from "./pilot-flags";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
@@ -216,15 +215,13 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
 
   // Stay feedback doesn't depend on paid publishing: it goes out either way.
   const due = await stayFeedbackMessages(now, MAX_SENDS_PER_RUN);
-  if (experiencesEnabled()) {
-    for (const row of await experienceNotices(todayInBerlin(now), MAX_SENDS_PER_RUN)) {
-      due.push({
-        userId: row.user_id, telegramId: Number(row.telegram_id), key: `experience:${row.id}:${row.kind}`,
-        text: [row.as_host ? "How was sharing your home?" : "How was your stay?",
-          "Every shared home has a little story. We'd love to hear yours."].join("\n\n"),
-        link: siteUrl(`/experiences/${row.id}`),
-      });
-    }
+  for (const row of await experienceNotices(todayInBerlin(now), MAX_SENDS_PER_RUN)) {
+    due.push({
+      userId: row.user_id, telegramId: Number(row.telegram_id), key: `experience:${row.id}:${row.kind}`,
+      text: [row.as_host ? "How was sharing your home?" : "How was your stay?",
+        "Every shared home has a little story. We'd love to hear yours."].join("\n\n"),
+      link: siteUrl(`/experiences/${row.id}`),
+    });
   }
   due.push(...await launchMessages(now, MAX_SENDS_PER_RUN));
   due.push(...await membershipMessages(now, MAX_SENDS_PER_RUN));

@@ -198,6 +198,19 @@ it.skipIf(!hasTestDatabase)("includes a pre-existing offer with newly qualifying
   expect(actionUrl(891073)).toContain(`/listing/${offer}`);
 });
 
+it.skipIf(!hasTestDatabase)("records only the searches that new dates make the offer fit", async () => {
+  const owner = await member("edit-group", 891075);
+  const offer = await createListing(db!, host, "published", "Longer dates");
+  await db!`UPDATE availability_blocks SET end_day = ${today + 22} WHERE listing_id = ${offer}`;
+  await search(owner, "daily", { start: 12, end: 20 });
+  const newlyFits = await search(owner, "daily", { start: 12, end: 32 });
+  await search(owner, "daily", { start: 12, end: 200 });
+  await editForAlert(offer, tx => tx.update(availabilityBlocks).set({ endDay: today + 40 }).where(eq(availabilityBlocks.listingId, offer)));
+  const recorded = await db!`SELECT request_id FROM match_notification_edit_matches
+    WHERE listing_id = ${offer} AND request_id IN (SELECT id FROM housing_requests WHERE seeker_id = ${owner})`;
+  expect(recorded.map(row => row.request_id)).toEqual([newlyFits]);
+});
+
 it.skipIf(!hasTestDatabase)("sends one daily summary for overlapping searches and excludes partial availability", async () => {
   const owner = await member("digest", 891003);
   await search(owner, "daily", { end: 29 });

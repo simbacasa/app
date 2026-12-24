@@ -28,8 +28,6 @@ describe.skipIf(!hasTestDatabase)("support and reports", () => {
     vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
     vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-local-support-test");
     vi.stubEnv("APP_ENV", "staging");
-    vi.stubEnv("SUPPORT_NOTIFICATION_ENABLED", "1");
-    vi.stubEnv("SUPPORT_TEST_INBOX", "hello@simbacasa.com");
     vi.stubEnv("STAGING_TRANSACTIONAL_EMAIL_RECIPIENTS", "hello@simbacasa.com");
     vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "synthetic-provider-token");
   });
@@ -82,6 +80,7 @@ describe.skipIf(!hasTestDatabase)("support and reports", () => {
     expect(attempts).toHaveLength(2);
     expect(JSON.parse(attempts[0][1].body).idempotency_key).toBe(JSON.parse(attempts[1][1].body).idempotency_key);
     for (const [, init] of provider.mock.calls) {
+      expect(JSON.parse(init.body).to).toEqual([{ email_address: expect.objectContaining({ address: "hello@simbacasa.com" }) }]);
       expect(init.body).not.toContain(input.message);
       expect(init.body).not.toContain(input.email);
     }

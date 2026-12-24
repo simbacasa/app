@@ -19,7 +19,7 @@ Set `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-ZF7Z937XZQ` in the Vercel Production enviro
 ## Launch readiness
 
 - Apply migration 0060 to the target database only after release approval.
-- Confirm the account-email sender and provider credentials. For the proposed Zoho sender, confirm the regional endpoint, authenticated sending domain, current account quota and any ZeptoMail credits with the account administrator. No purchase was made. Enable `ACCOUNT_EMAIL_DELIVERY_ENABLED=1` after verification.
+- Confirm the account-email sender and provider credentials. For the proposed Zoho sender, confirm the regional endpoint, authenticated sending domain, current account quota and any ZeptoMail credits with the account administrator. No purchase was made. Account email has no on/off setting since 24 Dec 2026.
 - Verify receipt at the authorised test inbox using provider credentials. Confirm SPF, DKIM and DMARC and review provider delivery logs. Determine account-email storage and deletion periods with legal review.
 - Confirm the actual GA4 retention, Google agreement, transfer safeguards and browser request payload on an authorised production-equivalent host before enabling production analytics.
 - Retain professional legal review of the public statutory actions and draft privacy notices.
