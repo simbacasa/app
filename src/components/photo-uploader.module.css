@@ -62,3 +62,24 @@
     display: none;
   }
 }
+
+.grid > [data-reorder-target="true"] {
+  outline: 2px solid var(--color-petrol);
+  outline-offset: -2px;
+  background: var(--signature-teal, #A8CCC2);
+}
+
+.touchReorder {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .touchReorder {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: none;
+    cursor: grab;
+  }
+}

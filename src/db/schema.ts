@@ -1011,3 +1011,17 @@ export const sharedPostInvitationRequests = pgTable("shared_post_invitation_requ
 export const invitationConnectionVisibility = pgTable("invitation_connection_visibility", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
 });
+
+export const publishingDrafts = pgTable("publishing_drafts", {
+  id: uuid("id").primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"offer" | "search">().notNull(),
+  snapshot: jsonb("snapshot").$type<Record<string, unknown>>(),
+  version: integer("version").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  check("publishing_drafts_kind_check", sql`${t.kind} IN ('offer', 'search')`),
+  check("publishing_drafts_snapshot_check", sql`${t.snapshot} IS NULL OR jsonb_typeof(${t.snapshot}) = 'object'`),
+  check("publishing_drafts_version_check", sql`${t.version} > 0`),
+  index("publishing_drafts_owner_active_idx").on(t.ownerId, t.updatedAt.desc()).where(sql`${t.snapshot} IS NOT NULL`),
+]);

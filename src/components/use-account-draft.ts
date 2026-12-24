@@ -1,0 +1,73 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AccountDraft, DraftRevision } from "@/lib/account-draft-types";
+import type { PublishingKind } from "@/lib/publishing-types";
+
+export function useAccountDraft(kind: PublishingKind | null, initial: AccountDraft | undefined, paused: boolean) {
+  const revision = useRef<DraftRevision | null>(null);
+  const saved = useRef<string | null>(null);
+  const [snapshot, setSnapshot] = useState<string>();
+  const [baseline, setBaseline] = useState<string>();
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [failure, setFailure] = useState("");
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const capture = useCallback((value: string) => {
+    setBaseline(current => current ?? value);
+    setSnapshot(value);
+  }, []);
+
+  const save = useCallback((value: string): Promise<DraftRevision> => {
+    const operation = queue.current.catch(() => undefined).then(async () => {
+      if (!kind) throw new Error("Open an editor before saving.");
+      const record = revision.current ??= initial ?? { id: crypto.randomUUID(), version: 0 };
+      if (record.version && saved.current === value) return record;
+      setFailure("");
+      setStatus("saving");
+      try {
+        const response = await fetch(`/api/publishing/drafts/${record.id}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind, version: record.version, snapshot: JSON.parse(value) }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error);
+        const next: DraftRevision = { id: body.id, version: body.version };
+        revision.current = next;
+        const url = new URL(location.href);
+        const editorPath = kind === "offer" ? "/new" : "/requests/new";
+        if (url.pathname === editorPath && url.searchParams.get("draft") !== next.id) {
+          url.searchParams.set("draft", next.id);
+          history.replaceState(null, "", url);
+        }
+        saved.current = value;
+        setBaseline(value);
+        setStatus("saved");
+        return next;
+      } catch (error) {
+        setFailure(error instanceof Error ? error.message : "Couldn’t save. Try again.");
+        setStatus("error");
+        throw error;
+      }
+    });
+    queue.current = operation;
+    return operation;
+  }, [initial, kind]);
+
+  const dirty = snapshot !== undefined && snapshot !== baseline;
+  useEffect(() => {
+    if (!snapshot || !dirty || paused || status === "saving" || status === "error") return;
+    const timeout = setTimeout(() => { void save(snapshot).catch(() => undefined); }, 1400);
+    return () => clearTimeout(timeout);
+  }, [dirty, paused, save, snapshot, status]);
+
+  async function discard() {
+    await queue.current.catch(() => undefined);
+    const record = revision.current ?? initial;
+    if (!record?.version) return;
+    const response = await fetch(`/api/publishing/drafts/${record.id}?version=${record.version}`, { method: "DELETE" });
+    if (!response.ok) throw new Error((await response.json()).error);
+  }
+
+  return { capture, snapshot, dirty, status, failure, save, discard };
+}

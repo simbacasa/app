@@ -2,7 +2,8 @@
 
 import { SharePost } from "./post-sharing";
 
-import { UnsavedChanges } from "./unsaved-changes";
+import { useAccountDraft } from "./use-account-draft";
+import { useRouter } from "next/navigation";
 
 import { Notification } from "@/components/v6/notification";
 import { CompletionBody } from "./v6/completion-banner";
@@ -33,6 +34,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   onClose: () => void;
   onNavigate?: () => void;
 }) {
+  const router = useRouter();
   const formId = useId();
   const [entryVisible, setEntryVisible] = useState(true);
   const [step, setStep] = useState<0 | 1>(0);
@@ -45,20 +47,26 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   };
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [closing, setClosing] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  const [closingBusy, setClosingBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [closingError, setClosingError] = useState("");
   const [busy, setBusy] = useState(false);
   const [lateRequirement, setLateRequirement] = useState<PublishingRequirement | null>(null);
   const [publishedPublicly, setPublishedPublicly] = useState(false);
   const [published, setPublished] = useState<number | null>(null);
+  const ready = entry && "ready" in entry ? entry.ready : null;
+  const draft = useAccountDraft(kind, ready?.accountDraft, busy || uploading || closing || published !== null);
+  const dirty = draft.dirty;
   useEffect(() => {
-    if (!dirty && !busy) return;
+    if (!dirty && !busy && !uploading && !uploadFailed) return;
     function protect(event: BeforeUnloadEvent) { event.preventDefault(); }
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
-  }, [dirty, busy]);
+  }, [dirty, busy, uploading, uploadFailed]);
   const pending = Boolean(kind && !entry && !error);
   const showTuning = useDelayedPending(pending);
-  const ready = entry && "ready" in entry ? entry.ready : null;
   const requirement = lateRequirement ?? (entry && "requirement" in entry ? entry.requirement : null);
   const limit = entry && "limit" in entry ? entry.limit : null;
   async function checkRequirement() {
@@ -77,39 +85,78 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   }
 
   const close = () => {
-    if (busy) return;
-    if (dirty && !published) setClosing(true);
+    if (busy || uploading || closingBusy || draft.status === "saving") return;
+    if ((dirty || uploadFailed) && !published) { setClosingError(""); setConfirmDiscard(false); setClosing(true); }
     else onClose();
   };
-  const publish = (id: number, publicSharing: boolean) => { setPublishedPublicly(publicSharing); setPublished(id); setBusy(false); setDirty(false); };
+  const publish = (id: number, publicSharing: boolean) => { setPublishedPublicly(publicSharing); setPublished(id); setBusy(false); };
   const offer = kind === "offer";
 
+  async function saveDraft(closeAfter = false) {
+    if (!draft.snapshot || uploading || busy) return;
+    if (closeAfter) setClosingBusy(true);
+    setClosingError("");
+    try {
+      await draft.save(draft.snapshot);
+      if (closeAfter) {
+        onNavigate();
+        router.push("/my-listings");
+        router.refresh();
+      }
+    } catch (error) {
+      setClosingError(error instanceof Error ? error.message : "Couldn’t save. Try again.");
+    } finally {
+      setClosingBusy(false);
+    }
+  }
+
+  async function discardDraft() {
+    setClosingBusy(true);
+    setClosingError("");
+    try {
+      await draft.discard();
+      onNavigate();
+      router.push("/my-listings");
+      router.refresh();
+    } catch (error) {
+      setClosingError(error instanceof Error ? error.message : "Couldn’t discard the draft. Try again.");
+    } finally {
+      setClosingBusy(false);
+    }
+  }
+
+  const saveDisabled = busy || uploading || draft.status === "saving" || closingBusy || !draft.snapshot;
+  const statusText = uploading ? "Uploading photographs…" : draft.status === "saving" ? "Saving…" :
+    draft.status === "error" ? draft.failure : uploadFailed ? "Some photographs didn’t upload." : dirty ? "Unsaved changes" :
+    draft.status === "saved" || ready?.accountDraft ? "Draft saved" : "";
+  const draftControls = ready ? {
+    draftSnapshot: ready.accountDraft?.snapshot, onSnapshot: draft.capture,
+    setDraftUploadBusy: setUploading, setDraftUploadFailure: setUploadFailed, saveForPublish: draft.save,
+  } : {};
   const showForm = Boolean(ready && !entryVisible && !published && !requirement);
-  const showFooter = Boolean(kind && (closing || showForm || requirement || limit || error));
+  const showFooter = Boolean(kind && (closing || showForm || (ready && !published) || requirement || limit || error));
   if (pending && !showTuning && !choices) return null;
 
   const showChoices = !kind || (pending && !showTuning);
   const sizeEntry = showTuning && !ready;
   return (
-    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy || uploading || closingBusy || draft.status === "saving"} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
         <PublishingStepTabs focusRef={stepLabel} step={step} />
       )}
-      footer={showFooter ? <div ref={setFooter} className={showForm && step === 1
-        ? "grid grid-cols-2 items-stretch gap-2 sm:flex sm:items-center sm:justify-between"
-        : "flex flex-wrap items-center justify-between gap-2"} /> : undefined}>
+      footer={showFooter ? <div ref={setFooter} className="space-y-1" /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
-        <div onChangeCapture={() => setDirty(true)} onInputCapture={() => setDirty(true)} hidden={Boolean(requirement)}>
+        <div hidden={Boolean(requirement)} inert={closingBusy}>
           <ScrollStep key={entryVisible ? "entry" : step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
-                wizard={{ step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />
+                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => setStep(1)} />
             : <RequestForm searchAlerts={ready.searchAlerts} aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
-                wizard={{ step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => { setDirty(true); setStep(1); }} />}
+                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => setStep(1)} />}
           {step === 1 && !ready.hasDirectContact && <p className="mt-4 text-sm text-ink-muted">
             To receive direct messages through this post, add a Telegram username to your account.
           </p>}
@@ -127,16 +174,35 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {error && <RetroError>{error}</RetroError>}
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
       {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} onNavigate={onNavigate} />}
-      {footer && createPortal(showForm ? <>
-        <button type="button" className={`btn btn-secondary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : ""}`} disabled={busy} onClick={() => step === 0 ? setEntryVisible(true) : setStep(0)}>
-          {step === 1 ? "Back to editing" : "‹ Back"}
-        </button>
-        <button type="submit" form={formId} className={`btn publishing-primary ${step === 1 ? "min-w-0 text-center max-sm:!whitespace-normal max-sm:!px-2 max-sm:!text-sm" : "max-[359px]:w-full"}`} disabled={busy}>
-          {busy ? "Publishing…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue ›"}
-        </button>
-      </> : <button type="button" className="btn btn-secondary ml-auto" onClick={close}>Close</button>, footer)}
+      {footer && createPortal(ready && !published ? <>
+        <div className="flex items-center justify-between gap-2">
+          <span role="status" className="min-w-0 text-xs text-ink-muted [overflow-wrap:anywhere]">{statusText}</span>
+          <button type="button" className="v6-link min-h-11 shrink-0 text-sm" disabled={saveDisabled} onClick={() => void saveDraft(true)}>Save &amp; close</button>
+        </div>
+        <div className="flex items-stretch justify-between gap-1">
+          <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={busy}
+            onClick={() => step === 1 ? setStep(0) : entryVisible ? close() : setEntryVisible(true)}>Back</button>
+          <div className="flex min-w-0 items-stretch gap-1">
+            <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={saveDisabled} onClick={() => void saveDraft()}>Save draft</button>
+            {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || draft.status === "saving"}>
+              {busy ? "Working…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue ›"}
+            </button>}
+          </div>
+        </div>
+      </> : <button type="button" className="btn btn-secondary" onClick={close}>Close</button>, footer)}
     </RetroDialog>
-    {closing && <UnsavedChanges kind="post" onKeep={() => setClosing(false)} onDiscard={onClose} />}
+    {closing && <RetroDialog title={confirmDiscard ? "Discard this draft?" : "Save your draft?"} compactFooter busy={closingBusy}
+      onClose={() => setClosing(false)}
+      footer={<div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-secondary" disabled={closingBusy} onClick={() => setClosing(false)}>Keep editing</button>
+        <button type="button" className={confirmDiscard ? "btn btn-secondary" : "btn btn-primary"} disabled={closingBusy}
+          onClick={() => void (confirmDiscard ? discardDraft() : saveDraft(true))}>{confirmDiscard ? "Discard draft" : "Save & close"}</button>
+      </div>}>
+      <p>{confirmDiscard ? "This permanently deletes the draft from My Posts." : "You can pick up where you left off in My Posts."}</p>
+      {!confirmDiscard && uploadFailed && <p className="mt-2 text-sm">Photographs that failed to upload won’t be saved.</p>}
+      {!confirmDiscard && <button type="button" className="v6-link min-h-11" disabled={closingBusy} onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
+      {closingError && <p role="alert" className="mt-2">{closingError}</p>}
+    </RetroDialog>}
     </>
   );
 }
