@@ -412,7 +412,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               { label: "Number of people", icon: "people", value: `${guests} ${guests === "1" ? "person" : "people"}` },
               { label: "Preferences", value: [...preferredAmenities.map(amenity => amenityLabels[amenity]),
                 withPets && "Travelling with a pet", needsAnmeldung && place?.country === "DE" && "Needs address registration",
-                flintaOnly && "FLINTA housing only"].filter(Boolean).join(" · ") },
+                flintaOnly && "FLINTA*"].filter(Boolean).join(" · ") },
               { label: "Home swap", value: swapPlace?.title },
             ]}>
             {note.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{note}</p>}

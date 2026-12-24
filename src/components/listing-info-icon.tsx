@@ -1,4 +1,5 @@
 import { Icon, type IconName } from "@/components/v3/kit";
+import type { PropertyDetails } from "@/lib/property-details";
 
 const featureIcons = ["armchair", "bedrooms", "floor-plan", "floor-level", "paw", "document", "smoking", "smoke-free", "dishwasher", "garden", "step-free"] as const;
 type FeatureIcon = typeof featureIcons[number];
@@ -7,6 +8,12 @@ const isFeatureIcon = (name: string): name is FeatureIcon => featureIcons.some(i
 type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity" | FeatureIcon;
 
 export type ListingFactIconName = IconName | "pixel-house" | ListingInfoName | "text-only";
+
+export const amenityFactIcons = {
+  wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step-free",
+  balcony: "balcony", terrace: "balcony", bathtub: "bath", washer: "washer",
+  dishwasher: "dishwasher", garden: "garden", accessibleEntrance: "access",
+} satisfies Record<PropertyDetails["amenities"][number], ListingFactIconName>;
 
 export function ListingInfoIcon({ name, className = "" }: { name: ListingInfoName; className?: string }) {
   // The approved PNGs are kept at their original resolution and colours.

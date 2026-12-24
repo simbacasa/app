@@ -253,7 +253,7 @@ function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap
         <ListingInfoIcon name="home-type" />{homeTypeCopy[locale].options[listing.roomType]}
       </span>
       {listing.maxGuests !== null && <span className="inline-flex min-w-0 items-center gap-1">
-        <ListingInfoIcon name="capacity" />suitable for up to {listing.maxGuests}
+        <ListingInfoIcon name="capacity" />{listingDetailCopy[locale].sleeps(listing.maxGuests)}
       </span>}
       {listing.roomType === "shared" && listing.flatmateCount ? <span className="inline-flex min-w-0 items-center gap-1">
         <ListingInfoIcon name="people" />{listingDetailCopy[locale].flatmates(listing.flatmateCount)}
