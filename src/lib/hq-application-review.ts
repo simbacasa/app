@@ -1,4 +1,5 @@
-import { canSubmitIdentity } from "./onboarding-progress";
+import { communityActivationPending } from "./community-activation-policy";
+import { accountEmailNeeded, canSubmitIdentity, hasAcceptedOnboarding, onboardingReady } from "./onboarding-progress";
 
 type Applicant = Parameters<typeof canSubmitIdentity>[0] & {
   idCheckStatus: string;
@@ -130,4 +131,16 @@ export function applicationReviewTiming(
     else if (attempt?.status === "pending" && attempt.expiresAt <= now) since = attempt.expiresAt;
   }
   return since && since <= now ? { since, label } : null;
+}
+
+/** Explains the recorded next step without altering eligibility or requiring a contribution. */
+export function approvedMemberActivationStatus(person: Parameters<typeof onboardingReady>[0]) {
+  if (person.isBanned || person.memberStatus !== "member" || onboardingReady(person)) return null;
+  const activationPending = communityActivationPending(person);
+  if (accountEmailNeeded(person) || (activationPending && !person.accountEmailVerifiedAt)) {
+    return "Waiting for email confirmation";
+  }
+  if (person.idCheckStatus !== "verified") return "Waiting for identity verification";
+  if (!hasAcceptedOnboarding(person)) return "Waiting for profile setup or House Rules acceptance";
+  return activationPending ? "Waiting for the member to activate their profile" : null;
 }
