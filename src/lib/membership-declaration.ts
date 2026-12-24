@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipDeclarations } from "@/db/schema";
@@ -113,4 +113,12 @@ export async function retryDeclarationConfirmations() {
   for (const { declaration: row } of confirmations) await confirmDeclaration(row).catch(() => undefined);
   for (const { declaration } of cancellations) await processDeclaration(declaration);
   return new Set([...confirmations.map(row => row.declaration.id), ...cancellations.map(row => row.declaration.id)]).size;
+}
+
+export async function effectiveWithdrawalDeclarations(userId: string) {
+  const rows = await getDb().select({ id: membershipDeclarations.id, effectiveAt: membershipDeclarations.effectiveAt })
+    .from(membershipDeclarations).where(and(eq(membershipDeclarations.accountUserId, userId),
+      eq(membershipDeclarations.kind, "withdraw"), isNotNull(membershipDeclarations.effectiveAt)))
+    .orderBy(desc(membershipDeclarations.effectiveAt), desc(membershipDeclarations.submittedAt));
+  return rows.flatMap(row => row.effectiveAt ? [{ id: row.id, effectiveAt: row.effectiveAt }] : []);
 }

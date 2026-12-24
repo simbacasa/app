@@ -10,6 +10,7 @@ import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft
 import Link from "next/link";
 import { MembershipManagement } from "@/components/membership-management";
 import { declarationDetails } from "@/lib/membership-declaration-prefill";
+import { effectiveWithdrawalDeclarations } from "@/lib/membership-declaration";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
 import type { billingFor, membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
@@ -41,6 +42,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const freePosting = process.env.NODE_ENV === "development" && launchPreview !== undefined ? launchPreview : inFreeLaunch(now);
   const billingContact = process.env.MEMBERSHIP_BILLING_CONTACT;
   const billingPreview = process.env.NODE_ENV === "development" && billing?.subscriptionId === "sub_preview";
+  const withdrawals = available && !billingPreview && paidHistory.length > 0
+    ? await effectiveWithdrawalDeclarations(user.id) : [];
   const scheduled = billing?.subscriptionId && !billingPreview ? await scheduledMembershipChange(user.id).catch(() => undefined) : undefined;
   const processing = (checkout === "returned" && !current && !billingActive) ||
     Boolean(billing?.checkoutId && !billing.subscriptionId && billing.status === "pending") ||
@@ -216,6 +219,14 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               </li>
             ))}
           </ul>
+          {withdrawals.map(withdrawal => (
+            <p key={withdrawal.id} className="border-t border-line px-4 py-3 text-sm sm:px-6">
+              <a className="v6-link" href={`/api/membership/declarations/${withdrawal.id}`}>
+                {de ? "Widerruf als PDF speichern" : "Download withdrawal declaration PDF"}
+              </a>
+              {" · "}{billingDate(withdrawal.effectiveAt, locale)}
+            </p>
+          ))}
           {billingContact && (
             <p className="border-t border-line px-4 py-3 text-sm text-ink-muted sm:px-6">
               Need an invoice with your personal or company billing details?{" "}
