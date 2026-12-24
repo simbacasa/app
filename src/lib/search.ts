@@ -12,6 +12,8 @@ import { listingPhotoGroups } from "./listing-photo-groups";
  * of how many listings come back, never one per listing.
  */
 import { getSql } from "@/db";
+import { sql as drizzleSql } from "drizzle-orm";
+import type { Executor } from "./post-limits";
 import {
   exactMatchQuery, relaxedQuery, flexibleMatchQuery, openEndedMatchQuery, blocksForListingsQuery,
   flexibleDaysForListingsQuery, coverPhotosQuery, hostsForListingsQuery, type SearchParams,
@@ -119,7 +121,23 @@ export interface SearchResults {
   checkOut: number;
 }
 
-export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includeGallery?: boolean }): Promise<SearchResults> {
+type SearchQuery = { sql: string; binds: unknown[] };
+
+async function searchRows<Row extends Record<string, unknown>>(query: SearchQuery, db?: Executor): Promise<Row[]> {
+  if (!db) return getSql().unsafe<Row[]>(query.sql, query.binds as never[]);
+  // Query builders emit numbered parameters. Bind those same values on the edit transaction.
+  const chunks = query.sql.split(/\$(\d+)/);
+  const statement = drizzleSql.join(chunks.map((chunk, index) => index % 2
+    ? drizzleSql`${drizzleSql.param(query.binds[Number(chunk) - 1])}` : drizzleSql.raw(chunk)), drizzleSql.raw(""));
+  return (await db.execute(statement)) as unknown as Row[];
+}
+
+/** Dates of the same homes, read once and shared by several searches over unchanged data. */
+export type SharedAvailability = Map<string, Promise<[Map<number, Block[]>, Map<number, number[]>]>>;
+
+/** `exactOnly` skips near misses and photos, for callers that only need to know what matches. */
+export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includeGallery?: boolean; exactOnly?: boolean },
+  db?: Executor, shared?: SharedAvailability): Promise<SearchResults> {
   // Never search the past: a block that has expired must not match.
   const today = todayInBerlin();
   const params: SearchParams = {
@@ -131,7 +149,6 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     return { exact: [], nearMisses: [], checkIn: params.checkIn, checkOut: params.checkOut };
   }
 
-  const sql = getSql();
   const stay = { checkIn: params.checkIn, checkOut: params.checkOut };
 
   const compareCurrencies = Boolean(params.budgetCurrency &&
@@ -139,11 +156,11 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   const candidates = compareCurrencies ? { ...params, budgetCurrency: undefined, maxPricePerNightCents: null } : params;
   // Amounts in different currencies cannot share a raw SQL budget cutoff.
   const exactQ = params.flexibleDuration ? flexibleMatchQuery(candidates) : exactMatchQuery(candidates);
-  const exactRows = (await sql.unsafe(exactQ.sql, exactQ.binds as never[])) as unknown as ListingRow[];
+  const exactRows = await searchRows<ListingRow & Record<string, unknown>>(exactQ, db);
 
   // 2. relaxed net for near-misses, excluding what already matched
-  const relaxedQ = relaxedQuery(candidates, exactRows.map((r) => r.id));
-  const relaxedRows = params.flexibleDuration ? [] : (await sql.unsafe(relaxedQ.sql, relaxedQ.binds as never[])) as unknown as ListingRow[];
+  const relaxedRows = params.flexibleDuration || raw.exactOnly ? []
+    : await searchRows<ListingRow & Record<string, unknown>>(relaxedQuery(candidates, exactRows.map((r) => r.id)), db);
 
   const allIds = [...exactRows, ...relaxedRows].map((r) => r.id);
   if (allIds.length === 0) {
@@ -151,10 +168,15 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   }
 
   // 3-5. batched lookups: blocks, flexible days, cover photos
-  const [blocksByListing, flexByListing, photoByListing] = await Promise.all([
-    fetchBlocks(allIds),
-    fetchFlexibleDays(allIds),
-    fetchListingPhotos(allIds, raw.includeGallery),
+  const key = allIds.join();
+  let availability = shared?.get(key);
+  if (!availability) {
+    availability = Promise.all([fetchBlocks(allIds, db), fetchFlexibleDays(allIds, db)]);
+    shared?.set(key, availability);
+  }
+  const [[blocksByListing, flexByListing], photoByListing] = await Promise.all([
+    availability,
+    raw.exactOnly ? new Map<number, string[]>() : fetchListingPhotos(allIds, raw.includeGallery, db),
   ]);
 
   const toResult = (row: ListingRow): ResultListing => ({
@@ -308,10 +330,9 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   return { ...splitConfirmed(exact), nearMisses, ...(budgetUnknown.length ? { budgetUnknown } : {}), checkIn: params.checkIn, checkOut: params.checkOut };
 }
 
-async function fetchBlocks(ids: number[]): Promise<Map<number, Block[]>> {
+async function fetchBlocks(ids: number[], db?: Executor): Promise<Map<number, Block[]>> {
   const q = blocksForListingsQuery(ids);
-  const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
-    { listing_id: number; start_day: number; end_day: number }[];
+  const rows = await searchRows<{ listing_id: number; start_day: number; end_day: number }>(q, db);
   const map = new Map<number, Block[]>();
   for (const r of rows) {
     const list = map.get(r.listing_id) ?? [];
@@ -321,10 +342,9 @@ async function fetchBlocks(ids: number[]): Promise<Map<number, Block[]>> {
   return map;
 }
 
-async function fetchFlexibleDays(ids: number[]): Promise<Map<number, number[]>> {
+async function fetchFlexibleDays(ids: number[], db?: Executor): Promise<Map<number, number[]>> {
   const q = flexibleDaysForListingsQuery(ids);
-  const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
-    { listing_id: number; day: number }[];
+  const rows = await searchRows<{ listing_id: number; day: number }>(q, db);
   const map = new Map<number, number[]>();
   for (const r of rows) {
     const list = map.get(r.listing_id) ?? [];
@@ -334,10 +354,9 @@ async function fetchFlexibleDays(ids: number[]): Promise<Map<number, number[]>> 
   return map;
 }
 
-async function fetchListingPhotos(ids: number[], includeGallery = false) {
+async function fetchListingPhotos(ids: number[], includeGallery = false, db?: Executor) {
   const q = coverPhotosQuery(ids, includeGallery);
-  const rows = (await getSql().unsafe(q.sql, q.binds as never[])) as unknown as
-    { listing_id: number; r2_key: string }[];
+  const rows = await searchRows<{ listing_id: number; r2_key: string }>(q, db);
   return listingPhotoGroups(rows.map(({ listing_id, r2_key }) => ({ listingId: listing_id, key: r2_key })));
 }
 
@@ -371,15 +390,14 @@ export { parseBbox } from "./bbox";
 export type OpenEndedFilters = Partial<Pick<SearchParams,
   "scope" | "near" | "roomType" | "roomTypes" | "guests" | "preferences" | "pets" | "anmeldung" | "flintaOnly" | "swapActiveSince">>;
 
-export async function runOpenEndedSearch(request: HousingRequest, options: { listingId?: number; changedSince?: number; filters?: OpenEndedFilters } = {}) {
+export async function runOpenEndedSearch(request: HousingRequest, options: { listingId?: number; changedSince?: number; filters?: OpenEndedFilters } = {}, db?: Executor) {
   if (request.checkOut !== null) return [];
   const query = openEndedMatchQuery({ ...requestHousingFilters(request), ...options.filters, checkIn: request.checkIn,
     excludeHostId: request.seekerId, candidateListingId: options.listingId, matchChangedSince: options.changedSince, maxPricePerNightCents: null });
-  const sql = getSql();
-  const offers = await sql.unsafe<ListingRow[]>(query.sql, query.binds as never[]);
+  const offers = await searchRows<ListingRow & Record<string, unknown>>(query, db);
   const rates = request.maxBudgetCents !== null && offers.some(offer => offer.currency !== request.currency)
     ? await exchangeRateSnapshot() : null;
-  const photos = await fetchListingPhotos(offers.map(offer => offer.id), false);
+  const photos = await fetchListingPhotos(offers.map(offer => offer.id), false, db);
   return offers.flatMap(offer => {
     const startDay = Math.max(request.checkIn, offer.open_ended_start_day!, todayInBerlin());
     if (!request.datesFlexible && offer.open_ended_start_day! > Math.max(request.checkIn, todayInBerlin())) return [];

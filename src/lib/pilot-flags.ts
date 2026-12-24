@@ -8,8 +8,9 @@
  *  ID_CHECK_REQUIRED_TO_PUBLISH default: required (the current production rule
  *                               is NOT silently removed). A bypass is available
  *                               only in isolated development or tests.
- *  REVIEWS_ENABLED              default: off. Reputation is TBD (P0-F); review
- *                               data is kept, just not shown or requested.
+ *  REVIEWS_ENABLED              default: off. The older reviews, which publish at
+ *                               once. Home-sharing experiences replace them and
+ *                               are always on.
  */
 const flag = (name: string) => (process.env[name] ?? "").trim().toLowerCase();
 
@@ -31,9 +32,4 @@ export function idCheckRequiredToPublish(): boolean {
 
 export function reviewsEnabled(): boolean {
   return flag("REVIEWS_ENABLED") === "true";
-}
-
-/** Separate from legacy reviews, which published immediately. */
-export function experiencesEnabled(): boolean {
-  return flag("HOME_SHARING_EXPERIENCES") === "true";
 }

@@ -7,7 +7,6 @@ import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { HiddenPostNotice } from "@/components/hidden-post-notice";
 import { ReportButton } from "@/components/report-button";
 import { completedExperienceCount } from "@/lib/home-sharing-experiences";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 import { amenityLabels } from "@/lib/property-details";
 import { requireVerifiedMarketplace } from "@/lib/access";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
@@ -89,7 +88,7 @@ export default async function RequestPage({ params, searchParams }: {
   const about = firstName ? (de ? `Ein bisschen über ${firstName}.` : `A little about ${firstName}.`) : (de ? "Ein bisschen über dieses Mitglied." : "A little about this member.");
   const biography = seeker?.bio?.trim() && seeker.bio.trim() !== request.note?.trim() ? seeker.bio : null;
   const answers = answeredProfilePrompts(seeker?.profileAnswers);
-  const experienceCount = sharedProfile && seeker && viewer.memberStatus === "member" && experiencesEnabled()
+  const experienceCount = sharedProfile && seeker && viewer.memberStatus === "member"
     ? await completedExperienceCount(seeker.id) : 0;
   const contactLabel = de ? "Kontakt aufnehmen" : "Get in touch";
   const contactProps = {

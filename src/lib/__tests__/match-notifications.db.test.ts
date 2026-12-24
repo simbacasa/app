@@ -6,16 +6,16 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite
 import { cleanup, createListing as createFixtureListing, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
 import { getRequest, changeSearchPeriod, requestToSearch, saveRequest, updateRequest, deleteRequest } from "@/lib/requests";
 import { todayInBerlin, fromDayNumber } from "@/lib/dates";
-import { notifyListingMatches, sendDailyMatchNotifications } from "@/lib/match-notifications";
+import { notifyListingMatches, sendDailyMatchNotifications, trackOfferMatchEdit } from "@/lib/match-notifications";
 import { searchAlertFields } from "@/lib/search-alert-settings";
 import type { RequestInput } from "@/lib/validation";
 import type { MatchNotificationMode } from "@/lib/match-notification-preference";
 import { TelegramError, TelegramUnreachableError } from "@/lib/telegram-api";
-import { withPostOwnerLock } from "@/lib/post-limits";
+import { withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { stopSearchAlerts } from "@/lib/search-alert-consent";
 import { SEARCH_ALERT_CONSENT } from "@/lib/match-notification-preference";
 import { searchAlertOptions, searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
-import { users } from "@/db/schema";
+import { availabilityBlocks, listings, users } from "@/db/schema";
 import { getDb } from "@/db";
 import { eq } from "drizzle-orm";
 
@@ -132,6 +132,27 @@ it.skipIf(!hasTestDatabase)("sends one confirmed DM to opted-in instant searches
   expect(messages(891001)).toHaveLength(1);
 });
 
+async function editForAlert(offer: number, change: (tx: Tx) => Promise<unknown>) {
+  await getDb().transaction(async tx => {
+    await tx.select({ id: listings.id }).from(listings).where(eq(listings.id, offer)).for("update");
+    const record = await trackOfferMatchEdit(tx, offer, host);
+    await change(tx);
+    await record();
+  });
+}
+
+it.skipIf(!hasTestDatabase)("does not announce an already qualifying offer after an edit", async () => {
+  const owner = await member("already-fits", 891074);
+  const offer = await createListing(db!, host, "published", "Already within budget");
+  await db!`UPDATE listings SET created_at = 1, match_changed_at = 1 WHERE id = ${offer}`;
+  await search(owner, "instant", { start: 17, end: 27 });
+  await editForAlert(offer, tx => tx.update(listings).set({ priceNightCents: 2800, pricePerNightCents: 2800 })
+    .where(eq(listings.id, offer)));
+  await notifyListingMatches(offer, true);
+  await sendDailyMatchNotifications();
+  expect(messages(891074)).toEqual([]);
+});
+
 it.skipIf(!hasTestDatabase)("sends once when a pre-existing out-of-budget offer becomes affordable", async () => {
   const owner = await member("new-price", 891071);
   const off = await member("new-price-off", 891072);
@@ -143,8 +164,9 @@ it.skipIf(!hasTestDatabase)("sends once when a pre-existing out-of-budget offer 
   await notifyListingMatches(offer);
   expect(messages(891071)).toEqual([]);
 
-  await db!`UPDATE listings SET price_night_cents = 4000, price_per_night_cents = 4000 WHERE id = ${offer}`;
-  await Promise.all([notifyListingMatches(offer), notifyListingMatches(offer)]);
+  await editForAlert(offer, tx => tx.update(listings).set({ priceNightCents: 4000, pricePerNightCents: 4000 })
+    .where(eq(listings.id, offer)));
+  await Promise.all([notifyListingMatches(offer, true), notifyListingMatches(offer, true)]);
   expect(messages(891071)).toHaveLength(1);
   expect(actionUrl(891071)).toContain(`/listing/${offer}`);
   expect(messages(891072)).toEqual([]);
@@ -164,15 +186,29 @@ it.skipIf(!hasTestDatabase)("includes a pre-existing offer with newly qualifying
   await sendDailyMatchNotifications();
   expect(messages(891073)).toEqual([]);
 
-  await db!`UPDATE availability_blocks SET end_day = ${today + 40} WHERE listing_id = ${offer}`;
-  // The listing editor records the edit and the replacement blocks in one transaction.
-  await db!`UPDATE listings SET match_changed_at = (extract(epoch from clock_timestamp()) * 1000)::bigint WHERE id = ${offer}`;
+  await editForAlert(offer, async tx => {
+    await tx.update(availabilityBlocks).set({ endDay: today + 140 }).where(eq(availabilityBlocks.listingId, offer));
+    await tx.update(listings).set({ matchChangedAt: Date.now() }).where(eq(listings.id, offer));
+  });
   await notifyListingMatches(offer);
   expect(messages(891073)).toEqual([]);
   await sendDailyMatchNotifications();
   await sendDailyMatchNotifications();
   expect(messages(891073)).toHaveLength(1);
   expect(actionUrl(891073)).toContain(`/listing/${offer}`);
+});
+
+it.skipIf(!hasTestDatabase)("records only the searches that new dates make the offer fit", async () => {
+  const owner = await member("edit-group", 891075);
+  const offer = await createListing(db!, host, "published", "Longer dates");
+  await db!`UPDATE availability_blocks SET end_day = ${today + 22} WHERE listing_id = ${offer}`;
+  await search(owner, "daily", { start: 12, end: 20 });
+  const newlyFits = await search(owner, "daily", { start: 12, end: 32 });
+  await search(owner, "daily", { start: 12, end: 200 });
+  await editForAlert(offer, tx => tx.update(availabilityBlocks).set({ endDay: today + 40 }).where(eq(availabilityBlocks.listingId, offer)));
+  const recorded = await db!`SELECT request_id FROM match_notification_edit_matches
+    WHERE listing_id = ${offer} AND request_id IN (SELECT id FROM housing_requests WHERE seeker_id = ${owner})`;
+  expect(recorded.map(row => row.request_id)).toEqual([newlyFits]);
 });
 
 it.skipIf(!hasTestDatabase)("sends one daily summary for overlapping searches and excludes partial availability", async () => {

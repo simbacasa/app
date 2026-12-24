@@ -17,7 +17,6 @@ import { experienceCounts } from "@/components/experience-breakdown";
 import { OfferExperiences } from "@/components/offer-experiences";
 import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 import { Suspense } from "react";
 import { utilityLabels } from "@/lib/utilities";
 import { amenityLabels, retainedHomeFeatures, type HomeAmenity } from "@/lib/property-details";
@@ -90,7 +89,7 @@ export default async function ListingPage({ params, searchParams }: {
   // hosting, contacting them and their member page are for members.
   const member = isOwner || canSeeNames(viewer);
   if (!member) listing.host = withoutIdentity(listing.host);
-  const showExperiences = experiencesEnabled() && viewer.memberStatus === "member";
+  const showExperiences = viewer.memberStatus === "member";
   const [reviews, experienceCount] = showExperiences ? await Promise.all([
     publishedExperiences(listing.hostId, listing.id),
     completedExperienceCount(listing.hostId),

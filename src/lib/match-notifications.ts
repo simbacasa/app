@@ -3,14 +3,14 @@ import { accommodationQuote } from "./accommodation-cost";
 import { formatMoney } from "./pricing";
 import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
-import { billingEmailDispatches, housingRequests, listings, matchNotificationDeliveries, matchNotificationItems, publishingMemberships, users, type User } from "@/db/schema";
+import { billingEmailDispatches, housingRequests, listings, matchNotificationDeliveries, matchNotificationEditMatches, matchNotificationItems, publishingMemberships, users, type User } from "@/db/schema";
 import { siteUrl } from "./message-links";
 import { todayInBerlin, formatRange } from "./dates";
 import { onboardingReady } from "./onboarding-progress";
-import { withPostOwnerLock } from "./post-limits";
+import { withPostOwnerLock, type Tx } from "./post-limits";
 import { requestFields, requestToSearch, type HousingRequest } from "./requests";
 import { requestPeriods } from "./request-periods";
-import { runOpenEndedSearch, runSearch } from "./search";
+import { runOpenEndedSearch, runSearch, type SharedAvailability } from "./search";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { botCall, isBlockedByUser, isBotConfigured, TelegramError } from "./telegram-api";
 import { searchAlertsHosted } from "./search-alert-settings";
@@ -49,8 +49,9 @@ function recipient(user: User, transport: MatchNotificationTransport) {
     allowlisted(String(user.telegramId), process.env.SEARCH_ALERT_TEST_CHAT_IDS) ? String(user.telegramId) : null;
 }
 
-async function candidatesFor(search: HousingRequest, listingId?: number): Promise<Candidate[]> {
-  const since = search.matchNotificationSince ?? undefined;
+async function candidatesFor(search: HousingRequest, listingId?: number, tx?: Tx, shared?: SharedAvailability): Promise<Candidate[]> {
+  // Before/after comparison must include offers that already matched before opt-in.
+  const since = tx ? undefined : search.matchNotificationSince ?? undefined;
   const swap = search.swapListingId !== null ? todayInBerlin() : undefined;
   const match = (id: number, revision: number, total?: string, matchedStay?: Candidate["matchedStay"]) => ({
     id, revision, requestId: search.id, searchUpdatedAt: search.updatedAt, total, matchedStay,
@@ -59,7 +60,7 @@ async function candidatesFor(search: HousingRequest, listingId?: number): Promis
     // Open-ended discovery checks actual move-in compatibility, capacity and recurring budget.
     // Reciprocal swap matching for indefinite stays remains outside this flow.
     if (swap !== undefined) return [];
-    const offers = await runOpenEndedSearch(search, { listingId, changedSince: since });
+    const offers = await runOpenEndedSearch(search, { listingId, changedSince: since }, tx);
     return offers.filter(offer => !offer.capacityUnknown && offer.neighbourhoodFit === "preferred" &&
       (search.maxBudgetCents === null || offer.budgetFit === "fits")).map(offer => match(offer.id, offer.matchChangedAt));
   }
@@ -71,7 +72,7 @@ async function candidatesFor(search: HousingRequest, listingId?: number): Promis
     if (search.budgetPeriod === "total" && (params.totalBudgetCents === undefined ||
       (!search.flexibleDuration && params.checkIn < todayInBerlin()))) continue;
     const result = await runSearch({ ...params, candidateListingId: listingId, swapOnly: swap !== undefined,
-      excludeHostId: search.seekerId, matchChangedSince: since });
+      excludeHostId: search.seekerId, matchChangedSince: since, exactOnly: true }, tx, shared);
     for (const listing of result.exact) {
       if (listing.matchChangedAt === undefined || matches.has(listing.id)) continue;
       const stay = listing.matchingStay ?? { checkIn: result.checkIn, checkOut: result.checkOut };
@@ -91,10 +92,41 @@ async function candidatesFor(search: HousingRequest, listingId?: number): Promis
   return [...matches.values()];
 }
 
+/** Searches this offer doesn't fit. One query at a time: they share the edit transaction's connection. */
+async function searchesWithoutOffer(tx: Tx, requests: HousingRequest[], listingId: number) {
+  const shared: SharedAvailability = new Map();
+  const unmatched: HousingRequest[] = [];
+  for (const request of requests) {
+    if (!(await candidatesFor(request, listingId, tx, shared)).length) unmatched.push(request);
+  }
+  return unmatched;
+}
+
+/** Capture the old comparison under the same listing lock as the edit and record only new matches. */
+export async function trackOfferMatchEdit(tx: Tx, listingId: number, hostId: string) {
+  const requests = await tx.select(requestFields).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+    .where(and(liveSearchFilter(), ne(housingRequests.seekerId, hostId), ne(housingRequests.matchNotificationMode, "off"),
+      isNotNull(housingRequests.matchNotificationTransport), isNotNull(housingRequests.matchNotificationSince)));
+  const before = await searchesWithoutOffer(tx, requests, listingId);
+
+  return async () => {
+    const after = new Set(await searchesWithoutOffer(tx, before, listingId));
+    for (const request of before) {
+      if (after.has(request)) continue;
+      const [current] = await tx.select({ since: housingRequests.matchNotificationSince }).from(housingRequests)
+        .where(and(eq(housingRequests.id, request.id), eq(housingRequests.updatedAt, request.updatedAt))).for("key share");
+      if (current?.since == null || current.since !== request.matchNotificationSince) continue;
+      await tx.insert(matchNotificationEditMatches).values({ requestId: request.id, listingId, consentSince: current.since })
+        .onConflictDoUpdate({ target: [matchNotificationEditMatches.listingId, matchNotificationEditMatches.requestId],
+          set: { consentSince: current.since } });
+    }
+  };
+}
+
 const frequencyFor = (search: HousingRequest) => search.matchNotificationMode === "instant" ? "instant" : "digest";
 const emailKey = (id: number) => `search-alert:${id}`;
 
-async function sendMatches(memberId: string, frequency: Frequency, transport: MatchNotificationTransport, candidates: Candidate[]) {
+async function sendMatches(memberId: string, frequency: Frequency, transport: MatchNotificationTransport, candidates: Candidate[], edited: boolean) {
   if (!candidates.length) return false;
   const db = getDb();
   const day = todayInBerlin();
@@ -124,6 +156,9 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
     const searches = await tx.select(requestFields).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
       .where(and(eq(housingRequests.seekerId, memberId), liveSearchFilter(),
         inArray(housingRequests.id, [...new Set(candidates.map(candidate => candidate.requestId))])));
+    const transitions = await tx.select().from(matchNotificationEditMatches)
+      .where(and(inArray(matchNotificationEditMatches.listingId, ids),
+        inArray(matchNotificationEditMatches.requestId, searches.map(search => search.id))));
     const selected: { candidate: Candidate; item: SearchAlertListing }[] = [];
     for (const listing of live) {
       if ((frequency === "instant" && selected.length > 0) || recorded.some(({ item, attempt }) => item.listingId === listing.id &&
@@ -134,7 +169,12 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
         searches.some(search => row.requestId === search.id && row.searchUpdatedAt === search.updatedAt &&
           search.matchNotificationMode !== "off" && frequencyFor(search) === frequency &&
           selectedNotificationChannels(search.matchNotificationTransport).includes(transport) && search.matchNotificationSince !== null &&
-          listing.revision >= search.matchNotificationSince));
+          listing.revision >= search.matchNotificationSince &&
+          ((!edited && listing.createdAt >= search.matchNotificationSince) ||
+            transitions.some(edit => edit.listingId === listing.id && edit.requestId === search.id &&
+              edit.consentSince === search.matchNotificationSince) ||
+            recorded.some(({ item, attempt }) => item.listingId === listing.id && item.requestId === search.id &&
+              attempt.state === "retry" && attempt.createdAt.getTime() >= search.matchNotificationSince!))));
       if (!candidate) continue;
       const item: SearchAlertListing = {
         title: post.title, city: post.city, country: post.country, location: post.place, type: post.type, dates: post.dates,
@@ -199,7 +239,7 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
   return true;
 }
 
-async function deliver(frequency: Frequency, listingId?: number) {
+async function deliver(frequency: Frequency, listingId?: number, edited = false) {
   const rows = await getDb().select({ request: requestFields, member: users }).from(housingRequests)
     .innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(liveSearchFilter(), eq(housingRequests.matchNotificationMode, frequency === "instant" ? "instant" : "daily"),
@@ -234,9 +274,9 @@ async function deliver(frequency: Frequency, listingId?: number) {
           else byHome.set(candidate.id, [candidate]);
         }
         for (const matches of byHome.values()) {
-          if (await sendMatches(member.id, frequency, transport, matches)) sent++;
+          if (await sendMatches(member.id, frequency, transport, matches, edited)) sent++;
         }
-      } else if (await sendMatches(member.id, frequency, transport, candidates)) sent++;
+      } else if (await sendMatches(member.id, frequency, transport, candidates, edited)) sent++;
     } catch (error) {
       console.warn("Search alert processing failed", error instanceof Error ? error.name : "UnknownError");
     }
@@ -244,8 +284,8 @@ async function deliver(frequency: Frequency, listingId?: number) {
   return sent;
 }
 
-export function notifyListingMatches(listingId: number) {
-  return deliver("instant", listingId);
+export function notifyListingMatches(listingId: number, edited = false) {
+  return deliver("instant", listingId, edited);
 }
 
 export async function sendDailyMatchNotifications() {

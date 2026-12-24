@@ -26,14 +26,12 @@ function productionAccountEmail() {
 }
 
 /**
- * Account emails. Production needs its on-switch; hosted staging sends to anyone, because testers
- * sign up with their own addresses; local development only to test inboxes.
+ * Account emails. Production and hosted staging send to anyone; local development only to test inboxes.
  * Billing emails follow billingEmailAllowed() in membership-contract.ts.
  */
 export function accountEmailDeliveryAvailable(to: string) {
   if (!emailProviderConfigured() || undeliverableAddress(to)) return false;
-  if (productionAccountEmail()) return process.env.ACCOUNT_EMAIL_DELIVERY_ENABLED === "1";
-  return isHostedStaging() || membershipTestInbox(to);
+  return productionAccountEmail() || isHostedStaging() || membershipTestInbox(to);
 }
 
 /** SQL version of billingEmailAllowed(), for picking queued billing emails. */

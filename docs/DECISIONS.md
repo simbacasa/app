@@ -24,7 +24,9 @@ Do not change these back without asking Ezequiel.
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
 | Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
 | Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
-| Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. | Not covered |
+| Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. An edited home also triggers an alert when the edit makes it fit a search, such as a lower price (24 Dec 2026). | Not covered |
+| Stay reviews | Part of the launch and always on (24 Dec 2026). See [home-sharing experiences](HOME_SHARING_EXPERIENCES.md). The older reviews, which publish at once, stay off. | Hidden during the pilot |
+| Report and contact emails | Always sent to hello@simbacasa.com, on staging too (24 Dec 2026). | An on/off setting and a separate staging inbox |
 | Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
 | Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
 | Text limits | Display names up to 16 characters, home titles up to 70. | No limit |

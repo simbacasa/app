@@ -3,18 +3,15 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, reports, supportRequests } from "@/db/schema";
 import { accountEmailDeliveryAvailable, billingDispatchReady, sendAccountEmail } from "./billing-email";
-import { isStagingEmailEnvironment } from "./membership-contract";
+
+/** Reports and contact requests go here on every environment. */
+const supportInbox = "hello@simbacasa.com";
 
 function supportNotificationConfig() {
-  if (process.env.SUPPORT_NOTIFICATION_ENABLED !== "1") {
-    return { blocker: "Support email dispatch is disabled." };
-  }
-  const to = isStagingEmailEnvironment() ? process.env.SUPPORT_TEST_INBOX : "hello@simbacasa.com";
-  if (!to) return { blocker: "The staging support inbox is missing." };
-  if (!accountEmailDeliveryAvailable(to)) {
+  if (!accountEmailDeliveryAvailable(supportInbox)) {
     return { blocker: "Account email delivery is unavailable for the support inbox." };
   }
-  return { to };
+  return { to: supportInbox };
 }
 
 export function supportNotificationBlocker() {

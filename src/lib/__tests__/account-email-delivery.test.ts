@@ -8,7 +8,6 @@ function env(values: Record<string, string>) {
   vi.stubEnv("ZEPTOMAIL_SEND_TOKEN", "token");
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("MEMBERSHIP_TEST_EMAILS", tester);
-  vi.stubEnv("ACCOUNT_EMAIL_DELIVERY_ENABLED", "");
   for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
 }
 
@@ -34,10 +33,8 @@ it("only sends to test inboxes in local development", () => {
   expect(accountEmailDeliveryAvailable(tester)).toBe(true);
 });
 
-it("needs the on-switch in production", () => {
+it("sends to anyone in production, with no switch", () => {
   env({ NODE_ENV: "production", VERCEL_ENV: "production" });
-  expect(accountEmailDeliveryAvailable(stranger)).toBe(false);
-  vi.stubEnv("ACCOUNT_EMAIL_DELIVERY_ENABLED", "1");
   expect(accountEmailDeliveryAvailable(stranger)).toBe(true);
 });
 

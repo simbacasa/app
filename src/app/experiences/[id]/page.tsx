@@ -4,13 +4,11 @@ import { ExperienceWindow } from "@/components/experience-window";
 import { currentUser, isMember } from "@/lib/session";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import { experienceForParticipant } from "@/lib/home-sharing-experiences";
-import { experiencesEnabled } from "@/lib/pilot-flags";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 
 export const metadata = { title: "Your home-sharing experience · SimbaCasa" };
 
 export default async function ExperiencePage({ params }: { params: Promise<{ id: string }> }) {
-  if (!experiencesEnabled()) notFound();
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const path = `/experiences/${id.data}`;

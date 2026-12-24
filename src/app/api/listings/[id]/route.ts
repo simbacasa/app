@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
-import { notifyListingMatches } from "@/lib/match-notifications";
+import { notifyListingMatches, trackOfferMatchEdit } from "@/lib/match-notifications";
 import { syncListingPost, removeListingPost, onStayRecorded } from "@/lib/bot";
 import { canSelectGuest, recordStay, searchGuests, type GuestChoice } from "@/lib/stays";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
@@ -115,7 +115,7 @@ export async function PUT(
         summary: comparableCopy(originalCopy.summary, addresses),
       } : null;
       await tx.update(listings).set({ correctionBaseline: baseline }).where(eq(listings.id, id));
-      await saveListing(data, geo.result, user.id, id, tx);
+      await saveListing(data, geo.result, user.id, id, tx, () => trackOfferMatchEdit(tx, id, user.id));
       const [updated] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id));
       return { matchChanged: previous.matchRevision !== updated.matchRevision };
     });
@@ -123,7 +123,7 @@ export async function PUT(
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
     after(() => syncListingPost(id));
-    if (saved.matchChanged) after(async () => { await notifyListingMatches(id); });
+    if (saved.matchChanged) after(async () => { await notifyListingMatches(id, true); });
     return Response.json({ id });
   } catch (error) {
     return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(

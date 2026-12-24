@@ -602,6 +602,13 @@ export const matchNotificationItems = pgTable("match_notification_items", {
   quality: text("quality", { enum: ["exact", "near"] }).notNull(),
 }, (table) => [primaryKey({ columns: [table.deliveryId, table.requestId, table.listingId] })]);
 
+export const matchNotificationEditMatches = pgTable("match_notification_edit_matches", {
+  requestId: integer("request_id").notNull().references(() => housingRequests.id, { onDelete: "cascade" }),
+  listingId: integer("listing_id").notNull().references(() => listings.id, { onDelete: "cascade" }),
+  consentSince: bigint("consent_since", { mode: "number" }).notNull(),
+}, table => [primaryKey({ columns: [table.listingId, table.requestId] }),
+  index("idx_match_notification_edit_matches_request").on(table.requestId)]);
+
 export const stays = pgTable("stays", {
   id: serial("id").primaryKey(),
   // Kept if the place is later deleted: the reviews are about people.
