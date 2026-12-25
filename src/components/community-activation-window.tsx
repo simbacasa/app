@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { LegalLanguageSelector } from "./legal-language-selector";
 
 export function CommunityActivationWindow({ de, active = false, centred = active, children }: { de: boolean; active?: boolean; centred?: boolean; children: ReactNode }) {
-  const scene = active ? "/brand/activation/berghain-welcome" : "/brand/activation/berlin-key";
+  const scene = active ? "/brand/activation/door-welcome" : "/brand/activation/berlin-key";
   const heading = active ? (de ? "Willkommen bei SimbaCasa!" : "Make yourself at home.")
     : (de ? "Du bist dabei!" : "You're in!");
   return (
