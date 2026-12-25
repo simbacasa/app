@@ -1715,31 +1715,6 @@
   .rules-clipboard-close {
     inset-block-start: -0.5rem;
     inset-inline-end: -0.25rem;
-    outline-offset: -2px;
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-  }
-
-  .rules-clipboard-close > span {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 1px solid var(--color-petrol);
-    background: var(--color-paper);
-    box-shadow: inset 1px 1px var(--button-highlight), inset -2px -2px var(--button-shadow);
-  }
-
-  .rules-clipboard-close:is(:hover, :active):not(:disabled) {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-  }
-
-  .rules-clipboard-close:active > span {
-    background: var(--color-petrol-tint);
-    box-shadow: inset 2px 2px var(--button-shadow);
   }
 
   .rules-clipboard-paper:where(.rules-clipboard-close + *) > :is(h1, h2, p):nth-child(-n + 2) {
@@ -2084,6 +2059,11 @@
 
 .retro-accordion-summary {
   font: 600 var(--type-detail)/1.25 var(--font-sans);
+}
+
+.retro-window-close:focus-visible {
+  outline: 2px dotted var(--color-petrol);
+  outline-offset: -5px;
 }
 
 .btn.retro-compact-control {
