@@ -1,0 +1,44 @@
+.preview {
+  align-self: start;
+  text-align: center;
+}
+
+.previewContent {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+
+.sticker {
+  max-inline-size: 12rem;
+}
+
+@media (width < 640px) {
+  .stickerBody {
+    scroll-padding-block-start: 9.5rem;
+  }
+
+  .preview {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    /* Keep the same space in the form while the visible preview shrinks. */
+    min-block-size: 9.5rem;
+    pointer-events: none;
+  }
+
+  .previewContent {
+    gap: 0.25rem;
+    padding-block: 0.25rem;
+    background: var(--color-background);
+    pointer-events: auto;
+  }
+
+  .sticker {
+    max-inline-size: 6.5rem;
+  }
+
+  .preview[data-compact] .sticker {
+    max-inline-size: 5.5rem;
+  }
+}

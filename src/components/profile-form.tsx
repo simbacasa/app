@@ -12,6 +12,7 @@ import { AvatarPicker } from "./avatar-picker";
 import { UnsavedChanges } from "./unsaved-changes";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
+import styles from "./profile-form.module.css";
 
 export type EditableProfile = {
   name: string | null;
@@ -32,6 +33,18 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
   const saveLock = useRef(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [tab, setTab] = useState<number>(initialTab);
+  const [compactPreview, setCompactPreview] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 0) return;
+    const body = form.current?.closest("[data-dialog-body]");
+    if (!body) return;
+
+    const update = () => setCompactPreview(body.scrollTop > 16);
+    update();
+    body.addEventListener("scroll", update, { passive: true });
+    return () => body.removeEventListener("scroll", update);
+  }, [tab]);
   const [name, setName] = useState(profile.name ?? "");
   const changedName = name.trim() !== (profile.name ?? "").trim();
   const invalidName = changedName ? displayNameError(name) : null;
@@ -123,7 +136,8 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
     }
   }
 
-  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)" onClose={close} busy={busy}
+  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)"
+    bodyClassName={`px-4 py-4 sm:px-5 ${tab === 0 ? styles.stickerBody : ""}`} onClose={close} busy={busy}
     subheader={<div role="tablist" aria-label="Profile sections" className="grid grid-cols-3 gap-1 sm:gap-2">
       {tabs.map((label, index) => <button key={label} type="button" role="tab"
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={tab === index}
@@ -143,10 +157,12 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
       <fieldset disabled={saving}>
         <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} hidden={tab !== 0}>
           <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
-            <figure className="grid justify-items-center gap-2 self-start text-center">
-              <ProfileSticker className="max-w-48" name={name.trim() || "Your name"} image={previewImage} preferences={sticker} />
-              <figcaption className="text-sm text-ink-muted">Your live sticker preview.</figcaption>
-            </figure>
+            <div className={styles.preview} data-compact={compactPreview || undefined}>
+              <figure className={styles.previewContent}>
+                <ProfileSticker className={styles.sticker} name={name.trim() || "Your name"} image={previewImage} preferences={sticker} />
+                <figcaption className="text-sm text-ink-muted">Your live sticker preview.</figcaption>
+              </figure>
+            </div>
             <div className="space-y-4">
               <label className="block"><span className="label">Display name</span>
                 <input ref={nameInput} className="field" value={name}
