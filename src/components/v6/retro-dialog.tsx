@@ -88,8 +88,8 @@ export function RetroDialog({
       className={clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] ${softBackdrop ? "backdrop:bg-ink/30" : "backdrop:bg-ink/50"}`}
     >
       {clipboard ? (
-        <Clipboard close={<button type="button" aria-label={closeLabel} autoFocus onClick={onClose}
-                                  className="rules-clipboard-close btn btn-secondary absolute right-1 top-1 z-10 !min-h-11 !min-w-11 !rounded-none !p-0 text-xl leading-none"><span aria-hidden="true"><CloseIcon /></span></button>}>
+        <Clipboard close={<RetroWindowCloseButton label={closeLabel} onClose={onClose} autoFocus
+          className="rules-clipboard-close absolute right-1 top-1 z-10" />}>
           {children}
         </Clipboard>
       ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
@@ -110,22 +110,17 @@ export function RetroDialog({
 }
 
 
-export function RetroWindowCloseButton({ label, onClose, disabled, autoFocus }: {
+export function RetroWindowCloseButton({ label, onClose, disabled, autoFocus, className = "" }: {
   label: string;
   onClose: () => void;
   disabled?: boolean;
   autoFocus?: boolean;
+  className?: string;
 }) {
   return (
     <button type="button" aria-label={label} autoFocus={autoFocus} disabled={disabled} onClick={onClose}
-      className="btn btn-secondary retro-compact-control !p-0 !min-h-11 !min-w-11 !rounded-none">
-      <CloseIcon />
+      className={`btn btn-secondary retro-window-close size-[44px] shrink-0 !p-0 !min-h-11 !min-w-11 !rounded-none ${className}`}>
+      <PixelIcon name="close" size={16} className="shrink-0" />
     </button>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <PixelIcon name="close" size={16} className="shrink-0" />
   );
 }
