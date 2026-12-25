@@ -1,3 +1,4 @@
+import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-drafts";
 import { syncListingPost } from "@/lib/bot";
 import { notifyListingMatches } from "@/lib/match-notifications";
@@ -76,6 +77,8 @@ export async function POST(request: Request) {
       return Response.json({ error: LISTING_PAST_START_MESSAGE }, { status: 400 });
     }
 
+    await requirePublishingTelegram(user);
+
     // Geocoded once, here — never on page view. Anywhere in the world.
     const geo = await geocodePublicLocation(parsed.data.publicLocation);
     if (!geo.ok) {
@@ -101,7 +104,7 @@ export async function POST(request: Request) {
     });
     return Response.json({ id, created });
   } catch (error) {
-    return authErrorResponse(error) ?? draftConflictResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? draftConflictResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

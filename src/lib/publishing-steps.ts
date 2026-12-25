@@ -9,7 +9,7 @@ export type PublishingSteps = {
   setDraftUploadFailure?: (failed: boolean) => void;
   saveForPublish?: (snapshot: string) => Promise<DraftRevision>;
   ownerId: string;
-  onRequirement: () => void;
+  onRequirement: (telegramUsername?: "missing" | "unavailable") => void;
   step: 0 | 1;
   formId: string;
   entryVisible: boolean;
@@ -45,8 +45,9 @@ export type PublishingGateResponse = {
   needsMembership?: boolean;
   needsOnboarding?: boolean;
   needsIdCheck?: boolean;
+  needsTelegramUsername?: "missing" | "unavailable";
 };
 
 export function publishingGateFailed(status: number, body: PublishingGateResponse) {
-  return status === 401 || body.needsMembership || body.needsOnboarding || body.needsIdCheck;
+  return status === 401 || body.needsMembership || body.needsOnboarding || body.needsIdCheck || Boolean(body.needsTelegramUsername);
 }

@@ -524,8 +524,19 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(() => requireVerifiedContact({ idCheckStatus: "verified" })).not.toThrow();
     expect((await searchHomes()).exact).toEqual(expect.arrayContaining([expect.objectContaining({ id: offer })]));
     expect(await listingPostText(offer, getDb())).toContain("Zimmer am Hinterhof");
-    expect(await revealContact(offer, viewer)).toMatchObject({ ok: true });
-    expect(await revealContact(search, viewer, "search")).toMatchObject({ ok: true });
+    const telegram = await import("@/lib/telegram-api");
+    await sql`update users set telegram_id = 990015, telegram_handle = '@discovery_owner' where id = ${owner}`;
+    const configured = vi.spyOn(telegram, "isBotConfigured").mockReturnValue(true);
+    const lookup = vi.spyOn(telegram, "botCall").mockResolvedValue({
+      id: 990015, type: "private", username: "discovery_owner",
+    });
+    try {
+      expect(await revealContact(offer, viewer)).toMatchObject({ ok: true });
+      expect(await revealContact(search, viewer, "search")).toMatchObject({ ok: true });
+    } finally {
+      lookup.mockRestore();
+      configured.mockRestore();
+    }
 
     await sql`update users set is_banned = true where id = ${owner}`;
     const hidden = await searchHomes();

@@ -1,3 +1,4 @@
+import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { removeAddressesFromSearch } from "@/lib/address-check";
 import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
@@ -41,7 +42,7 @@ export async function PATCH(
       const change = (tx: Tx) => changeSearchPeriod(id, user.id, operation, period, tx);
       if (operation === "restore") requirePublishingOnboarding(user);
       const result = operation === "restore"
-        ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) }, change)
+        ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx) }, change)
         : await withPostOwnerLock(user.id, change);
       after(() => syncSearchPost(id));
       return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete });
@@ -72,7 +73,7 @@ export async function PATCH(
 
     if (status === "open") {
       requirePublishingOnboarding(user);
-      await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id) },
+      await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx) },
         (tx) => setRequestStatus(id, user.id, status, tx));
     } else {
       await withPostOwnerLock(user.id, (tx) => setRequestStatus(id, user.id, status, tx));
@@ -81,7 +82,7 @@ export async function PATCH(
     return Response.json({ ok: true, connection: status === "found" && existing.status !== "found", complete: status === "found" });
   } catch (error) {
     if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 400 });
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
   }
@@ -117,7 +118,7 @@ export async function PUT(
     // Saving reopens the search, so a closed or found one counts against the limit again.
     const saved = await publishWithinLimit("search", user.id,
       {
-        postId: id, isAlreadyActive: (tx) => isActive(tx, id),
+        postId: id, isAlreadyActive: (tx) => isActive(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx),
         isFreeCorrection: async (tx) => {
           const current = await getRequest(id, tx);
           return Boolean(current && searchCorrection(current, data, addresses));
@@ -138,7 +139,7 @@ export async function PUT(
   } catch (error) {
     if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 409 });
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

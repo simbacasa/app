@@ -110,7 +110,7 @@ export async function withPostOwnerLock<T>(userId: string, write: (tx: Tx) => Pr
  * the publishing-rights check (once charging has started, a membership is
  * needed: src/lib/publishing-rights.ts), in this same transaction.
  */
-type PublishOptions = { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean>; isFreeCorrection?: (tx: Tx) => Promise<boolean> };
+type PublishOptions = { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean>; isFreeCorrection?: (tx: Tx) => Promise<boolean>; checkNewPublication?: (tx: Tx) => Promise<void> };
 
 export function publicationAttempt(request: Request) {
   const value = request.headers.get("Idempotency-Key");
@@ -167,6 +167,7 @@ async function publishLocked<T>(
   const correction = already && visible?.allowed && (current?.launchEntitled || Boolean(await opts.isFreeCorrection?.(tx))
     || visible.inGrace);
   const entitlement = correction ? null : await publicationEntitlement(tx, userId, now);
+  if (!already) await opts.checkNewPublication?.(tx);
   const result = await write(tx, Boolean(correction));
   const id = opts.postId ?? (typeof result === "number" ? result : null);
   if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");

@@ -10,6 +10,7 @@
 import { approvedPostOwner, liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { normaliseTelegramUsername, refreshTelegramUsername } from "./telegram-username";
 import { contactReveals, users, listings, housingRequests } from "@/db/schema";
 
 
@@ -31,7 +32,7 @@ export interface RevealedContact {
 
 export type RevealOutcome =
   | { ok: true; contact: RevealedContact }
-  | { ok: false; reason: "rate_limited" | "no_contact" | "not_found"; message: string };
+  | { ok: false; reason: "rate_limited" | "no_contact" | "not_found" | "unavailable"; message: string };
 
 type ContactTarget = { kind: "listing" | "search"; id: number } | { kind: "profile"; id: string };
 
@@ -49,7 +50,7 @@ export async function revealMemberContact(target: ContactTarget, viewerId: strin
       return { ok: false, reason: "rate_limited", message: "You've looked up a lot of contacts today. Try again tomorrow." };
     }
 
-    const member = { id: users.id, telegram: users.telegramHandle, name: users.name };
+    const member = { id: users.id, telegramId: users.telegramId, telegramHandle: users.telegramHandle, name: users.name };
     const [recipient] = target.kind === "profile"
       ? await db.select(member).from(users).where(and(eq(users.id, target.id), approvedPostOwner())).limit(1)
       : target.kind === "search"
@@ -62,7 +63,11 @@ export async function revealMemberContact(target: ContactTarget, viewerId: strin
       return { ok: false, reason: "not_found", message: "This contact isn’t available." };
     }
 
-    const channels = contactChannels({ telegramHandle: recipient.telegram });
+    const verified = await refreshTelegramUsername(recipient, db);
+    if (verified.status === "unavailable") {
+      return { ok: false, reason: "unavailable", message: "We couldn't check this member's Telegram contact right now. Try again shortly." };
+    }
+    const channels = contactChannels({ telegramHandle: verified.status === "verified" ? verified.handle : null });
     if (!channels.length) {
       return { ok: false, reason: "no_contact", message: "This member hasn’t added a Telegram username yet." };
     }
@@ -82,8 +87,8 @@ export function contactAvailableSql() {
 
 /** How this person can be reached: their Telegram, if they have a username. */
 export function contactChannels(u: { telegramHandle: string | null }): ContactChannel[] {
-  const handle = u.telegramHandle?.trim().replace(/^@+/, "").trim();
-  return handle ? [{ method: "telegram", handle: `@${handle}`, url: telegramUrl(handle) }] : [];
+  const handle = normaliseTelegramUsername(u.telegramHandle);
+  return handle ? [{ method: "telegram", handle, url: telegramUrl(handle) }] : [];
 }
 
 export function telegramUrl(handle: string): string {
@@ -93,8 +98,8 @@ export function telegramUrl(handle: string): string {
 /**
  * Does this person have a direct Telegram contact link?
  *
- * This capability is separate from publishing eligibility.
+ * This is a display hint. The publication and contact endpoints verify the current username with Telegram.
  */
 export function hasContact(u: { telegramHandle: string | null }): boolean {
-  return Boolean(u.telegramHandle);
+  return Boolean(normaliseTelegramUsername(u.telegramHandle));
 }

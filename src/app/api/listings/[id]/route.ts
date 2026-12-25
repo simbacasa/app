@@ -1,3 +1,4 @@
+import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
@@ -126,7 +127,7 @@ export async function PUT(
     if (saved.matchChanged) after(async () => { await notifyListingMatches(id, true); });
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }
@@ -195,7 +196,7 @@ export async function PATCH(
     let stayId: number | null = null;
     if (status === "published") {
       requirePublishingOnboarding(user);
-      const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id) },
+      const republished = await publishWithinLimit("offer", user.id, { postId: id, isAlreadyActive: (tx) => isPublished(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx) },
         async (tx) => {
           const [current] = await tx.select({ status: listings.status, fixedStayCents: listings.fixedStayCents, pausedReason: listings.pausedReason, openEndedStartDay: listings.openEndedStartDay }).from(listings)
             .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update");
@@ -294,7 +295,7 @@ export async function PATCH(
     return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });
   } catch (error) {
     if (error instanceof MissingOfferPhotoError) return Response.json({ error: error.message }, { status: 400 });
-    return authErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );
   }

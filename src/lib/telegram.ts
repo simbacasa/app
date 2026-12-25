@@ -61,7 +61,7 @@ export function telegramIdentity(claims: TelegramClaims): {
   return {
     telegramId: Number.isSafeInteger(id) && id > 0 ? id : null,
     // No username means nobody can open a chat with them: they can browse,
-    // but not post or reveal contacts until they set one in Telegram.
+    // and contact other members, but need a username to publish.
     telegramHandle: username ? `@${username}` : null,
   };
 }
