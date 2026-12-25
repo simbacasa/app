@@ -108,3 +108,9 @@ describe.skipIf(!hasTestDatabase)("account drafts", () => {
     expect(await (await post(body)).json()).toEqual({ id: result.id, created: false });
   });
 });
+
+// These tests isolate draft and publication rules from the external Telegram service.
+vi.mock("@/lib/telegram-username", async importOriginal => ({
+  ...await importOriginal<typeof import("../telegram-username")>(),
+  requirePublishingTelegram: async () => {},
+}));

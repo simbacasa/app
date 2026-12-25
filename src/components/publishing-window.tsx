@@ -1,5 +1,6 @@
 "use client";
 
+import { TelegramUsernamePrompt } from "./telegram-username-prompt";
 import { SharePost } from "./post-sharing";
 
 import { useAccountDraft } from "./use-account-draft";
@@ -56,6 +57,9 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const [lateRequirement, setLateRequirement] = useState<PublishingRequirement | null>(null);
   const [publishedPublicly, setPublishedPublicly] = useState(false);
   const [published, setPublished] = useState<number | null>(null);
+  const [usernameVerified, setUsernameVerified] = useState(false);
+  const [preparingDraft, setPreparingDraft] = useState(false);
+  const [usernameIssue, setUsernameIssue] = useState<"missing" | "unavailable">();
   const ready = entry && "ready" in entry ? entry.ready : null;
   const draft = useAccountDraft(kind, ready?.accountDraft, busy || uploading || closing || published !== null);
   const dirty = draft.dirty;
@@ -69,7 +73,13 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const showTuning = useDelayedPending(pending);
   const requirement = lateRequirement ?? (entry && "requirement" in entry ? entry.requirement : null);
   const limit = entry && "limit" in entry ? entry.limit : null;
-  async function checkRequirement() {
+  const usernamePrompt = Boolean(ready && !published && !requirement
+    && (usernameIssue || (!usernameVerified && !preparingDraft && !ready.hasDirectContact)));
+  async function checkRequirement(telegramUsername?: "missing" | "unavailable") {
+    if (telegramUsername) {
+      setUsernameIssue(telegramUsername);
+      return;
+    }
     if (!ready || !kind) return;
     const query = new URL(ready.path, "https://simbacasa.invalid").searchParams;
     query.set("kind", kind);
@@ -133,7 +143,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     draftSnapshot: ready.accountDraft?.snapshot, onSnapshot: draft.capture,
     setDraftUploadBusy: setUploading, setDraftUploadFailure: setUploadFailed, saveForPublish: draft.save,
   } : {};
-  const showForm = Boolean(ready && !entryVisible && !published && !requirement);
+  const showForm = Boolean(ready && !entryVisible && !published && !requirement && !usernamePrompt);
   const showFooter = Boolean(kind && (closing || showForm || (ready && !published) || requirement || limit || error));
   if (pending && !showTuning && !choices) return null;
 
@@ -148,7 +158,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       footer={showFooter ? <div ref={setFooter} className="space-y-1" /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
-        <div hidden={Boolean(requirement)} inert={closingBusy}>
+        <div hidden={Boolean(requirement) || usernamePrompt} inert={closingBusy}>
           <ScrollStep key={entryVisible ? "entry" : step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
@@ -157,11 +167,11 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
             : <RequestForm searchAlerts={ready.searchAlerts} aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
                 wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => setStep(1)} />}
-          {step === 1 && !ready.hasDirectContact && <p className="mt-4 text-sm text-ink-muted">
-            To receive direct messages through this post, add a Telegram username to your account.
-          </p>}
         </div>
       )}
+      {usernamePrompt && !closing && <TelegramUsernamePrompt initialIssue={usernameIssue}
+        onVerified={() => { setUsernameVerified(true); setUsernameIssue(undefined); }}
+        onDraft={() => { setPreparingDraft(true); setUsernameIssue(undefined); }} />}
       {requirement && !closing && <Notification tone="action" title={requirement.title}>
         <p>{requirement.message}</p>
         {requirement.action && <Link className="btn btn-primary mt-3" href={requirement.action.href} prefetch={false} onNavigate={onNavigate}>

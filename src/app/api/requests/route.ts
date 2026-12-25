@@ -1,3 +1,4 @@
+import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-drafts";
 import { syncSearchPost } from "@/lib/bot";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
     if (!await searchAlertPreferenceAllowed(user, parsed.data.matchNotificationMode, parsed.data.matchNotificationTransport)) {
       return Response.json({ error: "Choose an available delivery channel for search notifications." }, { status: 400 });
     }
+    await requirePublishingTelegram(user);
+
     // Exact addresses written into the note come out before the search is saved.
     const { search: data } = await removeAddressesFromSearch(parsed.data);
     const { id, created } = await publishOnce("search", user.id, attempt,
@@ -51,7 +54,7 @@ export async function POST(request: Request) {
     return Response.json({ id, created });
   } catch (error) {
     if (error instanceof SwapListingError) return Response.json({ error: error.message }, { status: 400 });
-    return authErrorResponse(error) ?? draftConflictResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? draftConflictResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't save that." }, { status: 500 },
     );
   }

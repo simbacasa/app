@@ -357,7 +357,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         setNeedsPublishingAccess(body.needsPublishingMembership === true);
         const gate = wizard && publishingGateFailed(response.status, body);
         if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
-        if (gate) wizard.onRequirement();
+        if (gate) wizard.onRequirement(body.needsTelegramUsername);
         setError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;

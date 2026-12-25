@@ -281,3 +281,9 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     await refused(await api.create("offer"));
   });
 });
+
+// These tests isolate draft and publication rules from the external Telegram service.
+vi.mock("@/lib/telegram-username", async importOriginal => ({
+  ...await importOriginal<typeof import("../telegram-username")>(),
+  requirePublishingTelegram: async () => {},
+}));
