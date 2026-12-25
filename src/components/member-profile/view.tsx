@@ -43,8 +43,8 @@ import { pendingAccountEmail } from "@/lib/account-email";
 import { EditProfileTrigger, ProfileAccountActions } from "./controls";
 import styles from "./view.module.css";
 
-export async function MemberProfile({ id, lang, owner, next }: {
-  id: string; lang?: string; owner?: User; next?: string | null;
+export async function MemberProfile({ id, lang, owner, next, editProfile }: {
+  id: string; lang?: string; owner?: User; next?: string | null; editProfile?: boolean;
 }) {
   const locale = lang === "de" ? "de" : "en";
   const de = locale === "de";
@@ -144,7 +144,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
           )}
           {(editableProfile || (!isSelf && person.memberStatus === "member" && !person.isBanned)) && (
             <div className={styles.profileActions}>
-              {editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} next={next} />
+              {editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} next={next} editProfile={editProfile} />
                 : <ContactReveal welcomeStyle available={person.availableOnTelegram} kind="profile" memberId={id}
                   contactName={firstName} locale={locale} signedIn member={isMember(viewer)}
                   onboardingAccepted={hasAcceptedOnboarding(viewer)} idCheckStatus={viewer.idCheckStatus} />}

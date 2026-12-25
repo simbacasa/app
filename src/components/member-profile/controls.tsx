@@ -25,13 +25,18 @@ function Icon({ name }: { name: string }) {
   return <Image alt="" src={`/icons/navigation/${name}.png`} width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />;
 }
 
-export function EditProfileTrigger({ profile, next, photograph = false, introduction = false, de = false }: {
-  profile: EditableProfile; next?: string | null; photograph?: boolean; introduction?: boolean; de?: boolean;
+export function EditProfileTrigger({ profile, next, editProfile, photograph = false, introduction = false, de = false }: {
+  profile: EditableProfile; next?: string | null; editProfile?: boolean; photograph?: boolean; introduction?: boolean; de?: boolean;
 }) {
-  const [open, setOpen] = useState(!photograph && Boolean(next));
+  const [open, setOpen] = useState(!photograph && Boolean(editProfile || next));
   const trigger = useRef<HTMLButtonElement>(null);
   function close() {
     setOpen(false);
+    if (editProfile) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("edit");
+      window.history.replaceState(null, "", url);
+    }
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
   return <>

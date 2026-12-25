@@ -201,7 +201,54 @@ function drawContactScene(canvas: HTMLCanvasElement){
  lion.onload=paint;lion.src=LION_SPRITES;
 }
 
+function drawAboutYou(canvas: HTMLCanvasElement) {
+  const target = canvas.getContext("2d");
+  if (!target) return;
+  const context = target;
+  const lion = new Image();
+  const pixel = (x: number, y: number, width: number, height: number, colour: string) => {
+    context.fillStyle = colour;
+    context.fillRect(x, y, width, height);
+  };
+
+  function paint(tailLift = 0) {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingEnabled = false;
+    // A picture above a low shelf, with a favourite book and a houseplant.
+    pixel(14, 11, 24, 21, "#9c7d60");
+    pixel(16, 13, 20, 17, "#f1e4c9");
+    pixel(19, 16, 14, 10, "#9ab9ac");
+    pixel(20, 22, 12, 4, "#648b83");
+    pixel(28, 17, 3, 3, "#e4bb9e");
+    pixel(12, 36, 44, 3, "#ab8b6b");
+    pixel(18, 30, 20, 6, "#658e77");
+    pixel(20, 31, 16, 3, "#ead9b5");
+    pixel(45, 28, 9, 8, "#c69777");
+    pixel(44, 27, 11, 2, "#a77b5c");
+    pixel(49, 18, 2, 9, "#658e77");
+    pixel(44, 20, 5, 3, "#8da98d");
+    pixel(51, 17, 5, 4, "#86a78a");
+    pixel(60, 41, 46, 2, "#e3dbcd");
+    context.drawImage(lion, 0, 0, 31, 26, 63, 15, 31, 26);
+    context.drawImage(lion, 31, 0, 9, 26, 94, 15 - tailLift, 9, 26);
+  }
+
+  lion.onload = () => {
+    if (!canvas.isConnected) return;
+    paint();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches) return;
+    for (const [delay, lift] of [[450, 1], [650, 0]]) {
+      window.setTimeout(() => {
+        if (canvas.isConnected) paint(reducedMotion.matches ? 0 : lift);
+      }, delay);
+    }
+  };
+  lion.src = LION_SPRITES;
+}
+
 const scenes = {
+  aboutYou: { width: 116, height: 48, draw: drawAboutYou },
   seat: { width: 160, height: 82, draw: drawSeat },
   motivation: { width: 136, height: 60, draw: drawMotivationScene },
   littleThings: { width: 116, height: 44, draw: drawLittleThings },

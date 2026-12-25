@@ -11,7 +11,7 @@ import { ApplicationTransmission } from "@/components/v6/application-transmissio
 import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationScene } from "@/components/v6/application-scene";
 import { RetroError } from "@/components/v6/retro-error";
-import { CommunityActivationWindow } from "@/components/community-activation-window";
+import { CommunityActivationActions, CommunityActivationWindow } from "@/components/community-activation-window";
 import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
 import { ContactUs } from "@/components/contact-us";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
@@ -66,7 +66,7 @@ export default async function OnboardingReview({ searchParams }: {
       state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
       state === "free-activation" || state === "paid-activation" || state === "profile-active" ?
         <CommunityActivationWindow de={de} active={state === "profile-active"}>
-          {state === "profile-active" ? <p>{de ? "Dein Konto ist aktiv." : "Your account is active."}</p> :
+          {state === "profile-active" ? <CommunityActivationActions de={de} /> :
             <div inert><JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
         </CommunityActivationWindow> :
       state === "regular" && !de ? <ApplicationJourney code={null} continueHref={review("identity")} profile={null} preview /> :

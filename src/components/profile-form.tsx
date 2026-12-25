@@ -7,6 +7,7 @@ import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/l
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
 import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, PROFILE_BIO_LIMIT_MESSAGE, PROFILE_BIO_MAX, profileTextLength } from "@/lib/profile-text";
+import { ApplicationJourneyArt } from "./application-journey-art";
 import { ProfileSticker } from "./profile-sticker";
 import { ProfilePromptIcon } from "./profile-prompt-icon";
 import { AvatarPicker } from "./avatar-picker";
@@ -203,16 +204,24 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
         </div>
         <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
           <div className="space-y-4">
-            <label className="block"><span className="label">A little about you</span>
+            {tab === 1 && <div className="mx-auto max-w-[14rem]"><ApplicationJourneyArt scene="aboutYou" /></div>}
+            <label className="block"><span className="label">{de ? "Ein bisschen über dich." : "A little about you."}</span>
               <textarea id={`${id}-bio`} className="field min-h-24" value={bio} onChange={e => setBio(e.target.value)}
-                aria-invalid={invalidBio} aria-describedby={`${id}-bio-count${invalidBio ? ` ${id}-bio-error` : ""}`} />
+                placeholder={de ? "Erzähl der Community etwas über dich..." : "Tell the community something about yourself..."}
+                aria-invalid={invalidBio} aria-describedby={`${id}-bio-visibility ${id}-bio-count${invalidBio ? ` ${id}-bio-error` : ""}`} />
+              <span id={`${id}-bio-visibility`} className="mt-1 block text-xs text-ink-muted">
+                {de ? "Optional. Nur bestätigte Mitglieder können deinen Profiltext sehen." : "Optional. Only approved members can see what you share here."}
+              </span>
               <span id={`${id}-bio-count`} className="block text-right text-xs text-ink-muted">{profileTextLength(bio)}/{PROFILE_BIO_MAX}</span>
               {invalidBio && <span id={`${id}-bio-error`} className="block text-sm text-petrol">{PROFILE_BIO_LIMIT_MESSAGE}</span>}
             </label>
-            <label className="block"><span className="label">Website or social profile (optional)</span>
+            <label className="block"><span className="label">{de ? "Social-Media-Profil oder Website" : "Social profile or website"}</span>
               <input className="field" value={socialUrl} maxLength={200} inputMode="url" autoCapitalize="none" spellCheck={false}
-                onChange={e => setSocialUrl(e.target.value)} placeholder="https://yourwebsite.example" />
-              <span className="mt-1 block text-xs text-ink-muted">Share a little more about yourself. Only approved members can see it.</span>
+                onChange={e => setSocialUrl(e.target.value)} aria-describedby={`${id}-social-hint`}
+                placeholder={de ? "Link zu deinem Profil oder deiner Website" : "Link to your profile or website"} />
+              <span id={`${id}-social-hint`} className="mt-1 block text-xs text-ink-muted">
+                {de ? "Nur wenn du den Link teilen möchtest." : "Only if you’d like to share it."}
+              </span>
             </label>
           </div>
         </div>

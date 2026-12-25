@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
 import { joiningCheckoutEnabled } from "@/lib/community-joining";
 import { currentUser } from "@/lib/session";
-import { CommunityActivationWindow } from "@/components/community-activation-window";
+import { CommunityActivationActions, CommunityActivationWindow } from "@/components/community-activation-window";
 
 export default async function ActivateCommunity({ searchParams }: { searchParams: Promise<{ lang?: string; status?: string; next?: string }> }) {
   const [user, query] = await Promise.all([currentUser(), searchParams]);
@@ -23,11 +23,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   const resume = new URLSearchParams({ ...(next ? { next } : {}), ...(de ? { lang: "de" } : {}) });
   if (onboardingReady(user)) {
     return <CommunityActivationWindow de={de} active>
-      <p>{de ? "Dein Konto ist aktiv. Du kannst jetzt Wohnungsangebote entdecken und andere Mitglieder kontaktieren."
-        : "Your account is active. You can now discover homes and contact other members."}</p>
-      <Link href={next ?? (de ? "/explore?lang=de" : "/explore")} className="btn btn-primary">
-        {de ? (next ? "Weiter" : "SimbaCasa entdecken") : (next ? "Continue" : "Explore SimbaCasa")}
-      </Link>
+      <CommunityActivationActions de={de} next={next} />
     </CommunityActivationWindow>;
   }
   if (!communityActivationPending(user) && !user.isBanned && user.memberStatus === "member") redirect(`/verify?${resume}`);

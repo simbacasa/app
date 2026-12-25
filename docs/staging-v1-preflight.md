@@ -1,5 +1,13 @@
 # SimbaCasa V1.0 staging preflight
 
+## Profile personalisation after activation
+
+The completed activation screen offers two optional paths. **Personalise your profile** opens the existing editor and **Explore SimbaCasa** goes directly to Explore. The existing approval, contribution and activation checks still determine when this screen appears.
+
+The profile editor keeps its live sticker and expandable question cards. **About you** uses the original lion sprite in a short scene with a picture, book and plant, with a static frame for reduced motion. The optional profile fields remain separate from admission answers and links. The application database regression covers that separation for both the selected answer and the optional application link.
+
+Local browser checks covered the two activation layouts at 320 and 1440 px, the profile fields and edits across tabs. Native iOS and reduced-motion device acceptance remain open.
+
 ## 24 December hosted acceptance checkpoint
 
 GitHub and Vercel identify staging as `6ab4e0e`. See the [engineering handover](v1-engineering-handover.md) for reproduction steps, inbox evidence and outstanding acceptance, and the [branch reconciliation](v1-branch-reconciliation.md) for the selective candidate integration.

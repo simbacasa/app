@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { LegalLanguageSelector } from "./legal-language-selector";
 import { WindowTitleBar } from "./v6/window-title-bar";
@@ -25,4 +26,17 @@ export function CommunityActivationWindow({ de, active = false, children }: { de
       </div>
     </section>
   );
+}
+
+export function CommunityActivationActions({ de, next }: { de: boolean; next?: string | null }) {
+  const profile = new URLSearchParams({ edit: "1", ...(de ? { lang: "de" } : {}), ...(next ? { next } : {}) });
+
+  return <div className="flex flex-col justify-center gap-2 sm:flex-row">
+    <Link href={`/profile?${profile}`} className="btn btn-primary">
+      {de ? "Profil gestalten" : "Personalise your profile"}
+    </Link>
+    <Link href={de ? "/explore?lang=de" : "/explore"} className="btn btn-secondary">
+      {de ? "SimbaCasa entdecken" : "Explore SimbaCasa"}
+    </Link>
+  </div>;
 }
