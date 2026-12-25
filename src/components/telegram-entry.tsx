@@ -5,7 +5,6 @@ import { users } from "@/db/schema";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ApplicationScene } from "./v6/application-scene";
-import { WindowTitleBar } from "./v6/window-title-bar";
 import { SignInForm } from "./sign-in-form";
 import { isLocalPreviewWithoutDatabase, isTelegramConfigured } from "@/lib/env";
 import { getDevTestMembers, isLocalDemoSignInEnabled } from "@/lib/dev-sign-in";
@@ -47,12 +46,9 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
   if (embedded) return content;
 
   return (
-    <section className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] sm:my-10">
-      <div className="border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong">
-        <WindowTitleBar label={<span className="py-1">{de ? "Willkommen bei SimbaCasa" : "Welcome to SimbaCasa"}</span>} />
-        {invited && <ApplicationScene scene="invitation" />}
-        <div className="px-4 py-4 sm:px-5">{content}</div>
-      </div>
+    <section className="onboarding-panel">
+      {invited && <ApplicationScene scene="invitation" />}
+      {content}
     </section>
   );
 }

@@ -22,7 +22,6 @@ import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { IdCheckForm } from "@/components/id-check-form";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { ApplicationScene } from "@/components/v6/application-scene";
-import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Identification · SimbaCasa" };
@@ -55,17 +54,14 @@ export default async function VerifyPage({ searchParams }: {
       : /^\/requests\/new(?:[?#]|$)/.test(destination) ? "Continue to your search post"
       : next === "/" ? "Explore the community" : "Pick up where you left off";
     return (
-      <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <section className="special-window v6-moment shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="application-approved">
-          <WindowTitleBar label={de ? "Bewerbung angenommen" : "Application approved"} />
+      <section className="onboarding-panel v6-moment" aria-labelledby="application-approved">
           <CompletionBanner key={user.idCheckedAt?.getTime()} scene="welcome" locale={de ? "de" : "en"} approvalStamp={user.idCheckedAt?.getTime()} />
           <div className="px-5 py-6 sm:p-8">
             <h1 id="application-approved" className="v6-h1">{de ? `Willkommen${user.name?.trim() ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}!` : `Welcome home${user.name?.trim() ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}!`}</h1>
             <p className="mt-3 text-body text-ink-muted">{de ? "Willkommen bei SimbaCasa. Du kannst jetzt andere Mitglieder kontaktieren." : "Welcome to SimbaCasa. You can now message other members."}</p>
             <Link href={destination} className="btn btn-primary mt-5">{de ? (next === "/" ? "SimbaCasa entdecken" : "Weiter") : label}</Link>
           </div>
-        </section>
-      </div>
+      </section>
     );
   }
   const withdrawal = (
@@ -109,10 +105,8 @@ export default async function VerifyPage({ searchParams }: {
   }
   const showUpload = idPhotoUploadsAvailable();
   return (
-    <div className="mx-auto max-w-2xl px-5 pt-6 pb-10 sm:pt-12">
-      <BackToSimbaCasa de={de} />
-      <section className="special-window border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]" aria-labelledby="identity-check-heading">
-        <WindowTitleBar label="SimbaCasa" />
+    <section className="onboarding-panel" aria-labelledby="identity-check-heading">
+        <BackToSimbaCasa de={de} />
         {showUpload && <ApplicationScene scene="identity" />}
         <div className="px-4 py-4 sm:p-5">
           <div className="mb-2 flex items-center justify-end gap-2">
@@ -141,7 +135,6 @@ export default async function VerifyPage({ searchParams }: {
             {(!showUpload || user.idCheckStatus === "rejected") && <ContactUs topic="technical" context="identity" email={user.accountEmail} />}
           </div>
         </div>
-      </section>
-    </div>
+    </section>
   );
 }

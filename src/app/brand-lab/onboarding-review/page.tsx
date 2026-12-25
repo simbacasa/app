@@ -1,3 +1,4 @@
+import { HostedIdentityWindow } from "@/components/hosted-identity-window";
 import { ApplicationIdentityIntro, InvitationLanding } from "@/components/onboarding-intros";
 import { ApplicationJourney } from "@/components/application-journey";
 import { InvitationOnlyMessage } from "@/components/invitation-only-message";
@@ -12,6 +13,10 @@ import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationScene } from "@/components/v6/application-scene";
 import { RetroError } from "@/components/v6/retro-error";
 import { CommunityActivationActions, CommunityActivationWindow } from "@/components/community-activation-window";
+import { MembershipPicker } from "@/components/membership-picker";
+import { MembershipCelebration } from "@/components/v6/membership-celebration";
+import { membershipCopy } from "@/lib/membership-copy";
+import { JoiningPaymentStatus } from "@/components/joining-payment-status";
 import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
 import { ContactUs } from "@/components/contact-us";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
@@ -20,10 +25,15 @@ const states = {
   invitation: ["You’ve been invited to SimbaCasa.", "Du bist zu SimbaCasa eingeladen.", "Connect Telegram to start your application.", "Verbinde Telegram, um deine Bewerbung zu starten.", "Connect Telegram", "Telegram verbinden"],
   regular: ["Personal application", "Deine Bewerbung"],
   identity: ["Confirm your identity", "Deine Identität bestätigen"],
+  "identity-provider": ["Identity provider handoff", "Weiter zur Identitätsprüfung"],
   pending: ["Application received", "Bewerbung eingegangen"],
   "free-activation": ["Free activation", "Kostenlose Aktivierung"],
   "paid-activation": ["Joining contribution", "Beitrittsbeitrag"],
-  "profile-active": ["Profile active", "Profil aktiv"],
+  "joining-processing": ["Joining payment pending", "Beitrittszahlung ausstehend"],
+  "annual-selection": ["Annual membership selection", "Jahresmitgliedschaft auswählen"],
+  "annual-processing": ["Annual payment pending", "Jahreszahlung ausstehend"],
+  "annual-confirmed": ["Annual membership confirmed", "Jahresmitgliedschaft bestätigt"],
+  "profile-active": ["Account activation", "Kontoaktivierung"],
   "pending-confirmed": ["Email confirmed · review pending", "E-Mail bestätigt · Prüfung läuft"],
   "approved-email": ["Your application was approved.", "Deine Bewerbung wurde angenommen.", "Confirm your email address to continue.", "Bestätige deine E-Mail-Adresse, um fortzufahren."],
   welcome: ["Welcome home, Alex!", "Willkommen, Alex!", "You’re now part of SimbaCasa.", "Du bist jetzt Teil von SimbaCasa.", "Explore the community", "SimbaCasa entdecken"],
@@ -62,12 +72,25 @@ export default async function OnboardingReview({ searchParams }: {
     </div>
     {state === "invitation" && !de ? <InvitationLanding action={<Link className="btn btn-primary" href={review("regular")}>Connect Telegram</Link>} /> :
       state === "identity" && !de ? <ApplicationIdentityIntro href={review("pending")} /> :
+      state === "identity-provider" ? <div inert><HostedIdentityWindow
+        choices={{ attempt: undefined, request: undefined, stripe: true, didit: true, canSwitch: false }}
+        german={de} unavailable={false} applicationHref={review("pending")} /></div> :
       state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
       state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
-      state === "free-activation" || state === "paid-activation" || state === "profile-active" ?
+      state === "annual-selection" ? <section className="onboarding-panel onboarding-panel-wide space-y-3">
+        <h1 className="v6-h1">{membershipCopy[lang].title}</h1>
+        <h2 className="v6-h2">{de ? "Wähle deinen Roar." : "Choose your roar."}</h2>
+        <MembershipPicker editorial locale={lang} taxNote={de ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT."} />
+      </section> :
+      state === "annual-processing" ? <section className="onboarding-panel space-y-3">
+        <h1 className="v6-h1">{de ? "Deine Mitgliedschaft" : "Your membership"}</h1>
+        <p role="status">{membershipCopy[lang].processing}</p>
+      </section> :
+      state === "annual-confirmed" ? <MembershipCelebration onboarding locale={lang} periodEnd={new Date("2027-12-25T12:00:00Z")} cents={2000} /> :
+      state === "free-activation" || state === "paid-activation" || state === "joining-processing" || state === "profile-active" ?
         <CommunityActivationWindow de={de} active={state === "profile-active"}>
           {state === "profile-active" ? <CommunityActivationActions de={de} /> :
-            <div inert><JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
+            state === "joining-processing" ? <JoiningPaymentStatus de={de} /> : <div inert><JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
         </CommunityActivationWindow> :
       state === "regular" && !de ? <ApplicationJourney code={null} continueHref={review("identity")} profile={null} preview /> :
       state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
