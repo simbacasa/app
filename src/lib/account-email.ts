@@ -6,7 +6,6 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { accountEmailChallenges, users, type User } from "@/db/schema";
 import { sendAccountEmail } from "./billing-email";
-import { eligibleForActivation, launchWaiverAt } from "./community-activation-policy";
 import { hasAcceptedOnboarding } from "./onboarding-progress";
 import { siteUrl } from "./bot";
 
@@ -77,9 +76,7 @@ export async function verifyAccountEmail(token: string, onVerified?: (userId: st
       ))).limit(1);
       if (occupied) return false;
       const complete = user.memberStatus === "member" && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user);
-      const waiver = complete && eligibleForActivation({ ...user, accountEmailVerifiedAt: now }) ? launchWaiverAt(user) : null;
       await tx.update(users).set({
-        ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
         accountEmail: challenge.email, accountEmailVerifiedAt: now,
         ...(complete && (!user.communityActivationRequired || user.communityActivatedAt) && !user.onboardingCompletedAt
           ? { onboardingCompletedAt: now } : {}),

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { identityProviderAttempts as attempts, identityProviderEvents as events, deletionCleanup, identitySandboxRequests, users } from "@/db/schema";
 import { diditProvider, stripeIdentityProvider, hostedIdentityProviders, failureReasons } from "./hosted-identity-policy";
-import { launchWaiverAt } from "./community-activation-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 const providerName = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
@@ -164,12 +163,10 @@ async function markIdentityVerified(tx: IdentityTransaction, userId: string, pro
   if (!person || person.idCheckStatus === "verified" || !canSubmitIdentity(person)) return null;
   const member = person.memberStatus === "member";
   const submittedAt = person.joinRequestedAt ?? (member ? null : now);
-  const waiver = person.communityActivationRequired ? launchWaiverAt({ ...person, joinRequestedAt: submittedAt }) : null;
   await tx.update(users).set({
     idCheckStatus: "verified", idCheckedAt: now, idCheckedById: null, updatedAt: now,
     idVerificationMethod: provider === stripeIdentityProvider ? "stripe" : "didit",
     ...(submittedAt ? { joinRequestedAt: submittedAt } : {}),
-    ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
     ...(member && person.communityActivationRequired ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
     ...(member && !person.communityActivationRequired && !accountEmailNeeded(person)
       ? { onboardingCompletedAt: person.onboardingCompletedAt ?? now } : {}),

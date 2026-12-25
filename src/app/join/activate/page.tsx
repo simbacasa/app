@@ -42,8 +42,8 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
         <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
       {!pending && <section className="space-y-3 border-t border-petrol/20 pt-3 sm:space-y-4 sm:pt-4"
         aria-label={de ? "Einmaliger Beitrag" : "One-time contribution"}>
-        {checkout ? <JoiningContributionIntro de={de} /> : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
-          : "Contributions aren't available right now. You can join for free."}</p>}
+        {checkout ? <JoiningContributionIntro de={de} /> : <p>{de ? "Eine Zahlung ist gerade nicht möglich. Du kannst ohne Beitrag beitreten."
+          : "Payments are unavailable right now. You can still join without contributing."}</p>}
         <JoiningCheckoutForm de={de} next={next} checkout={checkout} />
         {checkout && <p className="text-center text-sm italic text-ink-muted">
           {vatNote && (de ? "Alle Beträge enthalten die MwSt. " : "All amounts include VAT. ")}

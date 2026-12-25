@@ -30,7 +30,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
       ] },
       { id: "account", title: "2. Account and contact", body: [
         "SimbaCasa is for people aged 18 or over. Sign in with Telegram to apply to join the community. Once your application is approved and you complete account activation, including the identity check, you can browse and contact members without a paid publishing membership. Members are responsible for checking the home, listing details and permission to rent it out. See our Privacy Notice for who can see your information.",
-        "After individual application approval and completion of the verification requirements, your community account is activated. We suggest a one-time joining contribution of €5, which includes the identity check. You can join for free or choose a whole-euro contribution of €1 or more. Verified community access carries no recurring charge.",
+        "After individual application approval and completion of the verification requirements, your community account is activated. We suggest a one-time joining contribution of €5, which includes the identity check. You can join without contributing or choose a whole-euro contribution of €1 or more. Verified community access carries no recurring charge.",
       ] },
       { id: "posting", title: "3. Posting and launch", body: [
         "Eligible members can post for free in the first six weeks from [LAUNCH DATE]. After that, you need valid publishing access to publish, relist or make substantial changes, including changes to photos or availability dates.",
@@ -79,7 +79,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
       ] },
       { id: "de-konto", title: "2. Konto und Kontakt", body: [
         "SimbaCasa richtet sich an Personen ab 18 Jahren. Melde dich über Telegram an, um dich für die Community zu bewerben. Wenn wir deine Bewerbung angenommen haben und dein Konto nach der Identitätsprüfung freigeschaltet ist, kannst du Beiträge ansehen und Mitglieder ohne kostenpflichtige Mitgliedschaft fürs Veröffentlichen kontaktieren. Die Berechtigung zur Vermietung, die Unterkunft und die Angaben zum Beitrag prüfen die Beteiligten selbst. Angaben zur Sichtbarkeit findest du in der Datenschutzerklärung.",
-        "Nach der individuellen Zusage und der erforderlichen Verifizierung wird dein Community-Konto freigeschaltet. Wir schlagen einen einmaligen Beitrittsbeitrag von 5 € inklusive Identitätsprüfung vor. Du kannst kostenlos beitreten oder einen ganzen Eurobetrag ab 1 € wählen. Für den verifizierten Community-Zugang fallen keine laufenden Kosten an.",
+        "Nach der individuellen Zusage und der erforderlichen Verifizierung wird dein Community-Konto freigeschaltet. Wir schlagen einen einmaligen Beitrittsbeitrag von 5 € inklusive Identitätsprüfung vor. Du kannst ohne Beitrag beitreten oder einen ganzen Eurobetrag ab 1 € wählen. Für den verifizierten Community-Zugang fallen keine laufenden Kosten an.",
       ] },
       { id: "de-veroeffentlichungen", title: "3. Veröffentlichungen und Startphase", body: [
         "In den ersten sechs Wochen ab [STARTDATUM] können berechtigte Mitglieder kostenlos veröffentlichen. Danach ist für neue Angebote und Gesuche, erneute Veröffentlichungen und wesentliche Änderungen, etwa an Fotos oder Verfügbarkeitszeiträumen, eine gültige Veröffentlichungsberechtigung erforderlich.",

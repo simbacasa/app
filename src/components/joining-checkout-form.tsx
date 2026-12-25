@@ -7,7 +7,7 @@ import { trackLaunchEvent } from "@/lib/launch-analytics";
 export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean; next?: string | null; checkout?: boolean }) {
   const [amount, setAmount] = useState(String(JOINING_CENTS / 100));
   const cents = parseJoiningAmount(amount);
-  const freeLabel = de ? "Kostenlos beitreten" : "Join for free";
+  const freeLabel = de ? "Ohne Beitrag beitreten" : "Join without contributing";
   const formattedAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
     style: "currency",
     currency: "EUR",
@@ -53,8 +53,8 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
 
 export function JoiningContributionIntro({ de }: { de: boolean }) {
   return <div className="space-y-2 text-center">
-    <p>{de ? "In unseren ersten sechs Monaten entscheidest du, wie viel du beitragen möchtest."
-      : "For our first six months, you decide how much you'd like to contribute."}</p>
+    <p>{de ? "Du entscheidest selbst, wie viel du beim Beitritt zu SimbaCasa beitragen möchtest."
+      : "You decide how much you'd like to contribute when joining SimbaCasa."}</p>
     <p>{de ? "Diese einmalige Zahlung hilft uns, unsere laufenden Kosten zu decken, etwa für die Verifizierung von Mitgliedern."
       : "This one-time payment helps cover our running costs, including member verification."}</p>
   </div>;

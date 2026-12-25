@@ -18,6 +18,7 @@ Do not change these back without asking Ezequiel.
 | Membership price | €20, €30 (preselected) or a custom amount from €30 a year. Renews automatically. | €25 a year, no automatic renewal |
 | Payments | Memberships are on sale from launch day. | Only when the free period ends |
 | Free period | Publishing is free until `CHARGING_STARTS`. Search alerts are paid from day one. | Everything free |
+| Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the six-week introductory publishing period. | Joining waiver based on the publishing cutoff |
 | Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
 | Editing an open-ended post | Counts as a new publication. | Not covered |
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |

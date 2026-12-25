@@ -211,8 +211,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
             <p>{de ? "Als verifiziertes Mitglied von SimbaCasa kannst du nach einem Zuhause suchen, mit anderen Mitgliedern in Kontakt treten und Freunde einladen. Dafür brauchst du keine Jahresmitgliedschaft."
               : "Once you're a verified member of SimbaCasa, you can explore homes, connect with other members and invite friends without an annual membership."}</p>
-            <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst kostenlos beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
-              : "When joining the community, we suggest a one-time contribution of €5. You can join for free or choose a whole-euro contribution of €1 or more."}</p>
+            <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst ohne Beitrag beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
+              : "When joining the community, we suggest a one-time contribution of €5. You can join without contributing or choose a whole-euro contribution of €1 or more."}</p>
             <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
               : "A Roaring Membership allows you to publish your own home offers and searches."}
             {de ? " Außerdem kannst du Suchalarme einschalten: Wir schreiben dir per E-Mail oder Telegram, wenn ein neues Zuhause zu deinem Gesuch passt."

@@ -56,7 +56,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       values (${member}, ${starts}, ${ends}, 'payment')`;
   }
 
-  it("announces the transition once to founding members and gives invited applicants the correct cutoff message", async () => {
+  it("announces the publishing transition once to members without sending applicants a joining deadline", async () => {
     configureLaunch();
     await activateFounder();
     for (const [id, chat] of [["itest_invited", 990002], ["itest_waived", 990003], ["itest_uninvited", 990004]] as const) {
@@ -70,14 +70,10 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(bodies()).toHaveLength(0);
     await sendMemberNotices(dayBefore);
     await sendMemberNotices(dayBefore);
-    expect(bodies()).toEqual(expect.arrayContaining([
-      expect.stringContaining("A new chapter"), expect.stringContaining("Submit your completed application"),
-      expect.stringContaining("Your free joining eligibility is protected"),
-    ]));
-    expect(bodies()).toHaveLength(3);
+    expect(bodies()).toEqual([expect.stringContaining("A new chapter")]);
     await sendMemberNotices(transition);
     await sendMemberNotices(transition);
-    expect(bodies()).toHaveLength(4);
+    expect(bodies()).toHaveLength(2);
     expect(bodies().at(-1)).toContain("Here's to the next chapter");
   });
 
@@ -196,7 +192,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       where id=${member}`;
     await onMemberApproved(member);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toEqual([]);
-    expect(bodies()).toEqual([expect.stringContaining(waived ? "join SimbaCasa for free" : "We suggest a one-time contribution of €5, but you're welcome to give less, even nothing.")]);
+    expect(bodies()).toEqual([expect.stringContaining("Good news! 🦁")]);
     await db`update users set community_activated_at=now() where id=${member}`;
     bot.script(call => call.method === "sendSticker" ? "timeout" : undefined);
     await onCommunityActivated(member);
@@ -258,16 +254,16 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       }
       await (index === 0 ? confirmEmail() : approve());
       expect(mails).toHaveLength(index);
-      expect(bodies().filter(body => body.includes("join SimbaCasa for free"))).toHaveLength(index);
+      expect(bodies().filter(body => body.includes("Good news! 🦁"))).toHaveLength(index);
       await (index === 0 ? approve() : confirmEmail());
       await Promise.all([onMemberApproved(id), onMemberApproved(id)]);
       expect(mails).toHaveLength(index + 1);
       expect(mails[index]).toMatchObject({
-        subject: "Your application has been approved",
+        subject: "Your application was approved!",
         htmlbody: expect.stringContaining("/join/activate"),
         to: [{ email_address: { address: email } }],
       });
-      expect(bodies().filter(body => body.includes("join SimbaCasa for free"))).toHaveLength(index + 1);
+      expect(bodies().filter(body => body.includes("Good news! 🦁"))).toHaveLength(index + 1);
       expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(index);
       expect(await activateWaivedCommunityAccount(id)).toBe(true);
       await onCommunityActivated(id);

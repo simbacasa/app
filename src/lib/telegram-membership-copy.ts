@@ -1,6 +1,6 @@
 export type MembershipNotice =
   "paid" | "cancelled" | "failed" | "ending" | "ended" | "graceReminder" | "hidden" | "reactivated" | "restored"
-  | "founding" | "cutoff" | "protected" | "transition" | "combinedOffer" | "combinedSearch" | "feedback";
+  | "founding" | "transition" | "combinedOffer" | "combinedSearch" | "feedback";
 
 export type NoticeDetails = { id?: number; title?: string; end?: string; grace?: string; count?: number };
 
@@ -12,7 +12,6 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
   const grace = format(d.grace);
   const posts = de ? "Meine Beiträge" : "My posts";
   const membership = de ? "Meine Mitgliedschaft" : "My membership";
-  const application = de ? "Meine Bewerbung" : "My application";
   const explore = de ? "Mitgliedschaft entdecken" : "Explore membership";
   const byKind: Record<MembershipNotice, [string, string, string, string]> = {
     paid: [de ? "Danke für deinen Beitrag! 🦁" : "Thanks for your roar! 🦁",
@@ -48,15 +47,9 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
     founding: [de ? "Ein neues Kapitel für SimbaCasa ☀️" : "A new chapter for SimbaCasa ☀️",
       de ? `Danke, dass du in unseren ersten sechs Wochen dabei warst! Ab dem ${end} brauchst du für neue Beiträge eine Jahresmitgliedschaft ab 20 €. Deine bereits veröffentlichten Launch-Beiträge bleiben kostenlos. Du kannst weiterhin stöbern und als verifiziertes Mitglied Kontakt aufnehmen.`
         : `Thanks for being part of our first six weeks! From ${end}, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.`, explore, "/membership"],
-    cutoff: [de ? `Unsere kostenlose Startphase endet am ${end}.` : `Our free launch ends on ${end}.`,
-      de ? "Reiche bis dahin deine vollständige Bewerbung ein. Dann entfällt dein Beitrittsbeitrag auch bei einer späteren Zusage."
-        : "Submit your completed application before then and your joining contribution stays free, even if we approve you later.", application, "/join"],
-    protected: [de ? "Dein kostenloser Beitritt ist gesichert." : "Your free joining eligibility is protected.",
-      de ? "Deine vollständige Bewerbung ist rechtzeitig eingegangen. Auch bei einer späteren Zusage fällt kein Beitrittsbeitrag an."
-        : "We received your completed application in time. Your joining contribution stays free even if we approve you later.", application, "/join"],
     transition: [de ? "Auf das nächste Kapitel! ☀️" : "Here's to the next chapter! ☀️",
-      de ? "Unsere kostenlose Startphase ist vorbei. Danke, dass du dabei warst."
-        : "Our free launch has come to an end. Thanks for being part of it.", de ? "Wie es weitergeht" : "What's next", "/membership"],
+      de ? "Die kostenlose Phase für neue Beiträge ist vorbei. Du kannst weiterhin stöbern und andere Mitglieder kontaktieren."
+        : "The free publishing period has ended. You can still browse and contact members without a publishing membership.", de ? "Wie es weitergeht" : "What's next", "/membership"],
     combinedOffer: [de ? "Danke für deinen Beitrag! 🦁" : "Thanks for your roar! 🦁",
       (de ? "Deine Mitgliedschaft ist aktiv und dein Zuhause ist am Schwarzen Brett!" : "Your membership is active and your home is on the Noticeboard!")
         + (d.title ? `\n\n${d.title}` : ""), de ? "Meinen Beitrag ansehen" : "View my post", `/listing/${d.id}`],

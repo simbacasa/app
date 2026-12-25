@@ -18,7 +18,6 @@ import { idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage
 import { MAX_ID_PHOTO_BYTES, MAX_ID_PHOTO_MB } from "./id-check-policy";
 
 import { onboardingReturnPath } from "./onboarding-return";
-import { launchWaiverAt } from "./community-activation-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 const pendingEvidenceAge = 7 * 24 * 60 * 60 * 1000;
@@ -129,12 +128,10 @@ export async function submitIdCheck(
     cleanup = await queueEvidenceCleanup(tx, previous);
     const now = new Date();
     const submittedAt = person.joinRequestedAt ?? (person.memberStatus === "pending" ? now : null);
-    const waiver = person.communityActivationRequired && launchWaiverAt({ ...person, joinRequestedAt: submittedAt });
     await tx.update(users).set({
       idCheckStatus: "submitted", idDocKey: docKey, idSelfieKey: selfieKey,
       onboardingReturnPath: onboardingReturnPath(next) ?? person.onboardingReturnPath,
       ...(submittedAt ? { joinRequestedAt: submittedAt } : {}),
-      ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
       idSubmittedAt: now, updatedAt: now,
     }).where(eq(users.id, user.id));
     return { ok: true };
@@ -159,7 +156,6 @@ export async function reviewIdCheck(
     if (decision === "verified" && person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
     if (newApproval && (!person.joinRequestedAt || !person.communityEntrySource)) return null;
     const tasks = await queueEvidenceCleanup(tx, [person.idDocKey, person.idSelfieKey]);
-    const waiver = newApproval ? launchWaiverAt(person) : null;
     const activate = decision === "verified" && !person.communityActivationRequired;
     await tx.update(users).set({
       idCheckStatus: decision, idDocKey: null, idSelfieKey: null,
@@ -167,7 +163,6 @@ export async function reviewIdCheck(
       ...(decision === "verified" ? {
         idVerificationMethod: "manual" as const,
         ...(newApproval ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
-        ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
         ...(activate && !accountEmailNeeded(person) ? {
           onboardingCompletedAt: person.onboardingCompletedAt ?? now,
         } : {}),
@@ -193,11 +188,9 @@ export async function approveCheckedApplication(userId: string, adminId: string)
     if (person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) return null;
     if (person.communityActivationRequired && !person.communityEntrySource) return null;
     const now = new Date();
-    const waiver = person.communityActivationRequired ? launchWaiverAt(person) : null;
     await tx.update(users).set({
       memberStatus: "member", reviewedById: adminId, reviewedAt: now, updatedAt: now,
       ...(person.communityActivationRequired ? { communityApprovedAt: person.communityApprovedAt ?? now } : {}),
-      ...(waiver ? { communityLaunchWaivedAt: waiver } : {}),
       ...(!person.communityActivationRequired && !accountEmailNeeded(person)
         ? { onboardingCompletedAt: person.onboardingCompletedAt ?? now } : {}),
     }).where(eq(users.id, userId));
