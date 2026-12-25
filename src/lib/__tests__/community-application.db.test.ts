@@ -79,14 +79,17 @@ it.skipIf(!hasTestDatabase)("resumes a private draft and saves only the chosen a
   expect(await sql!`SELECT 1 FROM account_email_challenges WHERE user_id = ${journeyUser}`).toHaveLength(0);
   const result = await submitCommunityApplication(resumed, {
     ...application(draft.email), motivation: draft.motivation,
+    socialUrl: "https://example.com/private-application-profile",
     littleThing: { prompt: draft.prompt, answer: draft.answers.homeName },
   });
   expect(result.status).toBe("submitted");
   const saved = await account(journeyUser);
   expect(saved.applicationProfile).toMatchObject({
     motivation: draft.motivation, littleThing: { prompt: draft.prompt, answer: draft.answers.homeName },
+    socialUrl: "https://example.com/private-application-profile",
   });
   expect(saved.applicationProfile?.draft).toBeUndefined();
   expect(saved.profileAnswers).not.toHaveProperty("homeName");
+  expect(saved.socialUrl).toBe(resumed.socialUrl);
   expect(await saveCommunityApplicationDraft(saved, null, draft)).toBe(false);
 });

@@ -1,5 +1,13 @@
 # SimbaCasa V1.0 staging preflight
 
+## Profile personalisation after activation
+
+The completed activation screen offers two optional paths. **Personalise your profile** opens the existing editor and **Explore SimbaCasa** goes directly to Explore. The existing approval, contribution and activation checks still determine when this screen appears.
+
+The profile editor keeps its live sticker and expandable question cards. **About you** uses the original lion sprite in a short scene with a picture, book and plant, with a static frame for reduced motion. The optional profile fields remain separate from admission answers and links. The application database regression covers that separation for both the selected answer and the optional application link.
+
+Local browser checks covered the two activation layouts at 320 and 1440 px, the profile fields and edits across tabs. Native iOS and reduced-motion device acceptance remain open.
+
 ## Latest staging integration
 
 The staging integration combines Ezequiel’s staging baseline `f6341dc` with release candidate `a225f88`. It includes the compact mobile membership layout, direct support contact, shared typography, mutual-consent invitation connections, contextual membership and annual contribution consent, and English/German Stripe Checkout branding.
