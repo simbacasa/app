@@ -28,14 +28,14 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
       }}>
       {returnFields}
       <label className="flex flex-col items-center gap-2 text-center">
-        <span className="text-sm font-medium">{de ? "Dein Beitrag" : "Your contribution"}</span>
+        <span className="text-sm font-medium">{de ? "Wähle deinen Betrag" : "Choose your amount"}</span>
         <span className="flex items-center justify-center gap-2 font-serif text-3xl text-petrol">
           <span aria-hidden>€</span>
           <input name="amount" type="number" inputMode="numeric" min={0} max={MAX_JOINING_CENTS / 100}
             step={1} value={amount} onChange={(event) => setAmount(event.target.value)} required
             className="w-28 border border-petrol bg-paper px-2 py-1 text-center lining-nums" />
         </span>
-        <span className="text-sm text-ink-muted">{de ? "Vorgeschlagener Beitrag: 5 €" : "Suggested contribution: €5"}</span>
+        <span className="text-sm text-ink-muted">{de ? "Vorgeschlagener Betrag: 5 €" : "Suggested amount: €5"}</span>
       </label>
       <button className="btn btn-primary w-full" type="submit" name="intent" value={cents === 0 ? "free" : "pay"} disabled={cents === null}>
         {primaryLabel}
@@ -55,7 +55,7 @@ export function JoiningContributionIntro({ de }: { de: boolean }) {
   return <div className="space-y-2 text-center">
     <p>{de ? "In unseren ersten sechs Monaten entscheidest du, wie viel du beitragen möchtest."
       : "For our first six months, you decide how much you'd like to contribute."}</p>
-    <p>{de ? "Dein einmaliger Beitrag hilft uns, SimbaCasa zu betreiben, Mitglieder zu verifizieren und unsere Gemeinschaft gemeinsam weiterzuentwickeln."
-      : "Your one-time contribution helps us keep SimbaCasa running, verify members and grow our community together."}</p>
+    <p>{de ? "Diese einmalige Zahlung hilft uns, unsere laufenden Kosten zu decken, etwa für die Verifizierung von Mitgliedern."
+      : "This one-time payment helps cover our running costs, including member verification."}</p>
   </div>;
 }
