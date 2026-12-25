@@ -129,9 +129,10 @@ function House({ side, open = false }: { side: "left" | "right"; open?: boolean 
   );
 }
 
-export function CompletionBody({ headline, children, actions }: { headline: string; children: ReactNode; actions: ReactNode }) {
+export function CompletionBody({ headline, children, actions, primaryHeading = false }: { headline: string; children: ReactNode; actions: ReactNode; primaryHeading?: boolean }) {
+  const Heading = primaryHeading ? "h1" : "h2";
   return <div className="space-y-3 px-4 py-4 text-center sm:px-6">
-    <h2 className="v6-h2 text-petrol" aria-live="polite">{headline}</h2>
+    <Heading className="v6-h2 text-petrol" aria-live="polite">{headline}</Heading>
     <div className="mx-auto max-w-[42ch] space-y-2 text-sm text-ink-muted">{children}</div>
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">{actions}</div>
   </div>;

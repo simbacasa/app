@@ -97,9 +97,8 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
     <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
       : "I agree to an automated comparison of my selfie with the photo on my ID."}</span>
   </label>;
-  return <div className="mx-auto w-full max-w-[510px] px-3 pt-3 pb-8 sm:px-[18px] sm:pt-8" lang={lang}>
-    {!backAction && <BackToSimbaCasa de={de} />}
-    <section className={`special-window ${styles.window}`} aria-labelledby="hosted-identity-heading">
+  return <section className="onboarding-panel" lang={lang} aria-labelledby="hosted-identity-heading">
+      {!backAction && <BackToSimbaCasa de={de} />}
       <div className={styles.art}>{poster
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={`/brand/application-journey/${poster}.png`} alt="" width={270} height={90} />
@@ -145,6 +144,5 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
           label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />
         <LegalLanguageSelector locale={lang} />
       </div>
-    </section>
-  </div>;
+  </section>;
 }

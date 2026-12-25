@@ -2852,16 +2852,32 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 
 /* A compact shared header and quiet reading surface for the application flow. */
-.onboarding-nav {
+.onboarding-nav,
+.app-scroll:has([data-onboarding-payment]) [data-membership-header] > div {
   position: relative;
   height: 0;
+  padding: 0;
   max-width: 72rem;
 }
 
-.onboarding-nav > div {
+.onboarding-nav > div,
+.app-scroll:has([data-onboarding-payment]) [data-membership-header] > div > div {
   position: absolute;
   top: .5rem;
   inset-inline-end: 1rem;
+}
+
+.membership-onboarding-banner {
+  display: none;
+}
+
+.app-scroll:has([data-onboarding-payment]) .membership-onboarding-banner {
+  display: block;
+}
+
+.app-scroll:has([data-onboarding-payment]) [data-membership-header] :is(.site-header-wordmark, .site-header-sign-in),
+.app-shell:has([data-onboarding-header], [data-onboarding-payment]) .app-taskbar {
+  display: none;
 }
 
 .onboarding-panel {
@@ -2870,6 +2886,10 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   padding: clamp(1rem, 3.5vw, 2rem);
   border: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-paper) 88%, white);
+}
+
+.onboarding-panel.onboarding-panel-wide {
+  width: min(100% - 1.5rem, 52rem);
 }
 
 .onboarding-panel h1 {

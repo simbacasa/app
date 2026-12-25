@@ -1,12 +1,5 @@
-.window {
-  border: 1.5px solid var(--color-petrol-deep);
-  background: #f5eddf;
-  color: #005253;
-  box-shadow: 3px 3px 0 #00525325;
-}
-
 .art {
-  margin: 10px 10px 0;
+  margin: 0;
   background: #d9e7d9;
 }
 
@@ -19,7 +12,7 @@
 .content {
   display: grid;
   gap: 10px;
-  padding: 18px 17px 20px;
+  padding-block-start: 1rem;
 }
 
 .heading {
@@ -74,10 +67,6 @@
 .primary:disabled { cursor: progress; }
 .help { justify-self: center; min-height: 44px; font-size: 14px; }
 
-@media (min-width: 640px) {
-  .content { padding: 22px 27px 25px; }
-  .art { margin: 12px 12px 0; }
-}
 
 .consentRow {
   display: flex;

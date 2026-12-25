@@ -86,20 +86,22 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   if (viewer && paidTerm) {
     const confirmationLocale = billing?.locale ?? locale;
     const contract = await readContractConfirmation(viewer.id, billing?.subscriptionId ?? undefined);
-    return <div data-focused-screen className="mx-auto max-w-xl px-5 py-6 sm:py-10">
-      <MembershipCelebration locale={confirmationLocale} periodEnd={paidTerm.endsAt} cents={paidTerm.amountCents}
+    return <div data-focused-screen data-onboarding-payment className="mx-auto max-w-xl">
+      <MembershipCelebration onboarding locale={confirmationLocale} periodEnd={paidTerm.endsAt} cents={paidTerm.amountCents}
         renewalAt={!billing?.cancelAt && billing?.renewalAt && billing.renewalAt > now ? billing.renewalAt : null} />
-      {contract && <a className="v6-link mt-3 inline-flex min-h-11 items-center" href="/api/membership/contract">
-        {confirmationLocale === "de" ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
-      </a>}
-      <ReturnToPublishingDraft german={confirmationLocale === "de"} ownerId={viewer.id} paid canResume checkoutReturned />
+      <div className="px-4 pb-6">
+        {contract && <a className="v6-link inline-flex min-h-11 items-center" href="/api/membership/contract">
+          {confirmationLocale === "de" ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
+        </a>}
+        <ReturnToPublishingDraft german={confirmationLocale === "de"} ownerId={viewer.id} paid canResume checkoutReturned />
+      </div>
     </div>;
   }
   const justPaid = viewer && paid && isStripeConfigured()
     ? payments.find(period => period.externalRef === paid && period.endsAt > now) : null;
   if (justPaid) {
-    return <div className="mx-auto max-w-xl px-5 py-6 sm:py-10">
-      <MembershipCelebration locale={locale} periodEnd={justPaid.endsAt} cents={justPaid.amountCents} />
+    return <div data-onboarding-payment className="mx-auto max-w-xl">
+      <MembershipCelebration onboarding locale={locale} periodEnd={justPaid.endsAt} cents={justPaid.amountCents} />
     </div>;
   }
   const checkoutState = !viewer ? "visitor" : onboardingReady(viewer) ? "ready" : "joining";
@@ -107,10 +109,15 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const hasSubscription = billing?.subscriptionId && !["canceled", "incomplete_expired", "withdrawn"].includes(billing.status);
   const endsAt = !hasSubscription && !current ? payments.find(period => period.endsAt > now)?.endsAt : null;
   if (viewer && (!available || hasSubscription || current || endsAt || checkout === "returned")) {
-    return <div className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background shadow-[3px_3px_0_color-mix(in_srgb,var(--color-petrol-deep)_26%,transparent)]">
-      <WindowTitleBar label={<h1>{de ? "Deine Mitgliedschaft" : "Your membership"}</h1>}
-        action={<LegalLanguageSelector locale={locale} titleBar />} />
-      <div className="space-y-3 p-4 sm:p-5">
+    const checkoutReturned = checkout === "returned";
+    const title = de ? "Deine Mitgliedschaft" : "Your membership";
+    return <div data-onboarding-payment={checkoutReturned || undefined}
+      className={checkoutReturned ? "onboarding-panel" : "mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol-deep bg-background shadow-[3px_3px_0_color-mix(in_srgb,var(--color-petrol-deep)_26%,transparent)]"}>
+      {checkoutReturned ? <div className="flex flex-wrap items-start justify-between gap-2">
+        <h1 className="v6-h1">{title}</h1>
+        <LegalLanguageSelector locale={locale} />
+      </div> : <WindowTitleBar label={<h1>{title}</h1>} action={<LegalLanguageSelector locale={locale} titleBar />} />}
+      <div className={checkoutReturned ? "mt-3 space-y-3" : "space-y-3 p-4 sm:p-5"}>
         <HistoryBack fallback="/profile">{de ? "Zurück" : "Back"}</HistoryBack>
         {endsAt && <Notification>{de ? "Veröffentlichen möglich bis" : "Publishing access until"} {formatDay(todayInBerlin(endsAt))}.</Notification>}
         <PersonalMembership user={viewer} billing={billing} payments={payments} available={available}
@@ -128,7 +135,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const freeLaunch = checkoutState === "ready" && inFreeLaunch(now);
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-1 pb-8 sm:px-8 sm:pt-6" lang={locale}>
+    <div data-onboarding-payment={viewer ? true : undefined}
+      className={viewer ? "onboarding-panel onboarding-panel-wide" : "mx-auto max-w-4xl px-5 pt-1 pb-8 sm:px-8 sm:pt-6"} lang={locale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <HistoryBack fallback="/">{de ? "Zurück" : "Back"}</HistoryBack>
         <LegalLanguageSelector locale={locale} />
