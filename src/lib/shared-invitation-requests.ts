@@ -45,7 +45,8 @@ export async function beginSharedInvitation(request: Request, origin: string, in
   const url = new URL("/share/verify", origin);
   url.searchParams.set("token", token);
   const sent = await sendAccountEmail(`shared-invite-verify:${created.id}`, email, "Confirm your invitation request",
-    `Confirm your email address to send your invitation request to the member who created the post.\n\n${url}\n\nThis link expires in 24 hours. If you did not ask for an invitation, you can ignore this email.`);
+    `Confirm your email address to send your invitation request to the member who created the post.\n\n${url}\n\nThis link expires in 24 hours. If you did not ask for an invitation, you can ignore this email.`,
+    { scenario: "shared-invitation-verify", locale: "en", actionUrl: url.href });
   if (sent) return "check-email";
   // Without the email nobody can confirm this request, so don't let it block another try.
   await db.delete(requests).where(and(eq(requests.id, created.id), eq(requests.status, "unverified")));
@@ -93,8 +94,10 @@ export async function answerSharedInvitation(ownerId: string, id: string, action
   const [claimed] = await db.update(requests).set({ status: "sending" })
     .where(and(active, inArray(requests.status, ["pending", "sending"]))).returning({ id: requests.id });
   if (!claimed) return false;
+  const actionUrl = inviteUrl(code);
   const sent = await sendAccountEmail(`shared-invite-send:${id}`, row.email, "You’re invited to SimbaCasa",
-    `A SimbaCasa member accepted your invitation request. Use their invitation link to apply to join:\n\n${inviteUrl(code)}`);
+    `A SimbaCasa member accepted your invitation request. Use their invitation link to apply to join:\n\n${actionUrl}`,
+    { scenario: "shared-invitation", locale: "en", actionUrl });
   if (sent) await db.update(requests).set({ status: "sent", note: "" }).where(and(active, eq(requests.status, "sending")));
   return sent;
 }

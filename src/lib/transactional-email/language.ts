@@ -6,6 +6,8 @@ export const emailPurpose = {
   "search-alert": "community",
   "verify-email": "community",
   "ready-to-join": "community",
+  "shared-invitation-verify": "community",
+  "shared-invitation": "community",
   "membership-contract": "contract",
   "renewal-reminder-30": "disclosure-review",
   "renewal-reminder-7": "disclosure-review",
