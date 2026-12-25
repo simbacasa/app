@@ -23,6 +23,7 @@ export class JoiningCheckoutError extends Error {}
 
 const MIN_PAID_JOINING_CENTS = 100;
 const HISTORICAL_MIN_PAID_JOINING_CENTS = 50;
+const HISTORICAL_MAX_JOINING_CENTS = 100_000;
 
 export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null, cents: number = JOINING_CENTS) {
   if (cents % 100 !== 0 || cents < MIN_PAID_JOINING_CENTS || cents > MAX_JOINING_CENTS) throw new JoiningCheckoutError("amount");
@@ -102,9 +103,9 @@ export async function recordJoiningPayment(session: Stripe.Checkout.Session, pai
   // The chosen amount is signed into the session metadata. Older sessions without one settle at the original €7.
   const amount = session.metadata?.joiningAmount;
   const expectedAmount = amount === undefined ? LEGACY_JOINING_CENTS : Number(amount);
-  // Accept in-flight checkouts created before whole-euro contributions were introduced.
+  // Accept in-flight checkouts created before whole-euro contributions and the €100 limit were introduced.
   if (!Number.isInteger(expectedAmount) || (amount !== undefined
-    && (expectedAmount < HISTORICAL_MIN_PAID_JOINING_CENTS || expectedAmount > MAX_JOINING_CENTS))) return null;
+    && (expectedAmount < HISTORICAL_MIN_PAID_JOINING_CENTS || expectedAmount > HISTORICAL_MAX_JOINING_CENTS))) return null;
   if (!userId || !paymentIntentId || session.metadata?.purpose !== JOINING_PURPOSE
     || session.mode !== "payment" || session.payment_status !== "paid" || session.currency !== "eur"
     || session.amount_total !== expectedAmount) return null;

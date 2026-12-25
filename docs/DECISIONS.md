@@ -201,7 +201,7 @@ sites can't turn it on. So:
 
 ### Launch membership contributions
 
-New publishing memberships are annual. Happy Roar is €20 and Mighty Roar is €30, initially selected. Supporter Roar offers €50 by default, €75, €100 or a custom whole-euro amount from €30. All contributions carry the same publishing rights. The suggested one-time joining contribution is €5 after approval and identity verification. Members can join for €0 or choose a paid whole-euro amount from €1, within the existing checkout limit. Joining and one-time support remain separate from annual membership.
+New publishing memberships are annual. Happy Roar is €20 and Mighty Roar is €30, initially selected. Supporter Roar offers €50 by default, €75, €100 or a custom whole-euro amount from €30. All contributions carry the same publishing rights. The suggested one-time joining contribution is €5 after approval and identity verification. Members can join for €0 or choose a paid whole-euro amount from €1 to €100. Joining and one-time support remain separate from annual membership.
 
 The six-week free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
 

@@ -284,7 +284,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     try {
       await expect(beginJoiningCheckout(id, "en", null, 150)).rejects.toThrow("amount");
       await expect(beginJoiningCheckout(id, "en", null, 50)).rejects.toThrow("amount");
-      await expect(beginJoiningCheckout(id, "en", null, 100_000_000)).rejects.toThrow("amount");
+      await expect(beginJoiningCheckout(id, "en", null, 10_100)).rejects.toThrow("amount");
       expect(await beginJoiningCheckout(id, "en", null, 1200)).toBe("https://checkout.stripe.test/chosen");
       expect(create).toHaveBeenCalledWith(expect.objectContaining({
         line_items: [{ price_data: { currency: "eur", product: "prod_test_joining", unit_amount: 1200, tax_behavior: "inclusive" }, quantity: 1 }],
