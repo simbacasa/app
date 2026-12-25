@@ -1,5 +1,11 @@
 # SimbaCasa V1.0 staging preflight
 
+## Home sharing experiences in My Posts
+
+Experience cards use the existing participant arrangements and detail links. They show the listing cover when available, recorded date ranges and the other member's sticker where the viewer can see member details. The existing status rules and review workflow still apply. The handover guide stays below the cards and links to the existing guide section.
+
+The card preview passed at 320, 390 and 1440 px, including expansion, photo rendering, wrapped titles and guide placement. Type checking and 12 targeted regressions passed. A disposable PostgreSQL adapter verified the summary query with participant, outsider, cancelled, hidden and missing-listing cases. The native database suite requires a configured test database.
+
 ## Profile personalisation after activation
 
 The completed activation screen offers two optional paths. **Personalise your profile** opens the existing editor and **Explore SimbaCasa** goes directly to Explore. The existing approval, contribution and activation checks still determine when this screen appears.

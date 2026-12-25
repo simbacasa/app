@@ -16,6 +16,7 @@ import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
+import { MyPostExperiences } from "@/components/my-post-experiences";
 import { listMemberArrangements } from "@/lib/home-sharing-experiences";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
@@ -69,7 +70,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const [listings, requests, toReview, feedback, drafts, alerts, arrangements] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
     feedbackToGive(user.id), listAccountDrafts(user.id), searchAlertOptions(user),
-    user.memberStatus === "member" ? listMemberArrangements(user.id) : [],
+    user.memberStatus === "member" ? listMemberArrangements(user.id, onboardingReady(user)) : [],
   ]);
   const offerIds = listings.map(listing => listing.id);
   const searchIds = requests.map(request => request.id);
@@ -106,21 +107,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
         <Notification tone="success" className="mb-8">Thank you. The SimbaCasa team will read it.</Notification>
       )}
 
-      {arrangements.length > 0 && <details className="group mb-6">
-        <summary className="btn btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 [&::-webkit-details-marker]:hidden">
-          <Image src="/landing/community-together.png" width={20} height={20} alt="" unoptimized className="[image-rendering:pixelated]" />
-          Home sharing experiences
-          <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span>
-        </summary>
-        <Link href="/safe-home-sharing#safe-home-handover" className="v6-link inline-flex min-h-11 items-center text-sm">
-          {language === "de" ? "Einzug, Auszug und Übergabe" : "Move-in, move-out and handover"}
-        </Link>
-        <ul className="space-y-2">{arrangements.map(arrangement => <li key={arrangement.id}>
-          <Link className="v6-link inline-flex min-h-11 items-center" href={`/experiences/${arrangement.id}`}>{arrangement.title}</Link>
-          <span className="ml-2 text-sm text-ink-muted">{arrangement.cancelled === arrangement.periods ? "Cancelled"
-            : arrangement.cancelled ? "Some dates cancelled" : arrangement.end_day !== null && arrangement.end_day <= today ? "Stay ended" : "Confirmed"}</span>
-        </li>)}</ul>
-      </details>}
+      <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
       {/* Private check-in after a stay: only the team sees the answers (docs/STAY_FEEDBACK.md). */}
       {feedback.length > 0 && (
         <section aria-label="After your stays" className="mb-12 space-y-3">

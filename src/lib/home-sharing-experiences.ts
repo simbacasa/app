@@ -127,14 +127,52 @@ export async function completedExperienceCount(member: string) {
   return Number(result.total);
 }
 
-export async function listMemberArrangements(member: string) {
-  return getSql()<{ id: string; title: string; end_day: number | null; periods: number; cancelled: number }[]>`
-    SELECT arrangement_id AS id,max(listing_title) AS title,
-      max(ends_on) FILTER (WHERE cancelled_at IS NULL) AS end_day,count(*)::integer AS periods,
-      count(cancelled_at)::integer AS cancelled
-    FROM stays WHERE arrangement_id IS NOT NULL AND guest_id IS NOT NULL
-      AND (host_id=${member} OR guest_id=${member})
-    GROUP BY arrangement_id ORDER BY max(created_at) DESC LIMIT 50
+export type MemberArrangement = {
+  id: string;
+  title: string;
+  end_day: number | null;
+  periods: number;
+  cancelled: number;
+  dates: Pick<Period, "id" | "starts_on" | "ends_on">[];
+  photo_key: string | null;
+  other_name: string | null;
+  other_image: string | null;
+  other_sticker: StickerPreferences | null;
+};
+
+export async function listMemberArrangements(member: string, showMemberDetails: boolean) {
+  return getSql()<MemberArrangement[]>`
+    WITH participant_periods AS (
+      SELECT * FROM stays WHERE arrangement_id IS NOT NULL AND guest_id IS NOT NULL
+        AND (host_id=${member} OR guest_id=${member})
+    ), arrangements AS (
+      SELECT arrangement_id AS id, max(listing_title) AS title,
+        max(ends_on) FILTER (WHERE cancelled_at IS NULL) AS end_day,
+        count(*)::integer AS periods, count(cancelled_at)::integer AS cancelled,
+        max(created_at) AS created_at,
+        (array_agg(listing_id ORDER BY cancelled_at NULLS FIRST, starts_on NULLS LAST, id)
+          FILTER (WHERE listing_id IS NOT NULL))[1] AS listing_id,
+        (array_agg(CASE WHEN host_id=${member} THEN guest_id ELSE host_id END ORDER BY id))[1] AS other_id,
+        jsonb_agg(jsonb_build_object('id',id,'starts_on',starts_on,'ends_on',ends_on)
+          ORDER BY starts_on NULLS LAST, id) FILTER (WHERE cancelled_at IS NULL) AS active_dates,
+        jsonb_agg(jsonb_build_object('id',id,'starts_on',starts_on,'ends_on',ends_on)
+          ORDER BY starts_on NULLS LAST, id) AS recorded_dates
+      FROM participant_periods
+      GROUP BY arrangement_id ORDER BY max(created_at) DESC, arrangement_id LIMIT 50
+    )
+    SELECT a.id, a.title, a.end_day, a.periods, a.cancelled,
+      coalesce(a.active_dates, a.recorded_dates) AS dates,
+      photo.r2_key AS photo_key, split_part(trim(other.name),' ',1) AS other_name,
+      other.image AS other_image, other.profile_sticker AS other_sticker
+    FROM arrangements a
+    LEFT JOIN users other ON ${showMemberDetails} AND other.id=a.other_id
+      AND other.member_status='member' AND NOT other.is_banned
+    LEFT JOIN listings listing ON ${showMemberDetails} AND listing.id=a.listing_id
+      AND listing.status NOT IN ('hidden','draft')
+    LEFT JOIN LATERAL (
+      SELECT r2_key FROM listing_photos WHERE listing_id=listing.id ORDER BY sort_order,id LIMIT 1
+    ) photo ON true
+    ORDER BY a.created_at DESC, a.id
   `;
 }
 
