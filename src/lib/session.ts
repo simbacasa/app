@@ -6,6 +6,7 @@
  * does a cheap cookie-presence check only and every real authorisation
  * decision happens in the route.
  */
+import { cache } from "react";
 import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { getSessionAuth } from "./auth";
@@ -16,14 +17,14 @@ import { accountEmailNeeded, canSubmitIdentity, hasAcceptedOnboarding, onboardin
 import { communityActivationPending } from "./community-activation-policy";
 import { idCheckRequiredToPublish } from "./pilot-flags";
 
-/** The signed-in user, or null. */
-export async function currentUser(): Promise<User | null> {
+/** The signed-in user, shared by server components rendering the same request. */
+export const currentUser = cache(async function currentUser(): Promise<User | null> {
   const session = await getSessionAuth().api.getSession({ headers: await headers() });
   if (!session?.user?.id) return null;
 
   const rows = await getDb().select().from(users).where(eq(users.id, session.user.id)).limit(1);
   return rows[0] ?? null;
-}
+});
 
 /** The signed-in user, or throw. Use in routes that must not be reached anonymously. */
 export async function requireUser(): Promise<User> {

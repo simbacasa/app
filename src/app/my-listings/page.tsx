@@ -63,17 +63,31 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
   requireMarketplaceAdmission(user, returnTo);
 
-  const [listings, requests, toReview, feedback, { feedback: feedbackSent, lang }, drafts] = await Promise.all([
-    getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
-    feedbackToGive(user.id), query, listAccountDrafts(user.id),
-  ]);
-  const covers = listings.length ? await getDb().select({
-    listingId: listingPhotos.listingId, key: listingPhotos.r2Key,
-  }).from(listingPhotos).where(inArray(listingPhotos.listingId, listings.map(listing => listing.id)))
-    .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id) : [];
-  const photosFor = Map.groupBy(covers, photo => photo.listingId);
   const now = new Date();
-  const alerts = await searchAlertOptions(user);
+  const { feedback: feedbackSent, lang } = query;
+  const language = lang === "de" ? "de" : "en";
+  const [listings, requests, toReview, feedback, drafts, alerts, arrangements] = await Promise.all([
+    getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
+    feedbackToGive(user.id), listAccountDrafts(user.id), searchAlertOptions(user),
+    user.memberStatus === "member" ? listMemberArrangements(user.id) : [],
+  ]);
+  const offerIds = listings.map(listing => listing.id);
+  const searchIds = requests.map(request => request.id);
+  const [covers, graceLabel, guestEntries, shareable] = await Promise.all([
+    offerIds.length ? getDb().select({
+      listingId: listingPhotos.listingId, key: listingPhotos.r2Key,
+    }).from(listingPhotos).where(inArray(listingPhotos.listingId, offerIds))
+      .orderBy(listingPhotos.listingId, listingPhotos.sortOrder, listingPhotos.id) : [],
+    offerIds.length || searchIds.length ? listingMembershipVisibilityLabel(user.id, language, now) : null,
+    Promise.all(listings.filter(listing => listing.status === "published" && !listing.expired)
+      .map(async listing => {
+        const people = await guestCandidates(listing.id, user.id);
+        return [listing.id, onboardingReady(user) ? people : people.map(person => ({ ...person, telegramHandle: null }))] as const;
+      })),
+    shareablePosts(offerIds, searchIds),
+  ]);
+  const photosFor = Map.groupBy(covers, photo => photo.listingId);
+  const suggestedGuests = new Map(guestEntries);
   const today = todayInBerlin(now);
   const priority = (attention: boolean, active: boolean) => attention ? 0 : active ? 1 : 2;
   const offerPriority = (post: typeof listings[number]) => priority(
@@ -84,20 +98,6 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     const status = effectiveStatus(post, today);
     return priority(status === "paused" && post.pausedReason === "confirmation", status === "open");
   };
-  const arrangements = user.memberStatus === "member" ? await listMemberArrangements(user.id) : [];
-
-  const language = lang === "de" ? "de" : "en";
-  const graceLabel = listings.length || requests.length ? await listingMembershipVisibilityLabel(user.id, language, now) : null;
-  const suggestedGuests = new Map(await Promise.all(
-    listings.filter((listing) => listing.status === "published" && !listing.expired)
-      .map(async (listing) => {
-        const people = await guestCandidates(listing.id, user.id);
-        return [listing.id, onboardingReady(user) ? people : people.map((person) => ({ ...person, telegramHandle: null }))] as const;
-      }),
-  ));
-
-  const shareable = await shareablePosts(listings.map(post => post.id), requests.map(post => post.id));
-
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}

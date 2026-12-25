@@ -904,6 +904,11 @@
   background: color-mix(in srgb, var(--pastel-seafoam, var(--color-petrol-tint)) 44%, var(--color-background));
 }
 
+.v6-bottom-nav .taskbar-shortcut[data-nav-pending],
+.v6-bottom-nav .taskbar-shortcut:active {
+  background-color: var(--color-petrol-tint);
+}
+
 .v6-bottom-nav .taskbar-shortcut:focus-visible {
   outline: 2px dotted var(--color-petrol-deep);
   outline-offset: -3px;
