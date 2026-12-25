@@ -20,7 +20,7 @@ import { AvatarZoom } from "./avatar-zoom";
 import { JoinForm } from "./join-form";
 import { TelegramEntry } from "./telegram-entry";
 import { OnboardingStage } from "./onboarding-steps";
-import { BackLink, BackToSimbaCasa } from "./v6/back-link";
+import { BackLink } from "./v6/back-link";
 import { OnboardingAction } from "./onboarding-action";
 import { ApplicationTransmission } from "./v6/application-transmission";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
@@ -50,7 +50,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   const groupEntry = !code && step === "telegram";
   const membership = viewer?.telegramId && needsInvite && !code ? await telegramCommunityStatus(viewer) : null;
   if (membership === "unavailable") {
-    return <section className="mx-auto max-w-md px-5 py-12">
+    return <section className="onboarding-panel onboarding-centred text-center">
       <h1 className="v6-h1">{de ? "Telegram-Mitgliedschaft prüfen" : "Check Telegram membership"}</h1>
       <p className="mt-3 text-body text-ink-muted">{de ? "Wir konnten deine Mitgliedschaft gerade nicht prüfen. Versuch es bitte erneut." : "We couldn’t check your group membership just now. Please try again."}</p>
       <a href={entry} className="btn btn-primary mt-5">{de ? "Erneut versuchen" : "Try again"}</a>
@@ -79,12 +79,9 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   if (step === "status" && viewer.joinRequestedAt && canSubmitIdentity(viewer)
       && (viewer.memberStatus === "pending" || identitySandboxTester(viewer.id))) {
     const verifyHref = `/verify?${new URLSearchParams({ next: returnTo, ...language })}`;
-    return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
-      <BackToSimbaCasa de={de} />
-      <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)}
+    return <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)}
         identityConfirmed={viewer.idCheckStatus === "verified"} identityHref={verifyHref}
-        emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({ next: entry, ...language })}` : undefined} />
-    </div>;
+        emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({ next: entry, ...language })}` : undefined} />;
   }
 
   if (canSubmitIdentity(viewer) && viewer.idCheckStatus === "submitted") {
@@ -116,8 +113,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   }
 
   if (needsInvite && (referred || membership === "member") && !failed) {
-    return <div className="mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14">
-      <BackToSimbaCasa de={de} />
+    return <div className="onboarding-panel">
       <JoinForm viewerId={viewer.id} de={de} referred code={code} continueHref={continueHref} defaultApplication={viewer.applicationProfile} defaultAccepted={Boolean(viewer.houseRulesAcceptedAt)} firstName={viewer.name?.trim().split(/\s+/)[0]}
         defaultEmail={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} confirmedEmail={confirmedEmail} />
     </div>;
@@ -139,19 +135,15 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
   if (!blocked && viewer.memberStatus === "pending" && viewer.houseRulesAcceptedAt && viewer.joinRequestedAt && !revisitProfile && !revisitRules) {
-    return <div className="mx-auto max-w-xl px-5 py-8 sm:py-12">
-      <BackToSimbaCasa de={de} />
-      <div className="mb-2"><BackLink href={rulesHref}>{de ? "Zurück zu den Hausregeln" : "Back to House Rules"}</BackLink></div>
-      <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)} identityConfirmed={viewer.idCheckStatus === "verified"} emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({next: entry, ...language})}` : undefined} />
-    </div>;
+    return <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)}
+      identityConfirmed={viewer.idCheckStatus === "verified"}
+      emailHref={accountEmailNeeded(viewer) ? `/account-email?${new URLSearchParams({ next: entry, ...language })}` : undefined} />;
   }
   if (!blocked && viewer.memberStatus === "member" && viewer.idCheckStatus === "verified" && accountEmailNeeded(viewer)
       && viewer.houseRulesAcceptedAt && !revisitProfile) redirect(`/account-email?${new URLSearchParams({ next: returnTo, ...language })}`);
-  const showRules = !blocked && Boolean(viewer.onboardingProfileAt) && !revisitProfile
-    && (!viewer.houseRulesAcceptedAt || revisitRules);
+  const standalone = blocked || Boolean(viewer.onboardingProfileAt && viewer.houseRulesAcceptedAt && !revisitProfile && !revisitRules);
   return (
-    <div className={showRules ? "mx-auto max-w-[38rem] px-3 pt-1 pb-5 sm:px-4 md:max-w-[42rem]" : "mx-auto max-w-md px-5 pt-8 pb-12 sm:pt-14"}>
-      <BackToSimbaCasa de={de} />
+    <div className={standalone ? "onboarding-panel onboarding-centred text-center" : "onboarding-panel"}>
       {blocked ? (
         <>
           <h1 className="v6-h1">{viewer.isBanned
@@ -177,7 +169,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
         </>
       ) : viewer.memberStatus !== "member" ? (
         <>
-          <BackLink href={rulesHref} />
+          {!viewer.joinRequestedAt && <BackLink href={rulesHref} />}
           <OnboardingStage>Application</OnboardingStage>
           <h1 className="v6-h1">{viewer.joinRequestedAt ? "Application under review." : "Complete your identity check."}</h1>
           <p className="mt-3 text-body text-ink-muted">

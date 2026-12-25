@@ -2,15 +2,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LegalLanguageSelector } from "./legal-language-selector";
 
-export function CommunityActivationWindow({ de, active = false, children }: { de: boolean; active?: boolean; children: ReactNode }) {
+export function CommunityActivationWindow({ de, active = false, centred = active, children }: { de: boolean; active?: boolean; centred?: boolean; children: ReactNode }) {
   const scene = active ? "/brand/activation/berghain-welcome" : "/brand/activation/berlin-key";
   const heading = active ? (de ? "Willkommen bei SimbaCasa!" : "Make yourself at home.")
     : (de ? "Du bist dabei!" : "You're in!");
   return (
-    <section data-focused-screen className="onboarding-panel"
+    <section data-focused-screen className={centred ? "onboarding-panel onboarding-centred" : "onboarding-panel"}
              aria-labelledby="community-activation-heading">
       {!active && <div className="flex justify-end"><LegalLanguageSelector locale={de ? "de" : "en"} /></div>}
-      <picture className="mx-auto mt-2 block max-w-lg">
+      <picture className="mx-auto mt-2 block max-w-[336px]">
         <source media="(prefers-reduced-motion: no-preference)" srcSet={`${scene}.png`} />
         {/* Raw native pixels preserve the approved animation and its final frame. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

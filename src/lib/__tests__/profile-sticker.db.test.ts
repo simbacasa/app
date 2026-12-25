@@ -1,6 +1,6 @@
 import { afterAll, expect, it, vi } from "vitest";
 import { cleanup, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { stickerColours } from "../profile-sticker";
+import { legacyStickerColours, stickerFramePalette } from "../profile-sticker";
 
 const db = hasTestDatabase ? testSql() : null;
 afterAll(async () => { if (db) { await cleanup(db); await db.end(); } });
@@ -10,7 +10,7 @@ it.skipIf(!hasTestDatabase)("assigns a persistent first-edition colour evenly wi
   for (const id of members) await createUser(db!, id);
   const rows = await db!`select id, profile_sticker from users where id in ${db!(members)}`;
   expect(rows).toHaveLength(12);
-  for (const colour of Object.keys(stickerColours)) {
+  for (const colour of Object.keys(legacyStickerColours)) {
     expect(rows.filter(row => row.profile_sticker.colour === colour)).toHaveLength(2);
   }
   expect(rows.every(row => row.profile_sticker.pattern === "plain")).toBe(true);
@@ -49,6 +49,21 @@ it.skipIf(!hasTestDatabase)("saves and reloads every lion portrait in production
     }
   } finally {
     vi.unstubAllEnvs();
+  }
+});
+
+it.skipIf(!hasTestDatabase)("saves and reloads the eight selectable frame colours", async () => {
+  const { PUT } = await import("@/app/api/profile/route");
+  await createUser(db!, memberId);
+  for (const colour of Object.keys(stickerFramePalette)) {
+    const response = await PUT(new Request("http://localhost/api/profile", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ profileSticker: { colour } }),
+    }));
+    expect(response.status).toBe(200);
+    const [reloaded] = await db!`select profile_sticker from users where id = ${memberId}`;
+    expect(reloaded.profile_sticker).toEqual({ colour, pattern: "plain" });
   }
 });
 
