@@ -1,7 +1,7 @@
 "use client";
 
 import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
-import { contactCopy } from "@/lib/contact-copy";
+import { contactCopy, telegramPostContactUrl } from "@/lib/contact-copy";
 import { contactGateHref, searchContactGateHref } from "@/lib/member-gate";
 import { RetroError } from "@/components/v6/retro-error";
 import { TelegramIcon } from "@/components/v6/telegram-icon";
@@ -18,7 +18,6 @@ export function ContactReveal(props: ContactSource & {
   fullWidth?: boolean;
   locale?: keyof typeof contactCopy;
   supportingText?: string;
-  telegramDraft?: string;
   welcomeStyle?: boolean;
   available?: boolean;
   signedIn: boolean;
@@ -26,7 +25,7 @@ export function ContactReveal(props: ContactSource & {
   onboardingAccepted: boolean;
   idCheckStatus: "none" | "submitted" | "verified" | "rejected";
 }) {
-  const { contactName, overview, fullWidth, locale = "en", supportingText, telegramDraft, welcomeStyle, available = true,
+  const { contactName, overview, fullWidth, locale = "en", supportingText, welcomeStyle, available = true,
     signedIn, member, onboardingAccepted, idCheckStatus } = props;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -102,9 +101,14 @@ export function ContactReveal(props: ContactSource & {
       }
 
       // Navigate in this tab after the authorised lookup, without relying on a popup.
-      const chat = new URL(channel.url);
-      if (telegramDraft) chat.searchParams.set("text", telegramDraft);
-      window.location.assign(chat.href);
+      const chatUrl = props.kind === "profile" ? channel.url : telegramPostContactUrl({
+        chatUrl: channel.url,
+        kind: props.kind ?? "offer",
+        recipientName: body.hostName,
+        postUrl: new URL(destination, window.location.origin).href,
+        locale,
+      });
+      window.location.assign(chatUrl);
     } catch {
       setError(copy.openError);
     } finally {

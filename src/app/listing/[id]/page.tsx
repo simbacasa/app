@@ -185,9 +185,6 @@ export default async function ListingPage({ params, searchParams }: {
   const contactProps = {
     listingId: listing.id,
     contactName: member ? listing.host.name : null,
-    telegramDraft: locale === "de"
-      ? "Hallo! Ich interessiere mich für dein Zuhause. Können wir über die Termine, die Miete und die Zahlung sprechen?"
-      : "Hi! I’m interested in your home. Could we talk about the dates, rent and how payment would work?",
     signedIn: Boolean(viewer),
     member: viewer ? isMember(viewer) : false,
     onboardingAccepted: viewer ? hasAcceptedOnboarding(viewer) : false,
