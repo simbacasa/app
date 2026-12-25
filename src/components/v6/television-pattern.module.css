@@ -1,4 +1,5 @@
 .caption {
+  font-family: var(--font-signal, var(--font-vt323)), monospace;
   font-size: clamp(.92rem, 3.7vw, 1.15rem);
   font-synthesis: none;
 }
