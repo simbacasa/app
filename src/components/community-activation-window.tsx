@@ -32,8 +32,10 @@ export function CommunityActivationActions({ de, next }: { de: boolean; next?: s
     <Link href={`/profile?${profile}`} className="btn btn-primary">
       {de ? "Profil gestalten" : "Personalise your profile"}
     </Link>
-    <Link href={de ? "/explore?lang=de" : "/explore"} className="btn btn-secondary">
-      {de ? "SimbaCasa entdecken" : "Explore SimbaCasa"}
+    <Link href={next ?? (de ? "/explore?lang=de" : "/explore")} className="btn btn-secondary">
+      {next && !/^\/explore(?:[?#]|$)/.test(next)
+        ? (de ? "Dort weitermachen, wo du aufgehört hast" : "Pick up where you left off")
+        : (de ? "SimbaCasa entdecken" : "Explore SimbaCasa")}
     </Link>
   </div>;
 }

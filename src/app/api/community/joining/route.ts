@@ -1,6 +1,6 @@
-import { onboardingReturnPath } from "@/lib/onboarding-return";
+import { joiningActivationPath, joiningWelcomeCookie, onboardingReturnPath } from "@/lib/onboarding-return";
 import { applicationFormOrigin } from "@/lib/application-form-origin";
-import { after } from "next/server";
+import { after, NextResponse } from "next/server";
 import { onCommunityActivated } from "@/lib/bot";
 import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JoiningCheckoutError, parseJoiningAmount } from "@/lib/community-joining";
 import { requireUser, authErrorResponse } from "@/lib/session";
@@ -21,13 +21,14 @@ export async function POST(request: Request) {
     if (form.get("intent") === "free" || cents === 0) {
       const activated = await activateWaivedCommunityAccount(user.id);
       if (activated) after(() => onCommunityActivated(user.id));
-      const target = new URL("/join/activate", origin);
+      const target = new URL(joiningActivationPath, origin);
+      if (activated) target.searchParams.set("status", "activated");
       if (next) target.searchParams.set("next", next);
       if (locale === "de") target.searchParams.set("lang", "de");
-      return Response.redirect(target, 303);
+      return activated ? joiningRedirect(target, user.id, origin) : Response.redirect(target, 303);
     }
     const url = await beginJoiningCheckout(user.id, locale === "de" ? "de" : "en", next, cents);
-    return Response.redirect(url, 303);
+    return joiningRedirect(url, user.id, origin);
   } catch (error) {
     const auth = authErrorResponse(error);
     if (auth) return auth;
@@ -38,4 +39,13 @@ export async function POST(request: Request) {
     if (locale === "de") target.searchParams.set("lang", "de");
     return Response.redirect(target, 303);
   }
+}
+
+// This cookie only controls the celebration. Activation always comes from the account record.
+function joiningRedirect(url: string | URL, userId: string, origin: string) {
+  const response = NextResponse.redirect(url, 303);
+  response.cookies.set(joiningWelcomeCookie, userId, {
+    path: joiningActivationPath, sameSite: "lax", secure: origin.startsWith("https:"),
+  });
+  return response;
 }

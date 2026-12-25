@@ -1,12 +1,14 @@
 import { ContactUs } from "@/components/contact-us";
 import { joiningTaxNote } from "@/lib/membership-tax";
-import { onboardingReturnPath } from "@/lib/onboarding-return";
-import { onboardingReady } from "@/lib/onboarding-progress";
+import { joiningWelcomeCookie, onboardingReturnPath } from "@/lib/onboarding-return";
+import { onboardingEntryPath, onboardingReady } from "@/lib/onboarding-progress";
 import { JoiningPaymentStatus } from "@/components/joining-payment-status";
 import { JoiningCheckoutForm, JoiningContributionIntro } from "@/components/joining-checkout-form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
+import { cookies } from "next/headers";
+import { ConsumeJoiningWelcome } from "@/components/consume-joining-welcome";
+import { eligibleForActivation } from "@/lib/community-activation-policy";
 import { joiningCheckoutEnabled } from "@/lib/community-joining";
 import { currentUser } from "@/lib/session";
 import { CommunityActivationActions, CommunityActivationWindow } from "@/components/community-activation-window";
@@ -23,12 +25,16 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   const next = onboardingReturnPath(query.next) ?? onboardingReturnPath(user.onboardingReturnPath);
   const resume = new URLSearchParams({ ...(next ? { next } : {}), ...(de ? { lang: "de" } : {}) });
   if (onboardingReady(user)) {
+    const fromActivation = query.status === "activated" || query.status === "return" || query.status === "pending";
+    if (!fromActivation || !user.communityActivatedAt || (await cookies()).get(joiningWelcomeCookie)?.value !== user.id) {
+      redirect(onboardingReturnPath(query.next) ?? "/explore");
+    }
     return <CommunityActivationWindow de={de} active>
+      <ConsumeJoiningWelcome />
       <CommunityActivationActions de={de} next={next} />
     </CommunityActivationWindow>;
   }
-  if (!communityActivationPending(user) && !user.isBanned && user.memberStatus === "member") redirect(`/verify?${resume}`);
-  if (!eligibleForActivation(user)) redirect(`/join?${resume}`);
+  if (!eligibleForActivation(user)) redirect(onboardingEntryPath(user, next, de));
   const pending = query.status === "return" || query.status === "pending";
   const checkout = joiningCheckoutEnabled() && query.status !== "unavailable";
   const vatNote = joiningTaxNote(de ? "de" : "en");
@@ -50,6 +56,6 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
           {de ? "Du kannst dein Profil kostenlos aktivieren. Eine Jahresmitgliedschaft zum Veröffentlichen ist separat." : "You can activate your profile for free. Annual publishing membership is separate."}
         </p>}
       </section>}
-      <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link">{de ? "Weiter stöbern" : "Keep browsing"}</Link>
+      <Link href={de ? "/?lang=de&browse=1#noticeglobe-heading" : "/?browse=1#noticeglobe-heading"} className="v6-link">{de ? "Weiter stöbern" : "Keep browsing"}</Link>
   </CommunityActivationWindow>;
 }

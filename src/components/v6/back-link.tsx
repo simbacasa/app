@@ -24,7 +24,7 @@ export function BackLink({ href, children = "Back", exploreReturn = false }: {
 }
 
 export function BackToSimbaCasa({ de = false }: { de?: boolean }) {
-  return <div className="mb-3"><BackLink href="/">{de ? "Zurück zu SimbaCasa" : "Back to SimbaCasa"}</BackLink></div>;
+  return <div className="mb-3"><BackLink href="/?browse=1">{de ? "Zurück zu SimbaCasa" : "Back to SimbaCasa"}</BackLink></div>;
 }
 
 export function BackChevron() {

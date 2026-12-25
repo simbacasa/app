@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { awaitingMarketplaceAdmission, canSubmitIdentity, needsApplicationInvitation, hasAcceptedOnboarding, marketplaceApplicationStep, onboardingReady } from "../onboarding-progress";
+import { awaitingMarketplaceAdmission, canSubmitIdentity, needsApplicationInvitation, hasAcceptedOnboarding, marketplaceApplicationStep, onboardingEntryPath, onboardingReady } from "../onboarding-progress";
 import { telegramCommunityStatus } from "../telegram-community";
 
 afterEach(() => {
@@ -118,5 +118,33 @@ describe("Telegram community membership", () => {
     await expect(telegramCommunityStatus({
       id: "u_gil", email: "u_gil@users.telegram.invalid", telegramId: null,
     })).resolves.toBe("unavailable");
+  });
+});
+
+describe("account-state entry routing", () => {
+  const submitted = new Date();
+  const base = {
+    onboardingProfileAt: submitted, houseRulesAcceptedAt: submitted, onboardingCompletedAt: null,
+    isBanned: false, memberStatus: "pending", idCheckStatus: "none", accountEmailRequired: true,
+    accountEmailVerifiedAt: null, communityActivationRequired: true, communityActivatedAt: null,
+    communityEntrySource: "invitation", communityApprovedAt: null, joinRequestedAt: null,
+  } as const;
+
+  it.each([
+    { onboardingProfileAt: null },
+    { joinRequestedAt: submitted, idCheckStatus: "submitted" },
+    { joinRequestedAt: submitted, idCheckStatus: "verified", accountEmailVerifiedAt: submitted },
+    { memberStatus: "member", joinRequestedAt: submitted, communityApprovedAt: submitted, idCheckStatus: "verified" },
+  ] as const)("sends incomplete or pending accounts through the existing application steps (%j)", state => {
+    expect(onboardingEntryPath({ ...base, ...state }, "/listing/42")).toBe("/join?next=%2Flisting%2F42");
+  });
+
+  it("only sends approved eligible accounts to the celebration and preserves their destination", () => {
+    const eligible = { ...base, memberStatus: "member", idCheckStatus: "verified", joinRequestedAt: submitted,
+      communityApprovedAt: submitted, accountEmailVerifiedAt: submitted } as const;
+    expect(onboardingEntryPath(eligible, "/listing/42", true)).toBe("/join/activate?next=%2Flisting%2F42&lang=de");
+    expect(onboardingEntryPath(eligible, "/join/activate")).toBe("/join/activate");
+    expect(onboardingEntryPath({ ...eligible, communityActivatedAt: submitted }, "/listing/42")).toBe("/listing/42");
+    expect(onboardingEntryPath({ ...eligible, communityActivatedAt: submitted }, "/join/activate")).toBe("/");
   });
 });

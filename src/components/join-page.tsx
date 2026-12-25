@@ -10,7 +10,7 @@ import { TelegramInterruption } from "./telegram-interruption";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { canSubmitIdentity, hasAcceptedOnboarding, needsApplicationInvitation } from "@/lib/onboarding-progress";
-import { publishingReturnPath } from "@/lib/onboarding-return";
+import { onboardingReturnPath, publishingReturnPath } from "@/lib/onboarding-return";
 import { needsIdCheckToPublish } from "@/lib/session";
 import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { botCanMessage, botUsername } from "@/lib/bot-messages";
@@ -39,7 +39,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 }) {
   const referred = Boolean(code && inviter && (!viewer || (viewer.memberStatus === "pending" && (!viewer.invitedById || viewer.invitedById === inviter.id))));
   const language: Record<string, string> = de ? { lang: "de" } : {};
-  const returnTo = safeReturnPath(next);
+  const returnTo = onboardingReturnPath(next) ?? (!viewer || onboardingReady(viewer) ? null : onboardingReturnPath(viewer.onboardingReturnPath)) ?? "/";
   const here = code ? `/join/${encodeURIComponent(code)}` : "/join";
   const query = new URLSearchParams({ ...(returnTo !== "/" ? { next: returnTo } : {}), ...language });
   const continueHref = query.size ? `${here}?${query}` : here;
@@ -196,18 +196,6 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       )}
     </div>
   );
-}
-
-function safeReturnPath(next: string | undefined): string {
-  if (typeof next !== "string" || !next.startsWith("/")) return "/";
-  try {
-    const base = "https://simbacasa.invalid";
-    const url = new URL(next, base);
-    if (url.origin === base && !url.pathname.startsWith("//")) return url.pathname + url.search + url.hash;
-  } catch {
-    // Invalid return paths go to the front page.
-  }
-  return "/";
 }
 
 function Invitation({ inviter, de }: { inviter: { name: string | null; image: string | null }; de: boolean }) {

@@ -40,7 +40,7 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
   if (eligibleForActivation(user)) return { requirement: {
     title: "Activate your verified profile",
     message: "Your application was approved. Activate your profile to get started.",
-    action: { href: "/join/activate", label: "Activate your profile" },
+    action: { href: `/join/activate?${next}`, label: "Activate your profile" },
   } };
   if (!isMember(user)) return { requirement: {
     title: "Membership approval needed",

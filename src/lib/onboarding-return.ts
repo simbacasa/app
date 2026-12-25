@@ -19,6 +19,15 @@ export function publishingReturnPath(value: string | null | undefined): string |
 }
 
 
+/** Recover a deep link carried by a sign-in request from the verification screen. */
+export function verificationReturnDestination(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || value.length > 2000 || !value.startsWith("/verify?")) return null;
+  return onboardingReturnPath(new URLSearchParams(value.slice("/verify?".length)).get("next"));
+}
+
+export const joiningWelcomeCookie = "simbacasa-joining-welcome";
+export const joiningActivationPath = "/join/activate";
+
 /** An expired sign-in session can resume joining without losing the checkout language. */
 export function joiningActivationReturnPath(value: string | null | undefined): string | null {
   if (!value || value.length > 2000 || !/^\/join\/activate(?:\?|$)/.test(value)) return null;
@@ -28,7 +37,7 @@ export function joiningActivationReturnPath(value: string | null | undefined): s
   const status = url.searchParams.get("status");
   const language = url.searchParams.get("lang");
   const next = onboardingReturnPath(url.searchParams.get("next"));
-  if (status === "return" || status === "cancelled" || status === "pending") query.set("status", status);
+  if (status === "return" || status === "cancelled" || status === "pending" || status === "activated") query.set("status", status);
   if (language === "en" || language === "de") query.set("lang", language);
   if (next) query.set("next", next);
   return query.size ? `/join/activate?${query}` : "/join/activate";

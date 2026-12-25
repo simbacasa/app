@@ -10,12 +10,13 @@ import { NoticeGlobe } from "@/components/noticeglobe/noticeglobe";
 import { communityEntryAction, noticeGlobeCityApplication, noticeGlobeApplicationAction, type NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { type GlobeFilter } from "@/lib/noticeglobe";
 import { ApplicationNotice } from "@/components/application-notice";
-import { onboardingReady } from "@/lib/onboarding-progress";
+import { onboardingEntryPath, onboardingReady } from "@/lib/onboarding-progress";
 import type { User } from "@/db/schema";
 import { hostsForListings } from "@/lib/search";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import Image from "next/image";
 import { recentHomes } from "@/lib/showcase";
 import { canSeeNames } from "@/lib/access";
@@ -35,9 +36,9 @@ export const metadata = {
 };
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ lang?: string; invite?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
+  searchParams: Promise<{ lang?: string; invite?: string; browse?: string; verifyPost?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
 }) {
-  const { lang, invite, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
+  const { lang, invite, browse, verifyPost, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
     : process.env.NODE_ENV === "development" && homepage
@@ -55,6 +56,9 @@ export default async function HomePage({ searchParams }: {
   const invitation = inviter && invite && inviter.id !== viewer?.id
     ? noticeGlobeApplicationAction(viewer, locale, invite)
     : null;
+  if (signedIn && !admitted && viewer.memberStatus !== "rejected" && browse !== "1") {
+    redirect(invitation?.href ?? onboardingEntryPath(viewer, verifyPost, locale === "de"));
+  }
   const welcomeAction = admitted ? null : communityEntryAction(viewer, locale, invitation ?? application);
   const showCommunity = !admitted && !viewer?.joinRequestedAt && viewer?.memberStatus !== "member"
     && viewer?.memberStatus !== "rejected" && !viewer?.isBanned;
