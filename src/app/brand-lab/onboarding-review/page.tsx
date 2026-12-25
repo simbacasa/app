@@ -17,7 +17,7 @@ import { MembershipPicker } from "@/components/membership-picker";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
 import { membershipCopy } from "@/lib/membership-copy";
 import { JoiningPaymentStatus } from "@/components/joining-payment-status";
-import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
+import { JoiningCheckoutForm, JoiningContributionIntro } from "@/components/joining-checkout-form";
 import { ContactUs } from "@/components/contact-us";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
@@ -90,7 +90,7 @@ export default async function OnboardingReview({ searchParams }: {
       state === "free-activation" || state === "paid-activation" || state === "joining-processing" || state === "profile-active" ?
         <CommunityActivationWindow de={de} active={state === "profile-active"}>
           {state === "profile-active" ? <CommunityActivationActions de={de} /> :
-            state === "joining-processing" ? <JoiningPaymentStatus de={de} /> : <div inert><JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
+            state === "joining-processing" ? <JoiningPaymentStatus de={de} /> : <div inert className="space-y-3">{state === "paid-activation" && <JoiningContributionIntro de={de} />}<JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
         </CommunityActivationWindow> :
       state === "regular" && !de ? <ApplicationJourney code={null} continueHref={review("identity")} profile={null} preview /> :
       state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :

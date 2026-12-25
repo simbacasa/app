@@ -7,7 +7,7 @@ import { trackLaunchEvent } from "@/lib/launch-analytics";
 export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean; next?: string | null; checkout?: boolean }) {
   const [amount, setAmount] = useState(String(JOINING_CENTS / 100));
   const cents = parseJoiningAmount(amount);
-  const freeLabel = de ? "Mein Profil aktivieren" : "Activate my profile";
+  const freeLabel = de ? "Kostenlos beitreten" : "Join for free";
   const formattedAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
     style: "currency",
     currency: "EUR",
@@ -28,7 +28,7 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
       }}>
       {returnFields}
       <label className="flex flex-col items-center gap-2 text-center">
-        <span className="text-sm font-medium">{de ? "Dein einmaliger Beitrag" : "Your one-time contribution"}</span>
+        <span className="text-sm font-medium">{de ? "Dein Beitrag" : "Your contribution"}</span>
         <span className="flex items-center justify-center gap-2 font-serif text-3xl text-petrol">
           <span aria-hidden>€</span>
           <input name="amount" type="number" inputMode="numeric" min={0} max={MAX_JOINING_CENTS / 100}
@@ -44,9 +44,18 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
     {(!checkout || cents !== 0) && <form method="post" action="/api/community/joining" className="text-center">
       {returnFields}
       <input type="hidden" name="amount" value="0" />
-      <button className={checkout ? "v6-link underline" : "btn btn-primary w-full"} type="submit" name="intent" value="free">
+      <button className={checkout ? "btn btn-secondary w-full" : "btn btn-primary w-full"} type="submit" name="intent" value="free">
         {freeLabel}
       </button>
     </form>}
+  </div>;
+}
+
+export function JoiningContributionIntro({ de }: { de: boolean }) {
+  return <div className="space-y-2 text-center">
+    <p>{de ? "In unseren ersten sechs Monaten entscheidest du, wie viel du beitragen möchtest."
+      : "For our first six months, you decide how much you'd like to contribute."}</p>
+    <p>{de ? "Dein einmaliger Beitrag hilft uns, SimbaCasa zu betreiben, Mitglieder zu verifizieren und unsere Gemeinschaft gemeinsam weiterzuentwickeln."
+      : "Your one-time contribution helps us keep SimbaCasa running, verify members and grow our community together."}</p>
   </div>;
 }
