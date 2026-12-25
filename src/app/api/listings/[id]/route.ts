@@ -1,3 +1,4 @@
+import { offerHasAvailability } from "@/lib/post-discovery";
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
@@ -98,6 +99,7 @@ export async function PUT(
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),
+      checkNewPublication: (tx) => requirePublishingTelegram(user, tx),
       isFreeCorrection: async (tx) => {
         const current = await getListing(id, tx);
         return Boolean(current && offerCorrection(current, { ...data, publicLocation: {
@@ -331,9 +333,8 @@ export async function DELETE(
 }
 
 async function isPublished(tx: Tx, id: number): Promise<boolean> {
-  const [row] = await tx.select({ id: availabilityBlocks.id }).from(availabilityBlocks)
-    .innerJoin(listings, eq(availabilityBlocks.listingId, listings.id))
-    .where(and(eq(listings.id, id), eq(listings.status, "published"), gt(availabilityBlocks.endDay, todayInBerlin())))
+  const [row] = await tx.select({ id: listings.id }).from(listings)
+    .where(and(eq(listings.id, id), eq(listings.status, "published"), offerHasAvailability(todayInBerlin())))
     .limit(1);
   return Boolean(row);
 }
