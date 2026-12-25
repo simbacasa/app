@@ -113,9 +113,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   }
 
   const radius = exploreRadius(raw);
-  const [loadedHomes, loadedSearches] = await Promise.all([
+  const requestedScope = noticeboardScope(raw);
+  const [loadedHomes, loadedSearches, matchingDestination] = await Promise.all([
     tab === "homes" ? exploreHomes(true).catch(() => null) : [],
     tab === "people" ? listMemberSearches().catch(() => null) : [],
+    requestedScope.city && requestedScope.country
+      ? exploreDestination(requestedScope.city, requestedScope.country).catch(() => undefined)
+      : undefined,
   ]);
   const unavailable = loadedHomes === null || loadedSearches === null;
   const homes = (loadedHomes ?? []).filter(home => insideExploreRadius(radius, home.lat, home.lng));
@@ -124,10 +128,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   // Names are for approved members; everything else for anyone signed in.
   const people = searches.filter(({ request }) => request.seekerId !== viewer?.id)
     .sort((a, b) => b.request.createdAt - a.request.createdAt || b.request.id - a.request.id);
-  const requestedScope = noticeboardScope(raw);
-  const matchingDestination = requestedScope.city && requestedScope.country
-    ? await exploreDestination(requestedScope.city, requestedScope.country).catch(() => undefined)
-    : undefined;
   const destination = raw.boardDestination === "1" ? matchingDestination : undefined;
   const area = typeof raw.boardDestinationArea === "string" ? raw.boardDestinationArea : undefined;
   const scopedLocations = destination ? destinationLocations(destination, area) : undefined;
