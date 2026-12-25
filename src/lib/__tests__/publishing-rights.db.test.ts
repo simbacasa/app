@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
 
 let currentUserId = "";
+const { checkTelegram } = vi.hoisted(() => ({ checkTelegram: vi.fn(async () => {}) }));
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/photos", async (orig) => {
   const { readFile } = await import("node:fs/promises");
@@ -242,6 +243,19 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
     expect(await status("offer", one)).toBe("archived");
   });
 
+  it.each(["offer", "search"] as const)("checks Telegram when an edit reactivates an existing %s, but not for active edits", async (kind) => {
+    setClock(BEFORE);
+    const id = await createdId(await api.create(kind));
+    checkTelegram.mockClear();
+    expect((await api.edit(kind, id, "Active edit")).status).toBe(200);
+    expect(checkTelegram).not.toHaveBeenCalled();
+    expect((await api.set(kind, id, "withdrawn")).status).toBe(200);
+    checkTelegram.mockRejectedValueOnce(new Error("Missing Telegram username"));
+    expect((await api.edit(kind, id, "Reopen via edit")).ok).toBe(false);
+    expect(await status(kind, id)).not.toBe(liveStatus(kind));
+    expect(checkTelegram).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects new offers whose availability starts in the past", async () => {
     setClock(BEFORE);
     const { POST } = await import("@/app/api/listings/route");
@@ -285,5 +299,5 @@ describe.skipIf(!hasTestDatabase)("paid publishing (database)", () => {
 // These tests isolate draft and publication rules from the external Telegram service.
 vi.mock("@/lib/telegram-username", async importOriginal => ({
   ...await importOriginal<typeof import("../telegram-username")>(),
-  requirePublishingTelegram: async () => {},
+  requirePublishingTelegram: checkTelegram,
 }));
