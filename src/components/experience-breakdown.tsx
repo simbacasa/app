@@ -33,7 +33,7 @@ export function experienceCounts(reviews: readonly { recommendation: ResponseKey
 
 export function ExperienceBreakdown({ counts, personal = false }: { counts: Record<ResponseKey, number>; personal?: boolean }) {
   if (personal) return (
-    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+    <ul className="mt-3 flex flex-col gap-x-5 gap-y-2 md:flex-row">
       {responses.map(({ key, colour }) => (
         <li key={key} className={`grid grid-cols-[auto_auto_1fr] items-center gap-1.5 text-sm leading-tight ${colour}`}>
           <ResponseIcon response={key} />
