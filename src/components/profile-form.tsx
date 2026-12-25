@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PROFILE_QUESTIONS_HEADING, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers } from "@/lib/profile-prompts";
+import { PROFILE_QUESTIONS_HEADING, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
 import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
 import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, PROFILE_BIO_LIMIT_MESSAGE, PROFILE_BIO_MAX, profileTextLength } from "@/lib/profile-text";
 import { ProfileSticker } from "./profile-sticker";
+import { ProfilePromptIcon } from "./profile-prompt-icon";
 import { AvatarPicker } from "./avatar-picker";
 import { UnsavedChanges } from "./unsaved-changes";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -65,6 +66,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
     return () => URL.revokeObjectURL(url);
   }, [photo]);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
+  const [openQuestion, setOpenQuestion] = useState<ProfilePromptKey | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -105,6 +107,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
     }
     if (invalidBio || invalidAnswers.length) {
       setTab(invalidBio ? 1 : 2);
+      if (!invalidBio) setOpenQuestion(invalidAnswers[0]);
       setError(null);
       requestAnimationFrame(() => document.getElementById(invalidBio ? `${id}-bio` : `${id}-answer-${invalidAnswers[0]}`)?.focus());
       return;
@@ -214,20 +217,34 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
           </div>
         </div>
         <div role="tabpanel" id={`${id}-panel-2`} aria-labelledby={`${id}-tab-2`} hidden={tab !== 2}>
-          <div className="space-y-3">
-            <p className="text-sm text-ink-muted">A few things about you. Fill in whichever you like.</p>
+          <div className="space-y-2.5">
+            <p className="mb-3 text-sm text-ink-muted">{de ? "Beantworte die Fragen, die dir gefallen." : "Fill in whichever you like."}</p>
             {profilePromptKeys.map(key => {
               const value = answers[key] ?? profile.profileAnswers[key] ?? "";
               const invalid = invalidAnswers.includes(key);
+              const expanded = openQuestion === key;
               const fieldId = `${id}-answer-${key}`;
-              return <label key={key} className="block">
-                <span className="label">{(de ? profilePromptsDe : profilePrompts)[key]}</span>
-                <textarea id={fieldId} rows={2} className="field resize-y [field-sizing:content]"
-                  aria-invalid={invalid} aria-describedby={`${fieldId}-count${invalid ? ` ${fieldId}-error` : ""}`}
-                  value={value} onChange={e => setAnswers(edits => ({ ...edits, [key]: e.target.value }))} />
-                <span id={`${fieldId}-count`} className="block text-right text-xs text-ink-muted">{profileTextLength(value)}/{PROFILE_ANSWER_MAX}</span>
-                {invalid && <span id={`${fieldId}-error`} className="block text-sm text-petrol">{PROFILE_ANSWER_LIMIT_MESSAGE}</span>}
-              </label>;
+              return <div key={key} className="border border-petrol bg-paper shadow-[2px_2px_0_var(--color-line-strong)]">
+                <button type="button" aria-expanded={expanded} aria-controls={`${fieldId}-panel`}
+                  aria-labelledby={`${fieldId}-question`}
+                  onClick={() => setOpenQuestion(expanded ? null : key)}
+                  className={`flex min-h-11 w-full items-start gap-3 px-3 py-2 text-left font-sans text-petrol hover:bg-petrol-tint focus-visible:outline-offset-[-3px] ${expanded ? "bg-petrol-tint" : ""}`}>
+                  <ProfilePromptIcon prompt={key} />
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span id={`${fieldId}-question`} className="block text-sm font-medium">{(de ? profilePromptsDe : profilePrompts)[key]}</span>
+                    {!expanded && value.trim() && <span className="mt-1 block whitespace-pre-wrap text-sm text-ink-soft">{value.trim()}</span>}
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 font-retro text-xl leading-5">{expanded ? "−" : "+"}</span>
+                </button>
+                <div id={`${fieldId}-panel`} hidden={!expanded} className="px-3 py-2">
+                  <textarea id={fieldId} rows={2} className="field resize-y [field-sizing:content]"
+                    aria-labelledby={`${fieldId}-question`}
+                    aria-invalid={invalid} aria-describedby={`${fieldId}-count${invalid ? ` ${fieldId}-error` : ""}`}
+                    value={value} onChange={e => setAnswers(edits => ({ ...edits, [key]: e.target.value }))} />
+                  <p id={`${fieldId}-count`} className="mt-1 text-right text-xs tabular-nums text-ink-muted">{profileTextLength(value)}/{PROFILE_ANSWER_MAX}</p>
+                  {invalid && <p id={`${fieldId}-error`} className="mt-1 text-sm text-petrol">{PROFILE_ANSWER_LIMIT_MESSAGE}</p>}
+                </div>
+              </div>;
             })}
           </div>
         </div>

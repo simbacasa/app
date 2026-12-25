@@ -3,10 +3,9 @@
 import { useEffect, useRef } from "react";
 import { preload } from "react-dom";
 import { profilePromptKeys, type ProfilePromptKey } from "@/lib/profile-prompts";
+import { profilePromptIcons } from "./profile-prompt-icon";
 
 const LION_SPRITES = "/onboarding/lion-original.png";
-const QUESTION_ICONS = ["/onboarding/perfect-sunday.png", "/onboarding/essential-item.png", "/onboarding/home-superpower.png", "/onboarding/home-name.png", "/onboarding/little-joy.png"];
-export const applicationPromptIcons = Object.fromEntries(profilePromptKeys.map((key, index) => [key, QUESTION_ICONS[index]])) as Record<ProfilePromptKey, string>;
 
 // The approved invitation prototype's pixel compositions, using its original lion sprite.
 function drawSeat(canvas: HTMLCanvasElement){
@@ -169,7 +168,7 @@ function drawQuestionScene(canvas: HTMLCanvasElement, index: number){
  lion.onload = paintWhenReady;
  symbol.onload = paintWhenReady;
  lion.src = LION_SPRITES;
- symbol.src = QUESTION_ICONS[index] ?? QUESTION_ICONS[0];
+ symbol.src = profilePromptIcons[profilePromptKeys[index] ?? "perfectSunday"];
 }
 function drawContactScene(canvas: HTMLCanvasElement){
  const target = canvas.getContext("2d");
@@ -216,7 +215,7 @@ export function ApplicationJourneyArt({ scene, prompt }: {
   prompt?: ProfilePromptKey;
 }) {
   preload(LION_SPRITES, { as: "image" });
-  if (prompt) preload(applicationPromptIcons[prompt], { as: "image" });
+  if (prompt) preload(profilePromptIcons[prompt], { as: "image" });
   const ref = useRef<HTMLCanvasElement>(null);
   const { width, height, draw } = scenes[scene];
   useEffect(() => {
