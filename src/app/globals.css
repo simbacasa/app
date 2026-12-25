@@ -2019,6 +2019,35 @@
 @keyframes completion-carry { from { opacity: 1; } to { opacity: 0; } }
 @keyframes completion-path { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
+.app-scroll > main:has(.navigation-loading) { display: grid; }
+
+.navigation-loading {
+  display: grid;
+  place-items: center;
+  min-block-size: 13rem;
+  padding: 1rem;
+}
+
+.loading-television {
+  inline-size: min(100%, 19rem);
+  border: 1px solid var(--color-petrol-deep);
+  box-shadow: 3px 3px 0 var(--color-line);
+}
+
+.loading-television .television-pattern {
+  min-block-size: clamp(6rem, 24vw, 8rem);
+}
+
+/* The suspense fallback unmounts immediately, even during the reveal delay. */
+.navigation-loading .loading-television {
+  animation: navigation-loading-reveal 200ms step-end both;
+}
+
+@keyframes navigation-loading-reveal {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
 .television-pattern {
   position: relative;
   isolation: isolate;

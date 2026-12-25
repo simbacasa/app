@@ -1,10 +1,20 @@
+import { TelevisionPattern } from "./television-pattern";
 import { Mascot } from "@/components/brand/mascot";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
-export function LoadingScreen({ opening = false, hq = false }: { opening?: boolean; hq?: boolean }) {
+export function LoadingScreen({ opening = false, hq = false, label }: { opening?: boolean; hq?: boolean; label?: string }) {
+  if (!hq) {
+    return (
+      <div className={label ? "navigation-loading" : `site-loading fixed inset-0 z-[60] grid place-items-center overflow-auto bg-[#f0e6d3] p-4 ${opening ? "site-opening" : ""}`}>
+        <div role="status" className="loading-television">
+          <TelevisionPattern message={label ? `Loading ${label}…` : "Tuning in..."} tuning />
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className={`site-loading ${hq ? "site-loading-hq bg-page" : "bg-[#f0e6d3]"} fixed inset-0 z-[60] grid place-items-center overflow-auto p-4 ${opening ? "site-opening" : ""}`}>
-      <div className={`w-full max-w-[25rem] border border-petrol-deep bg-paper shadow-[4px_4px_0_var(--color-line)] ${hq ? "" : "special-window"}`}>
+    <div className={`site-loading site-loading-hq bg-page fixed inset-0 z-[60] grid place-items-center overflow-auto p-4 ${opening ? "site-opening" : ""}`}>
+      <div className={`w-full max-w-[25rem] border border-petrol-deep bg-paper shadow-[4px_4px_0_var(--color-line)]`}>
         <WindowTitleBar label="SimbaCasa" />
         <div className="site-loading-body px-5 py-5 text-center sm:px-8 sm:py-6">
           <p className="display mx-auto max-w-[16rem] text-balance text-[1.65rem] leading-tight text-petrol">
@@ -20,7 +30,7 @@ export function LoadingScreen({ opening = false, hq = false }: { opening?: boole
               </div>
             </div>
             <div className="site-loading-meter">
-              {hq && <div className="site-loading-hq-segments" />}
+              <div className="site-loading-hq-segments" />
             </div>
           </div>
           <p role="status" className="site-loading-caption mt-3 text-sm text-ink-muted">On your way home...</p>

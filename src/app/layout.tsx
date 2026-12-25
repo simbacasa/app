@@ -13,6 +13,7 @@ import { FormValidationFeedback } from "@/components/v6/form-validation-feedback
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Fraunces, Inter, VT323 } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import "./pastel-preview.css";
 import "./member-palette.css";
@@ -42,6 +43,13 @@ const vt323 = VT323({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-vt323",
+  display: "swap",
+});
+
+// The TV uses inline CSS artwork. Preload its tiny display font with the shared shell.
+const signal = localFont({
+  src: "../components/v6/fonts/signal.woff",
+  variable: "--font-signal",
   display: "swap",
 });
 
@@ -75,7 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // to <body>. suppressHydrationWarning only ignores attribute differences
     // on that one element, never on anything inside it.
     <html lang="en" suppressHydrationWarning
-          className={`${fraunces.variable} ${inter.variable} ${vt323.variable}`}>
+          className={`${fraunces.variable} ${inter.variable} ${vt323.variable} ${signal.variable}`}>
       <head>
         {/* Set the visitor’s local atmosphere before the first homepage paint. */}
         <script dangerouslySetInnerHTML={{ __html: mastheadBootstrap }} />
