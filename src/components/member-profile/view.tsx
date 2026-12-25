@@ -168,7 +168,7 @@ export async function MemberProfile({ id, lang, owner, next }: {
           </div>
         </section>
       )}
-      {sharedAnswers.length > 0 && <ProfileQuestions answers={sharedAnswers} locale={locale}
+      {sharedAnswers.length > 0 && <ProfileQuestions answers={sharedAnswers} locale={locale} illustrated
         heading={locale === "de" ? `${firstName} kennenlernen.` : PROFILE_QUESTIONS_HEADING} />}
 
       {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>

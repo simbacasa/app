@@ -7,7 +7,8 @@ import { profilePromptKeys, profilePrompts, type ProfilePromptKey } from "@/lib/
 import { PROFILE_ANSWER_MAX } from "@/lib/profile-text";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
-import { ApplicationJourneyArt, applicationPromptIcons } from "./application-journey-art";
+import { ApplicationJourneyArt } from "./application-journey-art";
+import { ProfilePromptIcon } from "./profile-prompt-icon";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
 import { RetroError } from "./v6/retro-error";
@@ -128,9 +129,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
       {step === 2 && <div className="grid gap-2">
         {profilePromptKeys.map(key => <button key={key} type="button" disabled={busy} onClick={() => chooseQuestion(key)}
           className="flex min-h-11 items-center gap-3 border border-petrol bg-paper px-3 py-2 text-left shadow-[2px_2px_0_var(--color-line-strong)] hover:bg-petrol-tint">
-          {/* Approved pixel artwork, displayed without interpolation. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={applicationPromptIcons[key]} alt="" width={24} height={24} className="[image-rendering:pixelated]" />
+          <ProfilePromptIcon prompt={key} />
           <span>{profilePrompts[key]}</span>
         </button>)}
       </div>}
