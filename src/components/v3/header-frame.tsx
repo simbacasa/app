@@ -56,6 +56,36 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
 
   useEffect(closeMenu, [path]);
 
+  useEffect(() => {
+    function dismissOutside(event: PointerEvent | MouseEvent) {
+      const details = menu.current;
+      if (!details?.open || event.composedPath().includes(details)) return;
+
+      // Consume the dismissing gesture before it reaches the page. Keep the
+      // menu open until click so the same gesture cannot activate its target.
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "click") closeMenu();
+    }
+
+    function dismissWithEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+      focusMenu();
+    }
+
+    window.addEventListener("pointerdown", dismissOutside, true);
+    window.addEventListener("click", dismissOutside, true);
+    window.addEventListener("keydown", dismissWithEscape, true);
+    return () => {
+      window.removeEventListener("pointerdown", dismissOutside, true);
+      window.removeEventListener("click", dismissOutside, true);
+      window.removeEventListener("keydown", dismissWithEscape, true);
+    };
+  }, []);
+
   const current = (href: string) =>
     (path === href || (href !== "/" && path.startsWith(href + "/")) ||
       (href === "/search" && path === "/requests")) ? "page" : undefined;
@@ -91,13 +121,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
           )}
 
           {/* Every screen size: a native <details> menu, works before JS. */}
-          <details ref={menu} className="relative" onKeyDown={event => {
-            if (event.key === "Escape" && menu.current?.open) {
-              event.preventDefault();
-              closeMenu();
-              focusMenu();
-            }
-          }}>
+          <details ref={menu} className="relative">
               <summary aria-label={locale === "de" ? "Navigation öffnen" : "Open navigation menu"}
                        className="btn btn-primary flex h-11 min-w-14 cursor-pointer list-none items-center justify-center gap-1 !px-2 [&::-webkit-details-marker]:hidden">
                 {menuHouse}
