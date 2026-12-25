@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
 import { saveFeedback } from "../stay-feedback";
 import { todayInBerlin } from "../dates";
-import { cancelExperiencePeriod, completedExperienceCount, experienceForParticipant, experienceNotices, publishedExperiences, submitExperience } from "../home-sharing-experiences";
+import { cancelExperiencePeriod, completedExperienceCount, experienceForParticipant, experienceNotices, listMemberArrangements, publishedExperiences, submitExperience } from "../home-sharing-experiences";
 
 describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
   const db = hasTestDatabase ? testSql() : null!;
@@ -65,6 +65,24 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     await db`INSERT INTO bot_notices (user_id,notice_key,outcome) VALUES (${host},${`experience:${partial}:invite`},'sent')`;
     expect((await experienceNotices(today, 100)).filter(row => row.id === partial)).toHaveLength(1);
     expect((await experienceNotices(today + 9, 100)).filter(row => row.id === partial && row.kind === "reminder")).toHaveLength(1);
+  });
+
+  it("lists only participant arrangements and limits sensitive card details to eligible viewers", async () => {
+    const arrangement = randomUUID();
+    await db`UPDATE users SET name='Mira Example', profile_sticker='{"colour":"lavender","pattern":"plain"}' WHERE id=${host}`;
+    const recorded = await period(arrangement, today - 4, today - 1);
+    const cancelled = await period(arrangement, today + 5, today + 8);
+    await cancelExperiencePeriod(arrangement, cancelled, host);
+
+    const cards = await listMemberArrangements(guest, true);
+    expect(cards.find(card => card.id === arrangement)).toMatchObject({
+      title: "Synthetic flat", periods: 2, cancelled: 1, end_day: today - 1,
+      dates: [{ id: recorded, starts_on: today - 4, ends_on: today - 1 }],
+      other_name: "Mira", other_sticker: { colour: "lavender", pattern: "plain" },
+    });
+    expect((await listMemberArrangements(guest, false)).find(card => card.id === arrangement))
+      .toMatchObject({ photo_key: null, other_name: null, other_image: null, other_sticker: null });
+    expect(await listMemberArrangements(outsider, true)).toEqual([]);
   });
 
   it("publishes a single submission at expiry without accepting late edits", async () => {
