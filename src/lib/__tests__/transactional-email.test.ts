@@ -1,9 +1,11 @@
+import { emailArtwork } from "../transactional-email/artwork";
+import { readFileSync } from "node:fs";
 import { telegramCommunityCopy } from "../telegram-community-copy";
 import { describe, expect, it, vi } from "vitest";
 import { renderDeliveryEmail, emailAlias, emailCatalogue, renderEmailTemplate, renderTransactionalEmail, type EmailDesign, type EmailScenario } from "../transactional-email/render";
 
 describe("approved transactional email collection", () => {
-  it("renders 46 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
+  it("renders 50 unique bilingual templates with public HTTPS artwork and no embedded images", () => {
     const aliases = new Set<string>();
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
@@ -16,7 +18,7 @@ describe("approved transactional email collection", () => {
         expect(template).not.toContain("PREVIEW-ONLY");
       }
     }
-    expect(aliases.size).toBe(46);
+    expect(aliases.size).toBe(50);
   });
 
   it("merges all variants without leaking template fields and preserves the message in both MIME parts", () => {
@@ -83,7 +85,7 @@ describe("approved transactional email collection", () => {
       .toContain('bgcolor="#A9C9BF"');
   });
 
-  it("uses the approved window style, postcard or heading artwork, without preview-only values", () => {
+  it("uses the approved window style, shared artwork above the headline, without preview-only values", () => {
     for (const scenario of Object.keys(emailCatalogue) as EmailScenario[]) {
       for (const locale of ["en", "de"] as const) {
         const design = { scenario, locale };
@@ -94,12 +96,26 @@ describe("approved transactional email collection", () => {
         expect(template).toContain('bgcolor="#FAF5E9"');
         expect(template).not.toContain('SC-DEMO');
         expect(template).not.toContain('aria-disabled="true"');
-        if (copy.placement === "postcard") expect(template).toContain('class="postcard"');
-        if (copy.placement === "heading") expect(template).toContain('class="mini-art lion"');
-        if (copy.placement === "none") expect(template).not.toContain('class="postcard"');
-        if (copy.lion) expect(template).toContain("/brand/email/" + copy.lion);
+        const artwork = emailArtwork[scenario];
+        if (artwork) {
+          expect(template).toContain(`src="https://simbacasa.com/${artwork.path}"`);
+          expect(template.indexOf('class="email-artwork"')).toBeLessThan(template.indexOf("<h1"));
+          const png = readFileSync(`public/${artwork.path}`);
+          expect(png.subarray(1, 4).toString()).toBe("PNG");
+          expect(png.includes(Buffer.from("acTL"))).toBe(false);
+        } else {
+          expect(template).not.toContain('class="email-artwork"');
+        }
       }
     }
+  });
+
+  it("accepts independent CID sources with a public PNG fallback", () => {
+    const design = { scenario: "verify-email", locale: "en" } as const;
+    expect(renderDeliveryEmail(design, "Example", undefined, "cid:wordmark", "cid:illustration").html)
+      .toContain('src="cid:illustration"');
+    expect(renderDeliveryEmail(design, "Example", undefined, "cid:wordmark").html)
+      .toContain('/brand/application-journey/email-poster.png');
   });
 
   it("uses one action and keeps the full link in the plain-text verification email", () => {
@@ -137,18 +153,19 @@ describe("approved transactional email collection", () => {
     expect(result.html).not.toContain("<img src=x");
   });
 
-  it.each(["en", "de"] as const)("places cancellation details before the goodbye lion and action (%s)", locale => {
+  it.each(["en", "de"] as const)("keeps cancellation details before the action with a small document icon (%s)", locale => {
     vi.stubEnv("BETTER_AUTH_URL", "https://simbacasa.com");
     try {
       const details = locale === "de" ? "Vertragsende: 15. Januar 2028" : "Effective date: 15 January 2028";
       const result = renderTransactionalEmail({ scenario: "cancellation-confirmed", locale,
         actionUrl: "https://simbacasa.com/profile/membership" }, details);
       const record = result.html.indexOf(details);
-      const lion = result.html.indexOf('class="mini-art lion"');
+      const artwork = result.html.indexOf('/icons/listing-information/document.png" width="40"');
       const action = result.html.indexOf('href="https://simbacasa.com/profile/membership"');
       expect(record).toBeGreaterThan(-1);
-      expect(lion).toBeGreaterThan(record);
-      expect(action).toBeGreaterThan(lion);
+      expect(artwork).toBeGreaterThan(-1);
+      expect(record).toBeGreaterThan(artwork);
+      expect(action).toBeGreaterThan(record);
       expect(result.text).toContain(details);
     } finally { vi.unstubAllEnvs(); }
   });

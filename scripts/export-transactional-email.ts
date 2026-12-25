@@ -2,8 +2,9 @@ import { renewalRecoveryEdition } from "../src/lib/membership-recovery";
 import { membershipTermsAnnual } from "../src/lib/membership-terms-monthly";
 import { MEMBERSHIP_TERMS_VERSION } from "../src/lib/membership-contract";
 import { emailPurpose } from "../src/lib/transactional-email/language";
+import { emailArtwork } from "../src/lib/transactional-email/artwork";
 import { cp, mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { renderEmailTemplate, renderDeliveryEmail, renderTransactionalEmail, emailAlias, emailCatalogue, type EmailDesign, type EmailScenario } from "../src/lib/transactional-email/render";
 
 const destination = process.argv[2];
@@ -13,7 +14,13 @@ const output = resolve(destination);
 async function exportCollection() {
   const imports = join(output, "templates");
   await mkdir(imports, { recursive: true });
-  await cp("public/brand/email", join(output, "assets"), { recursive: true });
+  await cp("public/brand/email", join(output, "assets/brand/email"), { recursive: true });
+  for (const { path } of Object.values(emailArtwork)) {
+    if (path.startsWith("brand/email/")) continue;
+    const target = join(output, "assets", path);
+    await mkdir(dirname(target), { recursive: true });
+    await cp(join("public", path), target);
+  }
   const items = [];
   for (const [scenario, variants] of Object.entries(emailCatalogue)) {
     for (const locale of ["en", "de"] as const) {
@@ -51,6 +58,8 @@ async function exportCollection() {
       const examplePath = ({
         "verify-email": "/account-email/confirm?token=PREVIEW-ONLY",
         "ready-to-join": "/join/activate",
+        "shared-invitation-verify": "/share/verify?token=PREVIEW-ONLY",
+        "shared-invitation": "/join/PREVIEW-ONLY",
         "reactivated-combined-offer": "/listing/42",
         "reactivated-combined-search": "/requests/42",
         "posts-paused": "/my-listings",
@@ -84,7 +93,7 @@ async function exportCollection() {
       };
       const retainedGerman = locale === "de" && emailPurpose[design.scenario] !== "contract";
       const result = (retainedGerman ? renderTransactionalEmail : renderDeliveryEmail)(previewDesign,
-        recovery?.text ?? text, "./assets");
+        recovery?.text ?? text, "./assets/brand/email");
       await writeFile(join(output, alias + ".txt"), result.text);
       // The design preview is offline. No actions, tracking or provider calls are enabled.
       const preview = result.html.replace(/ href="[^"]*"/g, ' aria-disabled="true"');
@@ -94,6 +103,14 @@ async function exportCollection() {
       await writeFile(join(imports, alias + ".html"), renderEmailTemplate(design));
       await writeFile(join(imports, alias + ".txt"), plain);
       items.push({ alias, templateAlias: alias.replaceAll("_", "-"), scenario, locale, label: copy.label, subject: result.subject, preheader: result.preheader, preview });
+      if (previewDesign.searchAlert) {
+        const daily = renderDeliveryEmail({ ...previewDesign, searchAlert: { ...previewDesign.searchAlert, frequency: "digest" } }, text, "./assets/brand/email");
+        const dailyAlias = alias + "_daily";
+        await writeFile(join(output, dailyAlias + ".txt"), daily.text);
+        items.push({ alias: dailyAlias, templateAlias: alias.replaceAll("_", "-"), scenario: "search-alert-daily",
+          locale, label: "Daily Search Alerts", subject: daily.subject, preheader: daily.preheader,
+          preview: daily.html.replace(/ href="[^"]*"/g, ' aria-disabled="true"') });
+      }
     }
   }
   await writeFile(join(output, "manifest.json"), JSON.stringify(items.map(({ preview, ...metadata }) => metadata), null, 2));

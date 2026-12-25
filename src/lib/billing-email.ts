@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { emailRetryStates, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
+import { emailArtwork } from "./transactional-email/artwork";
 import { cleanEmailSubject, emailSenderName } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
@@ -51,6 +52,13 @@ export async function sendAccountEmail(key: string, to: string, subject: string,
   return sendTransactionalEmail(key, to, subject, text, design);
 }
 
+async function inlineEmailImage(cid: string, path: string) {
+  const image = await readFile(join(process.cwd(), "public", path)).catch(() => undefined);
+  // Keep the payload small. The HTML defaults to the public PNG if embedding is unavailable.
+  if (!image || image.length > 48 * 1024) return undefined;
+  return { cid, name: basename(path), mime_type: "image/png", content: image.toString("base64") };
+}
+
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
 export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgColumn }, now: Date) {
   return or(eq(dispatch.state, "accepted"), and(inArray(dispatch.state, emailRetryStates), lte(dispatch.retryAt, now)));
@@ -84,18 +92,21 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   try {
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
-    const wordmark = zepto && design
-      ? await readFile(join(process.cwd(), "public/brand/email/wordmark.png")).catch(() => undefined)
-      : undefined;
-    const wordmarkCid = "simbacasa-wordmark";
-    const rendered = design && renderDeliveryEmail(design, text, undefined, wordmark ? `cid:${wordmarkCid}` : undefined);
+    const artwork = design && emailArtwork[design.scenario];
+    const inlineImages = zepto && design ? (await Promise.all([
+      inlineEmailImage("simbacasa-wordmark", "brand/email/wordmark.png"),
+      artwork?.inline ? inlineEmailImage("simbacasa-illustration", artwork.path) : undefined,
+    ])).filter(image => image !== undefined) : [];
+    const source = (cid: string) => inlineImages.some(image => image.cid === cid) ? `cid:${cid}` : undefined;
+    const rendered = design && renderDeliveryEmail(design, text, undefined,
+      source("simbacasa-wordmark"), source("simbacasa-illustration"));
     const approvedSubject = cleanEmailSubject(rendered?.subject ?? subject);
     const response = zepto
       ? await fetch("https://cpaas.zoho.eu/v1.1/email", {
         method: "POST", headers: { Authorization: `Zoho-enczapikey ${zepto}`, "content-type": "application/json" },
         body: JSON.stringify({ from: { address: from, name: emailSenderName }, to: [{ email_address: { address: to } }],
           subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
-          ...(wordmark ? { inline_images: [{ cid: wordmarkCid, name: "wordmark.png", mime_type: "image/png", content: wordmark.toString("base64") }] } : {}),
+          ...(inlineImages.length ? { inline_images: inlineImages } : {}),
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })
