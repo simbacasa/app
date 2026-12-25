@@ -96,9 +96,6 @@ export default async function RequestPage({ params, searchParams }: {
     kind: "search" as const,
     contactName: seeker?.name,
     actionLabel: contactLabel,
-    telegramDraft: de
-      ? "Hallo! Ich würde gern über dein Wohnungsgesuch sprechen. Können wir die Termine, die Miete und die Zahlung besprechen?"
-      : "Hi! I’d like to talk about your home search. Could we go over dates, rent and how payment would work?",
     available: sharedProfile?.availableOnTelegram ?? true,
     signedIn: Boolean(viewer),
     member: isMember(viewer),
