@@ -1,5 +1,6 @@
-import { communityActivationPending } from "./community-activation-policy";
+import { communityActivationPending, eligibleForActivation } from "./community-activation-policy";
 import type { User } from "@/db/schema";
+import { onboardingReturnPath } from "./onboarding-return";
 
 type Progress = Pick<User, "onboardingProfileAt" | "houseRulesAcceptedAt" | "onboardingCompletedAt">
   & Partial<Pick<User, "communityActivationRequired" | "communityActivatedAt" | "communityEntrySource">>;
@@ -50,4 +51,14 @@ export function marketplaceApplicationStep(user: Pick<User,
   if (user.memberStatus === "member") return "activate";
   if (user.joinRequestedAt || user.idCheckStatus === "submitted") return "review";
   return user.onboardingProfileAt || user.houseRulesAcceptedAt || user.communityEntrySource ? "continue" : "apply";
+}
+
+/** The application page resolves profile, verification and review requirements in their existing order. */
+export function onboardingEntryPath(user: Parameters<typeof onboardingReady>[0] & Parameters<typeof eligibleForActivation>[0],
+  next?: string | null, de = false): string {
+  const destination = onboardingReturnPath(next);
+  if (onboardingReady(user)) return destination ?? "/";
+  const resume = new URLSearchParams({ ...(destination ? { next: destination } : {}), ...(de ? { lang: "de" } : {}) });
+  const stage = eligibleForActivation(user) ? "/join/activate" : "/join";
+  return resume.size ? `${stage}?${resume}` : stage;
 }

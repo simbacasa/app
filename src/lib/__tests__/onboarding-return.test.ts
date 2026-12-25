@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onboardingReturnPath, publishingReturnPath } from "../onboarding-return";
+import { onboardingReturnPath, publishingReturnPath, verificationReturnDestination } from "../onboarding-return";
 
 describe("onboarding return path", () => {
   it("preserves listing and prefilled post destinations", () => {
@@ -19,4 +19,10 @@ it("only resumes the original offers and searches, including their prefill", () 
   expect(publishingReturnPath("/requests/new?city=Lisbon&guests=2")).toBe("/requests/new?city=Lisbon&guests=2");
   expect(publishingReturnPath("/new/other")).toBeNull();
   expect(publishingReturnPath("//example.com/new")).toBeNull();
+});
+
+it("carries a verification deep link through fresh sign-in without accepting a redirect loop", () => {
+  expect(verificationReturnDestination("/verify?next=%2Flisting%2F42")).toBe("/listing/42");
+  expect(verificationReturnDestination("/verify?next=%2Fjoin%2Factivate")).toBeNull();
+  expect(verificationReturnDestination("/verify?next=%2F%2Fexample.com")).toBeNull();
 });
