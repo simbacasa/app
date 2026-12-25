@@ -19,9 +19,10 @@ type EntryProps = {
   explainMessages?: boolean;
   autoStart?: boolean;
   invitationDesign?: boolean;
+  comingHome?: boolean;
 };
 
-export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
+export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
   if (invited && !embedded && !de) return <InvitationLanding action={
     <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
       <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
@@ -36,7 +37,7 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
           : (de ? "Melde dich mit deinem Telegram-Konto an." : "Sign in with your Telegram account.")}
       </p>
       {children}
-      <div className="mt-5">
+      <div className={comingHome ? "mx-auto mt-5 w-full max-w-[21rem]" : "mt-5"}>
         <Suspense fallback={<p role="status" className="text-sm text-ink-muted">{de ? "Anmeldung wird geladen…" : "Loading sign-in options…"}</p>}>
           <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} de={de} groupEntry={groupEntry} explainMessages={invited || groupEntry} autoStart={autoStart} />
         </Suspense>
@@ -46,7 +47,14 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
   if (embedded) return content;
 
   return (
-    <section className="onboarding-panel">
+    <section className={comingHome ? "onboarding-panel text-center" : "onboarding-panel"}>
+      {comingHome && <picture className="mx-auto mb-4 block max-w-[21rem]">
+        <source media="(prefers-reduced-motion: no-preference)" srcSet="/onboarding/coming-home.png" />
+        {/* Serve the supplied APNG directly so its animation is preserved. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/onboarding/coming-home-poster.png" alt="" width={164} height={80}
+          className="block h-auto w-full [image-rendering:pixelated]" />
+      </picture>}
       {invited && <ApplicationScene scene="invitation" />}
       {content}
     </section>

@@ -1,7 +1,7 @@
 import type { ProfilePromptKey } from "@/lib/profile-prompts";
 
 export const profilePromptIcons = {
-  perfectSunday: "/onboarding/perfect-sunday.png",
+  perfectSunday: "/onboarding/sun-smiling.png",
   essentialItem: "/onboarding/essential-item.png",
   homeSuperpower: "/onboarding/home-superpower.png",
   homeName: "/onboarding/home-name.png",

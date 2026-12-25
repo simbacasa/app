@@ -28,5 +28,5 @@ export default async function SignInPage({ searchParams }: {
   const query = params.size ? `?${params}` : "";
   if (viewer) redirect(onboardingEntryPath(viewer, destination, lang === "de"));
   if (error) return <TelegramInterruption reason="sign-in" retry={`/sign-in${query}`} de={lang === "de"} />;
-  return <TelegramEntry next={reconnectPublisher || activation || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} />;
+  return <TelegramEntry next={reconnectPublisher || activation || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} comingHome />;
 }
