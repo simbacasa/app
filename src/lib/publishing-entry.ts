@@ -39,7 +39,7 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
   } };
   if (eligibleForActivation(user)) return { requirement: {
     title: "Activate your verified profile",
-    message: "Your application was approved. Activate your profile with a one-time contribution of your choice. We suggest €5.",
+    message: "Your application was approved. Activate your profile to get started.",
     action: { href: "/join/activate", label: "Activate your profile" },
   } };
   if (!isMember(user)) return { requirement: {

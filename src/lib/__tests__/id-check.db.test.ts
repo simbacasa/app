@@ -115,9 +115,9 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
   });
 
   it.each([
-    ["2027-01-11T22:59:59Z", true],
-    ["2027-01-11T23:00:00Z", false],
-  ])("holds the joining-waiver decision made at submission %s", async (submitted, waived) => {
+    "2027-01-11T22:59:59Z",
+    "2027-01-11T23:00:00Z",
+  ])("allows activation without a contribution for submissions on either side of the publishing cutoff %s", async (submitted) => {
     vi.stubEnv("CHARGING_STARTS", "2027-01-12");
     await createUser(sql, "itest_waiver_hq", { isAdmin: true });
     await sql`UPDATE users SET member_status='pending', community_activation_required=true, account_email_required=true,
@@ -133,7 +133,7 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(await reviewIdCheck("itest_id", "verified", "itest_waiver_hq", "pending")).toBe(true);
     const [row] = await sql`SELECT join_requested_at, community_launch_waived_at, community_activated_at FROM users WHERE id='itest_id'`;
     expect(row.join_requested_at).toEqual(new Date(submitted));
-    expect(Boolean(row.community_launch_waived_at)).toBe(waived);
+    expect(row.community_launch_waived_at).toBeNull();
     expect(row.community_activated_at).toBeNull();
     const { activateWaivedCommunityAccount } = await import("@/lib/community-joining");
     expect(await activateWaivedCommunityAccount("itest_id")).toBe(true);

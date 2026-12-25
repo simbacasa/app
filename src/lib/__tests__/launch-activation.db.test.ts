@@ -142,7 +142,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
     }
   });
 
-  it("preserves a missing waiver through either approval order and still allows €0 after the cutoff", async () => {
+  it("allows €0 activation on either side of the publishing cutoff and in either approval order", async () => {
     vi.stubEnv("CHARGING_STARTS", "2026-12-06");
     const before = new Date("2026-12-05T22:59:59Z");
     const cutoff = new Date("2026-12-05T23:00:00Z");
@@ -173,7 +173,7 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
         }
         const [result] = await db`SELECT community_activated_at, community_launch_waived_at, onboarding_completed_at
           FROM users WHERE id=${id}`;
-        expect(result.community_launch_waived_at).toEqual(beforeCutoff ? before : null);
+        expect(result.community_launch_waived_at).toBeNull();
         expect(result.community_activated_at).toBeNull();
         expect(result.onboarding_completed_at).toBeNull();
         expect(await activateWaivedCommunityAccount(id)).toBe(true);

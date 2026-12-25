@@ -1,3 +1,4 @@
+import { telegramCommunityCopy } from "../telegram-community-copy";
 import { describe, expect, it, vi } from "vitest";
 import { renderDeliveryEmail, emailAlias, emailCatalogue, renderEmailTemplate, renderTransactionalEmail, type EmailDesign, type EmailScenario } from "../transactional-email/render";
 
@@ -39,6 +40,22 @@ describe("approved transactional email collection", () => {
         }
       }
     } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("explains the optional joining amount by email and keeps Telegram approval celebratory", () => {
+    const actionUrl = "https://simbacasa.com/join/activate";
+    const email = renderTransactionalEmail({ scenario: "ready-to-join", locale: "en", actionUrl }, "");
+    expect(email.subject).toBe("Your application was approved!");
+    expect(email.html).toContain("Activate my profile");
+    expect(email.html).toContain("more, less or nothing at all");
+    expect(email.text).toContain("€5");
+    expect(email.text).toContain(actionUrl);
+    expect(telegramCommunityCopy("readyToJoin", false)).toEqual({
+      heading: "Good news! 🦁",
+      body: "Your application has been approved. We're happy to have you with us!",
+      button: "Activate my profile",
+      path: "/join/activate",
+    });
   });
 
   it("keeps subjects plain and the existing dark colours and action styles", () => {

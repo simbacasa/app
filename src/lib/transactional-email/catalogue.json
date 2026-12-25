@@ -50,9 +50,9 @@
   "ready-to-join": {
     "en": {
       "label": "Ready to join",
-      "subject": "Your application has been approved",
+      "subject": "Your application was approved!",
       "heading": "Your application was approved!",
-      "intro": "We’re glad you’re joining SimbaCasa. Activate your profile to get started.",
+      "intro": "We're glad you're joining SimbaCasa.\n\nTo get started, simply activate your profile. We suggest a one-time contribution of €5 to help cover our running costs, but you're welcome to give more, less or nothing at all.",
       "action": "Activate my profile",
       "lion": "brand-review-lion-2.png",
       "window": "Your application",
@@ -63,7 +63,7 @@
       "label": "Bereit zum Beitritt",
       "subject": "Deine Bewerbung wurde angenommen",
       "heading": "Du bist dabei!",
-      "intro": "Schön, dass du Teil von SimbaCasa wirst! Aktiviere dein Profil, dann kann es losgehen.",
+      "intro": "Schön, dass du bei SimbaCasa dabei bist!\n\nAktiviere dein Profil, um loszulegen. Wir schlagen einmalig 5 € vor, um unsere laufenden Kosten zu decken. Du kannst mehr, weniger oder gar nichts beitragen.",
       "action": "Profil aktivieren",
       "lion": "brand-review-lion-2.png",
       "window": "Deine Bewerbung",

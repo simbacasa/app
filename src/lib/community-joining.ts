@@ -5,7 +5,7 @@ import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { communityJoiningPayments, users } from "@/db/schema";
 import { siteUrl } from "./bot";
-import { eligibleForActivation, JOINING_CENTS, launchWaiverAt, MAX_JOINING_CENTS } from "./community-activation-policy";
+import { eligibleForActivation, JOINING_CENTS, MAX_JOINING_CENTS } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
 import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
@@ -89,7 +89,7 @@ export async function activateWaivedCommunityAccount(userId: string): Promise<bo
     if (!person || !eligibleForActivation(person)) return false;
     const now = new Date();
     await tx.update(users).set({
-      communityLaunchWaivedAt: launchWaiverAt(person), communityActivatedAt: now, onboardingCompletedAt: now, updatedAt: now,
+      communityActivatedAt: now, onboardingCompletedAt: now, updatedAt: now,
     }).where(eq(users.id, userId));
     return true;
   });
@@ -118,7 +118,7 @@ export async function recordJoiningPayment(session: Stripe.Checkout.Session, pai
       || person.communityApprovedAt?.getTime() !== attempt.approvalAt.getTime()) return null;
     await tx.update(users).set({
       communityActivatedAt: paidAt, onboardingCompletedAt: paidAt,
-      communityLaunchWaivedAt: launchWaiverAt(person), updatedAt: new Date(),
+      updatedAt: new Date(),
     })
       .where(eq(users.id, userId));
     return userId;

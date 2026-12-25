@@ -94,21 +94,11 @@ async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
   const db = getDb();
   const rows = await db.select({
     userId: users.id, telegramId: users.telegramId, activatedAt: users.communityActivatedAt,
-    invitedBy: users.invitedById, source: users.communityEntrySource, submittedAt: users.joinRequestedAt,
-    waived: users.communityLaunchWaivedAt,
-  }).from(users).where(and(eq(users.isBanned, false), isNotNull(users.telegramId), ne(users.botDmStatus, "blocked"),
-    notYetSent(key), or(and(eq(users.memberStatus, "member"), isNotNull(users.communityActivatedAt)),
-      and(eq(users.memberStatus, "pending"), or(isNotNull(users.invitedById), eq(users.communityEntrySource, "invitation"))))))
+  }).from(users).where(and(reachable(), isNotNull(users.communityActivatedAt), notYetSent(key)))
     .orderBy(users.id).limit(limit);
-  return rows.flatMap(row => {
-    const founder = row.activatedAt && inFreeLaunch(row.activatedAt);
-    const invited = !row.activatedAt && (row.invitedBy || row.source === "invitation");
-    const protectedApplication = Boolean(row.waived && row.submittedAt && inFreeLaunch(row.submittedAt));
-    const kind = founder ? (days > 0 ? "founding" : "transition") : invited
-      ? (days > 0 && !row.submittedAt ? "cutoff" : days > 0 && protectedApplication ? "protected" : null) : null;
-    return kind ? [{ userId: row.userId, telegramId: row.telegramId!, key, kind,
-      details: { end: `${cutoff}T12:00:00Z` } }] : [];
-  });
+  return rows.flatMap(row => row.activatedAt && inFreeLaunch(row.activatedAt)
+    ? [{ userId: row.userId, telegramId: row.telegramId!, key, kind: days > 0 ? "founding" : "transition",
+      details: { end: `${cutoff}T12:00:00Z` } }] : []);
 }
 
 /** Only warn about still-active paid listings with a real end to access. */

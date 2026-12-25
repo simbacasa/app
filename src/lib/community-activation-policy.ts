@@ -29,9 +29,9 @@ export function eligibleForActivation(user: Approval): boolean {
 }
 
 /**
- * The free launch is everything before CHARGING_STARTS, a Berlin date: joining
- * and publishing are free until then and paid from that day on. With no date
- * (or a malformed one), nothing is free.
+ * The free launch is everything before CHARGING_STARTS, a Berlin date: publishing
+ * is free until then. Joining is independent of this date. With no date
+ * (or a malformed one), the free publishing period does not apply.
  */
 export function inFreeLaunch(date: Date, env: Record<string, string | undefined> = process.env): boolean {
   try {
@@ -40,11 +40,4 @@ export function inFreeLaunch(date: Date, env: Record<string, string | undefined>
   } catch {
     return false;
   }
-}
-
-/** Persist a waiver on submission. Older completed applications may need it recovered from their submission timestamp. */
-export function launchWaiverAt(user: Pick<User, "communityLaunchWaivedAt" | "joinRequestedAt">,
-  env: Record<string, string | undefined> = process.env): Date | null {
-  return user.communityLaunchWaivedAt
-    ?? (user.joinRequestedAt && inFreeLaunch(user.joinRequestedAt, env) ? user.joinRequestedAt : null);
 }
