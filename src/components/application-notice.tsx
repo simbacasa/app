@@ -1,5 +1,5 @@
 import { eligibleForActivation } from "@/lib/community-activation-policy";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import type { User } from "@/db/schema";
 import { Notification } from "@/components/v6/notification";
 

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { canResumeApplication } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";

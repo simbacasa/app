@@ -15,7 +15,7 @@ import type { User } from "@/db/schema";
 import { hostsForListings } from "@/lib/search";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import { recentHomes } from "@/lib/showcase";

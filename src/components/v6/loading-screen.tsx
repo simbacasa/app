@@ -2,12 +2,12 @@ import { TelevisionPattern } from "./television-pattern";
 import { Mascot } from "@/components/brand/mascot";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
-export function LoadingScreen({ opening = false, hq = false, label }: { opening?: boolean; hq?: boolean; label?: string }) {
+export function LoadingScreen({ opening = false, hq = false }: { opening?: boolean; hq?: boolean }) {
   if (!hq) {
     return (
-      <div className={label ? "navigation-loading" : `site-loading fixed inset-0 z-[60] grid place-items-center overflow-auto bg-[#f0e6d3] p-4 ${opening ? "site-opening" : ""}`}>
+      <div className={`site-loading site-loading-tv ${opening ? "site-opening" : ""}`}>
         <div role="status" className="loading-television">
-          <TelevisionPattern message={label ? `Loading ${label}…` : "Tuning in..."} tuning />
+          <TelevisionPattern message="Tuning in..." tuning />
         </div>
       </div>
     );

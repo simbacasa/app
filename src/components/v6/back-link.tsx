@@ -2,7 +2,7 @@
 
 import { PixelIcon } from "@/components/brand/v2/analog";
 
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 
 export const backLinkClass = "action-text inline-flex min-h-11 items-center gap-1.5 text-petrol";
 

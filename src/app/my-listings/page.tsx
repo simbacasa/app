@@ -35,7 +35,7 @@ import { MyPostsBack } from "@/components/my-posts-back";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { MyPostsScene } from "./my-posts-scene";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";

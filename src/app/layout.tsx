@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/session";
 import { marketplaceApplicationStep, onboardingReady } from "@/lib/onboarding-progress";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { LocalizedSiteFooter } from "@/components/site-footer";
+import { PageNavigationLoading } from "@/components/v6/page-navigation-loading";
 import { InitialLoading } from "@/components/v6/initial-loading";
 import { postCategoryProperties } from "@/lib/post-category-colours";
 import type { CSSProperties } from "react";
@@ -89,27 +90,29 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: mastheadBootstrap }} />
       </head>
       <body style={postCategoryProperties as CSSProperties} className="app-shell min-h-screen flex flex-col" suppressHydrationWarning>
-        <PastelPreview>
-          <AppViewport />
-          <Suspense fallback={null}><VerificationPrompt /></Suspense>
-          <Suspense fallback={null}><AnalyticsConsent /></Suspense>
-          <Suspense fallback={null}><AppScrollRestoration /></Suspense>
-          <div className="app-page-viewport">
-            <div id="app-scroll" className="app-scroll flex flex-col">
-              <PublicSiteChrome><Suspense fallback={null}><SiteHeader /></Suspense></PublicSiteChrome>
-              <main className="flex-1"><InitialLoading>{children}</InitialLoading></main>
-              <FormValidationFeedback />
-              <PublicSiteChrome>
-                <Suspense fallback={null}>
-                  <LocalizedSiteFooter />
-                </Suspense>
-              </PublicSiteChrome>
+        <PageNavigationLoading>
+          <PastelPreview>
+            <AppViewport />
+            <Suspense fallback={null}><VerificationPrompt /></Suspense>
+            <Suspense fallback={null}><AnalyticsConsent /></Suspense>
+            <Suspense fallback={null}><AppScrollRestoration /></Suspense>
+            <div className="app-page-viewport">
+              <div id="app-scroll" className="app-scroll flex flex-col">
+                <PublicSiteChrome><Suspense fallback={null}><SiteHeader /></Suspense></PublicSiteChrome>
+                <main className="flex-1"><InitialLoading>{children}</InitialLoading></main>
+                <FormValidationFeedback />
+                <PublicSiteChrome>
+                  <Suspense fallback={null}>
+                    <LocalizedSiteFooter />
+                  </Suspense>
+                </PublicSiteChrome>
+              </div>
             </div>
-          </div>
-          <PublicSiteChrome>
-            <Suspense fallback={null}><SiteTaskbar /></Suspense>
-          </PublicSiteChrome>
-        </PastelPreview>
+            <PublicSiteChrome>
+              <Suspense fallback={null}><SiteTaskbar /></Suspense>
+            </PublicSiteChrome>
+          </PastelPreview>
+        </PageNavigationLoading>
       </body>
     </html>
   );
