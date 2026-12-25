@@ -47,7 +47,7 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
   if (embedded) return content;
 
   return (
-    <section className={comingHome ? "onboarding-panel text-center" : "onboarding-panel"}>
+    <section className="onboarding-panel onboarding-centred text-center">
       {comingHome && <picture className="mx-auto mb-4 block max-w-[21rem]">
         <source media="(prefers-reduced-motion: no-preference)" srcSet="/onboarding/coming-home.png" />
         {/* Serve the supplied APNG directly so its animation is preserved. */}
@@ -55,7 +55,7 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
         <img src="/onboarding/coming-home-poster.png" alt="" width={164} height={80}
           className="block h-auto w-full [image-rendering:pixelated]" />
       </picture>}
-      {invited && <ApplicationScene scene="invitation" />}
+      {invited && <ApplicationScene scene="invitation" wide />}
       {content}
     </section>
   );

@@ -38,7 +38,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   const pending = query.status === "return" || query.status === "pending";
   const checkout = joiningCheckoutEnabled() && query.status !== "unavailable";
   const vatNote = joiningTaxNote(de ? "de" : "en");
-  return <CommunityActivationWindow de={de}>
+  return <CommunityActivationWindow de={de} centred={pending}>
       {pending && <JoiningPaymentStatus de={de} />}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
       {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."

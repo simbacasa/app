@@ -60,8 +60,8 @@ export default async function OnboardingReview({ searchParams }: {
   const text = de ? deBody : enBody;
   const action = de ? deAction : enAction;
   const review = (key: string) => `/brand-lab/onboarding-review?state=${key}&lang=${lang}`;
-  return <div data-focused-screen className="mx-auto max-w-[43.5rem] px-4 py-8" lang={lang}>
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 text-sm">
+  return <div data-focused-screen className="flex flex-1 flex-col" lang={lang}>
+    <div className="mx-auto mb-4 flex w-[calc(100%-2rem)] max-w-[40rem] flex-wrap items-start justify-between gap-3 text-sm">
       <details>
         <summary className="v6-link min-h-9 cursor-pointer">{de ? "Vorschau auswählen" : "Choose a review state"}</summary>
         <nav className="grid gap-2 pb-2" aria-label="Design review">
@@ -76,22 +76,23 @@ export default async function OnboardingReview({ searchParams }: {
         choices={{ attempt: undefined, request: undefined, stripe: true, didit: true, canSwitch: false }}
         german={de} unavailable={false} applicationHref={review("pending")} /></div> :
       state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
-      state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
-      state === "annual-selection" ? <section className="onboarding-panel onboarding-panel-wide space-y-3">
+      state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} identityConfirmed={state === "pending-confirmed"} identitySubmitted={state === "pending"} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
+      state === "annual-selection" ? <section className="onboarding-panel space-y-3">
         <h1 className="v6-h1">{membershipCopy[lang].title}</h1>
         <h2 className="v6-h2">{de ? "Wähle deinen Roar." : "Choose your roar."}</h2>
         <MembershipPicker editorial locale={lang} taxNote={de ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT."} />
       </section> :
-      state === "annual-processing" ? <section className="onboarding-panel space-y-3">
+      state === "annual-processing" ? <section className="onboarding-panel onboarding-centred space-y-3 text-center">
         <h1 className="v6-h1">{de ? "Deine Mitgliedschaft" : "Your membership"}</h1>
         <p role="status">{membershipCopy[lang].processing}</p>
       </section> :
       state === "annual-confirmed" ? <MembershipCelebration onboarding locale={lang} periodEnd={new Date("2027-12-25T12:00:00Z")} cents={2000} /> :
       state === "free-activation" || state === "paid-activation" || state === "joining-processing" || state === "profile-active" ?
-        <CommunityActivationWindow de={de} active={state === "profile-active"}>
+        <CommunityActivationWindow de={de} active={state === "profile-active"} centred={state === "profile-active" || state === "joining-processing"}>
           {state === "profile-active" ? <CommunityActivationActions de={de} /> :
             state === "joining-processing" ? <JoiningPaymentStatus de={de} /> : <div inert className="space-y-3">{state === "paid-activation" && <JoiningContributionIntro de={de} />}<JoiningCheckoutForm de={de} checkout={state === "paid-activation"} /></div>}
         </CommunityActivationWindow> :
+      state === "followup" ? <div inert><ApplicationFollowupForm question={de ? "Was möchtest du über deine Pläne erzählen?" : "What would you like to tell us about your plans?"} requestedAt={new Date("2026-12-16T12:00:00Z")} de={de} retry={false} returnTo="join" /></div> :
       state === "regular" && !de ? <ApplicationJourney code={null} continueHref={review("identity")} profile={null} preview /> :
       state === "regular" || state === "incomplete" ? <div inert><JoinForm de={de} code={null} continueHref="/join" firstName="Alex" defaultApplication={state === "incomplete" ? { motivation: de ? "Ich suche einen Ort für einen längeren Besuch." : "I’m looking for somewhere to stay for a longer visit.", socialUrl: null } : null} /></div> :
         <section className="special-window border border-petrol bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
@@ -106,7 +107,6 @@ export default async function OnboardingReview({ searchParams }: {
             {text && (state === "identity-retry" ? <RetroError>{text}</RetroError> : <p className="text-sm text-ink-muted">{text}</p>)}
             {state === "identity" || state === "identity-retry" ? <div inert><IdCheckForm de={de} backHref={review("regular")} next={review("pending")} /></div> : null}
             {state === "approved-email" && <div inert><AccountEmailForm pending="alex@example.invalid" de={de} /></div>}
-            {state === "followup" && <div inert><ApplicationFollowupForm question={de ? "Was möchtest du über deine Pläne erzählen?" : "What would you like to tell us about your plans?"} requestedAt={new Date("2026-12-16T12:00:00Z")} de={de} retry={false} returnTo="join" /></div>}
             {state === "rejected" && <ContactUs topic="account" context="application"
               label={de ? "Kontaktiere uns" : "Contact us"} className="btn btn-primary" />}
             {action && <Link className="btn btn-primary" href={state === "welcome" ? "/#noticeglobe-heading" : review("regular")}>{action}</Link>}

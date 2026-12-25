@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { useRouter } from "next/navigation";
 import { PROFILE_QUESTIONS_HEADING, profilePromptKeys, profilePrompts, profilePromptsDe, type ProfileAnswers, type ProfilePromptKey } from "@/lib/profile-prompts";
 import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/lion-avatars";
-import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
+import { stickerColours, stickerFramePalette, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
 import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, PROFILE_BIO_LIMIT_MESSAGE, PROFILE_BIO_MAX, profileTextLength } from "@/lib/profile-text";
 import { ApplicationJourneyArt } from "./application-journey-art";
@@ -179,14 +179,16 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
                 {invalidName && <span id={`${id}-name-error`} className="mt-1 block text-sm text-petrol">{invalidName}</span>}
               </label>
 
-              <fieldset>
+              <fieldset className={styles.colourPicker}>
                 <legend className="label">Frame colour</legend>
-                <div className="grid max-w-72 grid-cols-6 gap-1">
-                  {(Object.keys(stickerColours) as (keyof typeof stickerColours)[]).map(colour => (
+                {!Object.hasOwn(stickerFramePalette, sticker.colour) &&
+                  <span className="sr-only">Current frame colour: {stickerColours[sticker.colour].label}</span>}
+                <div className={styles.colourSwatches}>
+                  {(Object.keys(stickerFramePalette) as (keyof typeof stickerFramePalette)[]).map(colour => (
                     <button key={colour} type="button" aria-label={stickerColours[colour].label}
                       aria-pressed={sticker.colour === colour} title={stickerColours[colour].label}
                       onClick={() => setSticker({ colour, pattern: "plain" })}
-                      className="group grid min-h-11 min-w-0 place-items-center outline-offset-2 focus-visible:outline-2 focus-visible:outline-petrol">
+                      className="group grid min-h-11 min-w-11 place-items-center outline-offset-2 focus-visible:outline-2 focus-visible:outline-petrol">
                       <span aria-hidden="true"
                         className="grid size-9 max-w-full place-items-center border border-petrol font-retro text-lg text-petrol shadow-[inset_1px_1px_#ffffff80] group-hover:outline group-hover:outline-offset-2 group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2"
                         style={{ backgroundColor: stickerColours[colour].colour }}>

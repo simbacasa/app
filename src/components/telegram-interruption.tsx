@@ -7,7 +7,7 @@ export function TelegramInterruption({ retry, reason, de = false }: {
   de?: boolean;
 }) {
   const membership = reason === "membership";
-  return <div className="grid min-h-[min(34rem,65dvh)] place-items-center">
+  return <div className="onboarding-centred w-full">
     <TelevisionInterruption message="SIGNAL INTERRUPTED" headline={de ? "Eine kleine Störung." : "A little hiccup."}
       actions={<>
         <a href={retry} className="btn btn-primary">{de ? "Erneut versuchen" : "Try again"}</a>

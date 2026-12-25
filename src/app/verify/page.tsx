@@ -12,7 +12,6 @@ import { communityActivationPending, eligibleForActivation } from "@/lib/communi
 import { accountEmailNeeded } from "@/lib/onboarding-progress";
 import { CompletionBanner } from "@/components/v6/completion-banner";
 import { ApplicationTransmission } from "@/components/v6/application-transmission";
-import { BackToSimbaCasa } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { ID_UPLOAD_UNAVAILABLE, idPhotoUploadsAvailable } from "@/lib/id-photo-storage";
 import Link from "next/link";
@@ -54,7 +53,7 @@ export default async function VerifyPage({ searchParams }: {
       : /^\/requests\/new(?:[?#]|$)/.test(destination) ? "Continue to your search post"
       : next === "/" ? "Explore the community" : "Pick up where you left off";
     return (
-      <section className="onboarding-panel v6-moment" aria-labelledby="application-approved">
+      <section className="onboarding-panel onboarding-centred v6-moment" aria-labelledby="application-approved">
           <CompletionBanner key={user.idCheckedAt?.getTime()} scene="welcome" locale={de ? "de" : "en"} approvalStamp={user.idCheckedAt?.getTime()} />
           <div className="px-5 py-6 sm:p-8">
             <h1 id="application-approved" className="v6-h1">{de ? `Willkommen${user.name?.trim() ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}!` : `Welcome home${user.name?.trim() ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}!`}</h1>
@@ -81,13 +80,8 @@ export default async function VerifyPage({ searchParams }: {
     </>;
   }
   if (pending) {
-    return (
-      <div className="mx-auto max-w-xl px-5 pt-10 pb-12 sm:pt-16">
-        <BackToSimbaCasa de={de} />
-        <ApplicationTransmission de={de} emailConfirmed={Boolean(user.accountEmailVerifiedAt)} emailHref={verifyEmail ? verificationLink : undefined} />
-        {withdrawal}
-      </div>
-    );
+    return <ApplicationTransmission de={de} identitySubmitted emailConfirmed={Boolean(user.accountEmailVerifiedAt)}
+      emailHref={verifyEmail ? verificationLink : undefined}>{withdrawal}</ApplicationTransmission>;
   }
   if (identitySandboxTester(user.id)) {
     let choices = await identitySandboxChoices(user.id);
@@ -105,8 +99,7 @@ export default async function VerifyPage({ searchParams }: {
   }
   const showUpload = idPhotoUploadsAvailable();
   return (
-    <section className="onboarding-panel" aria-labelledby="identity-check-heading">
-        <BackToSimbaCasa de={de} />
+    <section className="onboarding-panel onboarding-centred" aria-labelledby="identity-check-heading">
         {showUpload && <ApplicationScene scene="identity" />}
         <div className="px-4 py-4 sm:p-5">
           <div className="mb-2 flex items-center justify-end gap-2">

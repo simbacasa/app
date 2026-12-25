@@ -1,5 +1,5 @@
 import { ProfileSticker } from "@/components/profile-sticker";
-import { stickerColours, type StickerPreferences } from "@/lib/profile-sticker";
+import { legacyStickerColours, type StickerPreferences } from "@/lib/profile-sticker";
 import { profileStickerFrame } from "@/components/v6/polaroid";
 import Image from "next/image";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
@@ -39,7 +39,7 @@ export function illustratedScene(place: Place, category: Category, de: boolean) 
   };
 }
 
-const characterColours = Object.keys(stickerColours) as StickerPreferences["colour"][];
+const characterColours = Object.keys(legacyStickerColours) as StickerPreferences["colour"][];
 
 function characterSticker(art: string): StickerPreferences {
   const number = Number(art.match(/\d+/)?.[0] ?? 1);

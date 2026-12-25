@@ -97,7 +97,7 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
     <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
       : "I agree to an automated comparison of my selfie with the photo on my ID."}</span>
   </label>;
-  return <section className="onboarding-panel" lang={lang} aria-labelledby="hosted-identity-heading">
+  return <section className="onboarding-panel onboarding-centred" lang={lang} aria-labelledby="hosted-identity-heading">
       {!backAction && <BackToSimbaCasa de={de} />}
       <div className={styles.art}>{poster
         // eslint-disable-next-line @next/next/no-img-element

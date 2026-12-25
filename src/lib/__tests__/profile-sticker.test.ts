@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stickerColours, stickerPreferences } from "../profile-sticker";
+import { stickerColours, stickerFramePalette, stickerPreferences } from "../profile-sticker";
 import { profileSchema } from "../validation";
 
 describe("member profile stickers", () => {
@@ -13,6 +13,13 @@ describe("member profile stickers", () => {
     expect(stickerPreferences(saved)).toEqual({ colour: "sage", pattern: "plain" });
     expect(saved.pattern).toBe(pattern);
     expect(profileSchema.safeParse({ profileSticker: saved }).success).toBe(false);
+  });
+
+  it("offers eight frame colours while preserving all six historical shades", () => {
+    expect(Object.keys(stickerFramePalette)).toHaveLength(8);
+    expect(["ivory", "sage", "blue", "lavender", "peach", "buttermilk"].map(
+      colour => stickerColours[stickerPreferences({ colour }).colour].colour,
+    )).toEqual(["#FAF6EF", "#A9CBBF", "#A4C9CF", "#B9B3D2", "#EAC9A5", "#E8CF84"]);
   });
 
   it("accepts every approved colour without requiring a pattern", () => {

@@ -30,11 +30,11 @@ export function AccountEmailForm({ address, pending, initialAddress, de = false 
   }
   return <form className="space-y-3" onSubmit={submit}>
     {address && pending && address !== pending && <p className="text-sm break-words">{de ? "Bestätigte Adresse" : "Verified address"} · {address}</p>}
-    <label className="block">
+    <label className="block text-left">
       <span className="label">{de ? "E-Mail-Adresse" : "Email address"}</span>
       <input className="field" required autoComplete="email" type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} />
     </label>
-    <p className="text-sm text-ink-muted">{de ? "Damit dein Konto unabhängig von Telegram erreichbar bleibt." : "To keep your account accessible, independently of Telegram."}</p>
+    <p className="text-left text-sm text-ink-muted">{de ? "Damit dein Konto unabhängig von Telegram erreichbar bleibt." : "To keep your account accessible, independently of Telegram."}</p>
     <button className="btn btn-primary" type="submit" disabled={busy}>{pending === email
       ? (de ? "Bestätigung erneut senden" : "Resend confirmation") : (de ? "Bestätigungslink senden" : "Send confirmation link")}</button>
     {message && <p className="text-sm" role="status">{message}</p>}
