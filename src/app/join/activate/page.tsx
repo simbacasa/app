@@ -3,7 +3,7 @@ import { joiningTaxNote } from "@/lib/membership-tax";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { JoiningPaymentStatus } from "@/components/joining-payment-status";
-import { JoiningCheckoutForm } from "@/components/joining-checkout-form";
+import { JoiningCheckoutForm, JoiningContributionIntro } from "@/components/joining-checkout-form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
@@ -33,7 +33,6 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
   const checkout = joiningCheckoutEnabled() && query.status !== "unavailable";
   const vatNote = joiningTaxNote(de ? "de" : "en");
   return <CommunityActivationWindow de={de}>
-      <p>{de ? "Deine Bewerbung wurde angenommen. Schön, dass du da bist!" : "We're glad you're joining SimbaCasa. Just a few more steps and you're ready to go."}</p>
       {pending && <JoiningPaymentStatus de={de} />}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
       {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."
@@ -43,14 +42,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
         <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
       {!pending && <section className="space-y-3 border-t border-petrol/20 pt-3 sm:space-y-4 sm:pt-4"
         aria-label={de ? "Einmaliger Beitrag" : "One-time contribution"}>
-        {checkout ? <div className="space-y-1">
-          <h2 className="font-serif text-2xl leading-tight text-petrol">
-            {de ? "Ein kleiner Beitrag hilft viel." : "A little goes a long way."}
-          </h2>
-          <p>{de ? "Hilf uns, die Identitätsprüfung zu finanzieren und SimbaCasa weiterzuentwickeln."
-            : "To help us cover verification costs and keep SimbaCasa running, we suggest a one-time contribution of €5."}</p>
-          {!de && <p>Give what feels right for you.</p>}
-        </div> : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
+        {checkout ? <JoiningContributionIntro de={de} /> : <p>{de ? "Beiträge sind gerade nicht möglich. Du kannst kostenlos beitreten."
           : "Contributions aren't available right now. You can join for free."}</p>}
         <JoiningCheckoutForm de={de} next={next} checkout={checkout} />
         {checkout && <p className="text-center text-sm italic text-ink-muted">
