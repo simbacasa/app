@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { usePageNavigationLoading } from "./page-navigation-loading";
 import { PostChooserTrigger } from "./post-chooser";
 import { LionSeal } from "./lion-seal";
 import { useNavTabOverride } from "./nav-tab";
@@ -25,6 +26,7 @@ export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [navigating, startNavigation] = useTransition();
+  usePageNavigationLoading(navigating);
   const [destination, setDestination] = useState<string | null>(null);
   const requested = useRef<string | null>(null);
 

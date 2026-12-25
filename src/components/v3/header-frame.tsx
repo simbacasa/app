@@ -1,7 +1,7 @@
 "use client";
 
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { generalInterfaceLanguage } from "@/lib/interface-language";

@@ -4,7 +4,7 @@ import { joiningWelcomeCookie, onboardingReturnPath } from "@/lib/onboarding-ret
 import { onboardingEntryPath, onboardingReady } from "@/lib/onboarding-progress";
 import { JoiningPaymentStatus } from "@/components/joining-payment-status";
 import { JoiningCheckoutForm, JoiningContributionIntro } from "@/components/joining-checkout-form";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { ConsumeJoiningWelcome } from "@/components/consume-joining-welcome";

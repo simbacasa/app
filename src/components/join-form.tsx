@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { useEffect, useRef, useState } from "react";

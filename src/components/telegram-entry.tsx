@@ -2,7 +2,7 @@ import { InvitationLanding } from "./onboarding-intros";
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import Link from "next/link";
+import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { Suspense, type ReactNode } from "react";
 import { ApplicationScene } from "./v6/application-scene";
 import { SignInForm } from "./sign-in-form";
