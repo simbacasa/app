@@ -136,7 +136,9 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
           {de ? "Zu meiner Bewerbung" : "View my application"}
         </Link>}
         {showActions && didit && <IdentityStartForm action="/api/id-check/didit-sandbox/start" lang={lang}
-          label={startLabel} buttonClassName={screen === "processing" ? "btn btn-secondary w-full" : styles.primary} />}
+          label={startLabel} buttonClassName={screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
+          {consent}
+        </IdentityStartForm>}
         {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
           label={stripeAttempt || !didit ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}
           buttonClassName={didit || screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>

@@ -28,7 +28,7 @@ const workflow = randomUUID();
 const scope = randomUUID();
 const secret = "synthetic-recovery-secret";
 
-const form = (fields: Record<string, string> = {}) =>
+const form = (fields: Record<string, string> = { automatedMatching: "yes" }) =>
   new Request(base, { method: "POST", headers: { origin: base }, body: new URLSearchParams(fields) });
 
 function diditMessage(sessionId: string, status: string) {
