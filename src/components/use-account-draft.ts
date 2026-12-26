@@ -11,6 +11,7 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
   const [baseline, setBaseline] = useState<string>();
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [failure, setFailure] = useState("");
+  const failed = useRef<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const capture = useCallback((value: string) => {
@@ -45,6 +46,7 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
         setStatus("saved");
         return next;
       } catch (error) {
+        failed.current = value;
         setFailure(error instanceof Error ? error.message : "Couldn’t save. Try again.");
         setStatus("error");
         throw error;
@@ -56,7 +58,9 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
 
   const dirty = snapshot !== undefined && snapshot !== baseline;
   useEffect(() => {
-    if (!snapshot || !dirty || paused || status === "saving" || status === "error") return;
+    if (!snapshot || !dirty || paused || status === "saving") return;
+    // After a failed save, wait for the next edit before trying again.
+    if (status === "error" && failed.current === snapshot) return;
     const timeout = setTimeout(() => { void save(snapshot).catch(() => undefined); }, 1400);
     return () => clearTimeout(timeout);
   }, [dirty, paused, save, snapshot, status]);
