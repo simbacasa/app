@@ -18,10 +18,10 @@ describe("launch language routing", () => {
     },
   );
 
-  it("allows explicit About and Join translations independently of the legal language", () => {
+  it("allows the explicit About translation independently of the legal language", () => {
     expect(navigate("/about?lang=de", "en").headers.get("location")).toBeNull();
     expect(navigate("/about?lang=en", "de").headers.get("location")).toBeNull();
-    expect(navigate("/join?lang=de", "en").headers.get("location")).toBeNull();
+    expect(navigate("/join?lang=de&step=telegram", "en").headers.get("location")).toBe(`${origin}/join?step=telegram`);
     expect(navigate("/join", "de").headers.get("location")).toBeNull();
   });
 
