@@ -65,6 +65,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
       ] },
       { id: "moderation", title: "8. Reporting and moderation", body: [
         "Use “Report this listing” on a post or “Report this member” on a profile to report illegal content or breaches of these terms. You can also write to hello@simbacasa.com, even without an account. Explain the issue and provide the link or another precise location if possible. We review reports and may hide or remove posts, restrict features or suspend accounts based on severity, repetition and urgency. Where practical we give members the opportunity to respond. We give affected members reasons and information about available remedies as required by law. For questions or to challenge a decision, write to hello@simbacasa.com.",
+        "We may end your membership without notice for good cause, such as a serious or repeated breach of these terms. Your access then ends and no further payments are taken. We refund the unused days of your current paid period to your original payment method. If we suspend your account, your paid period keeps running and we don’t refund it. We don’t charge a renewal while you are suspended. Your statutory rights, including withdrawal, are unaffected.",
       ] },
       { id: "statutory-rights", title: "9. Statutory rights", body: [
         "Statutory rules on service defects and liability apply.",
@@ -115,6 +116,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
       ] },
       { id: "de-moderation", title: "8. Meldungen und Moderation", body: [
         "Über „Beitrag melden“ bei einem Beitrag oder „Report this member“ in einem Profil kannst du rechtswidrige Inhalte sowie Verstöße gegen diese Bedingungen melden. Du kannst auch an hello@simbacasa.com schreiben, selbst ohne Konto. Beschreibe den Grund und gib möglichst den Link oder eine andere eindeutige Fundstelle an. Wir prüfen Meldungen und können je nach Schwere, Wiederholung und Dringlichkeit Beiträge ausblenden oder entfernen, Funktionen einschränken oder Konten sperren. Soweit möglich geben wir Gelegenheit zur Stellungnahme. Betroffene erhalten nach Maßgabe der gesetzlichen Vorgaben eine Begründung und Informationen zu verfügbaren Rechtsbehelfen. Rückfragen und Beschwerden zu einer Entscheidung richtest du an hello@simbacasa.com.",
+        "Aus wichtigem Grund können wir deine Mitgliedschaft fristlos beenden, etwa bei einem schweren oder wiederholten Verstoß gegen diese Bedingungen. Dein Zugang endet dann und wir buchen nichts mehr ab. Die ungenutzten Tage des laufenden bezahlten Zeitraums erstatten wir über dein ursprüngliches Zahlungsmittel. Wenn wir dein Konto sperren, läuft dein bezahlter Zeitraum weiter und wir erstatten ihn nicht. Solange dein Konto gesperrt ist, buchen wir keine Verlängerung ab. Deine gesetzlichen Rechte, auch das Widerrufsrecht, bleiben unberührt.",
       ] },
       { id: "de-gesetzliche-rechte", title: "9. Gesetzliche Rechte", body: [
         "Für unsere Leistungen gelten die gesetzlichen Mängel- und Haftungsregeln.",

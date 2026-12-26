@@ -36,6 +36,8 @@ export const membershipTermsAnnual = {
       ? paragraph.replace("Eligible members publish free during the platform’s first six weeks.", "Eligible members can publish for free during the first six weeks after launch.")
       : index === 4
       ? "New publications after the free launch require active publishing access. Each protected launch post can be maintained or edited without paid membership, subject to normal listing rules. Eligible paid posts can be edited during their seven-day visibility grace. Taking down or completing a post is free. A successful home connection carries no charge."
+      : index === 6
+      ? `${paragraph} We may end your membership without notice for good cause, such as a serious or repeated breach of these terms. Your access then ends and no further payments are taken. We refund the unused days of your current paid period to your original payment method. If we suspend your account, your paid period keeps running and we don’t refund it. We don’t charge a renewal while you are suspended. Your statutory rights, including withdrawal, are unaffected.`
       : paragraph]),
   de: membershipTermsMonthly.de.map(([heading, paragraph], index) => [heading, index === 0
     ? paragraph.replace(
@@ -51,5 +53,7 @@ export const membershipTermsAnnual = {
       ? paragraph.replace("Berechtigte Mitglieder können in den ersten sechs Wochen der Plattform kostenlos veröffentlichen.", "Berechtigte Mitglieder können in den ersten sechs Wochen nach dem Start kostenlos Beiträge veröffentlichen.")
       : index === 4
       ? "Neue Veröffentlichungen nach der Startphase brauchen eine aktive Veröffentlichungsberechtigung. Geschützte Startbeiträge kannst du nach den üblichen Beitragsregeln ohne bezahlte Mitgliedschaft pflegen und bearbeiten. Berechtigte bezahlte Beiträge kannst du während der siebentägigen Übergangsfrist bearbeiten. Beiträge zu deaktivieren oder abzuschließen bleibt kostenlos. Wenn sich über SimbaCasa ein Aufenthalt ergibt, fällt dafür keine Gebühr an."
+      : index === 6
+      ? `${paragraph} Aus wichtigem Grund können wir deine Mitgliedschaft fristlos beenden, etwa bei einem schweren oder wiederholten Verstoß gegen diese Bedingungen. Dein Zugang endet dann und wir buchen nichts mehr ab. Die ungenutzten Tage des laufenden bezahlten Zeitraums erstatten wir über dein ursprüngliches Zahlungsmittel. Wenn wir dein Konto sperren, läuft dein bezahlter Zeitraum weiter und wir erstatten ihn nicht. Solange dein Konto gesperrt ist, buchen wir keine Verlängerung ab. Deine gesetzlichen Rechte, auch das Widerrufsrecht, bleiben unberührt.`
       : paragraph.replace("monatlichen Zahlung", "jährlichen Zahlung").replace("offene Monatsbeitrag", "offene Jahresbeitrag")]),
 };
