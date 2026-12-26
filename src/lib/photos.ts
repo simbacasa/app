@@ -43,12 +43,16 @@ export function listingPhotoError(keys: string[], userId: string, existing: stri
       (keys.length > existing.length || keys.some((key) => !existing.includes(key)))) {
     return `Add up to ${MAX_PHOTOS_PER_LISTING} photographs.`;
   }
-  const prefix = `uploads/${userId}/`;
-  if (keys.some((key) => !existing.includes(key) &&
-      (!key.startsWith(prefix) || !/^[0-9a-f-]{36}\.jpg$/.test(key.slice(prefix.length))))) {
+  if (keys.some((key) => !existing.includes(key) && !isOwnListingUpload(key, userId))) {
     return "Upload your photographs again before saving this listing.";
   }
   return null;
+}
+
+/** Was this key issued to this member by listingUploadKey()? */
+export function isOwnListingUpload(key: string, userId: string) {
+  const prefix = `uploads/${userId}/`;
+  return key.startsWith(prefix) && /^[0-9a-f-]{36}\.jpg$/.test(key.slice(prefix.length));
 }
 
 /** Opaque, unguessable object key. Listing id is a prefix so cleanup is easy. */
@@ -123,6 +127,30 @@ export async function deletePhoto(key: string, bucket: string = requireEnv("R2_B
   if (!response.ok && response.status !== 404) {
     throw new Error(`Could not delete photo ${key}: ${response.status}`);
   }
+}
+
+/** Every photo members have uploaded for a listing or draft, whether or not something still uses it. */
+export async function* storedListingUploads(bucket: string = requireEnv("R2_BUCKET")) {
+  let after: string | undefined;
+  do {
+    const url = new URL(objectUrl(bucket, ""));
+    url.searchParams.set("list-type", "2");
+    url.searchParams.set("prefix", "uploads/");
+    if (after) url.searchParams.set("start-after", after);
+    const response = await r2Client().fetch(url);
+    if (!response.ok) throw new Error(`Could not list stored photos: ${response.status}`);
+    const xml = await response.text();
+    after = undefined;
+    for (const [, entry] of xml.matchAll(/<Contents>([^]*?)<\/Contents>/g)) {
+      const key = /<Key>(.*?)<\/Key>/.exec(entry)?.[1];
+      const uploaded = /<LastModified>(.*?)<\/LastModified>/.exec(entry)?.[1];
+      if (!key || !uploaded) continue;
+      after = key;
+      const owner = /^uploads\/([A-Za-z0-9_-]+)\/[0-9a-f-]{36}\.jpg$/.exec(key)?.[1];
+      if (owner) yield { key, owner, uploadedAt: new Date(uploaded) };
+    }
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) after = undefined;
+  } while (after);
 }
 
 export function isListingPhotoKey(key: string) {

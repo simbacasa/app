@@ -98,6 +98,8 @@ describe("privacy", () => {
       "app/admin/page.tsx",
       "db/schema.ts",
       "lib/bot.ts", // only to tell admins that a flag was opened
+      "lib/data-retention-policy.ts", // only how long it is kept
+      "lib/data-retention.ts", // only its number and date, to delete it on time
       "lib/stay-feedback.ts",
     ]);
   });

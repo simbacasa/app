@@ -31,6 +31,7 @@ vi.mock("@/lib/bot", () => ({
   retryTelegramPosts: ok("retryTelegramPosts"),
 }));
 vi.mock("@/lib/account-deletion", () => ({ processDeletionCleanup: ok("processDeletionCleanup") }));
+vi.mock("@/lib/data-retention", () => ({ runDataRetention: ok("runDataRetention", { mode: "list", counts: {}, failed: [] }) }));
 vi.mock("@/lib/match-notifications", () => ({ sendDailyMatchNotifications: ok("sendDailyMatchNotifications") }));
 vi.mock("@/lib/member-notices", () => ({ sendMemberNotices: ok("sendMemberNotices") }));
 

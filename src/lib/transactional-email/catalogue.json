@@ -518,5 +518,25 @@
       "window": "Deine Mitgliedschaft",
       "preheader": "Was passiert ist und wie du uns erreichst."
     }
+  },
+  "account-inactive": {
+    "en": {
+      "label": "Unused account",
+      "subject": "Would you like to keep your SimbaCasa account?",
+      "heading": "Still with us?",
+      "intro": "You haven’t visited SimbaCasa for almost two years. We’ll delete your account soon unless you’d like to keep it.",
+      "action": "Keep my account",
+      "window": "Your account",
+      "preheader": "Sign in once to keep your account."
+    },
+    "de": {
+      "label": "Unused account",
+      "subject": "Möchtest du dein SimbaCasa Konto behalten?",
+      "heading": "Bist du noch dabei?",
+      "intro": "Du warst fast zwei Jahre nicht bei SimbaCasa. Wir löschen dein Konto bald, außer du möchtest es behalten.",
+      "action": "Konto behalten",
+      "window": "Dein Konto",
+      "preheader": "Melde dich einmal an, um dein Konto zu behalten."
+    }
   }
 }

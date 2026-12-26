@@ -126,6 +126,11 @@ export const users = pgTable("users", {
   botDmStatus: text("bot_dm_status", { enum: ["unknown", "ok", "blocked"] }).notNull().default("unknown"),
   isBanned: boolean("is_banned").notNull().default(false),
 
+  /** Last sign-in or visit, recorded at most once a day (src/lib/auth.ts). */
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  /** When we warned them that their unused account will be deleted. */
+  inactivityWarnedAt: timestamp("inactivity_warned_at", { withTimezone: true }),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -306,6 +311,8 @@ export const listings = pgTable("listings", {
   matchChangedAt: bigint("match_changed_at", { mode: "number" }).notNull().default(0),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  /** Set by the database when the status becomes taken or archived. */
+  endedAt: timestamp("ended_at", { withTimezone: true }),
 }, (t) => [
   index("idx_listings_status").on(t.status, t.updatedAt),
   index("idx_listings_price").on(t.pricePerNightCents),
@@ -420,6 +427,7 @@ export const supportRequests = pgTable("support_requests", {
   context: text("context", { enum: ["application", "identity", "activation", "membership"] }),
   status: text("status", { enum: ["new", "in-progress", "resolved"] }).notNull().default("new"),
   notes: text("notes").notNull().default(""),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   notifiedAt: timestamp("notified_at", { withTimezone: true }),
 }, (t) => [index("idx_support_requests_date").on(t.createdAt)]);
@@ -434,8 +442,9 @@ export const reports = pgTable("reports", {
   id: serial("id").primaryKey(),
   /** Null once the reporter deleted their account: the report itself is kept. */
   reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
-  listingId: integer("listing_id").references(() => listings.id, { onDelete: "cascade" }),
-  requestId: integer("request_id").references((): AnyPgColumn => housingRequests.id, { onDelete: "cascade" }),
+  /** Null on a report about a member, and once the reported post is deleted: the report itself is kept. */
+  listingId: integer("listing_id").references(() => listings.id, { onDelete: "set null" }),
+  requestId: integer("request_id").references((): AnyPgColumn => housingRequests.id, { onDelete: "set null" }),
   reportedMemberId: text("reported_member_id").references(() => users.id, { onDelete: "set null" }),
   memberReport: boolean("member_report").notNull().default(false),
   inProgress: boolean("in_progress").notNull().default(false),
@@ -455,12 +464,11 @@ export const reports = pgTable("reports", {
   uniqueIndex("uq_reports_reporter_request").on(t.reporterId, t.requestId),
   index("idx_reports_category_date").on(t.category, t.createdAt),
   uniqueIndex("uq_reports_member_reporter").on(t.reporterId, t.reportedMemberId).where(sql`${t.memberReport}`),
-  check("report_one_target", sql`(${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 0)
-    OR (NOT ${t.memberReport} AND num_nonnulls(${t.listingId}, ${t.requestId}) = 1)`),
+  check("report_one_target", sql`num_nonnulls(${t.listingId}, ${t.requestId}) <= CASE WHEN ${t.memberReport} THEN 0 ELSE 1 END`),
   check("report_category_matches_target", sql`
     ${t.category} IS NULL
-    OR (${t.listingId} IS NOT NULL AND ${t.category} IN ('scam', 'outdated', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))
-    OR (${t.requestId} IS NOT NULL AND ${t.category} IN ('scam', 'outdated', 'misleading_search', 'commercial_search', 'inappropriate_search', 'other'))
+    OR (${t.requestId} IS NULL AND ${t.category} IN ('scam', 'outdated', 'no_permission', 'commercial_offer', 'unfair_price', 'other'))
+    OR (${t.listingId} IS NULL AND ${t.category} IN ('scam', 'outdated', 'misleading_search', 'commercial_search', 'inappropriate_search', 'other'))
   `),
   check("report_other_requires_details", sql`${t.category} IS DISTINCT FROM 'other' OR ${t.reason} ~ '[^[:space:]]'`),
 ]);
@@ -535,6 +543,8 @@ export const housingRequests = pgTable("housing_requests", {
 
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  /** Set by the database when the status becomes found, closed or expired. */
+  endedAt: timestamp("ended_at", { withTimezone: true }),
 }, (t) => [
   index("idx_requests_seeker").on(t.seekerId, t.updatedAt),
   index("idx_requests_open").on(t.status, t.checkOut),
@@ -788,6 +798,16 @@ export const membershipBillingMail = pgTable("membership_billing_mail", {
   payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string; design?: EmailDesign }>(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
+
+/** Contract emails of deleted accounts. The law asks for them; nothing else of the account is kept. */
+export const keptContractEmails = pgTable("kept_contract_emails", {
+  key: text("key").primaryKey(),
+  kind: text("kind").notNull(),
+  recipient: text("recipient").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+}, (t) => [index("kept_contract_emails_sent_idx").on(t.sentAt)]);
 
 export const accountEmailChallenges = pgTable("account_email_challenges", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),

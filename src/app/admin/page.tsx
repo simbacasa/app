@@ -1,4 +1,4 @@
-import { removalOverview } from "@/lib/member-removal";
+import { removalOverview, removedNamesakes } from "@/lib/member-removal";
 import { profilePrompts } from "@/lib/profile-prompts";
 import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
@@ -269,12 +269,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       return aSince === bSince ? 0 : aSince - bSince;
     });
   }
-  const [flags, matches, removals] = await Promise.all([
+  const [flags, matches, removals, namesakes] = await Promise.all([
     showMembers ? listHqSafetyFlags() : [],
     reviewing ? matchHqSafetyFlags(visibleQueue.filter(entry => entry.community).map(entry => entry.person.id)) : [],
     showMembers ? removalOverview() : { removed: new Set<string>(), refunds: new Map<string, number>() },
+    removedNamesakes(reviewing ? visibleQueue.filter(entry => entry.community).map(entry => entry.person.id) : []),
   ]);
-  if (matches.length) await recordHqAudit(admin.id, "safety-matches-reviewed");
+  if (matches.length || namesakes.size) await recordHqAudit(admin.id, "safety-matches-reviewed");
   if (showMembers && (memberStatus === "flagged" || memberStatus === "deleted")) await recordHqAudit(admin.id, "safety-register-reviewed");
   const flagsByMember = new Map(flags.map(flag => [flag.memberId, flag]));
   const matchesByApplicant = new Map<string, typeof matches>();
@@ -413,6 +414,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {match.context && <span className="block whitespace-pre-wrap">{match.context}</span>}
                 </p>)}
               </div>}
+              {namesakes.get(person.id)?.map(removal => <div key={removal.id} className="my-3 border border-petrol bg-paper p-3 text-sm">
+                <p className="font-medium">Same name as a member we removed on {date(removal.at)}</p>
+                <p>It may be someone else. Compare the two before you decide.</p>
+                {owner && removal.reason && <p className="break-words">Reason: {removal.reason}</p>}
+                {owner && <Link href={hqMemberUrl(removal.id)} className="v6-link">Open the removed member</Link>}
+              </div>)}
               {currentProvider && person.idCheckStatus !== "verified" && <div className="text-sm">
                 <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
                   className="v6-link inline-flex min-h-11 items-center">Check {currentProvider} status</Link>
@@ -510,6 +517,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               ? <p className="font-medium">{report.reportedMemberId
                 ? <Link className="v6-link" href={`/admin?view=members&member=${encodeURIComponent(report.reportedMemberId)}#members`}>Member report</Link>
                 : "Member report · deleted account"}</p>
+              : !listing && !search ? <p className="font-medium">Report about a deleted post</p>
               : <Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
                   className="font-medium hover:underline">
                   {listing?.title ?? `Home search in ${search?.city ?? ""}`}
@@ -544,7 +552,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <div className="mt-3 space-y-2">
             {closed.map(({ report, listing, search, reporter, host, dispatch }) => (
               <article key={report.id} className="card p-4">
-                <h3 className="font-medium">{listing?.title ?? search?.city ?? "Member report"}</h3>
+                <h3 className="font-medium">{listing?.title ?? search?.city ?? (report.memberReport ? "Member report" : "Report about a deleted post")}</h3>
                 <p className="text-sm text-ink-muted">{date(new Date(report.createdAt))} · {reporter ? who(reporter) : "Deleted account"}
                   {host ? ` · Reported member: ${who(host)}` : ""}</p>
                 <p className="text-sm">{report.status === "dismissed" ? "Dismissed" : "Action recorded"}
@@ -713,7 +721,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </details>}
               </div>
               <HqMemberActions target={person.id} name={who(person)} profile={hqMemberUrl(person.id)}
-                choices={choices} impact={{ offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus, refundCents: removals.refunds.get(person.id) ?? 0 }} />
+                choices={choices} impact={{ removed: removals.removed.has(person.id), offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus, refundCents: removals.refunds.get(person.id) ?? 0 }} />
             </div>;
           })}
         {(memberStatus === "deleted" || memberStatus === "flagged") && flags.filter(flag => flag.retainedAt && !query).map(flag =>

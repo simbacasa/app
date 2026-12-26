@@ -10,10 +10,12 @@ import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./ident
  *  1. One transaction (the member's users row locked):
  *     - their offers are archived and their searches closed first, so they
  *       leave discovery and matching at once, whatever happens next;
+ *     - contract emails are copied to kept_contract_emails, because the law
+ *       asks us to keep them for longer than the account;
  *     - everything outside the database that must go is queued in
  *       deletion_cleanup: group posts (by post key) and stored files (listing
- *       photos, their uploaded avatar, any ID images) — keys only, no
- *       personal data;
+ *       photos, photos in saved drafts, their uploaded avatar, any ID images) —
+ *       keys only, no personal data;
  *     - the users row is deleted. Foreign keys remove the rest: sessions and
  *       logins (signs them out everywhere), offers, searches, availability,
  *       photo rows, contact reveals, stays they hosted, reviews they wrote or
@@ -25,9 +27,8 @@ import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./ident
  *  3. Anything that failed stays queued and the daily cron retries it, so no
  *     step is silently skipped.
  *
- * Nothing about payments exists yet (no Stripe), so there is nothing to keep
- * for accounting. Legal retention periods are still to be decided: see
- * docs/FIRST_PRIDE_SPRINT_1_HANDOVER.md. No arbitrary periods are applied.
+ * Invoices and payments stay at Stripe. How long everything else is kept is in
+ * src/lib/data-retention-policy.ts.
  *
  * Banned members can't reach this (requireUser refuses them), so a ban can't
  * be undone by deleting and signing up again; admins handle those cases.
@@ -38,10 +39,11 @@ import { billingLock, closeBillingBeforeAccountDeletion } from "./membership-ren
 import { endMembershipWithRefund, removalEmail } from "./member-removal";
 import { sendBillingEmail } from "./billing-email";
 import { contribution } from "./membership-contract";
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { deletionCleanup, housingRequests, listingPhotos, listings, users } from "@/db/schema";
-import { deletePhoto } from "./photos";
+import { deletionCleanup, housingRequests, keptContractEmails, listingPhotos, listings, users } from "@/db/schema";
+import type { Tx } from "./post-limits";
+import { deletePhoto, isOwnListingUpload } from "./photos";
 import { deleteIdPhoto } from "./id-photo-storage";
 import { requireEnv } from "./env";
 import { offerKey, syncTelegramPost, type PostKey } from "./telegram-posts";
@@ -64,17 +66,57 @@ export function ownAvatarKey(image: string | null): string | null {
   return /^avatars\/[\w.-]+$/.test(key) ? key : null;
 }
 
+type CleanupTask = typeof deletionCleanup.$inferInsert;
+
+export const photoTasks = (keys: Iterable<string>): CleanupTask[] =>
+  [...new Set(keys)].map(ref => ({ kind: "r2_object", ref, bucket: "photos" }));
+
+/** Photos in a member's saved drafts. Only keys issued to that member count: a draft is whatever their browser sent. */
+export async function draftPhotoKeys(tx: Tx, ownerId: string, draftId?: string) {
+  const rows = await tx.execute<{ key: string }>(sql`
+    SELECT DISTINCT photo.key FROM publishing_drafts d
+    CROSS JOIN LATERAL jsonb_array_elements_text(
+      CASE WHEN jsonb_typeof(d.snapshot->'photoKeys') = 'array' THEN d.snapshot->'photoKeys' ELSE '[]'::jsonb END) AS photo(key)
+    WHERE d.owner_id = ${ownerId} AND (${draftId ?? null}::uuid IS NULL OR d.id = ${draftId ?? null}::uuid)`);
+  return [...rows].map(row => row.key).filter(key => isOwnListingUpload(key, ownerId));
+}
+
+/** Group messages and stored photos that must go with these posts. */
+export async function postCleanupTasks(tx: Tx, offers: number[], searches: number[]): Promise<CleanupTask[]> {
+  const photos = offers.length
+    ? await tx.select({ key: listingPhotos.r2Key }).from(listingPhotos).where(inArray(listingPhotos.listingId, offers)) : [];
+  return [
+    ...[...offers.map(offerKey), ...searches.map(id => `search:${id}`)].flatMap(ref =>
+      [ref, `${ref}:swap`].map(ref => ({ kind: "telegram_post" as const, ref }))),
+    ...photoTasks(photos.map(photo => photo.key)),
+  ];
+}
+
+/** Contract, cancellation, refund and removal emails that were sent. Reminders and other notices go with the account. */
+async function keepContractEmails(tx: Tx, userId: string) {
+  await tx.execute(sql`
+    INSERT INTO kept_contract_emails (key, kind, recipient, subject, body, sent_at)
+    SELECT m.key, m.kind, coalesce(nullif(m.payload->>'recipient', ''), b.email), m.payload->>'subject',
+      m.payload->>'text', m.sent_at
+    FROM membership_billing_mail m LEFT JOIN membership_billing b ON b.user_id = m.user_id
+    WHERE m.user_id = ${userId} AND m.sent_at IS NOT NULL AND m.payload IS NOT NULL
+      AND (m.kind IN ('contract', 'refund', 'cancellation-date') OR m.key LIKE 'member-removed:%')
+      AND coalesce(nullif(m.payload->>'recipient', ''), b.email) IS NOT NULL
+    ON CONFLICT (key) DO NOTHING`);
+}
+
+/** `stillDue` lets the daily clean-up check again, with the account locked, that it is still due. */
 export async function deleteAccount(userId: string, hq?: {
   actor: string;
   reason?: string;
   retention?: { reason: SafetyReason; context: string };
-}): Promise<DeletionReport> {
+}, stillDue?: (tx: Tx) => Promise<boolean>): Promise<DeletionReport> {
   const db = getDb();
   const plan = await db.transaction(async (tx) => {
     await billingLock(tx, userId);
     const [user] = await tx.execute<{ id: string; image: string | null; id_doc_key: string | null; id_selfie_key: string | null }>(
       sql`SELECT id, image, id_doc_key, id_selfie_key FROM users WHERE id = ${userId} FOR UPDATE`);
-    if (!user) return null;
+    if (!user || (stillDue && !await stillDue(tx))) return null;
     if (hq) {
       await assertHqMemberTarget(tx, userId, hq.actor);
       if (hq.retention) await retainSafetyFlagForDeletion(tx, userId, hq.actor, hq.retention);
@@ -89,9 +131,6 @@ export async function deleteAccount(userId: string, hq?: {
       VALUES (${hq.actor}, 'hq-deletion-refund', ${`${contribution(membership.cents, "en")} · ${membership.refundId}`})`);
 
     const offers = await tx.select({ id: listings.id }).from(listings).where(eq(listings.hostId, userId));
-    const photos = await tx.select({ key: listingPhotos.r2Key }).from(listingPhotos)
-      .innerJoin(listings, eq(listingPhotos.listingId, listings.id))
-      .where(eq(listings.hostId, userId));
     const searches = await tx.select({ id: housingRequests.id }).from(housingRequests)
       .where(eq(housingRequests.seekerId, userId));
 
@@ -100,14 +139,13 @@ export async function deleteAccount(userId: string, hq?: {
     await tx.update(housingRequests).set({ status: "closed", updatedAt: Date.now() })
       .where(eq(housingRequests.seekerId, userId));
 
-    const tasks: (typeof deletionCleanup.$inferInsert)[] = [
-      ...offers.flatMap((o) => [offerKey(o.id), `${offerKey(o.id)}:swap`]
-        .map((ref) => ({ kind: "telegram_post" as const, ref }))),
-      ...searches.flatMap((r) => [`search:${r.id}`, `search:${r.id}:swap`]
-        .map((ref) => ({ kind: "telegram_post" as const, ref }))),
-      ...photos.map((p) => ({ kind: "r2_object" as const, ref: p.key, bucket: "photos" as const })),
-      ...[ownAvatarKey(user.image)].filter((k): k is string => Boolean(k))
-        .map((key) => ({ kind: "r2_object" as const, ref: key, bucket: "photos" as const })),
+    await keepContractEmails(tx, userId);
+    const posts = await postCleanupTasks(tx, offers.map(offer => offer.id), searches.map(search => search.id));
+    const posted = new Set(posts.map(task => task.ref));
+    const avatar = ownAvatarKey(user.image);
+    const tasks: CleanupTask[] = [
+      ...posts,
+      ...photoTasks([...await draftPhotoKeys(tx, userId), ...(avatar ? [avatar] : [])].filter(key => !posted.has(key))),
       ...[user.id_doc_key, user.id_selfie_key].filter((k): k is string => Boolean(k))
         .map((key) => ({ kind: "r2_object" as const, ref: key, bucket: "id" as const })),
     ];
@@ -125,8 +163,12 @@ export async function deleteAccount(userId: string, hq?: {
   if (plan.membership?.cents && plan.membership.email) {
     // The account and its mail queue are gone, so this is sent once, directly.
     const mail = removalEmail(new Date(), plan.membership.cents, null);
-    await sendBillingEmail(`member-deleted:${plan.membership.refundId}`, plan.membership.email, mail.subject, mail.text, mail.design)
-      .catch(() => console.warn("The refund email for a deleted member could not be sent."));
+    const key = `member-deleted:${plan.membership.refundId}`;
+    const sent = await sendBillingEmail(key, plan.membership.email, mail.subject, mail.text, mail.design)
+      .catch(() => { console.warn("The refund email for a deleted member could not be sent."); return false; });
+    if (sent) await db.insert(keptContractEmails).values({
+      key, kind: "refund", recipient: plan.membership.email, subject: mail.subject, body: mail.text, sentAt: new Date(),
+    }).onConflictDoNothing();
   }
   return {
     deleted: true, offersRemoved: plan.offers, searchesRemoved: plan.searches,

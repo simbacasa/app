@@ -22,6 +22,7 @@ const migrations = [
   "0089_search_alert_consents.sql",
   "0090_search_alert_edit_matches.sql",
   "0091_publishing_drafts.sql",
+  "0092_data_retention.sql",
 ];
 const env = process.env;
 

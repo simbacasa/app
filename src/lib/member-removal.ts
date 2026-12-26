@@ -113,6 +113,33 @@ export async function memberRemoval(userId: string, db: Executor = getDb()) {
   return { at: event.at, cents: details.cents ?? 0, reason: details.reason ?? null };
 }
 
+const comparableName = (name: string | null) =>
+  (name ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Applicants who share a name with someone we removed, as a note for the reviewer. It blocks nobody,
+ * because two people can have the same name. The block itself needs no list: a removed member's account
+ * stays, so their Telegram account opens it and their email address can't be used for another one.
+ */
+export async function removedNamesakes(applicantIds: string[]) {
+  const matches = new Map<string, { id: string; at: Date; reason: string | null }[]>();
+  if (!applicantIds.length) return matches;
+  const db = getDb();
+  const [applicants, removals] = await Promise.all([
+    db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, applicantIds)),
+    db.select({ id: users.id, name: users.name, at: membershipBillingEvents.createdAt, details: membershipBillingEvents.details })
+      .from(membershipBillingEvents).innerJoin(users, eq(users.id, membershipBillingEvents.userId))
+      .where(and(eq(membershipBillingEvents.kind, REMOVED), eq(users.isBanned, true))),
+  ]);
+  for (const applicant of applicants) {
+    const name = comparableName(applicant.name);
+    const same = name ? removals.filter(removal => removal.id !== applicant.id && comparableName(removal.name) === name) : [];
+    if (same.length) matches.set(applicant.id, same.map(({ id, at, details }) =>
+      ({ id, at, reason: (details as { reason?: string }).reason ?? null })));
+  }
+  return matches;
+}
+
 /** For HQ: who has been removed, and what each paying member would get back today. */
 export async function removalOverview(now = new Date()) {
   const db = getDb();

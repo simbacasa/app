@@ -47,7 +47,11 @@ function sharedOptions() {
     disabledPaths: ["/update-user"],
 
     databaseHooks: {
-      session: { create: { after: (session) => syncTelegramIdentity(session.userId) } },
+      session: {
+        create: { after: async (session) => { await syncTelegramIdentity(session.userId); await recordVisit(session.userId); } },
+        // A session is renewed at most once a day, when its owner visits.
+        update: { after: (session) => recordVisit(session.userId) },
+      },
     },
 
     /**
@@ -109,6 +113,11 @@ export function getAuth() {
  */
 export function getSessionAuth() {
   return betterAuth({ ...sharedOptions(), plugins: [nextCookies()] });
+}
+
+/** Unused accounts are deleted after two years (src/lib/data-retention-policy.ts), so a visit is remembered by date. */
+async function recordVisit(userId: string): Promise<void> {
+  await getDb().update(schema.users).set({ lastSeenAt: new Date() }).where(eq(schema.users.id, userId));
 }
 
 /**
