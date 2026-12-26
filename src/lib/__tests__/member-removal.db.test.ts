@@ -7,7 +7,7 @@ import { processRenewalEvent } from "../membership-renewal";
 
 const api = vi.hoisted(() => ({
   subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
-  invoices: { retrieve: vi.fn(), voidInvoice: vi.fn() },
+  invoices: { retrieve: vi.fn(), update: vi.fn(), voidInvoice: vi.fn() },
   invoicePayments: { list: vi.fn() },
   refunds: { list: vi.fn(), create: vi.fn() },
   creditNotes: { list: vi.fn(), create: vi.fn(), preview: vi.fn() },
@@ -141,6 +141,18 @@ describe.skipIf(!hasTestDatabase)("removing a paying member", () => {
     expect(await syncSuspendedRenewals()).toBe(1);
     expect(subscription.cancel_at).toBeNull();
     expect((await sql`select cancel_at from membership_billing where user_id=${member}`)[0].cancel_at).toBeNull();
+  });
+
+  it("stops retrying a failed renewal during a suspension and resumes afterwards", async () => {
+    await sql`update membership_billing set status='past_due', failed_invoice_id='in_failed' where user_id=${member}`;
+    subscription.status = "past_due";
+    api.invoices.retrieve.mockResolvedValue({ id: "in_failed", status: "open" });
+    await changeMemberSuspension(member, actor, true, null);
+    expect(await syncSuspendedRenewals()).toBe(1);
+    expect(api.invoices.update).toHaveBeenLastCalledWith("in_failed", { auto_advance: false });
+    await changeMemberSuspension(member, actor, false, "Resolved");
+    await syncSuspendedRenewals();
+    expect(api.invoices.update).toHaveBeenLastCalledWith("in_failed", { auto_advance: true });
   });
 
   it("respects a cancellation, made before or during a suspension", async () => {
