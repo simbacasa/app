@@ -3,7 +3,6 @@ import { LegalDocumentContent, LegalDocumentFrame } from "@/components/legal-doc
 import { LegalSectionPosition } from "@/components/legal-section-position";
 import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
 import { legalNoticeDocuments, privacyDocuments, termsDocuments } from "@/lib/legal-documents";
-import { membershipTermsV04 } from "@/lib/membership-terms-v04";
 
 export const metadata = { title: "Legal · SimbaCasa" };
 
@@ -23,7 +22,6 @@ export default async function LegalPage({ searchParams }: {
   const aliases: Record<string, string> = {
     english: fallback ?? "impressum",
     deutsch: fallback ?? "impressum",
-    jahresmitgliedschaft: "annual-membership",
   };
   const sections = documents.map(([id, translations]) => {
     const doc = translations[locale];
@@ -61,13 +59,6 @@ export default async function LegalPage({ searchParams }: {
         {sections.map(({ id, doc }) => (
           <section key={id} id={id} className="scroll-mt-14" aria-labelledby={`${id}-title`}>
             <LegalDocumentContent doc={doc} lang={locale} sectionTitleId={`${id}-title`} />
-            {id === "terms" && (
-              <section id="annual-membership" lang={locale} className="mt-10 scroll-mt-14 space-y-3">
-                <h3 className="font-medium">{de ? "Bisherige Bedingungen für Jahresmitgliedschaften" : "Previous terms for annual memberships"}</h3>
-                {membershipTermsV04[locale].map(([heading, paragraph]) =>
-                  <section key={heading}><h4 className="font-medium">{heading}</h4><p className="mt-1 text-ink-soft">{paragraph}</p></section>)}
-              </section>
-            )}
           </section>
         ))}
       </div>

@@ -23,7 +23,10 @@ export const membershipTermsMonthly = {
 
 export const membershipTermsAnnual = {
   en: membershipTermsMonthly.en.map(([heading, paragraph], index) => [heading, index === 0
-    ? paragraph.replace("€7", "€5").replace(
+    ? paragraph.replace(
+        /Eligible invitees may browse for free\..*$/,
+        "Once your application is approved and your identity is verified, you can activate your community account. A one-time joining contribution is voluntary. We suggest €5 and you can also join for €0. You don’t need a publishing membership to browse or contact other members.",
+      ).replace(
         "HRB 293058 B. ",
         "HRB 293058 B. SimbaCasa is a home-sharing community with a digital noticeboard where members can publish home offers and searches. Members arrange stays directly with each other. SimbaCasa handles membership payments. Members arrange bookings and pay rent directly to each other. ",
       )
@@ -35,7 +38,10 @@ export const membershipTermsAnnual = {
       ? "New publications after the free launch require active publishing access. Each protected launch post can be maintained or edited without paid membership, subject to normal listing rules. Eligible paid posts can be edited during their seven-day visibility grace. Taking down or completing a post is free. A successful home connection carries no charge."
       : paragraph]),
   de: membershipTermsMonthly.de.map(([heading, paragraph], index) => [heading, index === 0
-    ? paragraph.replace("7 €", "5 €").replace(
+    ? paragraph.replace(
+        /Mit einer gültigen Einladung kannst du kostenlos stöbern\..*$/,
+        "Sobald deine Bewerbung angenommen und deine Identität bestätigt ist, kannst du dein Community-Konto aktivieren. Ein einmaliger Beitrittsbeitrag ist freiwillig. Wir schlagen 5 € vor. Du kannst auch für 0 € beitreten. Zum Stöbern und für die Kontaktaufnahme brauchst du keine Mitgliedschaft zum Veröffentlichen.",
+      ).replace(
         "HRB 293058 B. ",
         "HRB 293058 B. SimbaCasa ist eine Home-Sharing-Community mit einem digitalen Schwarzen Brett für Wohnungsangebote und Gesuche. Aufenthalte vereinbaren die Mitglieder direkt miteinander. SimbaCasa wickelt die Mitgliedsbeiträge ab. Buchungen und Mietzahlungen regeln die Mitglieder direkt untereinander. ",
       )

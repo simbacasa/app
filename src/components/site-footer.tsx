@@ -2,6 +2,7 @@
 
 import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-guide";
 import { ContactUs } from "@/components/contact-us";
+import { FooterMembershipActions } from "@/components/footer-membership-actions";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -30,6 +31,7 @@ export function LocalizedSiteFooter() {
             <ContactUs label={de ? "Kontakt" : "Contact us"} className={adminLinkClass} />
           </div>
         </nav>
+        <FooterMembershipActions de={de} />
         <p className="pb-0.5 text-xs italic">Born in Berlin. At home in the world.</p>
       </div>
       <Image src="/about/berlin-postcard.webp" width={60} height={60} alt=""

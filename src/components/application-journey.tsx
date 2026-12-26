@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationJourneyDraft, type ApplicationProfile } from "@/lib/application-profile";
 import { profilePromptKeys, profilePrompts, type ProfilePromptKey } from "@/lib/profile-prompts";
@@ -162,7 +163,8 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         <label className="flex min-h-11 items-center justify-center gap-2">
           <input type="checkbox" className="accent-petrol" required checked={accepted}
             onChange={event => setAccepted(event.target.checked)} />
-          I’ve read and agree to them.
+          <span>I agree to the House Rules and the{" "}
+            <Link href="/legal?lang=en#terms" className="v6-link" target="_blank" rel="noopener">Terms and Conditions</Link>.</span>
         </label>
         {referred && <InvitationPrivacyNotice language="en" showPrivacyLink={false} />}
       </>}
