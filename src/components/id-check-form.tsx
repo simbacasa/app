@@ -197,7 +197,8 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
   const fileLabelClass = "btn btn-secondary cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol peer-disabled:pointer-events-none peer-disabled:opacity-60";
 
   return (
-    <section className="card space-y-4 p-5" aria-labelledby={`${inputId}-heading`}>
+    <section className="card space-y-4 p-5" data-unsaved={(busy !== "sent" && Boolean(photos.doc || photos.selfie)) || undefined}
+             aria-labelledby={`${inputId}-heading`}>
 
       <div>
         <h2 className="v6-h2" id={`${inputId}-heading`} ref={heading} tabIndex={-1}>{de ? (slot === "doc" ? "Fotografiere deinen Ausweis." : "Mach ein Selfie.") : step.title}</h2>

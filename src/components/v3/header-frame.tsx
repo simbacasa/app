@@ -11,6 +11,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { applicationNotice, ApplicationNotice } from "@/components/application-notice";
 import { homeSharingGuideHref, homeSharingGuideName, homeSharingGuidePath } from "@/lib/home-sharing-guide";
 import { HomeBanner } from "./home-banner";
+import { hasUnsavedStep, LeavePageDialog } from "@/components/leave-page-dialog";
 import { HouseRulesDialog } from "@/components/house-rules-dialog";
 import { InviteDialog } from "@/components/invite-link";
 
@@ -42,6 +43,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const [logoutError, setLogoutError] = useState("");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   async function logOut() {
     setLoggingOut(true);
@@ -63,7 +65,16 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     menu.current?.querySelector("summary")?.focus({ preventScroll: true });
   }
 
-  useEffect(closeMenu, [path]);
+  useEffect(() => {
+    closeMenu();
+    setLeaving(false);
+  }, [path]);
+
+  function askBeforeLeaving(event: { preventDefault: () => void }) {
+    if (!hasUnsavedStep()) return;
+    event.preventDefault();
+    setLeaving(true);
+  }
 
   useEffect(() => {
     function dismissOutside(event: PointerEvent | MouseEvent) {
@@ -111,7 +122,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
 
   return (
     <>
-    {(home || onboarding) && <HomeBanner quiet={onboarding} href={home ? undefined : bannerHref} />}
+    {(home || onboarding) && <HomeBanner quiet={onboarding} href={home ? undefined : bannerHref} onNavigate={askBeforeLeaving} />}
     {membershipRoute && <div className="membership-onboarding-banner"><HomeBanner quiet href={bannerHref} /></div>}
     <header data-onboarding-header={onboarding || undefined} data-membership-header={membershipRoute || undefined} className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
       <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : onboarding ? "onboarding-nav" : "relative h-[86px] max-w-6xl px-4 pt-[26px] sm:h-[102px] sm:pt-[18px] md:px-5 lg:px-6"}`}>
@@ -208,6 +219,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         </div>
       )}
     </header>
+    {leaving && <LeavePageDialog href={bannerHref} onStay={() => setLeaving(false)} />}
     {rulesOpen && <HouseRulesDialog onClose={() => {
       setRulesOpen(false);
       requestAnimationFrame(focusMenu);
