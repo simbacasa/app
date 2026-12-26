@@ -2,10 +2,8 @@ import { ContactUs } from "@/components/contact-us";
 import { cookies } from "next/headers";
 import { HostedIdentityWindow } from "@/components/hosted-identity-window";
 import { identitySandboxChoices, identitySandboxTester } from "@/lib/identity-sandbox-routing";
-import { stripeIdentityProvider } from "@/lib/hosted-identity-policy";
-import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 import { settleVerifiedIdentity } from "@/lib/identity-provider";
-import { syncStripeIdentity } from "@/lib/stripe-identity-events";
+import { refreshHostedIdentity } from "@/lib/identity-check-status";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { ApplicationFollowupForm } from "@/components/application-followup-form";
 import { communityActivationPending, eligibleForActivation } from "@/lib/community-activation-policy";
@@ -85,17 +83,10 @@ export default async function VerifyPage({ searchParams }: {
   }
   if (identitySandboxTester(user.id)) {
     let choices = await identitySandboxChoices(user.id);
-    if (query.stripeReturn === "1" && choices.attempt?.provider === stripeIdentityProvider && !choices.attempt.evidenceCleanupQueuedAt) {
-      const config = stripeIdentitySandboxConfig();
-      if (config?.scope === choices.attempt.providerApplicationId) {
-        try {
-          await syncStripeIdentity(config, choices.attempt.sessionRef, `return-${Date.now()}`);
-          choices = await identitySandboxChoices(user.id);
-        } catch { /* The authenticated webhook or worker can reconcile later. */ }
-      }
-    }
+    const reading = await refreshHostedIdentity(choices.attempt);
+    if (reading) choices = await identitySandboxChoices(user.id);
     if (choices.attempt?.status === "verified" && await settleVerifiedIdentity(user.id)) redirect(join);
-    return <HostedIdentityWindow choices={choices} german={de} applicationHref={`/join?${new URLSearchParams({ next, ...language, step: "status" })}`} unavailable={query.sandbox === "unavailable"} />;
+    return <HostedIdentityWindow choices={choices} waitingFor={reading?.waitingFor} german={de} applicationHref={`/join?${new URLSearchParams({ next, ...language, step: "status" })}`} unavailable={query.sandbox === "unavailable"} />;
   }
   const showUpload = idPhotoUploadsAvailable();
   return (

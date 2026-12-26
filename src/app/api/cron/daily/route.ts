@@ -1,7 +1,7 @@
 import { sendDailyMatchNotifications } from "@/lib/match-notifications";
 import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
-import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
+import { reconcileHostedIdentity } from "@/lib/identity-check-status";
 import { captureMissingIdentityCodes } from "@/lib/identity-code";
 import { queueAgedSandboxEvidence } from "@/lib/identity-provider";
 import { expirePendingIdentityEvidence } from "@/lib/id-check";
@@ -70,13 +70,14 @@ export async function GET(request: Request) {
   await step("dispatchMembershipNoticesAfterVisibility", () => dispatchMembershipNotices(), undefined);
   const telegram = await step("retryTelegramPosts", retryTelegramPosts, null);
   const expiredIdentityEvidence = await step("expirePendingIdentityEvidence", expirePendingIdentityEvidence, null, false);
+  // Ask about open checks first: once the documents are queued for deletion, a late pass no longer counts.
+  await step("reconcileHostedIdentity", reconcileHostedIdentity, null, false);
   await step("captureMissingIdentityCodes", captureMissingIdentityCodes, null, false);
   const sandboxEvidenceQueued = await step("queueAgedSandboxEvidence", queueAgedSandboxEvidence, null, false);
   // Before the queue is worked through, so photos and group posts of anything deleted go today.
   const dataRetention = await step("runDataRetention", () => runDataRetention(), null, false);
   if (dataRetention?.failed.length) failed.push("runDataRetention");
   const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null, false);
-  await step("reconcileStripeIdentity", reconcileStripeIdentity, null, false);
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
   const notices = await step("sendMemberNotices", sendMemberNotices, null);
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);

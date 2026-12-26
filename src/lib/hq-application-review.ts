@@ -9,14 +9,18 @@ type Applicant = Parameters<typeof canSubmitIdentity>[0] & {
 
 export const providerApprovalPending = "Provider approved · SimbaCasa update pending";
 
-export function applicationIdentityStatus(status: string, attempt?: string, didit?: string | null) {
+export const diditReviewNeeded = "Needs review in Didit";
+
+/** provider is what the provider says right now, in Didit's words. */
+export function applicationIdentityStatus(status: string, attempt?: string, provider?: string | null, diditReview = false) {
   if (status === "verified") return "Verified";
-  if (didit === "Approved" || attempt === "verified") return providerApprovalPending;
-  if (didit === "Declined") return "Unsuccessful";
-  if (didit === "Expired" || didit === "Abandoned" || didit === "Kyc Expired" || attempt === "expired") return "Expired";
-  if (didit === "Not Started") return "Not started";
-  if (didit === "In Progress" || didit === "Awaiting User" || didit === "Resubmitted") return "Awaiting applicant";
-  if (didit === "In Review") return "Processing";
+  if (provider === "Approved" || attempt === "verified") return providerApprovalPending;
+  if (provider === "Declined") return "Unsuccessful";
+  if (provider === "Expired" || provider === "Abandoned" || provider === "Kyc Expired" || attempt === "expired") return "Expired";
+  if (provider === "Not Started") return "Not started";
+  if (provider === "In Progress" || provider === "Awaiting User" || provider === "Resubmitted") return "Awaiting applicant";
+  if (provider === "In Review" || (!provider && diditReview)) return diditReviewNeeded;
+  if (provider === "Processing") return "Processing";
   if (attempt === "pending") return "Pending";
   if (attempt === "inconclusive") return "Needs another check";
   if (status === "rejected") return "Unsuccessful";
@@ -26,25 +30,26 @@ export function applicationIdentityStatus(status: string, attempt?: string, didi
 
 export function identityStatusExplanation(identity: ReturnType<typeof applicationIdentityStatus>) {
   switch (identity) {
-    case providerApprovalPending: return "The provider approval has yet to be recorded in SimbaCasa. Check signed webhook delivery.";
+    case providerApprovalPending: return "The provider approval has yet to be recorded in SimbaCasa. SimbaCasa checks again when the applicant opens the page, and once a day.";
+    case diditReviewNeeded: return "Didit flagged this check. Approve or decline it in Didit.";
     case "Expired": return "The applicant needs to restart identity verification.";
-    case "Awaiting applicant": return "The applicant needs to finish a step with Didit.";
+    case "Awaiting applicant": return "The applicant needs to finish the identity check.";
     case "Processing": return "Waiting for the verification result.";
-    case "Pending": return "The verification result is pending. Check Didit for the current status.";
+    case "Pending": return "The verification result is pending. Check the current status.";
     case "Unsuccessful":
     case "Needs another check": return "Identity verification did not pass. The applicant needs another check.";
     default: return "Identity verification must be completed first.";
   }
 }
 
-export function applicationApprovalBlocker(person: Applicant, attempt?: string, manualCheck = false, didit?: string | null) {
+export function applicationApprovalBlocker(person: Applicant, attempt?: string, manualCheck = false, provider?: string | null, diditReview = false) {
   if (person.applicationFollowupRequestedAt && !person.applicationFollowupAnsweredAt) {
     return "Waiting for the applicant to answer the follow-up question.";
   }
   if (manualCheck) return "Review the submitted identity check first.";
   // The legacy approval route does not require identity or email for the community decision.
   if (!person.communityActivationRequired && !person.invitedById) return null;
-  const identity = applicationIdentityStatus(person.idCheckStatus, attempt, didit);
+  const identity = applicationIdentityStatus(person.idCheckStatus, attempt, provider, diditReview);
   if (identity !== "Verified") return identityStatusExplanation(identity);
   if (!canSubmitIdentity(person) || !person.joinRequestedAt || (person.communityActivationRequired && !person.communityEntrySource)) {
     return "The application is incomplete. Check the admission route and onboarding details.";
@@ -52,11 +57,11 @@ export function applicationApprovalBlocker(person: Applicant, attempt?: string, 
   return null;
 }
 
-type ReviewOptions = { community: boolean; manualCheck: boolean; attempt?: string; providerStatus?: string | null };
+type ReviewOptions = { community: boolean; manualCheck: boolean; attempt?: string; providerStatus?: string | null; diditReview?: boolean };
 
-export function applicationReviewCase(person: Applicant, { community, manualCheck, attempt, providerStatus }: ReviewOptions) {
-  const identity = applicationIdentityStatus(person.idCheckStatus, attempt, providerStatus);
-  const approvalBlocker = applicationApprovalBlocker(person, attempt, manualCheck, providerStatus);
+export function applicationReviewCase(person: Applicant, { community, manualCheck, attempt, providerStatus, diditReview }: ReviewOptions) {
+  const identity = applicationIdentityStatus(person.idCheckStatus, attempt, providerStatus, diditReview);
+  const approvalBlocker = applicationApprovalBlocker(person, attempt, manualCheck, providerStatus, diditReview);
   return { identity, approvalBlocker, nextStep: nextReviewStep(person, community, manualCheck, identity, approvalBlocker) } as const;
 }
 
@@ -75,6 +80,7 @@ function nextReviewStep(
   if (community && !approvalBlocker) return { kind: "ready", label: "HQ · Review application" } as const;
   switch (identity) {
     case providerApprovalPending: return { kind: "sync", label: "HQ · Check verification sync" } as const;
+    case diditReviewNeeded: return { kind: "provider", label: "HQ · Review the check in Didit" } as const;
     case "Pending":
     case "Processing": return { kind: "provider", label: "Provider · Verification pending" } as const;
     case "Expired":

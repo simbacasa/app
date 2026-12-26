@@ -13,7 +13,7 @@ describe("HQ application approval statuses", () => {
   it.each([
     [undefined, "Not started", "Identity verification must be completed first."],
     ["expired", "Expired", "The applicant needs to restart identity verification."],
-    ["pending", "Pending", "The verification result is pending. Check Didit for the current status."],
+    ["pending", "Pending", "The verification result is pending. Check the current status."],
     ["inconclusive", "Needs another check", "Identity verification did not pass. The applicant needs another check."],
   ])("explains the %s attempt", (attempt, label, explanation) => {
     expect(applicationIdentityStatus(pending.idCheckStatus, attempt)).toBe(label);
@@ -24,11 +24,12 @@ describe("HQ application approval statuses", () => {
     ["Not Started", "Not started"],
     ["In Progress", "Awaiting applicant"],
     ["Awaiting User", "Awaiting applicant"],
-    ["In Review", "Processing"],
+    ["In Review", "Needs review in Didit"],
+    ["Processing", "Processing"],
     ["Declined", "Unsuccessful"],
     ["Expired", "Expired"],
     ["Approved", "Provider approved · SimbaCasa update pending"],
-  ])("labels Didit %s without granting community approval", (status, label) => {
+  ])("labels %s from the provider without granting community approval", (status, label) => {
     expect(applicationIdentityStatus("none", "pending", status)).toBe(label);
     expect(applicationApprovalBlocker(pending, "pending", false, status)).not.toBeNull();
   });
@@ -60,6 +61,15 @@ describe("HQ review queue cases", () => {
       expect(review.approvalBlocker).not.toBeNull();
     },
   );
+
+  it("sends a check Didit flagged to the team, not back to the applicant", () => {
+    const review = applicationReviewCase(pending, { community: true, manualCheck: false, attempt: "inconclusive", diditReview: true });
+    expect(review).toMatchObject({ identity: "Needs review in Didit", nextStep: { label: "HQ · Review the check in Didit" } });
+    expect(review.approvalBlocker).toBe("Didit flagged this check. Approve or decline it in Didit.");
+    // Once the reviewer has decided, Didit's own answer wins over what we saved.
+    expect(applicationReviewCase(pending, { community: true, manualCheck: false, attempt: "inconclusive", diditReview: true,
+      providerStatus: "Declined" }).identity).toBe("Unsuccessful");
+  });
 
   it("moves the same case into community review once SimbaCasa records verification", () => {
     const review = applicationReviewCase({ ...pending, idCheckStatus: "verified" }, {

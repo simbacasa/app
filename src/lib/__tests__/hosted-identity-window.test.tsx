@@ -1,0 +1,73 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { HostedIdentityWindow } from "@/components/hosted-identity-window";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/verify", useSearchParams: () => new URLSearchParams() }));
+
+type Props = Parameters<typeof HostedIdentityWindow>[0];
+type Attempt = NonNullable<Props["choices"]["attempt"]>;
+
+const soon = new Date(Date.now() + 3_600_000);
+const past = new Date(Date.now() - 1000);
+const didit = "/api/id-check/didit-sandbox/start";
+const stripe = "/api/id-check/stripe-sandbox/start";
+
+function screen(attempt: Partial<Attempt>, props: Partial<Omit<Props, "choices">> & { choices?: Partial<Props["choices"]> } = {}) {
+  const { choices, ...rest } = props;
+  return renderToStaticMarkup(<HostedIdentityWindow german={false} unavailable={false} applicationHref="/join" {...rest}
+    choices={{ attempt: { id: "one", provider: "didit-sandbox", status: "pending", failureReason: null, hostedStartKey: "first",
+      expiresAt: soon, evidenceCleanupQueuedAt: null, evidenceCleanupCompletedAt: null, ...attempt } as Attempt,
+    request: undefined, didit: true, stripe: false, canSwitch: true, ...choices }} />);
+}
+
+describe("identity screen after an interruption", () => {
+  it("offers to continue when the person hasn't finished", () => {
+    const html = screen({}, { waitingFor: "applicant" });
+    expect(html).toContain("Pick up where you left off.");
+    expect(html).toContain(didit);
+    expect(html).toContain(">Continue<");
+    expect(html).toContain("Having problems with this verification?");
+    expect(html).not.toContain("checking your identity");
+  });
+
+  it("asks nothing of the person while the provider is busy", () => {
+    const html = screen({}, { waitingFor: "provider" });
+    expect(html).toContain("You don’t need to do anything else right now.");
+    expect(html).not.toContain(didit);
+  });
+
+  it("still offers a way on when the provider doesn't answer", () => {
+    const html = screen({});
+    expect(html).toContain("If not, you can carry on here.");
+    expect(html).toContain(didit);
+  });
+
+  it("says a person at Didit is looking, until its documents are deleted", () => {
+    const review = { status: "inconclusive", failureReason: "human-review" } as const;
+    const html = screen(review);
+    expect(html).toContain("We’ll take a closer look.");
+    expect(html).not.toContain(didit);
+    expect(html).toContain("Having problems with this verification?");
+    expect(screen({ ...review, evidenceCleanupQueuedAt: past })).toContain(didit);
+  });
+
+  it("lets an expired Stripe check start again while its documents are being deleted", () => {
+    const choices = { didit: false, stripe: true, canSwitch: false };
+    for (const evidenceCleanupQueuedAt of [null, past]) {
+      const html = screen({ provider: "stripe-sandbox", expiresAt: past, evidenceCleanupQueuedAt }, { choices });
+      expect(html).toContain("Your verification session has expired.");
+      expect(html).toContain(stripe);
+      expect(html).toContain(">Try again<");
+    }
+    const mismatch = screen({ provider: "stripe-sandbox", status: "inconclusive", failureReason: "human-review",
+      expiresAt: past, evidenceCleanupQueuedAt: past }, { choices });
+    expect(mismatch).toContain("We’ll take a closer look.");
+    expect(mismatch).not.toContain(stripe);
+  });
+
+  it("says so when the check couldn't be reopened", () => {
+    const html = screen({}, { waitingFor: "applicant", unavailable: true });
+    expect(html).toContain("Verification temporarily unavailable");
+    expect(html).toContain(didit);
+  });
+});

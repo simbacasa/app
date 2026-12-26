@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { diditProvider } from "./didit-sandbox";
+import { diditProvider, diditStatuses } from "./didit-sandbox";
+import type { IdentityFailureReason } from "./hosted-identity-policy";
 import type { ProviderIdentityStatus } from "./identity-provider";
 
 const envelope = z.object({
@@ -10,19 +11,32 @@ const envelope = z.object({
   workflow_id: z.string().uuid().optional(),
   event_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
   session_id: z.string().uuid(),
-  status: z.enum(["Not Started", "In Progress", "Approved", "In Review", "Declined", "Expired", "Abandoned", "Kyc Expired"]),
+  status: diditStatuses,
 });
 
-const statusMap: Record<z.infer<typeof envelope>["status"], ProviderIdentityStatus> = {
-  "Not Started": "pending",
-  "In Progress": "pending",
-  Approved: "verified",
-  "In Review": "inconclusive",
-  Declined: "inconclusive",
-  Expired: "expired",
-  Abandoned: "expired",
-  "Kyc Expired": "expired",
+/** A check's state in our own terms. While it is pending, waitingFor says whose turn it is. */
+export type ProviderReading = {
+  status: ProviderIdentityStatus;
+  failureReason?: IdentityFailureReason;
+  waitingFor?: "applicant" | "provider";
 };
+
+const readings: Record<z.infer<typeof diditStatuses>, ProviderReading> = {
+  "Not Started": { status: "pending", waitingFor: "applicant" },
+  "In Progress": { status: "pending", waitingFor: "applicant" },
+  "Awaiting User": { status: "pending", waitingFor: "applicant" },
+  Resubmitted: { status: "pending", waitingFor: "applicant" },
+  Approved: { status: "verified" },
+  "In Review": { status: "inconclusive", failureReason: "human-review" },
+  Declined: { status: "inconclusive" },
+  Expired: { status: "expired" },
+  Abandoned: { status: "expired" },
+  "Kyc Expired": { status: "expired" },
+};
+
+export function diditReading(status: z.infer<typeof diditStatuses>) {
+  return readings[status];
+}
 
 /** Raw-body X-Signature path for the Didit adapter. Never logs or returns the decision payload. */
 export function authenticateDiditIdentityEvent(
@@ -40,12 +54,13 @@ export function authenticateDiditIdentityEvent(
     const event = envelope.safeParse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rawBody)));
     if (!event.success || (config && (event.data.environment !== config.mode || event.data.workflow_id !== config.workflowId
       || event.data.application_id !== config.applicationId))) return null;
+    const { status, failureReason } = diditReading(event.data.status);
     return {
       provider: config ? diditProvider : "didit",
       ...(config ? { applicationId: config.applicationId } : {}),
       sessionRef: event.data.session_id,
       eventRef: event.data.event_id,
-      status: statusMap[event.data.status],
+      status, ...(failureReason ? { failureReason } : {}),
     };
   } catch {
     return null;

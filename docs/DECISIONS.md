@@ -229,6 +229,16 @@ It is open to everyone. Stripe follows the same `IDENTITY_CHECKS` mode as Didit,
 `STRIPE_IDENTITY_LIVE_*`: `KEY`, `WEBHOOK_SECRET`, `SCOPE` (any fixed UUID) and `REFERENCE_SECRET` (32 characters or more).
 Its webhook address is `/api/id-check/stripe-sandbox/webhook` in both modes.
 
+### Interrupted identity checks (Ezequiel, 26 Dec 2026)
+
+Nobody may get stuck because an identity check was interrupted. When the person opens the verify screen, SimbaCasa asks
+Didit or Stripe for the current status. An unfinished check offers "Continue" and an expired one starts again at once.
+The application and confirmed email stay as they were. A pass still counts if its message was lost or arrived late.
+The daily job asks about every open check before its documents are due for deletion.
+
+If Didit sends a check to human review, the person sees that we're taking a closer look. Someone on the team approves or
+declines it in Didit and SimbaCasa follows. HQ shows these as "Needs review in Didit". The person can still move to Stripe.
+
 ## Recognising a removed member by their ID (Boris, 26 Dec 2026)
 
 Profile names can be changed, so we also compare the real name. When an ID check passes, SimbaCasa reads the name and birth date
