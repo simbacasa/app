@@ -37,7 +37,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
   const [rulesOpen, setRulesOpen] = useState(false);
   const rulesTrigger = useRef<HTMLButtonElement>(null);
   const language = de ? "de" : "en";
-  const agreement = de ? "Ich akzeptiere die Hausregeln." : "I agree to the House Rules.";
+  const agreement = de ? "Ich akzeptiere die Hausregeln und die Allgemeinen Geschäftsbedingungen." : "I agree to the House Rules and the Terms and Conditions.";
 
   const formRef = useRef<HTMLFormElement>(null);
   const [question, setQuestion] = useState<ApplicationQuestion | undefined>(defaultApplication?.question);
@@ -192,7 +192,11 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
             <label htmlFor="application-house-rules">{de ? "Ich akzeptiere die" : "I agree to the"}</label>{" "}
             <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link cursor-pointer" onClick={() => setRulesOpen(true)}>
               {de ? "Hausregeln" : "House Rules"}
-            </button>.
+            </button>{" "}
+            {de ? "und die" : "and the"}{" "}
+            <Link className="v6-link" href={`/legal?lang=${language}#terms`} target="_blank" rel="noopener">
+              {de ? "Allgemeinen Geschäftsbedingungen" : "Terms and Conditions"}
+            </Link>.
           </span>
         </div>
         <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/legal?lang=${language}#privacy`} target="_blank" rel="noopener">

@@ -86,6 +86,7 @@ function ContactWindow({ email, topic, context, onClose }: {
     {sent ? <p role="status">Thanks for reaching out! We'll get back to you by email.</p> :
       <form id={formId} className="space-y-3" onSubmit={submit}>
         <h3 className="v6-h3 text-petrol">How can we help?</h3>
+        <p className="text-sm text-ink-muted"><strong>Can’t sign in?</strong> Tell us what happened and we’ll help you sort it out. You can also cancel your membership or withdraw from your contract by writing to <a className="v6-link" href="mailto:hello@simbacasa.com">hello@simbacasa.com</a>.</p>
         <fieldset className="space-y-3" disabled={busy}>
           <label className="block"><span className="label">Topic</span>
             <select ref={topicField} className="field" name="topic" defaultValue={topic} required>
