@@ -53,8 +53,10 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     return <section className="onboarding-panel onboarding-centred text-center">
       <h1 className="v6-h1">{de ? "Telegram-Mitgliedschaft prüfen" : "Check Telegram membership"}</h1>
       <p className="mt-3 text-body text-ink-muted">{de ? "Wir konnten deine Mitgliedschaft gerade nicht prüfen. Versuch es bitte erneut." : "We couldn’t check your group membership just now. Please try again."}</p>
-      <a href={entry} className="btn btn-primary mt-5">{de ? "Erneut versuchen" : "Try again"}</a>
-      <ContactUs topic="technical" context="application" email={viewer?.accountEmail} />
+      <div className="mt-5 flex flex-col items-center gap-2">
+        <a href={entry} className="btn btn-primary">{de ? "Erneut versuchen" : "Try again"}</a>
+        <ContactUs topic="technical" context="application" email={viewer?.accountEmail} />
+      </div>
     </section>;
   }
   if ((!viewer && !inviter && !groupEntry) || (needsInvite && !referred && membership !== "member")) {
