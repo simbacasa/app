@@ -670,7 +670,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </label>
           <button className="btn btn-secondary">Search members</button>
         </form>
-        {canWrite && !recentMfa && <p className="p-3 text-sm">Sign out and sign in again to remove or delete a member or manage safety flags. This works for ten minutes.</p>}
         {memberStatus !== "deleted" && (matchingMembers ?? members)
           .filter(({ person }) => !memberStatus || ({
             active: onboardingReady(person),
@@ -687,10 +686,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             if (canWrite && !person.isAdmin && (person.isBanned || person.memberStatus === "member")) choices.push({
               action: person.isBanned ? "restore" : "suspend", label: removals.removed.has(person.id) ? "Let back in" : person.isBanned ? "Restore member" : "Suspend member",
             });
-            if (recentMfa && !person.isAdmin && person.memberStatus === "member" && !removals.removed.has(person.id)) {
+            if (canWrite && !person.isAdmin && person.memberStatus === "member" && !removals.removed.has(person.id)) {
               choices.push({ action: "remove", label: "Remove member" });
             }
-            if (recentMfa && !person.isAdmin) {
+            if (canWrite && !person.isAdmin) {
               choices.push({ action: "flag", label: flag ? "Correct safety flag" : "Flag member", categories: safetyReasons, category: flag?.reason, context: flag?.context });
               if (flag) choices.push({ action: "remove-flag", label: "Remove safety flag" });
               choices.push({ action: "delete", label: "Delete member" });
@@ -722,7 +721,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <p className="break-words text-xs text-ink-soft">Recorded by {flag.actorId}</p>
               <p className="whitespace-pre-wrap break-words">{flag.context}</p>
             </div>
-            {recentMfa && <HqMemberActions target={flag.id} name="Retained safety flag" choices={[
+            {canWrite && <HqMemberActions target={flag.id} name="Retained safety flag" choices={[
               { action: "correct-retained-flag", label: "Correct safety flag", categories: retentionReasons, category: flag.reason, context: flag.context },
               { action: "remove-retained-flag", label: "Remove safety flag" },
             ]} />}
