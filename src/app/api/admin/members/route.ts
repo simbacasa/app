@@ -6,12 +6,20 @@ import { changeRetainedSafetyFlag, HqMemberError, removeMemberSafetyFlag, saveMe
 import { canRetainSafetyReason, isSafetyReason } from "@/lib/hq-safety-policy";
 import { requireHqFreshOwner, requireHqWrite } from "@/lib/hq-session";
 import { authErrorResponse } from "@/lib/session";
+import { telegramSignUpsEnabled } from "@/lib/telegram-sign-ups";
 
 export async function POST(request: Request) {
   try {
     const { action, target, reason, category, notes } = await request.json() as Record<string, unknown>;
     if (typeof action !== "string" || typeof target !== "string" || !target || target.length > 200) {
       return Response.json({ error: "Choose an action and member record." }, { status: 400 });
+    }
+    if (action === "delete-telegram-sign-up") {
+      if (!telegramSignUpsEnabled()) return Response.json({ error: "Unknown member action." }, { status: 400 });
+      const owner = await requireHqWrite(true);
+      const report = await deleteAccount(target, { actor: owner.id, reason: "Staging sign-up deleted" });
+      if (!report.deleted) throw new HqMemberError("This account is already gone. Refresh the list.", 404);
+      return Response.json({ ok: true, stillQueued: report.stillQueued });
     }
     const invitations = action === "enable-invitations" || action === "disable-invitations";
     const reversible = invitations || action === "suspend" || action === "restore";

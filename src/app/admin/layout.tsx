@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { currentHqAdmin, hqCanWrite } from "@/lib/hq-session";
+import { telegramSignUpsEnabled } from "@/lib/telegram-sign-ups";
 import { signOutHq } from "./login/actions";
 
 const sections = [
   ["Community", [["Overview", "/admin"], ["Insights", "/admin/insights"], ["Applications", "/admin?view=applications"], ["Verification", "/admin?view=verification"], ["Members", "/admin?view=members"]]],
   ["Marketplace", [["Home offers", "/admin/operations?tab=offers"], ["Home searches", "/admin/operations?tab=searches"], ["Connections", "/admin/operations?tab=connections"], ["Stay Reviews", "/admin/operations?tab=experiences"], ["Support & Reports", "/admin?view=reports"]]],
-  ["Operations", [["City Artwork", "/admin/city-artwork"], ["Memberships", "/admin/membership"], ["Telegram", "/admin/operations?tab=telegram"], ["Settings", "/admin/operations?tab=settings"]]],
+  ["Operations", [["City Artwork", "/admin/city-artwork"], ["Memberships", "/admin/membership"], ["Telegram", "/admin/operations?tab=telegram"], ["Settings", "/admin/operations?tab=settings"], ["Telegram sign-ups", "/admin/telegram-sign-ups"]]],
 ] as const;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -16,7 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     {sections.filter(([name]) => admin.role === "owner" || name === "Community").map(([name, pages]) => (
       <div key={name} className="mb-4">
         <p className="px-3 text-xs font-medium text-background/80">{name}</p>
-        {pages.filter(([label, href]) => (admin.role === "owner" || label !== "Members")).map(([label, href]) =>
+        {pages.filter(([label, href]) => (admin.role === "owner" || label !== "Members") && (label !== "Telegram sign-ups" || telegramSignUpsEnabled())).map(([label, href]) =>
           <Link className="block min-h-10 px-3 py-1.5 font-retro text-lg hover:bg-background/15 focus-visible:outline-offset-[-3px]" key={href} href={href}>{label}</Link>
         )}
       </div>
