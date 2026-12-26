@@ -154,7 +154,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
               <WindowTitleBar label={locale === "de" ? "Menü" : "Menu"} icon={menuHouse}
                 className="min-h-9 !bg-[var(--pastel-seafoam,#a8cdc0)] !text-petrol-deep" />
               <nav aria-label={locale === "de" ? "Menü" : "Menu"} className="grid max-h-[60dvh] overflow-y-auto">
-                {onboarding && !viewer.signedIn && (
+                {onboarding && !viewer.signedIn && path !== "/sign-in" && (
                   <Link href="/sign-in" onNavigate={closeMenu} className={menuLink}>Sign in</Link>
                 )}
                 {viewer.signedIn && (
