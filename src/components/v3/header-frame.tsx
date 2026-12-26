@@ -3,7 +3,7 @@
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import Image from "next/image";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
@@ -29,6 +29,14 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   const membershipRoute = path === "/membership";
   const lang = useSearchParams()?.get("lang");
   const locale = lang === "en" || lang === "de" ? lang : generalInterfaceLanguage();
+  const inviteCode = useParams<{ code?: string }>()?.code;
+  // Applicants need browse=1 to stay on the homepage. An invitation stays with its guest.
+  const bannerQuery = new URLSearchParams({
+    ...(lang === "de" ? { lang } : {}),
+    ...(viewer.signedIn && !viewer.isMember ? { browse: "1" } : {}),
+    ...(onboarding && inviteCode ? { invite: inviteCode } : {}),
+  });
+  const bannerHref = bannerQuery.size ? `/?${bannerQuery}` : "/";
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -103,8 +111,8 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
 
   return (
     <>
-    {(home || onboarding) && <HomeBanner quiet={onboarding} />}
-    {membershipRoute && <div className="membership-onboarding-banner"><HomeBanner quiet /></div>}
+    {(home || onboarding) && <HomeBanner quiet={onboarding} href={home ? undefined : bannerHref} />}
+    {membershipRoute && <div className="membership-onboarding-banner"><HomeBanner quiet href={bannerHref} /></div>}
     <header data-onboarding-header={onboarding || undefined} data-membership-header={membershipRoute || undefined} className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
       <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : onboarding ? "onboarding-nav" : "relative h-[86px] max-w-6xl px-4 pt-[26px] sm:h-[102px] sm:pt-[18px] md:px-5 lg:px-6"}`}>
         {!home && !onboarding && (
