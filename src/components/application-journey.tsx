@@ -33,6 +33,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
     email: email ?? "",
     socialUrl: profile?.socialUrl ?? "",
   });
+  const [saved, setSaved] = useState(draft);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -66,6 +67,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
     try {
       if (!preview) await send({ step: "application-draft", code, draft: updated });
       setDraft(updated);
+      setSaved(updated);
       requestAnimationFrame(() => heading.current?.focus());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Please try again.");
@@ -98,7 +100,8 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
     void go(3, selected);
   }
 
-  return <section className="onboarding-panel" aria-label="Your application">
+  return <section className="onboarding-panel" aria-label="Your application"
+    data-unsaved={JSON.stringify(draft) !== JSON.stringify(saved) || undefined}>
     <ApplicationJourneyArt scene={art[step] ?? "seat"} prompt={prompt} />
     <form onSubmit={submit} className="mx-auto mt-1 space-y-4">
       <div tabIndex={-1} ref={heading} className="text-center outline-none">

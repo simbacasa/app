@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 import Image from "next/image";
 import { preload } from "react-dom";
@@ -23,7 +23,9 @@ const wordmarkClasses = {
   composition: "home-banner-word",
 } as const;
 
-export function HomeBanner({ previewAtmosphere, quiet = false, href }: { previewAtmosphere?: MastheadAtmosphere; quiet?: boolean; href?: string }) {
+export function HomeBanner({ previewAtmosphere, quiet = false, href, onNavigate }: {
+  previewAtmosphere?: MastheadAtmosphere; quiet?: boolean; href?: string; onNavigate?: ComponentProps<typeof Link>["onNavigate"];
+}) {
   const [manual, setManual] = useState<number | null>(null);
   const [showSelector, setShowSelector] = useState(false);
   const [lettering, setLettering] = useState<keyof typeof wordmarkAssets>("original");
@@ -163,7 +165,7 @@ export function HomeBanner({ previewAtmosphere, quiet = false, href }: { preview
           </span>
         ))}
       </div>
-      {href && <Link href={href} aria-label="SimbaCasa home" className="home-banner-link" />}
+      {href && <Link href={href} onNavigate={onNavigate} aria-label="SimbaCasa home" className="home-banner-link" />}
       {showSelector && <div className="home-atmosphere-selector">
         <label>
           <span className="sr-only">Homepage atmosphere</span>
