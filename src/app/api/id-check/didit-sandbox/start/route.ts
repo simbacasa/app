@@ -15,7 +15,9 @@ export async function POST(request: Request) {
     return new Response(null, { status: 403 });
   }
   const callback = new URL("/verify", origin);
-  if ((await request.formData()).get("lang") === "de") callback.searchParams.set("lang", "de");
+  const input = await request.formData();
+  if (input.get("lang") === "de") callback.searchParams.set("lang", "de");
+  if (input.get("automatedMatching") !== "yes") return Response.redirect(callback, 303);
   try {
     const hosted = await startHostedIdentityAttempt(user.id, diditProvider, config.applicationId, key => createSandboxHostedSession(config, key, callback),
       (tx, current) => diditIdentityAllowed(tx, user.id, current));

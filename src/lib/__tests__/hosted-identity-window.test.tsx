@@ -21,6 +21,11 @@ function screen(attempt: Partial<Attempt>, props: Partial<Omit<Props, "choices">
 }
 
 describe("identity screen after an interruption", () => {
+  it("asks for consent to the automated comparison before Didit", () => {
+    const html = screen({}, { choices: { attempt: undefined, canSwitch: false } });
+    expect(html).toMatch(new RegExp(`<form [^>]*action="${didit}"[^>]*>.*name="automatedMatching".*</form>`));
+  });
+
   it("offers to continue when the person hasn't finished", () => {
     const html = screen({}, { waitingFor: "applicant" });
     expect(html).toContain("Pick up where you left off.");
