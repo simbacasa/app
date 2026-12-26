@@ -672,7 +672,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </label>
           <button className="btn btn-secondary">Search members</button>
         </form>
-        {canWrite && !recentMfa && <p className="p-3 text-sm">Sign in again with MFA to delete an account or manage safety flags.</p>}
+        {canWrite && !recentMfa && <p className="p-3 text-sm">Sign out and sign in again to remove or delete a member or manage safety flags. This works for ten minutes.</p>}
         {memberStatus !== "deleted" && (matchingMembers ?? members)
           .filter(({ person }) => !memberStatus || ({
             active: onboardingReady(person),
