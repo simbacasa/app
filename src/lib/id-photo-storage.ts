@@ -32,8 +32,7 @@ function privateR2Bucket(): string | null {
 }
 
 export function idPhotoUploadsAvailable(): boolean {
-  // Hosted collection is on hold pending approval of a lawful verification route.
-  return localIdStoreEnabled() || (process.env.NODE_ENV === "test" && privateR2Bucket() !== null);
+  return localIdStoreEnabled() || privateR2Bucket() !== null;
 }
 
 function bucketFor(key: string): string {

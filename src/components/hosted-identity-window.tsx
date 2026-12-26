@@ -50,8 +50,8 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     : status === "expired"
     ? (de ? "Deine Verifizierungssitzung ist abgelaufen." : "Your verification session has expired.")
     : failure === "unsupported-document"
-    ? (de ? "Dieses Dokument wird nicht unterstützt. Versuche es mit einem anderen Ausweisdokument oder frage eine manuelle Prüfung an."
-      : "This document isn’t supported. Please try another identity document or request manual verification.")
+    ? (de ? "Dieses Dokument wird nicht unterstützt. Versuche es mit einem anderen Ausweisdokument."
+      : "This document isn’t supported. Please try another one.")
     : (de ? "Wir konnten deine Identität nicht bestätigen." : "We couldn’t complete your identity check.");
 
   const [title, description] = {
@@ -69,7 +69,7 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
       de ? "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
         : "Your application is with us. We’ll be in touch on Telegram once we’ve had a chance to review it."],
     preparing: [de ? "Wir bereiten deinen nächsten Versuch vor." : "We’re preparing your next attempt.",
-      de ? "Schau in Kürze wieder vorbei oder frage eine manuelle Prüfung an." : "Please check back shortly, or request manual verification."],
+      de ? "Schau in Kürze wieder vorbei." : "Please check back shortly."],
     retry: [de ? "Versuchen wir es noch einmal." : "Let’s try that again.", retryMessage],
     review: [de ? "Wir schauen genauer hin." : "We’ll take a closer look.",
       de ? "Unser Team muss deine Verifizierung prüfen. Wir melden uns, sobald es Neuigkeiten gibt."
@@ -77,12 +77,12 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     manual: [de ? "Wir melden uns bei dir." : "We’ll be in touch.",
       de ? "Deine Anfrage für eine manuelle Prüfung ist angekommen. Wir melden uns mit den nächsten Schritten."
         : "Your request for manual verification has been received. We’ll let you know about the next steps."],
-    consent: [de ? "Du hast die Wahl." : "You can choose manual verification.",
-      de ? "Wenn du keinen automatisierten Abgleich möchtest, kannst du eine manuelle Prüfung anfragen."
-        : "If you’d prefer to skip automated matching, you can request a manual check."],
+    consent: [de ? "Du hast die Wahl." : "It’s up to you.",
+      de ? "Wenn du keinen automatischen Abgleich möchtest, prüft unser Team deinen Ausweis selbst."
+        : "If you’d rather skip the automated comparison, our team can check your ID instead."],
     unavailable: [de ? "Verifizierung vorübergehend nicht verfügbar" : "Verification temporarily unavailable",
-      de ? "Wir konnten deine Verifizierung gerade nicht starten. Versuche es später noch einmal oder frage eine manuelle Prüfung an."
-        : "We couldn’t start your verification right now. Please try again later or request manual verification."],
+      de ? "Wir konnten deine Verifizierung gerade nicht starten. Versuche es später noch einmal."
+        : "We couldn’t start your verification right now. Please try again later."],
   }[screen];
   const open = status === "pending" && waitingFor !== "provider";
   const startLabel = screen === "start" ? (de ? "Meine Identität bestätigen" : "Verify my identity")
@@ -102,8 +102,11 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     consent: "identity-retry",
     unavailable: "identity-retry",
   }[screen];
-  const showManual = (showActions && screen !== "processing") || screen === "consent" || screen === "preparing";
-  const manualPrimary = showManual && (!showActions || (!didit && !stripeAvailable));
+  const nothingElse = !didit && !stripeAvailable && !canSwitch;
+  // Didit first, then Stripe. Our own check is the last resort.
+  const showManual = screen === "consent" || (screen === "retry" && stripeAttempt && status === "inconclusive" && failure !== "cancelled")
+    || (nothingElse && (screen === "start" || screen === "retry" || screen === "unavailable"));
+  const manualPrimary = screen === "consent" || nothingElse;
   const backAction = screen === "review" || screen === "manual";
   const switchable = canSwitch && (showActions || screen === "processing" || screen === "preparing" || screen === "review");
   const consent = <label className={styles.consentRow}>
@@ -139,7 +142,7 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
           buttonClassName={didit || screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
           {consent}
         </IdentityStartForm>}
-        {switchable && <details className={styles.switch}>
+        {switchable && <details className={styles.switch} open={status === "inconclusive" || unavailable}>
           <summary>{de ? "Probleme mit dieser Verifizierung?" : "Having problems with this verification?"}</summary>
           <p className={styles.description}>{de
             ? "Kein Problem. Wir bringen dich zu einer anderen Verifizierungsmethode, die Stripe für uns durchführt. Du brauchst wieder deinen Ausweis und ein kurzes Selfie."
@@ -152,7 +155,9 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
         </details>}
         {showManual && <form action="/api/id-check/manual-review" method="post">
           <input type="hidden" name="lang" value={lang} />
-          <button type="submit" className={manualPrimary ? styles.primary : "v6-link min-h-11"}>{de ? "Manuelle Prüfung anfragen" : "Request manual verification"}</button>
+          {!manualPrimary && <p className={styles.description}>{de ? "Klappt es immer noch nicht? Dann prüft unser Team deinen Ausweis selbst."
+            : "Still not working? Our team can check your ID instead."}</p>}
+          <button type="submit" className={manualPrimary ? styles.primary : "btn btn-secondary w-full"}>{de ? "Vom Team prüfen lassen" : "Ask our team to check"}</button>
         </form>}
         <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}
           label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />

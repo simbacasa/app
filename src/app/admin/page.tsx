@@ -348,7 +348,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {area === "verification" && canReadIdentity && <section id="manual-id-checks" className="mt-4">
           <h2 className="v6-h2 text-petrol">Manual ID check requests</h2>
           <p className="text-sm text-ink-muted">{manualRequests.length
-            ? "These people asked for a manual check instead of Didit. We’ve told them we’ll be in touch."
+            ? "These people asked for a manual check and haven’t sent their photos yet. Once they do, they move to the list below."
             : "Nobody is waiting for a manual ID check."}</p>
           {manualRequests.length > 0 && <ul className="my-3 divide-y divide-line border border-line bg-paper">
             {manualRequests.map(person => <li key={person.id} className="p-3 text-sm">

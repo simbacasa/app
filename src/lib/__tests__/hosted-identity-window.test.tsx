@@ -65,6 +65,21 @@ describe("identity screen after an interruption", () => {
     expect(mismatch).not.toContain(stripe);
   });
 
+  it("offers our own check only when Didit and Stripe haven't worked", () => {
+    const manual = "/api/id-check/manual-review";
+    const failed = { status: "inconclusive", failureReason: "retryable" } as const;
+    expect(screen({}, { choices: { attempt: undefined } })).not.toContain(manual);
+    const afterDidit = screen(failed);
+    expect(afterDidit).not.toContain(manual);
+    expect(afterDidit).toMatch(/<details[^>]* open/);
+    const stripeChoices = { didit: false, stripe: true, canSwitch: false };
+    const viaStripe = { provider: "stripe-sandbox", hostedStartKey: "first" } as const;
+    expect(screen({ ...viaStripe, ...failed }, { choices: stripeChoices })).toContain(manual);
+    expect(screen({ ...viaStripe, ...failed, failureReason: "cancelled" }, { choices: stripeChoices })).not.toContain(manual);
+    expect(screen({ ...viaStripe, ...failed, failureReason: "consent-declined" }, { choices: stripeChoices })).toContain(manual);
+    expect(screen(failed, { choices: { didit: false, stripe: false, canSwitch: false } })).toContain(manual);
+  });
+
   it("says so when the check couldn't be reopened", () => {
     const html = screen({}, { waitingFor: "applicant", unavailable: true });
     expect(html).toContain("Verification temporarily unavailable");
