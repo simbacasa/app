@@ -86,17 +86,37 @@ const decisionStatus = z.object({
   status: z.enum(["Not Started", "In Progress", "Awaiting User", "Resubmitted", "In Review", "Approved", "Declined", "Expired", "Abandoned", "Kyc Expired"]),
 });
 
-/** HQ reads the state of a scoped attempt. Provider decisions here never grant access. */
-export async function readDiditDecisionStatus(attempt: { sessionRef: string; providerApplicationId: string | null }, config = diditConfig()) {
+type DiditAttempt = { sessionRef: string; providerApplicationId: string | null };
+
+async function readDecision<T extends { session_id: string }>(attempt: DiditAttempt, shape: z.ZodType<T>, config: DiditConfig | null) {
   if (!config || attempt.providerApplicationId !== config.applicationId || !uuid.safeParse(attempt.sessionRef).success) return null;
   try {
     const response = await fetch(`${endpoint}${attempt.sessionRef}/decision/`, {
       headers: { "x-api-key": config.apiKey }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(3500),
     });
     if (!response.ok) return null;
-    const parsed = decisionStatus.safeParse(await response.json());
-    return parsed.success && parsed.data.session_id === attempt.sessionRef ? parsed.data.status : null;
+    const parsed = shape.safeParse(await response.json());
+    return parsed.success && parsed.data.session_id === attempt.sessionRef ? parsed.data : null;
   } catch {
     return null;
   }
+}
+
+/** Reads the state of a scoped attempt and nothing else. */
+export async function readDiditDecisionStatus(attempt: DiditAttempt, config = diditConfig()) {
+  return (await readDecision(attempt, decisionStatus, config))?.status ?? null;
+}
+
+const decisionIdentity = decisionStatus.extend({
+  status: z.literal("Approved"),
+  id_verifications: z.array(z.object({
+    status: z.string().nullish(), first_name: z.string().nullish(), last_name: z.string().nullish(), date_of_birth: z.string().nullish(),
+  })).nullish(),
+});
+
+/** Name and birth date of an approved check, only for src/lib/identity-code.ts. Never store, log or show them. */
+export async function readDiditIdentity(attempt: DiditAttempt) {
+  const id = (await readDecision(attempt, decisionIdentity, diditConfig()))?.id_verifications
+    ?.find(check => check.status === "Approved" && check.date_of_birth);
+  return id?.date_of_birth ? { firstName: id.first_name ?? "", lastName: id.last_name ?? "", birthDate: id.date_of_birth } : null;
 }

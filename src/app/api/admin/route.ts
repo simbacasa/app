@@ -1,5 +1,5 @@
 import { changeMemberSuspension } from "@/lib/hq-member-management";
-import { syncSuspendedRenewal } from "@/lib/member-removal";
+import { removedMatches, syncSuspendedRenewal } from "@/lib/member-removal";
 import { HqMemberError } from "@/lib/hq-member-safety";
 import { requestApplicationInformation } from "@/lib/application-followup";
 import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
@@ -8,30 +8,34 @@ import { moderatePost, PostModerationError } from "@/lib/post-moderation";
 import { isHidingReason } from "@/lib/post-moderation-policy";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
+import { z } from "zod";
 import { getDb } from "@/db";
 import { reports, housingRequests, listings, users } from "@/db/schema";
 import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { approveCheckedApplication, reviewIdCheck } from "@/lib/id-check";
+import { captureIdentityCode, identityCodeOwners, identityCodesEnabled, saveReviewedIdentity } from "@/lib/identity-code";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
 import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, notifyModerationSuspension, syncListingPost, syncSearchPost } from "@/lib/bot";
+
+const idIdentity = z.object({ firstName: z.string().trim().max(200), lastName: z.string().trim().max(200), birthDate: z.string().max(10) });
 
 export async function POST(request: Request) {
   try {
     const admin = await requireHqWrite();
-    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes, memberExplanation } = (await request.json()) as {
+    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes, memberExplanation, identity } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
-      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown; memberExplanation?: unknown;
+      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown; memberExplanation?: unknown; identity?: unknown;
     };
 
-    const reviewActions = ["request-application-info", "approve", "reject", "verify-id", "reject-id", "approve-and-welcome"];
+    const reviewActions = ["request-application-info", "approve", "reject", "verify-id", "reject-id", "approve-and-welcome", "save-id-name"];
     const ownerActions = ["dismiss", "resolve-report", "hide", "unhide", "ban", "feedback-handled", "restore-member"];
     if (!action || ![...reviewActions, ...ownerActions].includes(action)) return Response.json({ error: "Unknown action." }, { status: 400 });
     if (ownerActions.includes(action) && admin.role !== "owner") return Response.json({ error: "HQ owner access required." }, { status: 403 });
     if (action !== "dismiss" && action !== "resolve-report" && action !== "feedback-handled" && !hqCanWrite(admin)) {
       return Response.json({ error: "Verify again before making this change." }, { status: 403 });
     }
-    if (action === "verify-id" || action === "reject-id" || action === "approve-and-welcome") requireHqIdentityAccess(admin);
+    if (["verify-id", "reject-id", "approve-and-welcome", "save-id-name"].includes(action)) requireHqIdentityAccess(admin);
     if (action === "hide" || action === "unhide") {
       if (!listingId || !Number.isInteger(listingId) || listingId < 1 || listingId > 2_147_483_647 ||
           (postKind !== undefined && postKind !== "offer" && postKind !== "search")) {
@@ -55,7 +59,7 @@ export async function POST(request: Request) {
     }
     const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
     if (typeof target !== "string" && !Number.isInteger(target)) return Response.json({ error: "Choose a record." }, { status: 400 });
-    const approving = action === "approve" || action === "approve-and-welcome" || action === "verify-id";
+    const approving = action === "approve" || action === "approve-and-welcome" || action === "verify-id" || action === "save-id-name";
     const auditReason = approving || typeof reason !== "string" ? null : reason.trim();
     if (!approving && (!auditReason || auditReason.length > 500)) return Response.json({ error: "Give a reason of up to 500 characters." }, { status: 400 });
     const publicExplanation = typeof memberExplanation === "string" ? memberExplanation.trim() : "";
@@ -101,8 +105,22 @@ export async function POST(request: Request) {
         break;
       }
 
+      // The name and birth date become a protected code here and are never stored or logged.
+      case "save-id-name": {
+        const typed = idIdentity.safeParse(identity);
+        if (!userId || !typed.success || !(await saveReviewedIdentity(userId, typed.data))) {
+          return Response.json({ error: "Check the name and birth date. The ID check also has to be open." }, { status: 400 });
+        }
+        break;
+      }
+
       case "approve":
       case "reject":
+        // The last chance to read the ID, because approving deletes it at the provider.
+        if (action === "approve" && userId && await captureIdentityCode(userId)
+          && (await removedMatches([userId])).get(userId)?.some(found => found.match !== "name")) {
+          return Response.json({ error: "The ID resembles a member we removed. Refresh the page and look at the note first." }, { status: 409 });
+        }
         if (!userId || !((action === "approve" && await approveCheckedApplication(userId, admin.id))
           || await reviewJoinRequest(userId, action === "approve" ? "member" : "rejected", admin.id))) {
           if (action === "approve" && userId) {
@@ -124,6 +142,9 @@ export async function POST(request: Request) {
       case "approve-and-welcome":
       case "reject-id": {
         const decision = action === "reject-id" ? "rejected" : "verified";
+        if (decision === "verified" && userId && identityCodesEnabled() && !(await identityCodeOwners([userId])).size) {
+          return Response.json({ error: "Save the name and birth date on the ID first." }, { status: 409 });
+        }
         if (!userId || !(await reviewIdCheck(userId, decision, admin.id,
           action === "approve-and-welcome" ? "pending" : action === "verify-id" ? "member" : undefined, admin.lane === "local"))) {
           return Response.json({ error: "That ID check was already handled." }, { status: 409 });

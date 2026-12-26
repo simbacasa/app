@@ -2,7 +2,7 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, like, lte, ne, or, sql } fr
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
 import {
-  membershipBilling, membershipBillingEvents, membershipBillingMail, membershipDeclarations, publishingMemberships, users,
+  identityCodes, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipDeclarations, publishingMemberships, users,
 } from "@/db/schema";
 import { assertHqMemberTarget, HqMemberError } from "./hq-member-safety";
 import { hideMemberPosts } from "./hq-member-management";
@@ -116,28 +116,46 @@ export async function memberRemoval(userId: string, db: Executor = getDb()) {
 const comparableName = (name: string | null) =>
   (name ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
+/** How an applicant resembles a removed member: the same person on the ID, the birth date and one name, or only the profile name. */
+export type RemovedMatch = { id: string; at: Date; reason: string | null; match: "id" | "birth-date" | "name" };
+
 /**
- * Applicants who share a name with someone we removed, as a note for the reviewer. It blocks nobody,
- * because two people can have the same name. The block itself needs no list: a removed member's account
- * stays, so their Telegram account opens it and their email address can't be used for another one.
+ * Applicants who may be someone we removed, as a note for the reviewer. It blocks nobody, because two people
+ * can have the same name. The block itself needs no list: a removed member's account stays, so their
+ * Telegram account opens it and their email address can't be used for another one.
  */
-export async function removedNamesakes(applicantIds: string[]) {
-  const matches = new Map<string, { id: string; at: Date; reason: string | null }[]>();
+export async function removedMatches(applicantIds: string[]) {
+  const matches = new Map<string, RemovedMatch[]>();
   if (!applicantIds.length) return matches;
   const db = getDb();
+  const person = { id: users.id, name: users.name, code: identityCodes };
   const [applicants, removals] = await Promise.all([
-    db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, applicantIds)),
-    db.select({ id: users.id, name: users.name, at: membershipBillingEvents.createdAt, details: membershipBillingEvents.details })
+    db.select(person).from(users).leftJoin(identityCodes, eq(identityCodes.userId, users.id)).where(inArray(users.id, applicantIds)),
+    db.select({ ...person, at: membershipBillingEvents.createdAt, details: membershipBillingEvents.details })
       .from(membershipBillingEvents).innerJoin(users, eq(users.id, membershipBillingEvents.userId))
+      .leftJoin(identityCodes, eq(identityCodes.userId, users.id))
       .where(and(eq(membershipBillingEvents.kind, REMOVED), eq(users.isBanned, true))),
   ]);
   for (const applicant of applicants) {
-    const name = comparableName(applicant.name);
-    const same = name ? removals.filter(removal => removal.id !== applicant.id && comparableName(removal.name) === name) : [];
-    if (same.length) matches.set(applicant.id, same.map(({ id, at, details }) =>
-      ({ id, at, reason: (details as { reason?: string }).reason ?? null })));
+    const found = removals.flatMap(({ id, at, details, ...removed }) => {
+      const match = id === applicant.id ? null : resemblance(applicant, removed);
+      return match ? [{ id, at, match, reason: (details as { reason?: string }).reason ?? null }] : [];
+    });
+    if (found.length) matches.set(applicant.id, found);
   }
   return matches;
+}
+
+type Comparable = { name: string | null; code: typeof identityCodes.$inferSelect | null };
+
+function resemblance(a: Comparable, b: Comparable): RemovedMatch["match"] | null {
+  if (a.code && b.code) {
+    if (a.code.personCode === b.code.personCode) return "id";
+    if ((a.code.firstNameCode && a.code.firstNameCode === b.code.firstNameCode)
+      || (a.code.lastNameCode && a.code.lastNameCode === b.code.lastNameCode)) return "birth-date";
+  }
+  const name = comparableName(a.name);
+  return name && name === comparableName(b.name) ? "name" : null;
 }
 
 /** For HQ: who has been removed, and what each paying member would get back today. */

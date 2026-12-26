@@ -11,7 +11,7 @@
  */
 import { and, count, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { deletionCleanup, idCheckViews, users, type User } from "@/db/schema";
+import { deletionCleanup, idCheckViews, identityCodes, users, type User } from "@/db/schema";
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
@@ -126,6 +126,8 @@ export async function submitIdCheck(
     }
 
     cleanup = await queueEvidenceCleanup(tx, previous);
+    // The new photo may show another ID.
+    await tx.delete(identityCodes).where(eq(identityCodes.userId, user.id));
     const now = new Date();
     const submittedAt = person.joinRequestedAt ?? (person.memberStatus === "pending" ? now : null);
     await tx.update(users).set({

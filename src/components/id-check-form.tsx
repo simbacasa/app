@@ -21,7 +21,7 @@ type SelectedPhoto = { file: File; preview: string; key?: string };
 const steps = {
   doc: {
     title: "Add a photo of your ID.",
-    hint: "Use the side of your ID or passport with your name and photo. You can black out the ID number.",
+    hint: "Use the side of your ID or passport with your name, birth date and photo. You can black out the ID number.",
     camera: "environment",
   },
   selfie: {
@@ -202,7 +202,7 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
 
       <div>
         <h2 className="v6-h2" id={`${inputId}-heading`} ref={heading} tabIndex={-1}>{de ? (slot === "doc" ? "Fotografiere deinen Ausweis." : "Mach ein Selfie.") : step.title}</h2>
-        <p className="mt-2 text-sm text-ink-muted">{de ? (slot === "doc" ? "Wir brauchen die Seite mit deinem Namen und Foto. Die Ausweisnummer kannst du schwärzen." : "Mach ein scharfes, gut beleuchtetes Foto von deinem Gesicht.") : step.hint}</p>
+        <p className="mt-2 text-sm text-ink-muted">{de ? (slot === "doc" ? "Wir brauchen die Seite mit deinem Namen, Geburtsdatum und Foto. Die Ausweisnummer kannst du schwärzen." : "Mach ein scharfes, gut beleuchtetes Foto von deinem Gesicht.") : step.hint}</p>
       </div>
       {photo && cameraState === null && (
         <div className="space-y-3">
@@ -213,7 +213,7 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="checkbox" className="size-4 shrink-0 accent-petrol" checked={idReadable}
                      onChange={(event) => setIdReadable(event.target.checked)} />
-              {de ? "Mein Name, mein Foto und alle vier Ecken sind sichtbar." : "My name, photo and all four corners of my ID are visible."}
+              {de ? "Mein Name, mein Geburtsdatum, mein Foto und alle vier Ecken sind sichtbar." : "My name, birth date, photo and all four corners of my ID are visible."}
             </label>
           )}
         </div>

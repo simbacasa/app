@@ -6,7 +6,7 @@ import { deleteAccount } from "../account-deletion";
 import { requestAccountEmail } from "../account-email";
 import { leftoverPhotos, longSuspensions, retentionOverview, runDataRetention } from "../data-retention";
 import { changeMemberSuspension } from "../hq-member-management";
-import { memberRemoval, removedNamesakes } from "../member-removal";
+import { memberRemoval, removedMatches } from "../member-removal";
 
 const mail = vi.hoisted(() => ({ sendAccountEmail: vi.fn(async (..._: unknown[]) => true) }));
 vi.mock("@/lib/billing-email", async (original) => ({ ...await original<typeof import("../billing-email")>(), ...mail }));
@@ -97,6 +97,7 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
     const search = await createRequest(sql, person, "hidden");
     await sql`INSERT INTO reports (reporter_id, reported_member_id, listing_id, reason, created_at) VALUES (${other}, ${person}, ${listing}, 'itest_keep spam', 0)`;
     await draft(person, 2, [upload(person, 2), upload(other, 3)], "2026-12-01T00:00:00Z");
+    await sql`INSERT INTO identity_codes (user_id, person_code) VALUES (${person}, ${"a".repeat(64)})`;
     await remove("2026-12-26T12:00:00Z");
 
     await run("2027-06-26T12:00:00Z");
@@ -115,6 +116,8 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
     // The report outlives the post it was about.
     expect(await sql`SELECT listing_id, reported_member_id FROM reports WHERE reason = 'itest_keep spam'`)
       .toEqual([{ listing_id: null, reported_member_id: person }]);
+
+    expect(await sql`SELECT 1 FROM identity_codes WHERE user_id = ${person}`).toHaveLength(1);
 
     // The block: neither the Telegram account nor the email address can open a second account.
     await expect(createUser(sql, "itest_keep_again", { telegramId: 777001 })).rejects.toThrow(/telegram_id/);
@@ -140,12 +143,12 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
   it("notes an applicant with the same name as a removed member without blocking them", async () => {
     await sql`UPDATE users SET name = 'Zoë  Müller' WHERE id = ${person}`;
     await sql`UPDATE users SET name = 'zoe muller', member_status = 'pending' WHERE id = ${other}`;
-    expect((await removedNamesakes([other])).size).toBe(0);
+    expect((await removedMatches([other])).size).toBe(0);
     await remove("2026-12-26T12:00:00Z");
-    expect((await removedNamesakes([other])).get(other)).toMatchObject([{ id: person, reason: "Repeated spam." }]);
+    expect((await removedMatches([other])).get(other)).toMatchObject([{ id: person, reason: "Repeated spam." }]);
     expect((await sql`SELECT is_banned FROM users WHERE id = ${other}`)[0].is_banned).toBe(false);
     await sql`UPDATE users SET name = 'Zoe' WHERE id = ${other}`;
-    expect((await removedNamesakes([other])).size).toBe(0);
+    expect((await removedMatches([other])).size).toBe(0);
   });
 
   it("warns an unused account by email first and deletes it a month later unless they come back", async () => {

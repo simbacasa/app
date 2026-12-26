@@ -200,6 +200,7 @@ export async function settleVerifiedIdentity(userId: string) {
 export async function recordIdentityProviderEvent(input: z.infer<typeof providerEvent>, receivedAt = new Date()) {
   const event = providerEvent.parse(input);
   let passed: Awaited<ReturnType<typeof markIdentityVerified>> = null;
+  let verifiedUser: string | null = null;
   const outcome = await getDb().transaction(async tx => {
     const [owner] = await tx.select({ userId: attempts.userId }).from(attempts)
       .where(and(eq(attempts.provider, event.provider), eq(attempts.sessionRef, event.sessionRef)));
@@ -222,9 +223,16 @@ export async function recordIdentityProviderEvent(input: z.infer<typeof provider
     }
     await tx.update(attempts).set({ status: event.status, resolvedAt: event.status === "pending" ? null : receivedAt,
       failureReason: event.failureReason ?? null, providerObservedAt: event.observedAt }).where(eq(attempts.id, attempt.id));
-    if (event.status === "verified") passed = await markIdentityVerified(tx, attempt.userId, event.provider, receivedAt);
+    if (event.status === "verified") {
+      verifiedUser = attempt.userId;
+      passed = await markIdentityVerified(tx, attempt.userId, event.provider, receivedAt);
+    }
     return "applied" as const;
   });
+  if (outcome === "applied" && event.status === "verified" && verifiedUser) {
+    const { captureIdentityCode } = await import("./identity-code");
+    await captureIdentityCode(verifiedUser, true);
+  }
   await announceIdentityVerified(passed);
   return outcome;
 }

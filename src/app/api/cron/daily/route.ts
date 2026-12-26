@@ -2,6 +2,7 @@ import { sendDailyMatchNotifications } from "@/lib/match-notifications";
 import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
+import { captureMissingIdentityCodes } from "@/lib/identity-code";
 import { queueAgedSandboxEvidence } from "@/lib/identity-provider";
 import { expirePendingIdentityEvidence } from "@/lib/id-check";
 import { retrySupportNotifications } from "@/lib/support-notifications";
@@ -69,6 +70,7 @@ export async function GET(request: Request) {
   await step("dispatchMembershipNoticesAfterVisibility", () => dispatchMembershipNotices(), undefined);
   const telegram = await step("retryTelegramPosts", retryTelegramPosts, null);
   const expiredIdentityEvidence = await step("expirePendingIdentityEvidence", expirePendingIdentityEvidence, null, false);
+  await step("captureMissingIdentityCodes", captureMissingIdentityCodes, null, false);
   const sandboxEvidenceQueued = await step("queueAgedSandboxEvidence", queueAgedSandboxEvidence, null, false);
   // Before the queue is worked through, so photos and group posts of anything deleted go today.
   const dataRetention = await step("runDataRetention", () => runDataRetention(), null, false);
