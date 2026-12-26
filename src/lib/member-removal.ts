@@ -128,6 +128,15 @@ export async function removalOverview(now = new Date()) {
   };
 }
 
+/** Switch Stripe's automatic retries of an open invoice off or on. Returns the invoice if it was open. */
+async function collectFailedRenewal(invoiceId: string | null, collect: boolean) {
+  if (!invoiceId) return null;
+  const invoice = await stripe().invoices.retrieve(invoiceId);
+  if (invoice.status !== "open") return null;
+  await stripe().invoices.update(invoiceId, { auto_advance: collect });
+  return invoiceId;
+}
+
 /**
  * A suspended member isn't charged for a renewal. Suspension lets the paid period run out, and
  * restoring them switches renewal back on unless they cancelled in the meantime.
@@ -147,19 +156,26 @@ export async function syncSuspendedRenewal(userId: string) {
     let current = await stripe().subscriptions.retrieve(row.subscriptionId);
     if (person.suspended) {
       const periodEnd = current.items.data[0]?.current_period_end;
-      if (current.status !== "canceled" && !current.cancel_at && periodEnd && periodEnd * 1000 > Date.now()) {
+      if (current.status === "canceled" || !periodEnd || periodEnd * 1000 <= Date.now()) return;
+      const alreadyEnding = Boolean(current.cancel_at);
+      if (!alreadyEnding) {
         await clearMembershipSchedule(tx, userId, current);
         current = await stripe().subscriptions.update(current.id, { cancel_at: periodEnd, proration_behavior: "none" });
         await subscriptionState(tx, row, current);
-        await tx.insert(membershipBillingEvents).values({ key, userId, kind: "suspension-stop", details: { cancelAt: periodEnd } });
       }
+      // A renewal that failed before the suspension must not be retried during it.
+      const paused = await collectFailedRenewal(row.failedInvoiceId, false);
+      await tx.insert(membershipBillingEvents).values({ key, userId, kind: "suspension-stop",
+        details: { cancelAt: alreadyEnding ? null : periodEnd, pausedInvoiceId: paused } });
       return;
     }
+    const details = stopped.details as { cancelAt: number | null; pausedInvoiceId: string | null };
+    await collectFailedRenewal(details.pausedInvoiceId, true);
     const [cancelled] = await tx.select({ id: membershipDeclarations.id }).from(membershipDeclarations).where(and(
       ne(membershipDeclarations.kind, "withdraw"), gte(membershipDeclarations.submittedAt, stopped.at),
       or(eq(membershipDeclarations.accountUserId, userId), eq(membershipDeclarations.contractRef, row.subscriptionId),
         eq(membershipDeclarations.email, row.email.toLowerCase())))).limit(1);
-    if (!cancelled && current.status !== "canceled" && current.cancel_at === (stopped.details as { cancelAt?: number }).cancelAt) {
+    if (!cancelled && current.status !== "canceled" && details.cancelAt && current.cancel_at === details.cancelAt) {
       current = await stripe().subscriptions.update(current.id, { cancel_at: "", proration_behavior: "none" });
       await subscriptionState(tx, row, current);
     }
@@ -172,8 +188,8 @@ export async function syncSuspendedRenewals() {
   const candidates = await getDb().select({ id: membershipBilling.userId }).from(membershipBilling)
     .innerJoin(users, eq(users.id, membershipBilling.userId))
     .where(and(isNotNull(membershipBilling.subscriptionId), inArray(membershipBilling.status, LIVE),
-      sql`(${users.isBanned} AND ${membershipBilling.cancelAt} IS NULL) OR (NOT ${users.isBanned} AND EXISTS (
-        SELECT 1 FROM membership_billing_events e WHERE e.key = 'suspension-stop:' || ${membershipBilling.subscriptionId}))`)).limit(50);
+      sql`${users.isBanned} <> EXISTS (
+        SELECT 1 FROM membership_billing_events e WHERE e.key = 'suspension-stop:' || ${membershipBilling.subscriptionId})`)).limit(50);
   let failed = 0;
   for (const { id } of candidates) await syncSuspendedRenewal(id).catch(() => { failed++; });
   if (failed) throw new Error(`${failed} suspended renewals could not be updated`);
