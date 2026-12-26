@@ -285,7 +285,7 @@ Anyone with a simbacasa.com Google account who signs in with two-step verificati
 
 Google does not reliably say in its sign-in token whether two-step verification was used. So the Google organisation enforces two-step verification for every account (with a one-week setup period for new people), and at each sign-in HQ also asks Google's directory whether the person has two-step verification turned on, which closes the setup-week gap. No answer means no entry. HQ asks without a stored key: Vercel's production identity is trusted by Google (workload identity pool "vercel") to act briefly as the "HQ directory reader", whose only privilege is reading users. If Google does report the method in the token, HQ still requires two-step. Refused HQ sign-ins log the reason, never the token.
 
-HQ has no 15-minute fresh sign-in window for sensitive actions: staff who signed in with two steps can act for their whole four-hour session.
+HQ has no 15-minute fresh sign-in window for sensitive actions: staff who signed in with two steps can act for their whole four-hour session. This includes removing or deleting a member and managing safety flags (Boris, 26 Dec 2026).
 
 ## Post visibility
 

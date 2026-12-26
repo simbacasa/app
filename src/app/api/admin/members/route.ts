@@ -6,7 +6,7 @@ import { sendMembershipMail } from "@/lib/membership-mail";
 import { changeMemberInvitationAccess, changeMemberSuspension } from "@/lib/hq-member-management";
 import { changeRetainedSafetyFlag, HqMemberError, removeMemberSafetyFlag, saveMemberSafetyFlag } from "@/lib/hq-member-safety";
 import { canRetainSafetyReason, isSafetyReason } from "@/lib/hq-safety-policy";
-import { requireHqFreshOwner, requireHqWrite } from "@/lib/hq-session";
+import { requireHqWrite } from "@/lib/hq-session";
 import { authErrorResponse } from "@/lib/session";
 import { telegramSignUpsEnabled } from "@/lib/telegram-sign-ups";
 
@@ -23,9 +23,7 @@ export async function POST(request: Request) {
       if (!report.deleted) throw new HqMemberError("This account is already gone. Refresh the list.", 404);
       return Response.json({ ok: true, stillQueued: report.stillQueued });
     }
-    const invitations = action === "enable-invitations" || action === "disable-invitations";
-    const reversible = invitations || action === "suspend" || action === "restore";
-    const admin = reversible ? await requireHqWrite(true) : await requireHqFreshOwner();
+    const admin = await requireHqWrite(true);
     const explanation = typeof reason === "string" ? reason.trim() : "";
     const context = typeof notes === "string" ? notes.trim() : "";
     const safety = isSafetyReason(category) ? { reason: category, context: [explanation, context].filter(Boolean).join("\n") } : null;
@@ -86,7 +84,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof HqMemberError) return Response.json({ error: error.message }, { status: error.status });
     const auth = authErrorResponse(error);
-    if (auth?.status === 403) return Response.json({ error: "HQ owner access and a recent MFA sign-in are required for this action." }, { status: 403 });
+    if (auth?.status === 403) return Response.json({ error: "HQ owner access is required for this action." }, { status: 403 });
     return auth ?? Response.json({ error: "The member action could not be completed." }, { status: 500 });
   }
 }
