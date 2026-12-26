@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/session";
+import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { recentHomes, type ShowcaseHome } from "@/lib/showcase";
@@ -32,8 +33,10 @@ export const metadata: Metadata = {
  * product, so what's approved here is what ships.
  */
 export default async function BrandLabPage() {
+  // The page renders alongside its layout, so it checks access itself.
+  if (process.env.VERCEL_ENV === "production") notFound();
   const viewer = await currentUser();
-  if (!viewer || viewer.isBanned) notFound();
+  if (!viewer || !onboardingReady(viewer)) notFound();
   const homes = await recentHomes(6);
   const today = new Date();
 
