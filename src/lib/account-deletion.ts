@@ -35,6 +35,9 @@ import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./ident
 import { assertHqMemberTarget, auditMemberSafety, retainSafetyFlagForDeletion } from "./hq-member-safety";
 import type { SafetyReason } from "./hq-safety-policy";
 import { billingLock, closeBillingBeforeAccountDeletion } from "./membership-renewal";
+import { endMembershipWithRefund, removalEmail } from "./member-removal";
+import { sendBillingEmail } from "./billing-email";
+import { contribution } from "./membership-contract";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { deletionCleanup, housingRequests, listingPhotos, listings, users } from "@/db/schema";
@@ -79,7 +82,11 @@ export async function deleteAccount(userId: string, hq?: {
       else await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
         VALUES (${hq.actor}, 'hq-account-deleted', ${hq.reason ?? null})`);
     }
-    await closeBillingBeforeAccountDeletion(userId, tx);
+    // When HQ deletes a member, their unused days are refunded. Deleting your own account only stops renewal.
+    const membership = hq ? await endMembershipWithRefund(tx, userId) : null;
+    if (!hq) await closeBillingBeforeAccountDeletion(userId, tx);
+    if (hq && membership?.cents) await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
+      VALUES (${hq.actor}, 'hq-deletion-refund', ${`${contribution(membership.cents, "en")} · ${membership.refundId}`})`);
 
     const offers = await tx.select({ id: listings.id }).from(listings).where(eq(listings.hostId, userId));
     const photos = await tx.select({ key: listingPhotos.r2Key }).from(listingPhotos)
@@ -110,11 +117,17 @@ export async function deleteAccount(userId: string, hq?: {
 
     const sandboxTasks = await queueSandboxAccountCleanup(tx, userId);
     await tx.delete(users).where(eq(users.id, userId));
-    return { offers: offers.length, searches: searches.length, taskIds: [...queued.map((q) => q.id), ...sandboxTasks] };
+    return { offers: offers.length, searches: searches.length, taskIds: [...queued.map((q) => q.id), ...sandboxTasks], membership };
   });
 
   if (!plan) return { deleted: false, offersRemoved: 0, searchesRemoved: 0, queued: 0, cleanedUp: 0, stillQueued: 0 };
   const { done, failed } = await processDeletionCleanup(plan.taskIds);
+  if (plan.membership?.cents && plan.membership.email) {
+    // The account and its mail queue are gone, so this is sent once, directly.
+    const mail = removalEmail(new Date(), plan.membership.cents, null);
+    await sendBillingEmail(`member-deleted:${plan.membership.refundId}`, plan.membership.email, mail.subject, mail.text, mail.design)
+      .catch(() => console.warn("The refund email for a deleted member could not be sent."));
+  }
   return {
     deleted: true, offersRemoved: plan.offers, searchesRemoved: plan.searches,
     queued: plan.taskIds.length, cleanedUp: done, stillQueued: failed,

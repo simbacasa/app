@@ -1,4 +1,5 @@
 import { changeMemberSuspension } from "@/lib/hq-member-management";
+import { syncSuspendedRenewal } from "@/lib/member-removal";
 import { HqMemberError } from "@/lib/hq-member-safety";
 import { requestApplicationInformation } from "@/lib/application-followup";
 import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
             await recordHqOutcome(admin.id, delivered ? "member-moderation-notice:sent" : "member-moderation-notice:needs-review", hostId);
           }
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
+          await syncSuspendedRenewal(hostId);
         });
         break;
       }

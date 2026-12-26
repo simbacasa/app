@@ -1,13 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { publishingMemberships } from "@/db/schema";
-import { authErrorResponse, requireUser } from "@/lib/session";
+import { authErrorResponse, currentUser, UnauthorizedError } from "@/lib/session";
 import { invoiceDownload, invoiceForPayment, invoiceHeaders } from "@/lib/membership-invoice-records";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const headers = invoiceHeaders;
   try {
-    const user = await requireUser();
+    // Suspended and removed members keep access to their own invoices.
+    const user = await currentUser();
+    if (!user) throw new UnauthorizedError();
     const id = Number((await params).id);
     if (!Number.isSafeInteger(id) || id < 1 || id > 2_147_483_647) {
       return new Response("Invoice not found.", { status: 404, headers });

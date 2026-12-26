@@ -1,3 +1,4 @@
+import { removalOverview } from "@/lib/member-removal";
 import { profilePrompts } from "@/lib/profile-prompts";
 import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
@@ -268,9 +269,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       return aSince === bSince ? 0 : aSince - bSince;
     });
   }
-  const [flags, matches] = await Promise.all([
+  const [flags, matches, removals] = await Promise.all([
     showMembers ? listHqSafetyFlags() : [],
     reviewing ? matchHqSafetyFlags(visibleQueue.filter(entry => entry.community).map(entry => entry.person.id)) : [],
+    showMembers ? removalOverview() : { removed: new Set<string>(), refunds: new Map<string, number>() },
   ]);
   if (matches.length) await recordHqAudit(admin.id, "safety-matches-reviewed");
   if (showMembers && (memberStatus === "flagged" || memberStatus === "deleted")) await recordHqAudit(admin.id, "safety-register-reviewed");
@@ -685,15 +687,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               label: person.invitationsDisabled ? "Enable invitations" : "Disable invitations",
             });
             if (canWrite && !person.isAdmin && (person.isBanned || person.memberStatus === "member")) choices.push({
-              action: person.isBanned ? "restore" : "suspend", label: person.isBanned ? "Restore member" : "Suspend member",
+              action: person.isBanned ? "restore" : "suspend", label: removals.removed.has(person.id) ? "Let back in" : person.isBanned ? "Restore member" : "Suspend member",
             });
+            if (recentMfa && !person.isAdmin && person.memberStatus === "member" && !removals.removed.has(person.id)) {
+              choices.push({ action: "remove", label: "Remove member" });
+            }
             if (recentMfa && !person.isAdmin) {
               choices.push({ action: "flag", label: flag ? "Correct safety flag" : "Flag member", categories: safetyReasons, category: flag?.reason, context: flag?.context });
               if (flag) choices.push({ action: "remove-flag", label: "Remove safety flag" });
               choices.push({ action: "delete", label: "Delete member" });
               if (canRetain) choices.push({ action: "delete-and-flag", label: "Delete and flag member", categories: retentionReasons });
             }
-            const status = person.isBanned ? "Suspended" : onboardingReady(person) ? "Active" :
+            const status = removals.removed.has(person.id) ? "Removed" : person.isBanned ? "Suspended" : onboardingReady(person) ? "Active" :
               person.memberStatus === "member" ? (approvedMemberActivationStatus(person) ?? "Awaiting activation") : person.memberStatus === "rejected" ? "Rejected" : "Applicant";
             return <div key={person.id} className="flex items-start gap-3 p-3 text-sm">
               <AvatarZoom name={person.name} image={person.image} size={32} />
@@ -708,7 +713,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </details>}
               </div>
               <HqMemberActions target={person.id} name={who(person)} profile={hqMemberUrl(person.id)}
-                choices={choices} impact={{ offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus }} />
+                choices={choices} impact={{ offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus, refundCents: removals.refunds.get(person.id) ?? 0 }} />
             </div>;
           })}
         {(memberStatus === "deleted" || memberStatus === "flagged") && flags.filter(flag => flag.retainedAt && !query).map(flag =>

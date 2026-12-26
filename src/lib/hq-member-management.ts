@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
-import { housingRequests, listings, reports, users } from "@/db/schema";
+import { housingRequests, listings, membershipBillingEvents, reports, users } from "@/db/schema";
 import { assertHqMemberTarget, HqMemberError } from "./hq-member-safety";
 import { PostModerationError, requireRestorablePost } from "./post-moderation";
-import { OfferCityLimitError, PostLimitError, withPostOwnerLock, type PostKind } from "./post-limits";
+import { OfferCityLimitError, PostLimitError, withPostOwnerLock, type PostKind, type Tx } from "./post-limits";
 
 export async function changeMemberInvitationAccess(id: string, actor: string, disabled: boolean, reason: string) {
   return withPostOwnerLock(id, async tx => {
@@ -15,6 +15,16 @@ export async function changeMemberInvitationAccess(id: string, actor: string, di
   });
 }
 
+/** Hide every live post of a suspended or removed member. Restoring them can bring these back. */
+export async function hideMemberPosts(tx: Tx, id: string) {
+  const updatedAt = Date.now();
+  const offers = await tx.update(listings).set({ status: "hidden", hiddenByMemberSuspension: true, updatedAt })
+    .where(and(eq(listings.hostId, id), eq(listings.status, "published"))).returning({ id: listings.id });
+  const searches = await tx.update(housingRequests).set({ status: "hidden", hiddenByMemberSuspension: true, updatedAt })
+    .where(and(eq(housingRequests.seekerId, id), eq(housingRequests.status, "open"))).returning({ id: housingRequests.id });
+  return [...offers.map(({ id }) => ({ kind: "offer" as PostKind, id })), ...searches.map(({ id }) => ({ kind: "search" as PostKind, id }))];
+}
+
 export async function changeMemberSuspension(id: string, actor: string, suspend: boolean, reason: string | null, reportId?: number) {
   return withPostOwnerLock(id, async tx => {
     await assertHqMemberTarget(tx, id, actor);
@@ -24,13 +34,10 @@ export async function changeMemberSuspension(id: string, actor: string, suspend:
     const updatedAt = Date.now();
     const changes: { kind: PostKind; id: number }[] = [];
     if (suspend) {
-      const offers = await tx.update(listings).set({ status: "hidden", hiddenByMemberSuspension: true, updatedAt })
-        .where(and(eq(listings.hostId, id), eq(listings.status, "published"))).returning({ id: listings.id });
-      const searches = await tx.update(housingRequests).set({ status: "hidden", hiddenByMemberSuspension: true, updatedAt })
-        .where(and(eq(housingRequests.seekerId, id), eq(housingRequests.status, "open"))).returning({ id: housingRequests.id });
-      for (const offer of offers) changes.push({ kind: "offer", id: offer.id });
-      for (const search of searches) changes.push({ kind: "search", id: search.id });
+      changes.push(...await hideMemberPosts(tx, id));
     } else {
+      await tx.update(membershipBillingEvents).set({ kind: "member-removal-reversed" })
+        .where(and(eq(membershipBillingEvents.userId, id), eq(membershipBillingEvents.kind, "member-removed")));
       for (const kind of ["offer", "search"] as const) {
         const table = kind === "offer" ? listings : housingRequests;
         const owner = kind === "offer" ? listings.hostId : housingRequests.seekerId;

@@ -498,5 +498,25 @@
       "intro": "Ein SimbaCasa-Mitglied hat deine Einladungsanfrage angenommen. Über den Einladungslink kannst du dich bewerben.",
       "action": "Einladung öffnen"
     }
+  },
+  "membership-removed": {
+    "en": {
+      "label": "Membership ended by SimbaCasa",
+      "subject": "Your SimbaCasa membership has ended",
+      "heading": "Your membership has ended",
+      "intro": "We ended your SimbaCasa membership. Any unused days you paid for are refunded to the original payment method.",
+      "action": "",
+      "window": "Your membership",
+      "preheader": "What happened and how to reach us."
+    },
+    "de": {
+      "label": "Membership ended by SimbaCasa",
+      "subject": "Deine SimbaCasa Mitgliedschaft ist beendet",
+      "heading": "Deine Mitgliedschaft ist beendet",
+      "intro": "Wir haben deine SimbaCasa Mitgliedschaft beendet. Ungenutzte bezahlte Tage erstatten wir auf das ursprüngliche Zahlungsmittel.",
+      "action": "",
+      "window": "Deine Mitgliedschaft",
+      "preheader": "Was passiert ist und wie du uns erreichst."
+    }
   }
 }

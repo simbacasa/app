@@ -12,6 +12,7 @@ import { reconcileListingVisibility } from "@/lib/membership-visibility";
 import { sendInvitationNotices } from "@/lib/invitation-notices";
 import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
+import { syncSuspendedRenewals } from "@/lib/member-removal";
 import { closeUnpaidRenewals, reconcileRecurringMemberships } from "@/lib/membership-renewal";
 import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -73,6 +74,7 @@ export async function GET(request: Request) {
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
   const notices = await step("sendMemberNotices", sendMemberNotices, null);
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
+  await step("syncSuspendedRenewals", syncSuspendedRenewals, 0);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
   await step("sendDailyMatchNotifications", sendDailyMatchNotifications, null);
   const billingEnabled = membershipPaymentsEnabled();
