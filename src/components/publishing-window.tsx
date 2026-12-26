@@ -102,17 +102,15 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const publish = (id: number, publicSharing: boolean) => { setPublishedPublicly(publicSharing); setPublished(id); setBusy(false); };
   const offer = kind === "offer";
 
-  async function saveDraft(closeAfter = false) {
+  async function saveAndClose() {
     if (!draft.snapshot || uploading || busy) return;
-    if (closeAfter) setClosingBusy(true);
+    setClosingBusy(true);
     setClosingError("");
     try {
       await draft.save(draft.snapshot);
-      if (closeAfter) {
-        onNavigate();
-        router.push("/my-listings");
-        router.refresh();
-      }
+      onNavigate();
+      router.push("/my-listings");
+      router.refresh();
     } catch (error) {
       setClosingError(error instanceof Error ? error.message : "Couldn’t save. Try again.");
     } finally {
@@ -185,17 +183,14 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
       {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} onNavigate={onNavigate} />}
       {footer && createPortal(ready && !published ? <>
-        <div className="flex items-center justify-between gap-2">
-          <span role="status" className="min-w-0 text-xs text-ink-muted [overflow-wrap:anywhere]">{statusText}</span>
-          <button type="button" className="v6-link min-h-11 shrink-0 text-sm" disabled={saveDisabled} onClick={() => void saveDraft(true)}>Save &amp; close</button>
-        </div>
+        <p role="status" className="min-h-5 text-xs/5 text-ink-muted [overflow-wrap:anywhere]">{statusText}</p>
         <div className="flex items-stretch justify-between gap-1">
           <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={busy}
             onClick={() => step === 1 ? setStep(0) : entryVisible ? close() : setEntryVisible(true)}>Back</button>
           <div className="flex min-w-0 items-stretch gap-1">
-            <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={saveDisabled} onClick={() => void saveDraft()}>Save draft</button>
+            <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={saveDisabled} onClick={() => void saveAndClose()}>Save &amp; close</button>
             {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || draft.status === "saving"}>
-              {busy ? "Working…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue ›"}
+              {busy ? "Working…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue\u00a0›"}
             </button>}
           </div>
         </div>
@@ -206,7 +201,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-secondary" disabled={closingBusy} onClick={() => setClosing(false)}>Keep editing</button>
         <button type="button" className={confirmDiscard ? "btn btn-secondary" : "btn btn-primary"} disabled={closingBusy}
-          onClick={() => void (confirmDiscard ? discardDraft() : saveDraft(true))}>{confirmDiscard ? "Discard draft" : "Save & close"}</button>
+          onClick={() => void (confirmDiscard ? discardDraft() : saveAndClose())}>{confirmDiscard ? "Discard draft" : "Save & close"}</button>
       </div>}>
       <p>{confirmDiscard ? "This permanently deletes the draft from My Posts." : "You can pick up where you left off in My Posts."}</p>
       {!confirmDiscard && uploadFailed && <p className="mt-2 text-sm">Photographs that failed to upload won’t be saved.</p>}

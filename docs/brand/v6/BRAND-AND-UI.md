@@ -94,4 +94,4 @@ Use the bed-and-person icon for Home Offer accommodation capacity. It represents
 
 Use monochrome teal pixel icons for functional controls such as closing a window, expanding a section, filtering and moving between views. Keep existing labels and focus treatment.
 
-Publishing keeps draft status and **Save & close** above the main action row in the retro window footer. **Back** stays on the left. **Save draft** and the primary **Continue** or publish action sit on the right. My Posts shows private drafts in their existing Home Offer or Home Search section, beneath published posts.
+Publishing saves drafts automatically and shows the draft status above the main action row in the retro window footer. **Back** stays on the left. The secondary **Save & close** and the primary **Continue** or publish action sit on the right. My Posts shows private drafts in their existing Home Offer or Home Search section, beneath published posts.
