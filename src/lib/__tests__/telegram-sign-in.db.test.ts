@@ -117,6 +117,22 @@ describe.skipIf(!hasTestDatabase)("Telegram sign-in", () => {
     expect(contacts).toBe(0);
   });
 
+  it("remembers the latest visit, so an account in use is never deleted as unused", async () => {
+    await signIn();
+    const longAgo = () => db`UPDATE users SET last_seen_at = '2020-01-01T00:00:00Z'
+      WHERE id = (SELECT user_id FROM accounts WHERE account_id = ${subject})`;
+    const visited = async () => (await db`SELECT u.last_seen_at > now() - interval '1 minute' AS now
+      FROM users u JOIN accounts a ON a.user_id = u.id WHERE a.account_id = ${subject}`)[0];
+    await longAgo();
+    const { cookie } = await signIn();
+    expect(await visited()).toEqual({ now: true });
+    // Someone who stays signed in counts too, once their session is renewed.
+    await longAgo();
+    await db`UPDATE sessions SET expires_at = now() + interval '1 day' WHERE user_id = (SELECT user_id FROM accounts WHERE account_id = ${subject})`;
+    await openPage(withoutCachedSession(cookie));
+    expect(await visited()).toEqual({ now: true });
+  });
+
   it("refuses a sign-in that Telegram didn't sign", async () => {
     signingKeys = await generateKeyPair("RS256") as CryptoKeyPair;
     const { location, cookie } = await signIn();

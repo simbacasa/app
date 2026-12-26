@@ -9,6 +9,7 @@ import { hidingReasons, isHidingReason } from "@/lib/post-moderation-policy";
 import { reviewWindowDays, type ExperienceReview } from "@/lib/home-sharing-experiences";
 import { z } from "zod";
 import { HqActions } from "@/components/admin-actions";
+import { HqDataRetention } from "@/components/hq-data-retention";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Operations · SimbaCasa HQ", robots: { index: false, follow: false } };
@@ -19,6 +20,7 @@ const labels = {
   connections: "Connections",
   experiences: "Stay Reviews",
   telegram: "Telegram",
+  retention: "Data clean-up",
   settings: "Settings",
 };
 
@@ -280,6 +282,8 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <h2 className="v6-h2 mt-5">Recorded notifications</h2>
       <Table columns={["Notification", "Outcome", "Recorded"]} rows={notices.map(row => [row.notice_key,row.outcome,date(row.created_at)])} />
       <p className="mt-4 text-sm">Unknown delivery outcomes need investigation before a retry. This view does not send messages.</p></>;
+  } else if (section === "retention") {
+    body = <HqDataRetention />;
   } else {
     const [audit, failedIdentityCleanup] = await Promise.all([
       db`SELECT a.action,a.target,a.reason,a.created_at,h.email FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id ORDER BY a.id DESC LIMIT 100`,

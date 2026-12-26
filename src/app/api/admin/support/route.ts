@@ -1,5 +1,5 @@
 import { readSupportBody } from "@/lib/support-request-body";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { reports, supportRequests } from "@/db/schema";
@@ -21,7 +21,11 @@ export async function POST(request: Request) {
     const input = parsed.data;
     const db = getDb();
     if (input.kind === "contact") {
-      const [saved] = await db.update(supportRequests).set({ status: input.status, notes: input.notes })
+      const [saved] = await db.update(supportRequests).set({
+        status: input.status, notes: input.notes,
+        // Saving a note later doesn't restart the time we keep a solved message.
+        resolvedAt: input.status === "resolved" ? sql`coalesce(${supportRequests.resolvedAt}, now())` : null,
+      })
         .where(eq(supportRequests.id, input.id)).returning({ id: supportRequests.id });
       if (!saved) return Response.json({ error: "Request not found." }, { status: 404 });
     } else {

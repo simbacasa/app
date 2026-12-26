@@ -11,7 +11,7 @@ const request = (over: Partial<HousingRequest> = {}): HousingRequest => ({
   checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), openEndedMinimumNights: null, requestedPeriods: null, coveredPeriods: null, flexibleDuration: null, datesFlexible: false,
   roomType: "either", guests: 2, withChildren: false, withPets: false,
   preferredAmenities: [], maxBudgetCents: null, budgetPeriod: null, budgetStartDay: null, budgetEndDay: null, matchNotificationMode: "off", matchNotificationTransport: null, matchNotificationSince: null, needsAnmeldung: false, flintaOnly: false,
-  status: "open", telegramMessageId: null, createdAt: 0, updatedAt: 0,
+  status: "open", telegramMessageId: null, createdAt: 0, updatedAt: 0, endedAt: null,
   hiddenByMemberSuspension: false, pausedReason: null, launchEntitled: false, availabilityConfirmedAt: null, correctionBaseline: null, swapListingId: null,
   ...over,
 });

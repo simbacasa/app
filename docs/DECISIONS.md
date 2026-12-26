@@ -24,6 +24,8 @@ Do not change these back without asking Ezequiel.
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
 | When HQ removes a member | The membership ends at once and the unused prepaid days are refunded (Boris, 26 Dec 2026). Deleting an account in HQ refunds first too. The joining contribution is not refunded. A suspended member gets no refund and is not charged for a renewal. | Not covered |
+| Members we removed | They can't join again with the same Telegram account or email address for as long as we keep their short record. A matching name only shows a note to the reviewer (Boris, 26 Dec 2026). | Not covered |
+| How long we keep data | Deleted automatically after fixed periods. See [how long we keep data](#how-long-we-keep-data-boris-26-dec-2026). | Kept with no end date |
 | Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
 | Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
 | Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. An edited home also triggers an alert when the edit makes it fit a search, such as a lower price (24 Dec 2026). | Not covered |
@@ -226,6 +228,36 @@ lists everyone who switched, so the team can ask them what happened. No staff no
 It is open to everyone. Stripe follows the same `IDENTITY_CHECKS` mode as Didit, with `STRIPE_IDENTITY_SANDBOX_*` or
 `STRIPE_IDENTITY_LIVE_*`: `KEY`, `WEBHOOK_SECRET`, `SCOPE` (any fixed UUID) and `REFERENCE_SECRET` (32 characters or more).
 Its webhook address is `/api/id-check/stripe-sandbox/webhook` in both modes.
+
+## How long we keep data (Boris, 26 Dec 2026)
+
+Agreed as the proposal for the lawyer. All periods are in `src/lib/data-retention-policy.ts`, so a change there is enough,
+together with the privacy notice. The HQ log also has its period in the database (migration 0092).
+
+| Data | Kept for |
+|---|---|
+| Member we removed: profile, photos, posts and drafts | 6 months |
+| Member we removed: name, Telegram ID, email, reason and refund | 3 years from the end of the year |
+| Declined application, or one never finished | 6 months |
+| Account without a visit or a paid membership | 2 years, with a warning email at least a month before |
+| Saved draft | 12 months after the last edit |
+| Ended post | 12 months after it ended |
+| Contact message | 12 months after it was solved |
+| Report | 3 years from the end of the year, or 6 months if dismissed |
+| HQ log and private stay feedback | 3 years from the end of the year |
+| Contract emails, cancellation and withdrawal forms | 6 years from the end of the year, also when the account is deleted |
+| Expired sign-ins and finished clean-up tasks | 1 month |
+
+- Invoices and payments stay at Stripe for 8 years. We don't delete them.
+- A suspension should be temporary. HQ is reminded after three months and decides. Nothing happens by itself.
+- We never delete an account for inactivity if the warning could not be sent.
+- A report stays when the post it was about is deleted.
+- Photos in drafts go together with the account.
+
+`DATA_RETENTION_MODE` is `list` on staging and `off` on the live site unless set. `list` shows in HQ, under Data clean-up, what
+would go. `delete` deletes it once a day. A deletion can't be undone, so Boris sees the list before it is switched on. Photos left
+over from accounts that no longer exist are deleted only if `DATA_RETENTION_PHOTO_BUCKET` names the same bucket as `R2_BUCKET`:
+if two environments shared a bucket, each would take the other's photos for leftovers.
 
 ## Essential email and Telegram
 

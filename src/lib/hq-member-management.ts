@@ -36,7 +36,8 @@ export async function changeMemberSuspension(id: string, actor: string, suspend:
     if (suspend) {
       changes.push(...await hideMemberPosts(tx, id));
     } else {
-      await tx.update(membershipBillingEvents).set({ kind: "member-removal-reversed" })
+      // The removal no longer applies, so its reason goes too. The refund stays on record.
+      await tx.update(membershipBillingEvents).set({ kind: "member-removal-reversed", details: sql`${membershipBillingEvents.details} - 'reason'` })
         .where(and(eq(membershipBillingEvents.userId, id), eq(membershipBillingEvents.kind, "member-removed")));
       for (const kind of ["offer", "search"] as const) {
         const table = kind === "offer" ? listings : housingRequests;

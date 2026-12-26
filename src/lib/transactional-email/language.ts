@@ -18,6 +18,7 @@ export const emailPurpose = {
   "payment-failed-reminder": "disclosure-review",
   "refund-confirmed": "declaration",
   "membership-removed": "declaration",
+  "account-inactive": "community",
   "unpaid-ended": "disclosure-review",
   "cancellation-received": "declaration",
   "cancellation-confirmed": "declaration",

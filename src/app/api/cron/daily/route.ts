@@ -21,11 +21,13 @@ import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
 import { expireListingPeriods } from "@/lib/listing-lifecycle";
 import { syncListingPost, syncSearchPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
+import { runDataRetention } from "@/lib/data-retention";
 import { sendMemberNotices } from "@/lib/member-notices";
 
 /**
  * Once a day (vercel.json): archive places whose dates have all passed, and
- * take their posts out of the group; retry group posts that failed and cleanup left over from deleted accounts; ask people whose stay just ended to
+ * take their posts out of the group; retry group posts that failed and cleanup left over from deleted accounts;
+ * delete what we have kept long enough (src/lib/data-retention.ts); ask people whose stay just ended to
  * review each other (once the bot is set up); send the paid-publishing
  * announcement, reminder and membership-ending messages (src/lib/member-notices.ts). Vercel sends CRON_SECRET as a bearer
  * token; anyone else gets a 401.
@@ -68,6 +70,9 @@ export async function GET(request: Request) {
   const telegram = await step("retryTelegramPosts", retryTelegramPosts, null);
   const expiredIdentityEvidence = await step("expirePendingIdentityEvidence", expirePendingIdentityEvidence, null, false);
   const sandboxEvidenceQueued = await step("queueAgedSandboxEvidence", queueAgedSandboxEvidence, null, false);
+  // Before the queue is worked through, so photos and group posts of anything deleted go today.
+  const dataRetention = await step("runDataRetention", () => runDataRetention(), null, false);
+  if (dataRetention?.failed.length) failed.push("runDataRetention");
   const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null, false);
   await step("reconcileStripeIdentity", reconcileStripeIdentity, null, false);
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
@@ -99,6 +104,6 @@ export async function GET(request: Request) {
   const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
   if (cityArtwork === "failed") failed.push("cityArtwork");
   return Response.json({
-    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, deletionCleanup, invitationNotices,
+    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, dataRetention, deletionCleanup, invitationNotices,
   }, { status: failed.length ? 500 : 200 });
 }

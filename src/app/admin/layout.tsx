@@ -6,7 +6,7 @@ import { signOutHq } from "./login/actions";
 const sections = [
   ["Community", [["Overview", "/admin"], ["Insights", "/admin/insights"], ["Applications", "/admin?view=applications"], ["Verification", "/admin?view=verification"], ["Members", "/admin?view=members"]]],
   ["Marketplace", [["Home offers", "/admin/operations?tab=offers"], ["Home searches", "/admin/operations?tab=searches"], ["Connections", "/admin/operations?tab=connections"], ["Stay Reviews", "/admin/operations?tab=experiences"], ["Support & Reports", "/admin?view=reports"]]],
-  ["Operations", [["City Artwork", "/admin/city-artwork"], ["Memberships", "/admin/membership"], ["Telegram", "/admin/operations?tab=telegram"], ["Settings", "/admin/operations?tab=settings"]]],
+  ["Operations", [["City Artwork", "/admin/city-artwork"], ["Memberships", "/admin/membership"], ["Telegram", "/admin/operations?tab=telegram"], ["Data clean-up", "/admin/operations?tab=retention"], ["Settings", "/admin/operations?tab=settings"]]],
 ] as const;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

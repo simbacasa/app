@@ -20,7 +20,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
   name: string;
   profile?: string;
   choices: MemberChoice[];
-  impact?: { offers: number; searches: number; billing: string | null; refundCents: number };
+  impact?: { removed?: boolean; offers: number; searches: number; billing: string | null; refundCents: number };
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -76,6 +76,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
           <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time. A paid membership keeps running without a refund, but no renewal is charged while they are suspended.</p>
         ) : removing ? <>
           <p>Their membership ends now. No further payments are taken and their posts are hidden. They can still sign in to see what happened and contact us.</p>
+          <p>Use this for a serious or repeated breach. They can’t join again with the same Telegram account or email address. If it was a mistake, you can let them back in.</p>
           <p className="font-medium">{impact && impact.refundCents > 0
             ? `Refund for unused days: ${contribution(impact.refundCents, "en")}` : "There are no unused paid days to refund."}</p>
           {impact && impact.refundCents > 0 && <p className="text-sm">The money goes back to their original payment method. This can’t be undone. A voluntary joining contribution isn’t refunded.</p>}
@@ -84,6 +85,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
           <p>Access, invitations and active sessions will end. Posts leave discovery and the account deletion workflow will remove eligible data and stop future subscription charges.</p>
           {impact && impact.refundCents > 0 && <p className="font-medium">Refund for unused days: {contribution(impact.refundCents, "en")}</p>}
           {impact && <p className="text-sm">{impact.offers} active offers · {impact.searches} active searches · Publishing membership {impact.billing?.replaceAll("_", " ") ?? "none"}</p>}
+          {impact?.removed && <p className="font-medium">This also ends the block. They could join again.</p>}
           {retaining && <p>A private safety flag will be retained for manual review of future applications.</p>}
         </>}
         {selected.categories && <label className="block">
