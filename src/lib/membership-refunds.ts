@@ -76,21 +76,23 @@ export async function refundTestPayment(target: { payment_intent: string } | { c
   return stripe().refunds.create({ ...target, amount, metadata: { simbacasa_refund: key } }, { idempotencyKey: key });
 }
 
-export async function refundRemainingMembership(db: Executor, userId: string, subscriptionId: string, ended: Date, locale: MembershipLocale) {
+export async function refundRemainingMembership(db: Executor, userId: string, subscriptionId: string, ended: Date, locale: MembershipLocale, notify = true) {
   const [payment] = await db.select().from(publishingMemberships).where(and(
     eq(publishingMemberships.userId, userId), like(publishingMemberships.externalRef, `renewal:${subscriptionId}:%`),
     lt(publishingMemberships.startsAt, ended), gt(publishingMemberships.endsAt, ended),
   )).limit(1);
-  if (!payment?.externalRef || payment.amountCents === null || payment.currency !== "eur") return;
+  if (!payment?.externalRef || payment.amountCents === null || payment.currency !== "eur") return null;
   const invoiceId = payment.externalRef.split(":")[2];
   const cents = unusedContribution(payment.amountCents, payment.startsAt, payment.endsAt, ended);
   const key = `cancellation-refund:${invoiceId}`;
   if (cents > 0) {
     const refund = await refundAnnualInvoice(invoiceId, cents, key);
-    await queueRefundEmail(db, userId, locale, refund, { reference: subscriptionId });
+    if (notify) await queueRefundEmail(db, userId, locale, refund, { reference: subscriptionId });
     await db.insert(membershipBillingEvents).values({
       key, userId, kind: "cancellation-refund",
       details: { invoiceId, cents, refundId: refund?.id, status: refund?.status, endedAt: ended.toISOString() },
     }).onConflictDoNothing();
+    return { cents: refund?.amount ?? cents, refundId: refund?.id, status: refund?.status };
   }
+  return null;
 }

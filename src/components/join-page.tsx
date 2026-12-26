@@ -1,6 +1,8 @@
 import { ApplicationJourney } from "./application-journey";
 import { ApplicationIdentityIntro } from "./onboarding-intros";
 import { ContactUs } from "@/components/contact-us";
+import { MemberRemoved } from "./member-removed";
+import { memberRemoval } from "@/lib/member-removal";
 import { ApplicationFollowupForm } from "./application-followup-form";
 import { eligibleForActivation } from "@/lib/community-activation-policy";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
@@ -135,6 +137,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     redirect(`/verify?${new URLSearchParams({ next: returnTo, ...language })}`);
   }
 
+  const removal = viewer.isBanned ? await memberRemoval(viewer.id) : null;
+  if (removal) return <MemberRemoved viewer={viewer} removal={removal} />;
   const blocked = viewer.isBanned || viewer.memberStatus === "rejected";
   if (!blocked && viewer.memberStatus === "pending" && viewer.houseRulesAcceptedAt && viewer.joinRequestedAt && !revisitProfile && !revisitRules) {
     return <ApplicationTransmission de={de} emailConfirmed={Boolean(viewer.accountEmailVerifiedAt)}

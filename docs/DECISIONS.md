@@ -23,6 +23,7 @@ Do not change these back without asking Ezequiel.
 | Editing an open-ended post | Counts as a new publication. | Not covered |
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
+| When HQ removes a member | The membership ends at once and the unused prepaid days are refunded (Boris, 26 Dec 2026). Deleting an account in HQ refunds first too. The joining contribution is not refunded. A suspended member gets no refund and is not charged for a renewal. | Not covered |
 | Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
 | Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
 | Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. An edited home also triggers an alert when the edit makes it fit a search, such as a lower price (24 Dec 2026). | Not covered |

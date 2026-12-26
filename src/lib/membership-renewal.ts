@@ -244,7 +244,7 @@ async function scheduleMembershipPrice(db: Executor, row: Billing, current: Stri
     .onConflictDoUpdate({ target: membershipScheduledChanges.userId, set: entry });
 }
 
-async function subscriptionState(db: Executor, row: Billing, subscription: Stripe.Subscription) {
+export async function subscriptionState(db: Executor, row: Billing, subscription: Stripe.Subscription) {
   const item = subscription.items.data[0];
   const scheduled = await scheduledMembershipChange(row.userId, db);
   const transitioned = Boolean(item && scheduled?.subscriptionId === subscription.id && scheduled.priceId === item.price.id

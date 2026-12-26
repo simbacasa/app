@@ -111,7 +111,7 @@ describe.skipIf(!hasTestDatabase)("HQ member safety", () => {
     } } as unknown as Stripe);
     try {
       const request = { actor, retention: { reason: "fraud" as const, context } };
-      await expect(deleteAccount(member, request)).rejects.toThrow("Synthetic provider failure");
+      await expect(deleteAccount(member, request)).rejects.toThrow("hasn’t been removed");
       expect(await db`select id from users where id=${member}`).toHaveLength(1);
       expect(await db`select id from hq_member_safety_flags where actor_id=${actor}`).toEqual([]);
       await expect(deleteAccount(member, request)).resolves.toMatchObject({ deleted: true });

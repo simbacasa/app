@@ -1,6 +1,8 @@
 import { after } from "next/server";
 import { deleteAccount } from "@/lib/account-deletion";
 import { syncListingPost, syncSearchPost } from "@/lib/bot";
+import { removeMember, syncSuspendedRenewal } from "@/lib/member-removal";
+import { sendMembershipMail } from "@/lib/membership-mail";
 import { changeMemberInvitationAccess, changeMemberSuspension } from "@/lib/hq-member-management";
 import { changeRetainedSafetyFlag, HqMemberError, removeMemberSafetyFlag, saveMemberSafetyFlag } from "@/lib/hq-member-safety";
 import { canRetainSafetyReason, isSafetyReason } from "@/lib/hq-safety-policy";
@@ -35,6 +37,15 @@ export async function POST(request: Request) {
       case "restore": {
         const posts = await changeMemberSuspension(target, admin.id, action === "suspend", action === "suspend" ? context || explanation || null : explanation);
         after(async () => {
+          for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
+          await syncSuspendedRenewal(target);
+        });
+        break;
+      }
+      case "remove": {
+        const { posts } = await removeMember(target, admin.id, explanation, context || null);
+        after(async () => {
+          await sendMembershipMail(new Date(), target).catch(() => undefined);
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
         });
         break;

@@ -1,3 +1,4 @@
+import { memberRemoval } from "@/lib/member-removal";
 import { applicationIntroduction } from "@/lib/application-profile";
 import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
@@ -46,6 +47,7 @@ export default async function HomePage({ searchParams }: {
       : defaultNoticeboardArtwork;
   const locale = lang === "de" ? "de" : "en";
   const viewer = await currentUser().catch(() => null);
+  if (viewer?.isBanned && await memberRemoval(viewer.id).catch(() => null)) redirect("/join");
   const signedIn = viewer !== null && !viewer.isBanned;
   const admitted = signedIn && onboardingReady(viewer);
   const globeViewer = viewer;

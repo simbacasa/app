@@ -4,6 +4,7 @@ import { FieldWarning } from "@/components/v6/field-warning";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { contribution } from "@/lib/membership-contract";
 import { RetroDialog } from "./v6/retro-dialog";
 
 export type MemberChoice = {
@@ -19,7 +20,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
   name: string;
   profile?: string;
   choices: MemberChoice[];
-  impact?: { offers: number; searches: number; billing: string | null };
+  impact?: { offers: number; searches: number; billing: string | null; refundCents: number };
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -27,6 +28,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const suspending = selected?.action === "suspend";
+  const removing = selected?.action === "remove";
   const deleting = selected?.action === "delete" || selected?.action === "delete-and-flag";
   const retaining = selected?.action === "delete-and-flag" || selected?.action === "correct-retained-flag";
 
@@ -68,13 +70,19 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
         </li>)}
       </ul>}
     </div>
-    {selected && <RetroDialog title={suspending ? `Suspend ${name}?` : selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
+    {selected && <RetroDialog title={suspending ? `Suspend ${name}?` : removing ? `Remove ${name}?` : selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
       <form className="space-y-3" onSubmit={submit}>
         {suspending ? (
-          <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time.</p>
-        ) : <p className="font-medium">{name}</p>}
+          <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time. A paid membership keeps running without a refund, but no renewal is charged while they are suspended.</p>
+        ) : removing ? <>
+          <p>Their membership ends now. No further payments are taken and their posts are hidden. They can still sign in to see what happened and contact us.</p>
+          <p className="font-medium">{impact && impact.refundCents > 0
+            ? `Refund for unused days: ${contribution(impact.refundCents, "en")}` : "There are no unused paid days to refund."}</p>
+          {impact && impact.refundCents > 0 && <p className="text-sm">The money goes back to their original payment method. This can’t be undone. A voluntary joining contribution isn’t refunded.</p>}
+        </> : <p className="font-medium">{name}</p>}
         {deleting && <>
           <p>Access, invitations and active sessions will end. Posts leave discovery and the account deletion workflow will remove eligible data and stop future subscription charges.</p>
+          {impact && impact.refundCents > 0 && <p className="font-medium">Refund for unused days: {contribution(impact.refundCents, "en")}</p>}
           {impact && <p className="text-sm">{impact.offers} active offers · {impact.searches} active searches · Publishing membership {impact.billing?.replaceAll("_", " ") ?? "none"}</p>}
           {retaining && <p>A private safety flag will be retained for manual review of future applications.</p>}
         </>}
@@ -86,11 +94,11 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
           </select>
         </label>}
         {!suspending && <label className="block">
-          <span className="label">{retaining ? "Why this record needs to be retained" : selected.action === "flag" ? "Reason for this safety flag" : "Reason for this decision"}</span>
+          <span className="label">{retaining ? "Why this record needs to be retained" : selected.action === "flag" ? "Reason for this safety flag" : removing ? "Reason, sent to the member by email" : "Reason for this decision"}</span>
           <textarea name="reason" className="field" rows={3} maxLength={500} required
             defaultValue={retaining || selected.action === "flag" ? selected.context : undefined} />
         </label>}
-        {suspending ? (
+        {suspending || removing ? (
           <details>
             <summary className="v6-link cursor-pointer text-sm">Internal note (optional)</summary>
             <textarea name="notes" aria-label="Internal note" className="field mt-2" rows={2} maxLength={500} />
@@ -99,7 +107,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
         {error && <FieldWarning>{error}</FieldWarning>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
-          <button className={deleting ? "btn btn-danger" : "btn btn-primary"} disabled={busy}>{selected.label}</button>
+          <button className={deleting || removing ? "btn btn-danger" : "btn btn-primary"} disabled={busy}>{removing && impact && impact.refundCents > 0 ? "Remove and refund" : selected.label}</button>
         </div>
       </form>
     </RetroDialog>}
