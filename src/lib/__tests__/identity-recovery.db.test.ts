@@ -7,6 +7,7 @@ import { POST as startStripe } from "@/app/api/id-check/stripe-sandbox/start/rou
 import { getDb } from "@/db";
 import { currentHostedIdentityAttempt, queueAgedSandboxEvidence } from "@/lib/identity-provider";
 import { hostedIdentityStatus, reconcileHostedIdentity, refreshHostedIdentity } from "@/lib/identity-check-status";
+import { requestSandboxManualReview } from "@/lib/identity-sandbox-routing";
 
 const stripe = vi.hoisted(() => ({ create: vi.fn(), retrieve: vi.fn(), user: vi.fn() }));
 vi.mock("stripe", async load => {
@@ -98,13 +99,14 @@ describe.skipIf(!hasTestDatabase)("interrupted identity checks", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
-  beforeEach(async () => {
+  const another = async () => {
     person = `itest_recovery_${randomUUID().slice(0, 8)}`;
     await createUser(sql, person, { idCheckStatus: "none" });
     await sql`UPDATE users SET member_status='pending', community_activation_required=true, community_entry_source='invitation',
       account_email=${person + "@test.invalid"}, account_email_verified_at=now(), application_profile='{"motivation":"kept"}' WHERE id=${person}`;
     stripe.user.mockImplementation(() => getDb().query.users.findFirst({ where: (user, { eq }) => eq(user.id, person) }));
-  });
+  };
+  beforeEach(another);
 
   it("tells someone who left Didit midway to continue, in the same check", async () => {
     const first = await beginDidit();
@@ -228,5 +230,41 @@ describe.skipIf(!hasTestDatabase)("interrupted identity checks", () => {
     // The daily job asks before the documents are due for deletion.
     await reconcileHostedIdentity();
     expect(await identity()).toMatchObject({ id_check_status: "verified", member_status: "pending" });
+  });
+
+  it("counts a pass from someone who declined at Stripe and changed their mind, unless they asked for a manual check", async () => {
+    const start = async () => (await startStripe(form({ automatedMatching: "yes", switch: "yes" }))).headers.get("location");
+    const decline = async () => {
+      await start();
+      const session = await stripe.retrieve((await attempt()).sessionRef);
+      session.last_error = { code: "consent_declined", reason: "synthetic" };
+      await refreshHostedIdentity(await attempt());
+      expect(await saved()).toEqual({ status: "inconclusive", failureReason: "consent-declined" });
+      expect(await start()).toBe(base + "/verify");
+      return session;
+    };
+    const session = await decline();
+    Object.assign(session, { status: "processing", last_error: null });
+    expect(await refreshHostedIdentity(await attempt())).toMatchObject({ status: "pending", waitingFor: "provider" });
+    expect(await saved()).toEqual({ status: "pending", failureReason: null });
+    session.status = "verified";
+    await refreshHostedIdentity(await attempt());
+    expect(await identity()).toMatchObject({ id_check_status: "verified", member_status: "pending" });
+
+    // The daily job finds it when they never come back to the page.
+    await another();
+    const late = await decline();
+    await expire();
+    Object.assign(late, { status: "verified", last_error: null });
+    await reconcileHostedIdentity();
+    expect((await identity()).id_check_status).toBe("verified");
+
+    await another();
+    const manual = await decline();
+    expect(await requestSandboxManualReview(person)).toBe(true);
+    Object.assign(manual, { status: "verified", last_error: null });
+    await refreshHostedIdentity(await attempt());
+    await reconcileHostedIdentity();
+    expect((await identity()).id_check_status).toBe("none");
   });
 });
