@@ -1526,6 +1526,8 @@
   clip-path: polygon(0 60%, 8% 60%, 8% 32%, 16% 32%, 16% 48%, 25% 48%, 25% 75%, 37% 75%, 37% 48%, 44% 48%, 44% 20%, 55% 20%, 55% 44%, 64% 44%, 64% 65%, 76% 65%, 76% 38%, 86% 38%, 86% 22%, 94% 22%, 94% 50%, 100% 50%, 100% 100%, 0 100%);
 }
 .home-banner-toggle { z-index: 1; }
+.home-banner-link { position: absolute; inset: 0; }
+.home-banner-link:focus-visible { outline: 2px solid var(--color-petrol-deep); outline-offset: -3px; }
 
 .home-banner-track {
   position: relative;
