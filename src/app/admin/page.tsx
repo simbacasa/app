@@ -1,4 +1,5 @@
-import { removalOverview, removedNamesakes } from "@/lib/member-removal";
+import { removalOverview, removedMatches, type RemovedMatch } from "@/lib/member-removal";
+import { identityCodeOwners, identityCodesEnabled } from "@/lib/identity-code";
 import { profilePrompts } from "@/lib/profile-prompts";
 import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
@@ -31,7 +32,7 @@ import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
 import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
-import { JoinReviewActions, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
+import { JoinReviewActions, IdIdentityForm, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
 import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
 import { applicationQuestions, isApplicationQuestion, referralOptions, type ApplicationProfile } from "@/lib/application-profile";
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
@@ -72,6 +73,12 @@ function InboxNotification({ dispatch, notifiedAt }: {
     {retry && <> Next eligible attempt {retry.toISOString().slice(0, 16).replace("T", " ")} UTC.</>}
   </p>;
 }
+
+const removedMatchTitle: Record<RemovedMatch["match"], string> = {
+  id: "Same name and birth date on the ID as a member we removed on",
+  "birth-date": "Same birth date and part of the name on the ID as a member we removed on",
+  name: "Same name as a member we removed on",
+};
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; application?: string; member?: string; reportCategory?: string; offer?: string; search?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
@@ -269,13 +276,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       return aSince === bSince ? 0 : aSince - bSince;
     });
   }
-  const [flags, matches, removals, namesakes] = await Promise.all([
+  const [flags, matches, removals, lookalikes, coded] = await Promise.all([
     showMembers ? listHqSafetyFlags() : [],
     reviewing ? matchHqSafetyFlags(visibleQueue.filter(entry => entry.community).map(entry => entry.person.id)) : [],
     showMembers ? removalOverview() : { removed: new Set<string>(), refunds: new Map<string, number>() },
-    removedNamesakes(reviewing ? visibleQueue.filter(entry => entry.community).map(entry => entry.person.id) : []),
+    removedMatches(reviewing ? visibleQueue.map(entry => entry.person.id) : []),
+    reviewing ? identityCodeOwners(visibleQueue.map(entry => entry.person.id)) : new Set<string>(),
   ]);
-  if (matches.length || namesakes.size) await recordHqAudit(admin.id, "safety-matches-reviewed");
+  if (matches.length || lookalikes.size) await recordHqAudit(admin.id, "safety-matches-reviewed");
   if (showMembers && (memberStatus === "flagged" || memberStatus === "deleted")) await recordHqAudit(admin.id, "safety-register-reviewed");
   const flagsByMember = new Map(flags.map(flag => [flag.memberId, flag]));
   const matchesByApplicant = new Map<string, typeof matches>();
@@ -414,12 +422,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {match.context && <span className="block whitespace-pre-wrap">{match.context}</span>}
                 </p>)}
               </div>}
-              {namesakes.get(person.id)?.map(removal => <div key={removal.id} className="my-3 border border-petrol bg-paper p-3 text-sm">
-                <p className="font-medium">Same name as a member we removed on {date(removal.at)}</p>
-                <p>It may be someone else. Compare the two before you decide.</p>
+              {lookalikes.get(person.id)?.map(removal => <div key={removal.id} className="my-3 border border-petrol bg-paper p-3 text-sm">
+                <p className="font-medium">{removedMatchTitle[removal.match]} {date(removal.at)}</p>
+                <p>{removal.match === "id" ? "This is very likely the same person. Compare the two before you decide." : "It may be someone else. Compare the two before you decide."}</p>
                 {owner && removal.reason && <p className="break-words">Reason: {removal.reason}</p>}
                 {owner && <Link href={hqMemberUrl(removal.id)} className="v6-link">Open the removed member</Link>}
               </div>)}
+              {identityCodesEnabled() && person.idCheckStatus === "verified" && !coded.has(person.id) && <p className="my-3 text-sm">
+                We couldn’t compare the name on this ID with members we removed.</p>}
               {currentProvider && person.idCheckStatus !== "verified" && <div className="text-sm">
                 <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
                   className="v6-link inline-flex min-h-11 items-center">Check {currentProvider} status</Link>
@@ -452,7 +462,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {person.applicationFollowupAnswer && <p className="whitespace-pre-wrap">{person.applicationFollowupAnswer}</p>}
               </div>}
               <div className="mt-4 space-y-2 border-t border-line pt-3">
-                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} />}
+                {idCheck && canReadIdentity && canWrite && identityCodesEnabled() && <IdIdentityForm key={String(coded.has(person.id))} userId={person.id} saved={coded.has(person.id)} />}
+                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} canApprove={!identityCodesEnabled() || coded.has(person.id)} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} manualApproval={manualApproval}
                   canRequestInfo={!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt)}
                   approvalBlocker={approvalBlocker} />}

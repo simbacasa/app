@@ -24,7 +24,7 @@ Do not change these back without asking Ezequiel.
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
 | When HQ removes a member | The membership ends at once and the unused prepaid days are refunded (Boris, 26 Dec 2026). Deleting an account in HQ refunds first too. The joining contribution is not refunded. A suspended member gets no refund and is not charged for a renewal. | Not covered |
-| Members we removed | They can't join again with the same Telegram account or email address for as long as we keep their short record. A matching name only shows a note to the reviewer (Boris, 26 Dec 2026). | Not covered |
+| Members we removed | They can't join again with the same Telegram account or email address for as long as we keep their short record. A matching name, or a matching ID, only shows a note to the reviewer. See [recognising a removed member by their ID](#recognising-a-removed-member-by-their-id-boris-26-dec-2026) (Boris, 26 Dec 2026). | Not covered |
 | How long we keep data | Deleted automatically after fixed periods. See [how long we keep data](#how-long-we-keep-data-boris-26-dec-2026). | Kept with no end date |
 | Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
 | Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
@@ -239,6 +239,20 @@ The daily job asks about every open check before its documents are due for delet
 If Didit sends a check to human review, the person sees that we're taking a closer look. Someone on the team approves or
 declines it in Didit and SimbaCasa follows. HQ shows these as "Needs review in Didit". The person can still move to Stripe.
 
+## Recognising a removed member by their ID (Boris, 26 Dec 2026)
+
+Profile names can be changed, so we also compare the real name. When an ID check passes, SimbaCasa reads the name and birth date
+once from Didit or Stripe and stores only a protected code made from them. Nobody can read the name from it. For an ID the team
+checks by hand, the reviewer types both in before approving. HQ shows a note if a removed member has the same code, or the same
+birth date and one of the names. Nothing is blocked by it.
+
+- Every member gets a code, because Didit and Stripe delete their copy long before we might remove someone. It goes with the account.
+- Accents, capital letters, umlauts written out and middle names don't matter. Someone with a new last name is still noted through
+  the birth date and first name.
+- People checked before this was switched on have no code. HQ says so when an application could not be compared.
+- It is off until `IDENTITY_CODE_KEY` is set (64 hex characters, one per environment, never changed). Set it on the live site only
+  once the privacy notice explains it. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
+
 ## How long we keep data (Boris, 26 Dec 2026)
 
 Agreed as the proposal for the lawyer. All periods are in `src/lib/data-retention-policy.ts`, so a change there is enough,
@@ -247,7 +261,7 @@ together with the privacy notice. The HQ log also has its period in the database
 | Data | Kept for |
 |---|---|
 | Member we removed: profile, photos, posts and drafts | 6 months |
-| Member we removed: name, Telegram ID, email, reason and refund | 3 years from the end of the year |
+| Member we removed: name, Telegram ID, email, ID code, reason and refund | 3 years from the end of the year |
 | Declined application, or one never finished | 6 months |
 | Account without a visit or a paid membership | 2 years, with a warning email at least a month before |
 | Saved draft | 12 months after the last edit |

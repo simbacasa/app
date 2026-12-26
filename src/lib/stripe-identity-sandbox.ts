@@ -45,6 +45,20 @@ export async function retrieveStripeIdentity(config: Config, id: string) {
   return ownSession(config, await sessions(config).retrieve(id));
 }
 
+/**
+ * Name and birth date of a passed check, only for src/lib/identity-code.ts. Never store, log or show them.
+ * The birth date needs a restricted key that may read "Recent Detailed Verification Results".
+ */
+export async function readStripeIdentity(attempt: { sessionRef: string; providerApplicationId: string | null }) {
+  const config = stripeIdentitySandboxConfig();
+  if (!config || config.scope !== attempt.providerApplicationId || !reference.test(attempt.sessionRef)) return null;
+  const session = ownSession(config, await sessions(config).retrieve(attempt.sessionRef, { expand: ["verified_outputs.dob"] }));
+  const { first_name, last_name, dob } = session.verified_outputs ?? {};
+  if (session.status !== "verified" || session.redaction || !dob?.year || !dob.month || !dob.day) return null;
+  const two = (value: number) => String(value).padStart(2, "0");
+  return { firstName: first_name ?? "", lastName: last_name ?? "", birthDate: `${dob.year}-${two(dob.month)}-${two(dob.day)}` };
+}
+
 function opaqueReference(config: Config, attemptKey: string) {
   return createHmac("sha256", config.referenceSecret).update(attemptKey).digest("hex");
 }

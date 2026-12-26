@@ -4,6 +4,7 @@ const calls: string[] = [];
 const ok = (name: string, value: unknown = 0) => vi.fn(async () => { calls.push(name); return value; });
 
 vi.mock("@/lib/id-check", () => ({ expirePendingIdentityEvidence: ok("expirePendingIdentityEvidence") }));
+vi.mock("@/lib/identity-code", () => ({ captureMissingIdentityCodes: ok("captureMissingIdentityCodes") }));
 vi.mock("@/lib/identity-provider", () => ({ queueAgedSandboxEvidence: ok("queueAgedSandboxEvidence") }));
 vi.mock("@/lib/identity-check-status", () => ({ reconcileHostedIdentity: ok("reconcileHostedIdentity") }));
 vi.mock("@/lib/support-notifications", () => ({ retrySupportNotifications: ok("retrySupportNotifications") }));

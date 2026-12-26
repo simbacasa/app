@@ -947,6 +947,15 @@ export const identityProviderAttempts = pgTable("identity_provider_attempts", {
   check("identity_provider_attempts_check", sql`${t.expiresAt} > ${t.createdAt}`),
 ]);
 
+/** Protected codes from the name and birth date on a checked ID, to recognise someone we removed (src/lib/identity-code.ts). */
+export const identityCodes = pgTable("identity_codes", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  personCode: text("person_code").notNull(),
+  firstNameCode: text("first_name_code"),
+  lastNameCode: text("last_name_code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const identityProviderEvents = pgTable("identity_provider_events", {
   attemptId: uuid("attempt_id").notNull().references(() => identityProviderAttempts.id, { onDelete: "cascade" }),
   eventRef: text("event_ref").notNull(),
