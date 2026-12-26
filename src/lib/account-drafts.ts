@@ -32,6 +32,12 @@ export async function listAccountDrafts(ownerId: string) {
   return getDb().select().from(drafts).where(active(ownerId)).orderBy(desc(drafts.updatedAt));
 }
 
+/** Which kinds of draft a member has, one entry per draft, without loading what they wrote. */
+export async function accountDraftKinds(ownerId: string): Promise<PostKind[]> {
+  const rows = await getDb().select({ kind: drafts.kind }).from(drafts).where(active(ownerId));
+  return rows.map(row => row.kind);
+}
+
 export async function getAccountDraft(ownerId: string, id: string) {
   const [draft] = await getDb().select().from(drafts).where(active(ownerId, id));
   return draft;

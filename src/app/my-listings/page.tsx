@@ -1,5 +1,5 @@
 import { listAccountDrafts } from "@/lib/account-drafts";
-import { draftHref } from "@/lib/account-draft-types";
+import { draftHref, draftsAnchor } from "@/lib/account-draft-types";
 import { DeleteAccountDraft } from "@/components/delete-account-draft";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
@@ -228,7 +228,7 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
   const matching = drafts.filter(draft => draft.kind === kind);
   if (!matching.length) return null;
   const name = (value: unknown) => value && typeof value === "object" && "name" in value && typeof value.name === "string" ? value.name : "";
-  return <section className="mt-5 space-y-3">
+  return <section id={draftsAnchor[kind]} className="mt-5 scroll-mt-6 space-y-3">
     <h3 className="text-xl text-petrol">Drafts</h3>
     {matching.map(draft => {
       const snapshot = draft.snapshot ?? {};

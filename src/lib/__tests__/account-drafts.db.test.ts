@@ -57,6 +57,19 @@ describe.skipIf(!hasTestDatabase)("account drafts", () => {
     } finally { currentUser = owner; }
   });
 
+  it("counts a member's own unfinished drafts of both kinds, and drops deleted ones", async () => {
+    const { accountDraftKinds, retireAccountDraft, saveAccountDraft } = await import("@/lib/account-drafts");
+    const [home, search] = [crypto.randomUUID(), crypto.randomUUID()];
+    expect(await accountDraftKinds(viewer)).toEqual([]);
+    await saveAccountDraft(viewer, home, { kind: "offer", version: 0, snapshot: { title: "Unfinished" } });
+    await saveAccountDraft(viewer, search, { kind: "search", version: 0, snapshot: {} });
+    expect((await accountDraftKinds(viewer)).sort()).toEqual(["offer", "search"]);
+    await retireAccountDraft(viewer, home, 1);
+    expect(await accountDraftKinds(viewer)).toEqual(["search"]);
+    await retireAccountDraft(viewer, search, 1);
+    expect(await accountDraftKinds(viewer)).toEqual([]);
+  });
+
   it("rejects stale changes and prevents a deleted draft from being recreated by a retry", async () => {
     const { saveAccountDraft, getAccountDraft, retireAccountDraft } = await import("@/lib/account-drafts");
     const id = crypto.randomUUID();
