@@ -81,14 +81,16 @@ export default async function VerifyPage({ searchParams }: {
     return <ApplicationTransmission de={de} identitySubmitted emailConfirmed={Boolean(user.accountEmailVerifiedAt)}
       emailHref={verifyEmail ? verificationLink : undefined}>{withdrawal}</ApplicationTransmission>;
   }
-  if (identitySandboxTester(user.id)) {
-    let choices = await identitySandboxChoices(user.id);
+  const showUpload = idPhotoUploadsAvailable();
+  const hosted = identitySandboxTester(user.id) ? await identitySandboxChoices(user.id) : null;
+  // Someone who asked for a manual check sends their photos to our team instead.
+  if (hosted && !(showUpload && hosted.request?.manualRequestedAt)) {
+    let choices = hosted;
     const reading = await refreshHostedIdentity(choices.attempt);
     if (reading) choices = await identitySandboxChoices(user.id);
     if (choices.attempt?.status === "verified" && await settleVerifiedIdentity(user.id)) redirect(join);
     return <HostedIdentityWindow choices={choices} waitingFor={reading?.waitingFor} german={de} applicationHref={`/join?${new URLSearchParams({ next, ...language, step: "status" })}`} unavailable={query.sandbox === "unavailable"} />;
   }
-  const showUpload = idPhotoUploadsAvailable();
   return (
     <section className="onboarding-panel onboarding-centred" aria-labelledby="identity-check-heading">
         {showUpload && <ApplicationScene scene="identity" />}

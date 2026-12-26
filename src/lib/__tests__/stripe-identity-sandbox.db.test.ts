@@ -255,8 +255,10 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
     expect((await manualReview(post())).status).toBe(303);
     expect((await manualIdentityRequests()).map(person => person.id)).toContain(fallback);
-    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = ${fallback}`;
-    expect((await manualIdentityRequests()).map(person => person.id)).not.toContain(fallback);
+    for (const status of ["submitted", "verified"]) {
+      await sql`UPDATE users SET id_check_status = ${status} WHERE id = ${fallback}`;
+      expect((await manualIdentityRequests()).map(person => person.id)).not.toContain(fallback);
+    }
     await sql`UPDATE users SET id_check_status = 'none' WHERE id = ${fallback}`;
   });
 

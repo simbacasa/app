@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import { identityProviderAttempts, identitySandboxRequests, users, type User } from "@/db/schema";
 import { diditProvider, hostedIdentityProviders, providerSwitchAction, stripeIdentityProvider } from "./hosted-identity-policy";
@@ -26,12 +26,12 @@ export async function identitySandboxOverview(userIds: string[]) {
   return { history: byUser, requests: new Map(manual.map(entry => [entry.userId, entry])) };
 }
 
-/** Everyone who asked for a manual identity check and still needs one, oldest first. */
+/** Everyone who asked for a manual identity check and hasn't sent their photos yet, oldest first. */
 export async function manualIdentityRequests() {
   return getDb().select({ id: users.id, name: users.name, telegramHandle: users.telegramHandle, email: users.accountEmail,
     requestedAt: identitySandboxRequests.manualRequestedAt })
     .from(identitySandboxRequests).innerJoin(users, eq(identitySandboxRequests.userId, users.id))
-    .where(and(isNotNull(identitySandboxRequests.manualRequestedAt), ne(users.idCheckStatus, "verified"),
+    .where(and(isNotNull(identitySandboxRequests.manualRequestedAt), notInArray(users.idCheckStatus, ["verified", "submitted"]),
       ne(users.memberStatus, "rejected"), eq(users.isBanned, false)))
     .orderBy(asc(identitySandboxRequests.manualRequestedAt));
 }
