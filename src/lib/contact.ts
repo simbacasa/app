@@ -32,7 +32,7 @@ export interface RevealedContact {
 
 export type RevealOutcome =
   | { ok: true; contact: RevealedContact }
-  | { ok: false; reason: "rate_limited" | "no_contact" | "not_found" | "unavailable"; message: string };
+  | { ok: false; reason: "rate_limited" | "no_contact" | "not_found"; message: string };
 
 type ContactTarget = { kind: "listing" | "search"; id: number } | { kind: "profile"; id: string };
 
@@ -64,10 +64,9 @@ export async function revealMemberContact(target: ContactTarget, viewerId: strin
     }
 
     const verified = await refreshTelegramUsername(recipient, db);
-    if (verified.status === "unavailable") {
-      return { ok: false, reason: "unavailable", message: "We couldn't check this member's Telegram contact right now. Try again shortly." };
-    }
-    const channels = contactChannels({ telegramHandle: verified.status === "verified" ? verified.handle : null });
+    // When Telegram can't confirm the username, the saved one still lets members reach each other.
+    const channels = contactChannels({ telegramHandle: verified.status === "verified" ? verified.handle
+      : verified.status === "unavailable" ? recipient.telegramHandle : null });
     if (!channels.length) {
       return { ok: false, reason: "no_contact", message: "This member hasn’t added a Telegram username yet." };
     }
@@ -98,7 +97,7 @@ export function telegramUrl(handle: string): string {
 /**
  * Does this person have a direct Telegram contact link?
  *
- * This is a display hint. The publication and contact endpoints verify the current username with Telegram.
+ * This is a display hint. Publishing verifies the current username with Telegram; contact falls back to the saved one.
  */
 export function hasContact(u: { telegramHandle: string | null }): boolean {
   return Boolean(normaliseTelegramUsername(u.telegramHandle));

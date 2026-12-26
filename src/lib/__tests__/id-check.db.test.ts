@@ -452,6 +452,20 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(reveal).toEqual({ listing_id: null, request_id: id });
   });
 
+  it("contact uses the saved username when Telegram cannot confirm it, and drops a removed one", async () => {
+    await sql`UPDATE users SET id_check_status = 'verified' WHERE id = 'itest_id'`;
+    await createUser(sql, "itest_host", { telegramId: 880002, handle: "@itest_saved" });
+    const id = await createListing(sql, "itest_host", "published");
+    const { POST } = await import("@/app/api/listings/[id]/contact/route");
+    const ask = () => POST(post({}), { params: Promise.resolve({ id: String(id) }) });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
+    const saved = await ask();
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ channels: [{ url: "https://t.me/itest_saved" }] });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, result: { id: 880002, type: "private" } })));
+    expect((await ask()).status).toBe(409);
+  });
+
   it("publishing still needs a checked ID unless ID_CHECK_REQUIRED_TO_PUBLISH=false", async () => {
     const { requirePublisher, IdCheckRequiredError } = await import("@/lib/session");
     await expect(requirePublisher()).rejects.toBeInstanceOf(IdCheckRequiredError);

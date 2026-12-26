@@ -31,7 +31,7 @@ Do not change these back without asking Ezequiel.
 | Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
 | Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
 | Text limits | Display names up to 16 characters, home titles up to 70. | No limit |
-| Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. | Publishing without a username |
+| Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. Contacting a member uses their saved username when Telegram cannot confirm it. | Publishing without a username |
 | Public link to a post | The owner's choice, off by default. | Listing basics open to visitors |
 | ID check | Didit instead of our own photo and selfie upload. The team still approves every account. | Manual check of a photo and selfie |
 | Staging | Open to every tester, and looks the same as production. | Limited to approved testers |

@@ -16,7 +16,7 @@ export async function POST(
     const outcome = await revealContact(listingId, user.id, "search");
     if (!outcome.ok) {
       const status = outcome.reason === "rate_limited" ? 429
-                   : outcome.reason === "not_found" ? 404 : outcome.reason === "unavailable" ? 503 : 409;
+                   : outcome.reason === "not_found" ? 404 : 409;
       return Response.json({ error: outcome.message }, { status });
     }
     return Response.json(outcome.contact, { headers: { "Cache-Control": "private, no-store" } });

@@ -11,9 +11,6 @@
  *  REVIEWS_ENABLED              default: off. The older reviews, which publish at
  *                               once. Home-sharing experiences replace them and
  *                               are always on.
- *  SHOW_GROUP_MEMBER_HINT       default: on. The sign-in page tells people in our
- *                               Telegram group that they can sign in to apply.
- *                               Only "false" hides it.
  */
 const flag = (name: string) => (process.env[name] ?? "").trim().toLowerCase();
 
@@ -35,8 +32,4 @@ export function idCheckRequiredToPublish(): boolean {
 
 export function reviewsEnabled(): boolean {
   return flag("REVIEWS_ENABLED") === "true";
-}
-
-export function showGroupMemberHint(): boolean {
-  return flag("SHOW_GROUP_MEMBER_HINT") !== "false";
 }

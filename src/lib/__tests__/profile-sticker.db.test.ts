@@ -54,6 +54,7 @@ it.skipIf(!hasTestDatabase)("saves and reloads every lion portrait in production
 
 it.skipIf(!hasTestDatabase)("saves and reloads the eight selectable frame colours", async () => {
   const { PUT } = await import("@/app/api/profile/route");
+  await cleanup(db!);
   await createUser(db!, memberId);
   for (const colour of Object.keys(stickerFramePalette)) {
     const response = await PUT(new Request("http://localhost/api/profile", {

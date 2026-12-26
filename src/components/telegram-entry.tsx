@@ -7,7 +7,6 @@ import { Suspense, type ReactNode } from "react";
 import { ApplicationScene } from "./v6/application-scene";
 import { SignInForm } from "./sign-in-form";
 import { isLocalPreviewWithoutDatabase, isTelegramConfigured } from "@/lib/env";
-import { signInInviteLine } from "@/lib/sign-in-copy";
 import { getDevTestMembers, isLocalDemoSignInEnabled } from "@/lib/dev-sign-in";
 
 type EntryProps = {
@@ -85,7 +84,7 @@ async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
                 connectLabel={props.invitationDesign ? "Connect Telegram" : undefined} testCodeRequired={!isLocalDemoSignInEnabled()}>
       {!props.invitationDesign && <>
       <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
-        {props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : signInInviteLine()}
+        {props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : "New here? Our door opens with an invite from a member or through our Telegram group. Sign in to apply."}
       </p>
       <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">{props.de ? "SimbaCasa kennenlernen" : "Get to know SimbaCasa"}</Link>
       </>}
