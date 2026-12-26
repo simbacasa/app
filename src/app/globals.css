@@ -2954,6 +2954,17 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   margin-block: auto;
 }
 
+/* Keep narrow panels clear of the floating house menu. */
+@media (max-width: 50rem) {
+  [data-onboarding-header] + main:has(.onboarding-panel) {
+    padding-top: 4.25rem;
+  }
+
+  [data-onboarding-header] + main .onboarding-panel:not(.onboarding-centred) {
+    margin-top: 0;
+  }
+}
+
 [data-onboarding-header] + main .special-window {
   border: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-paper) 88%, white);
