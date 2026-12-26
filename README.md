@@ -147,8 +147,8 @@ tests. The store lives in the operating system's temporary directory, outside
 the app's public assets. Admin photos are fetched through an authenticated,
 logged route with no public read links.
 
-The daily cron expires submitted ID checks after 28 days and removes both
-objects from the private ID bucket. Set a 28-day object lifecycle rule for the
+The daily cron expires submitted ID checks after seven days and removes both
+objects from the private ID bucket. Set a seven-day object lifecycle rule for the
 `id-checks/` prefix in `R2_ID_BUCKET` as well. This covers photos that reach R2
 before a member abandons the form without submitting it.
 

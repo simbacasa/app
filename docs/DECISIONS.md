@@ -225,6 +225,10 @@ The free publishing launch and protection for eligible launch posts remain in pl
 Didit replaces our own ID photo and selfie upload. Passing it marks the person's ID as checked and nothing more:
 the team still approves every application in HQ. Approving asks Didit to delete the documents.
 
+Our own check is the last resort (Boris, 26 Dec 2026): Didit first, then Stripe, and only if that doesn't work either can the
+person ask our team to check. The team can also open it for someone in HQ. The person then uploads an ID photo and a selfie to us, and the team compares them in HQ.
+It needs the private `R2_ID_BUCKET`. Without it the person only sees that we'll be in touch.
+
 Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). Production has one switch,
 `IDENTITY_CHECKS=sandbox` or `live`; `live` uses `DIDIT_LIVE_API_KEY`, `DIDIT_LIVE_WEBHOOK_SECRET`,
 `DIDIT_LIVE_APPLICATION_ID` and `DIDIT_LIVE_WORKFLOW_ID`. Didit's webhook address is `/api/id-check/didit-sandbox/webhook` in both modes.
