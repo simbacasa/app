@@ -80,7 +80,7 @@ export function HomeBanner({ previewAtmosphere, quiet = false, href, onNavigate 
 
   const banner = useRef<HTMLDivElement>(null);
   const water = useRef<HTMLCanvasElement>(null);
-  const [paused, setPaused] = useState(quiet);
+  const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [motion, setMotion] = useState(false);
   const elapsed = useRef(0);
