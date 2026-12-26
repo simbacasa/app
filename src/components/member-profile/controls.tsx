@@ -5,6 +5,7 @@ import { changeConnectionVisibility } from "@/app/profile/connection-visibility"
 import { objectToInvitationVisibility } from "@/app/profile/invitation-privacy";
 import Image from "next/image";
 import Link from "next/link";
+import { draftsAnchor } from "@/lib/account-draft-types";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
@@ -51,10 +52,12 @@ export function EditProfileTrigger({ profile, next, editProfile, photograph = fa
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref, draftKinds = [] }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
   membershipContent?: ReactNode; membershipTitle?: string; membershipHref?: string; connectionVisibility?: boolean; invitationHidden?: boolean; supportHref?: string;
+  /** One entry per unfinished draft. Private to the owner. */
+  draftKinds?: ("offer" | "search")[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -91,6 +94,8 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
   }
 
   const settingsTitle = de ? "Kontoeinstellungen" : "Account settings";
+  // Straight to the drafts. With both kinds, My Posts lists the home drafts first.
+  const draftSection = draftKinds.length ? draftsAnchor[draftKinds.includes("offer") ? "offer" : "search"] : undefined;
   const verificationLabel = {
     verified: de ? "Identität bestätigt" : "Identity verified",
     submitted: de ? "Prüfung läuft" : "Verification pending",
@@ -101,7 +106,10 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
   return <aside aria-label={de ? "Profilmenü" : "Profile actions"} className={`mt-3 w-full text-sm sm:mt-4 ${supportHref ? styles.profileActions : ""}`}>
     <div className={supportHref ? styles.profileGrid : "grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-4"}>
       {!isBanned && <>
-        <MyPostsLink className={actionClass}><Icon name="my-posts" /> {de ? "Meine Beiträge" : "My Posts"}</MyPostsLink>
+        <MyPostsLink className={actionClass} section={draftSection}><Icon name="my-posts" /> <span className={draftKinds.length ? "[word-spacing:-0.25em]" : undefined}>
+          <span className="whitespace-nowrap">{de ? "Meine Beiträge" : "My Posts"}{draftKinds.length > 0 && " ·"}</span>
+          {draftKinds.length > 0 && <> <span className="whitespace-nowrap">{draftKinds.length} {draftKinds.length === 1 ? "draft" : "drafts"}</span></>}
+        </span></MyPostsLink>
         {membershipHref ? <Link href={membershipHref} className={actionClass}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</Link> :
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
           onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</button>}

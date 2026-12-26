@@ -43,6 +43,7 @@ import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { pendingAccountEmail } from "@/lib/account-email";
 import { EditProfileTrigger, ProfileAccountActions } from "./controls";
+import { accountDraftKinds } from "@/lib/account-drafts";
 import styles from "./view.module.css";
 
 export async function MemberProfile({ id, lang, owner, next, editProfile }: {
@@ -72,7 +73,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
   const today = todayInBerlin();
   const showExperiences = viewer.memberStatus === "member" && !viewer.isBanned
     && person.memberStatus === "member" && !person.isBanned;
-  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail] = await Promise.all([
+  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail, draftKinds] = await Promise.all([
     showExperiences ? publishedExperiences(id) : [],
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
@@ -90,6 +91,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
       .orderBy(desc(housingRequests.createdAt), desc(housingRequests.id)),
     owner && !owner.isBanned ? loadPersonalMembership(id) : null,
     owner && !owner.isBanned ? pendingAccountEmail(id).catch(() => undefined) : undefined,
+    owner && !owner.isBanned ? accountDraftKinds(id) : [],
   ]);
   const ids = places.map((place) => place.id);
   const [photos, periods] = ids.length ? await Promise.all([
@@ -251,6 +253,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         canInvite={onboardingReady(owner)}
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
+        draftKinds={draftKinds}
         suggestedEmail={billingInformation?.billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
         de={de}

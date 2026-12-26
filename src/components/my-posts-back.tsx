@@ -9,16 +9,18 @@ import { backLinkClass } from "./v6/back-link";
 
 const scrollKey = (href: string) => "sc:my-posts-scroll:" + href;
 
-export function MyPostsLink({ children, onClick, onNavigate, ...props }: Omit<ComponentProps<typeof Link>, "href">) {
+/** `section` is the id of a part of My Posts to open at. */
+export function MyPostsLink({ children, onClick, onNavigate, section, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { section?: string }) {
   const pathname = usePathname();
   const router = useRouter();
-  return <Link {...props} onNavigate={onNavigate} href={withMyPostsOrigin("/my-listings", pathname)} onClick={event => {
+  const target = section ? `/my-listings#${section}` : "/my-listings";
+  return <Link {...props} onNavigate={onNavigate} href={withMyPostsOrigin(target, pathname)} onClick={event => {
     onClick?.(event);
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     const origin = location.pathname + location.search + location.hash;
     try { sessionStorage.setItem(scrollKey(origin), String(pageScrollRegion().scrollTop)); } catch {}
-    const destination = pathname === "/my-listings" ? origin : withMyPostsOrigin("/my-listings", origin);
-    if (destination !== withMyPostsOrigin("/my-listings", pathname)) {
+    const destination = pathname === "/my-listings" ? origin : withMyPostsOrigin(target, origin);
+    if (destination !== withMyPostsOrigin(target, pathname)) {
       event.preventDefault();
       let cancelled = false;
       onNavigate?.({ preventDefault: () => { cancelled = true; } });
