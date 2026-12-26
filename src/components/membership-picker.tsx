@@ -66,7 +66,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   </div>;
 
   return <div className="space-y-4">
-    {annual && <fieldset className={`grid min-w-0 ${compact ? "" : "md:auto-rows-fr md:grid-cols-3"} ${editorial ? "gap-2.5 md:gap-3" : "gap-3"}`}>
+    {annual && <div className="@container"><fieldset className={`grid min-w-0 ${compact ? "" : "@3xl:auto-rows-fr @3xl:grid-cols-3"} ${editorial ? "gap-2.5 md:gap-3" : "gap-3"}`}>
       <legend className="sr-only">{de ? "Jahresbeitrag auswählen" : "Choose an annual contribution"}</legend>
       {options.map(({ key, label, artwork, animation, description }) => {
         const selected = key === option;
@@ -141,7 +141,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
             </fieldset>}
         </div>;
       })}
-    </fieldset>}
+    </fieldset></div>}
     {invalidSupporter && <RetroError>
       <span>{de
         ? "Bitte gib einen vollen Eurobetrag ab 30 € ein."
