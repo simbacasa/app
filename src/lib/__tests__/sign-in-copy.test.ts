@@ -5,7 +5,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 it.each(["", "true"])("mentions the Telegram group when SHOW_GROUP_MEMBER_HINT is %j", value => {
   vi.stubEnv("SHOW_GROUP_MEMBER_HINT", value);
-  expect(signInInviteLine()).toBe("New here? Our door opens with an invite from a member or through our Telegram group. Sign in to apply.");
+  expect(signInInviteLine()).toBe("New here? You can apply with an invite from a member or if you’re already in our Telegram group.");
 });
 
 it("leaves the Telegram group out when SHOW_GROUP_MEMBER_HINT is false", () => {
