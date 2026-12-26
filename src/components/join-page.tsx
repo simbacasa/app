@@ -66,7 +66,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   if (!viewer) {
     if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
     return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred} groupEntry={groupEntry}>
-      {inviter && <><Invitation inviter={inviter} de={de} /><InvitationPrivacyNotice de={de} language={de ? undefined : "en"} showPrivacyLink={de} /></>}
+      {inviter && <><Invitation inviter={inviter} de={de} />{de && <InvitationPrivacyNotice de />}</>}
     </TelegramEntry>;
   }
   if (!viewer.isBanned && viewer.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt) {
@@ -196,7 +196,7 @@ function Invitation({ inviter, de }: { inviter: { name: string | null; image: st
   return (
     <div className="mt-4 flex items-center justify-center gap-3 text-sm text-ink-muted">
       <AvatarZoom name={inviter.name} image={inviter.image} size={36} />
-      <p>{de ? `${inviter.name ?? "Ein Mitglied"} hat dich zu SimbaCasa eingeladen.` : `${inviter.name ?? "A member"} invited you to SimbaCasa.`}</p>
+      <p className="text-left">{de ? `${inviter.name ?? "Ein Mitglied"} hat dich zu SimbaCasa eingeladen.` : `${inviter.name ?? "A member"} invited you to SimbaCasa and will be notified when you join.`}</p>
     </div>
   );
 }
