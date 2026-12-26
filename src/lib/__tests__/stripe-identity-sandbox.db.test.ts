@@ -269,10 +269,10 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
       .mockRejectedValueOnce(new Error("synthetic transport timeout")));
     try {
       await selectUser(refused);
-      expect((await startDidit(post())).headers.get("location")).toContain("sandbox=unavailable");
+      expect((await startDidit(post({ automatedMatching: "yes" }))).headers.get("location")).toContain("sandbox=unavailable");
       expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toMatch(/^https:\/\/verify.stripe.com\//);
       await selectUser(ambiguous);
-      expect((await startDidit(post())).headers.get("location")).toContain("sandbox=unavailable");
+      expect((await startDidit(post({ automatedMatching: "yes" }))).headers.get("location")).toContain("sandbox=unavailable");
       expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
     } finally {
       vi.unstubAllGlobals();

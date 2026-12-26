@@ -21,9 +21,9 @@ vi.mock("../session", async original => {
   };
 });
 
-function post(route: string, origin = base, lang = "de") {
+function post(route: string, origin = base, lang = "de", consent = true) {
   return new Request(base + route, {
-    method: "POST", headers: { origin }, body: new URLSearchParams({ lang }),
+    method: "POST", headers: { origin }, body: new URLSearchParams({ lang, ...(consent ? { automatedMatching: "yes" } : {}) }),
   });
 }
 
@@ -104,6 +104,9 @@ describe.skipIf(!hasTestDatabase)("Didit sandbox routes with simulated provider 
       expect((await start(post(route))).headers.get("location")).toBe(base + "/verify?lang=de");
       expect(starts).toHaveLength(0);
       signedIn = tester;
+      // Nobody reaches Didit without agreeing to the automated comparison.
+      expect((await start(post(route, base, "de", false))).headers.get("location")).toBe(base + "/verify?lang=de");
+      expect(starts).toHaveLength(0);
 
       expect((await start(post(route))).headers.get("location")).toMatch(/^https:\/\/verify\.didit\.me\/de\/session\//);
       expect((await start(post(route))).headers.get("location")).toBe(`https://verify.didit.me/de/session/${starts[0]}`);
