@@ -1,6 +1,6 @@
 import { TelegramUsernamePrompt } from "@/components/telegram-username-prompt";
 import { normaliseTelegramUsername } from "@/lib/telegram-username";
-import { loadPersonalMembership } from "@/lib/personal-membership";
+import { loadPersonalMembership, losesPaidDays } from "@/lib/personal-membership";
 import { invitationConnections, type InvitationConnectionPerson } from "@/lib/invitation-connections";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { supportPreviewEnabled } from "@/lib/support-preview";
@@ -254,6 +254,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
         draftKinds={draftKinds}
+        paidMembership={billingInformation ? losesPaidDays(billingInformation) : false}
         suggestedEmail={billingInformation?.billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
         de={de}

@@ -50,3 +50,12 @@ export async function loadPersonalMembership(userId: string) {
     return { available: false as const, billing: null, payments: [] };
   }
 }
+
+/** Whether deleting the account now would give up paid days. If we can't tell, the person still gets the warning. */
+export function losesPaidDays({ available, billing }: {
+  available: boolean; billing?: { status: string; renewalAt: Date | null } | null;
+}, now = new Date()) {
+  if (!available) return true;
+  return !!billing?.renewalAt && billing.renewalAt > now
+    && !["pending", "canceled", "incomplete", "incomplete_expired", "withdrawn"].includes(billing.status);
+}
