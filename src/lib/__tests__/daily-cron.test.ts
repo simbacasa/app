@@ -5,7 +5,7 @@ const ok = (name: string, value: unknown = 0) => vi.fn(async () => { calls.push(
 
 vi.mock("@/lib/id-check", () => ({ expirePendingIdentityEvidence: ok("expirePendingIdentityEvidence") }));
 vi.mock("@/lib/identity-provider", () => ({ queueAgedSandboxEvidence: ok("queueAgedSandboxEvidence") }));
-vi.mock("@/lib/stripe-identity-events", () => ({ reconcileStripeIdentity: ok("reconcileStripeIdentity") }));
+vi.mock("@/lib/identity-check-status", () => ({ reconcileHostedIdentity: ok("reconcileHostedIdentity") }));
 vi.mock("@/lib/support-notifications", () => ({ retrySupportNotifications: ok("retrySupportNotifications") }));
 vi.mock("@/lib/shared-invitation-requests", () => ({ pruneSharedInvitationRequests: ok("pruneSharedInvitationRequests") }));
 vi.mock("@/lib/support-rate", () => ({ pruneSupportRateLimits: ok("pruneSupportRateLimits") }));
@@ -71,7 +71,7 @@ describe("daily cron", () => {
     expect(calls).toContain("expirePendingIdentityEvidence");
     expect(calls).toContain("queueAgedSandboxEvidence");
     expect(calls).toContain("processDeletionCleanup");
-    expect(calls).toContain("reconcileStripeIdentity");
+    expect(calls).toContain("reconcileHostedIdentity");
     expect(calls).toContain("sendMembershipMail");
     expect(calls).toContain("retrySupportNotifications");
   });

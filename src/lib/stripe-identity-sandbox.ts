@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import Stripe from "stripe";
 import { z } from "zod";
+import type { ProviderReading } from "./didit-identity-event";
 import { identityTesters, identityChecksMode, type IdentityFailureReason } from "./hosted-identity-policy";
 
 const reference = /^vs_[a-zA-Z0-9]+$/;
@@ -75,16 +76,13 @@ function normalisedFailure(code: string | null): IdentityFailureReason {
   return "human-review";
 }
 
-export function normaliseStripeIdentity(session: Stripe.Identity.VerificationSession): {
-  status: "pending" | "verified" | "inconclusive" | "expired";
-  failureReason?: IdentityFailureReason;
-} {
+export function normaliseStripeIdentity(session: Stripe.Identity.VerificationSession): ProviderReading {
   if (session.status === "verified") return { status: "verified" };
   if (session.status === "canceled") return { status: "expired", failureReason: "cancelled" };
   if (session.status === "requires_input" && session.last_error) {
     return { status: "inconclusive", failureReason: normalisedFailure(session.last_error.code) };
   }
-  return { status: "pending" };
+  return { status: "pending", waitingFor: session.status === "requires_input" ? "applicant" : "provider" };
 }
 
 export function authenticateStripeIdentityWebhook(config: Config, body: Buffer, signature: string) {

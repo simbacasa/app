@@ -6,19 +6,23 @@ import styles from "./hosted-identity-window.module.css";
 import { ContactUs } from "@/components/contact-us";
 import { BackToSimbaCasa } from "@/components/v6/back-link";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
-import { stripeIdentityProvider } from "@/lib/hosted-identity-policy";
+import { awaitsHumanReview, stripeIdentityProvider } from "@/lib/hosted-identity-policy";
+import type { ProviderReading } from "@/lib/didit-identity-event";
 import type { identitySandboxChoices } from "@/lib/identity-sandbox-routing";
 
 type Choices = Awaited<ReturnType<typeof identitySandboxChoices>>;
 
-export function HostedIdentityWindow({ choices, german, unavailable, applicationHref }: {
-  choices: Choices; german: boolean; unavailable: boolean; applicationHref: string;
+/** waitingFor is the provider's own answer about an open check. Without it we don't know whether the person finished. */
+export function HostedIdentityWindow({ choices, waitingFor, german, unavailable, applicationHref }: {
+  choices: Choices; waitingFor?: ProviderReading["waitingFor"]; german: boolean; unavailable: boolean; applicationHref: string;
 }) {
   const { attempt, request, stripe, didit, canSwitch } = choices;
   const de = german;
   const lang = de ? "de" : "en";
   const expired = !!attempt && attempt.status === "pending" && attempt.expiresAt <= new Date();
-  const status = expired ? "expired" : attempt?.status;
+  // Once its documents are due for deletion an open check can't be finished any more.
+  const closed = attempt?.status === "pending" && Boolean(attempt.evidenceCleanupQueuedAt);
+  const status = expired || closed ? "expired" : attempt?.status;
   const failure = attempt?.failureReason;
   const manual = Boolean(request?.manualRequestedAt);
   const stripeAttempt = attempt?.provider === stripeIdentityProvider;
@@ -27,17 +31,18 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
   const stripeResume = stripeAttempt && attempt && status === "inconclusive" && !cleanup
     && !attempt?.evidenceCleanupQueuedAt && Boolean(attempt?.hostedStartKey)
     && attempt.expiresAt > new Date() && (failure === "retryable" || failure === "unsupported-document");
-  const stripeAvailable = stripe && !cleanup && (!stripeAttempt || !retry
-    || stripeResume || Boolean(attempt?.evidenceCleanupCompletedAt) || failure === "cancelled");
+  const stripeExpired = stripeAttempt && attempt!.expiresAt <= new Date();
+  const stripeAvailable = stripe && (!stripeAttempt || stripeExpired || !cleanup) && (!stripeAttempt || !retry
+    || stripeExpired || stripeResume || Boolean(attempt?.evidenceCleanupCompletedAt) || failure === "cancelled");
   const preparing = retry && cleanup && !didit && !stripeAvailable
     && Boolean(stripeAttempt || (request?.fallbackReason && request.fallbackAttemptId === attempt?.id));
   const screen = manual ? "manual"
     : status === "verified" ? "verified"
-    : failure === "human-review" ? "review"
+    : awaitsHumanReview(attempt) ? "review"
     : failure === "consent-declined" ? "consent"
-    : status === "pending" ? "processing"
     : preparing ? "preparing"
     : unavailable ? "unavailable"
+    : status === "pending" ? (waitingFor === "applicant" ? "continue" : "processing")
     : retry ? "retry"
     : "start";
   const retryMessage = failure === "cancelled"
@@ -53,8 +58,13 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
     start: [de ? "Deine Identität bestätigen" : "Verify your identity",
       de ? "Ein bisschen Vertrauen macht viel aus. Damit SimbaCasa eine sichere Gemeinschaft bleibt, bitten wir alle, ihre Identität zu bestätigen."
         : "A little trust goes a long way. To keep SimbaCasa a safe community, we ask everyone to verify their identity."],
+    continue: [de ? "Mach da weiter, wo du aufgehört hast." : "Pick up where you left off.",
+      de ? "Deine Identitätsprüfung ist noch nicht abgeschlossen. Bist du gerade fertig geworden? Dann warte kurz und lade diese Seite neu."
+        : "Your identity check isn’t finished yet. If you’ve only just completed it, give it a moment and refresh this page."],
     processing: [de ? "Wir prüfen deine Identität." : "We’re checking your identity.",
-      de ? "Du musst im Moment nichts weiter tun." : "You don’t need to do anything else right now."],
+      waitingFor ? (de ? "Du musst im Moment nichts weiter tun." : "You don’t need to do anything else right now.")
+        : (de ? "Wenn du fertig bist, musst du nichts weiter tun. Wenn nicht, kannst du hier weitermachen."
+          : "If you’ve finished, there’s nothing else to do. If not, you can carry on here.")],
     verified: [de ? "Deine Identität ist bestätigt." : "Identity verified",
       de ? "Deine Bewerbung ist bei uns. Sobald wir sie geprüft haben, melden wir uns bei dir auf Telegram."
         : "Your application is with us. We’ll be in touch on Telegram once we’ve had a chance to review it."],
@@ -74,11 +84,15 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
       de ? "Wir konnten deine Verifizierung gerade nicht starten. Versuche es später noch einmal oder frage eine manuelle Prüfung an."
         : "We couldn’t start your verification right now. Please try again later or request manual verification."],
   }[screen];
+  const open = status === "pending" && waitingFor !== "provider";
   const startLabel = screen === "start" ? (de ? "Meine Identität bestätigen" : "Verify my identity")
+    : open ? (de ? "Weiter" : "Continue")
     : (de ? "Erneut versuchen" : "Try again");
-  const showActions = screen === "start" || screen === "retry" || screen === "unavailable";
+  const showActions = screen === "start" || screen === "retry" || screen === "unavailable" || screen === "continue"
+    || (screen === "processing" && open);
   const poster = {
     start: null,
+    continue: "identity-retry",
     processing: "identity-processing",
     verified: "identity-verified",
     retry: "identity-retry",
@@ -88,10 +102,10 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
     consent: "identity-retry",
     unavailable: "identity-retry",
   }[screen];
-  const showManual = showActions || screen === "consent" || screen === "preparing";
+  const showManual = (showActions && screen !== "processing") || screen === "consent" || screen === "preparing";
   const manualPrimary = showManual && (!showActions || (!didit && !stripeAvailable));
   const backAction = screen === "review" || screen === "manual";
-  const switchable = canSwitch && (showActions || screen === "processing" || screen === "preparing");
+  const switchable = canSwitch && (showActions || screen === "processing" || screen === "preparing" || screen === "review");
   const consent = <label className={styles.consentRow}>
     <input type="checkbox" name="automatedMatching" value="yes" required />
     <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
@@ -119,10 +133,10 @@ export function HostedIdentityWindow({ choices, german, unavailable, application
           {de ? "Zu meiner Bewerbung" : "View my application"}
         </Link>}
         {showActions && didit && <IdentityStartForm action="/api/id-check/didit-sandbox/start" lang={lang}
-          label={startLabel} buttonClassName={styles.primary} />}
+          label={startLabel} buttonClassName={screen === "processing" ? "btn btn-secondary w-full" : styles.primary} />}
         {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
           label={stripeAttempt || !didit ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}
-          buttonClassName={didit ? "btn btn-secondary w-full" : styles.primary}>
+          buttonClassName={didit || screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
           {consent}
         </IdentityStartForm>}
         {switchable && <details className={styles.switch}>

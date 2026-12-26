@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { identityProviderAttempts as attempts, identityProviderEvents as events, deletionCleanup, identitySandboxRequests, users } from "@/db/schema";
-import { diditProvider, stripeIdentityProvider, hostedIdentityProviders, failureReasons } from "./hosted-identity-policy";
+import { awaitsHumanReview, diditProvider, stripeIdentityProvider, hostedIdentityProviders, failureReasons } from "./hosted-identity-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 const providerName = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
@@ -53,7 +53,7 @@ export async function withdrawSandboxEvidence(userId: string, now = new Date()) 
       eq(attempts.provider, diditProvider), isNull(attempts.supersededAt))).for("update");
     if (!current) return [];
     const ids = await queueSandboxAccountCleanup(tx, userId, now, [diditProvider]);
-    await tx.update(attempts).set({ status: "expired", resolvedAt: now }).where(eq(attempts.id, current.id));
+    await tx.update(attempts).set({ status: "expired", failureReason: null, resolvedAt: now }).where(eq(attempts.id, current.id));
     return ids;
   });
 }
@@ -69,7 +69,7 @@ export async function recordSandboxIdentityReview(userId: string, actor: string,
     if (!current) return null;
     const verified = reason.data === "provider-result-verified";
     if (verified ? current.status !== "verified" : current.status === "verified") return null;
-    if (!verified) await tx.update(attempts).set({ status: "inconclusive", resolvedAt: new Date() }).where(eq(attempts.id, current.id));
+    if (!verified) await tx.update(attempts).set({ status: "inconclusive", failureReason: null, resolvedAt: new Date() }).where(eq(attempts.id, current.id));
     const task = await queueSandboxEvidence(tx, current.id, new Date());
     await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
       VALUES (${actor}, 'sandbox-identity-reviewed', ${userId}, ${reason.data})`);
@@ -116,7 +116,8 @@ export async function startHostedIdentityAttempt(
       .where(and(eq(attempts.userId, userId), isNull(attempts.supersededAt))).for("update");
     const now = new Date();
     const routing = await tx.query.identitySandboxRequests.findFirst({ where: eq(identitySandboxRequests.userId, userId) });
-    if (routing?.manualRequestedAt || current?.status === "verified" || current?.failureReason === "human-review") return null;
+    if (routing?.manualRequestedAt || current?.status === "verified"
+      || (current?.provider === provider && awaitsHumanReview(current))) return null;
     if (authorise) {
       if (!await authorise(tx, current)) return null;
       // Switching provider closes the current attempt.
@@ -128,8 +129,9 @@ export async function startHostedIdentityAttempt(
         (current.failureReason === "retryable" || current.failureReason === "unsupported-document")));
     if (resumable && (current.provider !== provider || current.providerApplicationId !== applicationId || !current.hostedStartKey)) return null;
     const startKey = resumable ? current.hostedStartKey : current?.id ?? "first";
+    // An expired check starts over at once. Its documents are deleted in the background.
     if (current?.provider === stripeIdentityProvider && (!resumable || current.provider !== provider)
-      && !current.evidenceCleanupCompletedAt && current.failureReason !== "cancelled") return null;
+      && current.expiresAt > now && !current.evidenceCleanupCompletedAt && current.failureReason !== "cancelled") return null;
     const session = await create(`sandbox:${userId}:${user.createdAt.toISOString()}:${startKey}`, resumable ? current.sessionRef : undefined);
     if (!session) return null;
     if (resumable) {
@@ -212,12 +214,15 @@ export async function recordIdentityProviderEvent(input: z.infer<typeof provider
       attemptId: attempt.id, eventRef: event.eventRef, status: event.status, receivedAt,
     }).onConflictDoNothing().returning({ eventRef: events.eventRef });
     if (!inserted) return "duplicate" as const;
-    if (attempt.supersededAt || attempt.evidenceCleanupQueuedAt || attempt.expiresAt <= receivedAt) return "recorded" as const;
-    if (event.provider === stripeIdentityProvider) {
-      if (!event.observedAt || (attempt.providerObservedAt && attempt.providerObservedAt > event.observedAt)
-        || attempt.status === "verified" || attempt.status === "expired" || attempt.failureReason === "human-review"
-        || attempt.failureReason === "consent-declined") return "recorded" as const;
-    } else if (attempt.status !== "pending" || event.status === "pending") {
+    if (attempt.supersededAt || attempt.evidenceCleanupQueuedAt || attempt.status === "verified") return "recorded" as const;
+    // observedAt means we asked the provider ourselves, so a check finished just in time still counts when we hear late.
+    const finished = event.status === "verified" || event.failureReason === "human-review";
+    if (attempt.expiresAt <= receivedAt && !(event.observedAt && finished)) return "recorded" as const;
+    if (event.observedAt) {
+      if (attempt.providerObservedAt && attempt.providerObservedAt > event.observedAt) return "recorded" as const;
+      if (event.provider === stripeIdentityProvider && (attempt.status === "expired" || attempt.failureReason === "human-review"
+        || attempt.failureReason === "consent-declined")) return "recorded" as const;
+    } else if (event.provider === stripeIdentityProvider || attempt.status !== "pending" || event.status === "pending") {
       return "recorded" as const;
     }
     await tx.update(attempts).set({ status: event.status, resolvedAt: event.status === "pending" ? null : receivedAt,

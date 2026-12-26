@@ -41,12 +41,12 @@ export async function stripeIdentityAllowed(tx: IdentityTransaction, userId: str
   return canStartStripe(tx, userId, current, await requested(userId, tx));
 }
 
-/** Someone Didit isn't working for may move to Stripe by themselves. A finished or human-reviewed check stays put. */
+/** Someone Didit isn't working for may move to Stripe by themselves, also while Didit reviews their check. A finished check stays put. */
 function canSwitchToStripe(userId: string, current?: Attempt, request?: Request) {
   const stripe = stripeIdentitySandboxConfig();
   if (!stripe?.startEnabled || !stripe.testers.has(userId) || request?.manualRequestedAt) return false;
   return !current || (current.provider === diditProvider && current.status !== "verified"
-    && current.failureReason !== "human-review" && current.failureReason !== "consent-declined");
+    && current.failureReason !== "consent-declined");
 }
 
 /**

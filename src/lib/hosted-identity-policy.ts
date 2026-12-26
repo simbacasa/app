@@ -11,6 +11,11 @@ export const providerSwitchAction = "identity-provider-switched";
 export const failureReasons = z.enum(["retryable", "unsupported-document", "consent-declined", "human-review", "cancelled"]);
 export type IdentityFailureReason = z.infer<typeof failureReasons>;
 
+/** A person has to decide. Didit's reviewer can't any more once its documents are due for deletion, so that check starts over. */
+export function awaitsHumanReview(attempt?: { provider: string; failureReason: string | null; evidenceCleanupQueuedAt: Date | null }) {
+  return attempt?.failureReason === "human-review" && !(attempt.provider === diditProvider && attempt.evidenceCleanupQueuedAt);
+}
+
 /**
  * Real or test identity checks. Local machines and staging always use the test account.
  * Production has the one switch, IDENTITY_CHECKS=sandbox or live, like MEMBERSHIP_PAYMENTS.

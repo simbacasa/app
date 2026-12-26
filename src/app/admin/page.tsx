@@ -2,13 +2,14 @@ import { profilePrompts } from "@/lib/profile-prompts";
 import { supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
-import { identityMethodLabel, identityProviderSwitches, identitySandboxOverview, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
+import { identityMethodLabel, identityProviderSwitches, identitySandboxOverview, identitySandboxProviderLabels, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { identitySandboxTester, sandboxIdentityPrimary } from "@/lib/identity-sandbox-routing";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
-import { identityChecksMode } from "@/lib/hosted-identity-policy";
+import { awaitsHumanReview, identityChecksMode } from "@/lib/hosted-identity-policy";
 import { HqSupportControls } from "@/components/hq-support-controls";
 import { supportTopics } from "@/lib/support-topics";
-import { diditConfig, diditProvider, readDiditDecisionStatus } from "@/lib/didit-sandbox";
+import { diditConfig, diditProvider } from "@/lib/didit-sandbox";
+import { hostedIdentityStatus } from "@/lib/identity-check-status";
 import { currentHostedIdentityAttempt, currentIdentityProviderStatuses } from "@/lib/identity-provider";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
@@ -231,8 +232,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : new Map();
   const focusedApplicant = reviewing && canReadIdentity && member ? queue.find(({ person }) => person.id === member) : undefined;
   const focusedAttempt = focusedApplicant ? await currentHostedIdentityAttempt(focusedApplicant.person.id) : null;
-  const diditStatus = focusedAttempt?.provider === diditProvider ? await readDiditDecisionStatus(focusedAttempt) : null;
-  const providerCheckedAt = diditStatus ? new Date() : null;
+  const liveStatus = focusedAttempt ? await hostedIdentityStatus(focusedAttempt) : null;
+  const providerCheckedAt = liveStatus ? new Date() : null;
   const now = new Date();
   const reviewQueue = queue.map(entry => {
     const attempt = identityOverview?.history.get(entry.person.id)?.find(row => !row.supersededAt);
@@ -240,6 +241,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       community: entry.community,
       manualCheck: Boolean(entry.idCheck),
       attempt: providerStatuses.get(entry.person.id),
+      diditReview: attempt?.provider === diditProvider && awaitsHumanReview({ ...attempt, evidenceCleanupQueuedAt: attempt.queued }),
     });
     const timing = applicationReviewTiming(entry.person, review, entry.idCheck?.idSubmittedAt, attempt, now);
     return { ...entry, review, timing, attempt };
@@ -354,14 +356,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {visibleQueue.length === 0 && <p className="text-ink-muted">No cases match these filters.</p>}
         <div className="space-y-3">
           {visibleQueue.map(({ person, inviter, idCheck, community, review, timing, attempt, submitted }, index) => {
-            const providerStatus = focusedApplicant?.person.id === person.id ? diditStatus : null;
+            const providerStatus = focusedApplicant?.person.id === person.id ? liveStatus : null;
             const displayReview = providerStatus ? applicationReviewCase(person, {
               community, manualCheck: Boolean(idCheck), attempt: providerStatuses.get(person.id), providerStatus,
             }) : review;
             const { identity, approvalBlocker, nextStep } = displayReview;
             const displayTiming = providerStatus ? applicationReviewTiming(person, displayReview, idCheck?.idSubmittedAt, attempt, now) : timing;
             const daysWaiting = displayTiming ? Math.floor((now.getTime() - displayTiming.since.getTime()) / 86400000) : 0;
-            const currentDidit = attempt?.provider === diditProvider;
+            const currentProvider = attempt && identitySandboxProviderLabels[attempt.provider];
             const manualApproval = Boolean(idCheck?.memberStatus === "pending" && canReadIdentity && canWrite
               && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt));
             return (
@@ -409,11 +411,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {match.context && <span className="block whitespace-pre-wrap">{match.context}</span>}
                 </p>)}
               </div>}
-              {currentDidit && person.idCheckStatus !== "verified" && <div className="text-sm">
+              {currentProvider && person.idCheckStatus !== "verified" && <div className="text-sm">
                 <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
-                  className="v6-link inline-flex min-h-11 items-center">Check Didit status</Link>
+                  className="v6-link inline-flex min-h-11 items-center">Check {currentProvider} status</Link>
                 {providerStatus && providerCheckedAt && <p>Provider status checked {providerCheckedAt.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })}</p>}
-                {focusedApplicant?.person.id === person.id && !providerStatus && <p>Didit’s current status could not be retrieved.</p>}
+                {focusedApplicant?.person.id === person.id && !providerStatus && <p>{currentProvider} couldn’t tell us the current status.</p>}
               </div>}
               {!providerStatus && attempt?.providerObservedAt && <p className="text-sm">
                 Provider update recorded {attempt.providerObservedAt.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })}

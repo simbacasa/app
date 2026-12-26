@@ -14,11 +14,18 @@ type State = {
   manual?: boolean;
   unavailable?: boolean;
   cleanup?: boolean;
+  waitingFor?: "applicant" | "provider";
+  provider?: "stripe-sandbox";
+  expired?: boolean;
 };
 
 const states: Record<string, State> = {
   start: { label: "Start Didit verification" },
-  pending: { label: "Verification pending", status: "pending" },
+  pending: { label: "Verification pending", status: "pending", waitingFor: "provider" },
+  continue: { label: "Left midway · Continue", status: "pending", waitingFor: "applicant" },
+  unknown: { label: "Provider didn’t answer", status: "pending" },
+  "stripe-continue": { label: "Stripe · Left midway", status: "pending", waitingFor: "applicant", provider: "stripe-sandbox", stripe: true, didit: false },
+  "stripe-expired": { label: "Stripe · Expired", status: "pending", provider: "stripe-sandbox", stripe: true, didit: false, expired: true, cleanup: true },
   verified: { label: "Verification succeeded", status: "verified", didit: false },
   retry: { label: "Expired · Try again", status: "expired" },
   cancelled: { label: "Cancelled · Try again", status: "expired", failureReason: "cancelled" },
@@ -27,7 +34,8 @@ const states: Record<string, State> = {
   error: { label: "Service unavailable", unavailable: true },
   stripe: { label: "Stripe Identity fallback", stripe: true, didit: false },
   consent: { label: "Automated matching declined", status: "inconclusive", failureReason: "consent-declined", didit: false },
-  review: { label: "Team review needed", status: "inconclusive", failureReason: "human-review", didit: false },
+  review: { label: "Didit review", status: "inconclusive", failureReason: "human-review" },
+  "stripe-review": { label: "Stripe · Team review needed", status: "inconclusive", failureReason: "human-review", provider: "stripe-sandbox", didit: false },
   manual: { label: "Manual verification requested", manual: true, didit: false },
   cleanup: { label: "Preparing another attempt", status: "inconclusive", cleanup: true, didit: false },
 };
@@ -62,10 +70,10 @@ export default async function HostedIdentityReview({ searchParams }: {
   query.set("view", "application");
   const attempt = fixture.status ? {
     id: "local-preview-attempt",
-    provider: "didit-sandbox",
+    provider: fixture.provider ?? "didit-sandbox",
     status: fixture.status,
     failureReason: fixture.failureReason ?? null,
-    expiresAt: new Date("2100-01-01"),
+    expiresAt: new Date(fixture.expired ? "2026-01-01" : "2100-01-01"),
     evidenceCleanupQueuedAt: fixture.cleanup ? new Date() : null,
     evidenceCleanupCompletedAt: null,
   } as Attempt : undefined;
@@ -77,7 +85,7 @@ export default async function HostedIdentityReview({ searchParams }: {
       <Link href="?state=all" className="v6-link min-h-11 content-center">All verification screens</Link>
       <span className="text-sm text-ink-muted">{fixture.label}</span>
     </nav>
-    <HostedIdentityWindow german={lang === "de"} applicationHref={`?${query}`} unavailable={Boolean(fixture.unavailable)}
+    <HostedIdentityWindow german={lang === "de"} applicationHref={`?${query}`} unavailable={Boolean(fixture.unavailable)} waitingFor={fixture.waitingFor}
       choices={{ attempt, request, didit: fixture.didit ?? true, stripe: Boolean(fixture.stripe),
         canSwitch: (fixture.didit ?? true) && !fixture.stripe }} />
   </>;

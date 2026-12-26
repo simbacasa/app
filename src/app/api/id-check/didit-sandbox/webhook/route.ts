@@ -1,6 +1,6 @@
 import { authenticateDiditIdentityEvent } from "@/lib/didit-identity-event";
 import { diditConfig } from "@/lib/didit-sandbox";
-import { recordIdentityProviderEvent } from "@/lib/identity-provider";
+import { recordDiditEvent } from "@/lib/identity-check-status";
 
 export async function POST(request: Request) {
   const config = diditConfig();
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   }
   const event = authenticateDiditIdentityEvent(Buffer.concat(chunks), request.headers, config.webhookSecret, new Date(), config);
   if (!event) return new Response(null, { status: 401 });
-  const outcome = await recordIdentityProviderEvent(event);
+  const outcome = await recordDiditEvent(event);
   // A delivery can precede the session commit. Let Didit retry an unrecognised event.
   return new Response(null, { status: outcome === "unknown" ? 404 : 204 });
 }

@@ -35,7 +35,7 @@ describe.skipIf(!hasTestDatabase)("synthetic identity provider lifecycle", () =>
     expect(authenticateDiditIdentityEvent(Buffer.concat([body, Buffer.from(" ")]), headers, key, now)).toBeNull();
     expect(authenticateDiditIdentityEvent(body, headers, key, new Date(now.getTime() + 301_000))).toBeNull();
     const result = authenticateDiditIdentityEvent(body, headers, key, now);
-    expect(result).toEqual({ ...original, eventRef: event.event_id, status: "inconclusive" });
+    expect(result).toEqual({ ...original, eventRef: event.event_id, status: "inconclusive", failureReason: "human-review" });
     if (!result) throw new Error("Missing signed synthetic event");
     expect(await Promise.all([recordIdentityProviderEvent(result), recordIdentityProviderEvent(result)]))
       .toEqual(expect.arrayContaining(["applied", "duplicate"]));

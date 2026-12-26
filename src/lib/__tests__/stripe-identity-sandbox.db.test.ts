@@ -12,7 +12,7 @@ import { authoriseStripeFallback, identitySandboxChoices } from "@/lib/identity-
 import { identityProviderSwitches } from "@/lib/identity-sandbox-overview";
 import { finishHostedEvidenceCleanup, recordIdentityProviderEvent, startHostedIdentityAttempt } from "@/lib/identity-provider";
 import { processDeletionCleanup } from "@/lib/account-deletion";
-import { reconcileStripeIdentity } from "@/lib/stripe-identity-events";
+import { reconcileHostedIdentity } from "@/lib/identity-check-status";
 import { manualIdentityRequests } from "@/lib/identity-sandbox-overview";
 import { stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 
@@ -212,7 +212,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     const first = await start(post({ automatedMatching: "yes" }));
     const failedId = first.headers.get("location")!.split("synthetic-")[1];
     sessions.set(failedId, { ...sessions.get(failedId)!, last_error: { code: "selfie_face_mismatch", reason: "private details" } });
-    await reconcileStripeIdentity();
+    await reconcileHostedIdentity();
     expect(await sql`SELECT status,failure_reason FROM identity_provider_attempts WHERE user_id = ${failed}`)
       .toEqual([{ status: "inconclusive", failure_reason: "human-review" }]);
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
@@ -230,7 +230,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     expect(renewed.headers.get("location")).toMatch(/^https:\/\/verify.stripe.com\//);
     expect(renewed.headers.get("location")).not.toBe(created.headers.get("location"));
   });
-  it("holds late approval after expiry and records provider consent refusal without restarting", async () => {
+  it("counts a pass we hear about after expiry and records provider consent refusal without restarting", async () => {
     await selectUser(expired);
     const [active] = await sql`SELECT id,session_ref FROM identity_provider_attempts WHERE user_id = ${expired} AND superseded_at IS NULL`;
     await sql`UPDATE identity_provider_attempts SET created_at=now() - interval '3 days', expires_at=now() - interval '1 second'
@@ -238,7 +238,9 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     const session = sessions.get(active.session_ref)!;
     sessions.set(active.session_ref, { ...session, status: "verified" });
     expect((await webhook(signed(active.session_ref, "verified"))).status).toBe(204);
-    expect(await sql`SELECT status FROM identity_provider_attempts WHERE id = ${active.id}`).toEqual([{ status: "pending" }]);
+    expect(await sql`SELECT status FROM identity_provider_attempts WHERE id = ${active.id}`).toEqual([{ status: "verified" }]);
+    expect(await sql`SELECT id_check_status,member_status FROM users WHERE id = ${expired}`)
+      .toEqual([{ id_check_status: "verified", member_status: "pending" }]);
     expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
 
     await selectUser(fallback);

@@ -80,13 +80,15 @@ export async function deleteSandboxSession(scopedRef: string) {
   if (response.status !== 200 && response.status !== 204 && response.status !== 404) throw new Error("Didit sandbox deletion failed.");
 }
 
+export const diditStatuses = z.enum(["Not Started", "In Progress", "Awaiting User", "Resubmitted", "In Review", "Approved", "Declined", "Expired", "Abandoned", "Kyc Expired"]);
+
 const decisionStatus = z.object({
   session_id: uuid,
   session_kind: z.literal("user"),
-  status: z.enum(["Not Started", "In Progress", "Awaiting User", "Resubmitted", "In Review", "Approved", "Declined", "Expired", "Abandoned", "Kyc Expired"]),
+  status: diditStatuses,
 });
 
-/** HQ reads the state of a scoped attempt. Provider decisions here never grant access. */
+/** Reads the state of a scoped attempt and nothing else. */
 export async function readDiditDecisionStatus(attempt: { sessionRef: string; providerApplicationId: string | null }, config = diditConfig()) {
   if (!config || attempt.providerApplicationId !== config.applicationId || !uuid.safeParse(attempt.sessionRef).success) return null;
   try {
