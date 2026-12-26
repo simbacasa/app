@@ -36,13 +36,16 @@ export async function hostedIdentityStatus(attempt: Attempt) {
   return null;
 }
 
+/** Stripe lets people go back and finish after these, also after declining consent. */
+const stripeReopens = ["retryable", "unsupported-document", "consent-declined"] as const;
+
 /** A result can still change: nobody finished it, Didit's reviewer hasn't decided, or Stripe allows another go. */
 function unsettled(attempt: Attempt) {
   if (attempt.supersededAt || attempt.evidenceCleanupQueuedAt) return false;
   if (attempt.status === "pending") return true;
   return attempt.status === "inconclusive" && (attempt.provider === diditProvider
     ? attempt.failureReason === "human-review"
-    : attempt.failureReason === "retryable" || attempt.failureReason === "unsupported-document");
+    : stripeReopens.some(reason => reason === attempt.failureReason));
 }
 
 /** Ask the provider and save what changed, so a lost or late message from it can't leave anyone stuck. */
@@ -84,7 +87,7 @@ export async function reconcileHostedIdentity() {
   const open = await getDb().select().from(attempts)
     .where(and(isNull(attempts.supersededAt), isNull(attempts.evidenceCleanupQueuedAt), or(
       eq(attempts.status, "pending"),
-      and(eq(attempts.status, "inconclusive"), inArray(attempts.failureReason, ["human-review", "retryable", "unsupported-document"])),
+      and(eq(attempts.status, "inconclusive"), inArray(attempts.failureReason, ["human-review", ...stripeReopens])),
     )))
     .orderBy(attempts.createdAt).limit(100);
   let answered = 0;

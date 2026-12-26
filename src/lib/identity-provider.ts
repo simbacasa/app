@@ -220,8 +220,8 @@ export async function recordIdentityProviderEvent(input: z.infer<typeof provider
     if (attempt.expiresAt <= receivedAt && !(event.observedAt && finished)) return "recorded" as const;
     if (event.observedAt) {
       if (attempt.providerObservedAt && attempt.providerObservedAt > event.observedAt) return "recorded" as const;
-      if (event.provider === stripeIdentityProvider && (attempt.status === "expired" || attempt.failureReason === "human-review"
-        || attempt.failureReason === "consent-declined")) return "recorded" as const;
+      if (event.provider === stripeIdentityProvider
+        && (attempt.status === "expired" || attempt.failureReason === "human-review")) return "recorded" as const;
     } else if (event.provider === stripeIdentityProvider || attempt.status !== "pending" || event.status === "pending") {
       return "recorded" as const;
     }
