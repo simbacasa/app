@@ -11,7 +11,7 @@ import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
 import { getDb, getServiceDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
-import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, stripeSetting, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
+import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, renewalGraceEnd, membershipPaymentsEnabled, stripeSetting, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
@@ -503,10 +503,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
         return { ok: true };
       }
       await clearMembershipSchedule(tx, userId, current);
-      const initialEnd = new Date(current.start_date * 1000);
-      initialEnd.setUTCFullYear(initialEnd.getUTCFullYear() + 1);
-      const effective = (row.billingInterval === "month" || cancelsAtPeriodEnd(row.consentVersion))
-        ? asDate(item.current_period_end) : plannedTermination(now, row.firstTermEndsAt ?? initialEnd);
+      const effective = asDate(item.current_period_end);
       if (effective <= now) throw new BillingConflict("processing");
       updated = await stripe().subscriptions.update(current.id, {
         cancel_at: Math.floor(effective.getTime() / 1000), proration_behavior: "none",

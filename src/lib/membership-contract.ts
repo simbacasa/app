@@ -2,7 +2,8 @@ import { todayInBerlin } from "./dates";
 
 export const ROARING_MEMBERSHIP_NAME = "SimbaCasa Roaring Membership";
 
-export const MEMBERSHIP_TERMS_VERSION = "2026-12-v0.9-annual-launch-test-draft";
+/** Printed in the membership email. Raise it whenever the membership terms change. Nothing else depends on it. */
+export const MEMBERSHIP_TERMS_VERSION = "v1.0";
 export const ANNUAL_CHANGE_CONSENT_VERSION = "annual-contribution-change-v1";
 
 export function annualChangeConsent(cents: number, renewalAt: Date, locale: MembershipLocale) {
@@ -13,11 +14,6 @@ export function annualChangeConsent(cents: number, renewalAt: Date, locale: Memb
     : `I agree to pay ${amount} per year from ${date} until I cancel.`;
 }
 
-export function cancelsAtPeriodEnd(version: string | null | undefined) {
-  return version === MEMBERSHIP_TERMS_VERSION
-    || version === "2026-12-v0.8-annual-launch-test-draft"
-    || version === "2026-12-v0.7-launch-test-draft";
-}
 export type MembershipLocale = "en" | "de";
 
 type Env = Record<string, string | undefined>;
@@ -109,21 +105,6 @@ export function contribution(cents: number, locale: MembershipLocale): string {
 
 export function renewalGraceEnd(periodStart: Date): Date {
   return new Date(periodStart.getTime() + 14 * 86_400_000);
-}
-
-export function plannedTermination(now: Date, firstTermEnd: Date): Date {
-  if (todayInBerlin(now) < todayInBerlin(firstTermEnd)) return firstTermEnd;
-  const local = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  });
-  const parts = Object.fromEntries(local.formatToParts(now).map(({ type, value }) => [type, Number(value)]));
-  const monthEnd = new Date(Date.UTC(parts.year, parts.month + 1, 0)).getUTCDate();
-  const wallTime = Date.UTC(parts.year, parts.month, Math.min(parts.day, monthEnd), parts.hour, parts.minute, parts.second);
-  const offset = new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", timeZoneName: "longOffset" })
-    .formatToParts(new Date(wallTime)).find(({ type }) => type === "timeZoneName")?.value;
-  const hours = Number(offset?.match(/GMT[+](\d{2}):00/)?.[1] ?? 1);
-  return new Date(wallTime - hours * 3_600_000);
 }
 
 export function unusedContribution(cents: number, start: Date, end: Date, termination: Date): number {

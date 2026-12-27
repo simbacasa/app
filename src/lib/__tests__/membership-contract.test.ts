@@ -1,6 +1,6 @@
 import { limitedTextCorrection, priceIsUnchangedOrLower } from "../listing-edit-entitlement";
 import { describe, expect, it } from "vitest";
-import { contribution, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "../membership-contract";
+import { contribution, MEMBERSHIP_TERMS_VERSION, renewalGraceEnd, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "../membership-contract";
 import { reminderKind } from "../membership-mail";
 import { chargingStartDay } from "../publishing-rights";
 import { amountToCents } from "../stripe-membership";
@@ -20,10 +20,8 @@ describe("annual membership test contract", () => {
     expect(membershipPaymentsEnabled({ ...env, MEMBERSHIP_PAYMENTS: "1" })).toBe(false);
   });
 
-  it("uses the first term end or one calendar month after that term", () => {
-    const first = new Date("2027-12-10T12:00:00Z");
-    expect(plannedTermination(new Date("2027-05-01T12:00:00Z"), first)).toEqual(first);
-    expect(plannedTermination(new Date("2028-01-31T12:00:00Z"), first).toISOString()).toBe("2028-02-29T12:00:00.000Z");
+  it("gives members a contract version without a date or a draft label", () => {
+    expect(MEMBERSHIP_TERMS_VERSION).toMatch(/^v\d+\.\d+$/);
   });
 
   it("anchors grace to the original renewal date and sends reminders on Berlin dates", () => {
@@ -47,12 +45,6 @@ describe("annual membership test contract", () => {
     expect(unusedContribution(1000, start, end, new Date("2028-12-31T10:00:00Z"))).toBe(3);
     expect(unusedContribution(5000, start, end, end)).toBe(0);
     expect(unpaidEndsAt(start).toISOString()).toBe("2028-01-31T10:00:00.000Z");
-  });
-
-  it("uses the last day before first renewal for the initial term and adds a month afterward", () => {
-    const end = new Date("2028-03-01T10:00:00Z");
-    expect(plannedTermination(new Date("2028-02-29T22:58:00Z"), end)).toEqual(end);
-    expect(plannedTermination(new Date("2028-03-01T11:00:00Z"), end).toISOString()).toBe("2028-04-01T10:00:00.000Z");
   });
 
   it("allows reductions and small corrections while holding the text baseline", () => {
