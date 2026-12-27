@@ -8,7 +8,7 @@ import Link from "next/link";
 import { draftsAnchor } from "@/lib/account-draft-types";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { InviteTrigger } from "@/components/invite-link";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
 import { MembershipWindowTitle } from "@/components/membership-management";
@@ -70,6 +70,11 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  const errorMessage = useRef<HTMLDivElement>(null);
+  // The message sits at the end of a scrolling window, so bring it into view.
+  useEffect(() => {
+    if (error) errorMessage.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   function close() {
     setOpen(false);
     setConfirming(false);
@@ -212,7 +217,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
             </div>
           </> : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>{de ? "Konto löschen" : "Delete account"}</button>}
         </section>}
-        {error && <RetroError>{error}</RetroError>}
+        {error && <div ref={errorMessage}><RetroError>{error}</RetroError></div>}
       </div>
     </RetroDialog>}
   </aside>;

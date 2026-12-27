@@ -22,8 +22,8 @@ import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { inArray } from "drizzle-orm";
-import { getDb, getSql } from "@/db";
-import { LISTING_GRACE_DAYS } from "@/lib/listing-visibility-policy";
+import { getDb } from "@/db";
+import { listingMembershipVisibilityLabel } from "@/lib/listing-membership-label";
 import { listingPhotos } from "@/db/schema";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { Icon } from "@/components/v3/kit";
@@ -303,29 +303,4 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
     </div>
     {extra && <div className="mt-2">{extra}</div>}
   </article>;
-}
-
-async function listingMembershipVisibilityLabel(userId: string, language: "en" | "de", now: Date) {
-  const referenceTime = now.toISOString();
-  const rows = await getSql()<{ kind: "offer" | "search"; post_id: number; ends_at: Date | null }[]>`
-    SELECT DISTINCT e.kind, e.post_id, paid.ends_at
-    FROM listing_publication_entitlements e
-    CROSS JOIN LATERAL (
-      SELECT max(p.ends_at) AS ends_at FROM publishing_memberships p
-      WHERE p.user_id = e.user_id AND p.starts_at <= ${referenceTime}::timestamptz
-    ) paid
-    WHERE e.user_id = ${userId} AND e.source IN ('paid', 'grace')
-      AND (paid.ends_at <= ${referenceTime}::timestamptz OR paid.ends_at IS NULL)
-  `;
-  const format = new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", {
-    dateStyle: "medium", timeZone: "Europe/Berlin",
-  });
-  const ends = new Map(rows.map(row => [`${row.kind}:${row.post_id}`, row.ends_at ? new Date(row.ends_at.getTime() + LISTING_GRACE_DAYS * 86_400_000) : null]));
-  return (kind: "offer" | "search", id: number) => {
-    const key = `${kind}:${id}`;
-    if (!ends.has(key)) return null;
-    const end = ends.get(key);
-    if (!end || end <= now) return language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended";
-    return language === "de" ? `Wird am ${format.format(end)} ausgeblendet` : `Will be hidden on ${format.format(end)}`;
-  };
 }
