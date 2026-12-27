@@ -17,7 +17,8 @@ publishing to the community. The existing public date notice and Telegram
 launch announcements still use the configured date.
 
 Eligible protected launch posts remain visible and editable without a paid
-membership. A new publication or deliberate relisting after launch needs a
+membership while they stay the same post. A new city, a later end date or
+removing the end date needs a membership. A new publication or deliberate relisting after launch needs a
 current publishing entitlement. Existing paid posts remain visible and editable
 during the seven-day listing grace period. Small corrections, taking down a
 post, completion and deletion remain available under the existing rules.

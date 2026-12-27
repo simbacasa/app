@@ -1,7 +1,7 @@
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { removeAddressesFromSearch } from "@/lib/address-check";
-import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
+import { comparableCopy, keepsLaunchSearch, searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
@@ -119,6 +119,10 @@ export async function PUT(
     const saved = await publishWithinLimit("search", user.id,
       {
         postId: id, isAlreadyActive: (tx) => isActive(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx),
+        keepsLaunchPost: async (tx) => {
+          const current = await getRequest(id, tx);
+          return Boolean(current && keepsLaunchSearch(current, data));
+        },
         isFreeCorrection: async (tx) => {
           const current = await getRequest(id, tx);
           return Boolean(current && searchCorrection(current, data, addresses));

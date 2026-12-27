@@ -78,3 +78,28 @@ export function searchCorrection(before: HousingRequest, after: RequestInput, ad
     && priceIsUnchangedOrLower(before.maxBudgetCents, after.maxBudgetCents)
     && limitedTextCorrection(comparableCopy((before.correctionBaseline ?? before).note, addresses), after.note);
 }
+
+/** A free launch post stays free while it is the same post: same city, no later end and still an end date if it had one. */
+function sameLaunchPost(
+  before: { city: string; country: string; endDay: number | null }, after: { city: string; country: string; endDay: number | null },
+): boolean {
+  return before.city.trim().toLowerCase() === after.city.trim().toLowerCase()
+    && before.country.toLowerCase() === after.country.toLowerCase()
+    && (before.endDay === null || (after.endDay !== null && after.endDay <= before.endDay));
+}
+
+export function keepsLaunchOffer(before: Pick<FullListing, "city" | "country" | "blocks" | "openEndedStartDay">, after: ListingInput): boolean {
+  return sameLaunchPost(
+    { city: before.city, country: before.country,
+      endDay: (before.openEndedStartDay ?? null) !== null ? null : Math.max(...before.blocks.map((block) => block.endDay)) },
+    { city: after.publicLocation.city, country: after.publicLocation.country,
+      endDay: after.openEndedStart ? null : Math.max(...after.blocks.map((block) => toDayNumber(block.end))) },
+  );
+}
+
+export function keepsLaunchSearch(before: Pick<HousingRequest, "city" | "country" | "checkOut">, after: RequestInput): boolean {
+  return sameLaunchPost(
+    { city: before.city, country: before.country, endDay: before.checkOut },
+    { city: after.city, country: after.country, endDay: after.checkOut === null ? null : toDayNumber(after.checkOut) },
+  );
+}

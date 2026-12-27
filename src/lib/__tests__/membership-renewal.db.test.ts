@@ -495,6 +495,12 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       await expect(publishWithinLimit(kind, owner, {
         postId, isAlreadyActive: async () => false, isFreeCorrection: async () => true,
       }, async () => postId)).rejects.toThrow("paid membership");
+      await sql`UPDATE ${sql(kind === "offer" ? "listings" : "housing_requests")} SET launch_entitled = true WHERE id = ${postId}`;
+      const edit = (keeps: boolean) => publishWithinLimit(kind, owner, {
+        postId, isAlreadyActive: async () => true, isFreeCorrection: async () => false, keepsLaunchPost: async () => keeps,
+      }, async () => postId);
+      expect(await edit(true)).toBe(postId);
+      await expect(edit(false)).rejects.toThrow("paid membership");
     }
   });
 

@@ -108,9 +108,11 @@ export async function withPostOwnerLock<T>(userId: string, write: (tx: Tx) => Pr
  *
  * Every live-making write (posting, editing, putting back up) also passes
  * the publishing-rights check (once charging has started, a membership is
- * needed: src/lib/publishing-rights.ts), in this same transaction.
+ * needed: src/lib/publishing-rights.ts), in this same transaction. A post
+ * from the free launch can be edited without one, as long as `keepsLaunchPost`
+ * says it is still the same post.
  */
-type PublishOptions = { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean>; isFreeCorrection?: (tx: Tx) => Promise<boolean>; checkNewPublication?: (tx: Tx) => Promise<void> };
+type PublishOptions = { postId?: number; isAlreadyActive?: (tx: Tx) => Promise<boolean>; isFreeCorrection?: (tx: Tx) => Promise<boolean>; keepsLaunchPost?: (tx: Tx) => Promise<boolean>; checkNewPublication?: (tx: Tx) => Promise<void> };
 
 export function publicationAttempt(request: Request) {
   const value = request.headers.get("Idempotency-Key");
@@ -164,8 +166,9 @@ async function publishLocked<T>(
     inGrace: listingGraceExists(sql`${userId}`, now),
     allowed: paidListingVisibility(kind, table.id, kind === "offer" ? listings.hostId : housingRequests.seekerId, table.launchEntitled, now),
   }).from(table).where(eq(table.id, opts.postId)) : [];
-  const correction = already && visible?.allowed && (current?.launchEntitled || Boolean(await opts.isFreeCorrection?.(tx))
-    || visible.inGrace);
+  const correction = already && visible?.allowed && (
+    (current?.launchEntitled && (!opts.keepsLaunchPost || await opts.keepsLaunchPost(tx)))
+    || Boolean(await opts.isFreeCorrection?.(tx)) || visible.inGrace);
   const entitlement = correction ? null : await publicationEntitlement(tx, userId, now);
   if (!already) await opts.checkNewPublication?.(tx);
   const result = await write(tx, Boolean(correction));

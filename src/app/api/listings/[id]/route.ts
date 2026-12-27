@@ -3,7 +3,7 @@ import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/li
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { randomUUID } from "node:crypto";
-import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
+import { comparableCopy, keepsLaunchOffer, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { notifyListingMatches, trackOfferMatchEdit } from "@/lib/match-notifications";
@@ -96,15 +96,20 @@ export async function PUT(
 
     // Exact addresses written into the text come out before the post is saved.
     const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
+    const located = { ...data, publicLocation: {
+      city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
+    } };
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),
       checkNewPublication: (tx) => requirePublishingTelegram(user, tx),
+      keepsLaunchPost: async (tx) => {
+        const current = await getListing(id, tx);
+        return Boolean(current && keepsLaunchOffer(current, located));
+      },
       isFreeCorrection: async (tx) => {
         const current = await getListing(id, tx);
-        return Boolean(current && offerCorrection(current, { ...data, publicLocation: {
-          city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
-        } }, addresses));
+        return Boolean(current && offerCorrection(current, located, addresses));
       },
     }, async (tx, freeCorrection) => {
       const [previous] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id)).for("update");
