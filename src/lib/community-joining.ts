@@ -2,7 +2,7 @@ import { stripeKey, stripeSetting } from "./membership-contract";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import { communityJoiningPayments, users } from "@/db/schema";
 import { siteUrl } from "./bot";
 import { eligibleForActivation, JOINING_CENTS, MAX_JOINING_CENTS } from "./community-activation-policy";
@@ -48,7 +48,7 @@ export async function joiningPaymentFailed(userId: string) {
 export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null, cents: number = JOINING_CENTS) {
   if (cents % 100 !== 0 || cents < MIN_PAID_JOINING_CENTS || cents > MAX_JOINING_CENTS) throw new JoiningCheckoutError("amount");
   if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
-  return getDb().transaction(async tx => {
+  return getServiceDb().transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
     if (!person || !eligibleForActivation(person)) throw new JoiningCheckoutError("ineligible");
     const next = onboardingReturnPath(returnTo);

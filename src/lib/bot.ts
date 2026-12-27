@@ -6,7 +6,7 @@ import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
 import { createHash } from "node:crypto";
-import { sendAccountEmail } from "./billing-email";
+import { dueEmailRetries, emailWaiting, sendAccountEmail } from "./billing-email";
 import { sendMemberNews } from "./member-news";
 import { eligibleForActivation } from "./community-activation-policy";
 import { approvedAwaitingEmail, onboardingReady } from "./onboarding-progress";
@@ -32,9 +32,9 @@ import { liveOfferFilter } from "./post-discovery";
  * Without TELEGRAM_BOT_TOKEN every call is skipped, so the site works the
  * same locally and before the bot exists.
  */
-import { and, eq, gt, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
+import { listings, reviews, stayFeedback, stays, users, type User } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
@@ -46,10 +46,10 @@ import { stayLengthEnd } from "./flexible-search";
 import { longestStay, swapTopicId, topicFor, topicId, type Place } from "./telegram-topics";
 import { formatRange, todayInBerlin } from "./dates";
 import { reviewsEnabled } from "./pilot-flags";
-import { botCall, isBotConfigured } from "./telegram-api";
+import { botCall, chatPauseMs, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget,
-  inactiveOfferPosts, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
+  inactiveOfferPosts, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWaitingForTelegram, postsWithDeferredEdits, type PostTarget,
 } from "./telegram-posts";
 
 export { botCall, isBotConfigured };
@@ -95,20 +95,46 @@ async function dm(userId: string, html: string) {
 
 /* ---------------------------------------------------------------- joining */
 
+const readyToJoinPrefix = "ready-to-join:";
+
+function readyToJoinKey(userId: string, approvedAt: Date) {
+  return readyToJoinPrefix + createHash("sha256").update(userId).update(":").update(approvedAt.toISOString()).digest("hex");
+}
+
+async function sendReadyToJoinEmail(person: Pick<User, "id" | "accountEmail" | "communityApprovedAt">) {
+  if (!person.accountEmail || !person.communityApprovedAt) return false;
+  const locale = communityEmailLanguage;
+  const copy = emailCatalogue["ready-to-join"][locale];
+  const url = siteUrl("/join/activate");
+  return sendAccountEmail(readyToJoinKey(person.id, person.communityApprovedAt), person.accountEmail, copy.subject,
+    `${copy.intro}\n\n${url}`, { scenario: "ready-to-join", locale, actionUrl: url });
+}
+
+/** Send the ready-to-join emails the provider refused earlier, to people who still haven't joined. */
+export async function sendWaitingReadyToJoinEmails(deadline: number) {
+  const due = new Set((await dueEmailRetries(readyToJoinPrefix)).map(email => email.key));
+  if (!due.size) return 0;
+  const people = await getDb().select().from(users)
+    .where(and(isNotNull(users.communityApprovedAt), isNull(users.communityActivatedAt), eq(users.isBanned, false)))
+    .orderBy(users.communityApprovedAt);
+  let sent = 0;
+  for (const person of people) {
+    if (Date.now() >= deadline) break;
+    if (!eligibleForActivation(person)) continue;
+    const key = readyToJoinKey(person.id, person.communityApprovedAt!);
+    if (!due.has(key)) continue;
+    if (await sendReadyToJoinEmail(person)) sent++;
+    else if (await emailWaiting(key)) break; // Still over the limit, so the others would be refused too.
+  }
+  return sent;
+}
+
 export async function onMemberApproved(userId: string) {
   try {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (!person) return;
     if (eligibleForActivation(person)) {
-      const tasks: Promise<unknown>[] = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin")];
-      if (person.accountEmail && person.communityApprovedAt) {
-        const locale = communityEmailLanguage;
-        const copy = emailCatalogue["ready-to-join"][locale];
-        const url = siteUrl("/join/activate");
-        const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
-        tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.subject, `${copy.intro}\n\n${url}`,
-          { scenario: "ready-to-join", locale, actionUrl: url }));
-      }
+      const tasks: Promise<unknown>[] = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin"), sendReadyToJoinEmail(person)];
       const deliveries = await Promise.allSettled(tasks);
       if (deliveries.some(result => result.status === "rejected")) console.warn("Ready-to-join delivery needs review.");
     } else if (approvedAwaitingEmail(person)) {
@@ -473,7 +499,7 @@ export async function removeListingPost(listingId: number, legacyMessageId: numb
  * edits that didn't go through. "unknown" sends are left for an admin: they
  * may already be in the group. Returns how many were retried and held.
  */
-export async function retryTelegramPosts(): Promise<{ retried: number; heldUnknown: number }> {
+export async function retryTelegramPosts(deadline = Date.now() + 120_000): Promise<{ retried: number; heldUnknown: number }> {
   if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
   const attention = await postsNeedingAttention();
   const deferred = await postsWithDeferredEdits();
@@ -481,15 +507,40 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   const expiredPeriods = searchTarget() ? await offersWithExpiredPeriods() : [];
   const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactiveOffers, ...inactiveSearches, ...expiredPeriods]
     .map((post) => post.postKey));
-  let retried = 0;
-  for (const key of keys) {
-    const [kind, id] = key.split(":");
-    if (kind === "offer") await syncListingPost(Number(id));
-    else if (kind === "search") await syncSearchPost(Number(id));
-    else continue;
-    retried++;
-  }
+  const retried = await syncPostsInTurn([...keys], deadline);
   const heldUnknown = attention.filter((p) => p.state === "unknown" || p.state === "pending").length;
   if (heldUnknown > 0) console.warn(`Bot: ${heldUnknown} group post(s) need an admin to check the group (state unknown).`);
   return { retried, heldUnknown };
+}
+
+/** Send the posts Telegram put off during a rush, including any that join the queue during the pauses. */
+export async function sendWaitingTelegramPosts(deadline: number) {
+  if (!isBotConfigured()) return;
+  const tried = new Set<string>();
+  while (Date.now() < deadline) {
+    const waiting = (await postsWaitingForTelegram()).map(post => post.postKey).filter(key => !tried.has(key));
+    if (!waiting.length) return;
+    waiting.forEach(key => tried.add(key));
+    await syncPostsInTurn(waiting, deadline);
+  }
+}
+
+/** Sync one post after another. When Telegram asks for a pause, wait it out and try that post again. */
+async function syncPostsInTurn(keys: string[], deadline: number) {
+  // A home swap has two messages, and one sync covers both.
+  const posts = new Set(keys.map(key => key.split(":").slice(0, 2).join(":")));
+  const pause = () => { const group = groupId(); return group ? chatPauseMs(group) : 0; };
+  let synced = 0;
+  for (const post of posts) {
+    const [kind, id] = post.split(":");
+    if (kind !== "offer" && kind !== "search") continue;
+    do {
+      const wait = pause();
+      if (Date.now() + wait >= deadline) return synced;
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+      await (kind === "offer" ? syncListingPost(Number(id)) : syncSearchPost(Number(id)));
+    } while (pause() > 0);
+    synced++;
+  }
+  return synced;
 }

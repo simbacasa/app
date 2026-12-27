@@ -1,3 +1,5 @@
+import { catchUpOnVisit } from "@/lib/catch-up";
+import { after } from "next/server";
 import { approvedAwaitingEmail, onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import Link from "next/link";
@@ -8,6 +10,7 @@ import { AccountEmailForm } from "@/components/account-email-form";
 import { ApplicationScene } from "@/components/v6/application-scene";
 
 export const metadata = { robots: { index: false }, referrer: "no-referrer" as const };
+export const maxDuration = 180; // catchUpOnVisit() runs after the page
 
 export default async function AccountEmailPage({ searchParams }: { searchParams: Promise<{ lang?: string; status?: string; next?: string }> }) {
   const [viewer, query] = await Promise.all([currentUser(), searchParams]);
@@ -16,6 +19,7 @@ export default async function AccountEmailPage({ searchParams }: { searchParams:
   const next = onboardingReturnPath(query.next);
   const resume = next ? `/join?${new URLSearchParams({ next, ...(de ? { lang: "de" } : {}) })}` : null;
   const account = viewer && !viewer.isBanned ? viewer : null;
+  if (account) after(() => catchUpOnVisit());
   const returnToWelcome = Boolean(query.status === "verified" && account?.joinRequestedAt && onboardingReady(account));
   const [pending, billing, refused] = account ? await Promise.all([
     pendingAccountEmail(account.id),

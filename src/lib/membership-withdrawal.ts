@@ -1,5 +1,5 @@
 import { and, eq, inArray, like, ne, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import {
   housingRequests, listingPublicationEntitlements, listings, membershipBilling, membershipBillingEvents,
   membershipDeclarations, publishingMemberships,
@@ -74,7 +74,7 @@ export async function approveWithdrawal(id: string, approvedBy: string) {
   });
   if (!claimed) return null;
 
-  return db.transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await billingLock(tx, owner.userId);
     await tx.execute(sql`SELECT id FROM users WHERE id = ${owner.userId} FOR UPDATE`);
     const status = await billingFor(owner.userId, tx);
@@ -130,7 +130,7 @@ async function approveOneTimeWithdrawal(declaration: typeof membershipDeclaratio
     || session.client_reference_id !== payment.userId
     || (payment.userId !== declaration.accountUserId
       && (session.customer_details?.email ?? session.customer_email)?.toLowerCase() !== declaration.email)) return null;
-  return db.transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await billingLock(tx, payment.userId);
     await tx.execute(sql`SELECT id FROM users WHERE id = ${payment.userId} FOR UPDATE`);
     const key = `withdrawal:${declaration.contractRef}`;

@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import { identityProviderAttempts as attempts, identityProviderEvents as events, deletionCleanup, identitySandboxRequests, users } from "@/db/schema";
 import { awaitsHumanReview, diditProvider, stripeIdentityProvider, hostedIdentityProviders, failureReasons } from "./hosted-identity-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
@@ -109,7 +109,7 @@ export async function startHostedIdentityAttempt(
   authorise?: (tx: IdentityTransaction, current: typeof attempts.$inferSelect | undefined) => Promise<boolean>,
 ) {
   providerName.parse(provider);
-  return getDb().transaction(async tx => {
+  return getServiceDb().transaction(async tx => {
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
     if (!user || !canSubmitIdentity(user) || user.idCheckStatus === "verified" || user.idCheckStatus === "submitted") return null;
     let [current] = await tx.select().from(attempts)

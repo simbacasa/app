@@ -13,9 +13,8 @@ export async function POST(request: Request) {
     if (result.status === "wait") return Response.json({ code: "wait" }, { status: 429 });
     const deliveryReady = accountEmailDeliveryAvailable(parsed.data);
     if (result.status === "send") await sendAccountEmailLink(result.email, result.token);
-    if (deliveryReady && result.status !== "verified" && await accountEmailRefused(user.id)) {
-      return Response.json({ code: "not-sent" }, { status: 503 });
-    }
+    const refused = deliveryReady && result.status !== "verified" ? await accountEmailRefused(user.id) : null;
+    if (refused) return Response.json({ code: refused === "waiting" ? "waiting" : "not-sent" }, { status: 503 });
     return Response.json({ code: result.status, deliveryReady });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ code: "unavailable" }, { status: 503 });

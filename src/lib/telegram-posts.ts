@@ -17,7 +17,7 @@
  */
 import { createHash } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { getDb, withIndependentDb } from "@/db";
+import { getDb, withIndependentDb, getServiceDb } from "@/db";
 import { housingRequests, listings, telegramPosts, users } from "@/db/schema";
 import {
   botCall, isBotConfigured, isMessageGone, isNotModified, TelegramError, TelegramUnreachableError,
@@ -73,7 +73,7 @@ export async function syncTelegramPost(
   button?: { text: string; url: string },
 ): Promise<SyncOutcome> {
   if (!target) return "skipped";
-  return getDb().transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('telegram_post'), hashtext(${key}))`);
     const [row] = await tx.select().from(telegramPosts).where(eq(telegramPosts.postKey, key)).limit(1);
     const chatId = row?.chatId ?? target.chatId;
@@ -101,7 +101,10 @@ export async function syncTelegramPost(
     const replyMarkup = button ? { inline_keyboard: [[button]] } : undefined;
     const preview = { is_disabled: true };
     const hash = contentHash(button ? JSON.stringify([text, button]) : text);
-    if (messageId && row!.state === "sent" && row!.contentHash === hash) return "unchanged";
+    if (messageId && row!.state === "sent" && row!.contentHash === hash) {
+      if (row!.lastError) await save(tx, key, { lastError: null }); // Edited back before the put-off edit went out.
+      return "unchanged";
+    }
 
     if (row && messageId) {
       try {
@@ -179,6 +182,13 @@ export async function removeTelegramPost(key: PostKey, legacyMessageId?: number 
 export async function postsNeedingAttention() {
   return getDb().select().from(telegramPosts)
     .where(inArray(telegramPosts.state, ["failed", "unknown", "pending"]));
+}
+
+/** Posts and edits Telegram put off because the group got too many messages at once, oldest first. */
+export async function postsWaitingForTelegram() {
+  return getDb().select({ postKey: telegramPosts.postKey }).from(telegramPosts)
+    .where(sql`${telegramPosts.state} IN ('failed', 'sent') AND ${telegramPosts.lastError} LIKE '%Too Many Requests%'`)
+    .orderBy(telegramPosts.updatedAt);
 }
 
 /** Posts with a deferred edit (still live, but the last edit didn't go through). */

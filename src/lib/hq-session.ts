@@ -48,7 +48,9 @@ export async function currentHqAdmin(): Promise<Admin | null> {
       AND NOT u.is_banned AND a.oidc_issuer = ${process.env.HQ_OIDC_ISSUER ?? ""}
       AND s.auth_method = 'oidc' AND s.mfa_at IS NOT NULL
   `;
-  return admin ? { ...admin, lane: lane.kind } : null;
+  // Raw queries return timestamps as text.
+  const date = (value?: Date | string | null) => value ? new Date(value) : undefined;
+  return admin ? { ...admin, mfaAt: date(admin.mfaAt), freshMfaAt: date(admin.freshMfaAt), lane: lane.kind } : null;
 }
 
 export async function requireHqAdmin(ownerOnly = false) {

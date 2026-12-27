@@ -4,13 +4,15 @@ import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { useState } from "react";
 import { useKeepChecking } from "./use-keep-checking";
 
-export function AccountEmailForm({ address, pending, initialAddress, refused = false, de = false }: { address?: string; pending?: string; initialAddress?: string; refused?: boolean; de?: boolean }) {
+export function AccountEmailForm({ address, pending, initialAddress, refused, de = false }: { address?: string; pending?: string; initialAddress?: string; refused?: "waiting" | "failed" | null; de?: boolean }) {
   const [email, setEmail] = useState(pending || address || initialAddress || "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [awaiting, setAwaiting] = useState(pending);
   const notSent = de ? "Wir konnten die E-Mail gerade nicht senden. Bitte versuche es später noch einmal."
     : "We couldn’t send the email just now. Please try again later.";
+  const waiting = de ? "Wir konnten die E-Mail gerade nicht senden. Wir versuchen es weiter, du musst nichts tun."
+    : "We couldn’t send the email just now. We’ll keep trying, so there’s nothing you need to do.";
   const confirmed = Boolean(awaiting) && address === awaiting && pending !== awaiting;
   useKeepChecking(Boolean(awaiting) && !confirmed);
   async function submit(event: React.FormEvent) {
@@ -22,10 +24,11 @@ export function AccountEmailForm({ address, pending, initialAddress, refused = f
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, de }),
       });
       const result = await response.json();
-      if ((response.ok && result.code !== "verified") || result.code === "not-sent") setAwaiting(email.trim().toLowerCase());
+      if ((response.ok && result.code !== "verified") || result.code === "not-sent" || result.code === "waiting") setAwaiting(email.trim().toLowerCase());
       setMessage(result.code === "verified" ? (de ? "Diese Adresse ist bereits bestätigt." : "This address is already verified.")
         : response.status === 409 && result.code === "unavailable"
           ? accountEmailUnavailableMessage(de)
+        : result.code === "waiting" ? waiting
         : result.code === "not-sent" ? notSent
         : !response.ok ? (result.code === "wait"
           ? (de ? "Bitte warte einen Moment." : "Please wait a minute before trying again.")
@@ -46,6 +49,6 @@ export function AccountEmailForm({ address, pending, initialAddress, refused = f
     <button className="btn btn-primary" type="submit" disabled={busy}>{pending === email
       ? (de ? "Bestätigung erneut senden" : "Resend confirmation") : (de ? "Bestätigungslink senden" : "Send confirmation link")}</button>
     {(confirmed || message || refused) && <p className="text-sm" role="status">{confirmed
-      ? (de ? "Deine E-Mail-Adresse ist bestätigt." : "Your email address is verified.") : message || notSent}</p>}
+      ? (de ? "Deine E-Mail-Adresse ist bestätigt." : "Your email address is verified.") : message || (refused === "waiting" ? waiting : notSent)}</p>}
   </form>;
 }

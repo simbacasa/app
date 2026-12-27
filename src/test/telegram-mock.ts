@@ -5,7 +5,7 @@
 import { vi } from "vitest";
 
 export interface FakeCall { method: string; params: Record<string, unknown> }
-type Script = (call: FakeCall) => "timeout" | { ok: false; description: string; error_code?: number } | undefined;
+type Script = (call: FakeCall) => "timeout" | { ok: false; description: string; error_code?: number; parameters?: { retry_after: number } } | undefined;
 
 export function fakeTelegram() {
   const calls: FakeCall[] = [];

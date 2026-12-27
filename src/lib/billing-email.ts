@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { emailRetryStates, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
+import { emailRetryStates, isEmailDispatchRetry, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
 import { emailArtwork } from "./transactional-email/artwork";
 import { cleanEmailSubject, emailSenderName } from "./transactional-email/branding";
 import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
-import { and, eq, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, eq, inArray, like, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches } from "@/db/schema";
@@ -62,6 +62,20 @@ async function inlineEmailImage(cid: string, path: string) {
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
 export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgColumn }, now: Date) {
   return or(eq(dispatch.state, "accepted"), and(inArray(dispatch.state, emailRetryStates), lte(dispatch.retryAt, now)));
+}
+
+/** Emails of one kind that the provider refused for now and that may be tried again. */
+export function dueEmailRetries(prefix: string, now = new Date()) {
+  return getDb().select({ key: billingEmailDispatches.key }).from(billingEmailDispatches).where(and(
+    like(billingEmailDispatches.key, `${prefix}%`), inArray(billingEmailDispatches.state, emailRetryStates),
+    lte(billingEmailDispatches.retryAt, now)));
+}
+
+/** The provider refused this email for now, for example because the daily limit is reached. */
+export async function emailWaiting(key: string) {
+  const [dispatch] = await getDb().select({ state: billingEmailDispatches.state }).from(billingEmailDispatches)
+    .where(eq(billingEmailDispatches.key, key));
+  return Boolean(dispatch && isEmailDispatchRetry(dispatch.state));
 }
 
 export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {

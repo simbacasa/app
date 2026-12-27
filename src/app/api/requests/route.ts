@@ -1,3 +1,4 @@
+import { catchUp } from "@/lib/catch-up";
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-drafts";
 import { syncSearchPost } from "@/lib/bot";
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
         return saveRequest(data, user.id, tx);
       });
     if (created) after(() => enqueueArtworkForPost("search", id));
-    if (created) after(() => syncSearchPost(id));
+    if (created) after(async () => { await syncSearchPost(id); await catchUp(); });
     if (created) after(() => notifyNewPublication(user.id, "search", id, undefined, attempt));
     return Response.json({ id, created });
   } catch (error) {

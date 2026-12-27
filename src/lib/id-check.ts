@@ -10,7 +10,7 @@
  * route, which logs every successful read. Upload keys are scoped to members.
  */
 import { and, count, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import { deletionCleanup, idCheckViews, identityCodes, users, type User } from "@/db/schema";
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
@@ -99,7 +99,7 @@ export async function submitIdCheck(
     return { ok: false, message: "Upload both photos again." };
   }
   let cleanup: number[] = [];
-  const outcome = await getDb().transaction(async (tx): Promise<{ ok: true } | { ok: false; message: string }> => {
+  const outcome = await getServiceDb().transaction(async (tx): Promise<{ ok: true } | { ok: false; message: string }> => {
     const [person] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
     if (!person || !canSubmitIdentity(person) || person.idCheckStatus === "verified") {
       return { ok: false, message: "This account cannot submit another ID check." };
@@ -223,7 +223,7 @@ export async function pendingIdChecks() {
 
 /** The route verifies admin access before calling this. */
 export async function readPendingIdPhoto(adminId: string, userId: string, slot: "doc" | "selfie", localOnly = false) {
-  return getDb().transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     const [submission] = await tx.select({ key: slot === "doc" ? users.idDocKey : users.idSelfieKey })
       .from(users).where(and(eq(users.id, userId), eq(users.idCheckStatus, "submitted"),
         gt(users.idSubmittedAt, olderThanPendingWindow(new Date()))))

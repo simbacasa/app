@@ -110,3 +110,14 @@ it("requires a real and recent MFA assertion for sensitive owner actions", () =>
   expect(hqFreshOwner({ ...owner, freshMfaAt: new Date(now - 600_000) }, now)).toBe(true);
   expect(hqFreshOwner({ ...owner, role: "reviewer", freshMfaAt: new Date(now) }, now)).toBe(false);
 });
+
+it("reads a fresh sign-in the way the database returns it, as text", async () => {
+  vi.stubEnv("HQ_WRITE_ENABLED", "true");
+  const at = new Date(Date.now() - 60_000);
+  mocks.cookies.mockResolvedValue({ get: () => ({ value: "a".repeat(64) }) });
+  mocks.sql.mockResolvedValueOnce([{ name: "test_database" }])
+    .mockResolvedValueOnce([{ id: "staff", role: "owner", mfaAt: at.toISOString(), freshMfaAt: at.toISOString() }]);
+  const admin = await requireHqAdmin();
+  expect(admin.freshMfaAt).toEqual(at);
+  expect(hqFreshOwner(admin)).toBe(true);
+});

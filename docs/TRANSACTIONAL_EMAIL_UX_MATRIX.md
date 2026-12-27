@@ -4,7 +4,7 @@ The catalogue retains 20 scenarios in English and German (40 previews). The offl
 
 | Event | Trigger and timing | Channel | Member outcome |
 | --- | --- | --- | --- |
-| Confirm email | Account email challenge issued. The link expires after 30 minutes. | Email | Confirm my email. The link does not approve or activate an account. |
+| Confirm email | Account email challenge issued. The link expires after 24 hours. | Email | Confirm my email. The link does not approve or activate an account. |
 | Ready to join | Approval, email confirmation, and identity verification are all complete and activation is pending. Either order of the approval and email steps is supported. | Email and Telegram | Join the pride opens activation. Telegram uses the applicable paid or free version. |
 | Community welcome | Verified community activation succeeds through a waiver or confirmed payment. | Telegram | Welcome and configured welcome sticker. No publishing membership is implied. |
 | Publishing membership contract | First settled subscription invoice with recorded consent. | Email | Paid publishing agreement, actual contribution, term dates, and contract reference. Independent of Telegram. |
