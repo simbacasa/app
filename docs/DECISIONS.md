@@ -27,7 +27,7 @@ Do not change these back without asking Ezequiel.
 | Members we removed | They can't join again with the same Telegram account or email address for as long as we keep their short record. A matching name, or a matching ID, only shows a note to the reviewer. See [recognising a removed member by their ID](#recognising-a-removed-member-by-their-id-boris-26-dec-2026) (Boris, 26 Dec 2026). | Not covered |
 | How long we keep data | Deleted automatically after fixed periods. See [how long we keep data](#how-long-we-keep-data-boris-26-dec-2026). | Kept with no end date |
 | Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
-| Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
+| Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. A home with additional mandatory costs needs at least one amount, regular or one-time, and an estimate is fine. Existing posts need one at their next edit (Boris, 27 Dec 2026). | Not covered |
 | Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. An edited home also triggers an alert when the edit makes it fit a search, such as a lower price (24 Dec 2026). | Not covered |
 | Stay reviews | Part of the launch and always on (24 Dec 2026). See [home-sharing experiences](HOME_SHARING_EXPERIENCES.md). The older reviews, which publish at once, stay off. | Hidden during the pilot |
 | Report and contact emails | Always sent to hello@simbacasa.com, on staging too (24 Dec 2026). | An on/off setting and a separate staging inbox |

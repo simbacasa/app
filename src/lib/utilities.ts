@@ -12,6 +12,7 @@ export function readUtilityStatus(status?: UtilityStatus | null, legacy?: boolea
 }
 
 export const NO_MANDATORY_COSTS = "None";
+export const MANDATORY_COST_AMOUNT_REQUIRED = "Enter a regular or one-time amount. An estimate is fine.";
 
 export function mandatoryCostDetails(value?: string | null): string {
   const details = value?.trim() ?? "";

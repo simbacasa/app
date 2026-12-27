@@ -20,7 +20,7 @@ import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
-import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
+import { MANDATORY_COST_AMOUNT_REQUIRED, mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
 
 import { scrollPageToTop } from "@/lib/app-scroll";
 import { TOO_MANY_LISTINGS } from "@/lib/listing-rules";
@@ -367,6 +367,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue("publishing-mandatory-costs", "Say what the additional mandatory costs are for.");
       return;
     }
+    if (hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost)) {
+      issue("publishing-recurring-cost", MANDATORY_COST_AMOUNT_REQUIRED);
+      return;
+    }
     if (fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1)) {
       issue("publishing-rates", "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.");
       return;
@@ -548,6 +552,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
           utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
           hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Say what the additional mandatory costs are for.", target: "publishing-mandatory-costs", step: 0 },
+          hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost) && { label: MANDATORY_COST_AMOUNT_REQUIRED, target: "publishing-recurring-cost", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
   function hint(target: string) {
     const issue = reviewExtraction && clarifications.find(item => item.target === target);
@@ -865,10 +870,12 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               {hint("publishing-mandatory-costs")}
               <input id="publishing-mandatory-costs" className="field" maxLength={500} required value={mandatoryCosts}
                 onChange={event => setMandatoryCosts(event.target.value)} placeholder="Cleaning" />
+              <p className="mt-2 text-xs text-ink-muted">Enter at least one amount below. An estimate is fine.</p>
             </div>
             <div>
-              <label className="label" htmlFor="publishing-recurring-cost">Regular costs (optional)</label>
-              <div className="flex flex-wrap gap-2">
+              <label className="label" htmlFor="publishing-recurring-cost">Regular costs</label>
+              {hint("publishing-recurring-cost")}
+              <div className="flex flex-wrap gap-2 [&>span]:order-1 [&>span]:basis-full">
                 <input id="publishing-recurring-cost" className="field min-w-0 flex-1" type="number" min="0.01" step="0.01"
                   value={recurringCost} onChange={event => setRecurringCost(event.target.value)} />
                 <RetroDropdown label="How often regular costs are due" value={recurringCostPeriod}
@@ -878,7 +885,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               <p className="mt-2 text-xs text-ink-muted">Enter the total of all mandatory regular costs in {currency}. Leave out anything already in the rent and any refundable deposit.</p>
             </div>
             <div>
-              <label className="label" htmlFor="publishing-one-time-cost">One-time cost (optional)</label>
+              <label className="label" htmlFor="publishing-one-time-cost">One-time cost</label>
               <input id="publishing-one-time-cost" className="field" type="number" min="0.01" step="0.01"
                 value={oneTimeCost} onChange={event => setOneTimeCost(event.target.value)} />
             </div>
