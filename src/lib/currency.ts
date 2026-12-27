@@ -55,3 +55,17 @@ export function formatMoney(cents: number, currency: string, exact = false, loca
 export function currencySymbol(currency: string): string {
   return formatMoney(0, currency).replace(/[\d\s.,]/g, "") || currency;
 }
+
+const DOLLARS = ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN", "ARS", "CLP", "COP"];
+const NAMED_CURRENCIES: readonly [RegExp, readonly string[]][] = [
+  [/€|\beuros?\b|\beur\b/i, ["EUR"]],
+  [/£|\bpounds?\b|\bgbp\b/i, ["GBP"]],
+  [/\bchf\b|\bfranken\b/i, ["CHF"]],
+  [/\busd\b/i, ["USD"]],
+  [/\$/, DOLLARS],
+];
+
+/** Whether a post names a currency other than the one its city uses, so its prices can't be taken over as they are. */
+export function namesOtherCurrency(post: string, currency: string): boolean {
+  return NAMED_CURRENCIES.some(([name, codes]) => name.test(post) && !codes.includes(currency));
+}
