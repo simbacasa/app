@@ -116,7 +116,8 @@ not mean being exaggerated about it.
 
 Applied so far (the ID photo entries describe our own upload, which Didit has replaced):
 
-- **No automatic expiry of ID photos.** Admins look at submissions often and
+- **No automatic expiry of ID photos.** *(Changed: photos nobody has reviewed are deleted after 7 days. See
+  [Identity check with Didit](#identity-check-with-didit-ezequiel-23-dec-2026).)* Admins look at submissions often and
   the photos are deleted as soon as an admin decides. A job that deletes
   photos on a timer adds nothing, and it can go wrong and delete something we
   still wanted to look at. (A 14-day and then a 28-day expiry were both
@@ -229,6 +230,14 @@ Our own check is the alternative (Boris, 26 Dec 2026; Ezequiel, 27 Dec 2026). Di
 our own check from the start, because joining may not depend on agreeing to an automated comparison of faces (EDPB Guidelines 3/2019,
 paragraph 86). The team can also open it for someone in HQ. The person then uploads an ID photo and a selfie to us, and the team compares them in HQ.
 It needs the private `R2_ID_BUCKET`. Without it the person only sees that we'll be in touch.
+
+How we do our own check (Boris, 27 Dec 2026):
+
+- Boris and Ezequiel do these checks. Only signed-in HQ staff can open the photos and every view is logged.
+- Both photos are deleted after the review. We keep the result, the time, who reviewed it and the protected code from the name and birth date.
+- Photos nobody has reviewed are deleted after 7 days and the person is asked to verify again.
+- If the photos don't work, the person can send new ones or contact us. If someone objects to a decision, the other one of the two takes a second look.
+- We don't offer a video call as another way to check an ID.
 
 Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). Production has one switch,
 `IDENTITY_CHECKS=sandbox` or `live`; `live` uses `DIDIT_LIVE_API_KEY`, `DIDIT_LIVE_WEBHOOK_SECRET`,
