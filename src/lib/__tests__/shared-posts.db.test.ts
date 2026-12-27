@@ -79,9 +79,9 @@ it.skipIf(!hasTestDatabase)("verifies before inbox delivery and prevents duplica
     expect(mail).toHaveBeenCalledTimes(1);
     expect(await sharedInvitationInbox(host)).toEqual([]);
     const verification = new URL(mail.mock.calls[0][3].match(/http[^\s]+/)![0]).searchParams.get("token")!;
-    expect(await verifySharedInvitation("unverified")).toBe(false);
-    expect(await verifySharedInvitation(verification)).toBe(true);
-    expect(await verifySharedInvitation(verification)).toBe(false);
+    expect(await verifySharedInvitation("unverified")).toBeNull();
+    expect(await verifySharedInvitation(verification)).toBeTruthy();
+    expect(await verifySharedInvitation(verification)).toBeNull();
     const [item] = await sharedInvitationInbox(host);
     expect(item).toMatchObject({ firstName: details.firstName, email: details.email, note: details.note, href: `/listing/${offer}` });
     expect(await sharedInvitationInbox(other)).toEqual([]);
@@ -99,10 +99,10 @@ it.skipIf(!hasTestDatabase)("verifies before inbox delivery and prevents duplica
     expect(await beginSharedInvitation(request, origin, seeker)).toBe("check-email");
     const searchToken = new URL(mail.mock.calls[2][3].match(/http[^\s]+/)![0]).searchParams.get("token")!;
     await db`update housing_requests set status='paused' where id=${search}`;
-    expect(await verifySharedInvitation(searchToken)).toBe(false);
+    expect(await verifySharedInvitation(searchToken)).toBeNull();
     expect(await beginSharedInvitation(request, origin, { ...seeker, email: "inactive@example.test" })).toBe("unavailable");
     await db`update housing_requests set status='open' where id=${search}`;
-    expect(await verifySharedInvitation(searchToken)).toBe(true);
+    expect(await verifySharedInvitation(searchToken)).toBeTruthy();
     const [decline] = await sharedInvitationInbox(host);
     expect(await answerSharedInvitation(host, decline.id, "decline")).toBe(true);
     expect(await answerSharedInvitation(host, decline.id, "send")).toBe(false);

@@ -1,5 +1,5 @@
 import { sendDailyMatchNotifications } from "@/lib/match-notifications";
-import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
+import { pruneSharedInvitationRequests, retrySharedInvitationNews } from "@/lib/shared-invitation-requests";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileHostedIdentity } from "@/lib/identity-check-status";
 import { captureMissingIdentityCodes } from "@/lib/identity-code";
@@ -20,7 +20,7 @@ import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { billingEmailDeliveryCounts } from "@/lib/billing-email";
 import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
 import { expireListingPeriods } from "@/lib/listing-lifecycle";
-import { syncListingPost, syncSearchPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
+import { syncListingPost, syncSearchPost, sendReviewRequests, retryApplicationNews, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { runDataRetention } from "@/lib/data-retention";
 import { sendMemberNotices } from "@/lib/member-notices";
@@ -81,6 +81,8 @@ export async function GET(request: Request) {
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
   const notices = await step("sendMemberNotices", sendMemberNotices, null);
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
+  await step("retryApplicationNews", () => retryApplicationNews(), undefined);
+  await step("retrySharedInvitationNews", () => retrySharedInvitationNews(), undefined);
   await step("syncSuspendedRenewals", syncSuspendedRenewals, 0);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
   await step("sendDailyMatchNotifications", sendDailyMatchNotifications, null);

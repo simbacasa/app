@@ -136,7 +136,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await sendMemberNotices(hiddenAt);
     await sendMemberNotices(hiddenAt);
     expect(bodies()).toHaveLength(2);
-    expect(bodies()[1]).toContain("We've paused 1");
+    expect(bodies()[1]).toContain("We've paused one");
     expect(await db`select id, status from listings where id in (${paid}, ${protectedOffer}) order by id`).toEqual([
       { id: paid, status: "paused" }, { id: protectedOffer, status: "published" },
     ]);
@@ -367,7 +367,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await addPeriod(shift(now, 30), shift(now, -1));
     await enqueueMembershipNotice(getDb(), member, "pending-restore", { notice: "reactivated" });
     await dispatchMembershipNotices(member);
-    expect(bodies()).toEqual([expect.stringContaining("Your publishing membership is active again")]);
+    expect(bodies()).toEqual([expect.stringContaining("Your membership is active again")]);
     await db`update listings set status='paused', paused_reason='membership_expiry' where id=${offer}`;
     await reconcileListingVisibility(now);
     await reconcileListingVisibility(now);
@@ -483,7 +483,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await sendMembershipMail(now, member)).toBe(1);
     expect(await sendMembershipMail(now, member)).toBe(0);
     expect(deliveries).toHaveLength(1);
-    expect(deliveries[0].textbody).toContain("Your publishing membership ends on");
+    expect(deliveries[0].textbody).toContain("Your membership ends on");
     expect(deliveries[0].textbody).not.toContain("Deine Mitgliedschaft");
     expect(deliveries[0].htmlbody).toContain('lang="en"');
   });

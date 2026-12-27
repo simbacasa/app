@@ -136,6 +136,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   const missedAdvanceAndExpiry = and(unsent(endKey), unsent(expiredKey));
   const hiddenKey = sql`'membership-posts-hidden:' || ${m.id}`;
   const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId,
+    failedInvoiceId: membershipBilling.failedInvoiceId,
   })
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
@@ -154,6 +155,9 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   for (const row of candidates) {
     const grace = graceDate(row.endsAt);
     const kind = row.endsAt > now ? "ending" : grace <= now ? "hidden" : "graceReminder";
+    const unpaid = row.failedInvoiceId !== null;
+    // The payment reminder email goes out the same day and already says the posts are offline.
+    if (channel === "email" && kind === "hidden" && unpaid) continue;
     let count: number;
     if (kind === "hidden") {
       const [result] = await getSql()`select count(*)::int as count from (
@@ -169,7 +173,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
     if (!count) continue;
     const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : "ending";
     out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind,
-      details: { count, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
+      details: { count, unpaid, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
   }
   return out;
 }

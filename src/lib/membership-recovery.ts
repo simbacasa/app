@@ -13,28 +13,22 @@ export function renewalNeedsConfirmation(invoice: Stripe.Invoice, eventType: str
   return intentStatuses.length ? intentStatuses.includes("requires_action") : eventType === "invoice.payment_action_required";
 }
 
-export function renewalRecoveryEdition(scenario: "renewal-confirmation-required" | "renewal-recovered", invoiceId: string, preference?: "en" | "de" | null) {
-  const confirmation = scenario === "renewal-confirmation-required";
+/** The bank wants the member to approve the renewal payment. The link opens that same payment. */
+export function renewalRecoveryEdition(invoiceId: string, preference?: "en" | "de" | null) {
   const locale = recordedEmailLanguage(preference);
-  const params = new URLSearchParams({ lang: locale });
-  if (confirmation) params.set("recover", invoiceId);
-  const actionUrl = siteUrl(`/membership?${params}`);
-  const de = locale === "de";
-  const text = confirmation
-    ? (de ? "Deine Bank bittet dich, die Zahlung für deine Verlängerung zu bestätigen. Öffne deine Rechnung bei Stripe, um dieselbe Zahlung abzuschließen. Du brauchst keine neue Mitgliedschaft."
-      : "Your bank needs you to confirm your renewal payment. Open your Stripe invoice to complete the same payment. You don’t need to buy another membership.")
-    : (de ? "Deine Verlängerungszahlung ist eingegangen. Du kannst im bezahlten Zeitraum wieder Beiträge veröffentlichen."
-      : "Your renewal payment went through. You can publish again during your paid membership period.");
-
+  const actionUrl = siteUrl(`/membership?${new URLSearchParams({ lang: locale, recover: invoiceId })}`);
+  const text = locale === "de"
+    ? "Deine Bank bittet dich, die Zahlung für deine Verlängerung zu bestätigen. Öffne deine Rechnung bei Stripe, um dieselbe Zahlung abzuschließen. Du brauchst keine neue Mitgliedschaft."
+    : "Your bank needs you to confirm your renewal payment. Open your Stripe invoice to complete the same payment. You don’t need to buy another membership.";
   return {
-    subject: confirmation ? "Confirm your SimbaCasa renewal payment" : "Your SimbaCasa renewal payment went through",
+    subject: "Confirm your SimbaCasa renewal payment",
     text: `${text}\n\n${actionUrl}`,
-    design: { scenario, locale, actionUrl } satisfies EmailDesign,
+    design: { scenario: "renewal-confirmation-required", locale, actionUrl } satisfies EmailDesign,
   };
 }
 
-export function renewalRecoveryEmail(scenario: "renewal-confirmation-required" | "renewal-recovered", invoiceId: string) {
-  return renewalRecoveryEdition(scenario, invoiceId, "en");
+export function renewalRecoveryEmail(invoiceId: string) {
+  return renewalRecoveryEdition(invoiceId, "en");
 }
 
 export function renewalHostedInvoice(invoice: Stripe.Invoice, expected: { invoiceId: string; customerId: string; subscriptionId: string }) {

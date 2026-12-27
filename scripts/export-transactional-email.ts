@@ -62,6 +62,11 @@ async function exportCollection() {
         "shared-invitation": "/join/PREVIEW-ONLY",
         "reactivated-combined-offer": "/listing/42",
         "reactivated-combined-search": "/requests/42",
+        "application-followup": "/join",
+        "identity-retry": "/verify",
+        "invitation-request": "/invite",
+        "launch-ending": "/membership",
+        "launch-ended": "/membership",
         "posts-paused": "/my-listings",
         "posts-restored": "/my-listings",
       } as Record<string, string>)[scenario] ?? "/profile/membership";
@@ -77,8 +82,8 @@ async function exportCollection() {
       const text = summary ? [...summary.map(({ label, value }) => `${label}: ${value}`), "", contractTerms].join("\n") : previewText;
       const url = new URL(examplePath, "https://simbacasa.com");
       if (de) url.searchParams.set("lang", "de");
-      const recovery = scenario === "renewal-confirmation-required" || scenario === "renewal-recovered"
-        ? renewalRecoveryEdition(scenario, "in_preview_only", locale) : undefined;
+      const recovery = scenario === "renewal-confirmation-required"
+        ? renewalRecoveryEdition("in_preview_only", locale) : undefined;
       const previewDesign: EmailDesign = recovery?.design ?? { ...design, summary, contractTerms, actionUrl: url.href };
       if (scenario === "search-alert") previewDesign.searchAlert = {
         frequency: "instant",

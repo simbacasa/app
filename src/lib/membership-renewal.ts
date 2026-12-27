@@ -385,11 +385,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
             notice: prior ? "reactivated" : "paid", journey: publishingJourney(recordedConsent.journey),
           });
         } else if (row.failedInvoiceId === invoiceId) {
-          await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, { notice: "reactivated" });
-          await tx.insert(membershipBillingMail).values({
-            key: `recovered:${invoiceId}`, userId, kind: "publishing-notice", periodAt: start,
-            payload: renewalRecoveryEmail("renewal-recovered", invoiceId),
-          }).onConflictDoNothing();
+          await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, { notice: "recovered" });
         }
       }
       if (current.status === "active") {
@@ -416,7 +412,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
         .where(eq(membershipBilling.userId, userId));
       if (!needsConfirmation) await enqueueMembershipNotice(tx, userId, `failed:${invoiceId}`, { notice: "failed" });
       await tx.insert(membershipBillingMail).values({ key: `failed:${invoiceId}`, userId, kind: "failed", periodAt: start,
-        ...(needsConfirmation ? { payload: renewalRecoveryEmail("renewal-confirmation-required", invoiceId) } : {}),
+        ...(needsConfirmation ? { payload: renewalRecoveryEmail(invoiceId) } : {}),
       })
         .onConflictDoNothing();
     }
@@ -526,7 +522,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
         notice: "cancelled", end: asDate(updated.cancel_at).toISOString(),
       });
     } else if (action.kind === "reactivate" && updated.status === "active" && !updated.cancel_at) {
-      await enqueueMembershipNotice(tx, userId, `reactivated:${updated.id}:${current.cancel_at}:${Date.now()}`, { notice: "reactivated" });
+      await enqueueMembershipNotice(tx, userId, `reactivated:${updated.id}:${current.cancel_at}:${Date.now()}`, { notice: "continued" });
     }
     await tx.insert(membershipBillingEvents).values({
       key: `action:${randomUUID()}`, userId, kind: action.kind,

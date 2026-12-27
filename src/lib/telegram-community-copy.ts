@@ -5,6 +5,10 @@ const messages = {
     ["Hey, welcome to SimbaCasa! 🦁", "We'll keep you posted here.", "Open SimbaCasa", "/"],
     ["Hey, willkommen bei SimbaCasa! 🦁", "Hier halten wir dich auf dem Laufenden.", "SimbaCasa öffnen", "/"],
   ],
+  help: [
+    ["Hello from SimbaCasa! 🦁", "I only send updates, so I can't answer questions here. Write to hello@simbacasa.com and someone from our team will help.", "Open SimbaCasa", "/"],
+    ["Hallo von SimbaCasa! 🦁", "Ich schicke nur Neuigkeiten und kann hier keine Fragen beantworten. Schreib an hello@simbacasa.com, dann hilft dir jemand aus unserem Team.", "SimbaCasa öffnen", "/"],
+  ],
   submitted: [
     ["Thanks for applying! 🦁", "Someone from our team will personally review your application and get back to you.", "My application", "/join"],
     ["Danke für deine Bewerbung! 🦁", "Wir schauen sie uns an und melden uns bald bei dir.", "Meine Bewerbung", "/join"],
@@ -36,6 +40,10 @@ const messages = {
   invitation: [
     ["News about your invitations 🦁", "There's an update on one of your invitations.", "My invitations", "/invite"],
     ["Kleine Neuigkeiten aus deiner Runde! 🦁", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
+  ],
+  invitationRequest: [
+    ["Someone would like to join! 🦁", "They saw your post and asked you for an invitation. Have a look and decide if you'd like to invite them.", "View request", "/invite"],
+    ["Jemand möchte dazukommen! 🦁", "Die Person hat deinen Beitrag gesehen und dich um eine Einladung gebeten. Schau dir die Anfrage an und entscheide, ob du sie einladen möchtest.", "Anfrage ansehen", "/invite"],
   ],
   connectedGuest: [
     ["A home found. ☀️", "Happy for you. Make yourself at home.", "My connections", "/profile"],
