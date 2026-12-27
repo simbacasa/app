@@ -77,6 +77,9 @@ describe("identity screen after an interruption", () => {
     expect(first).toContain(manual);
     expect(first).toContain("Don’t want an automated comparison?");
     expect(first.indexOf(didit)).toBeLessThan(first.indexOf(manual));
+    // Two choices of their own. The Stripe link belongs to the automatic one.
+    expect(first.indexOf("Having problems")).toBeLessThan(first.indexOf("Check by our team"));
+    expect(first.indexOf("Check by our team")).toBeLessThan(first.indexOf(manual));
     expect(screen({}, { german: true, choices: { attempt: undefined } })).toContain("Du möchtest keinen automatischen Abgleich?");
     expect(screen({}, { waitingFor: "applicant" })).toContain(manual);
     // It would throw away a check that may already be finished.
