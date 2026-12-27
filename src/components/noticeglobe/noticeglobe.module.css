@@ -1559,6 +1559,12 @@ button.globeMarker:is(:hover, :active, :focus) {
   font-size: 0.9375rem;
 }
 
+@media (min-width: 768px) {
+  .visitorInvitation p:nth-child(2) {
+    font-size: 1.25rem;
+  }
+}
+
 .illustratedCard[data-illustrated-card] {
   background: var(--member-cream);
 }
