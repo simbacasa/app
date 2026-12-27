@@ -91,7 +91,8 @@ customer portal and point the test Checkout terms URL at the monthly draft on a 
 Subscribe the webhook to `checkout.session.completed`,
 `checkout.session.async_payment_succeeded`, `invoice.paid`,
 `invoice.payment_failed`, `customer.subscription.updated` and
-`customer.subscription.deleted` and `customer.updated`. The test key needs access to Checkout,
+`customer.subscription.deleted`, `customer.updated`, `charge.dispute.created` and
+`charge.dispute.funds_withdrawn`. The test key needs access to Checkout,
 Prices, Subscriptions, Customers, Invoices, Invoice Payments, Refunds and Customer Portal.
 
 Configure the approved sender and allowlisted inboxes as described in [Email collection and transactional delivery](TRANSACTIONAL_EMAIL.md). Use a test clock or

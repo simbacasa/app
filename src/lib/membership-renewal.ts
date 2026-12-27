@@ -326,7 +326,9 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
       const ended = asDate(current.ended_at);
       const [withdrawal] = await tx.select({ key: membershipBillingEvents.key }).from(membershipBillingEvents)
         .where(eq(membershipBillingEvents.key, `withdrawal-pending:${subId}`));
-      if (row.cancelAt && !row.failedInvoiceId && !withdrawal) await refundRemainingMembership(tx, userId, subId, ended, row.locale);
+      // The bank already returned a disputed payment, so there is nothing left for us to refund.
+      const returned = current.cancellation_details?.reason === "payment_disputed";
+      if (row.cancelAt && !row.failedInvoiceId && !withdrawal && !returned) await refundRemainingMembership(tx, userId, subId, ended, row.locale);
       await tx.update(publishingMemberships).set({ endsAt: ended })
         .where(and(eq(publishingMemberships.userId, userId), gt(publishingMemberships.endsAt, ended),
           lte(publishingMemberships.startsAt, ended), like(publishingMemberships.externalRef, `renewal:${subId}:%`)));

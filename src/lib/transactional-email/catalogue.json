@@ -499,6 +499,26 @@
       "action": "Einladung öffnen"
     }
   },
+  "payment-returned": {
+    "en": {
+      "label": "Payment returned by the bank",
+      "subject": "Your SimbaCasa membership has ended",
+      "heading": "Your membership has ended",
+      "intro": "Your bank returned your membership payment to you, so your paid membership has ended. You’re still part of the community.",
+      "action": "My membership",
+      "window": "Your membership",
+      "preheader": "Your bank returned your payment to you."
+    },
+    "de": {
+      "label": "Payment returned by the bank",
+      "subject": "Deine SimbaCasa Mitgliedschaft ist beendet",
+      "heading": "Deine Mitgliedschaft ist beendet",
+      "intro": "Deine Bank hat dir den Mitgliedsbeitrag zurückgezahlt. Deine bezahlte Mitgliedschaft ist deshalb beendet. Du bleibst Teil unserer Community.",
+      "action": "Mitgliedschaft verwalten",
+      "window": "Deine Mitgliedschaft",
+      "preheader": "Deine Bank hat dir die Zahlung zurückgegeben."
+    }
+  },
   "membership-removed": {
     "en": {
       "label": "Membership ended by SimbaCasa",

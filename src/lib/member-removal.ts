@@ -17,6 +17,30 @@ import { reportError } from "./report-error";
 const REMOVED = "member-removed";
 const LIVE = ["active", "past_due", "unpaid", "trialing"];
 
+/** Cancel the subscription in Stripe, waive an open renewal and end the paid time now. Moves no money and is safe to repeat. */
+export async function stopMembership(db: Executor, row: typeof membershipBilling.$inferSelect, subscriptionId: string) {
+  let current = await stripe().subscriptions.retrieve(subscriptionId);
+  if (current.status !== "canceled") {
+    await clearMembershipSchedule(db, row.userId, current);
+    current = await stripe().subscriptions.cancel(subscriptionId, { invoice_now: false, prorate: false });
+  }
+  if (row.failedInvoiceId) {
+    const open = await stripe().invoices.retrieve(row.failedInvoiceId);
+    if (open.status === "open" || open.status === "uncollectible") {
+      await stripe().invoices.voidInvoice(open.id, {}, { idempotencyKey: `removal-void:${open.id}` });
+    }
+  }
+  // Stripe's own end time, so the cancellation webhook finds nothing left to refund.
+  const ended = current.ended_at ? new Date(current.ended_at * 1000) : new Date();
+  await db.update(publishingMemberships)
+    .set({ endsAt: sql`GREATEST(${publishingMemberships.startsAt}, LEAST(${publishingMemberships.endsAt}, ${ended.toISOString()}::timestamptz))` })
+    .where(and(eq(publishingMemberships.userId, row.userId), like(publishingMemberships.externalRef, `renewal:${subscriptionId}:%`)));
+  await db.update(membershipBilling).set({
+    status: "canceled", cancelAt: ended, graceUntil: null, failedInvoiceId: null, failedPeriodAt: null,
+  }).where(eq(membershipBilling.userId, row.userId));
+  return ended;
+}
+
 /**
  * End a paid membership now and refund its unused days.
  *
@@ -36,25 +60,7 @@ export async function endMembershipWithRefund(db: Executor, userId: string) {
   try {
     const refund = await refundRemainingMembership(db, userId, subscriptionId, new Date(), row.locale, false);
     if (refund && (!refund.refundId || refund.status === "failed" || refund.status === "canceled")) throw new Error("Refund was not accepted");
-    let current = await stripe().subscriptions.retrieve(subscriptionId);
-    if (current.status !== "canceled") {
-      await clearMembershipSchedule(db, userId, current);
-      current = await stripe().subscriptions.cancel(subscriptionId, { invoice_now: false, prorate: false });
-    }
-    if (row.failedInvoiceId) {
-      const open = await stripe().invoices.retrieve(row.failedInvoiceId);
-      if (open.status === "open" || open.status === "uncollectible") {
-        await stripe().invoices.voidInvoice(open.id, {}, { idempotencyKey: `removal-void:${open.id}` });
-      }
-    }
-    // Stripe's own end time, so the cancellation webhook finds nothing left to refund.
-    const ended = current.ended_at ? new Date(current.ended_at * 1000) : new Date();
-    await db.update(publishingMemberships)
-      .set({ endsAt: sql`GREATEST(${publishingMemberships.startsAt}, LEAST(${publishingMemberships.endsAt}, ${ended.toISOString()}::timestamptz))` })
-      .where(and(eq(publishingMemberships.userId, userId), like(publishingMemberships.externalRef, `renewal:${subscriptionId}:%`)));
-    await db.update(membershipBilling).set({
-      status: "canceled", cancelAt: ended, graceUntil: null, failedInvoiceId: null, failedPeriodAt: null,
-    }).where(eq(membershipBilling.userId, userId));
+    await stopMembership(db, row, subscriptionId);
     return { cents: refund?.cents ?? 0, refundId: refund?.refundId ?? null, reference: subscriptionId, email: row.email || null,
       creditNote: refund?.creditNote };
   } catch (error) {
