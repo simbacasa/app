@@ -114,6 +114,32 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     <span>{de ? "Ich willige ein, dass mein Selfie automatisch mit dem Foto auf meinem Ausweis verglichen wird."
       : "I agree to an automated comparison of my selfie with the photo on my ID."}</span>
   </label>;
+  const automatic = <>
+    {showActions && didit && <IdentityStartForm action="/api/id-check/didit-sandbox/start" lang={lang}
+      label={startLabel} buttonClassName={screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
+      {consent}
+    </IdentityStartForm>}
+    {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
+      label={stripeAttempt || !didit ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}
+      buttonClassName={didit || screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
+      {consent}
+    </IdentityStartForm>}
+    {switchable && <details className={styles.switch} open={status === "inconclusive" || unavailable}>
+      <summary>{de ? "Probleme mit dieser Verifizierung?" : "Having problems with this verification?"}</summary>
+      <p className={styles.description}>{de
+        ? "Kein Problem. Wir bringen dich zu einer anderen Verifizierungsmethode, die Stripe für uns durchführt. Du brauchst wieder deinen Ausweis und ein kurzes Selfie."
+        : "No problem. We’ll take you to another verification method, run by Stripe. You’ll need your ID and a quick selfie again."}</p>
+      <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
+        label={de ? "Mit der anderen Methode weiter" : "Continue with the other method"} buttonClassName="btn btn-secondary w-full">
+        <input type="hidden" name="switch" value="yes" />
+        {consent}
+      </IdentityStartForm>
+    </details>}
+  </>;
+  const teamCheck = <form action="/api/id-check/manual-review" method="post" className="pt-1">
+    <input type="hidden" name="lang" value={lang} />
+    <button type="submit" className={manualPrimary ? styles.primary : `${styles.primary} ${styles.secondary}`}>{de ? "Vom Team prüfen lassen" : "Ask our team to check"}</button>
+  </form>;
   return <section className="onboarding-panel onboarding-centred" lang={lang} aria-labelledby="hosted-identity-heading">
       {!backAction && <BackToSimbaCasa de={de} />}
       <div className={styles.art}>{poster
@@ -135,37 +161,30 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
         {(screen === "verified" || screen === "processing" || backAction) && <Link className={styles.primary} href={applicationHref}>
           {de ? "Zu meiner Bewerbung" : "View my application"}
         </Link>}
-        {showActions && didit && <IdentityStartForm action="/api/id-check/didit-sandbox/start" lang={lang}
-          label={startLabel} buttonClassName={screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
-          {consent}
-        </IdentityStartForm>}
-        {showActions && stripeAvailable && <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
-          label={stripeAttempt || !didit ? startLabel : de ? "Andere Verifizierungsmethode nutzen" : "Use another verification method"}
-          buttonClassName={didit || screen === "processing" ? "btn btn-secondary w-full" : styles.primary}>
-          {consent}
-        </IdentityStartForm>}
-        {switchable && <details className={styles.switch} open={status === "inconclusive" || unavailable}>
-          <summary>{de ? "Probleme mit dieser Verifizierung?" : "Having problems with this verification?"}</summary>
-          <p className={styles.description}>{de
-            ? "Kein Problem. Wir bringen dich zu einer anderen Verifizierungsmethode, die Stripe für uns durchführt. Du brauchst wieder deinen Ausweis und ein kurzes Selfie."
-            : "No problem. We’ll take you to another verification method, run by Stripe. You’ll need your ID and a quick selfie again."}</p>
-          <IdentityStartForm action="/api/id-check/stripe-sandbox/start" lang={lang}
-            label={de ? "Mit der anderen Methode weiter" : "Continue with the other method"} buttonClassName="btn btn-secondary w-full">
-            <input type="hidden" name="switch" value="yes" />
-            {consent}
-          </IdentityStartForm>
-        </details>}
-        {showManual && <form action="/api/id-check/manual-review" method="post" className="grid gap-3">
-          <input type="hidden" name="lang" value={lang} />
-          {!manualPrimary && <p className={styles.description}>{stillFailing
-            ? (de ? "Klappt es immer noch nicht? Dann prüft unser Team deinen Ausweis selbst." : "Still not working? Our team can check your ID instead.")
-            : (de ? "Du möchtest keinen automatischen Abgleich? Dann prüft unser Team deinen Ausweis selbst."
-              : "Don’t want an automated comparison? Our team can check your ID instead.")}</p>}
-          <button type="submit" className={manualPrimary ? styles.primary : "btn btn-secondary w-full"}>{de ? "Vom Team prüfen lassen" : "Ask our team to check"}</button>
-        </form>}
-        <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}
-          label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />
-        <LegalLanguageSelector locale={lang} />
+        {showManual && !manualPrimary ? <>
+          <p className={styles.choose}>{de ? "Wähle, wie wir deinen Ausweis prüfen:" : "Choose how we check your ID:"}</p>
+          <section className={styles.option} aria-labelledby="automatic-check">
+            <h2 id="automatic-check">{de ? "Automatische Prüfung" : "Automatic check"}</h2>
+            <p className={styles.description}>{de ? "Du machst beide Fotos auf der Seite unseres Partners." : "You take both photos on our partner’s page."}</p>
+            {automatic}
+          </section>
+          <section className={styles.option} aria-labelledby="team-check">
+            <h2 id="team-check">{de ? "Prüfung durch unser Team" : "Check by our team"}</h2>
+            <p className={styles.description}>{stillFailing
+              ? (de ? "Klappt es immer noch nicht?" : "Still not working?")
+              : (de ? "Du möchtest keinen automatischen Abgleich?" : "Don’t want an automated comparison?")}{" "}
+              {de ? "Schick uns beide Fotos und unser Team vergleicht sie selbst." : "Send us both photos and our team will compare them by eye."}</p>
+            {teamCheck}
+          </section>
+        </> : <>
+          {automatic}
+          {showManual && teamCheck}
+        </>}
+        <div className={styles.footer}>
+          <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}
+            label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />
+          <LegalLanguageSelector locale={lang} />
+        </div>
       </div>
   </section>;
 }

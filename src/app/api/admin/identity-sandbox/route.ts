@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireHqFreshOwner, requireHqIdentityAccess } from "@/lib/hq-session";
+import { requireHqWrite, requireHqIdentityAccess } from "@/lib/hq-session";
 import { hostedIdentityProviders, identityChecksMode } from "@/lib/hosted-identity-policy";
 import { authoriseStripeFallback, requestSandboxManualReview, setSandboxProviderOrder } from "@/lib/identity-sandbox-routing";
 import { authErrorResponse } from "@/lib/session";
@@ -13,7 +13,7 @@ const input = z.discriminatedUnion("action", [
 export async function POST(request: Request) {
   if (!identityChecksMode()) return new Response(null, { status: 404 });
   try {
-    const admin = await requireHqFreshOwner();
+    const admin = await requireHqWrite(true);
     requireHqIdentityAccess(admin);
     const parsed = input.safeParse(Object.fromEntries(await request.formData()));
     if (!parsed.success) return new Response("Invalid identity action.", { status: 400 });

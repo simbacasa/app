@@ -25,7 +25,7 @@ import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { hqPageAdmin, hqCanReadConcerns, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanReadConcerns, hqCanReadIdentity, hqCanWrite, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
 import { billingEmailDispatches, reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
@@ -296,7 +296,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const canRetain = Boolean(safetyMatchingKey());
   const retentionReasons = Object.fromEntries(Object.entries(safetyReasons)
     .filter(([key]) => isSafetyReason(key) && canRetainSafetyReason(key)));
-  const recentMfa = hqFreshOwner(admin);
+  const ownerCanWrite = canWrite && admin.role === "owner";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -356,7 +356,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {reviewing && <section id="applications">
         {area === "verification" && showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
-          canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
+          canConfigure={ownerCanWrite && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
         {area === "verification" && canReadIdentity && <section id="manual-id-checks" className="mt-4">
           <h2 className="v6-h2 text-petrol">Members asking us to check their ID</h2>
@@ -453,9 +453,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 Provider update recorded {attempt.providerObservedAt.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })}
               </p>}
               {identityOverview && <HqIdentitySandboxActivity userId={person.id} overview={identityOverview} switched={switched.has(person.id)}
-                canReview={recentMfa && identitySandboxTester(person.id)}
+                canReview={ownerCanWrite && identitySandboxTester(person.id)}
                 stripeAllowed={!!stripeSettings?.startEnabled && stripeSettings.testers.has(person.id)} />}
-              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && providerStatuses.get(person.id) !== "verified" && person.idCheckStatus !== "verified" && canReadIdentity && recentMfa &&
+              {sandboxTesters?.has(person.id) && identityOverview?.history.get(person.id)?.find(row => !row.supersededAt)?.provider === "didit-sandbox" && providerStatuses.has(person.id) && providerStatuses.get(person.id) !== "verified" && person.idCheckStatus !== "verified" && canReadIdentity && ownerCanWrite &&
                 <form action="/api/admin/didit-sandbox/review" method="post" className="mt-2 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="userId" value={person.id} />
                   <label>

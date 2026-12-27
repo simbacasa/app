@@ -30,14 +30,14 @@
 }
 
 .requirements {
-  margin: 6px 0 8px;
+  margin: 6px 0 4px;
   border-top: 1px solid #00525323;
   padding-top: 12px;
   font-size: 15px;
 }
 
 .requirements h2 { margin-bottom: 8px; font-size: 14px; font-weight: 500; }
-.requirements ul { display: grid; gap: 7px; }
+.requirements ul { display: flex; flex-wrap: wrap; gap: 7px 24px; }
 .requirements li { display: flex; align-items: center; gap: 10px; }
 .icon { display: grid; width: 20px; height: 20px; flex: none; place-items: center; }
 
@@ -65,8 +65,34 @@
 .primary:hover:not(:disabled) { background: #bad8ce; }
 .primary:active:not(:disabled) { box-shadow: inset 2px 2px #00525326, inset -2px -2px #ffffff9b; }
 .primary:disabled { cursor: progress; }
-.help { justify-self: center; min-height: 44px; font-size: 14px; }
+.secondary { background: var(--color-paper); }
+.secondary:hover:not(:disabled) { background: var(--color-petrol-tint); }
 
+/* Two ways to be checked, side by side in weight: neither is a footnote to the other. */
+.option {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #00525340;
+  border-radius: 2px;
+  padding: 14px 16px 16px;
+}
+
+.choose { font-size: 15px; font-weight: 500; }
+.option:has(.switch:not([open])) { padding-bottom: 4px; }
+.option .switch { margin-top: -4px; }
+.option h2 { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.option .description { font-size: 14px; line-height: 1.5; }
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-top: 4px;
+}
+
+.help { min-height: 44px; font-size: 14px; }
 
 .consentRow {
   display: flex;
@@ -81,7 +107,9 @@
 
 .consentRow input {
   flex: none;
-  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
   accent-color: var(--color-petrol);
 }
 

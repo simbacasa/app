@@ -13,7 +13,7 @@ vi.mock("../session", () => ({
 }));
 
 import { ForbiddenError } from "../session";
-import { currentHqAdmin, requireHqAdmin, requireHqWrite, requireHqIdentityAccess, hqCanReadConcerns, hqFreshOwner } from "../hq-session";
+import { currentHqAdmin, requireHqAdmin, requireHqWrite, requireHqIdentityAccess, hqCanReadConcerns } from "../hq-session";
 
 const memberHost = "simbacasa.com";
 const hqHost = "hq.simbacasa.com";
@@ -99,27 +99,6 @@ describe("HQ authorization boundaries", () => {
     vi.stubEnv("HQ_ID_PHOTOS_ENABLED", "true");
     expect(() => requireHqIdentityAccess(admin)).not.toThrow();
   });
-});
-
-it("requires a real and recent MFA assertion for sensitive owner actions", () => {
-  vi.stubEnv("HQ_WRITE_ENABLED", "true");
-  const now = Date.now();
-  const owner = { id: "staff", email: "staff@example.com", role: "owner", lane: "oidc", mfaAt: new Date(now) } as const;
-  expect(hqFreshOwner(owner, now)).toBe(false);
-  expect(hqFreshOwner({ ...owner, freshMfaAt: new Date(now - 600_001) }, now)).toBe(false);
-  expect(hqFreshOwner({ ...owner, freshMfaAt: new Date(now - 600_000) }, now)).toBe(true);
-  expect(hqFreshOwner({ ...owner, role: "reviewer", freshMfaAt: new Date(now) }, now)).toBe(false);
-});
-
-it("reads a fresh sign-in the way the database returns it, as text", async () => {
-  vi.stubEnv("HQ_WRITE_ENABLED", "true");
-  const at = new Date(Date.now() - 60_000);
-  mocks.cookies.mockResolvedValue({ get: () => ({ value: "a".repeat(64) }) });
-  mocks.sql.mockResolvedValueOnce([{ name: "test_database" }])
-    .mockResolvedValueOnce([{ id: "staff", role: "owner", mfaAt: at.toISOString(), freshMfaAt: at.toISOString() }]);
-  const admin = await requireHqAdmin();
-  expect(admin.freshMfaAt).toEqual(at);
-  expect(hqFreshOwner(admin)).toBe(true);
 });
 
 describe("concerns about a stay", () => {

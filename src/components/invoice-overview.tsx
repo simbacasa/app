@@ -52,7 +52,7 @@ export async function InvoiceOverview({ filters, canExport }: { filters: Invoice
         {[...search].map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
         <button className="btn btn-secondary" name="format" value="csv">Export CSV</button>
         {filters.from && filters.to && <button className="btn btn-secondary" name="format" value="zip">Download date range as ZIP</button>}
-      </form> : <p className="text-sm">Confirm your HQ sign-in to export invoices.</p>}
+      </form> : <p className="text-sm">Exports are unavailable while HQ is read-only.</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead><tr>{["Invoice", "Member", "Dates", "Description", "Contribution", "Total / tax", "Status", "Billing period", "Actions"].map(heading =>
