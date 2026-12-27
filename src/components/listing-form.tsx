@@ -44,7 +44,7 @@ import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
-import { currencyFor, currencySymbol } from "@/lib/currency";
+import { currencyFor, currencySymbol, namesOtherCurrency } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import { usePublishingExtraction } from "./use-publishing-extraction";
 import { CONFIRM_DRAFT_DATES, ConfirmDraftDates } from "./confirm-draft-dates";
@@ -705,7 +705,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               setAddressCity(city);
               if (!sameCity) setNeighbourhood("");
               const nextCountry = city?.country ?? existing?.country ?? null;
-              if (!existing && currencyFor(nextCountry) !== currency && (fixedStay || priceNight || priceWeek || priceMonth || Number(deposit) > 0)) {
+              // Prices read from the member's text are already in the currency of the city it names.
+              const pricesFromText = reviewExtraction && country === null && sameCity && !namesOtherCurrency(sourceText, currencyFor(nextCountry));
+              if (!existing && !pricesFromText && currencyFor(nextCountry) !== currency && (fixedStay || priceNight || priceWeek || priceMonth || Number(deposit) > 0)) {
                 setFixedStay("");
                 setPriceNight("");
                 setPriceWeek("");
