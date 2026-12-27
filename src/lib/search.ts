@@ -25,7 +25,7 @@ import {
 import { availabilityThrough, openEndedBudget } from "./open-ended-availability";
 import { requestHousingFilters, type HousingRequest } from "./requests";
 import { todayInBerlin } from "./dates";
-import { budgetPerNight, nightsPerPeriod, stayPricePerNight, type FixedStayPrice } from "./pricing";
+import { budgetPerNight, nightsPerPeriod, stayPricePerNight, withinBudget, type FixedStayPrice } from "./pricing";
 import { flexibleStays } from "./flexible-search";
 import { areaOf } from "./visibility";
 
@@ -266,10 +266,10 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
         const cost = convertedBudget === null ? null : accommodationQuote(listing, matchingStay);
         const perNight = convertedBudget == null ? null : params.budgetPeriod
           ? budgetPerNight(convertedBudget, params.budgetPeriod, matchingStay) : convertedBudget / nights;
-        if (convertedBudget === null || (perNight !== null && cost?.complete && cost.totalCents <= perNight * nights)) {
+        if (convertedBudget === null || (perNight !== null && cost?.complete && withinBudget(cost.totalCents, perNight * nights))) {
           if (!confirmed || flexibleNights / nights < confirmed.flexibleNights / (confirmed.matchingStay!.checkOut - confirmed.matchingStay!.checkIn)) confirmed = candidate;
           if (!flexibleNights) break;
-        } else if (perNight === null || !cost || (!cost.complete && cost.totalCents <= perNight * nights)) {
+        } else if (perNight === null || !cost || (!cost.complete && withinBudget(cost.totalCents, perNight * nights))) {
           uncertain ??= candidate;
           if (convertedBudget === undefined) break;
         } else {
@@ -303,8 +303,8 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     const amount = cost ? params.totalBudgetCents === undefined ? cost.totalCents / (span.checkOut - span.checkIn) : cost.totalCents : undefined;
     if (limit === null) exact.push(listing);
     else if (limit === undefined || amount === undefined) budgetUnknown.push(listing);
-    else if (amount <= limit && !cost?.complete) budgetUnknown.push(listing);
-    else if (amount <= limit) exact.push(listing);
+    else if (withinBudget(amount, limit) && !cost?.complete) budgetUnknown.push(listing);
+    else if (withinBudget(amount, limit)) exact.push(listing);
     else overBudget.push(listing);
   }
   // Cheapest first by what the stay costs in full, not by rent alone.

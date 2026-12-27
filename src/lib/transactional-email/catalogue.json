@@ -579,6 +579,26 @@
       "preheader": "You can send new photos."
     }
   },
+  "id-photos-expired": {
+    "en": {
+      "label": "ID photos deleted before a check",
+      "subject": "Please verify your identity again",
+      "heading": "One more time, please",
+      "intro": "Sorry, we didn’t get to your ID photos in time, so we’ve deleted them. Please verify your identity again.",
+      "action": "Verify my identity",
+      "window": "Your identity check",
+      "preheader": "We’ve deleted the photos you sent."
+    },
+    "de": {
+      "label": "ID photos deleted before a check",
+      "subject": "Please verify your identity again",
+      "heading": "One more time, please",
+      "intro": "Sorry, we didn’t get to your ID photos in time, so we’ve deleted them. Please verify your identity again.",
+      "action": "Verify my identity",
+      "window": "Your identity check",
+      "preheader": "We’ve deleted the photos you sent."
+    }
+  },
   "application-declined": {
     "en": {
       "label": "Application declined",

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const previewTitle = "You’re invited to SimbaCasa";
 // The preview never names the member who sent the link.
 export const metadata = {
-  title: "You're invited · SimbaCasa", robots: { index: false, follow: false }, referrer: "no-referrer" as const,
+  title: "You're invited · SimbaCasa", robots: { index: false, follow: false }, referrer: "same-origin" as const,
   openGraph: { ...socialMetadata.openGraph, title: previewTitle },
   twitter: { ...socialMetadata.twitter, title: previewTitle },
 };

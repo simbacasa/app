@@ -1,7 +1,7 @@
 "use client";
 
 import { BackChevron, BackLink, backLinkClass } from "./back-link";
-import { PublishingStepTabs } from "./step-progress";
+import { PublishingProgress } from "./step-progress";
 
 /**
  * The three-stage posting flow: 1 choose offer or search, 2 details,
@@ -13,7 +13,7 @@ export function StepBar({ step, back }: { step: 2 | 3; back: string | (() => voi
       {typeof back === "string"
         ? <BackLink href={back} />
         : <button type="button" onClick={back} className={backLinkClass}><BackChevron />Back</button>}
-      <PublishingStepTabs step={step === 2 ? 0 : 1} />
+      <PublishingProgress step={step === 2 ? 0 : 1} />
     </div>
   );
 }

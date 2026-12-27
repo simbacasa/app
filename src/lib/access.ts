@@ -20,6 +20,11 @@ export function requireSignedIn(viewer: unknown, path: string): void {
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: path })}`);
 }
 
+/** A suspended or removed member goes to the page that says what happened and how to reach us. */
+export function requireNotBlocked(viewer: Pick<User, "isBanned">, path: string, de = false): void {
+  if (viewer.isBanned) redirect(`/join?${new URLSearchParams({ next: path, ...(de ? { lang: "de" } : {}) })}`);
+}
+
 export function requireMarketplaceAdmission(viewer: User, path: string): void {
   if (awaitingMarketplaceAdmission(viewer)) {
     redirect(`/join?${new URLSearchParams({ next: path })}`);

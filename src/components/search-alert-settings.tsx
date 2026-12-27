@@ -6,38 +6,49 @@ import { SEARCH_ALERT_CONSENT, selectedNotificationChannels, type MatchNotificat
 export type SearchAlertChoice = { mode: MatchNotificationMode | null; transport: MatchNotificationSelection | null };
 export type SearchAlertOptions = Record<MatchNotificationTransport, boolean> & { membership: boolean; telegramLinked?: boolean };
 
+/** Asks again when someone returns from the tab where they connected Telegram or paid. */
+function useSearchAlertStatus(waiting: boolean, onStatus?: (status: SearchAlertOptions) => void) {
+  useEffect(() => {
+    if (!waiting || !onStatus) return;
+    let active = true;
+    async function check() {
+      try {
+        const response = await fetch("/api/publishing/entry?kind=search&section=search-alert-status");
+        if (!response.ok) return;
+        const status = await response.json() as SearchAlertOptions;
+        if (active) onStatus?.(status);
+      } catch {
+        // The member can still use what they have, or reload.
+      }
+    }
+    window.addEventListener("focus", check);
+    return () => { active = false; window.removeEventListener("focus", check); };
+  }, [waiting, onStatus]);
+}
+
 /** What someone without a membership sees instead of the settings. */
-export function SearchAlertInvitation({ paused = false }: { paused?: boolean }) {
+export function SearchAlertInvitation({ paused = false, onStatus }: {
+  paused?: boolean; onStatus?: (status: SearchAlertOptions) => void;
+}) {
+  const [visited, setVisited] = useState(false);
+  useSearchAlertStatus(visited, onStatus);
   return <div className="space-y-2">
     <p className="text-sm">{paused
       ? "Your alerts are paused because your membership has ended. They start again when you renew."
       : "Let the homes come to you. With a SimbaCasa membership, you get an email or Telegram message when a new home matches your search."}</p>
-    <a className="v6-link inline-flex min-h-11 items-center" href="/membership" target="_blank" rel="noopener noreferrer">
+    <a className="v6-link inline-flex min-h-11 items-center" href="/membership" target="_blank" rel="noopener noreferrer" onClick={() => setVisited(true)}>
       {paused ? "Renew your membership" : "Get a membership"}
     </a>
   </div>;
 }
 
-export function SearchAlertFields({ options, value, onChange, onTelegramConnected }: {
+export function SearchAlertFields({ options, value, onChange, onStatus }: {
   options: SearchAlertOptions; value: SearchAlertChoice; onChange: (value: SearchAlertChoice) => void;
-  onTelegramConnected?: () => void;
+  onStatus?: (status: SearchAlertOptions) => void;
 }) {
   const id = useId();
   const [connectingTelegram, setConnectingTelegram] = useState(false);
-  useEffect(() => {
-    if (!connectingTelegram || options.telegram || !onTelegramConnected) return;
-    let active = true;
-    async function checkConnection() {
-      try {
-        const response = await fetch("/api/publishing/entry?kind=search&section=search-alert-status");
-        if (response.ok && (await response.json()).telegram === true && active) onTelegramConnected?.();
-      } catch {
-        // The member can still use their existing channel or try connecting again.
-      }
-    }
-    window.addEventListener("focus", checkConnection);
-    return () => { active = false; window.removeEventListener("focus", checkConnection); };
-  }, [connectingTelegram, onTelegramConnected, options.telegram]);
+  useSearchAlertStatus(connectingTelegram && !options.telegram, onStatus);
   const enabled = value.mode !== "off";
   const channels = selectedNotificationChannels(value.transport);
   function toggleChannel(channel: MatchNotificationTransport, checked: boolean) {
@@ -93,11 +104,11 @@ export function searchAlertChoiceComplete(value: SearchAlertChoice, options: Sea
   return value.mode === "off" || Boolean(value.mode && value.transport && selectedNotificationChannels(value.transport).every(channel => options[channel]));
 }
 
-export function ManageSearchAlerts({ id, options, initial, linkMode }: {
+export function ManageSearchAlerts({ id, options: initialOptions, initial, linkMode }: {
   id: number; options: SearchAlertOptions; initial: SearchAlertChoice; linkMode?: "manage" | "off";
 }) {
-  const [telegramConnected, setTelegramConnected] = useState(false);
-  const available = { ...options, telegram: options.telegram || telegramConnected };
+  const [status, setStatus] = useState<SearchAlertOptions | null>(null);
+  const options = status ?? initialOptions;
   const off: SearchAlertChoice = { mode: "off", transport: null };
   const [saved, setSaved] = useState(initial.transport ? initial : off);
   const [value, setValue] = useState(linkMode === "off" ? off : saved);
@@ -108,7 +119,7 @@ export function ManageSearchAlerts({ id, options, initial, linkMode }: {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const choice = options.membership ? value : off;
-    if (saving || !searchAlertChoiceComplete(choice, available)) return;
+    if (saving || !searchAlertChoiceComplete(choice, options)) return;
     setSaving(true);
     setMessage("");
     try {
@@ -129,12 +140,12 @@ export function ManageSearchAlerts({ id, options, initial, linkMode }: {
       </span>
     </summary>
     {!options.membership ? <form onSubmit={save} className="space-y-3 pb-3">
-      <SearchAlertInvitation paused={saved.mode !== "off"} />
+      <SearchAlertInvitation paused={saved.mode !== "off"} onStatus={setStatus} />
       {saved.mode !== "off" && <button type="submit" className="btn btn-secondary" disabled={saving}>Turn off alerts</button>}
       {message && <p role="status" className="text-sm">{message}</p>}
     </form> : <form onSubmit={save} className="space-y-3 pb-3">
-      <SearchAlertFields options={available} value={value} onTelegramConnected={() => setTelegramConnected(true)} onChange={choice => { setValue(choice); setMessage(""); }} />
-      <button type="submit" className="btn btn-primary" disabled={saving || !searchAlertChoiceComplete(value, available)}>Save alerts</button>
+      <SearchAlertFields options={options} value={value} onStatus={setStatus} onChange={choice => { setValue(choice); setMessage(""); }} />
+      <button type="submit" className="btn btn-primary" disabled={saving || !searchAlertChoiceComplete(value, options)}>Save alerts</button>
       {message && <p role="status" className="text-sm">{message}</p>}
     </form>}
   </details>;

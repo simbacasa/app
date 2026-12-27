@@ -1,7 +1,7 @@
 import { isEmailDispatchRetry } from "./email-dispatch-status";
 import { accommodationQuote } from "./accommodation-cost";
 import { formatMoney } from "./pricing";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { billingEmailDispatches, housingRequests, listings, matchNotificationDeliveries, matchNotificationEditMatches, matchNotificationItems, publishingMemberships, users, type User } from "@/db/schema";
 import { siteUrl } from "./message-links";
@@ -239,7 +239,15 @@ async function sendMatches(memberId: string, frequency: Frequency, transport: Ma
   return true;
 }
 
+/** Alerts switched on before members could choose a channel always went by Telegram, so they stay on there. */
+async function keepEarlierAlertsOn() {
+  await getDb().update(housingRequests).set({ matchNotificationTransport: "telegram" })
+    .where(and(isNull(housingRequests.matchNotificationTransport), ne(housingRequests.matchNotificationMode, "off"),
+      isNotNull(housingRequests.matchNotificationSince)));
+}
+
 async function deliver(frequency: Frequency, listingId?: number, edited = false) {
+  await keepEarlierAlertsOn();
   const rows = await getDb().select({ request: requestFields, member: users }).from(housingRequests)
     .innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(liveSearchFilter(), eq(housingRequests.matchNotificationMode, frequency === "instant" ? "instant" : "daily"),

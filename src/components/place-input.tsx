@@ -39,6 +39,7 @@ export function PlaceInput({
     candidate.label === keyboardChoice.label && candidate.lat === keyboardChoice.lat && candidate.lng === keyboardChoice.lng) : -1;
   const highlighted = suggestions.length ? Math.max(0, choiceIndex) : -1;
   const boxRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const request = useRef<AbortController | null>(null);
 
@@ -106,6 +107,18 @@ export function PlaceInput({
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
+
+  // In a window, a list opened near the lower edge would stay out of sight.
+  useEffect(() => {
+    if (!open) return;
+    const body = boxRef.current?.closest("[data-dialog-body]");
+    const menu = menuRef.current;
+    if (!body || !menu) return;
+    const frame = body.getBoundingClientRect();
+    const hidden = menu.getBoundingClientRect().bottom - frame.bottom;
+    const room = boxRef.current!.getBoundingClientRect().top - frame.top;
+    if (hidden > 0) body.scrollBy({ top: Math.min(hidden, room) });
+  }, [open, suggestions]);
 
   function closeSuggestions() {
     request.current?.abort();
@@ -199,7 +212,7 @@ export function PlaceInput({
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
       {notFound && !place && <p role="status" className="mt-1 text-sm text-ink-muted">We couldn’t find that city. Check the spelling or try a bigger city nearby.</p>}
       {open && suggestions.length > 0 && (
-        <div className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 w-full`}>
+        <div ref={menuRef} className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 w-full`}>
         <ul id={`${id}-suggestions`} className="max-h-56 overflow-auto overscroll-contain" role="listbox">
           {suggestions.map((s, i) => (
             <li key={`${s.label},${i}`} role="presentation">

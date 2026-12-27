@@ -1,3 +1,4 @@
+import { peopleWithExpiredIdPhotos } from "./id-check";
 import { tellGuestAboutStay } from "./stay-news";
 import { escapeHtml, siteUrl } from "./message-links";
 export { escapeHtml, siteUrl } from "./message-links";
@@ -190,11 +191,15 @@ export async function onIdChecked(userId: string, decision: "verified" | "reject
 }
 
 /**
- * Daily (cron): news from the last week that Telegram or the email provider was too busy to accept.
+ * Daily (cron): people whose ID photos were deleted unchecked, and news from the last week that
+ * Telegram or the email provider was too busy to accept.
  * Each message has its own key, so anything already delivered is not sent again.
  */
 export async function retryApplicationNews(now = new Date()) {
   const since = new Date(now.getTime() - 7 * 86_400_000);
+  for (const { userId, noticeKey } of await peopleWithExpiredIdPhotos(since)) {
+    await quietly("say the ID photos were deleted", () => sendMemberNews(userId, `${noticeKey}:message`, "idPhotosExpired"));
+  }
   const people = await getDb().select().from(users).where(and(eq(users.isBanned, false), or(
     gt(users.applicationFollowupRequestedAt, since), gt(users.idCheckedAt, since), gt(users.reviewedAt, since),
     gt(users.communityApprovedAt, since), gt(users.communityActivatedAt, since))));

@@ -1363,7 +1363,7 @@
 }
 
 .home-welcome-action {
-  padding-inline: 0.35rem;
+  padding-inline: 0.9rem;
   border-radius: 0;
   background: var(--pastel-seafoam, #a8cdc0);
   border-color: var(--color-petrol);
@@ -1374,6 +1374,7 @@
 }
 
 .home-entry-action {
+  padding-inline: 0.35rem;
   background: var(--signature-teal);
 }
 
@@ -1771,25 +1772,24 @@
   margin-block-end: 0;
 }
 
-.publishing-step-tabs {
+/* Shows where you are. It isn't something to press, so it doesn't look like a button. */
+.publishing-steps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.375rem;
+  gap: 0.5rem;
 }
 
-.publishing-step-tabs > .retro-tab {
-  bottom: auto;
-  justify-content: center;
-  padding-inline: 0.25rem;
-  background: var(--color-background);
-  text-align: center;
+.publishing-steps > li {
+  padding-block: 0.375rem 0.25rem;
+  border-block-start: 4px solid color-mix(in srgb, var(--color-petrol) 22%, transparent);
+  color: var(--color-petrol);
+  font-family: var(--font-retro);
+  font-size: 1.0625rem;
+  line-height: 1.2;
 }
 
-.publishing-step-tabs > .retro-tab[aria-current="step"] {
-  background: #A8CCC2;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
+.publishing-steps > li[data-reached] { border-block-start-color: var(--color-petrol); }
+.publishing-steps > li:not([aria-current]) { opacity: 0.75; }
 
 .retro-dialog-framed:has([data-publishing-progress]) {
   max-inline-size: 38rem;
@@ -1809,10 +1809,7 @@
     padding-block: 0.125rem;
   }
 
-  .publishing-step-tabs > .retro-tab {
-    min-block-size: 1.75rem;
-    padding-block: 0;
-  }
+  .publishing-steps > li { padding-block: 0.125rem 0; }
 
   /* The draft status sits between Back and the other buttons. */
   .retro-dialog-framed:has([data-publishing-progress]) [data-dialog-footer] > div {
