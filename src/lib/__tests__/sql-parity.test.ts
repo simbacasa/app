@@ -147,12 +147,19 @@ describe.skipIf(!hasDatabase)("SQL / TypeScript parity", () => {
     const search = { ...SEARCHES[0], candidateListingId: 9001, near: centre };
     for (const metres of [24_999.9, 25_000, 25_000.1, 25_100]) {
       const lat = centre.lat + degrees(metres);
-      await db!`UPDATE listings SET location = ST_MakePoint(${centre.lng}, ${lat})::geography WHERE id = 9001`;
+      await db!`UPDATE listings SET location_is_coarse = true, location = ST_MakePoint(${centre.lng}, ${lat})::geography WHERE id = 9001`;
       const q = exactMatchQuery(search);
       const included = (await run(q.sql, q.binds)).length > 0;
       expect(included).toBe(insideExploreRadius(centre, lat, centre.lng));
       expect(included).toBe(metres <= 25_000);
     }
+    // An older home counts from the grid point that maps show.
+    await db!`UPDATE listings SET location_is_coarse = false, lat = 52.5213, lng = 13.4062 WHERE id = 9001`;
+    const around = (lat: number, lng: number) => exactMatchQuery({ ...search, near: { lat, lng, radiusM: 1 } });
+    const onGrid = around(52.52, 13.405);
+    const offGrid = around(52.5213, 13.4062);
+    expect(await run(onGrid.sql, onGrid.binds)).toHaveLength(1);
+    expect(await run(offGrid.sql, offGrid.binds)).toHaveLength(0);
     await db!`UPDATE listings SET city = 'Berlin', country = 'DE', address = 'Berlin, Neukölln' WHERE id = 9001`;
     const districts = ["Kreuzberg", "Neukölln"].map(noticeboardNeighbourhood);
     const q = exactMatchQuery({ ...search, near: null, scope: { city: "Berlin", country: "DE", districts } });

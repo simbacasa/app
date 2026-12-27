@@ -48,16 +48,16 @@ export async function canSelectGuest(hostId: string, guestId: string): Promise<b
 }
 
 /** The members who asked for this place's contact, newest first: who it was likely let to. */
-export async function guestCandidates(listingId: number, hostId: string): Promise<Person[]> {
+export async function guestCandidates(listingId: number, hostId: string): Promise<Omit<Person, "telegramHandle">[]> {
   const rows = await getDb()
     .select({
-      id: users.id, name: users.name, image: users.image, telegramHandle: users.telegramHandle,
+      ...guestFields,
       last: sql<number>`max(${contactReveals.revealedAt})`,
     })
     .from(contactReveals)
     .innerJoin(users, eq(users.id, contactReveals.viewerId))
     .where(and(eq(contactReveals.listingId, listingId), eligibleGuest(hostId)))
-    .groupBy(users.id, users.name, users.image, users.telegramHandle)
+    .groupBy(users.id, users.name, users.image)
     .orderBy(desc(sql`max(${contactReveals.revealedAt})`));
   return rows.map(({ last: _last, ...p }) => p);
 }

@@ -82,8 +82,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
     offerIds.length || searchIds.length ? listingMembershipVisibilityLabel(user.id, language, now) : null,
     Promise.all(listings.filter(listing => listing.status === "published" && !listing.expired)
       .map(async listing => {
-        const people = await guestCandidates(listing.id, user.id);
-        return [listing.id, onboardingReady(user) ? people : people.map(person => ({ ...person, telegramHandle: null }))] as const;
+        return [listing.id, await guestCandidates(listing.id, user.id)] as const;
       })),
     shareablePosts(offerIds, searchIds),
   ]);
