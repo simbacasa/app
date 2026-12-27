@@ -9,7 +9,7 @@ import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, type ProfilePortraitChange } from "./lion-avatars";
 import { matchNotificationModes, matchNotificationSelections } from "./match-notification-preference";
-import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityStatuses } from "./utilities";
+import { MANDATORY_COST_AMOUNT_REQUIRED, mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
 import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
 /**
@@ -137,6 +137,10 @@ export function listingSchemaForEdit(previousTitle?: string) {
     .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(mandatoryCostDetails(listing.mandatoryCosts)), {
       message: "Say what the additional mandatory costs are for.",
       path: ["mandatoryCosts"],
+    })
+    .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(listing.recurringMandatoryCost || listing.oneTimeMandatoryCostCents), {
+      message: MANDATORY_COST_AMOUNT_REQUIRED,
+      path: ["recurringMandatoryCost"],
     })
     .transform(({ hasAdditionalMandatoryCosts, ...listing }) => ({
       ...listing,
