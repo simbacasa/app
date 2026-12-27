@@ -310,7 +310,7 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
       // Coming back and continuing reopens the same Stripe check and isn't a second switch.
       expect((await start(post(switching))).headers.get("location")).toBe(moved.headers.get("location"));
       expect(await audited(switcher)).toBe(1);
-      expect(await identityProviderSwitches()).toContainEqual(expect.objectContaining({ id: switcher, passed: false }));
+      expect(await identityProviderSwitches()).toContainEqual(expect.objectContaining({ id: switcher, at: expect.any(Date), passed: false }));
 
       const id = moved.headers.get("location")!.split("synthetic-")[1];
       sessions.set(id, { ...sessions.get(id)!, status: "verified" });
