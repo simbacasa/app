@@ -20,7 +20,7 @@ export const safety = {
     ],
     viewing: "Whether you’re hosting or visiting, agree a time in daylight if possible and tell someone you trust where you’ll be. You can ask someone to come with you. If you feel uncomfortable, end the viewing.",
     report: "Reporting a concern",
-    how: "Use “Report this listing” on a post or “Report this member” on a profile. For other concerns, contact us below. Our team reviews reports against the House Rules and can hide posts or restrict accounts when needed.",
+    how: "Use “Report this post” on a post or “Report this member” on a profile. For other concerns, contact us below. Our team reviews reports against the House Rules and can hide posts or restrict accounts when needed.",
     fraud: "If you’ve transferred money and suspect fraud, contact your bank straight away. Keep messages, screenshots and payment receipts, and report the incident to your local police.",
     sources: ["German Police advice on rental fraud", "German Police advice on preserving evidence", "Propertymark guidance for viewings"],
   },
