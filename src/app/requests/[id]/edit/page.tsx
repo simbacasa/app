@@ -5,11 +5,13 @@ import { ownPublishedPlaces } from "@/lib/swap";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { getRequest } from "@/lib/requests";
+import { EditAccessNote } from "@/components/edit-access-note";
+import { isLaunchEntitled } from "@/lib/publication-entitlement";
 import { RequestForm } from "@/components/request-form";
 import { DeleteButton } from "@/components/delete-button";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Edit request · SimbaCasa" };
+export const metadata = { title: "Edit home search · SimbaCasa" };
 
 export default async function EditRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; lang?: string; return?: string }> }) {
   const [route, query] = await Promise.all([params, searchParams]);
@@ -31,8 +33,10 @@ export default async function EditRequestPage({ params, searchParams }: { params
   return (
     <SavedPostEditor title="Edit home search" back={back} de={query.lang === "de"}>
       <div className="mt-5">
-        <DeleteButton returnHref={postsHref} endpoint={`/api/requests/${request.id}`} what="request" />
+        <DeleteButton returnHref={postsHref} endpoint={`/api/requests/${request.id}`} what="search" />
       </div>
+      <EditAccessNote userId={user.id} kind="search" id={id} active={request.status === "open"}
+        launchEntitled={await isLaunchEntitled("search", id)} />
       <div className="mt-8">
         <RequestForm searchAlerts={await searchAlertOptions(user)} fromMyPosts={from} returnHref={back} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
       </div>

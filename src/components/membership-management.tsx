@@ -13,8 +13,8 @@ export function useMembershipDeclaration() {
   return useContext(MembershipManagementContext);
 }
 
-export function MembershipManagement({ children, details, locale }: {
-  children: ReactNode; details: DeclarationPrefill; locale: MembershipLocale;
+export function MembershipManagement({ children, details, locale, languageAbove }: {
+  children: ReactNode; /** The page already shows the language choice. */ languageAbove?: boolean; details: DeclarationPrefill; locale: MembershipLocale;
 }) {
   const setTitle = useContext(MembershipWindowTitle);
   const [view, setView] = useState<"cancel" | "withdraw">();
@@ -46,7 +46,7 @@ export function MembershipManagement({ children, details, locale }: {
   return <MembershipManagementContext.Provider value={open}>
     <div hidden={Boolean(view)}>{children}</div>
     {view && <div ref={panel}>
-      <MembershipDeclarationForm inline locale={locale} withdraw={view === "withdraw"} prefill={details}
+      <MembershipDeclarationForm inline languageAbove={languageAbove} locale={locale} withdraw={view === "withdraw"} prefill={details}
         onDismiss={(received) => { setView(undefined); setTitle?.(); if (received) router.refresh(); }} />
     </div>}
   </MembershipManagementContext.Provider>;

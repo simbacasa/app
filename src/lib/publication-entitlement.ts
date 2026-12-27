@@ -1,3 +1,4 @@
+import { getDb } from "@/db";
 import { eq } from "drizzle-orm";
 import { listingPublicationEntitlements, listings, housingRequests } from "@/db/schema";
 import { activePublishingPeriod, PublishingMembershipRequiredError } from "./publishing-rights";
@@ -25,4 +26,11 @@ export async function recordPublication(db: Executor, data: {
   await db.update(post).set({
     launchEntitled: data.source === "launch", availabilityConfirmedAt: data.publishedAt,
   }).where(eq(post.id, data.postId));
+}
+
+/** Posts published during the free launch can be edited without a membership. */
+export async function isLaunchEntitled(kind: PostKind, postId: number) {
+  const post = kind === "offer" ? listings : housingRequests;
+  const [row] = await getDb().select({ launchEntitled: post.launchEntitled }).from(post).where(eq(post.id, postId)).limit(1);
+  return Boolean(row?.launchEntitled);
 }

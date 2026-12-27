@@ -26,6 +26,7 @@ import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
+import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
@@ -255,6 +256,7 @@ export default async function ListingPage({ params, searchParams }: {
         </BackLink>
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
+      {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.

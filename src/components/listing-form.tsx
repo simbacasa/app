@@ -247,11 +247,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   const [draftRestored, setDraftRestored] = useState(false);
+  const [changesRestored, setChangesRestored] = useState(false);
   useEffect(() => {
     setDraftRestored(true);
     const draft = readPublishingDraft(wizard?.ownerId);
     const values = wizard?.draftSnapshot ?? (draft?.path === (wizard?.draftPath ?? location.pathname + location.search) ? draft?.values : undefined);
     if (!values) return;
+    setChangesRestored(!wizard && Boolean(existing));
     showEntry(values.entryVisible === true);
     if (typeof values.reviewExtraction === "boolean") setReviewExtraction(values.reviewExtraction);
     if (typeof values.unselectedCity === "string") setUnselectedCity(values.unselectedCity);
@@ -621,6 +623,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-6" : "space-y-6"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-6">
+      {changesRestored && <p role="status" className="mb-4 border border-petrol bg-petrol-tint px-3 py-2 text-sm">
+        We kept the changes you couldn’t save last time. To go back to your published post, choose Cancel and then Discard changes.
+      </p>}
       {!existing && (aiEnabled || wizard) && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000}
         enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
         onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
@@ -644,13 +649,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           {hint("title")}
         </div>
 
-        {existing && <div>
+        {existing?.summary && <div>
           <label className="label" htmlFor="summary">Short description <span className="font-normal text-ink-faint">(optional)</span></label>
           <input suppressHydrationWarning id="summary" maxLength={160} className="field" value={summary}
                  onChange={(e) => setSummary(e.target.value)}
                  placeholder="Bright room with a balcony, two calm flatmates, close to the canal" />
           <p className="mt-1 text-xs text-ink-faint">
-            Everyone can see this, including people who aren&apos;t members yet. Leave out your address and names.
+            Members see this above your description. Leave out your address and names.
             <span className="float-right tabular-nums">{summary.length}/160</span>
           </p>
         </div>}
@@ -1019,7 +1024,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <Link data-edit-cancel={existing ? "" : undefined} href={existing ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
-          {saving ? "Publishing…" : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}
+          {saving ? (existing ? "Saving…" : "Publishing…") : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}
         </button>
       </div>
     </form>

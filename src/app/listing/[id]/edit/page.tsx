@@ -3,6 +3,8 @@ import { SavedPostEditor } from "@/components/saved-post-editor";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { getListing } from "@/lib/listings";
+import { EditAccessNote } from "@/components/edit-access-note";
+import { isLaunchEntitled } from "@/lib/publication-entitlement";
 import { ListingForm } from "@/components/listing-form";
 import { DeleteButton } from "@/components/delete-button";
 
@@ -30,11 +32,13 @@ export default async function EditListingPage({ params, searchParams }: { params
 
   return (
     <SavedPostEditor title="Edit home offer" back={back} de={query.lang === "de"}>
+      <EditAccessNote userId={user.id} kind="offer" id={id} active={listing.status === "published"}
+        launchEntitled={await isLaunchEntitled("offer", id)} />
       <div className="mt-8">
         <ListingForm fromMyPosts={from} returnHref={back} existing={editable} />
       </div>
       <div className="mt-6">
-        <DeleteButton secondary returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="place" />
+        <DeleteButton secondary returnHref={postsHref} endpoint={`/api/listings/${listing.id}`} what="home" />
       </div>
     </SavedPostEditor>
   );
