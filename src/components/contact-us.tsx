@@ -5,14 +5,15 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
 import { supportTopicKeys, supportTopics, type SupportContext, type SupportTopic } from "@/lib/support-topics";
 
-export function ContactUs({ email, topic = "general", context, label = "Contact us", className = "v6-link inline-flex min-h-11 items-center" }: {
+export function ContactUs({ email, topic = "general", context, label = "Contact us", defaultOpen = false, className = "v6-link inline-flex min-h-11 items-center" }: {
   email?: string | null;
   topic?: SupportTopic;
   context?: SupportContext;
   label?: string;
+  defaultOpen?: boolean;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const trigger = useRef<HTMLButtonElement>(null);
   return <>
     <button ref={trigger} className={className} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{label}</button>

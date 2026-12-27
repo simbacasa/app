@@ -73,7 +73,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
     {selected && <RetroDialog title={suspending ? `Suspend ${name}?` : removing ? `Remove ${name}?` : selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
       <form className="space-y-3" onSubmit={submit}>
         {suspending ? (
-          <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time. A paid membership keeps running without a refund, but no renewal is charged while they are suspended.</p>
+          <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time. A paid membership keeps running without a refund, but no renewal is charged while they are suspended. We tell them by Telegram and email.</p>
         ) : removing ? <>
           <p>Their membership ends now. No further payments are taken and their posts are hidden. They can still sign in to see what happened and contact us.</p>
           <p>Use this for a serious or repeated breach. They can’t join again with the same Telegram account or email address. If it was a mistake, you can let them back in.</p>
@@ -95,11 +95,11 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
             {Object.entries(selected.categories).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
           </select>
         </label>}
-        {!suspending && <label className="block">
-          <span className="label">{retaining ? "Why this record needs to be retained" : selected.action === "flag" ? "Reason for this safety flag" : removing ? "Reason, sent to the member by email" : "Reason for this decision"}</span>
-          <textarea name="reason" className="field" rows={3} maxLength={500} required
+        <label className="block">
+          <span className="label">{suspending ? "Reason, sent to the member (optional)" : retaining ? "Why this record needs to be retained" : selected.action === "flag" ? "Reason for this safety flag" : removing ? "Reason, sent to the member by email" : "Reason for this decision"}</span>
+          <textarea name="reason" className="field" rows={3} maxLength={500} required={!suspending}
             defaultValue={retaining || selected.action === "flag" ? selected.context : undefined} />
-        </label>}
+        </label>
         {suspending || removing ? (
           <details>
             <summary className="v6-link cursor-pointer text-sm">Internal note (optional)</summary>

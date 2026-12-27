@@ -67,6 +67,10 @@ async function exportCollection() {
         "invitation-request": "/invite",
         "launch-ending": "/membership",
         "launch-ended": "/membership",
+        "account-suspended": "/contact",
+        "account-restored": "/",
+        "post-hidden": "/contact",
+        "post-restored": "/listing/42",
         "posts-paused": "/my-listings",
         "posts-restored": "/my-listings",
       } as Record<string, string>)[scenario] ?? "/profile/membership";

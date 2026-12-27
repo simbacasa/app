@@ -190,7 +190,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       notifyNewPublication(member, "offer", id, "A test room", journey.attempt)]);
     expect(bodies()).toHaveLength(alreadyPublished ? 1 : 2);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(1);
-    expect(bodies().at(-1)).toContain(alreadyPublished ? "Your membership is active and your home" : "Your home is on the Noticeboard");
+    expect(bodies().at(-1)).toContain(alreadyPublished ? "Your membership is active and your home" : "Your home is on the NoticeGlobe");
   });
   it.each(["paid", "reactivated"] as const)("sends Happy Roar only for a first paid activation (%s)", async notice => {
     const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");

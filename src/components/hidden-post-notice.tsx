@@ -1,3 +1,5 @@
+import { ContactUs } from "@/components/contact-us";
+
 export function HiddenPostNotice({ locale }: { locale: "en" | "de" }) {
   const de = locale === "de";
   return <aside className="card mb-6 space-y-1 bg-paper px-4 py-3" aria-label={de ? "Beitragsstatus" : "Post status"}>
@@ -5,8 +7,6 @@ export function HiddenPostNotice({ locale }: { locale: "en" | "de" }) {
     <p className="text-sm text-ink-soft">
       {de ? "Das SimbaCasa-Team hat deinen Beitrag ausgeblendet. Wenn du Fragen dazu hast, schreib uns." : "The SimbaCasa team has hidden your post. Contact us if you have questions."}
     </p>
-    <a className="v6-link inline-flex min-h-9 items-center" href="mailto:hello@simbacasa.com">
-      {de ? "SimbaCasa kontaktieren" : "Contact SimbaCasa"}
-    </a>
+    <ContactUs label={de ? "SimbaCasa kontaktieren" : "Contact SimbaCasa"} className="v6-link inline-flex min-h-9 items-center" />
   </aside>;
 }

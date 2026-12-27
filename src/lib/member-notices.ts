@@ -1,10 +1,10 @@
 import { publishingEmailPayload } from "./transactional-email/publishing";
-import { experienceNotices } from "./home-sharing-experiences";
+import { experienceNotices, reviewWindowDays } from "./home-sharing-experiences";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
 import { botNotices, membershipBilling, membershipBillingMail, publishingMemberships, users } from "@/db/schema";
-import { toDayNumber, todayInBerlin } from "./dates";
+import { formatDay, toDayNumber, todayInBerlin } from "./dates";
 import { inFreeLaunch } from "./community-activation-policy";
 import { siteUrl } from "./bot";
 import { billingEmailConfigured, billingRecipientCondition, billingRecipientsExist } from "./billing-email";
@@ -232,8 +232,13 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
   for (const row of await experienceNotices(todayInBerlin(now), MAX_SENDS_PER_RUN)) {
     due.push({
       userId: row.user_id, telegramId: Number(row.telegram_id), key: `experience:${row.id}:${row.kind}`,
-      text: [row.as_host ? "How was sharing your home?" : "How was your stay?",
-        "Every shared home has a little story. We'd love to hear yours."].join("\n\n"),
+      text: (row.kind === "reminder" ? [
+        row.as_host ? "Still have a story to tell about sharing your home?" : "Still have a story to tell about your stay?",
+        `You can write your review until ${formatDay(row.end_day + reviewWindowDays - 1)}. A few words are enough.`,
+      ] : [
+        row.as_host ? "How was sharing your home?" : "How was your stay?",
+        "Every shared home has a little story. We'd love to hear yours.",
+      ]).join("\n\n"),
       link: siteUrl(`/experiences/${row.id}`),
     });
   }

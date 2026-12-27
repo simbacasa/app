@@ -177,14 +177,14 @@ export async function listMemberArrangements(member: string, showMemberDetails: 
 }
 
 export async function experienceNotices(today: number, limit: number) {
-  return getSql()<{ id: string; user_id: string; telegram_id: number; as_host: boolean; kind: "invite" | "reminder" }[]>`
+  return getSql()<{ id: string; user_id: string; telegram_id: number; as_host: boolean; end_day: number; kind: "invite" | "reminder" }[]>`
     WITH eligible AS (
       SELECT arrangement_id AS id, max(host_id) AS host_id,max(guest_id) AS guest_id,max(ends_on) AS end_day
       FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND guest_id IS NOT NULL
       GROUP BY arrangement_id
       HAVING count(ends_on)=count(*) AND max(ends_on)<=${today} AND max(ends_on)>${today - reviewWindowDays}
     )
-    SELECT e.id,u.id AS user_id,u.telegram_id,u.id=e.host_id AS as_host,
+    SELECT e.id,u.id AS user_id,u.telegram_id,u.id=e.host_id AS as_host,e.end_day,
       CASE WHEN sent.outcome='sent' THEN 'reminder' ELSE 'invite' END AS kind
     FROM eligible e
     JOIN users u ON u.id IN (e.host_id,e.guest_id)

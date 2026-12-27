@@ -66,7 +66,7 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
       de ? "Die kostenlose Phase für neue Beiträge ist vorbei. Du kannst weiterhin stöbern und andere Mitglieder kontaktieren."
         : "The free publishing period has ended. You can still browse and contact members without a publishing membership.", de ? "Wie es weitergeht" : "What's next", "/membership"],
     combinedOffer: [de ? "Danke für deinen Beitrag! 🦁" : "Thanks for your roar! 🦁",
-      (de ? "Deine Mitgliedschaft ist aktiv und dein Zuhause ist am Schwarzen Brett!" : "Your membership is active and your home is on the Noticeboard!")
+      (de ? "Deine Mitgliedschaft ist aktiv und dein Zuhause ist auf dem NoticeGlobe!" : "Your membership is active and your home is on the NoticeGlobe!")
         + (d.title ? `\n\n${d.title}` : ""), de ? "Meinen Beitrag ansehen" : "View my post", `/listing/${d.id}`],
     combinedSearch: [de ? "Danke für deinen Beitrag! 🦁" : "Thanks for your roar! 🦁",
       de ? "Deine Mitgliedschaft ist aktiv und deine Suche ist online!" : "Your membership is active and your search is out there!",

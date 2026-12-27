@@ -24,6 +24,8 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "membership-continued": seal,
   "posts-grace": { path: "icons/listing-information/dates.png", width: 40 },
   "posts-restored": openDoor,
+  "account-restored": openDoor,
+  "post-restored": openDoor,
   "reactivated-combined-offer": openDoor,
   "reactivated-combined-search": { path: "icons/navigation/explore.png", width: 48 },
   "membership-contract": { path: "icons/listing-information/document.png", width: 40 },

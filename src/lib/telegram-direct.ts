@@ -10,6 +10,12 @@ export function communityMessagePayload(chatId: number, kind: CommunityMessage |
   const copy = communityMessageKinds.includes(kind as CommunityMessage)
     ? telegramCommunityCopy(kind as CommunityMessage, de, details?.id ? { id: details.id, title: details.title } : undefined)
     : membershipNoticeCopy(kind as MembershipNotice, de, details);
+  return directMessagePayload(chatId, copy, de);
+}
+
+export type DirectCopy = { heading: string; body: string; button: string; path: string };
+
+export function directMessagePayload(chatId: number, copy: DirectCopy, de = false) {
   const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "");
   return {
@@ -25,26 +31,43 @@ export function englishCommunityMessage(chatId: number, kind: CommunityMessage |
 }
 
 /** "unreachable" means Telegram can't deliver to this person, so an email may take over. */
-export type CommunityDelivery = "handled" | "unreachable" | "retry";
+export type CommunityDelivery = "handled" | "unreachable" | "retry" | "uncertain";
 
 const longestWaitSeconds = 10;
 
-/** A confirmed send and an ambiguous send both retain their claims. */
 export async function sendCommunityMessage(userId: string, noticeKey: string, kind: CommunityMessage | MembershipNotice,
   options: { details?: NoticeDetails; firstPaidActivation?: boolean } = {}): Promise<CommunityDelivery> {
+  const sticker = ({
+    welcome: process.env.TELEGRAM_WELCOME_STICKER_ID,
+    paid: process.env.TELEGRAM_MEMBERSHIP_STICKER_ID,
+    combinedOffer: options.firstPaidActivation ? process.env.TELEGRAM_MEMBERSHIP_STICKER_ID : undefined,
+    combinedSearch: options.firstPaidActivation ? process.env.TELEGRAM_MEMBERSHIP_STICKER_ID : undefined,
+    connectedGuest: process.env.TELEGRAM_CONNECTION_STICKER_ID,
+    connectedHost: process.env.TELEGRAM_CONNECTION_STICKER_ID,
+  } as Partial<Record<CommunityMessage | MembershipNotice, string>>)[kind];
+  return sendDirect(userId, noticeKey, chatId => englishCommunityMessage(chatId, kind, options.details), { sticker });
+}
+
+/**
+ * A confirmed send and an ambiguous send both retain their claims.
+ * Suspended people hear nothing, except about the suspension itself.
+ */
+export async function sendDirect(userId: string, noticeKey: string,
+  payload: (chatId: number) => ReturnType<typeof directMessagePayload>,
+  { sticker, evenSuspended = false }: { sticker?: string; evenSuspended?: boolean } = {}): Promise<CommunityDelivery> {
   if (!isBotConfigured()) return "unreachable";
   try {
     const db = getDb();
     const [person] = await db.select({ id: users.telegramId, banned: users.isBanned, status: users.botDmStatus })
       .from(users).where(eq(users.id, userId));
-    if (!person || person.banned) return "handled";
+    if (!person || (person.banned && !evenSuspended)) return "handled";
     if (!person.id || person.status === "blocked") return "unreachable";
     const [claim] = await db.insert(botNotices).values({ userId, noticeKey, outcome: "sending" })
       .onConflictDoNothing().returning({ userId: botNotices.userId });
     if (!claim) return "handled";
     const key = and(eq(botNotices.userId, userId), eq(botNotices.noticeKey, noticeKey));
     try {
-      const message = englishCommunityMessage(person.id, kind, options.details);
+      const message = payload(person.id);
       await botCall("sendMessage", message).catch(async error => {
         // Telegram is busy and didn't accept it: wait as told, once, if it's short.
         if (!(error instanceof TelegramError) || error.code !== 429 || (error.retryAfter ?? longestWaitSeconds + 1) > longestWaitSeconds) throw error;
@@ -52,18 +75,10 @@ export async function sendCommunityMessage(userId: string, noticeKey: string, ki
         await botCall("sendMessage", message);
       });
       await db.update(botNotices).set({ outcome: "sent" }).where(key);
-      const sticker = ({
-        welcome: process.env.TELEGRAM_WELCOME_STICKER_ID,
-        paid: process.env.TELEGRAM_MEMBERSHIP_STICKER_ID,
-        combinedOffer: options.firstPaidActivation ? process.env.TELEGRAM_MEMBERSHIP_STICKER_ID : undefined,
-        combinedSearch: options.firstPaidActivation ? process.env.TELEGRAM_MEMBERSHIP_STICKER_ID : undefined,
-        connectedGuest: process.env.TELEGRAM_CONNECTION_STICKER_ID,
-        connectedHost: process.env.TELEGRAM_CONNECTION_STICKER_ID,
-      } as Partial<Record<CommunityMessage | MembershipNotice, string>>)[kind];
       if (sticker) {
         // The text claim is already settled. Never retry a sticker after an ambiguous send.
         await botCall("sendSticker", { chat_id: person.id, sticker }).catch(() => {
-          console.warn("Telegram milestone sticker delivery failed", kind);
+          console.warn("Telegram milestone sticker delivery failed", noticeKey);
         });
       }
     } catch (error) {
@@ -76,10 +91,12 @@ export async function sendCommunityMessage(userId: string, noticeKey: string, ki
         return "retry";
       } else {
         console.warn("Telegram direct notification outcome needs review", noticeKey);
+        return "uncertain";
       }
     }
   } catch {
     console.warn("Telegram direct notification could not be recorded", noticeKey);
+    return "uncertain";
   }
   return "handled";
 }
