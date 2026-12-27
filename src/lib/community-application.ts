@@ -73,6 +73,10 @@ export async function submitCommunityApplication(user: User, input: z.infer<type
           : saveApplicationAnswer(current.applicationProfile, input.motivation, input.question)),
         socialUrl: input.socialUrl === undefined ? current.applicationProfile?.socialUrl ?? null : input.socialUrl,
       },
+      // The form says this answer appears on the profile. The motivation and link stay with the team.
+      ...(input.littleThing ? {
+        profileAnswers: { ...current.profileAnswers, [input.littleThing.prompt]: input.littleThing.answer },
+      } : {}),
       accountEmailRequired: true,
       onboardingProfileAt: current.onboardingProfileAt ?? now,
       houseRulesAcceptedAt: current.houseRulesAcceptedAt ?? now,
