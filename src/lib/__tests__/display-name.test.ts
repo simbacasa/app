@@ -18,3 +18,11 @@ it("allows an unchanged legacy name without treating it as a new name", () => {
   expect(displayNameError(legacy, legacy)).toBeNull();
   expect(displayNameError(legacy + "a", legacy)).toMatch(/16/);
 });
+
+it("refuses names that look like the SimbaCasa team", () => {
+  for (const name of ["SimbaCasa Team", "Simba Casa", "s.i.m.b.a casa", "Admin", "ADMIN 2", "Support", "The Team", "Ｓｉｍｂａｃａｓａ"]) {
+    expect(displayNameError(name), name).toMatch(/SimbaCasa team/);
+  }
+  for (const name of ["Simba", "Casa Lola", "Adminah", "Steamy", "Anna Staffler", "Simona"]) expect(displayNameError(name), name).toBeNull();
+  expect(displayNameError("Admin", "Admin")).toBeNull();
+});

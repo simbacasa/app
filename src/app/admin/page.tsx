@@ -1,7 +1,7 @@
 import { removalOverview, removedMatches, type RemovedMatch } from "@/lib/member-removal";
 import { identityCodeOwners, identityCodesEnabled } from "@/lib/identity-code";
 import { profilePrompts } from "@/lib/profile-prompts";
-import { supportNotificationBlocker } from "@/lib/support-notifications";
+import { reportEmailKey, supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
 import { HqIdentitySandboxActivity, HqIdentitySandboxSummary } from "@/components/hq-identity-sandbox";
 import { identityMethodLabel, identityProviderSwitches, identitySandboxOverview, identitySandboxProviderLabels, identitySandboxStats, manualIdentityRequests } from "@/lib/identity-sandbox-overview";
@@ -69,8 +69,8 @@ function InboxNotification({ dispatch, notifiedAt }: {
   dispatch: { state: EmailDispatchState; attemptedAt: Date; retryAt: Date | null } | null;
   notifiedAt: Date | null;
 }) {
-  const { label, detail } = emailDispatchStatus(dispatch ?? (notifiedAt ? { state: "accepted", attemptedAt: notifiedAt } : null));
-  const retry = dispatch?.retryAt;
+  const { label, detail } = emailDispatchStatus(notifiedAt ? { state: "accepted", attemptedAt: notifiedAt } : dispatch);
+  const retry = notifiedAt ? null : dispatch?.retryAt;
   return <p className="mt-1 text-xs text-ink-muted">
     <strong>Inbox notification · {label}</strong> {detail}
     {retry && <> Next attempt {dateTime(retry)}.</>}
@@ -128,11 +128,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         listing: { id: listings.id, title: listings.title, status: listings.status, hostId: listings.hostId },
         search: { id: housingRequests.id, city: housingRequests.city, status: housingRequests.status },
         reporter: { name: users.name, telegramHandle: users.telegramHandle, email: users.accountEmail },
-        host: { name: host.name, telegramHandle: host.telegramHandle },
+        host: { id: host.id, name: host.name, telegramHandle: host.telegramHandle, isBanned: host.isBanned },
         hostInviter: { name: hostInviter.name, telegramHandle: hostInviter.telegramHandle },
       })
       .from(reports)
-      .leftJoin(billingEmailDispatches, eq(billingEmailDispatches.key, sql`'support:report:' || ${reports.id}::text`))
+      .leftJoin(billingEmailDispatches, eq(billingEmailDispatches.key, reportEmailKey))
       .leftJoin(listings, eq(reports.listingId, listings.id))
       .leftJoin(housingRequests, eq(reports.requestId, housingRequests.id))
       .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
@@ -537,7 +537,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {listing?.title ?? `Home search in ${search?.city ?? ""}`}
                 </Link>}
             {host && <p className="mt-0.5 text-xs text-ink-soft">
-              {report.memberReport ? (deReports ? "Gemeldetes Mitglied:" : "Reported member:") : deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
+              {host.isBanned && <strong>Already suspended. </strong>}{report.memberReport ? (deReports ? "Gemeldetes Mitglied:" : "Reported member:") : deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
               {hostInviter?.name || hostInviter?.telegramHandle ? ` · ${deReports ? "Eingeladen von" : "Invited by"} ${who(hostInviter)}` : ""}
             </p>}
             {report.category && <p className="mt-1 text-sm font-medium">{reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</p>}
@@ -552,7 +552,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {canDoRoutineWork && <details className="mt-4">
               <summary className="cursor-pointer font-medium">Moderation actions</summary>
               <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
-                hostId={listing?.hostId ?? (report.memberReport ? report.reportedMemberId ?? undefined : undefined)} hidden={(listing?.status ?? search?.status) === "hidden"} />
+                hostId={host && !host.isBanned ? host.id : undefined} hidden={(listing?.status ?? search?.status) === "hidden"} />
             </details>}
           </article>
         ))}

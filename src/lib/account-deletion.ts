@@ -47,6 +47,7 @@ import { deletePhoto, isOwnListingUpload } from "./photos";
 import { deleteIdPhoto } from "./id-photo-storage";
 import { requireEnv } from "./env";
 import { offerKey, syncTelegramPost, type PostKey } from "./telegram-posts";
+import { leaveGroup } from "./group-access";
 
 export interface DeletionReport {
   deleted: boolean;
@@ -114,8 +115,8 @@ export async function deleteAccount(userId: string, hq?: {
   const db = getDb();
   const plan = await db.transaction(async (tx) => {
     await billingLock(tx, userId);
-    const [user] = await tx.execute<{ id: string; image: string | null; id_doc_key: string | null; id_selfie_key: string | null }>(
-      sql`SELECT id, image, id_doc_key, id_selfie_key FROM users WHERE id = ${userId} FOR UPDATE`);
+    const [user] = await tx.execute<{ id: string; image: string | null; id_doc_key: string | null; id_selfie_key: string | null; telegram_id: string | null }>(
+      sql`SELECT id, image, id_doc_key, id_selfie_key, telegram_id FROM users WHERE id = ${userId} FOR UPDATE`);
     if (!user || (stillDue && !await stillDue(tx))) return null;
     if (hq) {
       await assertHqMemberTarget(tx, userId, hq.actor);
@@ -155,10 +156,11 @@ export async function deleteAccount(userId: string, hq?: {
 
     const sandboxTasks = await queueSandboxAccountCleanup(tx, userId);
     await tx.delete(users).where(eq(users.id, userId));
-    return { offers: offers.length, searches: searches.length, taskIds: [...queued.map((q) => q.id), ...sandboxTasks], membership };
+    return { offers: offers.length, searches: searches.length, taskIds: [...queued.map((q) => q.id), ...sandboxTasks], membership, telegramId: user.telegram_id };
   });
 
   if (!plan) return { deleted: false, offersRemoved: 0, searchesRemoved: 0, queued: 0, cleanedUp: 0, stillQueued: 0 };
+  if (hq && plan.telegramId) await leaveGroup(Number(plan.telegramId), hq.actor);
   const { done, failed } = await processDeletionCleanup(plan.taskIds);
   if (plan.membership?.cents && plan.membership.email) {
     // The account and its mail queue are gone, so this is sent once, directly.

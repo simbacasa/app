@@ -1,4 +1,4 @@
-import { INTERNATIONAL_PHONE, LABELLED_PHONE, TELEGRAM_NAME } from "./contact-details";
+import { CHAT_OR_PAYMENT_LINK, INTERNATIONAL_PHONE, LABELLED_PHONE, TELEGRAM_NAME } from "./contact-details";
 import { looksLikeAddress, redactAddressLabelsAndCoordinates } from "./property-address";
 import { OFFER_TITLE_LIMIT, shortenGeneratedOfferTitle } from "./offer-title";
 import { utilityStatuses } from "./utilities";
@@ -160,6 +160,7 @@ ${REVIEW_INSTRUCTIONS}`;
 export function redactListingContactDetails(post: string): string {
   return redactAddressLabelsAndCoordinates(post)
     .replace(/https?:\/\/[^\s]+/gi, "[link removed]")
+    .replace(CHAT_OR_PAYMENT_LINK, "[link removed]")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email removed]")
     .replace(TELEGRAM_NAME, "[handle removed]")
     .replace(INTERNATIONAL_PHONE, "[phone removed]")
