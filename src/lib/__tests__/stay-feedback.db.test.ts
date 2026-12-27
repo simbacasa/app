@@ -76,7 +76,7 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
   });
 
   it("flags 'something wasn't right' for the team, tells admins privately, and can be handled", async () => {
-    const { saveFeedback, openFeedbackFlagCount, markFeedbackHandled, feedbackForAdmin } = await lib();
+    const { saveFeedback, openSupportCounts, markFeedbackHandled, feedbackForAdmin } = await lib();
     const { onStayFeedbackFlagged } = await import("@/lib/bot");
     const id = await stay();
     const saved = await saveFeedback(id, "itest_guest", "not_right", "The heating was off the whole week", END_MOMENT);
@@ -90,12 +90,12 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
     expect(text).not.toMatch(/heating/); // the note stays on the site
     expect(dmsTo(880001)).toHaveLength(0); // never the host
 
-    expect(await openFeedbackFlagCount()).toBe(1);
+    expect((await openSupportCounts()).stays).toBe(1);
     // Editing only the note keeps the flag as it is, and doesn't re-alert.
     expect(await saveFeedback(id, "itest_guest", "not_right", "Heating off", dayAfter(1))).toMatchObject({ flagOpened: false });
     expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(true);
     expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(false);
-    expect(await openFeedbackFlagCount()).toBe(0);
+    expect((await openSupportCounts()).stays).toBe(0);
     const [row] = await feedbackForAdmin();
     expect(row).toMatchObject({
       stayId: id, role: "guest", mood: "not_right", note: "Heating off", flagOpen: false,
@@ -103,7 +103,7 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
     });
     // Still "not right" after handling: an edit doesn't reopen it.
     await saveFeedback(id, "itest_guest", "not_right", "Heating off, sorted now", dayAfter(3));
-    expect(await openFeedbackFlagCount()).toBe(0);
+    expect((await openSupportCounts()).stays).toBe(0);
   });
 
   it("reminds each side once, the day after, even without a charging date", async () => {

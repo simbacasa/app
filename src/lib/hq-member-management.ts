@@ -68,8 +68,8 @@ export async function changeMemberSuspension(id: string, actor: string, suspend:
       if (!report) throw new HqMemberError("This report has already been handled.");
     }
     const action = suspend ? (reportId ? "member-moderation-suspended" : "member-suspended") : "member-restored";
-    await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
-      VALUES (${actor}, ${action}, ${id}, ${reason})`);
-    return changes;
+    const [event] = await tx.execute<{ id: string }>(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
+      VALUES (${actor}, ${action}, ${id}, ${reason}) RETURNING id`);
+    return { posts: changes, eventId: String(event.id) };
   });
 }

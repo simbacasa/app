@@ -8,6 +8,7 @@ const actions: Record<string, string> = {
   "request-application-info": "Asked the applicant a question", dismiss: "Dismissed report", "resolve-report": "Resolved report",
   "feedback-handled": "Handled private stay feedback", ban: "Suspended member", "restore-member": "Restored member",
   "member-suspended": "Suspended member", "member-moderation-suspended": "Suspended member after a report", "member-restored": "Restored member", "member-removed": "Removed member",
+  "member-moderation-notice:sent": "Told the member", "member-moderation-notice:needs-review": "Couldn’t reach the member",
   "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review",
 };
 
@@ -35,6 +36,7 @@ const notices: [RegExp, string][] = [
   [/^launch-transition:.*:before$/, "Free posting ends soon"], [/^launch-transition:.*:after$/, "Free posting has ended"],
   [/^membership-ending:/, "Membership ends soon"], [/^membership-ended:/, "Membership has ended"],
   [/^membership-grace-reminder:/, "Posts will be hidden soon"], [/^membership-posts-hidden:/, "Posts are hidden"],
+  [/^post-moderation:/, "Post hidden or restored"], [/^member-moderation:/, "Account suspended or restored"],
   [/^stay-feedback:/, "Private stay feedback"], [/^experience:/, "Stay review reminder"],
 ];
 export const hqNoticeLabel = (key: string) => notices.find(([pattern]) => pattern.test(key))?.[1] ?? plain(key.replace(/:.*$/, ""));

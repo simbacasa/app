@@ -30,7 +30,7 @@ import { getDb, getSql } from "@/db";
 import { billingEmailDispatches, reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
-import { feedbackForAdmin, MOOD_LABEL } from "@/lib/stay-feedback";
+import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdIdentityForm, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
 import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
@@ -184,6 +184,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const withdrawalReviewsEnabled = membershipPaymentsEnabled();
   const declarations = showDeclarations ? await getDb().select().from(membershipDeclarations)
     .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
+  const openSupport = owner && showReports ? await openSupportCounts() : null;
   const openFlags = feedback.filter((f) => f.flagOpen).length;
 
   const open = rows.filter((r) => r.report.status === "open");
@@ -300,6 +301,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <h2 className="v6-h2 mt-4">Needs attention</h2>
       {overdueIdentityCleanup > 0 && <p role="status" className="mt-3 border border-line p-3 text-sm">
         {overdueIdentityCleanup} identity evidence deletion tasks have been unresolved for at least 24 hours. Check the private cleanup queue.
+      </p>}
+      {openFlags > 0 && <p role="status" className="mt-3 border-2 border-delete bg-paper p-3">
+        <strong>{openFlags === 1 ? "A member said something wasn’t right after a stay." : `${openFlags} times, members said something wasn’t right after a stay.`}</strong>{" "}
+        <Link className="v6-link" href="/admin?view=reports&supportTab=stays">Have a look</Link>
       </p>}
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>Applications ready for review</dt>
@@ -483,7 +488,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
         {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "General feedback"], ["stays", "Private stay feedback"]] as const).map(([key, label]) =>
           <Link key={key} href={`/admin?view=reports&supportTab=${key}`} aria-current={tab === key ? "page" : undefined}
-            className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}</Link>)}
+            className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}{openSupport && openSupport[key] > 0 ? ` (${openSupport[key]})` : ""}</Link>)}
       </nav>
       {(tab === "support" || tab === "feedback") && <div className="mt-4 space-y-3">
         {!contacts.length && <p className="text-ink-muted">No entries yet.</p>}

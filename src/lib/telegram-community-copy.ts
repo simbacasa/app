@@ -6,8 +6,8 @@ const messages = {
     ["Hey, willkommen bei SimbaCasa! 🦁", "Hier halten wir dich auf dem Laufenden.", "SimbaCasa öffnen", "/"],
   ],
   help: [
-    ["Hello from SimbaCasa! 🦁", "I only send updates, so I can't answer questions here. Write to hello@simbacasa.com and someone from our team will help.", "Open SimbaCasa", "/"],
-    ["Hallo von SimbaCasa! 🦁", "Ich schicke nur Neuigkeiten und kann hier keine Fragen beantworten. Schreib an hello@simbacasa.com, dann hilft dir jemand aus unserem Team.", "SimbaCasa öffnen", "/"],
+    ["Hello from SimbaCasa! 🦁", "I only send updates, so I can't answer questions here. Contact us on our website and someone from our team will help.", "Contact us", "/contact"],
+    ["Hallo von SimbaCasa! 🦁", "Ich schicke nur Neuigkeiten und kann hier keine Fragen beantworten. Schreib uns über unsere Website, dann hilft dir jemand aus unserem Team.", "Kontakt", "/contact"],
   ],
   submitted: [
     ["Thanks for applying! 🦁", "Someone from our team will personally review your application and get back to you.", "My application", "/join"],
@@ -54,8 +54,8 @@ const messages = {
     ["Ein Zuhause geteilt. 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],
   ],
   offer: [
-    ["Your home is on the Noticeboard! 🏠", "", "View my post", "/listing/"],
-    ["Dein Zuhause ist am Schwarzen Brett! 🏠", "", "Meinen Beitrag ansehen", "/listing/"],
+    ["Your home is on the NoticeGlobe! 🏠", "", "View my post", "/listing/"],
+    ["Dein Zuhause ist auf dem NoticeGlobe! 🏠", "", "Meinen Beitrag ansehen", "/listing/"],
   ],
   search: [
     ["Your search is out there! ☀️", "", "View my search", "/requests/"],

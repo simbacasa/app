@@ -678,5 +678,85 @@
       "window": "SimbaCasa news",
       "preheader": "You can still browse and contact members."
     }
+  },
+  "account-suspended": {
+    "en": {
+      "label": "Account suspended",
+      "subject": "Your SimbaCasa account is suspended",
+      "heading": "Your account is suspended",
+      "intro": "You can’t use the community for now and other members can’t see your posts.\n\nIf you have questions or think this is a mistake, contact us.",
+      "action": "Contact us",
+      "window": "Your account",
+      "preheader": "What this means and how to reach us."
+    },
+    "de": {
+      "label": "Account suspended",
+      "subject": "Your SimbaCasa account is suspended",
+      "heading": "Your account is suspended",
+      "intro": "You can’t use the community for now and other members can’t see your posts.\n\nIf you have questions or think this is a mistake, contact us.",
+      "action": "Contact us",
+      "window": "Your account",
+      "preheader": "What this means and how to reach us."
+    }
+  },
+  "account-restored": {
+    "en": {
+      "label": "Account restored",
+      "subject": "Your SimbaCasa account is open again",
+      "heading": "Good to have you back!",
+      "intro": "Your SimbaCasa account is open again.",
+      "action": "Open SimbaCasa",
+      "window": "Your account",
+      "preheader": "You can use SimbaCasa again."
+    },
+    "de": {
+      "label": "Account restored",
+      "subject": "Your SimbaCasa account is open again",
+      "heading": "Good to have you back!",
+      "intro": "Your SimbaCasa account is open again.",
+      "action": "Open SimbaCasa",
+      "window": "Your account",
+      "preheader": "You can use SimbaCasa again."
+    }
+  },
+  "post-hidden": {
+    "en": {
+      "label": "Post hidden by SimbaCasa",
+      "subject": "We’ve hidden your post",
+      "heading": "We’ve hidden your post",
+      "intro": "Your home offer is hidden from other members for now.\n\nIf you have questions or think this is a mistake, contact us.",
+      "action": "Contact us",
+      "window": "Your post",
+      "preheader": "Why it’s hidden and how to reach us."
+    },
+    "de": {
+      "label": "Post hidden by SimbaCasa",
+      "subject": "We’ve hidden your post",
+      "heading": "We’ve hidden your post",
+      "intro": "Your home offer is hidden from other members for now.\n\nIf you have questions or think this is a mistake, contact us.",
+      "action": "Contact us",
+      "window": "Your post",
+      "preheader": "Why it’s hidden and how to reach us."
+    }
+  },
+  "post-restored": {
+    "en": {
+      "label": "Post restored by SimbaCasa",
+      "subject": "Your post is no longer hidden",
+      "heading": "Your post is no longer hidden",
+      "intro": "Your home offer is online again.",
+      "action": "View my post",
+      "window": "Your post",
+      "preheader": "Have a look at your post."
+    },
+    "de": {
+      "label": "Post restored by SimbaCasa",
+      "subject": "Your post is no longer hidden",
+      "heading": "Your post is no longer hidden",
+      "intro": "Your home offer is online again.",
+      "action": "View my post",
+      "window": "Your post",
+      "preheader": "Have a look at your post."
+    }
   }
 }

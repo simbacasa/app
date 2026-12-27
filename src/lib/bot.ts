@@ -213,23 +213,6 @@ export async function retryApplicationNews(now = new Date()) {
   }
 }
 
-/** Moderation notices must still be deliverable after access is suspended. */
-export async function notifyModerationSuspension(userId: string, explanation: string): Promise<boolean> {
-  if (!isBotConfigured()) return false;
-  try {
-    const chatId = await telegramIdOf(userId);
-    if (!chatId) return false;
-    await botCall("sendMessage", {
-      chat_id: chatId, parse_mode: "HTML",
-      text: `<b>Your SimbaCasa account has been suspended</b>\n\n${escapeHtml(explanation)}\n\nIf you have questions, contact hello@simbacasa.com.`,
-      link_preview_options: { is_disabled: true },
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function onCommunityActivated(userId: string) {
   await onMemberApproved(userId);
 }
@@ -338,7 +321,7 @@ export async function handleUpdate(update: TelegramUpdate) {
         chat_id: request.user_chat_id, parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
         text: person?.memberStatus === "rejected"
-          ? "Thanks for asking to join the group. It’s for SimbaCasa members, and we couldn’t approve your application. If you think that’s a mistake, write to hello@simbacasa.com."
+          ? `Thanks for asking to join the group. It’s for SimbaCasa members, and we couldn’t approve your application. If you think that’s a mistake, contact us.\n\n${siteUrl("/contact")}`
           : person?.memberStatus === "member"
           ? `Thanks for asking to join the group. Your application is approved. Finish joining SimbaCasa and we’ll let you in.\n\n${siteUrl("/join")}`
           : person
@@ -349,7 +332,7 @@ export async function handleUpdate(update: TelegramUpdate) {
     return;
   }
 
-  // Private messages: there's no conversation. Start gets a hello, anything else gets our email address.
+  // Private messages: there's no conversation. Start gets a hello, anything else gets our contact form.
   const message = update.message;
   if (message && message.chat.type === "private") {
     // Pressing Start means the bot may write to them: remember it.

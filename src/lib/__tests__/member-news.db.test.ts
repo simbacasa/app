@@ -123,11 +123,12 @@ describe.skipIf(!hasTestDatabase)("news a person has to hear", () => {
     await write("/start");
     await write("How do I cancel?");
     expect(bodies()[0]).toContain("We'll keep you posted here.");
-    expect(bodies()[1]).toContain("hello@simbacasa.com");
+    expect(bot.sends()[1].params).toMatchObject({ reply_markup: { inline_keyboard: [[{ text: "Contact us", url: expect.stringMatching(/\/contact$/) }]] } });
     const join = () => handleUpdate({ update_id: 2, chat_join_request: { chat: { id: -100900 }, from: { id: 990101 }, user_chat_id: 990101 } });
     await db`update users set member_status='rejected' where id=${person}`;
     await join();
     expect(bodies()[2]).toContain("couldn’t approve your application");
+    expect(bodies()[2]).toContain("/contact");
     await db`update users set member_status='member', community_activation_required=true where id=${person}`;
     await join();
     expect(bodies()[3]).toContain("Finish joining");

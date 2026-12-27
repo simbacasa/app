@@ -234,7 +234,7 @@ export function PublishingSuccess({ kind, postId, publicSharing, launchPost, onN
       </Link>
       <MyPostsLink className="btn btn-secondary" onNavigate={onNavigate}>My Posts</MyPostsLink>
     </>}>
-      <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."}</p>
+      <p>{offer ? "Your home is now on the NoticeGlobe." : "The community can now see what kind of home you're looking for."}</p>
       {launchPost && <p>It stays free, even after our free launch weeks.</p>}
     </CompletionBody>
     {publicSharing && <div className="flex justify-center px-4 pb-4">

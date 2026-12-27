@@ -19,7 +19,7 @@
  */
 import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { getDb } from "@/db";
+import { getDb, getSql } from "@/db";
 import { stayFeedback, stays, users } from "@/db/schema";
 import { todayInBerlin } from "./dates";
 import { stayForReview, type Person } from "./stays";
@@ -233,10 +233,14 @@ export async function feedbackForAdmin(limit = 200): Promise<FeedbackForAdmin[]>
   });
 }
 
-export async function openFeedbackFlagCount(): Promise<number> {
-  const [row] = await getDb().select({ n: sql<number>`count(*)::int` }).from(stayFeedback)
-    .where(eq(stayFeedback.flagOpen, true));
-  return row?.n ?? 0;
+/** What waits for the team under Support & Reports in HQ. */
+export async function openSupportCounts(): Promise<{ support: number; reports: number; feedback: number; stays: number }> {
+  const [row] = await getSql()<{ support: number; reports: number; feedback: number; stays: number }[]>`SELECT
+    (SELECT count(*)::int FROM support_requests WHERE status='new' AND topic<>'feedback') AS support,
+    (SELECT count(*)::int FROM reports WHERE status='open') AS reports,
+    (SELECT count(*)::int FROM support_requests WHERE status='new' AND topic='feedback') AS feedback,
+    (SELECT count(*)::int FROM stay_feedback WHERE flag_open) AS stays`;
+  return row;
 }
 
 /** An admin looked into a "not right" answer. Returns false if there was no open flag. */

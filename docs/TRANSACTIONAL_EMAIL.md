@@ -89,7 +89,7 @@ The shared delivery renderer sends one edition. The English community language i
 
 For a historically queued community email with an English edition, the renderer uses it. A German-only historical community message enters the existing delivery review state so its member, dates or links are not guessed or dropped. A German-only historical legal/payment record retains its original wording where no English edition was saved. No email appends another language or a placeholder.
 
-Before enabling automatic German documents, legal must approve the required events, the durable format and delivery method, and equivalent wording for each applicable contract version. A link to mutable terms does not replace the accepted terms snapshot. The existing downloadable confirmation and the delivered contract continue to use the accepted record. The local export generates 35 English launch previews and the retained German legal and payment editions with standalone plain text. Preview documents are synthetic and are not an approved attachment or a delivery change.
+Before enabling automatic German documents, legal must approve the required events, the durable format and delivery method, and equivalent wording for each applicable contract version. A link to mutable terms does not replace the accepted terms snapshot. The existing downloadable confirmation and the delivered contract continue to use the accepted record. The local export generates 39 English launch previews and the retained German legal and payment editions with standalone plain text. Preview documents are synthetic and are not an approved attachment or a delivery change.
 
 ## V1.0 email rendering audit
 
