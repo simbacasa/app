@@ -14,7 +14,7 @@ import { listingGraceExists, paidListingVisibility } from "./listing-visibility-
  * Other members are never blocked by the lock.
  */
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import { availabilityBlocks, housingRequests, listings, publicationAttempts, users } from "@/db/schema";
 import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
@@ -91,7 +91,7 @@ export function countActive(db: Executor, kind: PostKind, userId: string, except
 
 /** Serialise all availability and publishing writes from the same member. */
 export async function withPostOwnerLock<T>(userId: string, write: (tx: Tx) => Promise<T>): Promise<T> {
-  return getDb().transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`);
     return write(tx);
   });

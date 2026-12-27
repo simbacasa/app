@@ -24,19 +24,19 @@
       "label": "Verify email address",
       "subject": "Confirm your email address",
       "heading": "Confirm your email address",
-      "intro": "Confirm your email address to continue. This link is valid for 30 minutes.\n\nIf you didn’t request this, you can ignore this email.",
+      "intro": "Confirm your email address to continue. This link is valid for 24 hours.\n\nIf you didn’t request this, you can ignore this email.",
       "action": "Confirm my email",
       "window": "Email confirmation",
-      "preheader": "Your confirmation link is valid for 30 minutes."
+      "preheader": "Your confirmation link is valid for 24 hours."
     },
     "de": {
       "label": "Verify email address",
       "subject": "Bestätige deine E-Mail-Adresse",
       "heading": "Bestätige deine E-Mail-Adresse",
-      "intro": "Bestätige deine E-Mail-Adresse, um fortzufahren. Der Link ist 30 Minuten gültig.\n\nWenn du den Link nicht angefordert hast, kannst du diese E-Mail ignorieren.",
+      "intro": "Bestätige deine E-Mail-Adresse, um fortzufahren. Der Link ist 24 Stunden gültig.\n\nWenn du den Link nicht angefordert hast, kannst du diese E-Mail ignorieren.",
       "action": "E-Mail bestätigen",
       "window": "E-Mail-Bestätigung",
-      "preheader": "Dein Bestätigungslink ist 30 Minuten gültig."
+      "preheader": "Dein Bestätigungslink ist 24 Stunden gültig."
     }
   },
   "ready-to-join": {

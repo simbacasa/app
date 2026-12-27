@@ -15,6 +15,8 @@ const connectionString = process.env.DATABASE_URL;
 declare global {
   // eslint-disable-next-line no-var
   var __simbacasaSql: ReturnType<typeof postgres> | undefined;
+  // eslint-disable-next-line no-var
+  var __simbacasaServiceSql: ReturnType<typeof postgres> | undefined;
 }
 
 function databaseUrl(): string {
@@ -38,6 +40,18 @@ function client() {
 
 export function getDb() {
   return drizzle(client(), { schema });
+}
+
+/**
+ * For transactions that ask another service (Telegram, Didit, Stripe, R2) something
+ * before they finish. They have their own connections, so a slow answer only holds
+ * up work that needs the same service and never the pages everyone else is reading.
+ */
+export function getServiceDb() {
+  // The PGlite test database needs everything on its one connection. See client().
+  if (Number(process.env.DATABASE_POOL_MAX) === 1) return getDb();
+  globalThis.__simbacasaServiceSql ??= postgres(databaseUrl(), { prepare: false, idle_timeout: 20 });
+  return drizzle(globalThis.__simbacasaServiceSql, { schema });
 }
 
 /** An independently committed write must not wait on the calling transaction's pool. */

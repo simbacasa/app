@@ -1,3 +1,5 @@
+import { catchUpOnVisit } from "@/lib/catch-up";
+import { after } from "next/server";
 import { SharePost } from "@/components/post-sharing";
 import { activeSharedPostOwner } from "@/lib/shared-posts";
 import { accommodationQuote, browsingRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
@@ -57,6 +59,7 @@ import { explorePublishingCopy } from "@/lib/explore-copy";
 
 export const metadata = { title: "Explore · SimbaCasa" };
 export const dynamic = "force-dynamic";
+export const maxDuration = 180; // catchUpOnVisit() runs after the page
 
 const PAGE = 12;
 type Raw = Record<string, string | string[] | undefined>;
@@ -79,6 +82,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
   if (viewer.isBanned) notFound();
   requireVerifiedMarketplace(viewer, exploreHref(tab, raw), locale === "de");
+  after(() => catchUpOnVisit());
   const canFilterSwaps = Boolean(viewer && isMember(viewer) && !viewer.isBanned);
   const scalar = (key: string) => typeof raw[key] === "string" ? raw[key] as string : undefined;
   const roomTypes = readHomeTypes(scalar("roomType"));

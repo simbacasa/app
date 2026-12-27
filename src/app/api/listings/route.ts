@@ -1,3 +1,4 @@
+import { catchUp } from "@/lib/catch-up";
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-drafts";
 import { syncListingPost } from "@/lib/bot";
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
         return saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx);
       });
     if (created) after(() => enqueueArtworkForPost("offer", id));
-    if (created) after(() => syncListingPost(id));
+    if (created) after(async () => { await syncListingPost(id); await catchUp(); });
     if (created) after(async () => { await notifyListingMatches(id); });
     if (created) after(async () => {
       await notifyNewPublication(user.id, "offer", id, data.title, attempt);
