@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { requestAccountEmail, verifyAccountEmail } from "../account-email";
+import { accountEmailRefused, requestAccountEmail, verifyAccountEmail } from "../account-email";
 
 const owner = "itest_account_email_owner";
 const other = "itest_account_email_other";
@@ -35,4 +35,18 @@ it.skipIf(!hasTestDatabase)("expires, resends and consumes a challenge once, the
   const [account] = await sql!`SELECT account_email, account_email_verified_at FROM users WHERE id = ${owner}`;
   expect(account.account_email).toBe(email);
   expect(account.account_email_verified_at).toBeTruthy();
+});
+
+it.skipIf(!hasTestDatabase)("knows when the provider refused the latest confirmation email", async () => {
+  const challenge = await requestAccountEmail(other, "refused@example.com");
+  expect(challenge.status).toBe("send");
+  expect(await accountEmailRefused(other)).toBe(false);
+  await sql!`INSERT INTO billing_email_dispatches (key, state, attempted_at)
+    SELECT 'verify-account:' || token_hash, 'retry-quota', now() FROM account_email_challenges WHERE user_id = ${other}`;
+  expect(await accountEmailRefused(other)).toBe(true);
+  await sql!`UPDATE billing_email_dispatches SET state = 'accepted'
+    WHERE key IN (SELECT 'verify-account:' || token_hash FROM account_email_challenges WHERE user_id = ${other})`;
+  expect(await accountEmailRefused(other)).toBe(false);
+  await sql!`DELETE FROM billing_email_dispatches WHERE key IN
+    (SELECT 'verify-account:' || token_hash FROM account_email_challenges WHERE user_id = ${other})`;
 });

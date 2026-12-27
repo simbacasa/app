@@ -14,6 +14,7 @@ import { redirect } from "next/navigation";
 import { canSubmitIdentity, hasAcceptedOnboarding, needsApplicationInvitation } from "@/lib/onboarding-progress";
 import { onboardingReturnPath, publishingReturnPath } from "@/lib/onboarding-return";
 import { needsIdCheckToPublish } from "@/lib/session";
+import { checkCommunityAccess } from "@/lib/onboarding";
 import { telegramCommunityStatus } from "@/lib/telegram-community";
 import { botCanMessage, botUsername } from "@/lib/bot-messages";
 import { BotMessagesStep } from "./bot-messages-step";
@@ -75,6 +76,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
     return <ApplicationFollowupForm question={viewer.applicationFollowupQuestion}
       requestedAt={viewer.applicationFollowupRequestedAt} de={de} retry={followup === "retry"} returnTo="join" />;
   }
+  // Keep the invitation from the first visit, so closing the page before the first answer doesn't lose it.
+  if (needsInvite && referred && inviter?.id !== viewer.id) await checkCommunityAccess(viewer, code);
   if (eligibleForActivation(viewer)) redirect(`/join/activate?${new URLSearchParams({ next: returnTo, ...language })}`);
   const publishing = publishingReturnPath(returnTo);
   if (publishing && !viewer.isBanned && viewer.memberStatus === "member"

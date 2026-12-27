@@ -1,6 +1,5 @@
-import { after } from "next/server";
 import { accountEmailDeliveryAvailable } from "@/lib/billing-email";
-import { accountEmailInput, requestAccountEmail, sendAccountEmailLink } from "@/lib/account-email";
+import { accountEmailInput, accountEmailRefused, requestAccountEmail, sendAccountEmailLink } from "@/lib/account-email";
 import { authErrorResponse, requireUser } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -13,7 +12,10 @@ export async function POST(request: Request) {
     if (result.status === "unavailable") return Response.json({ code: "unavailable" }, { status: 409 });
     if (result.status === "wait") return Response.json({ code: "wait" }, { status: 429 });
     const deliveryReady = accountEmailDeliveryAvailable(parsed.data);
-    if (result.status === "send") after(() => sendAccountEmailLink(result.email, result.token));
+    if (result.status === "send") await sendAccountEmailLink(result.email, result.token);
+    if (deliveryReady && result.status !== "verified" && await accountEmailRefused(user.id)) {
+      return Response.json({ code: "not-sent" }, { status: 503 });
+    }
     return Response.json({ code: result.status, deliveryReady });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ code: "unavailable" }, { status: 503 });

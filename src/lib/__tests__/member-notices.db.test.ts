@@ -278,6 +278,8 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       await (index === 0 ? confirmEmail() : approve());
       expect(mails).toHaveLength(index);
       expect(bodies().filter(body => body.includes("Good news! 🦁"))).toHaveLength(index);
+      // Approved before the address is confirmed: they hear about it and what is left to do.
+      expect(bodies().filter(body => body.includes("You're nearly in! 🦁"))).toHaveLength(index);
       await (index === 0 ? approve() : confirmEmail());
       await Promise.all([onMemberApproved(id), onMemberApproved(id)]);
       expect(mails).toHaveLength(index + 1);

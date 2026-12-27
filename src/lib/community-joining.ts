@@ -24,6 +24,27 @@ export class JoiningCheckoutError extends Error {}
 const MIN_PAID_JOINING_CENTS = 100;
 const HISTORICAL_MIN_PAID_JOINING_CENTS = 50;
 
+/** A finished checkout whose payment was refused afterwards, such as a bank debit. */
+async function paymentRefused(client: Stripe, session: Stripe.Checkout.Session) {
+  const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  const intent = intentId ? await client.paymentIntents.retrieve(intentId) : null;
+  return Boolean(intent && ["canceled", "requires_payment_method"].includes(intent.status));
+}
+
+/** Whether the payment someone is waiting for has failed. If Stripe can't tell us, they keep waiting. */
+export async function joiningPaymentFailed(userId: string) {
+  if (!joiningCheckoutEnabled()) return false;
+  try {
+    const [payment] = await getDb().select().from(communityJoiningPayments).where(eq(communityJoiningPayments.userId, userId));
+    if (!payment || payment.paidAt) return false;
+    const client = stripe();
+    const session = await client.checkout.sessions.retrieve(payment.checkoutId);
+    return session.status === "complete" && session.payment_status === "unpaid" && await paymentRefused(client, session);
+  } catch {
+    return false;
+  }
+}
+
 export async function beginJoiningCheckout(userId: string, locale: MembershipLocale, returnTo?: string | null, cents: number = JOINING_CENTS) {
   if (cents % 100 !== 0 || cents < MIN_PAID_JOINING_CENTS || cents > MAX_JOINING_CENTS) throw new JoiningCheckoutError("amount");
   if (!joiningCheckoutEnabled()) throw new JoiningCheckoutError("unavailable");
@@ -44,9 +65,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
       const session = await client.checkout.sessions.retrieve(previous.checkoutId);
       if (session.status === "complete") {
         if (session.payment_status === "paid") throw new JoiningCheckoutError("pending");
-        const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-        const intent = intentId ? await client.paymentIntents.retrieve(intentId) : null;
-        if (!intent || !["canceled", "requires_payment_method"].includes(intent.status)) throw new JoiningCheckoutError("pending");
+        if (!await paymentRefused(client, session)) throw new JoiningCheckoutError("pending");
       }
       if (session.status === "open" && session.url && previous.approvalAt.getTime() === approvalAt.getTime()
         && session.amount_total === cents && session.locale === checkoutLocale && session.metadata?.joiningTaxMode === taxMode) return session.url;

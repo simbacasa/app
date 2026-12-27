@@ -15,6 +15,12 @@ export function accountEmailNeeded(user: AccountEmailProgress): boolean {
   return user.accountEmailRequired === true && !user.accountEmailVerifiedAt;
 }
 
+/** The team said yes and only the email address is left to confirm before activation. */
+export function approvedAwaitingEmail(user: AccountEmailProgress & Pick<User, "memberStatus" | "idCheckStatus" | "isBanned" | "communityApprovedAt" | "communityActivatedAt">): boolean {
+  return !user.isBanned && user.memberStatus === "member" && user.idCheckStatus === "verified"
+    && Boolean(user.communityApprovedAt) && !user.communityActivatedAt && accountEmailNeeded(user);
+}
+
 export function onboardingReady(user: Progress & Pick<User, "memberStatus" | "idCheckStatus" | "isBanned"> & AccountEmailProgress): boolean {
   return !user.isBanned && user.memberStatus === "member"
     && user.idCheckStatus === "verified" && hasAcceptedOnboarding(user) && !accountEmailNeeded(user) && !communityActivationPending(user);

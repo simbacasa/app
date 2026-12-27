@@ -4,11 +4,13 @@ import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { useState } from "react";
 import { useKeepChecking } from "./use-keep-checking";
 
-export function AccountEmailForm({ address, pending, initialAddress, de = false }: { address?: string; pending?: string; initialAddress?: string; de?: boolean }) {
+export function AccountEmailForm({ address, pending, initialAddress, refused = false, de = false }: { address?: string; pending?: string; initialAddress?: string; refused?: boolean; de?: boolean }) {
   const [email, setEmail] = useState(pending || address || initialAddress || "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [awaiting, setAwaiting] = useState(pending);
+  const notSent = de ? "Wir konnten die E-Mail gerade nicht senden. Bitte versuche es später noch einmal."
+    : "We couldn’t send the email just now. Please try again later.";
   const confirmed = Boolean(awaiting) && address === awaiting && pending !== awaiting;
   useKeepChecking(Boolean(awaiting) && !confirmed);
   async function submit(event: React.FormEvent) {
@@ -20,10 +22,11 @@ export function AccountEmailForm({ address, pending, initialAddress, de = false 
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, de }),
       });
       const result = await response.json();
-      if (response.ok && result.code !== "verified") setAwaiting(email.trim().toLowerCase());
+      if ((response.ok && result.code !== "verified") || result.code === "not-sent") setAwaiting(email.trim().toLowerCase());
       setMessage(result.code === "verified" ? (de ? "Diese Adresse ist bereits bestätigt." : "This address is already verified.")
         : response.status === 409 && result.code === "unavailable"
           ? accountEmailUnavailableMessage(de)
+        : result.code === "not-sent" ? notSent
         : !response.ok ? (result.code === "wait"
           ? (de ? "Bitte warte einen Moment." : "Please wait a minute before trying again.")
           : (de ? "Diese Adresse konnte nicht gespeichert werden. Prüfe sie bitte." : "We couldn’t save this address. Check it and try again."))
@@ -42,7 +45,7 @@ export function AccountEmailForm({ address, pending, initialAddress, de = false 
     <p className="text-left text-sm text-ink-muted">{de ? "Damit dein Konto unabhängig von Telegram erreichbar bleibt." : "To keep your account accessible, independently of Telegram."}</p>
     <button className="btn btn-primary" type="submit" disabled={busy}>{pending === email
       ? (de ? "Bestätigung erneut senden" : "Resend confirmation") : (de ? "Bestätigungslink senden" : "Send confirmation link")}</button>
-    {(confirmed || message) && <p className="text-sm" role="status">{confirmed
-      ? (de ? "Deine E-Mail-Adresse ist bestätigt." : "Your email address is verified.") : message}</p>}
+    {(confirmed || message || refused) && <p className="text-sm" role="status">{confirmed
+      ? (de ? "Deine E-Mail-Adresse ist bestätigt." : "Your email address is verified.") : message || notSent}</p>}
   </form>;
 }

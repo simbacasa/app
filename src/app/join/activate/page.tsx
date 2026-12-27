@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { ConsumeJoiningWelcome } from "@/components/consume-joining-welcome";
 import { eligibleForActivation } from "@/lib/community-activation-policy";
-import { joiningCheckoutEnabled } from "@/lib/community-joining";
+import { joiningCheckoutEnabled, joiningPaymentFailed } from "@/lib/community-joining";
 import { currentUser } from "@/lib/session";
 import { CommunityActivationActions, CommunityActivationWindow } from "@/components/community-activation-window";
 
@@ -35,17 +35,23 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
     </CommunityActivationWindow>;
   }
   if (!eligibleForActivation(user)) redirect(onboardingEntryPath(user, next, de));
-  const pending = query.status === "return" || query.status === "pending";
+  const returned = query.status === "return" || query.status === "pending";
+  const failed = returned && await joiningPaymentFailed(user.id);
+  const pending = returned && !failed;
   const checkout = joiningCheckoutEnabled() && query.status !== "unavailable";
   const vatNote = joiningTaxNote(de ? "de" : "en");
   return <CommunityActivationWindow de={de} centred={pending}>
       {pending && <JoiningPaymentStatus de={de} />}
+      {failed && <p role="status">{de ? "Deine Zahlung hat nicht geklappt. Du kannst es noch einmal versuchen oder ohne Beitrag beitreten."
+        : "Your payment didn’t go through. You can try again or join without contributing."}</p>}
       {query.status === "cancelled" && <p role="status">{de ? "Du kannst die Zahlung jederzeit fortsetzen." : "You can resume checkout whenever you’re ready."}</p>}
       {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."
         : "Please choose €0 or a whole-euro amount from €1 to €1,000."}</p>}
-      {query.status === "unavailable" && <ContactUs topic="account" context="activation" />}
-      {query.status === "unavailable" && joiningCheckoutEnabled() &&
-        <Link href={`/join/activate?${resume}`} className="v6-link">{de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
+      {query.status === "unavailable" && <div className="flex flex-wrap items-center gap-x-6">
+        {joiningCheckoutEnabled() && <Link href={`/join/activate?${resume}`} className="v6-link inline-flex min-h-11 items-center">
+          {de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
+        <ContactUs topic="account" context="activation" />
+      </div>}
       {!pending && <section className="space-y-3 border-t border-petrol/20 pt-3 sm:space-y-4 sm:pt-4"
         aria-label={de ? "Einmaliger Beitrag" : "One-time contribution"}>
         {checkout ? <JoiningContributionIntro de={de} /> : <p>{de ? "Eine Zahlung ist gerade nicht möglich. Du kannst ohne Beitrag beitreten."

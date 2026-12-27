@@ -17,6 +17,10 @@ const messages = {
     ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
     ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
   ],
+  confirmEmail: [
+    ["You're nearly in! 🦁", "Your application has been approved. Confirm your email address and you can activate your profile.", "Confirm my email", "/account-email"],
+    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Bestätige noch deine E-Mail-Adresse, dann kannst du dein Profil aktivieren.", "E-Mail-Adresse bestätigen", "/account-email"],
+  ],
   readyToJoin: [
     ["Good news! 🦁", "Your application has been approved. We're happy to have you with us!", "Activate my profile", "/join/activate"],
     ["Gute Nachrichten! 🦁", "Deine Bewerbung wurde angenommen. Schön, dass du dabei bist!", "Profil aktivieren", "/join/activate"],

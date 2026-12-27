@@ -76,7 +76,7 @@ export async function startStripeIdentity(config: Config, attemptKey: string, ca
   if (session.metadata?.simba_attempt !== opaque || session.options?.document?.require_matching_selfie !== true) {
     throw new Error("Unexpected Identity session configuration.");
   }
-  if (session.status !== "requires_input" || !session.url || session.redaction || normaliseStripeIdentity(session).failureReason === "human-review"
+  if (session.status !== "requires_input" || !session.url || session.redaction
     || normaliseStripeIdentity(session).failureReason === "consent-declined") return null;
   const hosted = new URL(session.url);
   if (hosted.origin !== "https://verify.stripe.com" || hosted.username || hosted.password) throw new Error("Unexpected Identity redirect.");
@@ -86,8 +86,8 @@ export async function startStripeIdentity(config: Config, attemptKey: string, ca
 function normalisedFailure(code: string | null): IdentityFailureReason {
   if (code === "consent_declined") return "consent-declined";
   if (code === "country_not_supported" || code === "document_type_not_supported") return "unsupported-document";
-  if (code === "abandoned" || code === "document_expired" || code === "device_not_supported") return "retryable";
-  return "human-review";
+  // Nobody reviews a check at Stripe, so an unreadable photo or a selfie that doesn't match means another go.
+  return "retryable";
 }
 
 export function normaliseStripeIdentity(session: Stripe.Identity.VerificationSession): ProviderReading {

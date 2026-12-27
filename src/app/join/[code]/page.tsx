@@ -29,7 +29,7 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
           {de ? "Bitte die Person, die dich eingeladen hat, um einen neuen Link." : "Ask the person who invited you for a new link."}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link href={de ? "/?lang=de#noticeglobe-heading" : "/#noticeglobe-heading"} className="v6-link">{de ? "Unsere Welt entdecken" : "Discover our world"}</Link>
+          <Link href={de ? "/?lang=de&browse=1#noticeglobe-heading" : "/?browse=1#noticeglobe-heading"} className="v6-link">{de ? "Unsere Welt entdecken" : "Discover our world"}</Link>
         </div>
       </div>
     );
