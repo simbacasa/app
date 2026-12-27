@@ -45,6 +45,7 @@ import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, support
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
 import { usePublishingExtraction } from "./use-publishing-extraction";
+import { CONFIRM_DRAFT_DATES, ConfirmDraftDates } from "./confirm-draft-dates";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import type { SearchListingDraft } from "@/lib/listing-draft";
 import { PlaceInput } from "./place-input";
@@ -139,6 +140,11 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const [periodKeys, setPeriodKeys] = useState<string[]>([]);
 
+  // The dates the member still has to confirm. Changing them counts as confirming.
+  const [datesToConfirm, setDatesToConfirm] = useState<string | null>(null);
+  const confirmDates = datesToConfirm !== null && datesToConfirm === JSON.stringify(
+    openEnded ? [checkIn] : flexibleMode ? [checkIn, checkOut] : [checkIn, checkOut, ...extraPeriods]);
+
   const apply = usePublishingExtraction({
     location: { place, suggestedCity, suggestedAreas, areas },
     note, periods: { checkIn, checkOut, extraPeriods }, datesFlexible, roomType, guests,
@@ -168,6 +174,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (first) apply("periods", { checkIn: first.start, checkOut: first.end, extraPeriods: others }, value => {
       editDates(value.checkIn, value.checkOut); setExtraPeriods(value.extraPeriods);
     });
+    const { openEnded: open, flexibleAvailability: window } = draft;
+    setDatesToConfirm(!draft.datesToConfirm ? null : JSON.stringify(
+      open ? [open.start] : window ? [window.start, window.end] : first ? [first.start, first.end, ...others] : null));
     if (draft.datesFlexible !== null) apply("datesFlexible", draft.datesFlexible, setDatesFlexible);
     if (draft.roomType) apply("roomType", draft.roomType, setRoomType);
     if (draft.guests !== null) apply("guests", String(draft.guests), setGuests);
@@ -242,6 +251,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     }
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
+    if (typeof values.datesToConfirm === "string") setDatesToConfirm(values.datesToConfirm);
     if (typeof values.openMinimum === "string") setOpenMinimum(values.openMinimum);
     if (typeof values.flexibleMode === "boolean") setFlexibleMode(values.flexibleMode);
     if (values.duration) setDuration(values.duration as FlexibleDuration);
@@ -266,7 +276,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("swapListingId" in values) setSwapListingId(values.swapListingId as typeof swapListingId);
   }, []);
 
-  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
+  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, datesToConfirm, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
 
   const serializedDraft = wizard?.onSnapshot && draftRestored ? JSON.stringify(draftValues()) : undefined;
   const onSnapshot = wizard?.onSnapshot;
@@ -295,6 +305,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue(!checkIn ? "checkIn" : "checkOut", "Pick a move-in date and a move-out date after it.");
       return;
     }
+
+    if (confirmDates) { issue("publishing-confirm-dates", CONFIRM_DRAFT_DATES); return; }
 
     if (durationInvalid) {
       issue("flexible-desired", "Choose a window that fits your desired stay and check the minimum and maximum durations.");
@@ -385,6 +397,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const clarifications = ([
           (!checkIn || !openEnded && (!checkOut || invalidDates)) && { label: "Confirm your move-in and move-out dates.", target: !checkIn ? "checkIn" : "checkOut", step: 0 },
+          confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
           durationInvalid && { label: "Confirm the desired stay and any minimum or maximum.", target: "flexible-desired", step: 0 },
           !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
@@ -477,6 +490,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             if (budgetPeriod === "total") setBudgetPeriod("month");
           }} /> No fixed move-out date</label>
         </fieldset>
+        {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
         {openEnded ? <div className="space-y-3">
           <label className="label block">{datesFlexible ? "Earliest move-in date" : "Move-in date"}
             <input id="checkIn" type="date" className="field" required value={checkIn} onChange={event => setCheckIn(event.target.value)} />
