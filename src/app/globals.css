@@ -2831,7 +2831,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 [data-post-accent="offer"] { --post-accent: var(--post-offer); }
 [data-post-accent="search"] { --post-accent: var(--post-search); }
 
-.quick-choice-action,
 .explore-publish {
   background: var(--signature-teal);
   color: var(--post-accent-ink);
@@ -2842,14 +2841,27 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   box-shadow: 0 0 0 2px var(--signature-teal), 0 0 0 3px var(--post-accent-ink);
 }
 
-.quick-choice-action:hover:not(:disabled),
 .explore-publish:hover:not(:disabled) {
   background: var(--member-interaction-hover);
 }
 
-.quick-choice-action:active:not(:disabled),
 .explore-publish:active:not(:disabled) {
   background: color-mix(in srgb, var(--signature-teal) 87%, var(--post-accent-ink));
+}
+
+/* The homepage pop-up choices share the noticeboard's beige, a step darker than the cream window. */
+.quick-choice-action {
+  background: var(--noticeboard-paper, #eadcc4);
+  color: var(--color-petrol-deep);
+  border-color: var(--color-petrol-deep);
+}
+
+.quick-choice-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--noticeboard-paper, #eadcc4) 92%, var(--color-petrol-deep));
+}
+
+.quick-choice-action:active:not(:disabled) {
+  background: color-mix(in srgb, var(--noticeboard-paper, #eadcc4) 84%, var(--color-petrol-deep));
 }
 
 .retro-tab[data-post-accent]:not([aria-current="page"]) {
