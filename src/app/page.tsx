@@ -114,7 +114,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
               <span>Wherever You Are!</span>
             </h1>
             <div className="landing-welcome-copy">
-              <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>
+              {loggedOut && <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>}
               {showInvitation && <p className="landing-welcome-invitation">
                 {de ? "Kennst du jemanden aus der Community? Bitte um " : <>
                   <span className="landing-invitation-question">Know someone in the community?</span>{" "}Ask them to{" "}
