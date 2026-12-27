@@ -103,9 +103,9 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     unavailable: "identity-retry",
   }[screen];
   const nothingElse = !didit && !stripeAvailable && !canSwitch;
-  // Didit first, then Stripe. Our own check is the last resort.
-  const showManual = screen === "consent" || (screen === "retry" && stripeAttempt && status === "inconclusive" && failure !== "cancelled")
-    || (nothingElse && (screen === "start" || screen === "retry" || screen === "unavailable"));
+  // Joining may not depend on agreeing to the automated comparison, so our own check is offered from the first screen.
+  const showManual = screen === "consent" || screen === "start" || screen === "continue" || screen === "retry" || screen === "unavailable";
+  const stillFailing = screen === "retry" && stripeAttempt && status === "inconclusive" && failure !== "cancelled";
   const manualPrimary = screen === "consent" || nothingElse;
   const backAction = screen === "review" || screen === "manual";
   const switchable = canSwitch && (showActions || screen === "processing" || screen === "preparing" || screen === "review");
@@ -155,10 +155,12 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
             {consent}
           </IdentityStartForm>
         </details>}
-        {showManual && <form action="/api/id-check/manual-review" method="post">
+        {showManual && <form action="/api/id-check/manual-review" method="post" className="grid gap-3">
           <input type="hidden" name="lang" value={lang} />
-          {!manualPrimary && <p className={styles.description}>{de ? "Klappt es immer noch nicht? Dann prüft unser Team deinen Ausweis selbst."
-            : "Still not working? Our team can check your ID instead."}</p>}
+          {!manualPrimary && <p className={styles.description}>{stillFailing
+            ? (de ? "Klappt es immer noch nicht? Dann prüft unser Team deinen Ausweis selbst." : "Still not working? Our team can check your ID instead.")
+            : (de ? "Du möchtest keinen automatischen Abgleich? Dann prüft unser Team deinen Ausweis selbst."
+              : "Don’t want an automated comparison? Our team can check your ID instead.")}</p>}
           <button type="submit" className={manualPrimary ? styles.primary : "btn btn-secondary w-full"}>{de ? "Vom Team prüfen lassen" : "Ask our team to check"}</button>
         </form>}
         <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}

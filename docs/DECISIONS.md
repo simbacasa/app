@@ -46,7 +46,7 @@ Do not change these back without asking Ezequiel.
 | Reports and contact emails | A second report on the same post or member is added to the first and opens it again. At most 20 contact form emails a day, then one summary (Boris, 27 Dec 2026). | Second report ignored, no cap |
 | Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. Contacting a member uses their saved username when Telegram cannot confirm it. | Publishing without a username |
 | Public link to a post | The owner's choice, off by default. | Listing basics open to visitors |
-| ID check | Didit instead of our own photo and selfie upload. The team still approves every account. | Manual check of a photo and selfie |
+| ID check | Didit first, then Stripe. Our team checks a photo and selfie for anyone who prefers that. The team still approves every account. | Manual check of a photo and selfie |
 | Staging | Open to every tester, and looks the same as production. | Limited to approved testers |
 | Settings | Decided features are simply on. The only switches wanted are test or real, for payments and ID checks, in production. | Several on/off settings |
 
@@ -225,8 +225,9 @@ The free publishing launch and protection for eligible launch posts remain in pl
 Didit replaces our own ID photo and selfie upload. Passing it marks the person's ID as checked and nothing more:
 the team still approves every application in HQ. Approving asks Didit to delete the documents.
 
-Our own check is the last resort (Boris, 26 Dec 2026): Didit first, then Stripe, and only if that doesn't work either can the
-person ask our team to check. The team can also open it for someone in HQ. The person then uploads an ID photo and a selfie to us, and the team compares them in HQ.
+Our own check is the alternative (Boris, 26 Dec 2026; Ezequiel, 27 Dec 2026). Didit comes first, then Stripe. The verify screen offers
+our own check from the start, because joining may not depend on agreeing to an automated comparison of faces (EDPB Guidelines 3/2019,
+paragraph 86). The team can also open it for someone in HQ. The person then uploads an ID photo and a selfie to us, and the team compares them in HQ.
 It needs the private `R2_ID_BUCKET`. Without it the person only sees that we'll be in touch.
 
 Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). Production has one switch,
