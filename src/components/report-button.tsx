@@ -11,7 +11,7 @@ export function ReportButton(props: (
   const { kind = "offer", locale = "en" } = props;
   const member = "memberId" in props;
   const de = locale === "de";
-  const label = member ? "Report this member" : de ? "Beitrag melden" : "Report this listing";
+  const label = member ? "Report this member" : de ? "Beitrag melden" : "Report this post";
   const name = useId();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<ReportCategory | null>(null);
