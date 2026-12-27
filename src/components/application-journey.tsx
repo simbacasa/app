@@ -9,7 +9,7 @@ import { PROFILE_ANSWER_MAX } from "@/lib/profile-text";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { ApplicationJourneyArt } from "./application-journey-art";
-import { MotivationGlobe, preloadMotivationGlobe } from "./motivation-globe";
+import { MotivationExplorer, preloadMotivationExplorer } from "./motivation-explorer";
 import { ProfilePromptIcon } from "./profile-prompt-icon";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
@@ -17,7 +17,7 @@ import { RetroError } from "./v6/retro-error";
 
 const fieldHelp = "mt-1.5 font-sans text-[13px] font-normal leading-snug text-ink-muted";
 const milestones = ["Introduction", "Motivation", "The little things", "Contact details", "House Rules"];
-const art = ["seat", "globe", "littleThings", "question", "contact", "rules"] as const;
+const art = ["seat", "explorer", "littleThings", "question", "contact", "rules"] as const;
 
 export function ApplicationJourney({ viewerId, code, continueHref, profile, email, confirmedEmail, referred, preview = false }: {
   viewerId?: string;
@@ -47,7 +47,7 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
   const answer = prompt ? answers[prompt] ?? "" : "";
   const milestone = step < 3 ? step : step - 1;
   const scene = art[step] ?? "seat";
-  if (step < 2) preloadMotivationGlobe();
+  if (step < 2) preloadMotivationExplorer();
 
   // Answers are saved on Continue. Until then this tab keeps them, so a reload doesn't lose them.
   const draftKey = viewerId ? `simbacasa:application-journey:${viewerId}` : null;
@@ -138,7 +138,7 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
 
   return <section className="onboarding-panel" aria-label="Your application"
     data-unsaved={JSON.stringify(draft) !== JSON.stringify(saved) || undefined}>
-    {scene === "globe" ? <MotivationGlobe /> : <ApplicationJourneyArt scene={scene} prompt={prompt} />}
+    {scene === "explorer" ? <MotivationExplorer /> : <ApplicationJourneyArt scene={scene} prompt={prompt} />}
     <form onSubmit={submit} className="mx-auto mt-1 space-y-4">
       <div tabIndex={-1} ref={heading} className="text-center outline-none">
         {step === 0 && <>
