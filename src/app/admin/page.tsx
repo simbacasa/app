@@ -21,7 +21,7 @@ import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
 import { approvedMemberActivationStatus, applicationReviewCase, applicationReviewTiming, identityStatusExplanation, providerApprovalPending } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
-import { membershipPaymentsEnabled } from "@/lib/membership-contract";
+import { contribution, membershipPaymentsEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -32,6 +32,7 @@ import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, HqActions } from "@/components/admin-actions";
 import { ConcernActions } from "@/components/concern-actions";
 import { HOLD_MAX_DAYS } from "@/lib/concern-policy";
+import { recentReturnedPayments } from "@/lib/membership-returned-payment";
 import { disputedStayCount } from "@/lib/home-sharing-experiences";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
 import { formatDay, formatRange, fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
@@ -190,6 +191,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openSupport = owner && showReports ? await openSupportCounts() : null;
   const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
+  const returnedPayments = owner && area === "overview" ? await recentReturnedPayments() : [];
   const today = todayInBerlin();
   const openFlags = feedback.filter((f) => f.flagOpen || f.hold?.due).length;
 
@@ -316,6 +318,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {disputedStays === 1 ? "Two members disagree on whether a stay took place." : `For ${disputedStays} stays, the two members disagree on whether they took place.`}{" "}
         <Link className="v6-link" href="/admin/operations?tab=experiences&status=disputed">Have a look</Link>
       </p>}
+      {returnedPayments.map(({ key, userId, name, cents, endedNow }) => <p key={key} role="status" className="mt-3 border border-line bg-paper p-3">
+        {name ?? "A member"}’s bank took back their membership payment of {contribution(cents, "en")}.
+        {endedNow ? " Their paid membership has ended and won’t renew." : " It was for an earlier period that had already ended, so nothing else changed."}{" "}
+        <Link className="v6-link" href={`/admin/membership?${new URLSearchParams({ member: userId })}`}>Have a look</Link>
+      </p>)}
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>Applications ready for review</dt>
           <dd className="font-retro text-2xl"><Link href="/admin?view=applications&application=ready">{readyCases.length}</Link></dd>

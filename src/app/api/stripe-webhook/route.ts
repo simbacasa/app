@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { sendMembershipMail } from "@/lib/membership-mail";
 import { recordPayment, verifyWebhook } from "@/lib/stripe-membership";
 
+import { endMembershipAfterReturnedPayment } from "@/lib/membership-returned-payment";
 import { processRenewalEvent, syncBillingEmail } from "@/lib/membership-renewal";
 
 export async function POST(request: Request) {
@@ -31,6 +32,10 @@ export async function POST(request: Request) {
       await dispatchMembershipNotices(userId);
       await sendMembershipMail(new Date(), userId);
     });
+  }
+  if (event.type === "charge.dispute.created" || event.type === "charge.dispute.funds_withdrawn") {
+    const userId = await endMembershipAfterReturnedPayment(event.data.object);
+    if (userId) after(() => sendMembershipMail(new Date(), userId));
   }
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     await recordPayment(event.data.object);
