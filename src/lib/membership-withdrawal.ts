@@ -139,9 +139,9 @@ async function approveOneTimeWithdrawal(declaration: typeof membershipDeclaratio
     if (existing) return null;
     const refund = await refundTestPayment({ payment_intent: intent }, payment.amountCents!, `withdrawal-refund:${declaration.contractRef}`, true);
     const invoiceId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
-    if (invoiceId && refund) await documentInvoiceRefund(invoiceId, refund);
+    const creditNote = invoiceId && refund ? await documentInvoiceRefund(invoiceId, refund) : undefined;
     if (refund && refund.status !== "succeeded") throw new Error("Refund is awaiting provider confirmation");
-    await queueRefundEmail(tx, payment.userId, declaration.locale, refund, {
+    await queueRefundEmail(tx, payment.userId, declaration.locale, refund && { ...refund, creditNote }, {
       reference: declaration.contractRef, recipient: declaration.email, withdrawal: true,
     });
     const now = new Date();

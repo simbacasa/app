@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { emailRetryStates, isEmailDispatchRetry, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
 import { emailArtwork } from "./transactional-email/artwork";
 import { cleanEmailSubject, emailSenderName } from "./transactional-email/branding";
-import { renderDeliveryEmail, type EmailDesign } from "./transactional-email/render";
+import { renderDeliveryEmail, type CreditNoteFile, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, like, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
@@ -60,6 +60,32 @@ async function inlineEmailImage(cid: string, path: string) {
   return { cid, name: basename(path), mime_type: "image/png", content: image.toString("base64") };
 }
 
+async function creditNotePdf({ pdf }: CreditNoteFile) {
+  try {
+    const url = new URL(pdf);
+    if (url.protocol !== "https:" || !url.hostname.endsWith(".stripe.com")) return undefined;
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const file = Buffer.from(await response.arrayBuffer());
+    return response.ok && file.subarray(0, 5).toString() === "%PDF-" ? file.toString("base64") : undefined;
+  } catch { return undefined; }
+}
+
+/** The email still goes out when Stripe's PDF can't be fetched. It then has a download link instead. */
+async function withCreditNote(text: string, design?: EmailDesign) {
+  const note = design?.creditNote;
+  if (!note) return { text, design };
+  const content = await creditNotePdf(note);
+  const line = content ? `Your credit note ${note.number} is attached.` : `Download your credit note ${note.number}: ${note.pdf}`;
+  const add = (body: string) => `${body}\n\n${line}`;
+  return {
+    text: add(text),
+    design: { ...design, ...(design.delivery ? {
+      delivery: { ...design.delivery, en: { ...design.delivery.en, text: add(design.delivery.en.text) } },
+    } : {}) },
+    file: content && { name: `simbacasa-credit-note-${note.number}.pdf`, content },
+  };
+}
+
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
 export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgColumn }, now: Date) {
   return or(eq(dispatch.state, "accepted"), and(inArray(dispatch.state, emailRetryStates), lte(dispatch.retryAt, now)));
@@ -94,7 +120,7 @@ export async function sendBillingEmail(key: string, to: string, subject: string,
 // Callers decide who may receive mail: sendBillingEmail and sendAccountEmail.
 // Subjects are sent exactly as written, with no test mark, so staging mail matches production
 // (decided by Ezequiel on 19 Dec 2026: staging testers know they are on staging).
-async function sendTransactionalEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
+async function sendTransactionalEmail(key: string, to: string, subject: string, message: string, layout?: EmailDesign) {
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)
@@ -112,6 +138,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   let retryAt: Date | null = null;
   let providerReference: string | null = null;
   try {
+    const { text, design, file } = await withCreditNote(message, layout);
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
     const artwork = design && emailArtwork[design.scenario];
@@ -129,12 +156,14 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
         body: JSON.stringify({ from: { address: from, name: emailSenderName }, to: [{ email_address: { address: to } }],
           subject: approvedSubject, textbody: rendered?.text ?? text, ...(rendered ? { htmlbody: rendered.html } : {}), client_reference: key,
           ...(inlineImages.length ? { inline_images: inlineImages } : {}),
+          ...(file ? { attachments: [{ ...file, mime_type: "application/pdf" }] } : {}),
           idempotency_key: createHash("sha256").update(key).digest("hex"), track_opens: false, track_clicks: false }),
         signal: AbortSignal.timeout(8000),
       })
       : await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ from: `${emailSenderName} <${from.replace(/^.*<([^<>]+)>\s*$/, "$1")}>`, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}) }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ from: `${emailSenderName} <${from.replace(/^.*<([^<>]+)>\s*$/, "$1")}>`, to: [to], subject: approvedSubject, text: rendered?.text ?? text, ...(rendered ? { html: rendered.html } : {}),
+          ...(file ? { attachments: [{ filename: file.name, content: file.content }] } : {}) }), signal: AbortSignal.timeout(8000),
       });
     const result = await response.json().catch(() => null);
     const error = result?.error;

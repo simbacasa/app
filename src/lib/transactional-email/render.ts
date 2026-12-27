@@ -9,10 +9,13 @@ import { communityEmailLanguage, emailPurpose, recordedEmailLanguage } from "./l
 export type EmailScenario = keyof typeof catalogue;
 export type EmailLanguage = "en" | "de";
 type EmailFields = { searchAlert?: SearchAlertMessage; contractTerms?: string; actionUrl?: string; summary?: readonly { label: string; value: string }[] };
+/** Stripe's credit note for a refund. Its PDF is attached when the email goes out. */
+export type CreditNoteFile = { number: string; pdf: string };
 export type EmailDesign = EmailFields & {
   scenario: EmailScenario;
   locale: EmailLanguage;
   delivery?: Record<EmailLanguage, EmailFields & { text: string }>;
+  creditNote?: CreditNoteFile;
 };
 export const emailCatalogue = catalogue;
 export const emailAlias = ({ scenario, locale }: EmailDesign) => `sc_${scenario.replaceAll("-", "_")}_${locale}`;

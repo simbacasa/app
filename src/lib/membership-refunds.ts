@@ -5,6 +5,7 @@ import { membershipPaymentsEnabled, unusedContribution, type MembershipLocale } 
 import { queueRefundEmail } from "./membership-contract-email";
 import { stripe } from "./stripe-membership";
 import type { Executor } from "./post-limits";
+import type { CreditNoteFile } from "./transactional-email/render";
 
 export async function refundAnnualInvoice(invoiceId: string, cents: number, key: string, full = false) {
   if (!membershipPaymentsEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Refund is unavailable");
@@ -24,8 +25,7 @@ export async function refundAnnualInvoice(invoiceId: string, cents: number, key:
   const refund = await refundTestPayment(target, cents, key, full, async (amount) => {
     await creditFor(invoice, amount, { refund_amount: amount });
   });
-  if (refund) await documentInvoiceRefund(invoiceId, refund);
-  return refund;
+  return refund && { ...refund, creditNote: await documentInvoiceRefund(invoiceId, refund) };
 }
 
 /**
@@ -54,21 +54,29 @@ async function creditFor(
   return { lines };
 }
 
-export async function documentInvoiceRefund(invoiceId: string, refund: { id: string; amount: number }) {
+const creditNoteFile = (note?: Stripe.CreditNote): CreditNoteFile | undefined => note?.pdf ? { number: note.number, pdf: note.pdf } : undefined;
+
+/**
+ * Stripe's own credit note email shows the company name, so our refund email carries the document instead.
+ * That one only goes out once the refund has succeeded. Until then Stripe's email stays on.
+ */
+export async function documentInvoiceRefund(invoiceId: string, refund: { id: string; amount: number; status: string | null }) {
   if (!membershipPaymentsEnabled() || !/^in_[A-Za-z0-9_]+$/.test(invoiceId)) throw new Error("Credit note is unavailable");
   for await (const note of stripe().creditNotes.list({ invoice: invoiceId, limit: 50 })) {
-    if (note.status === "issued" && note.metadata?.simbacasa_refund === refund.id) return;
+    if (note.status === "issued" && note.metadata?.simbacasa_refund === refund.id) return creditNoteFile(note);
   }
   const invoice = await stripe().invoices.retrieve(invoiceId);
   if (invoice.status !== "paid") throw new Error("Unexpected invoice for credit note");
   const credited = await creditFor(invoice, refund.amount, { refunds: [{ refund: refund.id, amount_refunded: refund.amount }] });
-  await stripe().creditNotes.create({
+  const note = await stripe().creditNotes.create({
     invoice: invoiceId,
     ...credited,
     reason: "order_change",
+    email_type: refund.status === "succeeded" ? "none" : "credit_note",
     refunds: [{ refund: refund.id, amount_refunded: refund.amount }],
     metadata: { simbacasa_refund: refund.id },
   }, { idempotencyKey: `membership-credit-note:${refund.id}` });
+  return creditNoteFile(note);
 }
 
 export async function refundTestPayment(target: { payment_intent: string } | { charge: string }, cents: number, key: string, full: boolean,
@@ -102,7 +110,7 @@ export async function refundRemainingMembership(db: Executor, userId: string, su
       key, userId, kind: "cancellation-refund",
       details: { invoiceId, cents, refundId: refund?.id, status: refund?.status, endedAt: ended.toISOString() },
     }).onConflictDoNothing();
-    return { cents: refund?.amount ?? cents, refundId: refund?.id, status: refund?.status };
+    return { cents: refund?.amount ?? cents, refundId: refund?.id, status: refund?.status, creditNote: refund?.creditNote };
   }
   return null;
 }

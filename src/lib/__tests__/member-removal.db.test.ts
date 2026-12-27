@@ -61,6 +61,7 @@ describe.skipIf(!hasTestDatabase)("removing a paying member", () => {
       return refund;
     });
     api.creditNotes.list.mockReturnValue([]);
+    api.creditNotes.create.mockResolvedValue({ number: "SC-1-CN-01", pdf: "https://pay.stripe.com/credit_notes/x/pdf" });
     api.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_test_removal", consent: { terms_of_service: "accepted" } });
   });
   afterAll(async () => { vi.unstubAllEnvs(); await cleanup(sql); await sql.end(); });
@@ -79,6 +80,7 @@ describe.skipIf(!hasTestDatabase)("removing a paying member", () => {
     expect(mail).toHaveLength(1);
     expect(mail[0].payload.recipient).toBe("removed@example.com");
     expect(mail[0].payload.text).toContain("€10.96");
+    expect(mail[0].payload.design.creditNote).toEqual({ number: "SC-1-CN-01", pdf: "https://pay.stripe.com/credit_notes/x/pdf" });
     expect(mail[0].payload.text).toContain("Repeated spam.");
     expect(mail[0].payload.text).not.toContain("Internal detail");
 
