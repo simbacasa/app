@@ -20,9 +20,38 @@ export async function refundAnnualInvoice(invoiceId: string, cents: number, key:
   const target = intent ? { payment_intent: typeof intent === "string" ? intent : intent.id }
     : charge ? { charge: typeof charge === "string" ? charge : charge.id } : null;
   if (!target || payments.data.length !== 1) throw new Error("Refund requires a single supported Stripe payment");
-  const refund = await refundTestPayment(target, cents, key, full);
+  // Ask Stripe about the credit note first, so a refund it can't document fails before any money moves.
+  const refund = await refundTestPayment(target, cents, key, full, async (amount) => {
+    await creditFor(invoice, amount, { refund_amount: amount });
+  });
   if (refund) await documentInvoiceRefund(invoiceId, refund);
   return refund;
+}
+
+/**
+ * What a credit note for this amount has to say. Our prices include VAT, and Stripe reads a line amount
+ * the way the invoice was priced, so it's the amount with VAT. Stripe's preview has to agree to the cent.
+ */
+async function creditFor(
+  invoice: Stripe.Invoice, amount: number, allocation: Pick<Stripe.CreditNotePreviewParams, "refund_amount" | "refunds">,
+): Promise<Pick<Stripe.CreditNoteCreateParams, "amount" | "lines">> {
+  if (!invoice.total_taxes?.some((tax) => tax.amount > 0)) return { amount };
+  const line = invoice.lines?.data[0];
+  if (!line || invoice.lines.data.length !== 1 || invoice.lines.has_more) {
+    throw new Error("The original taxed invoice requires manual credit note review");
+  }
+  const lines: Stripe.CreditNoteCreateParams.Line[] = [{
+    type: "invoice_line_item",
+    invoice_line_item: line.id,
+    ...(invoice.total === amount && line.quantity ? { quantity: line.quantity } : { amount }),
+  }];
+  const preview = await stripe().creditNotes.preview({ invoice: invoice.id, lines, ...allocation });
+  // A few cents can round to no VAT at all.
+  const taxExpected = Math.round(amount * (invoice.total - (invoice.total_excluding_tax ?? invoice.total)) / invoice.total) > 0;
+  if (preview.total !== amount || (taxExpected && !preview.total_taxes?.some((tax) => tax.amount > 0))) {
+    throw new Error("Stripe credit note totals require manual review");
+  }
+  return { lines };
 }
 
 export async function documentInvoiceRefund(invoiceId: string, refund: { id: string; amount: number }) {
@@ -32,28 +61,7 @@ export async function documentInvoiceRefund(invoiceId: string, refund: { id: str
   }
   const invoice = await stripe().invoices.retrieve(invoiceId);
   if (invoice.status !== "paid") throw new Error("Unexpected invoice for credit note");
-  const taxed = invoice.total_taxes?.some((tax) => tax.amount > 0);
-  let credited: Pick<Stripe.CreditNoteCreateParams, "amount" | "lines"> = { amount: refund.amount };
-  if (taxed) {
-    const line = invoice.lines?.data[0];
-    if (!line || invoice.lines.data.length !== 1 || invoice.lines.has_more || !invoice.total || invoice.total_excluding_tax === null) {
-      throw new Error("The original taxed invoice requires manual credit note review");
-    }
-    const creditLine: Stripe.CreditNoteCreateParams.Line = {
-      type: "invoice_line_item",
-      invoice_line_item: line.id,
-      ...(invoice.total === refund.amount && line.quantity
-        ? { quantity: line.quantity }
-        : { amount: invoice.automatic_tax?.enabled ? Math.round(refund.amount * invoice.total_excluding_tax / invoice.total) : refund.amount }),
-    };
-    credited = { lines: [creditLine] };
-    const preview = await stripe().creditNotes.preview({
-      invoice: invoiceId, ...credited, refunds: [{ refund: refund.id, amount_refunded: refund.amount }],
-    });
-    if (preview.total !== refund.amount || !preview.total_taxes?.some((tax) => tax.amount > 0) && refund.amount === invoice.total) {
-      throw new Error("Stripe credit note totals require manual review");
-    }
-  }
+  const credited = await creditFor(invoice, refund.amount, { refunds: [{ refund: refund.id, amount_refunded: refund.amount }] });
   await stripe().creditNotes.create({
     invoice: invoiceId,
     ...credited,
@@ -63,7 +71,8 @@ export async function documentInvoiceRefund(invoiceId: string, refund: { id: str
   }, { idempotencyKey: `membership-credit-note:${refund.id}` });
 }
 
-export async function refundTestPayment(target: { payment_intent: string } | { charge: string }, cents: number, key: string, full: boolean) {
+export async function refundTestPayment(target: { payment_intent: string } | { charge: string }, cents: number, key: string, full: boolean,
+  check?: (amount: number) => Promise<void>) {
   if (!membershipPaymentsEnabled()) throw new Error("Refund is unavailable");
   let alreadyRefunded = 0;
   for await (const refund of stripe().refunds.list({ ...target, limit: 50 })) {
@@ -73,6 +82,7 @@ export async function refundTestPayment(target: { payment_intent: string } | { c
   }
   const amount = full ? cents - alreadyRefunded : cents;
   if (amount <= 0) return null;
+  await check?.(amount);
   return stripe().refunds.create({ ...target, amount, metadata: { simbacasa_refund: key } }, { idempotencyKey: key });
 }
 

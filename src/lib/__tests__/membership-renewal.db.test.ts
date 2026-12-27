@@ -456,12 +456,42 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     }), { idempotencyKey: "membership-credit-note:re_full" });
     await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250 });
     expect(api.creditNotes.create).toHaveBeenLastCalledWith(expect.objectContaining({
-      lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", amount: 1051 }],
+      lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", amount: 1250 }],
     }), { idempotencyKey: "membership-credit-note:re_part" });
     api.creditNotes.list.mockReturnValueOnce([{ status: "issued", metadata: { simbacasa_refund: "re_part" } }]);
     const calls = api.creditNotes.create.mock.calls.length;
     await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250 });
     expect(api.creditNotes.create).toHaveBeenCalledTimes(calls);
+  });
+
+  it("moves no money when Stripe can't document a taxed refund", async () => {
+    const { refundAnnualInvoice } = await import("@/lib/membership-refunds");
+    api.invoices.retrieve.mockResolvedValue({
+      id: "in_taxed", livemode: false, status: "paid", currency: "eur", amount_paid: 2000, total: 2000, total_excluding_tax: 1681,
+      total_taxes: [{ amount: 319 }], automatic_tax: { enabled: true },
+      lines: { data: [{ id: "il_taxed", quantity: 1 }], has_more: false },
+    });
+    api.invoicePayments.list.mockResolvedValue({ data: [{ payment: { payment_intent: "pi_taxed" } }] });
+    api.refunds.list.mockReturnValue([]);
+    api.refunds.create.mockClear();
+    api.creditNotes.preview.mockRejectedValueOnce(new Error("The sum of refunds must equal the credit note"));
+    await expect(refundAnnualInvoice("in_taxed", 1984, "cancellation-refund:in_taxed")).rejects.toThrow();
+    expect(api.refunds.create).not.toHaveBeenCalled();
+
+    api.creditNotes.preview.mockResolvedValue({ total: 1984, total_taxes: [{ amount: 317 }] });
+    api.refunds.create.mockResolvedValue({ id: "re_taxed", amount: 1984, status: "succeeded" });
+    await refundAnnualInvoice("in_taxed", 1984, "cancellation-refund:in_taxed");
+    expect(api.creditNotes.preview).toHaveBeenLastCalledWith(expect.objectContaining({
+      lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", amount: 1984 }],
+      refunds: [{ refund: "re_taxed", amount_refunded: 1984 }],
+    }));
+
+    // A retry after an interrupted attempt documents the refund that already went out.
+    api.refunds.create.mockClear();
+    api.refunds.list.mockReturnValue([{ id: "re_taxed", amount: 1984, status: "succeeded", metadata: { simbacasa_refund: "cancellation-refund:in_taxed" } }]);
+    await refundAnnualInvoice("in_taxed", 1984, "cancellation-refund:in_taxed");
+    expect(api.refunds.create).not.toHaveBeenCalled();
+    api.creditNotes.preview.mockReset();
   });
 
   it("waits thirty days, then voids the outstanding renewal before ending billing", async () => {
