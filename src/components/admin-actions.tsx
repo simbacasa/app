@@ -107,10 +107,8 @@ export function AdminActions({ reportId, listingId, postKind, hostId, hidden, re
   return <HqActions target={{ reportId, listingId, postKind, hostId }} choices={[
     { action: "dismiss", label: "Dismiss report" },
     { action: "resolve-report", label: "Record action taken" },
-    ...(recentMfa && listingId ? [
-      { action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" },
-      ...(hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
-    ] : []),
+    ...(recentMfa && listingId ? [{ action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" }] : []),
+    ...(recentMfa && hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
   ]} />;
 }
 

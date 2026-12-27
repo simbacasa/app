@@ -33,34 +33,19 @@ describe("charging start", () => {
   });
 });
 
-import { chargingNotice, freePeriodText } from "../launch-copy";
+import { freePostingText } from "../launch-copy";
 import { toDayNumber } from "../dates";
 
-describe("advance notice of paid publishing", () => {
-  const start = toDayNumber("2027-03-01");
-  it("is silent while no charging date is set", () => {
-    expect(chargingNotice(new Date("2027-02-01T12:00:00Z"), null)).toBeNull();
+describe("free posting sentence", () => {
+  const start = toDayNumber("2027-02-26");
+  it("promises nothing free while no date is set", () => {
+    expect(freePostingText("en", new Date("2027-02-01T12:00:00Z"), null)).toBeNull();
   });
-  it("names the date while it is ahead", () => {
-    expect(chargingNotice(new Date("2027-02-28T22:59:00Z"), start)).toBe(
-      "Paid publishing starts on 1 Mar 2027. Until then, posting and editing stay free.");
+  it("names the last free day", () => {
+    expect(freePostingText("en", new Date("2027-02-25T22:59:00Z"), start)).toBe("Posting is free until 25 February 2027.");
+    expect(freePostingText("de", new Date("2027-02-25T22:59:00Z"), start)).toBe("Bis zum 25. Februar 2027 kannst du kostenlos veröffentlichen.");
   });
   it("disappears from 00:00 Berlin on the charging day", () => {
-    expect(chargingNotice(new Date("2027-02-28T23:00:00Z"), start)).toBeNull();
-  });
-});
-
-describe("free-period sentence", () => {
-  const start = toDayNumber("2027-03-01");
-  it("promises nothing free while no date is set", () => {
-    expect(freePeriodText(new Date("2027-02-01T12:00:00Z"), null)).toBe(
-      "Posting a home or a home search needs a membership.");
-  });
-  it("names the date while it is ahead", () => {
-    expect(freePeriodText(new Date("2027-02-28T22:59:00Z"), start)).toContain("1 Mar 2027");
-  });
-  it("stops promising free posting once charging runs", () => {
-    expect(freePeriodText(new Date("2027-02-28T23:00:00Z"), start)).toBe(
-      "Posting a home or a home search needs a membership.");
+    expect(freePostingText("en", new Date("2027-02-25T23:00:00Z"), start)).toBeNull();
   });
 });

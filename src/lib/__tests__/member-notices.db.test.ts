@@ -56,6 +56,29 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       values (${member}, ${starts}, ${ends}, 'payment')`;
   }
 
+  it("skips paying members and emails members Telegram can't reach", async () => {
+    configureLaunch();
+    enableTestBillingMail();
+    await activateFounder();
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    const mail = () => db`select key, period_at, payload from membership_billing_mail where user_id=${member}`;
+    await addPeriod(shift(dayBefore, 300), shift(dayBefore, -60));
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(0);
+    expect(await mail()).toHaveLength(0);
+    await db`delete from publishing_memberships where user_id=${member}`;
+    await db`update users set bot_dm_status='blocked', account_email='hello@simbacasa.com', account_email_verified_at=now() where id=${member}`;
+    await sendMemberNotices(dayBefore);
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(0);
+    const queued = await mail();
+    expect(queued).toHaveLength(1);
+    expect(queued[0].payload).toMatchObject({ recipient: "hello@simbacasa.com", text: expect.stringContaining("11 January 2027") });
+    await db`update users set bot_dm_status='ok' where id=${member}`;
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(0);
+  });
+
   it("announces the publishing transition once to members without sending applicants a joining deadline", async () => {
     configureLaunch();
     await activateFounder();

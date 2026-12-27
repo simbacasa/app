@@ -17,12 +17,13 @@ import { PersonalMembership } from "@/components/personal-membership";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import { supportPreviewEnabled } from "@/lib/support-preview";
+import { lastFreeDay } from "@/lib/launch-copy";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { ANNUAL_CONTRIBUTION_EUROS, recurringContributionCents } from "@/lib/membership-contribution";
 import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
 import { formatDay, todayInBerlin } from "@/lib/dates";
-import { chargingHasStarted, publishingNow } from "@/lib/publishing-rights";
+import { publishingNow } from "@/lib/publishing-rights";
 import { currentUser } from "@/lib/session";
 import { isStripeConfigured } from "@/lib/stripe-membership";
 
@@ -51,11 +52,11 @@ const membershipDetails = {
 };
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; recover?: string; paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
-  const launchEnded = chargingHasStarted(publishingNow());
   const [user, { checkout, billing: portal, recover, paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
   const viewer = user && !user.isBanned ? user : null;
   const locale = membershipLocale(lang);
   const de = locale === "de";
+  const lastFree = lastFreeDay(locale, publishingNow());
   const invoice = typeof recover === "string" && /^in_[A-Za-z0-9_]+$/.test(recover) ? recover : null;
   if (!viewer && !user && (invoice || checkout === "returned" || portal === "returned")) {
     const resume = new URLSearchParams({ lang: locale });
@@ -220,13 +221,13 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </div>
         </section>
 
-        {!launchEnded && <section aria-labelledby="membership-launch">
+        {lastFree && <section aria-labelledby="membership-launch">
           <h2 id="membership-launch" className="v6-h2 text-petrol">
             {de ? "Eine Kleinigkeit zum Start." : "A little something to get us started."}
           </h2>
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
-            <p>{de ? "In unseren ersten sechs Wochen kannst du Wohnangebote und Gesuche ohne Roaring Membership veröffentlichen."
-              : "For our first six weeks, you can publish home offers and searches without a Roaring Membership."}</p>
+            <p>{de ? `Bis zum ${lastFree} kannst du Wohnangebote und Gesuche ohne Roaring Membership veröffentlichen.`
+              : `Until ${lastFree}, you can publish home offers and searches without a Roaring Membership.`}</p>
             <p>{de ? "Beiträge aus dieser Zeit bleiben kostenlos, solange sie aktiv sind und die üblichen Voraussetzungen erfüllen."
               : "Any posts published during this time remain free for as long as they remain active and eligible."}</p>
             <p>{de ? "Suchalarme gehören von Anfang an zur Roaring Membership."

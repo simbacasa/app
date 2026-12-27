@@ -6,10 +6,11 @@ import { RetroDialog } from "./v6/retro-dialog";
 import { QuickChoiceContent, QuickChoices, quickChoiceClass } from "./quick-choice";
 import { PublishingQuickStart } from "./publishing-quick-start";
 
-export function HomeDoors({ className, shareAuth, resume, locale, restricted }: {
+export function HomeDoors({ className, shareAuth, resume, locale, restricted, freePosting }: {
   className: string;
   shareAuth?: ReactNode;
   resume?: string;
+  freePosting?: string | null;
   restricted?: boolean;
   locale: "en" | "de";
 }) {
@@ -49,6 +50,7 @@ export function HomeDoors({ className, shareAuth, resume, locale, restricted }: 
               </Link>
             </>}
           </QuickChoices>}
+          {freePosting && <p className="mt-3 text-center text-sm text-ink-muted">{freePosting}</p>}
         </RetroDialog>
       )}
     </div>

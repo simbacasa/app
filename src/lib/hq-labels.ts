@@ -1,0 +1,47 @@
+/** Plain words for the technical names HQ stores. Unknown names still show, just easier to read. */
+import { hidingReasons, isHidingReason } from "./post-moderation-policy";
+
+const actions: Record<string, string> = {
+  "sign-in": "Signed in", "mfa-sign-in": "Signed in", "staff-enrolled": "Team member set up", "operator-provisioned": "HQ login created",
+  approve: "Approved application", "approve-and-welcome": "Approved application and ID", reject: "Declined application",
+  "verify-id": "Approved ID", "reject-id": "Asked for new ID photos", "save-id-name": "Saved the name on the ID",
+  "request-application-info": "Asked the applicant a question", dismiss: "Dismissed report", "resolve-report": "Resolved report",
+  "feedback-handled": "Handled private stay feedback", ban: "Suspended member", "restore-member": "Restored member",
+  "member-suspended": "Suspended member", "member-moderation-suspended": "Suspended member after a report", "member-restored": "Restored member", "member-removed": "Removed member",
+  "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review",
+};
+
+const plain = (value: string) => {
+  const text = value.replace(/[-_:]+/g, " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/** Some actions are recorded twice: when they start and once they are done. */
+export function hqActionLabel(action: string) {
+  const [, name, phase] = /^(.*?)(?::(requested|completed))?$/.exec(action)!;
+  return `${actions[name] ?? plain(name)}${phase === "requested" ? " (started)" : phase === "completed" ? " (done)" : ""}`;
+}
+
+/** Hiding a post stores its reason as JSON. */
+export function hqReasonLabel(reason: string | null) {
+  if (!reason?.startsWith("{")) return reason;
+  try {
+    const { reason: code, notes } = JSON.parse(reason) as { reason?: string; notes?: string };
+    return [isHidingReason(code) ? hidingReasons[code] : code, notes].filter(Boolean).join(" · ") || null;
+  } catch { return reason; }
+}
+
+const notices: [RegExp, string][] = [
+  [/^launch-transition:.*:before$/, "Free posting ends soon"], [/^launch-transition:.*:after$/, "Free posting has ended"],
+  [/^membership-ending:/, "Membership ends soon"], [/^membership-ended:/, "Membership has ended"],
+  [/^membership-grace-reminder:/, "Posts will be hidden soon"], [/^membership-posts-hidden:/, "Posts are hidden"],
+  [/^stay-feedback:/, "Private stay feedback"], [/^experience:/, "Stay review reminder"],
+];
+export const hqNoticeLabel = (key: string) => notices.find(([pattern]) => pattern.test(key))?.[1] ?? plain(key.replace(/:.*$/, ""));
+
+export function hqPostKeyLabel(key: string) {
+  const [, kind, id, extra] = /^(offer|search):(\d+)(.*)$/.exec(key) ?? [];
+  return kind ? `Home ${kind} #${id}${extra ? ` (${plain(extra).toLowerCase()})` : ""}` : key;
+}
+
+export const hqStatusLabel = plain;

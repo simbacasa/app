@@ -84,20 +84,32 @@ const notYetSent = (key: ReturnType<typeof sql> | string) => notExists(
     .where(and(eq(botNotices.userId, users.id), eq(botNotices.noticeKey, key))),
 );
 
-async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
+/** Before and on the day the free launch ends. Not for members who already pay, and by email when Telegram can't reach them. */
+async function launchMessages(now: Date, limit: number, channel: "telegram" | "email" = "telegram"): Promise<(Outgoing & { recipient: string | null })[]> {
   const cutoff = process.env.CHARGING_STARTS?.trim();
   if (!cutoff) return [];
-  let days: number;
-  try { days = toDayNumber(cutoff) - todayInBerlin(now); } catch { return []; }
+  let start: number;
+  try { start = toDayNumber(cutoff); } catch { return []; }
+  const days = start - todayInBerlin(now);
   if (days > 7 || days < -6) return [];
   const key = `launch-transition:${cutoff}:${days > 0 ? "before" : "after"}`;
   const db = getDb();
+  const m = publishingMemberships;
+  const paidFrom = days > 0 ? new Date(`${cutoff}T12:00:00Z`) : now;
+  const offTelegram = isBotConfigured() ? or(isNull(users.telegramId), eq(users.botDmStatus, "blocked")) : undefined;
   const rows = await db.select({
-    userId: users.id, telegramId: users.telegramId, activatedAt: users.communityActivatedAt,
-  }).from(users).where(and(reachable(), isNotNull(users.communityActivatedAt), notYetSent(key)))
+    userId: users.id, telegramId: users.telegramId, activatedAt: users.communityActivatedAt, email: users.accountEmail,
+  }).from(users).where(and(isNotNull(users.communityActivatedAt),
+    notExists(db.select({ one: sql`1` }).from(m).where(and(eq(m.userId, users.id), lte(m.startsAt, now), gt(m.endsAt, paidFrom)))),
+    notExists(db.select({ one: sql`1` }).from(membershipBillingMail).where(eq(membershipBillingMail.key, sql`${`${key}:`} || ${users.id}`))),
+    channel === "telegram" ? and(reachable(), notYetSent(key))
+      : and(eq(users.memberStatus, "member"), eq(users.isBanned, false), isNotNull(users.accountEmailVerifiedAt),
+        billingRecipientCondition(sql`lower(${users.accountEmail})`), offTelegram,
+        notExists(db.select({ one: sql`1` }).from(botNotices).where(and(eq(botNotices.userId, users.id),
+          eq(botNotices.noticeKey, key), ne(botNotices.outcome, "blocked")))))))
     .orderBy(users.id).limit(limit);
   return rows.flatMap(row => row.activatedAt && inFreeLaunch(row.activatedAt)
-    ? [{ userId: row.userId, telegramId: row.telegramId!, key, kind: days > 0 ? "founding" : "transition",
+    ? [{ userId: row.userId, telegramId: row.telegramId ?? 0, recipient: row.email, key, kind: days > 0 ? "founding" as const : "transition" as const,
       details: { end: `${cutoff}T12:00:00Z` } }] : []);
 }
 
@@ -190,6 +202,14 @@ async function queuePublishingEmails(now: Date) {
       await getDb().insert(membershipBillingMail).values(due.map(message => ({
         userId: message.userId, key: message.key, kind: "publishing-notice" as const, periodAt: now,
         payload: publishingEmailPayload(message.kind!, message.details, siteUrl),
+      }))).onConflictDoNothing();
+    }
+    const launch = await launchMessages(now, MAX_SENDS_PER_RUN, "email");
+    if (launch.length) {
+      await getDb().insert(membershipBillingMail).values(launch.map(message => ({
+        userId: message.userId, key: `${message.key}:${message.userId}`, kind: "publishing-notice" as const,
+        periodAt: message.kind === "founding" ? new Date(message.details!.end!) : now,
+        payload: { ...publishingEmailPayload(message.kind!, message.details, siteUrl), recipient: message.recipient! },
       }))).onConflictDoNothing();
     }
   }

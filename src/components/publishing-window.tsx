@@ -157,6 +157,12 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
         <div hidden={Boolean(requirement) || usernamePrompt} inert={closingBusy}>
+          {(entryVisible || (ready.accountDraft && step === 0)) && (ready.needsMembership
+            ? <Notification className="mb-4" announce="off" title="Publishing needs a membership"
+                action={<Link href="/membership" target="_blank" rel="noopener">View annual membership (opens in a new tab)</Link>}>
+                You can write your post now and save it as a draft.
+              </Notification>
+            : ready.freePosting && <p className="mb-3 text-sm text-ink-muted">{ready.freePosting}</p>)}
           <ScrollStep key={entryVisible ? "entry" : step} focusTarget={focusTarget} stepLabel={stepLabel} />
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
@@ -181,7 +187,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       </RetroError>}
       {error && <RetroError>{error}</RetroError>}
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
-      {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} onNavigate={onNavigate} />}
+      {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} launchPost={Boolean(ready?.freePosting)} onNavigate={onNavigate} />}
       {footer && createPortal(ready && !published ? <>
         <p role="status" className="min-h-5 text-xs/5 text-ink-muted [overflow-wrap:anywhere]">{statusText}</p>
         <div className="flex items-stretch justify-between gap-1">
@@ -212,10 +218,11 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   );
 }
 
-export function PublishingSuccess({ kind, postId, publicSharing, onNavigate }: {
+export function PublishingSuccess({ kind, postId, publicSharing, launchPost, onNavigate }: {
   kind: PublishingKind;
   postId: number;
   publicSharing?: boolean;
+  launchPost?: boolean;
   onNavigate?: () => void;
 }) {
   const offer = kind === "offer";
@@ -228,6 +235,7 @@ export function PublishingSuccess({ kind, postId, publicSharing, onNavigate }: {
       <MyPostsLink className="btn btn-secondary" onNavigate={onNavigate}>My Posts</MyPostsLink>
     </>}>
       <p>{offer ? "Your home is now on the SimbaCasa Noticeboard." : "The community can now see what kind of home you're looking for."}</p>
+      {launchPost && <p>It stays free, even after our free launch weeks.</p>}
     </CompletionBody>
     {publicSharing && <div className="flex justify-center px-4 pb-4">
       <SharePost path={`/share/${kind}/${postId}`} title={offer ? "Share your home offer" : "Share your home search"} />
