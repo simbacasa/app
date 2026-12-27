@@ -69,13 +69,15 @@ export type ProviderSwitch = { id: string; name: string | null; at: Date; passed
 
 /** People who told us Didit didn't work for them and moved to Stripe, so the team can ask what happened. */
 export async function identityProviderSwitches(): Promise<ProviderSwitch[]> {
-  return getSql()<ProviderSwitch[]>`
+  const rows = await getSql()<ProviderSwitch[]>`
     select u.id, u.name, max(a.created_at) as at,
       coalesce(u.id_check_status = 'verified' and u.id_verification_method = 'stripe', false) as passed
     from hq_audit a join users u on u.id = a.target
     where a.action = ${providerSwitchAction}
     group by u.id order by max(a.created_at) desc limit 50
   `;
+  // Raw queries return timestamps as text once Drizzle has used the connection.
+  return rows.map(row => ({ ...row, at: new Date(row.at) }));
 }
 
 export const identitySandboxProviderLabels: Record<string, string> = {
