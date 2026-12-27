@@ -13,16 +13,18 @@ export function communityMessagePayload(chatId: number, kind: CommunityMessage |
   return directMessagePayload(chatId, copy, de);
 }
 
-export type DirectCopy = { heading: string; body: string; button: string; path: string };
+export type DirectCopy = { heading: string; body: string; button: string; path: string; second?: { button: string; path: string } };
 
 export function directMessagePayload(chatId: number, copy: DirectCopy, de = false) {
   const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:4000").replace(/\/$/, "");
+  const button = ({ button, path }: { button: string; path: string }) =>
+    [{ text: button, url: base + path + (de ? (path.includes("?") ? "&lang=de" : "?lang=de") : "") }];
   return {
     chat_id: chatId, parse_mode: "HTML",
     text: [`<b>${escape(copy.heading)}</b>`, escape(copy.body)].filter(Boolean).join("\n\n"),
     link_preview_options: { is_disabled: true },
-    reply_markup: { inline_keyboard: [[{ text: copy.button, url: base + copy.path + (de ? (copy.path.includes("?") ? "&lang=de" : "?lang=de") : "") }]] },
+    reply_markup: { inline_keyboard: [button(copy), ...(copy.second ? [button(copy.second)] : [])] },
   };
 }
 
@@ -42,7 +44,6 @@ export async function sendCommunityMessage(userId: string, noticeKey: string, ki
     paid: process.env.TELEGRAM_MEMBERSHIP_STICKER_ID,
     combinedOffer: options.firstPaidActivation ? process.env.TELEGRAM_MEMBERSHIP_STICKER_ID : undefined,
     combinedSearch: options.firstPaidActivation ? process.env.TELEGRAM_MEMBERSHIP_STICKER_ID : undefined,
-    connectedGuest: process.env.TELEGRAM_CONNECTION_STICKER_ID,
     connectedHost: process.env.TELEGRAM_CONNECTION_STICKER_ID,
   } as Partial<Record<CommunityMessage | MembershipNotice, string>>)[kind];
   return sendDirect(userId, noticeKey, chatId => englishCommunityMessage(chatId, kind, options.details), { sticker });

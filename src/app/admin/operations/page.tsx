@@ -130,7 +130,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           CASE WHEN count(DISTINCT s.listing_id) = 1 THEN min(s.listing_id) END AS listing_id, min(s.starts_on) AS starts_on,
           max(s.ends_on) AS ends_on, min(s.created_at) AS created_at, max(h.name) AS host, max(g.name) AS guest
         FROM stays s JOIN users h ON h.id=s.host_id JOIN users g ON g.id=s.guest_id
-        WHERE s.cancelled_at IS NULL
+        WHERE s.cancelled_at IS NULL AND NOT s.denied
         GROUP BY coalesce(s.arrangement_id::text, 'historical:' || s.id::text)
       ) SELECT * FROM confirmed ORDER BY created_at DESC
     `;
@@ -151,10 +151,11 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       ])} /></>;
   } else if (section === "experiences") {
     const selected = z.uuid().safeParse(arrangement);
+    const disputed = status === "disputed";
     const [arrangements, metrics, history] = await Promise.all([
       arrangement !== undefined && !selected.success ? [] : db<{
         id: string; title: string; host: string | null; guest: string | null;
-        start_day: number | null; end_day: number | null; completed: boolean;
+        start_day: number | null; end_day: number | null; completed: boolean; denied_by: string[]; all_cancelled: boolean;
       }[]>`
         WITH grouped AS (
           SELECT s.arrangement_id AS id, max(s.listing_title) AS title, max(h.name) AS host, max(g.name) AS guest,
@@ -162,19 +163,23 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
             max(s.ends_on) FILTER (WHERE s.cancelled_at IS NULL) AS end_day,
             count(*) FILTER (WHERE s.cancelled_at IS NULL) > 0
               AND count(*) FILTER (WHERE s.cancelled_at IS NULL AND s.ends_on IS NULL) = 0
-              AND coalesce(max(s.ends_on) FILTER (WHERE s.cancelled_at IS NULL) <= ${today}, false) AS completed
+              AND coalesce(max(s.ends_on) FILTER (WHERE s.cancelled_at IS NULL) <= ${today}, false) AS completed,
+            bool_and(s.cancelled_at IS NOT NULL) AS all_cancelled,
+            array_remove(ARRAY[
+              CASE WHEN bool_or(s.denied AND s.cancelled_at IS NULL AND s.host_denied_at IS NOT NULL) THEN 'host' END,
+              CASE WHEN bool_or(s.denied AND s.cancelled_at IS NULL AND s.guest_denied_at IS NOT NULL) THEN 'guest' END], NULL) AS denied_by
           FROM stays s JOIN users h ON h.id=s.host_id LEFT JOIN users g ON g.id=s.guest_id
           WHERE s.arrangement_id IS NOT NULL
             ${selected.success ? db`AND s.arrangement_id=${selected.data}` : db``}
           GROUP BY s.arrangement_id
         )
-        SELECT * FROM grouped a WHERE a.completed OR EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id)
+        SELECT * FROM grouped a WHERE ${disputed ? db`cardinality(a.denied_by)>0 AND` : db`a.completed OR`} EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id)
         ORDER BY a.end_day DESC NULLS LAST, a.id LIMIT ${pageSize + 1} OFFSET ${selected.success ? 0 : offset}
       `,
       db`
         WITH eligible AS (
           SELECT arrangement_id,max(host_id) AS host_id,max(guest_id) AS guest_id
-          FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND guest_id IS NOT NULL
+          FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND NOT denied AND guest_id IS NOT NULL
           GROUP BY arrangement_id HAVING count(ends_on)=count(*) AND max(ends_on)<=${today}
         ), participants AS (
           SELECT e.arrangement_id,x.role,x.member FROM eligible e
@@ -189,7 +194,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         GROUP BY p.role
       `,
       db`SELECT actor_id,action,target,reason,created_at FROM hq_audit
-         WHERE action IN ('experience-hide','experience-restore') ORDER BY created_at DESC LIMIT 100`,
+         WHERE action IN ('experience-hide','experience-restore','stay-counts') ORDER BY created_at DESC LIMIT 100`,
     ]);
     const displayed = arrangements.slice(0, pageSize);
     const arrangementIds = displayed.map(row => row.id);
@@ -214,7 +219,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     const reviewTimestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
     const proportion = (value: number, total: number) => total ? `${Math.round(100 * value / total)}% (${value}/${total})` : "No responses";
     body = <>
-      {arrangement !== undefined && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
+      {(arrangement !== undefined || disputed) && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
       {displayed.length === 0 && <p className="my-4 text-ink-muted">No reviewable stays found.</p>}
       <div className="my-4 space-y-4">{displayed.map(stay => {
         const deadline = stay.completed && stay.end_day !== null ? stay.end_day + reviewWindowDays : null;
@@ -224,8 +229,20 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           { label: "Guest review", member: stay.guest, rows: submitted.filter(row => !row.by_host) },
         ];
         return <article key={stay.id} className="space-y-3 border border-line bg-paper p-4">
-          <h2 className="v6-h2">{stay.title}</h2>
+          <h2 className="v6-h2">{stay.title}{stay.all_cancelled && " · Cancelled"}</h2>
           {stay.start_day !== null && stay.end_day !== null && <p className="text-sm">{formatRange(stay.start_day, stay.end_day)}</p>}
+          {stay.denied_by.length > 0 && <div className="space-y-2 border border-delete p-3 text-sm">
+            <p>{stay.denied_by.length === 2 ? "Both members say" : `The ${stay.denied_by[0]} says`} this stay didn’t take place. It doesn’t count and its reviews aren’t shown.</p>
+            {hqCanWrite(admin) && <details>
+              <summary className="cursor-pointer">It did take place</summary>
+              <form method="post" action="/api/admin/experiences" className="mt-2">
+                <input type="hidden" name="arrangement" value={stay.id} />
+                <input type="hidden" name="action" value="stay-counts" />
+                <label className="block text-sm">Reason<input name="reason" className="field" maxLength={500} required /></label>
+                <button className="btn btn-secondary mt-2">Count this stay</button>
+              </form>
+            </details>}
+          </div>}
           <div className="grid gap-3 sm:grid-cols-2">{roles.map(role => <section key={role.label} className="space-y-2 border border-line p-3">
             <h3 className="font-medium">{role.label}{role.member && <> · {role.member}</>}</h3>
             {role.rows.length === 0 && <p className="text-sm text-ink-muted">
@@ -234,11 +251,11 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
             {role.rows.map(row => {
               const published = stay.completed && (row.published_at !== null || (deadline !== null && today >= deadline));
               const visibility = row.hidden_at ? "Hidden by HQ" : !row.author_visible ? "Author unavailable"
-                : published ? "Published" : stay.completed ? "Awaiting publication" : "Stay incomplete";
+                : stay.denied_by.length ? "Not shown" : published ? "Published" : stay.completed ? "Awaiting publication" : "Stay incomplete";
               return <div key={row.id} className="space-y-2 text-sm">
                 <p className="font-medium">{visibility}</p>
                 <p>Submitted {reviewTimestamp.format(new Date(row.created_at))}</p>
-                {published && <p>Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
+                {published && !stay.denied_by.length && <p>Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
                   : deadline !== null ? <>{formatDay(deadline)} · Review window ended</> : null}</p>}
                 {visibility === "Awaiting publication" && deadline !== null && <p>Publishes when both review or on {formatDay(deadline)}.</p>}
                 <p className="whitespace-pre-wrap break-words">{row.answers.join(" · ")}<br />{row.recommendation}<br />{row.body}</p>

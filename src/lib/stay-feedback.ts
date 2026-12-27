@@ -9,7 +9,9 @@
  *
  *  - Asked from the move-out day (stays.ends_on) on; the bot reminds once,
  *    the day after.
- *  - One answer per person and stay; it can be changed for 7 days.
+ *  - One check-in per person and stay; it can be changed for 7 days.
+ *  - "Something didn't feel right?" can be used at any time, as often as
+ *    needed. Every message is kept, opens its own flag and tells the admins.
  *  - Not answered after 30 days: the prompt goes away quietly.
  *  - "Something wasn't right" opens a flag in /admin until an admin marks it
  *    handled, and the admins get a private bot message.
@@ -85,28 +87,31 @@ export interface FeedbackStay {
   other: Person;
   /** This person's own answer, if they gave one. Never the other side's. */
   mine: OwnFeedback | null;
+  /** Concerns this person already sent about the stay, oldest first. */
+  earlier: OwnFeedback[];
   /** Can answer (or change the answer) now. */
   canAnswer: boolean;
 }
 
-async function ownFeedback(stayId: number, authorId: string, concern = false): Promise<OwnFeedback | null> {
-  const [row] = await getDb()
+async function ownFeedback(stayId: number, authorId: string, concern: boolean): Promise<OwnFeedback[]> {
+  return getDb()
     .select({ mood: stayFeedback.mood, note: stayFeedback.note, createdAt: stayFeedback.createdAt })
     .from(stayFeedback)
     .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, authorId), eq(stayFeedback.concernOnly, concern)))
-    .limit(1);
-  return row ?? null;
+    .orderBy(stayFeedback.id);
 }
 
 /** A stay this person took part in, with a member guest, for the feedback page. */
 export async function feedbackStay(stayId: number, userId: string, now: Date = new Date(), concern = false): Promise<FeedbackStay | null> {
   const stay = await stayForReview(stayId, userId);
   if (!stay) return null;
-  const mine = await ownFeedback(stayId, userId, concern);
+  const answers = await ownFeedback(stayId, userId, concern);
+  if (concern) return { ...stay, mine: null, earlier: answers, canAnswer: true };
+  const mine = answers[0] ?? null;
   const canAnswer = mine
     ? feedbackEditable(mine.createdAt, now)
-    : concern || feedbackWindowOpen(stay.endsOn, todayInBerlin(now));
-  return { ...stay, mine, canAnswer };
+    : feedbackWindowOpen(stay.endsOn, todayInBerlin(now));
+  return { ...stay, mine, earlier: [], canAnswer };
 }
 
 /** Stays this person hasn't given feedback on yet and still can, newest first. */
@@ -138,17 +143,33 @@ export type SaveResult =
   | { ok: true; id: number; flagOpened: boolean }
   | { ok: false; reason: "not_found" | "closed" };
 
-/** Save (or change) this person's answer. */
+/** Every concern is its own message. Pressing send twice doesn't make it two. */
+async function saveConcern(stayId: number, authorId: string, role: "host" | "guest", note: string | null, now: Date): Promise<SaveResult> {
+  return getDb().transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`stay-concern:${stayId}:${authorId}`}, 0))`);
+    const [same] = await tx.select({ id: stayFeedback.id }).from(stayFeedback).where(and(
+      eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, authorId), eq(stayFeedback.concernOnly, true),
+      eq(stayFeedback.flagOpen, true), note === null ? isNull(stayFeedback.note) : eq(stayFeedback.note, note))).limit(1);
+    if (same) return { ok: true, id: same.id, flagOpened: false };
+    const [row] = await tx.insert(stayFeedback).values({
+      stayId, authorId, role, mood: "not_right", note, createdAt: now, updatedAt: now, flagOpen: true, concernOnly: true,
+    }).returning({ id: stayFeedback.id });
+    return { ok: true, id: row.id, flagOpened: true };
+  });
+}
+
+/** Save (or change) this person's check-in, or send a concern. */
 export async function saveFeedback(
   stayId: number, userId: string, mood: Mood, note: string | null, now: Date = new Date(), concern = false,
 ): Promise<SaveResult> {
   const stay = await stayForReview(stayId, userId);
   if (!stay) return { ok: false, reason: "not_found" };
+  if (concern) return saveConcern(stayId, userId, stay.asHost ? "host" : "guest", note, now);
   const db = getDb();
   const [previous] = await db
     .select({ id: stayFeedback.id, mood: stayFeedback.mood, flagOpen: stayFeedback.flagOpen, createdAt: stayFeedback.createdAt })
     .from(stayFeedback)
-    .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, userId), eq(stayFeedback.concernOnly, concern)))
+    .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, userId), eq(stayFeedback.concernOnly, false)))
     .limit(1);
 
   if (previous) {
@@ -162,14 +183,14 @@ export async function saveFeedback(
     return { ok: true, id: previous.id, flagOpened };
   }
 
-  if (!concern && !feedbackWindowOpen(stay.endsOn, todayInBerlin(now))) return { ok: false, reason: "closed" };
+  if (!feedbackWindowOpen(stay.endsOn, todayInBerlin(now))) return { ok: false, reason: "closed" };
   const flagOpen = nextFlagOpen(mood, null);
   const [row] = await db.insert(stayFeedback).values({
     stayId, authorId: userId, role: stay.asHost ? "host" : "guest",
-    mood, note, createdAt: now, updatedAt: now, flagOpen, concernOnly: concern,
+    mood, note, createdAt: now, updatedAt: now, flagOpen,
   }).onConflictDoNothing().returning({ id: stayFeedback.id });
   // Two submits at once: the first one wins, the second is treated as an edit.
-  if (!row) return saveFeedback(stayId, userId, mood, note, now, concern);
+  if (!row) return saveFeedback(stayId, userId, mood, note, now);
   return { ok: true, id: row.id, flagOpened: flagOpen };
 }
 
@@ -177,11 +198,13 @@ export async function saveFeedback(
 
 export interface FeedbackForAdmin {
   id: number;
-  stayId: number;
+  /** Null once the host's account is deleted. */
+  stayId: number | null;
   listingId: number | null;
   listingTitle: string;
   startsOn: number | null;
   endsOn: number | null;
+  cancelled: boolean;
   role: "host" | "guest";
   mood: Mood;
   note: string | null;
@@ -190,8 +213,10 @@ export interface FeedbackForAdmin {
   flagOpen: boolean;
   handledAt: Date | null;
   handledByName: string | null;
-  author: { id: string; name: string | null };
-  other: { id: string; name: string | null } | null;
+  /** Null once their account is deleted. */
+  author: { id: string; name: string | null } | null;
+  /** Without an id, their account is deleted and only the name on a concern is left. */
+  other: { id: string | null; name: string | null };
 }
 
 /** All feedback, newest first. Admins only: callers must check. */
@@ -200,35 +225,37 @@ export async function feedbackForAdmin(limit = 200): Promise<FeedbackForAdmin[]>
   const host = alias(users, "host");
   const guest = alias(users, "guest");
   const handler = alias(users, "handler");
+  const kept = alias(users, "kept");
   const rows = await getDb()
     .select({
       id: stayFeedback.id, stayId: stays.id, listingId: stays.listingId, listingTitle: stays.listingTitle,
-      startsOn: stays.startsOn, endsOn: stays.endsOn,
+      startsOn: stays.startsOn, endsOn: stays.endsOn, cancelledAt: stays.cancelledAt, kept: stayFeedback.keptDetails,
       role: stayFeedback.role, mood: stayFeedback.mood, note: stayFeedback.note,
       createdAt: stayFeedback.createdAt, updatedAt: stayFeedback.updatedAt,
       flagOpen: stayFeedback.flagOpen, handledAt: stayFeedback.handledAt, handledByName: handler.name,
       authorId: author.id, authorName: author.name,
-      hostId: host.id, hostName: host.name, guestId: guest.id, guestName: guest.name,
+      hostId: host.id, hostName: host.name, guestId: guest.id, guestName: guest.name, keptId: kept.id, keptName: kept.name,
     })
     .from(stayFeedback)
-    .innerJoin(stays, eq(stays.id, stayFeedback.stayId))
-    .innerJoin(author, eq(author.id, stayFeedback.authorId))
-    .innerJoin(host, eq(host.id, stays.hostId))
+    .leftJoin(stays, eq(stays.id, stayFeedback.stayId))
+    .leftJoin(author, eq(author.id, stayFeedback.authorId))
+    .leftJoin(host, eq(host.id, stays.hostId))
     .leftJoin(guest, eq(guest.id, stays.guestId))
+    .leftJoin(kept, sql`${kept.id} = ${stayFeedback.keptDetails}->>'aboutId'`)
     .leftJoin(handler, eq(handler.id, stayFeedback.handledBy))
     .orderBy(desc(stayFeedback.flagOpen), desc(stayFeedback.createdAt), desc(stayFeedback.id))
     .limit(limit);
   return rows.map((r) => {
-    const asHost = r.role === "host";
-    const other = asHost
-      ? (r.guestId ? { id: r.guestId, name: r.guestName } : null)
-      : { id: r.hostId, name: r.hostName };
+    const about = r.role === "host" ? { id: r.guestId, name: r.guestName } : { id: r.hostId, name: r.hostName };
     return {
-      id: r.id, stayId: r.stayId, listingId: r.listingId, listingTitle: r.listingTitle,
-      startsOn: r.startsOn, endsOn: r.endsOn, role: r.role, mood: r.mood, note: r.note,
+      id: r.id, stayId: r.stayId, listingId: r.listingId, listingTitle: r.listingTitle ?? r.kept?.title ?? "A home",
+      startsOn: r.startsOn ?? r.kept?.startsOn ?? null, endsOn: r.endsOn ?? r.kept?.endsOn ?? null,
+      cancelled: r.stayId === null ? Boolean(r.kept?.cancelled) : r.cancelledAt !== null,
+      role: r.role, mood: r.mood, note: r.note,
       createdAt: r.createdAt, updatedAt: r.updatedAt, flagOpen: r.flagOpen,
       handledAt: r.handledAt, handledByName: r.handledByName,
-      author: { id: r.authorId, name: r.authorName }, other,
+      author: r.authorId === null ? null : { id: r.authorId, name: r.authorName },
+      other: about.id !== null ? about : r.keptId !== null ? { id: r.keptId, name: r.keptName } : { id: null, name: r.kept?.about ?? null },
     };
   });
 }

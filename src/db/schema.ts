@@ -633,9 +633,27 @@ export const stays = pgTable("stays", {
   endsOn: integer("ends_on"),
   arrangementId: uuid("arrangement_id"),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: text("cancelled_by", { enum: ["host", "guest"] }),
+  /** That person says the stay didn't take place. */
+  hostDeniedAt: timestamp("host_denied_at", { withTimezone: true }),
+  guestDeniedAt: timestamp("guest_denied_at", { withTimezone: true }),
+  /** HQ looked into it: the stay counts, whatever one of them says. */
+  hqConfirmedAt: timestamp("hq_confirmed_at", { withTimezone: true }),
+  denied: boolean("denied").notNull().generatedAlwaysAs(sql`hq_confirmed_at IS NULL AND (host_denied_at IS NOT NULL OR guest_denied_at IS NOT NULL)`),
   reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("idx_stays_host").on(t.hostId), index("idx_stays_guest").on(t.guestId), index("idx_stays_arrangement").on(t.arrangementId).where(sql`${t.arrangementId} IS NOT NULL`)]);
+
+/** The nights a stay took out of the home's availability, until the host puts them back. */
+export const stayOfferNights = pgTable("stay_offer_nights", {
+  id: serial("id").primaryKey(),
+  stayId: integer("stay_id").notNull().references(() => stays.id, { onDelete: "cascade" }),
+  startDay: integer("start_day").notNull(),
+  endDay: integer("end_day").notNull(),
+}, (t) => [
+  index("idx_stay_offer_nights_stay").on(t.stayId),
+  check("stay_offer_nights_order", sql`${t.endDay} > ${t.startDay}`),
+]);
 
 /** Written only: with so few stays per person, a star rating says little. */
 export const reviews = pgTable("reviews", {
@@ -657,14 +675,19 @@ export const reviews = pgTable("reviews", {
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
+/** What HQ still needs to know about a concern once an account behind it is deleted. */
+export type KeptStayDetails = { about: string | null; /** Until that account goes too. */ aboutId?: string; title: string; startsOn: number | null; endsOn: number | null; cancelled: boolean };
+
 /**
  * Private feedback after a stay (docs/STAY_FEEDBACK.md). Host and guest each
- * answer once; only admins ever read it. "not_right" opens a flag for the team.
+ * check in once and can write any number of concerns; only admins ever read it.
+ * "not_right" opens a flag for the team and outlives both accounts (src/lib/account-deletion.ts).
  */
 export const stayFeedback = pgTable("stay_feedback", {
   id: serial("id").primaryKey(),
-  stayId: integer("stay_id").notNull().references(() => stays.id, { onDelete: "cascade" }),
-  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  stayId: integer("stay_id").references(() => stays.id, { onDelete: "cascade" }),
+  authorId: text("author_id").references(() => users.id, { onDelete: "cascade" }),
+  keptDetails: jsonb("kept_details").$type<KeptStayDetails>(),
   role: text("role", { enum: ["host", "guest"] }).notNull(),
   mood: text("mood", { enum: ["great", "fine", "not_right"] }).notNull(),
   note: text("note"),
@@ -675,7 +698,8 @@ export const stayFeedback = pgTable("stay_feedback", {
   handledBy: text("handled_by").references(() => users.id, { onDelete: "set null" }),
   handledAt: timestamp("handled_at", { withTimezone: true }),
 }, (t) => [
-  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId, t.concernOnly),
+  uniqueIndex("uq_stay_feedback_stay_author").on(t.stayId, t.authorId).where(sql`NOT ${t.concernOnly}`),
+  index("idx_stay_feedback_concerns").on(t.stayId, t.authorId).where(sql`${t.concernOnly}`),
   index("idx_stay_feedback_created").on(t.createdAt),
   check("stay_feedback_role", sql`${t.role} IN ('host', 'guest')`),
   check("stay_feedback_mood", sql`${t.mood} IN ('great', 'fine', 'not_right')`),

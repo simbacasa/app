@@ -25,6 +25,7 @@ import { syncListingPost, syncSearchPost, sendReviewRequests, retryApplicationNe
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { runDataRetention } from "@/lib/data-retention";
 import { retryGroupAccess } from "@/lib/group-access";
+import { retryStayNews } from "@/lib/stay-news";
 import { sendMemberNotices } from "@/lib/member-notices";
 
 /**
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
   await step("retryGroupAccess", retryGroupAccess, 0);
   await step("retryApplicationNews", () => retryApplicationNews(), undefined);
+  await step("retryStayNews", () => retryStayNews(), undefined);
   await step("retrySharedInvitationNews", () => retrySharedInvitationNews(), undefined);
   await step("syncSuspendedRenewals", syncSuspendedRenewals, 0);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);

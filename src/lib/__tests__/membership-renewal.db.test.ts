@@ -655,8 +655,8 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     const guest = "itest_v04_stay_guest";
     await createUser(sql, host, { telegramId: 910011 });
     await createUser(sql, guest, { telegramId: 910010 });
-    const [stay] = await sql<{ id: number }[]>`insert into stays (listing_title, host_id, guest_id)
-      values ('Test stay', ${host}, ${guest}) returning id`;
+    const [stay] = await sql<{ id: number }[]>`insert into stays (listing_title, host_id, guest_id, arrangement_id)
+      values ('Test stay', ${host}, ${guest}, gen_random_uuid()) returning id`;
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-bot");
     vi.stubEnv("TELEGRAM_CONNECTION_STICKER_ID", "test-connection");
     const bot = fakeTelegram();

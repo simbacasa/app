@@ -24,6 +24,7 @@ const migrations = [
   "0091_publishing_drafts.sql",
   "0092_data_retention.sql",
   "0093_identity_codes.sql",
+  "0094_after_a_match.sql",
 ];
 const env = process.env;
 

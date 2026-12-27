@@ -46,5 +46,7 @@ export async function createRequest(sql: postgres.Sql, seekerId: string, status 
 }
 
 export async function cleanup(sql: postgres.Sql) {
+  // Concerns about a stay outlive the accounts.
+  await sql`DELETE FROM stay_feedback WHERE kept_details->>'about' LIKE '%itest\\_%'`;
   await sql`DELETE FROM users WHERE id LIKE 'itest\\_%'`;
 }

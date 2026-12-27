@@ -32,6 +32,7 @@ vi.mock("@/lib/bot", () => ({
   retryApplicationNews: ok("retryApplicationNews"),
   retryTelegramPosts: ok("retryTelegramPosts"),
 }));
+vi.mock("@/lib/stay-news", () => ({ retryStayNews: ok("retryStayNews") }));
 vi.mock("@/lib/catch-up", () => ({ sendWaitingEmails: ok("sendWaitingEmails") }));
 vi.mock("@/lib/account-deletion", () => ({ processDeletionCleanup: ok("processDeletionCleanup") }));
 vi.mock("@/lib/data-retention", () => ({ runDataRetention: ok("runDataRetention", { mode: "list", counts: {}, failed: [] }) }));
@@ -77,6 +78,7 @@ describe("daily cron", () => {
     expect(calls).toContain("processDeletionCleanup");
     expect(calls).toContain("reconcileHostedIdentity");
     expect(calls).toContain("retryApplicationNews");
+    expect(calls).toContain("retryStayNews");
     expect(calls).toContain("retrySharedInvitationNews");
     expect(calls).toContain("sendMembershipMail");
     expect(calls).toContain("retrySupportNotifications");

@@ -19,9 +19,10 @@ import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./ident
  *     - the users row is deleted. Foreign keys remove the rest: sessions and
  *       logins (signs them out everywhere), offers, searches, availability,
  *       photo rows, contact reveals, stays they hosted, reviews they wrote or
- *       received, private stay feedback they gave (and, with a stay they
- *       hosted, the guest's feedback on it). Reports they filed are kept with the
- *       reporter anonymised (moderation records). Admin decisions they made
+ *       received, ordinary private check-ins they gave or got on a stay they
+ *       hosted. Reports they filed and concerns about a stay are kept without
+ *       the name of whoever wrote them, if that's the account that goes
+ *       (moderation records). Admin decisions they made
  *       about others stay, with "by" anonymised.
  *  2. The queue is worked through right away (Telegram, R2).
  *  3. Anything that failed stays queued and the daily cron retries it, so no
@@ -106,6 +107,24 @@ async function keepContractEmails(tx: Tx, userId: string) {
     ON CONFLICT (key) DO NOTHING`);
 }
 
+/**
+ * A concern about a stay stays with the team, whichever of the two accounts goes. A concern about this
+ * member keeps their name, the home and the dates. One they wrote themselves no longer says who wrote it.
+ */
+async function keepStayConcerns(tx: Tx, userId: string) {
+  await tx.execute(sql`
+    UPDATE stay_feedback f SET
+      kept_details = coalesce(f.kept_details, jsonb_build_object(
+        'about', CASE WHEN f.role = 'host' THEN g.name ELSE h.name END,
+        'aboutId', CASE WHEN f.role = 'host' THEN s.guest_id ELSE s.host_id END, 'title', s.listing_title,
+        'startsOn', s.starts_on, 'endsOn', s.ends_on, 'cancelled', s.cancelled_at IS NOT NULL)),
+      stay_id = CASE WHEN s.host_id = ${userId} THEN NULL ELSE f.stay_id END
+    FROM stays s JOIN users h ON h.id = s.host_id LEFT JOIN users g ON g.id = s.guest_id
+    WHERE f.stay_id = s.id AND f.mood = 'not_right' AND (s.host_id = ${userId} OR s.guest_id = ${userId})`);
+  await tx.execute(sql`UPDATE stay_feedback SET kept_details = kept_details - 'aboutId' WHERE kept_details->>'aboutId' = ${userId}`);
+  await tx.execute(sql`UPDATE stay_feedback SET author_id = NULL WHERE author_id = ${userId} AND mood = 'not_right'`);
+}
+
 /** `stillDue` lets the daily clean-up check again, with the account locked, that it is still due. */
 export async function deleteAccount(userId: string, hq?: {
   actor: string;
@@ -141,6 +160,7 @@ export async function deleteAccount(userId: string, hq?: {
       .where(eq(housingRequests.seekerId, userId));
 
     await keepContractEmails(tx, userId);
+    await keepStayConcerns(tx, userId);
     const posts = await postCleanupTasks(tx, offers.map(offer => offer.id), searches.map(search => search.id));
     const posted = new Set(posts.map(task => task.ref));
     const avatar = ownAvatarKey(user.image);

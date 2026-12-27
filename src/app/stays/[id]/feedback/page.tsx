@@ -35,6 +35,14 @@ export default async function StayFeedbackPage({ params, searchParams }: { param
       <div className="mt-6">
         {stay.canAnswer ? (
           <>
+            {stay.earlier.length > 0 && <section className="mb-5" aria-labelledby="earlier">
+              <h2 id="earlier" className="text-[0.9375rem] font-medium text-ink">Our team has your {stay.earlier.length === 1 ? "message" : "messages"}</h2>
+              <ul className="mt-2 space-y-2">{stay.earlier.map((message) => <li key={message.createdAt.getTime()} className="border border-line bg-paper p-3 text-sm">
+                <p className="whitespace-pre-wrap break-words">{message.note}</p>
+                <p className="mt-1 text-ink-muted">Sent {formatDay(todayInBerlin(message.createdAt))}</p>
+              </li>)}</ul>
+              <p className="mt-3 text-[0.9375rem]">Is there something new? You can write to us again.</p>
+            </section>}
             {stay.mine && (
               <p className="mb-4 text-[0.9375rem] text-ink">
                 Thanks, we have your answer. You can change it for {FEEDBACK_EDIT_DAYS} days.

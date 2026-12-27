@@ -4,6 +4,7 @@ type Artwork = { path: string; width: number; inline?: boolean };
 
 const mailbox = { path: "brand/application-journey/email-poster.png", width: 300, inline: true };
 const openDoor = { path: "brand/activation/berghain-welcome-poster.png", width: 300 };
+const calendar = { path: "icons/listing-information/dates.png", width: 40 };
 const seal = { path: "brand-mark.png", width: 48 };
 
 export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
@@ -12,6 +13,10 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "application-followup": { path: "brand/application-journey/waiting-poster.png", width: 300, inline: true },
   "identity-retry": { path: "brand/application-journey/identity-poster.png", width: 300, inline: true },
   "invitation-request": { path: "brand/application-journey/invitation-poster.png", width: 300, inline: true },
+  "stay-recorded": openDoor,
+  "stay-cancelled": calendar,
+  "stay-changed": calendar,
+  "stay-denied": calendar,
   "launch-ending": openDoor,
   "launch-ended": openDoor,
   "shared-invitation": { path: "brand/application-journey/invitation-poster.png", width: 300, inline: true },
@@ -22,7 +27,7 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "renewal-reminder-7": seal,
   "renewal-recovered": seal,
   "membership-continued": seal,
-  "posts-grace": { path: "icons/listing-information/dates.png", width: 40 },
+  "posts-grace": calendar,
   "posts-restored": openDoor,
   "account-restored": openDoor,
   "post-restored": openDoor,

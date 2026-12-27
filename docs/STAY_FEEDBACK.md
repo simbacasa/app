@@ -14,12 +14,14 @@ The older public reviews feature (REVIEWS_ENABLED) stays off and untouched.
   It is sent by the daily cron through `src/lib/member-notices.ts` (key `stay-feedback:<stayId>` in `bot_notices`, so never twice).
   It goes only to people the bot can reach (approved, not banned, with Telegram, not blocking the bot), and not to anyone who already answered.
   This runs whether or not `CHARGING_STARTS` is set.
-- One answer per person and stay. It can be changed for 7 days. Unanswered, the prompt disappears quietly 30 days after the move-out day.
+- "Something didn't feel right?" on the stay page is open at any time, also when the other member is suspended.
+  Every message is kept and flagged on its own, and earlier ones stay visible to the person who wrote them (Boris, 27 Dec 2026).
+- One check-in per person and stay. It can be changed for 7 days. Unanswered, the prompt disappears quietly 30 days after the move-out day.
 
 ## For the team (/admin)
 
 - Section **After stays**: every answer, open flags first, then newest first.
-  Each answer shows who wrote it, about whom, the note, and the place and dates, with links to both members and the place.
+  Each answer shows who wrote it, about whom, the note, and the place and dates, with links to both member records and the offer in HQ. It says when the stay was cancelled.
 - **Something wasn't right** opens a flag: it is marked in red with a **Mark as handled** button, which records who handled it and when.
   The admin header shows the number of open flags.
 - When a flag opens, every admin gets a private bot message with a link to it. The note itself stays on the site, not in Telegram.
@@ -32,9 +34,12 @@ Feedback is about a stay between two people, and the place may be deleted later.
 
 Table `stay_feedback`, migration `drizzle/migrations/0025_stay_feedback.sql`, additive only:
 `stay_id`, `author_id`, `role` (host/guest), `mood` (great/fine/not_right), `note`, `created_at`, `updated_at`, `flag_open`, `handled_by`, `handled_at`.
-Unique per stay and author.
+One check-in per stay and author. Concerns (`concern_only`) can be written any number of times (migration 0094).
 
-- Deleting an account deletes the feedback that person wrote (and, for a stay they hosted, the stay and its feedback).
+- Deleting an account deletes that person's ordinary check-ins (and, for a stay they hosted, the stay and its check-ins).
+- "Something wasn't right" stays in HQ when either account is deleted (Boris, 27 Dec 2026). `kept_details` holds the name
+  of the person it's about, the home and the dates. If the person who wrote it leaves, their name goes.
+  It is deleted with other private stay feedback, 3 years from the end of the year.
 - If the admin who handled a flag deletes their account, the "handled by" is cleared and the record stays.
 
 Locally: `npm run db:migrate` adds the table.
@@ -46,4 +51,4 @@ Locally: `npm run db:migrate` adds the table.
 - `src/app/stays/[id]/feedback/page.tsx`, `src/app/api/stays/[id]/feedback/route.ts`
 - `src/app/my-listings/page.tsx` (prompt), `src/app/admin/page.tsx` + `layout.tsx` (list, count), `src/app/api/admin/route.ts` (`feedback-handled`)
 - `src/lib/bot.ts` `onStayFeedbackFlagged` (tells admins)
-- Tests: `src/lib/__tests__/stay-feedback.test.ts` (rules, and a check that only the admin page reads everyone's answers) and `stay-feedback.db.test.ts` (when it's asked, one answer per person, privacy, flags, reminder, deletion)
+- Tests: `src/lib/__tests__/stay-feedback.test.ts` (rules, and a check that only the admin page reads everyone's answers) and `stay-feedback.db.test.ts` (when it's asked, one check-in per person, every concern, privacy, flags, reminder, deletion)
