@@ -1,11 +1,11 @@
 import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, profileTextLength } from "./profile-text";
-import { DISPLAY_NAME_LIMIT_MESSAGE, DISPLAY_NAME_MAX, displayNameLength } from "./display-name";
+import { DISPLAY_NAME_LIMIT_MESSAGE, DISPLAY_NAME_MAX, displayNameLength, isReservedName, RESERVED_NAME_MESSAGE } from "./display-name";
 import { validFlexibleDuration } from "./flexible-search";
 import { supportedCurrencies } from "./currency";
 import { OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit } from "./offer-title";
 import { stickerColours } from "./profile-sticker";
 import { reportCategoriesByKind } from "./report-categories";
-import { CONTACT_DETAILS_IN_POST, mentionsPhoneOrTelegramName } from "./contact-details";
+import { CONTACT_DETAILS_IN_POST, mentionsContactDetails } from "./contact-details";
 import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, type ProfilePortraitChange } from "./lion-avatars";
@@ -58,7 +58,8 @@ export const profileSchema = z.object({
 export const joinSchema = z.object({
   code: z.string().trim().min(1).max(64).nullable(),
   name: z.string().trim().min(1, "Enter the name you’d like us to use.")
-    .refine(name => displayNameLength(name) <= DISPLAY_NAME_MAX, DISPLAY_NAME_LIMIT_MESSAGE),
+    .refine(name => displayNameLength(name) <= DISPLAY_NAME_MAX, DISPLAY_NAME_LIMIT_MESSAGE)
+    .refine(name => !isReservedName(name), RESERVED_NAME_MESSAGE),
   application: z.object({
     motivation: z.string().trim().min(1, "Tell us a little about what brought you here.").max(APPLICATION_MOTIVATION_MAX),
     socialUrl: z.string().trim().min(1, "Add a link or choose to continue without one.").max(200)
@@ -138,7 +139,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
     .refine((listing) => ![
       listing.title, listing.description, listing.summary, listing.swapDestination, listing.mandatoryCosts,
       listing.propertyDetails?.floor, listing.propertyDetails?.sharedLiving,
-    ].some(mentionsPhoneOrTelegramName), { message: CONTACT_DETAILS_IN_POST, path: ["description"] })
+    ].some(mentionsContactDetails), { message: CONTACT_DETAILS_IN_POST, path: ["description"] })
     .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(mandatoryCostDetails(listing.mandatoryCosts)), {
       message: "Say what the additional mandatory costs are for.",
       path: ["mandatoryCosts"],
@@ -249,7 +250,7 @@ export const requestSchema = z
     // LOCAL DRAFT: one of their own published places, offered as a swap.
     swapListingId: z.number().int().positive().nullable().default(null),
   })
-  .refine((r) => !mentionsPhoneOrTelegramName(r.note), { message: CONTACT_DETAILS_IN_POST, path: ["note"] })
+  .refine((r) => !mentionsContactDetails(r.note), { message: CONTACT_DETAILS_IN_POST, path: ["note"] })
   .refine((r) => r.checkOut === null ? !r.requestedPeriods && !r.flexibleDuration && (r.maxBudgetCents === null || r.budgetPeriod !== "total") : r.checkOut > r.checkIn && r.openEndedMinimumNights == null, {
     message: "The move-out date must be after the move-in date",
     path: ["checkOut"],

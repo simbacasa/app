@@ -59,7 +59,7 @@ The server replaces only excerpts that occur in the text and contain a number,
 so the rest of the text stays as the member wrote it.
 
 Validation removes lines labelled as an address and coordinates before the
-check, and asks the member to take out phone numbers and @names. Narrow patterns
+check, and asks the member to take out phone numbers, @names and chat or payment links. Narrow patterns
 also remove plainly written addresses such as "Weserstraße 58" on every save.
 Without an API key, when the request fails, or after eight seconds, only the
 patterns apply. Failures are logged by error class only. The

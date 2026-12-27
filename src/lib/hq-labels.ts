@@ -9,6 +9,8 @@ const actions: Record<string, string> = {
   "feedback-handled": "Handled private stay feedback", ban: "Suspended member", "restore-member": "Restored member",
   "member-suspended": "Suspended member", "member-moderation-suspended": "Suspended member after a report", "member-restored": "Restored member", "member-removed": "Removed member",
   "member-moderation-notice:sent": "Told the member", "member-moderation-notice:needs-review": "Couldn’t reach the member",
+  "telegram-group-blocked": "Taken out of the Telegram group", "telegram-group-unblocked": "Can join the Telegram group again",
+  "telegram-group-needs-review": "Telegram group: couldn’t change access, trying again daily",
   "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review",
 };
 

@@ -13,6 +13,7 @@ import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { availabilityBlocks, flexibleDays, listingPhotos, listings, stays } from "@/db/schema";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
+import { deleteOwnPost } from "@/lib/reported-post";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "@/lib/blocks";
 import { listingSchemaForEdit } from "@/lib/validation";
@@ -323,7 +324,7 @@ export async function DELETE(
     }
 
     // Cascades to blocks, flexible days and photos via the schema's foreign keys.
-    await getDb().delete(listings).where(eq(listings.id, id));
+    if (!await deleteOwnPost("offer", id, user.id)) return Response.json({ error: "Not found." }, { status: 404 });
     after(async () => {
       await removeListingPost(id, existing.telegramMessageId);
       // The rows are gone with the listing; the files would otherwise stay in R2.
@@ -331,7 +332,7 @@ export async function DELETE(
     });
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't delete that." }, { status: 500 },
     );
   }

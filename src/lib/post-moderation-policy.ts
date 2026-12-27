@@ -28,6 +28,12 @@ export function isHidingReason(value: unknown): value is HidingReason {
   return typeof value === "string" && Object.hasOwn(hidingReasons, value);
 }
 
+export class HiddenPostInCityError extends Error {
+  constructor() {
+    super("We’ve hidden a post of yours in this city, so you can’t add another one there yet. Contact us and we’ll sort it out together.");
+  }
+}
+
 export class SuspendedPostError extends Error {
   constructor() {
     super("Your post is currently hidden. Contact SimbaCasa if you have questions.");

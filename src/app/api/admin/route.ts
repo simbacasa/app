@@ -1,3 +1,4 @@
+import { syncGroupAccess } from "@/lib/group-access";
 import { changeMemberSuspension } from "@/lib/hq-member-management";
 import { removedMatches, syncSuspendedRenewal } from "@/lib/member-removal";
 import { HqMemberError } from "@/lib/hq-member-safety";
@@ -101,6 +102,7 @@ export async function POST(request: Request) {
         if (!hostId) return Response.json({ error: "Choose a member." }, { status: 400 });
         const { posts, eventId } = await changeMemberSuspension(hostId, admin.id, action === "ban", auditReason!, reportId);
         after(async () => {
+          await syncGroupAccess(hostId, admin.id);
           const delivered = await sendModerationNews(hostId, `member-moderation:${eventId}`, action === "ban"
             ? { kind: "suspended", explanation: publicExplanation } : { kind: "accountRestored", posts: posts.length });
           await recordHqOutcome(admin.id, delivered ? "member-moderation-notice:sent" : "member-moderation-notice:needs-review", hostId);

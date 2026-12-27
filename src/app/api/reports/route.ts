@@ -11,6 +11,7 @@ import { liveOfferFilter } from "@/lib/post-discovery";
 import { getActiveSearchForDetail } from "@/lib/requests";
 import { applicationFormOrigin } from "@/lib/application-form-origin";
 import { allowSupportSubmission } from "@/lib/support-rate";
+import { addToReport } from "@/lib/report-follow-up";
 import { notifySupport } from "@/lib/support-notifications";
 
 const memberReport = z.object({
@@ -41,10 +42,26 @@ export async function POST(request: Request) {
     const target = input.kind === "offer" ? eq(reports.listingId, input.listingId)
       : input.kind === "search" ? eq(reports.requestId, input.listingId)
       : and(eq(reports.memberReport, true), eq(reports.reportedMemberId, post.owner));
-    const [existing] = await db.select({ id: reports.id }).from(reports).where(and(eq(reports.reporterId, user.id), target));
-    if (existing) return Response.json({ ok: true });
+    const previous = and(eq(reports.reporterId, user.id), target);
+    const [existing] = await db.select().from(reports).where(previous);
+    const next = { category: input.kind === "member" ? null : input.category, details: input.details };
+    const withNew = (report: typeof reports.$inferSelect) =>
+      addToReport(report, next, input.kind === "member" ? undefined : input.kind, new Date());
+    if (existing && !withNew(existing)) return Response.json({ ok: true });
     if (!await allowSupportSubmission(request, `account:${user.id}`, "report")) {
       return Response.json({ error: "Too many reports. Please try again later." }, { status: 429 });
+    }
+    if (existing) {
+      const updated = await db.transaction(async tx => {
+        const [report] = await tx.select().from(reports).where(previous).for("update");
+        const changed = report && withNew(report);
+        if (!changed) return false;
+        await tx.update(reports).set({ ...changed, status: "open", resolvedAt: null, inProgress: false, notificationQueued: true, notifiedAt: null })
+          .where(eq(reports.id, report.id));
+        return true;
+      });
+      if (updated) after(() => notifySupport("report", existing.id).catch(() => undefined));
+      return Response.json({ ok: true });
     }
     const [saved] = await db.insert(reports).values({
       reporterId: user.id,
@@ -52,7 +69,7 @@ export async function POST(request: Request) {
       listingId: input.kind === "offer" ? input.listingId : null,
       requestId: input.kind === "search" ? input.listingId : null,
       memberReport: input.kind === "member",
-      category: input.kind === "member" ? null : input.category,
+      category: next.category,
       reason: input.details,
       createdAt: Date.now(),
       notificationQueued: true,

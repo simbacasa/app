@@ -1,5 +1,5 @@
 import { offerHasAvailability } from "./post-discovery";
-import { SuspendedPostError } from "./post-moderation-policy";
+import { HiddenPostInCityError, SuspendedPostError } from "./post-moderation-policy";
 import { listingGraceExists, paidListingVisibility } from "./listing-visibility-policy";
 /**
  * Active-post limits: at most two live offers and two live searches per
@@ -15,8 +15,8 @@ import { listingGraceExists, paidListingVisibility } from "./listing-visibility-
  */
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { getDb, getServiceDb } from "@/db";
-import { availabilityBlocks, housingRequests, listings, publicationAttempts, users } from "@/db/schema";
-import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "./listing-rules";
+import { availabilityBlocks, housingRequests, listingPublicationEntitlements, listings, publicationAttempts, users } from "@/db/schema";
+import { MAX_ACTIVE_LISTINGS, MAX_NEW_POSTS_A_DAY, TOO_MANY_LISTINGS, TOO_MANY_NEW_POSTS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
 import { clearPause, publishingNow } from "./publishing-rights";
@@ -35,6 +35,10 @@ export class PostLimitError extends Error {
   constructor(public kind: PostKind) {
     super(kind === "offer" ? TOO_MANY_LISTINGS : TOO_MANY_SEARCHES);
   }
+}
+
+export class DailyPostLimitError extends Error {
+  constructor() { super(TOO_MANY_NEW_POSTS); }
 }
 
 export class OfferCityLimitError extends Error {
@@ -56,6 +60,23 @@ export async function listingCityConflicts(tx: Tx, userId: string, id: number) {
   const [listing] = await tx.select({ city: listings.city, country: listings.country }).from(listings)
     .where(and(eq(listings.id, id), eq(listings.hostId, userId)));
   return Boolean(listing && await activeOfferInCity(tx, userId, listing.city, listing.country, id));
+}
+
+/**
+ * HQ hid another post of the same kind by this member in the same city, and it's still hidden. Until
+ * that is settled they can't put the same home or search up again (Boris, 27 Dec 2026). A post hidden
+ * only because it was out of date, or because the member was suspended, doesn't count.
+ */
+async function hiddenPostInCity(tx: Tx, kind: PostKind, userId: string, id: number) {
+  const table = sql.identifier(kind === "offer" ? "listings" : "housing_requests");
+  const owner = sql.identifier(kind === "offer" ? "host_id" : "seeker_id");
+  const [found] = await tx.execute(sql`SELECT 1 FROM ${table} post JOIN ${table} hidden
+      ON hidden.${owner} = post.${owner} AND hidden.id <> post.id AND hidden.status = 'hidden' AND NOT hidden.hidden_by_member_suspension
+      AND lower(btrim(hidden.city)) = lower(btrim(post.city)) AND hidden.country = post.country
+    WHERE post.id = ${id} AND post.${owner} = ${userId}
+      AND NOT coalesce((SELECT reason FROM hq_audit WHERE target = ${kind + ":"} || hidden.id AND action = 'listing-hide' ORDER BY id DESC LIMIT 1), '')
+        LIKE '{"reason":"unavailable"%' LIMIT 1`);
+  return Boolean(found);
 }
 
 export const LIMITS: Record<PostKind, number> = {
@@ -162,6 +183,14 @@ async function publishLocked<T>(
   if (!already && await countActive(tx, kind, userId, opts.postId) >= LIMITS[kind]) {
     throw new PostLimitError(kind);
   }
+  // Posts that come back after a missed confirmation aren't announced as new. Rows stay when a post is deleted.
+  if (!already && current?.pausedReason !== "confirmation") {
+    const [row] = await tx.select({ n: count() }).from(listingPublicationEntitlements).where(and(
+      eq(listingPublicationEntitlements.userId, userId),
+      gt(listingPublicationEntitlements.publishedAt, new Date(now.getTime() - 86_400_000))));
+    if (row.n >= MAX_NEW_POSTS_A_DAY) throw new DailyPostLimitError();
+  }
+  const besideHidden = already && opts.postId ? await hiddenPostInCity(tx, kind, userId, opts.postId) : false;
   const [visible] = already && opts.postId ? await tx.select({
     inGrace: listingGraceExists(sql`${userId}`, now),
     allowed: paidListingVisibility(kind, table.id, kind === "offer" ? listings.hostId : housingRequests.seekerId, table.launchEntitled, now),
@@ -176,6 +205,7 @@ async function publishLocked<T>(
   if (id === null) throw new Error("publishWithinLimit: a new post's write must return its id");
   if (result !== false) {
     if (kind === "offer" && await listingCityConflicts(tx, userId, id)) throw new OfferCityLimitError();
+    if (!besideHidden && await hiddenPostInCity(tx, kind, userId, id)) throw new HiddenPostInCityError();
     await clearPause(tx, kind, id);
     if (!already && entitlement) {
       if (current?.pausedReason === "confirmation") {
@@ -189,8 +219,9 @@ async function publishLocked<T>(
 }
 
 export function postLimitResponse(error: unknown): Response | null {
-  if (error instanceof SuspendedPostError) return Response.json({ error: error.message }, { status: 403 });
+  if (error instanceof SuspendedPostError || error instanceof HiddenPostInCityError) return Response.json({ error: error.message }, { status: 403 });
   if (error instanceof OfferCityLimitError) return Response.json({ error: error.message, code: "offer_city_limit" }, { status: 409 });
+  if (error instanceof DailyPostLimitError) return Response.json({ error: error.message, limit: MAX_NEW_POSTS_A_DAY }, { status: 429 });
   if (error instanceof PostLimitError) {
     return Response.json({ error: error.message, limit: LIMITS[error.kind] }, { status: 409 });
   }

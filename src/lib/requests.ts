@@ -278,14 +278,6 @@ export async function updateRequest(
   return updated.length > 0;
 }
 
-/** Delete a seeker's own request for good. */
-export async function deleteRequest(id: number, seekerId: string): Promise<boolean> {
-  const deleted = await getDb().delete(housingRequests)
-    .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, seekerId)))
-    .returning({ id: housingRequests.id });
-  return deleted.length > 0;
-}
-
 export async function setRequestStatus(
   id: number, seekerId: string, status: "open" | "found" | "closed" | "paused",
   db: Executor = getDb(),

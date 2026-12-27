@@ -37,6 +37,12 @@ Do not change these back without asking Ezequiel.
 | Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
 | Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
 | Text limits | Display names up to 16 characters, home titles up to 70. | No limit |
+| New posts per day | At most 5 in 24 hours per member, homes and searches together. Reopening a closed post counts and deleting one doesn't give it back (Boris, 27 Dec 2026). | No daily limit |
+| Hidden posts | The owner can't delete a post HQ has hidden, or publish another of the same kind in that city, until HQ has decided. Posts hidden as outdated don't stop a new one (Boris, 27 Dec 2026). | Could be deleted or replaced |
+| Contact details in posts | No phone numbers, @names or links to Telegram, WhatsApp or payment services. Email addresses and other links are fine (Boris, 27 Dec 2026). | Only phone numbers and @names |
+| Display names | Names that look like the SimbaCasa team are refused. Existing names stay (Boris, 27 Dec 2026). | Any name |
+| Telegram group | Suspended and removed members are taken out and blocked until HQ lets them back in. The bot needs the right to ban users (Boris, 27 Dec 2026). | They stayed in the group |
+| Reports and contact emails | A second report on the same post or member is added to the first and opens it again. At most 20 contact form emails a day, then one summary (Boris, 27 Dec 2026). | Second report ignored, no cap |
 | Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. Contacting a member uses their saved username when Telegram cannot confirm it. | Publishing without a username |
 | Public link to a post | The owner's choice, off by default. | Listing basics open to visitors |
 | ID check | Didit instead of our own photo and selfie upload. The team still approves every account. | Manual check of a photo and selfie |
