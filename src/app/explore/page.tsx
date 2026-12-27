@@ -49,7 +49,7 @@ import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
 import { HomesResults } from "@/components/explore/homes-results";
 import { PeopleResults } from "@/components/explore/people-results";
-import { exploreHomes, type ExploreHome } from "@/lib/explore";
+import { exploreHomes, homeGalleries, type ExploreHome } from "@/lib/explore";
 import { countryName, inPicked, readPicked } from "@/lib/explore-locations";
 import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/requests";
 import { getListingsByHost } from "@/lib/listings";
@@ -62,6 +62,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 180; // catchUpOnVisit() runs after the page
 
 const PAGE = 12;
+
+/** Works the value out on first use, so posts that aren't shown cost nothing. */
+function once<T>(work: () => T): () => T {
+  let done: { value: T } | null = null;
+  return () => (done ??= { value: work() }).value;
+}
+
 type Raw = Record<string, string | string[] | undefined>;
 
 /**
@@ -119,7 +126,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const radius = exploreRadius(raw);
   const requestedScope = noticeboardScope(raw);
   const [loadedHomes, loadedSearches, matchingDestination] = await Promise.all([
-    tab === "homes" ? exploreHomes(true).catch(() => null) : [],
+    tab === "homes" ? exploreHomes().catch(() => null) : [],
     tab === "people" ? listMemberSearches().catch(() => null) : [],
     requestedScope.city && requestedScope.country
       ? exploreDestination(requestedScope.city, requestedScope.country).catch(() => undefined)
@@ -166,7 +173,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   // The fit meter: with your own search post (homes) or your own home that's up (people).
   // A Newest / Best fit switch for members with a post to compare with.
   let hasOwn = false;
-  let cards: { key: number; fit: number | null; node: React.ReactNode }[];
+  let cards: { key: number; fit: () => number | null; node: () => React.ReactNode }[];
+  // Filled for the cards on screen, once we know which those are.
+  let hosts: Awaited<ReturnType<typeof hostsForListings>> = new Map();
+  let galleries: Awaited<ReturnType<typeof homeGalleries>> = new Map();
   if (tab === "homes") {
     const own = viewer?.idCheckStatus === "verified" ? (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest) : [];
     hasOwn = own.length > 0;
@@ -210,18 +220,17 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       && matchesHomePreferences(h, preferences)
       && (!length || acceptsStayLength(h, length, today))
       && (!filterByBudget || budgetMatch(h) !== false));
-    const hosts = await hostsForListings(scopedHomes.map((home) => home.id)).catch(() => new Map());
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
-      const best = bestHomeFit(h, own, locale, exchangeRates);
-      return { key: h.id, fit: best?.fit.percent ?? null, node: <HomeRow budgetEquivalent={budgetEquivalent(h)} home={{ ...h, searchCurrency: filterByBudget ? searchCurrencyFor(h.currency, budgetCurrency, exchangeRates, today) : null }} locale={locale} swap={swapIds?.has(h.id)}
+      const bestFit = once(() => bestHomeFit(h, own, locale, exchangeRates));
+      return { key: h.id, fit: () => bestFit()?.fit.percent ?? null, node: () => { const best = bestFit(); return <HomeRow budgetEquivalent={budgetEquivalent(h)} home={{ ...h, photoKeys: galleries.get(h.id), searchCurrency: filterByBudget ? searchCurrencyFor(h.currency, budgetCurrency, exchangeRates, today) : null }} locale={locale} swap={swapIds?.has(h.id)}
         match={<>
           {filterByBudget && budgetMatch(h) === null && <p className="text-sm text-ink-muted">
             {!length && !h.fixedStayPrice && h.oneTimeMandatoryCostCents ? (de ? "Wähle Reisedaten, um die einmaligen Kosten zu berücksichtigen." : "Choose stay dates to include the one-time charge.") : recurringCostsUnknown(h) ? (de ? "Nur die Miete konnte verglichen werden." : "Only rent could be compared.") : (de ? "Budgetvergleich ohne aktuellen Wechselkurs nicht möglich." : "Budget comparison unavailable without a current exchange rate.")}
           </p>}
           {best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />}
         </>}
-        footer={<PreviewContactRow compact kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} /> };
+        footer={<PreviewContactRow compact kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} />; } };
     });
   } else {
     const offers = viewer?.idCheckStatus === "verified"
@@ -232,12 +241,12 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       ? await exchangeRateSnapshot() : null;
     cards = people.filter((item) => inPicked(item.request, picked) && inPeopleScope(item)
       && (!length || searchRequestsStayLength(requestPeriods(item.request), length, today, item.request.flexibleDuration, item.request.checkOut === null ? { startDay: item.request.checkIn, minimumNights: item.request.openEndedMinimumNights, flexible: item.request.datesFlexible } : undefined))).map(({ request, member }) => {
-      const best = bestPersonFit(request, offers, criteriaForListing, locale, seekerRates);
-      return { key: request.id, fit: best?.fit.percent ?? null, node: <PersonRow request={request} member={member} viewer={viewer} locale={locale}
-        match={best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />} /> };
+      const bestFit = once(() => bestPersonFit(request, offers, criteriaForListing, locale, seekerRates));
+      return { key: request.id, fit: () => bestFit()?.fit.percent ?? null, node: () => { const best = bestFit(); return <PersonRow request={request} member={member} viewer={viewer} locale={locale}
+        match={best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />} />; } };
     });
   }
-  if (byFit && hasOwn) cards = cards.map((c, i) => [c, i] as const).sort((a, b) => (b[0].fit ?? -1) - (a[0].fit ?? -1) || a[1] - b[1]).map(([c]) => c);
+  if (byFit && hasOwn) cards = cards.map((c) => [c, c.fit() ?? -1] as const).sort((a, b) => b[1] - a[1]).map(([c]) => c);
 
   const href = (change: Record<string, string | null>) => {
     const next = new URLSearchParams();
@@ -256,7 +265,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     tab === "homes" && preferences.furnished, tab === "homes" && preferences.utilities, tab === "homes" && preferences.smokeFree,
   ].filter(Boolean).length + (tab === "homes" ? preferences.amenities.length : 0);
 
-  const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit !== null));
+  const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit() !== null));
   const sortByFit = byFit || (tab === "homes" && dateSelected && raw.sort !== "newest");
   const sortControl = (
     <div className="explore-sort min-w-0">
@@ -303,6 +312,12 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const results = unavailable ? null : tab === "homes"
     ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames }) : null)
     : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames });
+
+  const visibleCards = results || unavailable ? [] : cards.slice(0, shown);
+  if (tab === "homes") {
+    const ids = visibleCards.map(card => card.key);
+    [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(ids).catch(() => new Map())]);
+  }
 
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
@@ -398,8 +413,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       {cards.length > 0 ? (
         <>
           <div className="mt-3 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
-            {cards.slice(0, shown).map((c) => (
-              <div key={c.key} className="flex min-w-0 flex-col">{c.node}</div>
+            {visibleCards.map((c) => (
+              <div key={c.key} className="flex min-w-0 flex-col">{c.node()}</div>
             ))}
             {cards.length <= shown && illustration}
           </div>
