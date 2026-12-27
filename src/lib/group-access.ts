@@ -7,6 +7,8 @@ import { botCall, isBotConfigured } from "./telegram-api";
 const BLOCKED = "telegram-group-blocked";
 const UNBLOCKED = "telegram-group-unblocked";
 const NEEDS_REVIEW = "telegram-group-needs-review";
+/** The account is gone, so nothing can try again. The log can't say who it was either: HQ says so when it deletes them. */
+const BY_HAND = "telegram-group-remove-by-hand";
 
 const log = (actor: string, action: string, target: string | null) =>
   getDb().execute(sql`INSERT INTO hq_audit (actor_id, action, target) VALUES (${actor}, ${action}, ${target})`);
@@ -38,15 +40,20 @@ export async function syncGroupAccess(userId: string, actor: string, noteFailure
   }
 }
 
-/** HQ deleted this account: they leave the group, without a lasting block, because we no longer know who they are. */
-export async function leaveGroup(telegramId: number, actor: string) {
-  if (!isBotConfigured() || !process.env.TELEGRAM_GROUP_ID) return;
+/**
+ * HQ deleted this account: they leave the group, without a lasting block, because we no longer know who they are.
+ * False means someone has to take them out by hand.
+ */
+export async function leaveGroup(telegramId: number, actor: string): Promise<boolean> {
+  if (!isBotConfigured() || !process.env.TELEGRAM_GROUP_ID) return true;
   try {
     await setBlocked(telegramId, true);
     await setBlocked(telegramId, false);
+    return true;
   } catch (error) {
     console.warn("Could not take a deleted member out of the group:", error instanceof Error ? error.message : error);
-    await log(actor, NEEDS_REVIEW, null).catch(() => undefined);
+    await log(actor, BY_HAND, null).catch(() => undefined);
+    return false;
   }
 }
 

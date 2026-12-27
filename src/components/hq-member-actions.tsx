@@ -27,10 +27,16 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
   const [selected, setSelected] = useState<MemberChoice | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [stillInGroup, setStillInGroup] = useState(false);
   const suspending = selected?.action === "suspend";
   const removing = selected?.action === "remove";
   const deleting = selected?.action === "delete" || selected?.action === "delete-and-flag";
   const retaining = selected?.action === "delete-and-flag" || selected?.action === "correct-retained-flag";
+
+  function finish() {
+    setStillInGroup(false);
+    router.refresh();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,11 +49,11 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, target, action: selected.action }),
       });
-      if (!result.ok) {
-        const body = await result.json().catch(() => null);
-        throw new Error(body?.error || "The member action could not be completed.");
-      }
+      const body = await result.json().catch(() => null);
+      if (!result.ok) throw new Error(body?.error || "The member action could not be completed.");
       setSelected(null);
+      // Refreshing takes their row away, and this with it, so it waits until it has been read.
+      if (body?.removeFromGroupByHand) return setStillInGroup(true);
       router.refresh();
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "The member action could not be completed.");
@@ -112,6 +118,13 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
           <button className={deleting || removing ? "btn btn-danger" : "btn btn-primary"} disabled={busy}>{removing && impact && impact.refundCents > 0 ? "Remove and refund" : selected.label}</button>
         </div>
       </form>
+    </RetroDialog>}
+    {stillInGroup && <RetroDialog title={`${name} was deleted`} onClose={finish} lockScroll>
+      <div className="space-y-3">
+        <p>They may still be in the Telegram group, because Telegram didn’t let us take them out. Please check, and remove them there by hand.</p>
+        <p>Make a note of the name now. HQ no longer has it.</p>
+        <button type="button" className="btn btn-primary" onClick={finish}>Got it</button>
+      </div>
     </RetroDialog>}
   </>;
 }

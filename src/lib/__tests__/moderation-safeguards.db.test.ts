@@ -36,6 +36,7 @@ describe.skipIf(!hasTestDatabase)("moderation safeguards", () => {
     const response = await POST(new Request("http://localhost", { method: "POST", body: JSON.stringify(body) }));
     expect(response.status, await response.clone().text()).toBe(200);
     await flush();
+    return response;
   };
   const groupCalls = () => bot.calls.filter(call => /anChatMember$/.test(call.method)).map(call => [call.method, call.params]);
   const postOffer = async (city = "Berlin") => {
@@ -95,6 +96,15 @@ describe.skipIf(!hasTestDatabase)("moderation safeguards", () => {
     expect(await retryGroupAccess()).toBe(0);
     bot.script(() => undefined);
     expect(await retryGroupAccess()).toBe(1);
+    expect(await retryGroupAccess()).toBe(0);
+  });
+
+  it("asks HQ to remove a deleted member by hand when Telegram refuses", async () => {
+    bot.script(call => call.method === "banChatMember" ? { ok: false, description: "Bad Request: not enough rights" } : undefined);
+    const response = await hq("/api/admin/members", { action: "delete", target: member, reason: "Asked for it" });
+    expect(await response.json()).toEqual({ ok: true, removeFromGroupByHand: true });
+    expect(await db`select action, target from hq_audit where action like 'telegram-group%' order by id desc limit 1`)
+      .toEqual([{ action: "telegram-group-remove-by-hand", target: null }]);
     expect(await retryGroupAccess()).toBe(0);
   });
 

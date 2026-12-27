@@ -29,7 +29,8 @@ export function HqTelegramSignUps({ users, canWrite }: { users: Row[]; canWrite:
       if (!result.ok) throw new Error(body?.error || "The account could not be deleted.");
       setSelected(null);
       setNotice(`${user.name ?? "The account"} was deleted and can sign up again.${body?.stillQueued
-        ? " Some Telegram posts or files are still waiting to be removed. The daily job will try again." : ""}`);
+        ? " Some Telegram posts or files are still waiting to be removed. The daily job will try again." : ""}${body?.removeFromGroupByHand
+        ? " They may still be in the Telegram group. Please check, and remove them there by hand." : ""}`);
       refresh();
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "The account could not be deleted.");
