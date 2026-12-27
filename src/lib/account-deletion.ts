@@ -57,6 +57,8 @@ export interface DeletionReport {
   queued: number;
   cleanedUp: number;
   stillQueued: number;
+  /** HQ deleted them, but Telegram refused to take them out of the group. */
+  removeFromGroupByHand: boolean;
 }
 
 /** The storage key of an avatar we host, or null for a Telegram picture or none. */
@@ -184,8 +186,8 @@ export async function deleteAccount(userId: string, hq?: {
     return { offers: offers.length, searches: searches.length, taskIds: [...queued.map((q) => q.id), ...sandboxTasks], membership, telegramId: user.telegram_id };
   });
 
-  if (!plan) return { deleted: false, offersRemoved: 0, searchesRemoved: 0, queued: 0, cleanedUp: 0, stillQueued: 0 };
-  if (hq && plan.telegramId) await leaveGroup(Number(plan.telegramId), hq.actor);
+  if (!plan) return { deleted: false, offersRemoved: 0, searchesRemoved: 0, queued: 0, cleanedUp: 0, stillQueued: 0, removeFromGroupByHand: false };
+  const removeFromGroupByHand = Boolean(hq && plan.telegramId) && !await leaveGroup(Number(plan.telegramId), hq!.actor);
   const { done, failed } = await processDeletionCleanup(plan.taskIds);
   if (plan.membership?.cents && plan.membership.email) {
     // The account and its mail queue are gone, so this is sent once, directly.
@@ -199,7 +201,7 @@ export async function deleteAccount(userId: string, hq?: {
   }
   return {
     deleted: true, offersRemoved: plan.offers, searchesRemoved: plan.searches,
-    queued: plan.taskIds.length, cleanedUp: done, stillQueued: failed,
+    queued: plan.taskIds.length, cleanedUp: done, stillQueued: failed, removeFromGroupByHand,
   };
 }
 

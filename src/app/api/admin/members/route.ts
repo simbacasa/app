@@ -56,13 +56,12 @@ export async function POST(request: Request) {
         break;
       }
       case "delete":
-        if (!(await deleteAccount(target, { actor: admin.id, reason: explanation })).deleted) throw new HqMemberError("Member not found.", 404);
-        break;
-      case "delete-and-flag":
-        if (!(await deleteAccount(target, { actor: admin.id, retention: { reason: safety!.reason, context: explanation } })).deleted) {
-          throw new HqMemberError("Member not found.", 404);
-        }
-        break;
+      case "delete-and-flag": {
+        const report = await deleteAccount(target, action === "delete" ? { actor: admin.id, reason: explanation }
+          : { actor: admin.id, retention: { reason: safety!.reason, context: explanation } });
+        if (!report.deleted) throw new HqMemberError("Member not found.", 404);
+        return Response.json({ ok: true, removeFromGroupByHand: report.removeFromGroupByHand });
+      }
       case "flag":
         await saveMemberSafetyFlag(target, admin.id, safety!);
         break;
