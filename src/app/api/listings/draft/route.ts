@@ -2,6 +2,7 @@ import { beginPublishingExtraction, extractionFingerprint, finishPublishingExtra
 import Anthropic from "@anthropic-ai/sdk";
 import { draftFromPost, searchDraftFromPost, redactListingContactDetails, isAiConfigured, MAX_POST_CHARS } from "@/lib/listing-draft";
 import { requireApprovedMember, requireOnboarding, authErrorResponse } from "@/lib/session";
+import { reportError } from "@/lib/report-error";
 
 const privateDraftHeaders = { "Cache-Control": "private, no-store" };
 
@@ -67,8 +68,10 @@ export async function POST(request: Request) {
     }
     return Response.json({ draft }, { headers: privateDraftHeaders });
   } catch (error) {
-    const auth = authErrorResponse(error);
+    const auth = authErrorResponse(error, false);
     if (auth) return auth;
+    // Without the error itself, which can hold the member's text.
+    reportError(null, "Create with AI");
     if (error instanceof Anthropic.AuthenticationError) {
       console.error("Listing extraction authentication failed");
       return Response.json({ error: "AI drafting is unavailable right now. You can fill in the details yourself." }, { status: 503 });

@@ -4,6 +4,7 @@ import { DiditSandboxCreateRefused, createSandboxHostedSession, diditProvider, d
 import { startHostedIdentityAttempt } from "@/lib/identity-provider";
 import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
+import { reportError } from "@/lib/report-error";
 
 export async function POST(request: Request) {
   const config = diditConfig();
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     } });
   } catch (error) {
     if (error instanceof DiditSandboxCreateRefused) await allowStripeAfterDiditRefusal(user.id).catch(() => undefined);
+    reportError(error, "Starting the ID check with Didit");
     callback.searchParams.set("sandbox", "unavailable");
   }
   return Response.redirect(callback, 303);

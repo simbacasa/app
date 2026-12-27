@@ -5,6 +5,7 @@ import { publishingDrafts as drafts } from "@/db/schema";
 import { listingPhotoError } from "./photos";
 import type { DraftSnapshot } from "./account-draft-types";
 import type { PostKind, Tx } from "./post-limits";
+import { Refusal } from "./refusal";
 
 export const draftId = z.uuidv4();
 export const draftRevision = z.number().int().min(1).max(2147483646);
@@ -68,7 +69,7 @@ export async function retireAccountDraft(ownerId: string, id: string, version: n
 
 const publicationDraft = z.object({ id: draftId, version: draftRevision });
 
-export class DraftConflict extends Error {}
+export class DraftConflict extends Refusal {}
 export function draftConflictResponse(error: unknown) {
   return error instanceof DraftConflict
     ? Response.json({ error: "This draft has changed or is no longer available. Open My Posts for the latest version." }, { status: 409 })

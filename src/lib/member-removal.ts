@@ -12,6 +12,7 @@ import { billingFor, billingLock, clearMembershipSchedule, closeBillingBeforeAcc
 import type { Executor } from "./post-limits";
 import { stripe } from "./stripe-membership";
 import type { EmailDesign } from "./transactional-email/render";
+import { reportError } from "./report-error";
 
 const REMOVED = "member-removed";
 const LIVE = ["active", "past_due", "unpaid", "trialing"];
@@ -58,6 +59,7 @@ export async function endMembershipWithRefund(db: Executor, userId: string) {
   } catch (error) {
     if (error instanceof HqMemberError) throw error;
     console.error("Membership could not be ended with a refund", error);
+    reportError(error, "Ending a membership with a refund");
     throw new HqMemberError("The membership couldn’t be ended and refunded, so this member hasn’t been removed. Suspend them for now and try again.", 502);
   }
 }

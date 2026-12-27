@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, type User } from "@/db/schema";
 import { botCall, isBlockedByUser, isBotConfigured } from "./telegram-api";
+import { Refusal } from "./refusal";
 
 type TelegramAccount = Pick<User, "id" | "telegramId" | "telegramHandle">;
 type Lookup = { status: "verified"; handle: string } | { status: "missing" | "unavailable" };
@@ -48,7 +49,7 @@ export async function refreshTelegramUsername(user: TelegramAccount, db?: Pick<R
   return updated ? result : { status: "unavailable" };
 }
 
-class PublishingTelegramError extends Error {
+class PublishingTelegramError extends Refusal {
   constructor(readonly status: "missing" | "unavailable") {
     super(status === "missing" ? "Set a Telegram username to publish this post."
       : "We couldn't check your Telegram username. Try again shortly.");

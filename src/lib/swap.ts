@@ -17,6 +17,7 @@ import { swapAvailableFilter } from "./search-query";
 import type { Executor } from "./post-limits";
 import { todayInBerlin, formatRange } from "./dates";
 import { SEARCH_RADIUS_M } from "./requests";
+import { Refusal } from "./refusal";
 
 /** The viewer's own place, offered in one of their active searches. */
 export interface SwapOffer {
@@ -156,7 +157,7 @@ export async function isOwnPublishedListing(listingId: number, userId: string,
 }
 
 /** A search offered a place that isn't the member's own published listing. */
-export class SwapListingError extends Error {
+export class SwapListingError extends Refusal {
   constructor() { super("Pick one of your own published places for the swap."); }
 }
 

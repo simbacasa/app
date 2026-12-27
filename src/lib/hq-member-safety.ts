@@ -3,8 +3,9 @@ import { getDb } from "@/db";
 import { hqMemberSafetyFlags as flags, users } from "@/db/schema";
 import { withPostOwnerLock, type Tx } from "./post-limits";
 import { canRetainSafetyReason, protectedSafetyIdentifiers, safetyFlagMonths, safetyMatchingKey, type SafetyReason } from "./hq-safety-policy";
+import { Refusal } from "./refusal";
 
-export class HqMemberError extends Error {
+export class HqMemberError extends Refusal {
   constructor(message: string, readonly status = 409) { super(message); }
 }
 

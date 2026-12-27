@@ -16,6 +16,8 @@ import { hasContact } from "./contact";
 import { accountEmailNeeded, canSubmitIdentity, hasAcceptedOnboarding, onboardingReady } from "./onboarding-progress";
 import { communityActivationPending } from "./community-activation-policy";
 import { idCheckRequiredToPublish } from "./pilot-flags";
+import { Refusal } from "./refusal";
+import { reportError } from "./report-error";
 
 /** The signed-in user, shared by server components rendering the same request. */
 export const currentUser = cache(async function currentUser(): Promise<User | null> {
@@ -102,36 +104,36 @@ export function isMember(user: Pick<User, "memberStatus"> & Parameters<typeof ac
   return user.memberStatus === "member" && !accountEmailNeeded(user) && !communityActivationPending(user);
 }
 
-export class UnauthorizedError extends Error {
+export class UnauthorizedError extends Refusal {
   constructor() { super("You need to sign in to do that."); }
 }
-export class BannedError extends Error {
+export class BannedError extends Refusal {
   constructor() { super("This account has been suspended."); }
 }
-export class ContactRequiredError extends Error {
+export class ContactRequiredError extends Refusal {
   constructor() { super("Set a Telegram username first, so people can reach you."); }
 }
-export class MembershipRequiredError extends Error {
+export class MembershipRequiredError extends Refusal {
   constructor() { super("An admin needs to approve your membership first."); }
 }
-class OnboardingRequiredError extends Error {
+class OnboardingRequiredError extends Refusal {
   constructor() { super("Complete your profile and accept the House Rules first."); }
 }
-export class IdCheckRequiredError extends Error {
+export class IdCheckRequiredError extends Refusal {
   constructor() {
     super("We need to check your ID before you can publish.");
   }
 }
-class ContactVerificationRequiredError extends Error {
+class ContactVerificationRequiredError extends Refusal {
   constructor() { super("Verify your ID to get in touch."); }
 }
 
-export class ForbiddenError extends Error {
+export class ForbiddenError extends Refusal {
   constructor() { super("You don't have access to that."); }
 }
 
 /** Map a thrown auth error to an HTTP response. */
-export function authErrorResponse(error: unknown): Response | null {
+export function authErrorResponse(error: unknown, report = true): Response | null {
   if (error instanceof UnauthorizedError) return json(401, error.message);
   if (error instanceof BannedError) return json(403, error.message);
   if (error instanceof ContactRequiredError) return json(403, error.message, { needsContact: true });
@@ -140,6 +142,8 @@ export function authErrorResponse(error: unknown): Response | null {
   if (error instanceof IdCheckRequiredError) return json(403, error.message, { needsIdCheck: true });
   if (error instanceof ContactVerificationRequiredError) return json(403, error.message, { needsIdCheck: true });
   if (error instanceof ForbiddenError) return json(403, error.message);
+  // The caller answers with a plain "Couldn't save that", so without this nobody would hear of it.
+  if (report && !(error instanceof Refusal)) reportError(error);
   return null;
 }
 

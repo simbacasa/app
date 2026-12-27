@@ -1,5 +1,6 @@
 import { authenticateStripeIdentityWebhook, stripeIdentitySandboxConfig } from "@/lib/stripe-identity-sandbox";
 import { syncStripeIdentity } from "@/lib/stripe-identity-events";
+import { reportError } from "@/lib/report-error";
 
 const events = new Set([
   "identity.verification_session.processing", "identity.verification_session.requires_input",
@@ -37,7 +38,8 @@ export async function POST(request: Request) {
     const outcome = await syncStripeIdentity(config, session.id, event.id);
     // A provider callback can precede the local transaction committing the attempt.
     return new Response(null, { status: outcome === "unknown" && session.metadata?.simba_attempt ? 503 : 204 });
-  } catch {
+  } catch (error) {
+    reportError(error, "ID check notice from Stripe");
     return new Response(null, { status: 503 });
   }
 }

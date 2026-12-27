@@ -8,6 +8,7 @@ import { applicationFormOrigin } from "@/lib/application-form-origin";
 import { supportContexts, supportTopicKeys } from "@/lib/support-topics";
 import { allowSupportSubmission } from "@/lib/support-rate";
 import { notifySupport } from "@/lib/support-notifications";
+import { reportError } from "@/lib/report-error";
 
 const submission = z.object({
   id: z.uuid(),
@@ -37,7 +38,8 @@ export async function POST(request: Request) {
       accountId: user?.id, context }).onConflictDoNothing().returning({ id: supportRequests.id });
     if (saved) after(() => notifySupport("contact", saved.id).catch(() => undefined));
     return Response.json({ ok: true });
-  } catch {
+  } catch (error) {
+    reportError(error, "Contact form");
     return Response.json({ error: "We couldn’t send your message. Please try again." }, { status: 500 });
   }
 }

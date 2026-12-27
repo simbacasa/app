@@ -23,6 +23,7 @@ import type { RequestInput } from "./validation";
 import type { SearchParams } from "./search-query";
 import type { Executor } from "./post-limits";
 import { isOwnPublishedListing, SwapListingError } from "./swap";
+import { Refusal } from "./refusal";
 
 export type HousingRequest = typeof housingRequests.$inferSelect;
 export type RequestStatus = HousingRequest["status"];
@@ -289,7 +290,7 @@ export async function setRequestStatus(
   if (!updated) throw new SuspendedPostError();
 }
 
-export class SearchPeriodError extends Error {}
+export class SearchPeriodError extends Refusal {}
 
 /** Caller holds the post-owner lock, including for restores that may reopen a search. */
 export async function changeSearchPeriod(

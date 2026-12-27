@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { plainAddresses, removeAddressExcerpts } from "./property-address";
 import type { ListingInput, RequestInput } from "./validation";
+import { reportError } from "./report-error";
 
 /**
  * Removes exact addresses that members write into a post, when the post is saved.
@@ -94,6 +95,7 @@ async function findAddresses(texts: string[]): Promise<string[]> {
   } catch (error) {
     // The error class only, never the member's text.
     console.error("Address check failed", error instanceof Error ? error.name : "UnknownError");
+    reportError(null, "Address check");
     return [];
   }
 }
