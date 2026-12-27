@@ -3,7 +3,8 @@ import { changeMemberSuspension } from "@/lib/hq-member-management";
 import { removedMatches, syncSuspendedRenewal } from "@/lib/member-removal";
 import { HqMemberError } from "@/lib/hq-member-safety";
 import { requestApplicationInformation } from "@/lib/application-followup";
-import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
+import { requireHqWrite, hqCanReadConcerns, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqIdentityAccess } from "@/lib/hq-session";
+import { concernOutcomes } from "@/lib/concern-policy";
 import { postLimitResponse } from "@/lib/post-limits";
 import { moderatePost, PostModerationError } from "@/lib/post-moderation";
 import { isHidingReason } from "@/lib/post-moderation-policy";
@@ -17,7 +18,7 @@ import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { approveCheckedApplication, reviewIdCheck } from "@/lib/id-check";
 import { captureIdentityCode, identityCodeOwners, saveReviewedIdentity } from "@/lib/identity-code";
-import { markFeedbackHandled } from "@/lib/stay-feedback";
+import { cleanHold, holdConcern, isConcernOutcome, markFeedbackHandled, releaseConcern } from "@/lib/stay-feedback";
 import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, syncListingPost, syncSearchPost } from "@/lib/bot";
 
 const idIdentity = z.object({ firstName: z.string().trim().max(200), lastName: z.string().trim().max(200), birthDate: z.string().max(10) });
@@ -25,17 +26,31 @@ const idIdentity = z.object({ firstName: z.string().trim().max(200), lastName: z
 export async function POST(request: Request) {
   try {
     const admin = await requireHqWrite();
-    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes, memberExplanation, identity } = (await request.json()) as {
+    const { action, reportId, listingId, hostId, userId, feedbackId, reason, question, postKind, reasonCode, notes, memberExplanation, identity, outcome, until } = (await request.json()) as {
       action?: string; reportId?: number; listingId?: number; hostId?: string; userId?: string;
-      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown; memberExplanation?: unknown; identity?: unknown;
+      feedbackId?: number; reason?: unknown; question?: unknown; postKind?: unknown; reasonCode?: unknown; notes?: unknown; memberExplanation?: unknown; identity?: unknown; outcome?: unknown; until?: unknown;
     };
 
     const reviewActions = ["request-application-info", "approve", "reject", "verify-id", "reject-id", "approve-and-welcome", "save-id-name"];
-    const ownerActions = ["dismiss", "resolve-report", "hide", "unhide", "ban", "feedback-handled", "restore-member"];
+    const ownerActions = ["dismiss", "resolve-report", "hide", "unhide", "ban", "feedback-handled", "concern-hold", "concern-release", "restore-member"];
     if (!action || ![...reviewActions, ...ownerActions].includes(action)) return Response.json({ error: "Unknown action." }, { status: 400 });
     if (ownerActions.includes(action) && admin.role !== "owner") return Response.json({ error: "HQ owner access required." }, { status: 403 });
-    if (action !== "dismiss" && action !== "resolve-report" && action !== "feedback-handled" && !hqCanWrite(admin)) {
+    if (action !== "dismiss" && action !== "resolve-report" && !hqCanWrite(admin)) {
       return Response.json({ error: "Verify again before making this change." }, { status: 403 });
+    }
+    if (action === "feedback-handled" || action === "concern-hold" || action === "concern-release") {
+      if (!hqCanReadConcerns(admin)) return Response.json({ error: "Only the people who handle concerns can do this." }, { status: 403 });
+      if (!feedbackId || !Number.isInteger(feedbackId) || feedbackId < 1 || feedbackId > 2_147_483_647) return Response.json({ error: "Choose a concern." }, { status: 400 });
+      const hold = action === "concern-hold" ? cleanHold(reason, until) : null;
+      if (action === "concern-hold" && !hold) return Response.json({ error: "Name the legal claim and a review day within the next year." }, { status: 400 });
+      if (action === "feedback-handled" && !isConcernOutcome(outcome)) return Response.json({ error: "Choose how it ended." }, { status: 400 });
+      // The log outlasts the concern, so no free text goes there.
+      await recordHqAudit(admin.id, action + ":requested", String(feedbackId), isConcernOutcome(outcome) ? concernOutcomes[outcome] : null);
+      const done = hold ? await holdConcern(feedbackId, admin.id, hold.reason, hold.until)
+        : action === "feedback-handled" ? await markFeedbackHandled(feedbackId, admin.id) : await releaseConcern(feedbackId);
+      if (!done) return Response.json({ error: "Someone already dealt with that. Reload the page." }, { status: 409 });
+      await recordHqOutcome(admin.id, action + ":completed", String(feedbackId));
+      return Response.json({ ok: true });
     }
     if (["verify-id", "reject-id", "approve-and-welcome", "save-id-name"].includes(action)) requireHqIdentityAccess(admin);
     if (action === "hide" || action === "unhide") {
@@ -64,7 +79,7 @@ export async function POST(request: Request) {
       });
       return Response.json({ ok: true });
     }
-    const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
+    const target = userId ?? hostId ?? listingId ?? reportId;
     if (typeof target !== "string" && !Number.isInteger(target)) return Response.json({ error: "Choose a record." }, { status: 400 });
     const approving = action === "approve" || action === "approve-and-welcome" || action === "verify-id" || action === "save-id-name";
     const auditReason = approving || typeof reason !== "string" ? null : reason.trim();
@@ -169,13 +184,6 @@ export async function POST(request: Request) {
         });
         break;
       }
-
-      // "Something wasn't right" after a stay: an admin has looked into it.
-      case "feedback-handled":
-        if (!Number.isInteger(feedbackId) || !(await markFeedbackHandled(feedbackId!, admin.id))) {
-          return Response.json({ error: "That was already handled." }, { status: 409 });
-        }
-        break;
 
       default:
         return Response.json({ error: "Unknown action." }, { status: 400 });

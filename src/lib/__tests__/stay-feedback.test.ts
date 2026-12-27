@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
-  cleanNote, feedbackEditable, feedbackWindowOpen, isMood, nextFlagOpen,
+  cleanHold, cleanNote, feedbackEditable, feedbackWindowOpen, isMood, nextFlagOpen,
   FEEDBACK_NOTE_MAX, FEEDBACK_PROMPT_DAYS,
 } from "@/lib/stay-feedback";
 import { communityMessagePayload } from "@/lib/telegram-direct";
@@ -73,6 +73,16 @@ describe("the bot reminder", () => {
     const payload = communityMessagePayload(42, "feedback", false, { id: 7 });
     expect(payload.text).toContain("Your feedback stays between you and the SimbaCasa team.");
     expect(payload.reply_markup.inline_keyboard[0][0].url).toMatch(/\/stays\/7\/feedback$/);
+  });
+});
+
+describe("keeping a concern for a legal claim", () => {
+  const now = new Date("2027-01-15T12:00:00+01:00");
+  it("needs a reason and a real review day within a year", () => {
+    expect(cleanHold(" Damage claim ", "2027-03-01", now)).toEqual({ reason: "Damage claim", until: "2027-03-01" });
+    expect(cleanHold("Claim", "2028-01-15", now)).not.toBeNull();
+    for (const until of ["2027-01-15", "2028-01-16", "2027-02-30", "soon", undefined]) expect(cleanHold("Claim", until, now)).toBeNull();
+    for (const reason of ["  ", "x".repeat(501), undefined]) expect(cleanHold(reason, "2027-03-01", now)).toBeNull();
   });
 });
 

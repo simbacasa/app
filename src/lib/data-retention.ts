@@ -13,8 +13,9 @@ import {
 import { deleteAccount, draftPhotoKeys, ownAvatarKey, photoTasks, postCleanupTasks } from "./account-deletion";
 import { sendAccountEmail } from "./billing-email";
 import { siteUrl } from "./bot";
-import { cutoff, deletedFrom, keepFor, periodLabel, photoSweepAllowed, suspensionReminder, type Period } from "./data-retention-policy";
+import { cutoff, deletedFrom, keepFor, periodLabel, openConcernReminder, photoSweepAllowed, suspensionReminder, type Period } from "./data-retention-policy";
 import { billingDate } from "./membership-contract";
+import { fromDayNumber, todayInBerlin } from "./dates";
 import { deletePhoto, storedListingUploads } from "./photos";
 import { withPostOwnerLock, type Executor, type Tx } from "./post-limits";
 import { emailCatalogue } from "./transactional-email/render";
@@ -179,7 +180,13 @@ const rules: Rule[] = [
   },
   {
     key: "stay-feedback", title: "Private stay feedback", period: keepFor.stayFeedback,
-    records: sql`SELECT id::text AS id, '' AS owner, 'Feedback #' || id AS label, created_at AS since FROM stay_feedback WHERE NOT flag_open`,
+    records: sql`SELECT id::text AS id, '' AS owner, 'Feedback #' || id AS label, created_at AS since FROM stay_feedback WHERE mood <> 'not_right'`,
+    table: [sql`stay_feedback`, sql`id`],
+  },
+  {
+    key: "closed-concerns", title: "Closed concerns about a stay", period: keepFor.closedConcern,
+    records: sql`SELECT id::text AS id, '' AS owner, 'Concern #' || id AS label, coalesce(handled_at, updated_at) AS since
+      FROM stay_feedback WHERE mood = 'not_right' AND NOT flag_open AND kept_details->'hold' IS NULL`,
     table: [sql`stay_feedback`, sql`id`],
   },
   {
@@ -319,5 +326,16 @@ export async function longSuspensions(now = new Date()) {
     WHERE u.is_banned AND s.at < ${cutoff(suspensionReminder, now).toISOString()}::timestamptz
       AND NOT EXISTS (SELECT 1 FROM membership_billing_events e WHERE e.user_id = u.id AND e.kind = 'member-removed')
     ORDER BY s.at`);
+  return [...rows].map(row => ({ ...row, since: new Date(row.since) }));
+}
+
+/** Concerns open for more than three months, and ones kept for a legal claim whose review day has come. HQ decides. */
+export async function concernsToReview(now = new Date()) {
+  const rows = await getDb().execute<{ id: number; since: string; hold: boolean }>(sql`
+    SELECT id, created_at AS since, false AS hold FROM stay_feedback
+      WHERE flag_open AND created_at < ${cutoff(openConcernReminder, now).toISOString()}::timestamptz
+    UNION ALL SELECT id, (kept_details->'hold'->>'until')::date::timestamp AT TIME ZONE 'Europe/Berlin', true FROM stay_feedback
+      WHERE NOT flag_open AND kept_details->'hold'->>'until' <= ${fromDayNumber(todayInBerlin(now))}
+    ORDER BY since`);
   return [...rows].map(row => ({ ...row, since: new Date(row.since) }));
 }

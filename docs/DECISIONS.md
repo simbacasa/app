@@ -280,12 +280,13 @@ together with the privacy notice. The HQ log also has its period in the database
 | Ended post | 12 months after it ended |
 | Contact message | 12 months after it was solved |
 | Report | 3 years from the end of the year, or 6 months if dismissed |
-| HQ log and private stay feedback | 3 years from the end of the year. Concerns about a stay also when an account behind them is deleted |
+| HQ log and private stay feedback | 3 years from the end of the year |
+| Concern about a stay | Open: until HQ closes it, also when an account behind it is deleted. Closed: 6 months, or until either account is deleted. Longer only for a specific legal claim, with a reason and a review day (Boris, 27 Dec 2026) |
 | Contract emails, cancellation and withdrawal forms | 6 years from the end of the year, also when the account is deleted |
 | Expired sign-ins and finished clean-up tasks | 1 month |
 
 - Invoices and payments stay at Stripe for 8 years. We don't delete them.
-- A suspension should be temporary. HQ is reminded after three months and decides. Nothing happens by itself.
+- A suspension should be temporary. HQ is reminded after three months and decides. Nothing happens by itself. The same goes for a concern that is still open.
 - We never delete an account for inactivity if the warning could not be sent.
 - A report stays when the post it was about is deleted.
 - Photos in drafts go together with the account.

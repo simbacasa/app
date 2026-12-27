@@ -2,7 +2,8 @@ import Link from "next/link";
 import { desc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { keptContractEmails } from "@/db/schema";
-import { leftoverPhotos, longSuspensions, retentionOverview } from "@/lib/data-retention";
+import { currentHqAdmin, hqCanReadConcerns } from "@/lib/hq-session";
+import { concernsToReview, leftoverPhotos, longSuspensions, retentionOverview } from "@/lib/data-retention";
 import { photoSweepAllowed } from "@/lib/data-retention-policy";
 
 const date = (value: Date) => value.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
@@ -11,8 +12,9 @@ const member = (id: string) => `/admin?${new URLSearchParams({ view: "members", 
 /** For owners: how long each kind of data is kept and exactly what the next daily clean-up deletes. */
 export async function HqDataRetention() {
   const now = new Date();
-  const [rules, suspended, photos, emails] = await Promise.all([
-    retentionOverview(now), longSuspensions(now),
+  const admin = await currentHqAdmin();
+  const [rules, suspended, concerns, photos, emails] = await Promise.all([
+    retentionOverview(now), longSuspensions(now), admin && hqCanReadConcerns(admin) ? concernsToReview(now) : [],
     leftoverPhotos(now).catch(() => null),
     getDb().select().from(keptContractEmails).orderBy(desc(keptContractEmails.sentAt)).limit(100),
   ]);
@@ -27,6 +29,13 @@ export async function HqDataRetention() {
       <p className="text-sm text-ink-muted">Nothing happens by itself. Please let them back in or remove them.</p>
       <ul className="mt-2 divide-y divide-line border border-line bg-paper">{suspended.map(person => <li key={person.id} className="p-3 text-sm">
         <Link className="v6-link" href={member(person.id)}>{person.name}</Link> · since {date(person.since)}</li>)}</ul>
+    </section>}
+
+    {concerns.length > 0 && <section aria-labelledby="old-concerns">
+      <h2 id="old-concerns" className="v6-h2">Concerns about a stay to look at again</h2>
+      <p className="text-sm text-ink-muted">Open for more than three months, or kept for a legal claim until today. Nothing happens by itself. Please close them or set a new review day.</p>
+      <ul className="mt-2 divide-y divide-line border border-line bg-paper">{concerns.map(concern => <li key={concern.id} className="p-3 text-sm">
+        <Link className="v6-link" href={`/admin?view=reports&supportTab=stays#feedback-${concern.id}`}>Concern #{concern.id}</Link> · {concern.hold ? "review was due on" : "open since"} {date(concern.since)}</li>)}</ul>
     </section>}
 
     <section aria-labelledby="retention-rules">

@@ -112,7 +112,3 @@ export function AdminActions({ reportId, listingId, postKind, hostId, hidden, re
     ...(recentMfa && hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
   ]} />;
 }
-
-export function FeedbackHandledButton({ feedbackId }: { feedbackId: number }) {
-  return <HqActions target={{ feedbackId }} choices={[{ action: "feedback-handled", label: "Mark as handled" }]} />;
-}
