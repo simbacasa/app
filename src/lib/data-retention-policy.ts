@@ -23,7 +23,10 @@ export const keepFor = {
   solvedContactMessage: { months: 12 },
   handledReport: { yearsFromYearEnd: 3 },
   dismissedReport: { months: 6 },
+  /** Ordinary check-ins. They go earlier when an account does. */
   stayFeedback: { yearsFromYearEnd: 3 },
+  /** Counted from the day HQ closed it. Open ones and ones kept for a legal claim wait for a person. */
+  closedConcern: { months: 6 },
   hqLog: { yearsFromYearEnd: 3 },
   /** Fixed by law for business letters. Invoices, 8 years, are kept by Stripe and not deleted here. */
   contractRecord: { yearsFromYearEnd: 6 },
@@ -33,6 +36,9 @@ export const keepFor = {
 
 /** Nothing is deleted after this time: HQ is reminded to let a suspended member back in or remove them. */
 export const suspensionReminder: Period = { months: 3 };
+
+/** Nothing is closed or deleted after this time: HQ is reminded to finish looking into a concern about a stay. */
+export const openConcernReminder: Period = { months: 3 };
 
 const berlinYear = (date: Date) =>
   Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", year: "numeric" }).format(date));

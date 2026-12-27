@@ -68,6 +68,15 @@ export function requireHqIdentityAccess(admin: Admin) {
   if (!hqCanReadIdentity(admin)) throw new ForbiddenError();
 }
 
+/**
+ * Concerns about a stay are for the people who handle them: the owners named in HQ_CONCERN_HANDLERS
+ * (email addresses, separated by commas). Until someone is named, every owner sees them, so none is missed.
+ */
+export function hqCanReadConcerns(admin: Pick<Admin, "email" | "role">, env: Record<string, string | undefined> = process.env) {
+  const named = (env.HQ_CONCERN_HANDLERS ?? "").split(",").map(email => email.trim().toLowerCase()).filter(Boolean);
+  return admin.role === "owner" && (!named.length || named.includes(admin.email.toLowerCase()));
+}
+
 /** Routine HQ writes use the existing staff session and deployment permission. */
 export function hqCanWrite(admin: Admin) {
   return admin.lane !== "oidc" || process.env.HQ_WRITE_ENABLED === "true";

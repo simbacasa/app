@@ -13,8 +13,10 @@
  *  - "Something didn't feel right?" can be used at any time, as often as
  *    needed. Every message is kept, opens its own flag and tells the admins.
  *  - Not answered after 30 days: the prompt goes away quietly.
- *  - "Something wasn't right" opens a flag in /admin until an admin marks it
- *    handled, and the admins get a private bot message.
+ *  - "Something wasn't right" opens a flag in /admin until an admin closes it,
+ *    and the admins get a private bot message without names.
+ *  - A closed concern goes after six months, or with either account. For a
+ *    specific legal claim HQ can keep it longer, with a reason and a review day.
  *
  * The listing-based `reports` table can't hold this (it needs a listing, and
  * is unique per reporter and listing), so the flag lives on the feedback row.
@@ -23,7 +25,8 @@ import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
 import { stayFeedback, stays, users } from "@/db/schema";
-import { todayInBerlin } from "./dates";
+import { concernOutcomes, HOLD_MAX_DAYS, HOLD_REASON_MAX, type ConcernOutcome } from "./concern-policy";
+import { fromDayNumber, toDayNumber, todayInBerlin } from "./dates";
 import { stayForReview, type Person } from "./stays";
 
 export const FEEDBACK_NOTE_MAX = 1000;
@@ -167,13 +170,13 @@ export async function saveFeedback(
   if (concern) return saveConcern(stayId, userId, stay.asHost ? "host" : "guest", note, now);
   const db = getDb();
   const [previous] = await db
-    .select({ id: stayFeedback.id, mood: stayFeedback.mood, flagOpen: stayFeedback.flagOpen, createdAt: stayFeedback.createdAt })
+    .select({ id: stayFeedback.id, mood: stayFeedback.mood, flagOpen: stayFeedback.flagOpen, createdAt: stayFeedback.createdAt, kept: stayFeedback.keptDetails })
     .from(stayFeedback)
     .where(and(eq(stayFeedback.stayId, stayId), eq(stayFeedback.authorId, userId), eq(stayFeedback.concernOnly, false)))
     .limit(1);
 
   if (previous) {
-    if (!feedbackEditable(previous.createdAt, now)) return { ok: false, reason: "closed" };
+    if (previous.kept?.hold || !feedbackEditable(previous.createdAt, now)) return { ok: false, reason: "closed" };
     const flagOpen = nextFlagOpen(mood, previous);
     const flagOpened = flagOpen && !previous.flagOpen && previous.mood !== "not_right";
     await db.update(stayFeedback).set({
@@ -213,14 +216,22 @@ export interface FeedbackForAdmin {
   flagOpen: boolean;
   handledAt: Date | null;
   handledByName: string | null;
+  /** Kept for a legal claim. `due` once its review day has come. */
+  hold: { reason: string; until: string; due: boolean } | null;
+  /** An account behind it is deleted, so closing it deletes it. */
+  accountGone: boolean;
   /** Null once their account is deleted. */
   author: { id: string; name: string | null } | null;
   /** Without an id, their account is deleted and only the name on a concern is left. */
   other: { id: string | null; name: string | null };
 }
 
-/** All feedback, newest first. Admins only: callers must check. */
-export async function feedbackForAdmin(limit = 200): Promise<FeedbackForAdmin[]> {
+/** A concern kept for a legal claim whose review day has come. */
+const holdDue = (now: Date) => sql`coalesce(${stayFeedback.keptDetails}->'hold'->>'until' <= ${fromDayNumber(todayInBerlin(now))}, false)`;
+
+/** All feedback, newest first, with whatever waits for the team on top. Admins only: callers must check hqCanReadConcerns. */
+export async function feedbackForAdmin(limit = 200, now = new Date()): Promise<FeedbackForAdmin[]> {
+  const today = fromDayNumber(todayInBerlin(now));
   const author = alias(users, "author");
   const host = alias(users, "host");
   const guest = alias(users, "guest");
@@ -243,12 +254,13 @@ export async function feedbackForAdmin(limit = 200): Promise<FeedbackForAdmin[]>
     .leftJoin(guest, eq(guest.id, stays.guestId))
     .leftJoin(kept, sql`${kept.id} = ${stayFeedback.keptDetails}->>'aboutId'`)
     .leftJoin(handler, eq(handler.id, stayFeedback.handledBy))
-    .orderBy(desc(stayFeedback.flagOpen), desc(stayFeedback.createdAt), desc(stayFeedback.id))
+    .orderBy(desc(stayFeedback.flagOpen), desc(holdDue(now)), desc(stayFeedback.createdAt), desc(stayFeedback.id))
     .limit(limit);
   return rows.map((r) => {
     const about = r.role === "host" ? { id: r.guestId, name: r.guestName } : { id: r.hostId, name: r.hostName };
     return {
       id: r.id, stayId: r.stayId, listingId: r.listingId, listingTitle: r.listingTitle ?? r.kept?.title ?? "A home",
+      hold: r.kept?.hold ? { ...r.kept.hold, due: r.kept.hold.until <= today } : null, accountGone: Boolean(r.kept?.title),
       startsOn: r.startsOn ?? r.kept?.startsOn ?? null, endsOn: r.endsOn ?? r.kept?.endsOn ?? null,
       cancelled: r.stayId === null ? Boolean(r.kept?.cancelled) : r.cancelledAt !== null,
       role: r.role, mood: r.mood, note: r.note,
@@ -266,17 +278,61 @@ export async function openSupportCounts(): Promise<{ support: number; reports: n
     (SELECT count(*)::int FROM support_requests WHERE status='new' AND topic<>'feedback') AS support,
     (SELECT count(*)::int FROM reports WHERE status='open') AS reports,
     (SELECT count(*)::int FROM support_requests WHERE status='new' AND topic='feedback') AS feedback,
-    (SELECT count(*)::int FROM stay_feedback WHERE flag_open) AS stays`;
+    (SELECT count(*)::int FROM stay_feedback WHERE flag_open OR kept_details->'hold'->>'until' <= ${fromDayNumber(todayInBerlin())}) AS stays`;
   return row;
 }
 
-/** An admin looked into a "not right" answer. Returns false if there was no open flag. */
-export async function markFeedbackHandled(id: number, adminId: string, now: Date = new Date()): Promise<boolean> {
-  const rows = await getDb().update(stayFeedback)
-    .set({ flagOpen: false, handledBy: adminId, handledAt: now })
-    .where(and(eq(stayFeedback.id, id), eq(stayFeedback.flagOpen, true)))
-    .returning({ id: stayFeedback.id });
+/**
+ * Closing a concern. It then goes after six months, or right away if an account behind it is already
+ * deleted. Returns null if there was no open one.
+ */
+export async function markFeedbackHandled(id: number, adminId: string, now: Date = new Date()): Promise<"closed" | "deleted" | null> {
+  return getDb().transaction(async tx => {
+    const [row] = await tx.update(stayFeedback)
+      .set({ flagOpen: false, handledBy: adminId, handledAt: now })
+      .where(and(eq(stayFeedback.id, id), eq(stayFeedback.flagOpen, true)))
+      .returning({ kept: stayFeedback.keptDetails });
+    if (!row) return null;
+    if (!row.kept?.title || row.kept.hold) return "closed";
+    await tx.delete(stayFeedback).where(eq(stayFeedback.id, id));
+    return "deleted";
+  });
+}
+
+/** Closes a concern but keeps it for a specific legal claim until a person looks at it again. Also moves the review day. */
+export async function holdConcern(id: number, adminId: string, reason: string, until: string, now: Date = new Date()): Promise<boolean> {
+  const rows = await getDb().update(stayFeedback).set({
+    keptDetails: sql`coalesce(${stayFeedback.keptDetails}, '{}') || jsonb_build_object('hold', jsonb_build_object('reason', ${reason}::text, 'until', ${until}::text))`,
+    flagOpen: false, handledBy: adminId, handledAt: sql`coalesce(${stayFeedback.handledAt}, ${now.toISOString()}::timestamptz)`,
+  }).where(and(eq(stayFeedback.id, id), eq(stayFeedback.mood, "not_right"))).returning({ id: stayFeedback.id });
   return rows.length > 0;
+}
+
+/** The claim is over: the usual six months from closing apply again, or none if an account behind it is deleted. */
+export async function releaseConcern(id: number): Promise<"closed" | "deleted" | null> {
+  return getDb().transaction(async tx => {
+    const [row] = await tx.update(stayFeedback)
+      .set({ keptDetails: sql`nullif(${stayFeedback.keptDetails} - 'hold', '{}')` })
+      .where(and(eq(stayFeedback.id, id), sql`${stayFeedback.keptDetails}->'hold' IS NOT NULL`))
+      .returning({ kept: stayFeedback.keptDetails });
+    if (!row) return null;
+    if (!row.kept?.title) return "closed";
+    await tx.delete(stayFeedback).where(eq(stayFeedback.id, id));
+    return "deleted";
+  });
+}
+
+export const isConcernOutcome = (value: unknown): value is ConcernOutcome => typeof value === "string" && Object.hasOwn(concernOutcomes, value);
+
+/** A reason and a review day within the next year, or null. */
+export function cleanHold(reason: unknown, until: unknown, now: Date = new Date()): { reason: string; until: string } | null {
+  if (typeof reason !== "string" || typeof until !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return null;
+  const why = reason.trim();
+  const real = new Date(`${until}T00:00:00Z`);
+  if (!why || why.length > HOLD_REASON_MAX || Number.isNaN(real.getTime()) || real.toISOString().slice(0, 10) !== until) return null;
+  const day = toDayNumber(until), today = todayInBerlin(now);
+  if (day <= today || day > today + HOLD_MAX_DAYS) return null;
+  return { reason: why, until };
 }
 
 /* -------------------------------------------------------------- reminders */

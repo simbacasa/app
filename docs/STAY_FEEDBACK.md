@@ -22,9 +22,11 @@ The older public reviews feature (REVIEWS_ENABLED) stays off and untouched.
 
 - Section **After stays**: every answer, open flags first, then newest first.
   Each answer shows who wrote it, about whom, the note, and the place and dates, with links to both member records and the offer in HQ. It says when the stay was cancelled.
-- **Something wasn't right** opens a flag: it is marked in red with a **Mark as handled** button, which records who handled it and when.
-  The admin header shows the number of open flags.
-- When a flag opens, every admin gets a private bot message with a link to it. The note itself stays on the site, not in Telegram.
+- **Something wasn't right** opens a flag: it is marked in red with a **Close concern** button, which records who closed it, when and one of
+  three fixed outcomes. The HQ log keeps only the outcome, because it outlasts the concern. The admin header shows the number of open flags.
+- **Keep for a legal claim** needs the reason and a review day within a year. On that day the concern is back among the open flags.
+- When a flag opens, every admin gets a private bot message with a link to it. Names, the home and the note stay in HQ, not in Telegram.
+- `HQ_CONCERN_HANDLERS` names the owners who can see concerns (email addresses, separated by commas). Without it every owner can.
 - Editing only the note doesn't reopen a flag an admin has handled. Changing the answer to "Something wasn't right" opens one again.
 
 Why not the `reports` table: reports are about a listing (they need a `listing_id`, one per reporter and listing).
@@ -37,9 +39,10 @@ Table `stay_feedback`, migration `drizzle/migrations/0025_stay_feedback.sql`, ad
 One check-in per stay and author. Concerns (`concern_only`) can be written any number of times (migration 0094).
 
 - Deleting an account deletes that person's ordinary check-ins (and, for a stay they hosted, the stay and its check-ins).
-- "Something wasn't right" stays in HQ when either account is deleted (Boris, 27 Dec 2026). `kept_details` holds the name
-  of the person it's about, the home and the dates. If the person who wrote it leaves, their name goes.
-  It is deleted with other private stay feedback, 3 years from the end of the year.
+- While a concern is open or kept for a legal claim, it stays in HQ when either account is deleted (Boris, 27 Dec 2026).
+  `kept_details` then holds the name of the person it's about, the home and the dates. If the person who wrote it leaves, their name goes.
+- A closed concern is deleted after 6 months, or as soon as either account is deleted. `kept_details.hold` has the reason and
+  review day of one kept for a legal claim. After 3 months HQ is reminded of concerns that are still open.
 - If the admin who handled a flag deletes their account, the "handled by" is cleared and the record stays.
 
 Locally: `npm run db:migrate` adds the table.

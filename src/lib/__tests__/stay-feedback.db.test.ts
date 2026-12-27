@@ -86,15 +86,15 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
 
     expect(dmsTo(880009)).toHaveLength(1);
     const text = String(dmsTo(880009)[0].params.text);
-    expect(text).toMatch(/said something wasn't right about a stay at <b>Sunny room<\/b>/);
-    expect(text).not.toMatch(/heating/); // the note stays on the site
+    expect(text).toMatch(/A member said something wasn't right about a stay/);
+    expect(text).not.toMatch(/heating|Sunny room|itest_guest/); // what, where and who stay in HQ
     expect(dmsTo(880001)).toHaveLength(0); // never the host
 
     expect((await openSupportCounts()).stays).toBe(1);
     // Editing only the note keeps the flag as it is, and doesn't re-alert.
     expect(await saveFeedback(id, "itest_guest", "not_right", "Heating off", dayAfter(1))).toMatchObject({ flagOpened: false });
-    expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(true);
-    expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(false);
+    expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe("closed");
+    expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBeNull();
     expect((await openSupportCounts()).stays).toBe(0);
     const [row] = await feedbackForAdmin();
     expect(row).toMatchObject({
@@ -162,6 +162,78 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
     expect(JSON.stringify(last.find((row) => row.role === "guest"))).not.toContain("itest_guest");
     expect(last.find((row) => row.role === "host")?.other).toEqual({ id: null, name: "Test itest_guest" });
     expect(await sql`SELECT 1 FROM stay_feedback WHERE kept_details ? 'aboutId'`).toHaveLength(0);
+  });
+
+  it("deletes a closed concern with either account", async () => {
+    const { saveFeedback, markFeedbackHandled } = await lib();
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    for (const [writer, leaver] of [["itest_guest", "itest_guest"], ["itest_guest", "itest_host"], ["itest_host", "itest_host"], ["itest_host", "itest_guest"]]) {
+      await cleanup(sql);
+      for (const [id, telegramId] of [["itest_host", 880001], ["itest_guest", 880002], ["itest_admin", 880009]] as const) await createUser(sql, id, { telegramId });
+      const saved = await saveFeedback(await stay(), writer, "not_right", "Sorted out", END_MOMENT, true);
+      if (!saved.ok) throw new Error("not saved");
+      await markFeedbackHandled(saved.id, "itest_admin", dayAfter(1));
+      await deleteAccount(leaver);
+      expect(await sql`SELECT 1 FROM stay_feedback WHERE id = ${saved.id}`).toHaveLength(0);
+    }
+  });
+
+  it("deletes a concern on closing when an account behind it is already gone", async () => {
+    const { saveFeedback, markFeedbackHandled } = await lib();
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    const saved = await saveFeedback(await stay(), "itest_guest", "not_right", "Still open", END_MOMENT, true);
+    if (!saved.ok) throw new Error("not saved");
+    await deleteAccount("itest_host");
+    expect(await markFeedbackHandled(saved.id, "itest_admin")).toBe("deleted");
+    expect(await sql`SELECT 1 FROM stay_feedback WHERE id = ${saved.id}`).toHaveLength(0);
+  });
+
+  it("keeps a concern for a legal claim until HQ lets it go, and brings it back on the review day", async () => {
+    const { saveFeedback, markFeedbackHandled, holdConcern, releaseConcern, feedbackForAdmin } = await lib();
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    const { concernsToReview } = await import("@/lib/data-retention");
+    const saved = await saveFeedback(await stay(), "itest_host", "not_right", "Broke the window", END_MOMENT);
+    if (!saved.ok) throw new Error("not saved");
+    await markFeedbackHandled(saved.id, "itest_admin", dayAfter(1));
+    expect(await holdConcern(saved.id, "itest_admin", "Claim for the window", "2027-06-01")).toBe(true);
+    // The person who wrote it can't change evidence we keep.
+    expect(await saveFeedback((await sql`SELECT stay_id FROM stay_feedback WHERE id = ${saved.id}`)[0].stay_id, "itest_host", "great", null, dayAfter(2)))
+      .toEqual({ ok: false, reason: "closed" });
+    await deleteAccount("itest_guest");
+    await deleteAccount("itest_host");
+    const [early] = await feedbackForAdmin(200, at("2027-05-31T12:00:00+02:00"));
+    expect(early).toMatchObject({ note: "Broke the window", author: null, other: { id: null, name: "Test itest_guest" }, listingTitle: "Sunny room",
+      flagOpen: false, accountGone: true, hold: { reason: "Claim for the window", until: "2027-06-01", due: false } });
+    expect(await concernsToReview(at("2027-05-31T12:00:00+02:00"))).toHaveLength(0);
+    expect((await feedbackForAdmin(200, at("2027-06-01T12:00:00+02:00")))[0].hold?.due).toBe(true);
+    expect(await concernsToReview(at("2027-06-01T12:00:00+02:00"))).toMatchObject([{ id: saved.id, hold: true }]);
+    expect(await releaseConcern(saved.id)).toBe("deleted");
+    expect(await releaseConcern(saved.id)).toBeNull();
+  });
+
+  it("deletes closed concerns after six months, never open or held ones, and reminds HQ of old open ones", async () => {
+    const { saveFeedback, markFeedbackHandled, holdConcern, releaseConcern } = await lib();
+    const { concernsToReview, runDataRetention } = await import("@/lib/data-retention");
+    vi.stubEnv("DATA_RETENTION_MODE", "delete");
+    const id = await stay();
+    const save = async (note: string) => {
+      const saved = await saveFeedback(id, "itest_guest", "not_right", note, END_MOMENT, true);
+      if (!saved.ok) throw new Error("not saved");
+      return saved.id;
+    };
+    const [open, closed, held] = [await save("Open"), await save("Closed"), await save("Held")];
+    await markFeedbackHandled(closed, "itest_admin", at("2027-04-10T12:00:00+02:00"));
+    await holdConcern(held, "itest_admin", "A claim", "2027-12-01", at("2027-04-10T12:00:00+02:00"));
+    const left = async () => (await sql`SELECT id FROM stay_feedback WHERE stay_id = ${id} ORDER BY id`).map(row => row.id);
+    expect(await concernsToReview(at("2027-05-31T12:00:00+02:00"))).toHaveLength(0);
+    expect(await concernsToReview(at("2027-06-02T12:00:00+02:00"))).toMatchObject([{ id: open, hold: false }]);
+    await runDataRetention(at("2027-10-09T12:00:00+02:00"));
+    expect(await left()).toEqual([open, closed, held]);
+    await runDataRetention(at("2027-10-11T12:00:00+02:00"));
+    expect(await left()).toEqual([open, held]);
+    expect(await releaseConcern(held)).toBe("closed");
+    await runDataRetention(at("2027-10-11T12:00:00+02:00"));
+    expect(await left()).toEqual([open]);
   });
 
   it("keeps the name when the guest a concern is about deletes their account", async () => {

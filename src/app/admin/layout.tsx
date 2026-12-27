@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LionSeal } from "@/components/v6/lion-seal";
 import { openSupportCounts } from "@/lib/stay-feedback";
-import { currentHqAdmin, hqCanWrite } from "@/lib/hq-session";
+import { currentHqAdmin, hqCanReadConcerns, hqCanWrite } from "@/lib/hq-session";
 import { signOutHq } from "./login/actions";
 
 const sections = [
@@ -14,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const admin = await currentHqAdmin();
   if (!admin) return children;
   const open = admin.role === "owner" ? await openSupportCounts() : null;
-  const waiting = open ? open.support + open.reports + open.feedback + open.stays : 0;
+  const waiting = open ? open.support + open.reports + open.feedback + (hqCanReadConcerns(admin) ? open.stays : 0) : 0;
   const badge = waiting > 0 && <span className="ml-2 inline-block min-w-6 bg-gold px-1.5 text-center text-petrol-deep">{waiting}<span className="sr-only"> waiting</span></span>;
   const navigation = <nav aria-label="HQ">
     {sections.filter(([name]) => admin.role === "owner" || name === "Community").map(([name, pages]) => (

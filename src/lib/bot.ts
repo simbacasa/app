@@ -278,16 +278,12 @@ export async function onReviewWritten(reviewId: number) {
 
 /**
  * Someone answered "Something wasn't right" after a stay: tell the admins,
- * privately. The note itself stays in SimbaCasa HQ, not in Telegram.
+ * privately. Who, where and what stays in SimbaCasa HQ: a Telegram message
+ * would outlast the concern.
  */
 export async function onStayFeedbackFlagged(feedbackId: number) {
   await quietly("tell the admins about stay feedback", async () => {
-    const [row] = await getDb()
-      .select({ authorId: stayFeedback.authorId, role: stayFeedback.role, title: stays.listingTitle })
-      .from(stayFeedback).innerJoin(stays, eq(stays.id, stayFeedback.stayId))
-      .where(eq(stayFeedback.id, feedbackId)).limit(1);
-    if (!row?.authorId) return;
-    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right about a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
+    const text = `A member said something wasn't right about a stay. Have a look${hqLink(`/admin?view=reports&supportTab=stays#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
   });

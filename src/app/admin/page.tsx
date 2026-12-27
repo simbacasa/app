@@ -25,14 +25,16 @@ import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import Link from "next/link";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { hqPageAdmin, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanReadConcerns, hqCanReadIdentity, hqCanWrite, hqFreshOwner, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
 import { billingEmailDispatches, reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
-import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
+import { AdminActions, HqActions } from "@/components/admin-actions";
+import { ConcernActions } from "@/components/concern-actions";
+import { HOLD_MAX_DAYS } from "@/lib/concern-policy";
 import { disputedStayCount } from "@/lib/home-sharing-experiences";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
-import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
+import { formatDay, formatRange, fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdIdentityForm, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
 import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
 import { applicationQuestions, isApplicationQuestion, referralOptions, type ApplicationProfile } from "@/lib/application-profile";
@@ -87,6 +89,7 @@ const removedMatchTitle: Record<RemovedMatch["match"], string> = {
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; application?: string; member?: string; reportCategory?: string; offer?: string; search?: string; supportTab?: string; memberStatus?: string; lang?: string }> }) {
   const admin = await hqPageAdmin();
   const owner = admin.role === "owner";
+  const readsConcerns = hqCanReadConcerns(admin);
   const notificationBlocker = owner ? supportNotificationBlocker() : undefined;
   const canWrite = hqCanWrite(admin);
   const canDoRoutineWork = canWrite;
@@ -100,7 +103,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const postReportFilter = offer && /^\d{1,9}$/.test(offer) ? { kind: "offer", id: offer }
     : search && /^\d{1,9}$/.test(search) ? { kind: "search", id: search }
     : null;
-  const tab = supportTab === "support" || supportTab === "feedback" || supportTab === "stays" ? supportTab : "reports";
+  const tab = supportTab === "support" || supportTab === "feedback" || (supportTab === "stays" && readsConcerns) ? supportTab : "reports";
   const area = view === "applications" || view === "verification" ? view
     : owner && (view === "reports" || view === "members" || view === "declarations") ? view
     : "overview";
@@ -145,7 +148,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       ))
       .orderBy(sql`case when ${reports.status} = 'open' then 0 else 1 end`, desc(reports.createdAt))
       .limit(100) : Promise.resolve([]),
-    owner && (area === "overview" || (showReports && tab === "stays")) ? feedbackForAdmin() : Promise.resolve([]),
+    readsConcerns && (area === "overview" || (showReports && tab === "stays")) ? feedbackForAdmin() : Promise.resolve([]),
     owner && area === "overview" ? overdueIdentityCleanupCount() : 0,
   ]);
   const [metrics] = owner && area === "overview" ? await getSql()`
@@ -187,7 +190,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openSupport = owner && showReports ? await openSupportCounts() : null;
   const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
-  const openFlags = feedback.filter((f) => f.flagOpen).length;
+  const today = todayInBerlin();
+  const openFlags = feedback.filter((f) => f.flagOpen || f.hold?.due).length;
 
   const open = rows.filter((r) => r.report.status === "open");
   const closed = rows.filter((r) => r.report.status !== "open");
@@ -321,7 +325,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {canReadIdentity && <div><dt>Passed ID checks not updated yet</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
         {canReadIdentity && <div><dt>Members asking us to check their ID</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
         {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
-        {owner && <div><dt>Private stay feedback to handle</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
+        {readsConcerns && <div><dt>Private stay feedback to handle</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
         {metrics && <>
           <div><dt>Withdrawals awaiting review</dt><dd className="font-retro text-2xl"><Link href="/admin?view=declarations">{metrics.withdrawals}</Link></dd></div>
           <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership?tab=failed">{metrics.payments}</Link></dd></div>
@@ -492,7 +496,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div id="reports" />
       {notificationBlocker && <p className="mt-2 text-sm text-ink-muted">{notificationBlocker} New requests and reports can remain pending without a send attempt.</p>}
       <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
-        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "General feedback"], ["stays", "Private stay feedback"]] as const).map(([key, label]) =>
+        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "General feedback"], ["stays", "Private stay feedback"]] as const).filter(([key]) => key !== "stays" || readsConcerns).map(([key, label]) =>
           <Link key={key} href={`/admin?view=reports&supportTab=${key}`} aria-current={tab === key ? "page" : undefined}
             className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}{openSupport && openSupport[key] > 0 ? ` (${openSupport[key]})` : ""}</Link>)}
       </nav>
@@ -593,7 +597,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <h2 id="stay-feedback" className="mt-12 scroll-mt-6 text-xl font-medium tracking-tight">After stays</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Private check-ins from both members. Each response is visible only to the team.
-        {openFlags > 0 && <span className="font-medium text-delete"> {openFlags} open {openFlags === 1 ? "flag" : "flags"}.</span>}
+        {openFlags > 0 && <span className="font-medium text-delete"> {openFlags} to look at.</span>}
       </p>
       {feedback.length === 0 ? (
         <p className="card p-8 mt-6 text-center text-ink-soft">No answers yet.</p>
@@ -601,7 +605,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="mt-6 space-y-3">
           {feedback.map((f) => (
             <article key={f.id} id={`feedback-${f.id}`}
-                     className={`card scroll-mt-6 p-4 ${f.flagOpen ? "border-l-4 border-l-delete" : ""}`}>
+                     className={`card scroll-mt-6 p-4 ${f.flagOpen || f.hold?.due ? "border-l-4 border-l-delete" : ""}`}>
               <p className={`font-medium ${f.mood === "not_right" ? "text-delete" : "text-ink"}`}>
                 {MOOD_LABEL[f.mood]}
                 {f.flagOpen && <span className="text-sm font-normal"> · open</span>}
@@ -625,9 +629,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {f.cancelled && " · cancelled"}
                 {f.stayId !== null && ` · stay #${f.stayId}`}{" · answered "}{date(f.createdAt)}
                 {f.updatedAt.getTime() - f.createdAt.getTime() > 60_000 && `, changed ${date(f.updatedAt)}`}
-                {f.handledAt && ` · handled ${date(f.handledAt)}${f.handledByName ? ` by ${f.handledByName}` : ""}`}
+                {f.handledAt && ` · closed ${date(f.handledAt)}${f.handledByName ? ` by ${f.handledByName}` : ""}`}
               </p>
-              {canDoRoutineWork && f.flagOpen && <div className="mt-4"><FeedbackHandledButton feedbackId={f.id} /></div>}
+              {f.hold && <p className={`mt-2 text-sm whitespace-pre-wrap ${f.hold.due ? "font-medium text-delete" : ""}`}>
+                {f.hold.due ? "Time to look at this again" : "Kept for a legal claim"} · review on {formatDay(toDayNumber(f.hold.until))} · {f.hold.reason}
+              </p>}
+              {canDoRoutineWork && f.mood === "not_right" && <div className="mt-4"><ConcernActions feedbackId={f.id} open={f.flagOpen}
+                hold={f.hold} accountGone={f.accountGone} dates={{ min: fromDayNumber(today + 1), max: fromDayNumber(today + HOLD_MAX_DAYS) }} /></div>}
             </article>
           ))}
         </div>

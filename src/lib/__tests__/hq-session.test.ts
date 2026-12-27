@@ -13,7 +13,7 @@ vi.mock("../session", () => ({
 }));
 
 import { ForbiddenError } from "../session";
-import { currentHqAdmin, requireHqAdmin, requireHqWrite, requireHqIdentityAccess, hqFreshOwner } from "../hq-session";
+import { currentHqAdmin, requireHqAdmin, requireHqWrite, requireHqIdentityAccess, hqCanReadConcerns, hqFreshOwner } from "../hq-session";
 
 const memberHost = "simbacasa.com";
 const hqHost = "hq.simbacasa.com";
@@ -120,4 +120,16 @@ it("reads a fresh sign-in the way the database returns it, as text", async () =>
   const admin = await requireHqAdmin();
   expect(admin.freshMfaAt).toEqual(at);
   expect(hqFreshOwner(admin)).toBe(true);
+});
+
+describe("concerns about a stay", () => {
+  const person = (email: string, role: "owner" | "reviewer" = "owner") => ({ email, role });
+  it("are for the named owners, or every owner until someone is named", () => {
+    expect(hqCanReadConcerns(person("a@example.com"), {})).toBe(true);
+    expect(hqCanReadConcerns(person("a@example.com", "reviewer"), {})).toBe(false);
+    const env = { HQ_CONCERN_HANDLERS: " A@example.com , b@example.com" };
+    expect(hqCanReadConcerns(person("a@example.com"), env)).toBe(true);
+    expect(hqCanReadConcerns(person("c@example.com"), env)).toBe(false);
+    expect(hqCanReadConcerns(person("b@example.com", "reviewer"), env)).toBe(false);
+  });
 });

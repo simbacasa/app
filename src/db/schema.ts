@@ -675,13 +675,17 @@ export const reviews = pgTable("reviews", {
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
-/** What HQ still needs to know about a concern once an account behind it is deleted. */
-export type KeptStayDetails = { about: string | null; /** Until that account goes too. */ aboutId?: string; title: string; startsOn: number | null; endsOn: number | null; cancelled: boolean };
+/** What HQ still needs to know about a concern. Everything but the hold is only there once an account behind it is deleted. */
+export type KeptStayDetails = {
+  about?: string | null; /** Until that account goes too. */ aboutId?: string; title?: string; startsOn?: number | null; endsOn?: number | null; cancelled?: boolean;
+  /** Kept for a specific legal claim. HQ looks at it again on that day (YYYY-MM-DD, Berlin). */
+  hold?: { reason: string; until: string };
+};
 
 /**
  * Private feedback after a stay (docs/STAY_FEEDBACK.md). Host and guest each
  * check in once and can write any number of concerns; only admins ever read it.
- * "not_right" opens a flag for the team and outlives both accounts (src/lib/account-deletion.ts).
+ * "not_right" opens a flag for the team. While it is open or on hold it outlives both accounts (src/lib/account-deletion.ts).
  */
 export const stayFeedback = pgTable("stay_feedback", {
   id: serial("id").primaryKey(),
