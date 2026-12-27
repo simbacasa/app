@@ -70,17 +70,27 @@ describe("identity screen after an interruption", () => {
     expect(mismatch).toContain(stripe);
   });
 
-  it("offers our own check only when Didit and Stripe haven't worked", () => {
+  it("offers our own check from the first screen, so nobody has to agree to the automated comparison", () => {
     const manual = "/api/id-check/manual-review";
     const failed = { status: "inconclusive", failureReason: "retryable" } as const;
-    expect(screen({}, { choices: { attempt: undefined } })).not.toContain(manual);
+    const first = screen({}, { choices: { attempt: undefined } });
+    expect(first).toContain(manual);
+    expect(first).toContain("Don’t want an automated comparison?");
+    expect(first.indexOf(didit)).toBeLessThan(first.indexOf(manual));
+    expect(screen({}, { german: true, choices: { attempt: undefined } })).toContain("Du möchtest keinen automatischen Abgleich?");
+    expect(screen({}, { waitingFor: "applicant" })).toContain(manual);
+    // It would throw away a check that may already be finished.
+    expect(screen({})).not.toContain(manual);
+    expect(screen({}, { waitingFor: "provider" })).not.toContain(manual);
     const afterDidit = screen(failed);
-    expect(afterDidit).not.toContain(manual);
+    expect(afterDidit).toContain(manual);
     expect(afterDidit).toMatch(/<details[^>]* open/);
     const stripeChoices = { didit: false, stripe: true, canSwitch: false };
     const viaStripe = { provider: "stripe-sandbox", hostedStartKey: "first" } as const;
-    expect(screen({ ...viaStripe, ...failed }, { choices: stripeChoices })).toContain(manual);
-    expect(screen({ ...viaStripe, ...failed, failureReason: "cancelled" }, { choices: stripeChoices })).not.toContain(manual);
+    const afterStripe = screen({ ...viaStripe, ...failed }, { choices: stripeChoices });
+    expect(afterStripe).toContain(manual);
+    expect(afterStripe).toContain("Still not working?");
+    expect(screen({ ...viaStripe, ...failed, failureReason: "cancelled" }, { choices: stripeChoices })).toContain("Don’t want an automated comparison?");
     expect(screen({ ...viaStripe, ...failed, failureReason: "consent-declined" }, { choices: stripeChoices })).toContain(manual);
     expect(screen(failed, { choices: { didit: false, stripe: false, canSwitch: false } })).toContain(manual);
   });
