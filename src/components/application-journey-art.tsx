@@ -65,42 +65,6 @@ function drawSeat(canvas: HTMLCanvasElement){
  };
  lion.src=LION_SPRITES;
 }
-function drawMotivationScene(canvas: HTMLCanvasElement){
- const target = canvas.getContext("2d");
- if (!target) return;
- const context = target;
- const lion=new Image();
- function paint(glow=false){
-  context.imageSmoothingEnabled=false;
-  const r=(x: number,y: number,w: number,h: number,c: string)=>{context.fillStyle=c;context.fillRect(x,y,w,h)};
-  context.clearRect(0,0,canvas.width,canvas.height);
-  // A folded neighbourhood map, with a tiny home marked in gold. A journey
-  // towards community rather than the activation door or key.
-  r(47,54,78,2,"#e3dbcd");
-  r(7,53,40,2,"#e3dbcd");
-  r(49,12,23,36,"#b5a286");r(72,7,24,36,"#b5a286");r(96,12,25,36,"#b5a286");
-  r(51,13,20,33,"#e8dbc1");r(73,9,22,32,"#f0e5cd");r(97,14,22,32,"#dfd2b6");
-  r(71,12,2,34,"#c6b397");r(95,10,2,34,"#c6b397");
-  // Little green courtyards, paths and blue water on the folded map.
-  r(55,18,11,8,"#a4b99e");r(78,31,11,5,"#a4b99e");r(105,17,10,7,"#a4b99e");
-  r(54,34,10,5,"#a3bbbc");r(61,32,8,4,"#a3bbbc");r(65,30,7,3,"#a3bbbc");
-  r(59,28,8,2,"#b6a58c");r(66,24,2,6,"#b6a58c");r(68,23,12,2,"#b6a58c");
-  r(78,23,2,7,"#b6a58c");r(80,28,15,2,"#b6a58c");r(97,27,6,2,"#b6a58c");
-  // Home marker: warm mustard roof, cream walls and teal doorway.
-  if(glow){r(100,27,17,15,"#ecd096");r(102,25,13,19,"#ecd096")}
-  r(105,28,7,2,"#bb8d44");r(103,30,11,2,"#bb8d44");r(101,32,15,2,"#bb8d44");
-  r(104,34,9,8,"#f8ead0");r(107,37,3,5,"#648b83");
-  r(54,48,17,2,"#d1bf9d");r(73,43,22,2,"#d1bf9d");r(97,48,24,2,"#d1bf9d");
-  if(lion.complete&&lion.naturalWidth){context.save();context.translate(47,28);context.scale(-1,1);context.drawImage(lion,0,0,40,26,0,0,40,26);context.restore();}
- }
- lion.onload=()=>{
-  paint();
-  if(typeof window!=="undefined"&&window.matchMedia&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-   ([[600,true],[1100,false],[1550,true],[2100,false]] as const).forEach(([ms,glow])=>window.setTimeout(()=>{if(canvas.isConnected)paint(glow&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)},ms));
-  }
- };
- lion.src=LION_SPRITES;
-}
 function drawRulesScene(canvas: HTMLCanvasElement){
  const target = canvas.getContext("2d");
  if (!target) return;
@@ -250,7 +214,6 @@ function drawAboutYou(canvas: HTMLCanvasElement) {
 const scenes = {
   aboutYou: { width: 116, height: 48, draw: drawAboutYou },
   seat: { width: 160, height: 82, draw: drawSeat },
-  motivation: { width: 136, height: 60, draw: drawMotivationScene },
   littleThings: { width: 116, height: 44, draw: drawLittleThings },
   question: { width: 110, height: 49, draw: drawQuestionScene },
   contact: { width: 136, height: 48, draw: drawContactScene },
