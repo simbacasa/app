@@ -4,14 +4,19 @@ export const analyticsClientKey = "simbacasa:analytics-client:v1";
 
 export const publicPages: Record<string, string> = {
   "/": "Home", "/about": "About", "/house-rules": "House Rules",
-  "/membership": "Membership", "/privacy": "Privacy", "/terms": "Terms",
-  "/impressum": "Legal Notice", "/withdrawal-information": "Withdrawal information",
+  "/membership": "Membership", "/legal": "Legal information",
+  "/withdrawal-information": "Withdrawal information",
 };
 
 export function eligiblePage(path: string, search: URLSearchParams) {
   if (!Object.hasOwn(publicPages, path)) return null;
   if (path === "/membership" && (search.has("paid") || search.has("checkout") || search.has("session_id"))) return null;
   return { path, title: publicPages[path] };
+}
+
+/** The visitor's saved choice. Without storage we can't tell, so the answer is no. */
+export function analyticsAllowed() {
+  try { return typeof window !== "undefined" && localStorage.getItem(analyticsConsentKey) === "allow"; } catch { return false; }
 }
 
 export function productionAnalyticsId(host: string) {

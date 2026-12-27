@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { noteIdentityStarted } from "@/lib/launch-analytics";
 
 export function IdentityStartForm({ action, lang, label, buttonClassName, children }: {
   action: string;
@@ -28,6 +29,7 @@ export function IdentityStartForm({ action, lang, label, buttonClassName, childr
     }
     submitted.current = true;
     setPending(true);
+    noteIdentityStarted();
   }
 
   return <form action={action} method="post" className="space-y-2" onSubmit={start} aria-busy={pending}>

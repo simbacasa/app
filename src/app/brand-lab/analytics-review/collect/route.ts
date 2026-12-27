@@ -1,5 +1,5 @@
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV !== "development" || request.headers.get("origin") !== "null") {
+  if (process.env.NODE_ENV !== "development") {
     return new Response(null, { status: 404 });
   }
   // The local review inspects requests in the browser. The collector stores nothing.

@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { applicationWaitingCopy } from "@/lib/noticeglobe-application";
+import { HostedIdentityFinished } from "../hosted-identity-finished";
 import { useKeepChecking } from "../use-keep-checking";
 import { ApplicationScene } from "./application-scene";
 
@@ -23,6 +24,7 @@ export function ApplicationTransmission({ previewPlay = false, de = false, email
 
   return (
     <section lang={de ? "de" : "en"} className="onboarding-panel onboarding-centred" aria-labelledby="application-transmission-heading">
+      {identityConfirmed && <HostedIdentityFinished />}
       <ApplicationScene scene={fresh || previewPlay ? "submitted" : "waiting"} wide />
       <div className="mt-2 space-y-3 text-center">
         <h1 id="application-transmission-heading" className="v6-h2 text-petrol">{copy.heading}</h1>

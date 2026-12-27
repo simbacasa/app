@@ -10,6 +10,8 @@ The cancellation and withdrawal dialogs keep their existing public and authentic
 
 Set `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-ZF7Z937XZQ` in the Vercel Production environment only. Ensure Vercel system variables are available to Next.js so `NEXT_PUBLIC_VERCEL_ENV` is set automatically. Production analytics also requires the exact canonical hostname.
 
+Google's script runs in a hidden frame of our own (`/analytics-frame`), loaded only after consent. The frame needs `allow-same-origin`: without it GA4 sends nothing. GA4 takes our page, title and browser identifier only from `gtag("set")` before `gtag("js")` and ignores them in `config`. The Privacy, Terms and Legal Notice sections count as one page, `/legal`.
+
 1. In GA4 Admin, open **Data streams**, select the SimbaCasa web stream and confirm the measurement ID and that Enhanced Measurement is off. Remove any additional website tags or GTM tags targeting this ID.
 2. In **Data collection and modification → Data retention**, select two months for event data and turn off reset on new activity. Save and capture the resulting settings.
 3. In **Data collection**, disable Google signals and ads personalisation wherever available. In **Product links**, confirm that Google Ads is unlinked and remarketing is unused. Review **Data display → Reporting identity**, keeping member IDs unconfigured.

@@ -40,16 +40,18 @@ export function analyticsFrame(id: string | null, preview = false) {
       if (!client) {
         client = message.client;
         gtag("consent", "default", {analytics_storage:"granted",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});
-        gtag("js", new Date());
-        gtag("config", id, {
+        // GA4 only keeps to these when they are set before "js". The same fields in "config" are ignored.
+        gtag("set", {
           send_page_view:false, client_id:client, allow_google_signals:false,
-          allow_ad_personalization_signals:false, page_location:location, page_referrer:"", page_title:title
+          allow_ad_personalization_signals:false, ...fields
         });
+        gtag("js", new Date());
+        gtag("config", id, {send_page_view:false});
         const script = document.createElement("script");
         script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
         script.referrerPolicy = "no-referrer";
         document.head.appendChild(script);
-      }
+      } else if (isPage) gtag("set", fields);
       gtag("event", name, {send_to:id,...fields});
     });
     parent.postMessage("simbacasa:analytics-ready", "*");

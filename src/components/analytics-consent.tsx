@@ -1,6 +1,6 @@
 "use client";
 
-import { launchEvents, type LaunchEvent } from "@/lib/launch-analytics";
+import { forgetIdentityStarted, waitingEvents } from "@/lib/launch-analytics";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -56,16 +56,16 @@ export function AnalyticsConsent() {
   const ready = useRef(false);
   const client = useRef("");
   const permitted = useRef(false);
-  const pendingEvents = useRef<LaunchEvent[]>([]);
   const page = eligiblePage(preview ? search?.get("path") ?? "/" : path, search ?? new URLSearchParams());
 
   function stop() {
     permitted.current = false;
-    pendingEvents.current = [];
+    waitingEvents.length = 0;
     ready.current = false;
     last.current = "";
     if (frame.current) frame.current.src = "about:blank";
     client.current = "";
+    forgetIdentityStarted();
     try { localStorage.removeItem(analyticsClientKey); } catch { /* Storage is optional. */ }
     removeAnalyticsCookies();
   }
@@ -106,7 +106,7 @@ export function AnalyticsConsent() {
 
   const canMeasure = (configured || preview) && choice === "allow" && !/^\/admin(?:\/|$)/.test(path);
   useEffect(() => {
-    if (!canMeasure) { ready.current = false; last.current = ""; pendingEvents.current = []; return; }
+    if (!canMeasure) { ready.current = false; last.current = ""; return; }
     if (!page) last.current = "";
     function send() {
       if (!ready.current || !permitted.current) return;
@@ -118,31 +118,25 @@ export function AnalyticsConsent() {
         } catch { client.current = id; }
       }
       if (page && last.current !== path + page.path) {
-        frame.current?.contentWindow?.postMessage({ type: "simbacasa:page-view", ...page, client: client.current }, "*");
+        frame.current?.contentWindow?.postMessage({ type: "simbacasa:page-view", ...page, client: client.current }, location.origin);
         last.current = path + page.path;
       }
-      for (const name of pendingEvents.current.splice(0)) {
-        frame.current?.contentWindow?.postMessage({ type: "simbacasa:launch-event", name, client: client.current }, "*");
+      for (const name of waitingEvents.splice(0)) {
+        frame.current?.contentWindow?.postMessage({ type: "simbacasa:launch-event", name, client: client.current }, location.origin);
       }
     }
     function receive(event: MessageEvent) {
-      if (event.origin === "null" && event.source === frame.current?.contentWindow && event.data === "simbacasa:analytics-ready") {
+      if (event.origin === location.origin && event.source === frame.current?.contentWindow && event.data === "simbacasa:analytics-ready") {
         ready.current = true;
         send();
       }
     }
-    function launch(event: Event) {
-      const name = (event as CustomEvent<LaunchEvent>).detail;
-      if (!permitted.current || !launchEvents.includes(name)) return;
-      pendingEvents.current.push(name);
-      send();
-    }
     window.addEventListener("message", receive);
-    window.addEventListener("simbacasa:launch-event", launch);
+    window.addEventListener("simbacasa:launch-event", send);
     send();
     return () => {
       window.removeEventListener("message", receive);
-      window.removeEventListener("simbacasa:launch-event", launch);
+      window.removeEventListener("simbacasa:launch-event", send);
     };
   }, [canMeasure, path, page?.path]); // Only an eligible page creates a page view.
 
@@ -158,9 +152,10 @@ export function AnalyticsConsent() {
 
   if ((!configured && !preview) || /^\/admin(?:\/|$)/.test(path)) return null;
   return <>
-    {canMeasure && <iframe ref={frame} title="Analytics" hidden sandbox="allow-scripts" referrerPolicy="no-referrer"
+    {/* Fully sealed, without allow-same-origin, GA4 sends nothing at all. */}
+    {canMeasure && <iframe ref={frame} title="Analytics" hidden sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer"
       src={preview ? "/brand-lab/analytics-review/frame" : "/analytics-frame"}
-      onLoad={() => frame.current?.contentWindow?.postMessage("simbacasa:analytics-ping", "*")} /> }
+      onLoad={() => frame.current?.contentWindow?.postMessage("simbacasa:analytics-ping", location.origin)} /> }
     {(open || choice === null) && <section ref={prompt} tabIndex={-1} aria-labelledby="cookie-consent-heading" lang={de ? "de" : "en"}
       className="cookie-consent special-window fixed z-50 border border-petrol-deep bg-paper shadow-[3px_3px_0_var(--color-line-strong)]">
       <WindowTitleBar label={de ? "Ein kleiner Keks." : "A little cookie."} className="cookie-consent-title"

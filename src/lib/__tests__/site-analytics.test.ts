@@ -10,6 +10,10 @@ describe("analytics route and deployment boundaries", () => {
     expect(eligiblePage(path, new URLSearchParams())).toBeNull();
   });
 
+  it("counts the page that holds the legal texts", () => {
+    expect(eligiblePage("/legal", new URLSearchParams("section=privacy&lang=de"))).toEqual({ path: "/legal", title: "Legal information" });
+  });
+
   it("excludes checkout redirects", () => {
     expect(eligiblePage("/membership", new URLSearchParams("session_id=private"))).toBeNull();
   });

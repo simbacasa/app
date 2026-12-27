@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ApplicationScene } from "@/components/v6/application-scene";
 import { RetroError } from "@/components/v6/retro-error";
+import { HostedIdentityFinished } from "@/components/hosted-identity-finished";
 import { IdentityStartForm } from "@/components/identity-start-form";
 import styles from "./hosted-identity-window.module.css";
 import { ContactUs } from "@/components/contact-us";
@@ -141,6 +142,7 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     <button type="submit" className={manualPrimary ? styles.primary : `${styles.primary} ${styles.secondary}`}>{de ? "Vom Team prüfen lassen" : "Ask our team to check"}</button>
   </form>;
   return <section className="onboarding-panel onboarding-centred" lang={lang} aria-labelledby="hosted-identity-heading">
+      {(screen === "verified" || screen === "review" || (screen === "processing" && waitingFor === "provider")) && <HostedIdentityFinished />}
       {!backAction && <BackToSimbaCasa de={de} />}
       <div className={styles.art}>{poster
         // eslint-disable-next-line @next/next/no-img-element
