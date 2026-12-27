@@ -36,8 +36,8 @@ export async function hostedIdentityStatus(attempt: Attempt) {
   return null;
 }
 
-/** Stripe lets people go back and finish after these, also after declining consent. */
-const stripeReopens = ["retryable", "unsupported-document", "consent-declined"] as const;
+/** Stripe lets people go back and finish after these, also after declining consent. Older checks can still say "human-review". */
+const stripeReopens = ["retryable", "unsupported-document", "consent-declined", "human-review"] as const;
 
 /** A result can still change: nobody finished it, Didit's reviewer hasn't decided, or Stripe allows another go. */
 function unsettled(attempt: Attempt) {
@@ -87,7 +87,7 @@ export async function reconcileHostedIdentity() {
   const open = await getDb().select().from(attempts)
     .where(and(isNull(attempts.supersededAt), isNull(attempts.evidenceCleanupQueuedAt), or(
       eq(attempts.status, "pending"),
-      and(eq(attempts.status, "inconclusive"), inArray(attempts.failureReason, ["human-review", ...stripeReopens])),
+      and(eq(attempts.status, "inconclusive"), inArray(attempts.failureReason, [...stripeReopens])),
     )))
     .orderBy(attempts.createdAt).limit(100);
   let answered = 0;

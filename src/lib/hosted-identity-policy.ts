@@ -11,9 +11,9 @@ export const providerSwitchAction = "identity-provider-switched";
 export const failureReasons = z.enum(["retryable", "unsupported-document", "consent-declined", "human-review", "cancelled"]);
 export type IdentityFailureReason = z.infer<typeof failureReasons>;
 
-/** A person has to decide. Didit's reviewer can't any more once its documents are due for deletion, so that check starts over. */
+/** Didit's reviewer has to decide, until its documents are due for deletion. Then that check starts over. Stripe has no reviewer. */
 export function awaitsHumanReview(attempt?: { provider: string; failureReason: string | null; evidenceCleanupQueuedAt: Date | null }) {
-  return attempt?.failureReason === "human-review" && !(attempt.provider === diditProvider && attempt.evidenceCleanupQueuedAt);
+  return attempt?.provider === diditProvider && attempt.failureReason === "human-review" && !attempt.evidenceCleanupQueuedAt;
 }
 
 /**

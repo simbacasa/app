@@ -224,7 +224,8 @@ Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). 
 
 A Didit problem must not stop anyone from joining. The verify screen offers "Having problems with this verification?".
 It explains the change and takes the person straight to Stripe Identity, without waiting for the team or for Didit's deletion.
-If Stripe can't open a check, nothing changes and Didit is still offered. HQ shows which provider each person used and
+If Stripe can't open a check, nothing changes and Didit is still offered. If Stripe can't read a photo or match the selfie, the person can try again,
+because nobody reviews checks at Stripe (27 Dec 2026). HQ shows which provider each person used and
 lists everyone who switched, so the team can ask them what happened. No staff notification is sent.
 
 It is open to everyone. Stripe follows the same `IDENTITY_CHECKS` mode as Didit, with `STRIPE_IDENTITY_SANDBOX_*` or

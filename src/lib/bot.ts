@@ -8,7 +8,7 @@ import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct
 import { createHash } from "node:crypto";
 import { sendAccountEmail } from "./billing-email";
 import { eligibleForActivation } from "./community-activation-policy";
-import { onboardingReady } from "./onboarding-progress";
+import { approvedAwaitingEmail, onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
 import { liveOfferFilter } from "./post-discovery";
@@ -110,6 +110,8 @@ export async function onMemberApproved(userId: string) {
       }
       const deliveries = await Promise.allSettled(tasks);
       if (deliveries.some(result => result.status === "rejected")) console.warn("Ready-to-join delivery needs review.");
+    } else if (approvedAwaitingEmail(person)) {
+      await sendCommunityMessage(userId, "community-confirm-email", "confirmEmail");
     } else if (isBotConfigured() && onboardingReady(person)) {
       await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
       await approveWaitingGroupRequest(userId);

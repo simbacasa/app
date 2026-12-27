@@ -1,13 +1,14 @@
 import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { accountEmailChallenges, users, type User } from "@/db/schema";
+import { accountEmailChallenges, billingEmailDispatches, users, type User } from "@/db/schema";
 import { sendAccountEmail } from "./billing-email";
 import { hasAcceptedOnboarding } from "./onboarding-progress";
 import { siteUrl } from "./bot";
+import { emailRetryStates } from "./email-dispatch-status";
 
 export const accountEmailInput = z.string().trim().toLowerCase().pipe(z.email().max(254))
   .refine(email => !email.endsWith(".invalid"), "Enter an email address that can receive messages.");
@@ -18,6 +19,15 @@ export async function pendingAccountEmail(userId: string) {
   return challenge?.email;
 }
 
+/** The provider refused the latest confirmation email, for example because the daily limit is reached. */
+export async function accountEmailRefused(userId: string) {
+  const [refused] = await getDb().select({ key: billingEmailDispatches.key }).from(accountEmailChallenges)
+    .innerJoin(billingEmailDispatches, eq(billingEmailDispatches.key, sql`${dispatchPrefix} || ${accountEmailChallenges.tokenHash}`))
+    .where(and(eq(accountEmailChallenges.userId, userId), inArray(billingEmailDispatches.state, [...emailRetryStates, "failed"])));
+  return Boolean(refused);
+}
+
+const dispatchPrefix = "verify-account:";
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function prepareAccountEmail(tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0],
@@ -51,7 +61,7 @@ export async function sendAccountEmailLink(email: string, token: string) {
   const locale = communityEmailLanguage;
   const url = siteUrl(`/account-email/confirm?token=${encodeURIComponent(token)}`);
   const copy = emailCatalogue["verify-email"][locale];
-  return sendAccountEmail(`verify-account:${hash(token)}`, email,
+  return sendAccountEmail(`${dispatchPrefix}${hash(token)}`, email,
     copy.subject, `${copy.intro}\n\n${url}`,
     { scenario: "verify-email", locale, actionUrl: url });
 }
