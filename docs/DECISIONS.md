@@ -40,6 +40,7 @@ Do not change these back without asking Ezequiel.
 | Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
 | Text limits | Display names up to 16 characters, home titles up to 70. | No limit |
 | New posts per day | At most 5 in 24 hours per member, homes and searches together. Reopening a closed post counts and deleting one doesn't give it back (Boris, 27 Dec 2026). | No daily limit |
+| Paid services per day | Automatic ID checks: 3 per person, and 100 a day for the site with at most 30 at Stripe. In launch week, 15 to 21 January 2027, 300 a day with at most 50 at Stripe. After that our own team checks the ID. Going back to an open check never counts. HQ shows when a daily limit was reached. Claude fills in a post from text up to 20 times a day per member and 800 times a month for the site, 1,600 in January 2027. The numbers are in `src/lib/cost-limits.ts` (Boris, 27 Dec 2026). | No daily limit |
 | Hidden posts | The owner can't delete a post HQ has hidden, or publish another of the same kind in that city, until HQ has decided. Posts hidden as outdated don't stop a new one (Boris, 27 Dec 2026). | Could be deleted or replaced |
 | Contact details in posts | No phone numbers, @names or links to Telegram, WhatsApp or payment services. Email addresses and other links are fine (Boris, 27 Dec 2026). | Only phone numbers and @names |
 | Display names | Names that look like the SimbaCasa team are refused. Existing names stay (Boris, 27 Dec 2026). | Any name |

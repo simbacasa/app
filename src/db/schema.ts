@@ -432,6 +432,7 @@ export const supportRequests = pgTable("support_requests", {
   notifiedAt: timestamp("notified_at", { withTimezone: true }),
 }, (t) => [index("idx_support_requests_date").on(t.createdAt)]);
 
+/** Short-lived counts for rate limits: hourly for contact forms, daily for paid services (src/lib/daily-count.ts). */
 export const supportRateLimits = pgTable("support_rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),

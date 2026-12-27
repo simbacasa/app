@@ -6,6 +6,7 @@ import { diditConfig } from "./didit-sandbox";
 import { canSubmitIdentity } from "./onboarding-progress";
 import { diditProvider, providerSwitchAction, stripeIdentityProvider, type HostedIdentityProvider } from "./hosted-identity-policy";
 import { stripeIdentitySandboxConfig } from "./stripe-identity-sandbox";
+import { identityCheckOpen, identityChecksLeft } from "./identity-check-limits";
 
 type Attempt = typeof identityProviderAttempts.$inferSelect;
 type Request = typeof identitySandboxRequests.$inferSelect;
@@ -80,7 +81,16 @@ export async function identitySandboxChoices(userId: string) {
     && attempt?.provider !== stripeIdentityProvider && !(request?.fallbackReason && request.fallbackAttemptId === (attempt?.id ?? null))
     && (!!attempt || await sandboxIdentityPrimary() === diditProvider);
   const canSwitch = !stripe && canSwitchToStripe(userId, attempt, request);
-  return { attempt, request, stripe, didit, canSwitch };
+  const left = await identityChecksLeft(getDb(), userId);
+  const open = identityCheckOpen(attempt);
+  const allowed = {
+    stripe: stripe && (left.stripe || (open && attempt?.provider === stripeIdentityProvider)),
+    didit: didit && (left.didit || (open && attempt?.provider === diditProvider)),
+    canSwitch: canSwitch && left.stripe,
+  };
+  // Set once a limit leaves this person with nothing but our own check.
+  const limit = (stripe || didit || canSwitch) && !allowed.stripe && !allowed.didit && !allowed.canSwitch ? left.reason : null;
+  return { attempt, request, ...allowed, limit };
 }
 
 export async function requestSandboxManualReview(userId: string, actor = userId) {

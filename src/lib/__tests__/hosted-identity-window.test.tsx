@@ -17,7 +17,7 @@ function screen(attempt: Partial<Attempt>, props: Partial<Omit<Props, "choices">
   return renderToStaticMarkup(<HostedIdentityWindow german={false} unavailable={false} applicationHref="/join" {...rest}
     choices={{ attempt: { id: "one", provider: "didit-sandbox", status: "pending", failureReason: null, hostedStartKey: "first",
       expiresAt: soon, evidenceCleanupQueuedAt: null, evidenceCleanupCompletedAt: null, ...attempt } as Attempt,
-    request: undefined, didit: true, stripe: false, canSwitch: true, ...choices }} />);
+    request: undefined, didit: true, stripe: false, canSwitch: true, limit: null, ...choices }} />);
 }
 
 describe("identity screen after an interruption", () => {
@@ -33,6 +33,24 @@ describe("identity screen after an interruption", () => {
     expect(html).toContain(">Continue<");
     expect(html).toContain("Having problems with this verification?");
     expect(html).not.toContain("checking your identity");
+  });
+
+  it("leaves only our own check once a limit is reached", () => {
+    const none = { didit: false, stripe: false, canSwitch: false };
+    const three = screen({ status: "inconclusive", failureReason: "retryable" }, { choices: { ...none, limit: "person" } });
+    expect(three).toContain("Our team will take it from here.");
+    // Not "we're preparing your next attempt", because there isn't one.
+    const cleaning = screen({ provider: "stripe-sandbox", status: "inconclusive", failureReason: "retryable", evidenceCleanupQueuedAt: past },
+      { choices: { ...none, limit: "person" } });
+    expect(cleaning).toContain("Our team will take it from here.");
+    const today = screen({}, { choices: { ...none, attempt: undefined, limit: "day" } });
+    expect(today).toContain("Our team can check your ID today.");
+    expect(screen({}, { german: true, choices: { ...none, attempt: undefined, limit: "day" } })).toContain("Heute prüft unser Team.");
+    for (const html of [three, cleaning, today]) {
+      expect(html).toContain("/api/id-check/manual-review");
+      expect(html).not.toContain(didit);
+      expect(html).not.toContain(stripe);
+    }
   });
 
   it("asks nothing of the person while the provider is busy", () => {

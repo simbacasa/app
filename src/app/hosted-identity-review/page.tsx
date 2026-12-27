@@ -17,6 +17,7 @@ type State = {
   waitingFor?: "applicant" | "provider";
   provider?: "stripe-sandbox";
   expired?: boolean;
+  limit?: Choices["limit"];
 };
 
 const states: Record<string, State> = {
@@ -37,6 +38,8 @@ const states: Record<string, State> = {
   consent: { label: "Automated matching declined", status: "inconclusive", failureReason: "consent-declined", didit: false },
   review: { label: "Didit review", status: "inconclusive", failureReason: "human-review" },
   manual: { label: "Manual verification requested", manual: true, didit: false },
+  "limit-person": { label: "Three checks used · Our team", status: "inconclusive", failureReason: "retryable", didit: false, limit: "person" },
+  "limit-day": { label: "Daily limit reached · Our team", didit: false, limit: "day" },
   cleanup: { label: "Preparing another attempt", status: "inconclusive", cleanup: true, didit: false },
 };
 
@@ -88,6 +91,6 @@ export default async function HostedIdentityReview({ searchParams }: {
     </nav>
     <HostedIdentityWindow german={lang === "de"} applicationHref={`?${query}`} unavailable={Boolean(fixture.unavailable)} waitingFor={fixture.waitingFor}
       choices={{ attempt, request, didit: fixture.didit ?? true, stripe: Boolean(fixture.stripe),
-        canSwitch: (fixture.didit ?? true) && !fixture.stripe }} />
+        canSwitch: (fixture.didit ?? true) && !fixture.stripe, limit: fixture.limit ?? null }} />
   </>;
 }

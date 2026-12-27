@@ -57,6 +57,12 @@ export async function POST(request: Request) {
     if (attempt.state === "limited") {
       return Response.json({ error: "Please wait before trying again, or continue entering the details yourself." }, { status: 429 });
     }
+    if (attempt.state === "limited-today") {
+      return Response.json({ error: "That’s all the texts we can read for you today. You can fill in the details yourself or come back tomorrow." }, { status: 429 });
+    }
+    if (attempt.state === "limited-this-month") {
+      return Response.json({ error: "Our text reader is taking a break until next month. You can fill in the details yourself." }, { status: 429 });
+    }
     let draft: Awaited<ReturnType<typeof draftFromPost | typeof searchDraftFromPost>> = null;
     try {
       draft = await (kind === "offer" ? draftFromPost(text) : searchDraftFromPost(text));

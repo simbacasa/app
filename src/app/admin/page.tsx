@@ -32,6 +32,8 @@ import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, HqActions } from "@/components/admin-actions";
 import { ConcernActions } from "@/components/concern-actions";
 import { HOLD_MAX_DAYS } from "@/lib/concern-policy";
+import { identityLimitsReached } from "@/lib/identity-check-limits";
+import { aiFillLimitReached } from "@/lib/publishing-extraction-limit";
 import { recentReturnedPayments } from "@/lib/membership-returned-payment";
 import { disputedStayCount } from "@/lib/home-sharing-experiences";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
@@ -192,6 +194,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const openSupport = owner && showReports ? await openSupportCounts() : null;
   const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
   const returnedPayments = owner && area === "overview" ? await recentReturnedPayments() : [];
+  const identityLimits = canReadIdentity && area === "overview" ? await identityLimitsReached() : [];
+  const aiFillLimit = owner && area === "overview" ? await aiFillLimitReached() : null;
   const today = todayInBerlin();
   const openFlags = feedback.filter((f) => f.flagOpen || f.hold?.due).length;
 
@@ -317,6 +321,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {disputedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
         {disputedStays === 1 ? "Two members disagree on whether a stay took place." : `For ${disputedStays} stays, the two members disagree on whether they took place.`}{" "}
         <Link className="v6-link" href="/admin/operations?tab=experiences&status=disputed">Have a look</Link>
+      </p>}
+      {identityLimits.map(({ provider, day, limit, today: stillToday }) => <p key={provider} role="status" className="mt-3 border border-line bg-paper p-3">
+        <strong>All {limit} {provider === "all" ? "automatic ID checks" : "ID checks at Stripe"} for {stillToday ? "today are" : `${formatDay(day)} were`} used up.</strong>{" "}
+        {provider === "stripe" ? `Checks with Didit ${stillToday ? "carry" : "carried"} on.`
+          : stillToday ? "Until midnight, new applicants are asked to use our own check." : "New applicants were asked to use our own check."}{" "}
+        <Link className="v6-link" href="/admin?view=verification#manual-id-checks">Have a look</Link>
+      </p>)}
+      {aiFillLimit !== null && <p role="status" className="mt-3 border border-line bg-paper p-3">
+        <strong>All {aiFillLimit.toLocaleString("en-GB")} texts Claude reads in a month are used up.</strong>{" "}
+        Until next month, members fill in their posts by hand. The address check carries on.
       </p>}
       {returnedPayments.map(({ key, userId, name, cents, endedNow }) => <p key={key} role="status" className="mt-3 border border-line bg-paper p-3">
         {name ?? "A member"}’s bank took back their membership payment of {contribution(cents, "en")}.
