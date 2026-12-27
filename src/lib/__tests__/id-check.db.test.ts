@@ -330,6 +330,11 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(await expirePendingIdentityEvidence()).toBe(1);
     expect(await expirePendingIdentityEvidence()).toBe(0);
     expect(await status()).toMatchObject({ id_check_status: "none", id_doc_key: null });
+    const { retryApplicationNews } = await import("@/lib/bot");
+    r2.dms.length = 0;
+    await retryApplicationNews();
+    await retryApplicationNews();
+    expect(r2.dms.map(dm => dm.text)).toEqual([expect.stringContaining("we didn't get to your ID photos in time")]);
     await (await import("@/lib/account-deletion")).processDeletionCleanup();
     expect(r2.deleted.sort()).toEqual([doc, selfie].sort());
   });

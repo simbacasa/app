@@ -21,6 +21,7 @@ export const emailPurpose = {
   "account-inactive": "community",
   "application-followup": "community",
   "identity-retry": "community",
+  "id-photos-expired": "community",
   "application-declined": "community",
   "invitation-request": "community",
   "stay-recorded": "community",

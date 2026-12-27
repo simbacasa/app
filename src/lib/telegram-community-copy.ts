@@ -21,6 +21,10 @@ const messages = {
     ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
     ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
   ],
+  idPhotosExpired: [
+    ["One more time, please.", "Sorry, we didn't get to your ID photos in time, so we've deleted them. Please verify your identity again.", "Verify my identity", "/verify"],
+    ["Bitte noch einmal.", "Entschuldige, wir haben es nicht rechtzeitig geschafft, deine Ausweisfotos zu prüfen, und haben sie gelöscht. Bitte bestätige deine Identität noch einmal.", "Identität bestätigen", "/verify"],
+  ],
   confirmEmail: [
     ["You're nearly in! 🦁", "Your application has been approved. Confirm your email address and you can activate your profile.", "Confirm my email", "/account-email"],
     ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Bestätige noch deine E-Mail-Adresse, dann kannst du dein Profil aktivieren.", "E-Mail-Adresse bestätigen", "/account-email"],

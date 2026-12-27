@@ -12,6 +12,7 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "shared-invitation-verify": mailbox,
   "application-followup": { path: "brand/application-journey/waiting-poster.png", width: 300, inline: true },
   "identity-retry": { path: "brand/application-journey/identity-poster.png", width: 300, inline: true },
+  "id-photos-expired": { path: "brand/application-journey/identity-poster.png", width: 300, inline: true },
   "invitation-request": { path: "brand/application-journey/invitation-poster.png", width: 300, inline: true },
   "stay-recorded": openDoor,
   "stay-cancelled": calendar,

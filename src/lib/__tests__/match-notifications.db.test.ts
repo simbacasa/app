@@ -142,6 +142,19 @@ async function editForAlert(offer: number, change: (tx: Tx) => Promise<unknown>)
   });
 }
 
+it.skipIf(!hasTestDatabase)("keeps alerts from before there were channels on, by Telegram", async () => {
+  const earlier = await member("earlier", 891903);
+  const off = await member("earlier_off", 891904);
+  const id = await search(earlier, "instant");
+  const silent = await search(off, "off");
+  await db!`UPDATE housing_requests SET match_notification_transport = NULL WHERE id = ${id}`;
+  await notifyListingMatches(await createListing(db!, host, "published", "New after the move"));
+  expect(messages(891903)).toHaveLength(1);
+  expect(messages(891904)).toEqual([]);
+  expect((await getRequest(id))?.matchNotificationTransport).toBe("telegram");
+  expect((await getRequest(silent))?.matchNotificationTransport).toBeNull();
+});
+
 it.skipIf(!hasTestDatabase)("does not announce an already qualifying offer after an edit", async () => {
   const owner = await member("already-fits", 891074);
   const offer = await createListing(db!, host, "published", "Already within budget");

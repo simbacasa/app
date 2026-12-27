@@ -12,6 +12,7 @@ import { emailCatalogue, type EmailScenario } from "./transactional-email/render
 const emailScenarios = {
   followup: "application-followup",
   identity: "identity-retry",
+  idPhotosExpired: "id-photos-expired",
   rejected: "application-declined",
   invitationRequest: "invitation-request",
 } as const satisfies Partial<Record<CommunityMessage, EmailScenario>>;
