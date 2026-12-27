@@ -1,6 +1,6 @@
 import { publishingEmailPayload } from "./transactional-email/publishing";
 import { reconcileListingVisibility } from "./membership-visibility";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import { housingRequests, listings, membershipBilling, membershipBillingEvents, membershipBillingMail, publicationAttempts } from "@/db/schema";
 import { isBotConfigured } from "./telegram-api";
@@ -46,6 +46,9 @@ export async function affectedPaidPosts(userId: string, at: Date) {
   return Number(row.count);
 }
 
+/** Sent by email as well as Telegram. */
+const emailedNotices: MembershipNotice[] = ["reactivated", "restored", "recovered", "continued"];
+
 /** Freeze the message choice under the event lock before either caller sends. */
 async function decide(key: string) {
   const [owner] = await getDb().select({ userId: membershipBillingEvents.userId })
@@ -56,10 +59,10 @@ async function decide(key: string) {
     if (!event) return null;
     const details = event.details as EventDetails;
     if (details.decision) return { ...event, details };
-    if (details.notice === "reactivated") {
+    if (details.notice === "reactivated" || details.notice === "recovered") {
       const restored = await reconcileListingVisibility(new Date(), event.userId, tx);
       if (restored.length) {
-        details.decision = "restored";
+        details.decision = details.notice === "recovered" ? "recovered" : "restored";
         details.count = restored.length;
         details.restored = restored;
       }
@@ -86,7 +89,7 @@ async function decide(key: string) {
       }
     }
     details.decision ??= details.notice;
-    if (details.notice === "reactivated" || details.notice === "restored") {
+    if (emailedNotices.includes(details.notice)) {
       // The email dispatcher applies the existing staging allowlist and delivery deduplication.
       await tx.insert(membershipBillingMail).values({
         userId: event.userId, key: `mail:${event.key}`, kind: "publishing-notice", periodAt: new Date(),
@@ -106,7 +109,7 @@ export async function dispatchMembershipNotices(userId?: string) {
       .where(and(eq(membershipBillingEvents.kind, "telegram-membership"),
         userId ? eq(membershipBillingEvents.userId, userId) : undefined,
         sql`${membershipBillingEvents.createdAt} > now() - interval '7 days'`,
-        or(sql`${membershipBillingEvents.details}->>'notice' IN ('reactivated', 'restored') AND ${membershipBillingEvents.details}->>'decision' IS NULL`,
+        or(sql`${inArray(sql`${membershipBillingEvents.details}->>'notice'`, emailedNotices)} AND ${membershipBillingEvents.details}->>'decision' IS NULL`,
           telegram ? sql`exists (select 1 from users u where u.id=${membershipBillingEvents.userId} and not u.is_banned
           and u.telegram_id is not null and u.bot_dm_status <> 'blocked')` : undefined),
         sql`not exists (select 1 from bot_notices b where b.user_id=${membershipBillingEvents.userId}
@@ -122,7 +125,7 @@ export async function dispatchMembershipNotices(userId?: string) {
       if (telegram) await sendCommunityMessage(result.userId, row.key, details.decision ?? details.notice, {
         details, firstPaidActivation: details.notice === "paid",
       });
-      if (telegram && details.notice === "reactivated" && details.restored?.length) {
+      if (telegram && (details.notice === "reactivated" || details.notice === "recovered") && details.restored?.length) {
         const { syncListingPost, syncSearchPost } = await import("./bot");
         for (const post of details.restored) {
           if (post.kind === "offer") await syncListingPost(post.id);

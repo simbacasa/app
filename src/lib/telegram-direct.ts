@@ -24,21 +24,33 @@ export function englishCommunityMessage(chatId: number, kind: CommunityMessage |
   return communityMessagePayload(chatId, kind, false, details);
 }
 
+/** "unreachable" means Telegram can't deliver to this person, so an email may take over. */
+export type CommunityDelivery = "handled" | "unreachable" | "retry";
+
+const longestWaitSeconds = 10;
+
 /** A confirmed send and an ambiguous send both retain their claims. */
 export async function sendCommunityMessage(userId: string, noticeKey: string, kind: CommunityMessage | MembershipNotice,
-  options: { details?: NoticeDetails; firstPaidActivation?: boolean } = {}) {
-  if (!isBotConfigured()) return;
+  options: { details?: NoticeDetails; firstPaidActivation?: boolean } = {}): Promise<CommunityDelivery> {
+  if (!isBotConfigured()) return "unreachable";
   try {
     const db = getDb();
     const [person] = await db.select({ id: users.telegramId, banned: users.isBanned, status: users.botDmStatus })
       .from(users).where(eq(users.id, userId));
-    if (!person?.id || person.banned || person.status === "blocked") return;
+    if (!person || person.banned) return "handled";
+    if (!person.id || person.status === "blocked") return "unreachable";
     const [claim] = await db.insert(botNotices).values({ userId, noticeKey, outcome: "sending" })
       .onConflictDoNothing().returning({ userId: botNotices.userId });
-    if (!claim) return;
+    if (!claim) return "handled";
     const key = and(eq(botNotices.userId, userId), eq(botNotices.noticeKey, noticeKey));
     try {
-      await botCall("sendMessage", englishCommunityMessage(person.id, kind, options.details));
+      const message = englishCommunityMessage(person.id, kind, options.details);
+      await botCall("sendMessage", message).catch(async error => {
+        // Telegram is busy and didn't accept it: wait as told, once, if it's short.
+        if (!(error instanceof TelegramError) || error.code !== 429 || (error.retryAfter ?? longestWaitSeconds + 1) > longestWaitSeconds) throw error;
+        await new Promise(resolve => setTimeout(resolve, error.retryAfter! * 1000));
+        await botCall("sendMessage", message);
+      });
       await db.update(botNotices).set({ outcome: "sent" }).where(key);
       const sticker = ({
         welcome: process.env.TELEGRAM_WELCOME_STICKER_ID,
@@ -58,8 +70,10 @@ export async function sendCommunityMessage(userId: string, noticeKey: string, ki
       if (isBlockedByUser(error)) {
         await db.update(botNotices).set({ outcome: "blocked" }).where(key);
         await db.update(users).set({ botDmStatus: "blocked" }).where(eq(users.id, userId));
+        return "unreachable";
       } else if (error instanceof TelegramError && error.code === 429) {
         await db.delete(botNotices).where(key);
+        return "retry";
       } else {
         console.warn("Telegram direct notification outcome needs review", noticeKey);
       }
@@ -67,4 +81,5 @@ export async function sendCommunityMessage(userId: string, noticeKey: string, ki
   } catch {
     console.warn("Telegram direct notification could not be recorded", noticeKey);
   }
+  return "handled";
 }

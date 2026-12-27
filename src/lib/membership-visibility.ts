@@ -33,7 +33,7 @@ export async function reconcileListingVisibility(now = new Date(), restoreFor?: 
             const [reactivation] = await tx.select({ key: membershipBillingEvents.key }).from(membershipBillingEvents)
               .where(and(eq(membershipBillingEvents.userId, post.userId), eq(membershipBillingEvents.kind, "telegram-membership"),
                 gt(membershipBillingEvents.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
-                sql`${membershipBillingEvents.details}->>'notice' = 'reactivated'
+                sql`${membershipBillingEvents.details}->>'notice' IN ('reactivated', 'recovered')
                   AND ${membershipBillingEvents.details}->>'decision' IS NULL`)).limit(1);
             if (reactivation) return false;
           }

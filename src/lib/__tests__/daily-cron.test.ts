@@ -8,7 +8,7 @@ vi.mock("@/lib/identity-code", () => ({ captureMissingIdentityCodes: ok("capture
 vi.mock("@/lib/identity-provider", () => ({ queueAgedSandboxEvidence: ok("queueAgedSandboxEvidence") }));
 vi.mock("@/lib/identity-check-status", () => ({ reconcileHostedIdentity: ok("reconcileHostedIdentity") }));
 vi.mock("@/lib/support-notifications", () => ({ retrySupportNotifications: ok("retrySupportNotifications") }));
-vi.mock("@/lib/shared-invitation-requests", () => ({ pruneSharedInvitationRequests: ok("pruneSharedInvitationRequests") }));
+vi.mock("@/lib/shared-invitation-requests", () => ({ pruneSharedInvitationRequests: ok("pruneSharedInvitationRequests"), retrySharedInvitationNews: ok("retrySharedInvitationNews") }));
 vi.mock("@/lib/support-rate", () => ({ pruneSupportRateLimits: ok("pruneSupportRateLimits") }));
 vi.mock("@/lib/hq-member-safety", () => ({ expireHqSafetyFlags: vi.fn(async () => { throw new Error("db down"); }) }));
 vi.mock("@/lib/telegram-membership", () => ({ dispatchMembershipNotices: ok("dispatchMembershipNotices") }));
@@ -29,6 +29,7 @@ vi.mock("@/lib/bot", () => ({
   syncListingPost: vi.fn(async () => { throw new Error("telegram down"); }),
   syncSearchPost: ok("syncSearchPost"),
   sendReviewRequests: ok("sendReviewRequests"),
+  retryApplicationNews: ok("retryApplicationNews"),
   retryTelegramPosts: ok("retryTelegramPosts"),
 }));
 vi.mock("@/lib/account-deletion", () => ({ processDeletionCleanup: ok("processDeletionCleanup") }));
@@ -74,6 +75,8 @@ describe("daily cron", () => {
     expect(calls).toContain("queueAgedSandboxEvidence");
     expect(calls).toContain("processDeletionCleanup");
     expect(calls).toContain("reconcileHostedIdentity");
+    expect(calls).toContain("retryApplicationNews");
+    expect(calls).toContain("retrySharedInvitationNews");
     expect(calls).toContain("sendMembershipMail");
     expect(calls).toContain("retrySupportNotifications");
   });

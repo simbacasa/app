@@ -25,8 +25,11 @@ export async function POST(request: Request) {
       return Response.json({ code: "invalid" }, { status: 400 });
     }
     const result = await manageRecurringMembership(user.id, { kind });
-    if (kind !== "portal") after(() => Promise.all([dispatchMembershipNotices(user.id),
-      kind === "cancel" ? sendMembershipMail(new Date(), user.id) : undefined]));
+    if (kind !== "portal") after(async () => {
+      // The notices queue the emails, so they go first.
+      await dispatchMembershipNotices(user.id);
+      await sendMembershipMail(new Date(), user.id);
+    });
     return Response.json(result);
   } catch (error) {
     if (error instanceof BillingConflict) return Response.json({ code: error.message }, { status: 409 });

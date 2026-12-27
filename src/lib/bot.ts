@@ -7,6 +7,7 @@ import { emailCatalogue } from "./transactional-email/render";
 import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
 import { createHash } from "node:crypto";
 import { sendAccountEmail } from "./billing-email";
+import { sendMemberNews } from "./member-news";
 import { eligibleForActivation } from "./community-activation-policy";
 import { approvedAwaitingEmail, onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -31,7 +32,7 @@ import { liveOfferFilter } from "./post-discovery";
  * Without TELEGRAM_BOT_TOKEN every call is skipped, so the site works the
  * same locally and before the bot exists.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
@@ -99,14 +100,14 @@ export async function onMemberApproved(userId: string) {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (!person) return;
     if (eligibleForActivation(person)) {
-      const tasks = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin")];
+      const tasks: Promise<unknown>[] = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin")];
       if (person.accountEmail && person.communityApprovedAt) {
         const locale = communityEmailLanguage;
         const copy = emailCatalogue["ready-to-join"][locale];
         const url = siteUrl("/join/activate");
         const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
         tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.subject, `${copy.intro}\n\n${url}`,
-          { scenario: "ready-to-join", locale, actionUrl: url }).then(() => undefined));
+          { scenario: "ready-to-join", locale, actionUrl: url }));
       }
       const deliveries = await Promise.allSettled(tasks);
       if (deliveries.some(result => result.status === "rejected")) console.warn("Ready-to-join delivery needs review.");
@@ -130,7 +131,7 @@ export async function onApplicationFollowup(userId: string) {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (person?.memberStatus !== "pending" || !person.applicationFollowupRequestedAt
       || person.applicationFollowupAnsweredAt) return;
-    await sendCommunityMessage(userId, `community-followup:${person.applicationFollowupRequestedAt.toISOString()}`, "followup");
+    await sendMemberNews(userId, `community-followup:${person.applicationFollowupRequestedAt.toISOString()}`, "followup");
   });
 }
 
@@ -144,7 +145,7 @@ async function approveWaitingGroupRequest(userId: string) {
 }
 
 export async function onMemberRejected(userId: string) {
-  await sendCommunityMessage(userId, "community-application-rejected", "rejected");
+  await sendMemberNews(userId, "community-application-rejected", "rejected");
   await quietly("decline a waiting group join request", async () => {
     const chatId = await telegramIdOf(userId);
     const group = groupId();
@@ -157,8 +158,33 @@ export async function onIdChecked(userId: string, decision: "verified" | "reject
   await quietly("send the identity retry", async () => {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (person?.idCheckStatus !== "rejected" || !person.idCheckedAt) return;
-    await sendCommunityMessage(userId, `identity-retry:${person.idCheckedAt.toISOString()}`, "identity");
+    await sendMemberNews(userId, `identity-retry:${person.idCheckedAt.toISOString()}`, "identity");
   });
+}
+
+/**
+ * Daily (cron): news from the last week that Telegram or the email provider was too busy to accept.
+ * Each message has its own key, so anything already delivered is not sent again.
+ */
+export async function retryApplicationNews(now = new Date()) {
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const people = await getDb().select().from(users).where(and(eq(users.isBanned, false), or(
+    gt(users.applicationFollowupRequestedAt, since), gt(users.idCheckedAt, since), gt(users.reviewedAt, since),
+    gt(users.communityApprovedAt, since), gt(users.communityActivatedAt, since))));
+  const recent = (date: Date | null) => date !== null && date > since;
+  for (const person of people) {
+    if (person.memberStatus === "rejected") {
+      if (recent(person.reviewedAt)) await sendMemberNews(person.id, "community-application-rejected", "rejected");
+    } else if (person.idCheckStatus === "rejected") {
+      if (recent(person.idCheckedAt)) await onIdChecked(person.id, "rejected");
+    } else if (person.memberStatus === "pending") {
+      if (recent(person.applicationFollowupRequestedAt)) await onApplicationFollowup(person.id);
+    } else if (eligibleForActivation(person) || approvedAwaitingEmail(person)) {
+      if (recent(person.communityApprovedAt)) await onMemberApproved(person.id);
+    } else if (recent(person.communityActivatedAt) && onboardingReady(person)) {
+      await sendCommunityMessage(person.id, "community-admission-welcome", "welcome");
+    }
+  }
 }
 
 /** Moderation notices must still be deliverable after access is suspended. */
@@ -285,7 +311,11 @@ export async function handleUpdate(update: TelegramUpdate) {
       await botCall("sendMessage", {
         chat_id: request.user_chat_id, parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
-        text: person
+        text: person?.memberStatus === "rejected"
+          ? "Thanks for asking to join the group. It’s for SimbaCasa members, and we couldn’t approve your application. If you think that’s a mistake, write to hello@simbacasa.com."
+          : person?.memberStatus === "member"
+          ? `Thanks for asking to join the group. Your application is approved. Finish joining SimbaCasa and we’ll let you in.\n\n${siteUrl("/join")}`
+          : person
           ? `Thanks for asking to join the group. You can check your SimbaCasa application in Profile. Once we approve it, we’ll let you into the group.\n\n${siteUrl("/profile")}`
           : `Hi from SimbaCasa. To apply, ask a SimbaCasa member for a personal invitation.\n\n${siteUrl("/join")}`,
       });
@@ -293,16 +323,17 @@ export async function handleUpdate(update: TelegramUpdate) {
     return;
   }
 
-  // Private messages: there's no conversation, just point to the site.
+  // Private messages: there's no conversation. Start gets a hello, anything else gets our email address.
   const message = update.message;
   if (message && message.chat.type === "private") {
     // Pressing Start means the bot may write to them: remember it.
-    if (message.from && message.text?.startsWith("/start")) {
+    const started = message.text?.startsWith("/start");
+    if (message.from && started) {
       await getDb().update(users).set({ botDmStatus: "ok" })
         .where(eq(users.telegramId, message.from.id));
     }
     await botCall("sendMessage",
-      englishCommunityMessage(message.chat.id, "connected"));
+      englishCommunityMessage(message.chat.id, started ? "connected" : "help"));
   }
 }
 

@@ -123,8 +123,8 @@
     "en": {
       "label": "Membership reactivated",
       "subject": "Your membership is active again",
-      "heading": "Your publishing membership is active again",
-      "intro": "Your publishing membership is active again. You can share a home or post a search.",
+      "heading": "Your membership is active again",
+      "intro": "Your membership is active again. You can share a home or post a search.",
       "action": "My membership",
       "window": "Your annual membership",
       "preheader": "You can publish home offers and searches again."
@@ -144,10 +144,10 @@
       "label": "Membership ending",
       "subject": "Your membership ends soon",
       "heading": "Your membership is ending",
-      "intro": "Your membership ends on 15 January 2028. Your affected paid posts remain online until 22 January 2028. Your verified community access continues.",
+      "intro": "Your membership ends on 15 January 2028. Your posts stay online until 22 January 2028. You’re still part of the SimbaCasa community.",
       "action": "My membership",
       "window": "Your annual membership",
-      "preheader": "See when your publishing membership ends."
+      "preheader": "See when your membership ends."
     },
     "de": {
       "label": "Membership ending",
@@ -164,10 +164,10 @@
       "label": "Membership ended",
       "subject": "Your membership has ended",
       "heading": "Your membership has ended",
-      "intro": "New posts require an active membership. Your affected posts stay online until 22 January 2028. Your verified community access continues.",
+      "intro": "New posts need an active membership. Your posts stay online until 22 January 2028. You’re still part of the SimbaCasa community.",
       "action": "My membership",
       "window": "Your annual membership",
-      "preheader": "Your community access continues."
+      "preheader": "You’re still part of the community."
     },
     "de": {
       "label": "Membership ended",
@@ -184,8 +184,8 @@
       "label": "Failed renewal payment",
       "subject": "Please check your payment method",
       "heading": "Your renewal payment didn’t go through",
-      "intro": "Your renewal payment didn’t go through. Please check your payment details. New posts require a confirmed payment. Existing eligible paid posts stay visible until 22 January 2028. If the renewal remains unpaid, the pending charge is closed on 29 January 2028. Your verified community access stays active.",
-      "action": "Manage membership",
+      "intro": "Your renewal payment didn’t go through. Please check your payment details. Your paid posts stay online until 22 January 2028. You can publish new posts again once the payment goes through.\n\nIf the payment still hasn’t gone through by 14 February 2028, your membership ends and there’s nothing left to pay. You’re still part of the community.",
+      "action": "Check payment details",
       "window": "Payment details",
       "preheader": "You can review your payment details in your membership."
     },
@@ -193,7 +193,7 @@
       "label": "Failed renewal payment",
       "subject": "Deine Zahlung hat nicht geklappt",
       "heading": "Die Zahlung hat nicht geklappt",
-      "intro": "Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Deine berechtigten Beiträge bleiben bis zum 22. Januar 2028 online. Wenn die Zahlung ausbleibt, schließen wir den offenen Zahlungsvorgang am 29. Januar 2028. Du bleibst Teil unserer Community.",
+      "intro": "Die Zahlung für deine Mitgliedschaft hat nicht geklappt. Bitte prüfe deine Zahlungsdaten. Deine bezahlten Beiträge bleiben bis zum 22. Januar 2028 online. Neue Beiträge kannst du wieder veröffentlichen, sobald die Zahlung eingegangen ist.\n\nBleibt die Zahlung bis zum 14. Februar 2028 aus, endet deine Mitgliedschaft und du musst nichts mehr zahlen. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
       "window": "Zahlungsdaten",
       "preheader": "Du kannst deine Zahlungsdaten in deiner Mitgliedschaft prüfen."
@@ -204,16 +204,16 @@
       "label": "Outstanding payment reminder",
       "subject": "Your payment is still due",
       "heading": "Payment still due",
-      "intro": "Your renewal payment is still outstanding. Please check your payment details. Existing eligible paid posts stay visible until 22 January 2028; new posts require a confirmed payment. If the renewal remains unpaid, the pending charge is closed on 29 January 2028. Your verified community access stays active.",
-      "action": "Manage membership",
-      "window": "SimbaCasa · Payment still due",
+      "intro": "We still haven’t received your renewal payment, so your paid posts are now offline. They’re saved for you. Please check your payment details. Once the payment goes through, your posts go back online if the dates still work.\n\nIf the payment still hasn’t gone through by 14 February 2028, your membership ends and there’s nothing left to pay. You’re still part of the community.",
+      "action": "Check payment details",
+      "window": "Payment details",
       "preheader": "Review the outstanding payment in your membership."
     },
     "de": {
       "label": "Outstanding payment reminder",
       "subject": "Deine Zahlung steht noch aus",
       "heading": "Deine Zahlung steht noch aus",
-      "intro": "Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Deine berechtigten Beiträge bleiben bis zum 22. Januar 2028 online. Wenn die Zahlung ausbleibt, schließen wir den offenen Zahlungsvorgang am 29. Januar 2028. Du bleibst Teil unserer Community.",
+      "intro": "Deine Zahlung steht noch aus. Deine bezahlten Beiträge sind deshalb jetzt offline. Wir haben sie für dich gespeichert. Prüfe bitte deine Zahlungsdaten. Sobald die Zahlung eingegangen ist, gehen sie wieder online, wenn die Termine noch passen.\n\nBleibt die Zahlung bis zum 14. Februar 2028 aus, endet deine Mitgliedschaft und du musst nichts mehr zahlen. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
       "window": "Offene Zahlung",
       "preheader": "In deiner Mitgliedschaft findest du die offene Zahlung."
@@ -244,19 +244,19 @@
       "label": "Unpaid membership ended",
       "subject": "Your membership has ended",
       "heading": "Your membership has ended",
-      "intro": "The unpaid contribution has been waived. Your community account remains active. Protected free-launch posts stay eligible for discovery.",
+      "intro": "Your renewal payment didn’t go through, so your membership has ended. There’s nothing left to pay. You’re still part of the community, and posts from our free launch stay online.",
       "action": "My membership",
       "window": "Your annual membership",
-      "preheader": "The outstanding contribution has been waived."
+      "preheader": "There’s nothing left to pay."
     },
     "de": {
       "label": "Unpaid membership ended",
       "subject": "Deine Mitgliedschaft ist beendet",
       "heading": "Deine Mitgliedschaft ist beendet",
-      "intro": "Wir haben dir den offenen Beitrag erlassen. Du bleibst Teil unserer Community. Deine geschützten Beiträge aus der kostenlosen Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen.",
+      "intro": "Deine Verlängerungszahlung ist nicht eingegangen. Deine Mitgliedschaft ist deshalb beendet und du musst nichts mehr zahlen. Du bleibst Teil unserer Community. Beiträge aus der kostenlosen Startphase bleiben online.",
       "action": "Mitgliedschaft verwalten",
       "window": "Mitgliedschaft zum Veröffentlichen",
-      "preheader": "Wir haben dir den offenen Beitrag erlassen."
+      "preheader": "Du musst nichts mehr zahlen."
     }
   },
   "cancellation-received": {
@@ -284,7 +284,7 @@
       "label": "Cancellation confirmed",
       "subject": "Your cancellation is confirmed",
       "heading": "Your cancellation is confirmed",
-      "intro": "Your membership ends on 15 January 2028. Your verified community account stays active. Keep this confirmation for your records.",
+      "intro": "Your membership ends on 15 January 2028. You’re still part of the community. Keep this confirmation for your records.",
       "action": "My membership",
       "window": "Cancellation confirmation",
       "preheader": "Keep this confirmation for your records."
@@ -324,10 +324,10 @@
       "label": "Posts in grace period",
       "subject": "Your posts are still online",
       "heading": "Your posts are still online.",
-      "intro": "Your affected posts stay visible until 22 January 2028. You can reactivate your membership before then. Your verified community access continues.",
+      "intro": "Your posts stay online until 22 January 2028. Renew your membership to keep your posts up after that. You’re still part of the SimbaCasa community.",
       "action": "My membership",
       "window": "Your posts",
-      "preheader": "Check how long your affected posts stay visible."
+      "preheader": "Check how long your posts stay online."
     },
     "de": {
       "label": "Posts in grace period",
@@ -344,7 +344,7 @@
       "label": "Posts paused",
       "subject": "Your posts are paused",
       "heading": "Your posts are paused",
-      "intro": "We’ve paused 2 of your posts. They’re saved and can go back online when your membership is active and the dates are still valid. Your verified community access continues.",
+      "intro": "We paused 2 of your posts. They’re saved. They can go back online when you renew your membership, as long as the dates still work.",
       "action": "My posts",
       "window": "Your posts",
       "preheader": "You’ll find your saved posts in My Posts."
@@ -384,7 +384,7 @@
       "label": "Membership activated + offer published",
       "subject": "Your home offer is back online",
       "heading": "Your home offer is live",
-      "intro": "Your publishing membership is active again and your home is now on the NoticeGlobe.",
+      "intro": "Your membership is active again and your home is now on the NoticeGlobe.",
       "action": "View my post",
       "window": "Your home offer",
       "preheader": "Your offer is on the NoticeGlobe."
@@ -404,7 +404,7 @@
       "label": "Membership activated + search published",
       "subject": "Your home search is back online",
       "heading": "Your home search is live",
-      "intro": "Your publishing membership is active again and your search is now on the NoticeGlobe.",
+      "intro": "Your membership is active again and your search is now on the NoticeGlobe.",
       "action": "View my search",
       "window": "Your home search",
       "preheader": "Your search is on the NoticeGlobe."
@@ -444,19 +444,19 @@
       "label": "Renewal payment recovered",
       "subject": "Your membership payment went through",
       "heading": "Your membership payment went through",
-      "intro": "",
+      "intro": "Your payment went through and your membership continues.",
       "action": "Manage membership",
-      "window": "Your membership payment went through",
-      "preheader": "Your membership payment went through"
+      "window": "Your annual membership",
+      "preheader": "Your membership continues."
     },
     "de": {
       "label": "Renewal payment recovered",
       "subject": "Deine Mitgliedschaftszahlung war erfolgreich",
       "heading": "Deine Mitgliedschaftszahlung war erfolgreich",
-      "intro": "",
+      "intro": "Deine Zahlung ist eingegangen und deine Mitgliedschaft läuft weiter.",
       "action": "Mitgliedschaft verwalten",
-      "window": "Deine Mitgliedschaftszahlung war erfolgreich",
-      "preheader": "Deine Mitgliedschaftszahlung war erfolgreich"
+      "window": "Deine Mitgliedschaft",
+      "preheader": "Deine Mitgliedschaft läuft weiter."
     }
   },
   "shared-invitation-verify": {
@@ -537,6 +537,146 @@
       "action": "Konto behalten",
       "window": "Dein Konto",
       "preheader": "Melde dich einmal an, um dein Konto zu behalten."
+    }
+  },
+  "application-followup": {
+    "en": {
+      "label": "Application question",
+      "subject": "We have a question about your application",
+      "heading": "Almost there!",
+      "intro": "We just need a little more information before we can decide on your application.",
+      "action": "Answer the question",
+      "window": "Your application",
+      "preheader": "We need a little more information from you."
+    },
+    "de": {
+      "label": "Application question",
+      "subject": "We have a question about your application",
+      "heading": "Almost there!",
+      "intro": "We just need a little more information before we can decide on your application.",
+      "action": "Answer the question",
+      "window": "Your application",
+      "preheader": "We need a little more information from you."
+    }
+  },
+  "identity-retry": {
+    "en": {
+      "label": "Identity check to repeat",
+      "subject": "Please try your identity check again",
+      "heading": "Let’s try once more",
+      "intro": "We couldn’t confirm your identity from the photos you sent. You can send new ones.",
+      "action": "Try again",
+      "window": "Your identity check",
+      "preheader": "You can send new photos."
+    },
+    "de": {
+      "label": "Identity check to repeat",
+      "subject": "Please try your identity check again",
+      "heading": "Let’s try once more",
+      "intro": "We couldn’t confirm your identity from the photos you sent. You can send new ones.",
+      "action": "Try again",
+      "window": "Your identity check",
+      "preheader": "You can send new photos."
+    }
+  },
+  "application-declined": {
+    "en": {
+      "label": "Application declined",
+      "subject": "About your SimbaCasa application",
+      "heading": "Thanks for your interest in SimbaCasa",
+      "intro": "Unfortunately, we can’t welcome you into the community at this time.\n\nIf you think this is a mistake, just reply to this email.",
+      "action": "",
+      "window": "Your application",
+      "preheader": "An update on your application."
+    },
+    "de": {
+      "label": "Application declined",
+      "subject": "About your SimbaCasa application",
+      "heading": "Thanks for your interest in SimbaCasa",
+      "intro": "Unfortunately, we can’t welcome you into the community at this time.\n\nIf you think this is a mistake, just reply to this email.",
+      "action": "",
+      "window": "Your application",
+      "preheader": "An update on your application."
+    }
+  },
+  "invitation-request": {
+    "en": {
+      "label": "Invitation request received",
+      "subject": "Someone asked you for an invitation",
+      "heading": "Someone would like to join!",
+      "intro": "They saw your post and asked you for an invitation. Have a look and decide if you’d like to invite them.",
+      "action": "View request",
+      "window": "Your invitations",
+      "preheader": "Decide if you’d like to invite them."
+    },
+    "de": {
+      "label": "Invitation request received",
+      "subject": "Someone asked you for an invitation",
+      "heading": "Someone would like to join!",
+      "intro": "They saw your post and asked you for an invitation. Have a look and decide if you’d like to invite them.",
+      "action": "View request",
+      "window": "Your invitations",
+      "preheader": "Decide if you’d like to invite them."
+    }
+  },
+  "membership-continued": {
+    "en": {
+      "label": "Cancellation withdrawn",
+      "subject": "Your membership continues",
+      "heading": "Your membership continues",
+      "intro": "Your cancellation is withdrawn. Your membership continues as before.",
+      "action": "My membership",
+      "window": "Your annual membership",
+      "preheader": "Your cancellation is withdrawn."
+    },
+    "de": {
+      "label": "Cancellation withdrawn",
+      "subject": "Your membership continues",
+      "heading": "Your membership continues",
+      "intro": "Your cancellation is withdrawn. Your membership continues as before.",
+      "action": "My membership",
+      "window": "Your annual membership",
+      "preheader": "Your cancellation is withdrawn."
+    }
+  },
+  "launch-ending": {
+    "en": {
+      "label": "Free launch ending",
+      "subject": "A new chapter for SimbaCasa",
+      "heading": "A new chapter for SimbaCasa",
+      "intro": "Thanks for being part of our first six weeks! From 26 February 2027, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.",
+      "action": "Explore membership",
+      "window": "SimbaCasa news",
+      "preheader": "What changes and what stays free."
+    },
+    "de": {
+      "label": "Free launch ending",
+      "subject": "A new chapter for SimbaCasa",
+      "heading": "A new chapter for SimbaCasa",
+      "intro": "Thanks for being part of our first six weeks! From 26 February 2027, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.",
+      "action": "Explore membership",
+      "window": "SimbaCasa news",
+      "preheader": "What changes and what stays free."
+    }
+  },
+  "launch-ended": {
+    "en": {
+      "label": "Free launch ended",
+      "subject": "Here's to the next chapter!",
+      "heading": "Here's to the next chapter!",
+      "intro": "The free publishing period has ended. You can still browse and contact members without a publishing membership.",
+      "action": "What’s next",
+      "window": "SimbaCasa news",
+      "preheader": "You can still browse and contact members."
+    },
+    "de": {
+      "label": "Free launch ended",
+      "subject": "Here's to the next chapter!",
+      "heading": "Here's to the next chapter!",
+      "intro": "The free publishing period has ended. You can still browse and contact members without a publishing membership.",
+      "action": "What’s next",
+      "window": "SimbaCasa news",
+      "preheader": "You can still browse and contact members."
     }
   }
 }
