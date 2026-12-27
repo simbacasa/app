@@ -38,12 +38,20 @@ function safeAction(value?: string) {
 const paragraph = "font:16px/1.55 Inter,Arial,Helvetica,sans-serif;color:#243C37;overflow-wrap:anywhere;word-break:break-word;";
 const record = new Set<EmailScenario>(["membership-contract", "cancellation-received", "cancellation-confirmed", "withdrawal-received", "refund-confirmed"]);
 
+/** The company details § 35a GmbHG asks for. Only on emails about the contract or money, never on community emails. */
+function companyLine({ scenario, locale }: EmailDesign) {
+  if (emailPurpose[scenario] === "community") return "";
+  const director = locale === "de" ? "Geschäftsführer" : "Managing\u00a0director";
+  return `Space Time Studios UG (haftungsbeschränkt), Berlin · Amtsgericht Charlottenburg, HRB 293058 B · ${director}\u00a0Boris\u00a0Tankilewitsch`;
+}
+
 export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtworkOrigin(), wordmarkSrc = `${assetOrigin}/wordmark.png`, artworkSrc?: string) {
   const { scenario, locale } = design;
   const alert = scenario === "search-alert" && design.searchAlert ? searchAlertCopy(design.searchAlert) : null;
   const base = catalogue[scenario][locale];
   const copy = alert ? { ...base, ...alert, heading: alert.headline, preheader: alert.intro, action: "" } : base;
   const de = locale === "de";
+  const company = companyLine(design);
   const paper = alert ? "#F8F3E7" : "#FAF5E9";
   const panorama = alert && design.searchAlert ? searchAlertPanorama(design.searchAlert) : null;
   const artwork = panorama ? { path: `brand/email/${panorama.file}`, width: 320 } : emailArtwork[scenario];
@@ -104,7 +112,8 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
 <tr><td class="paper" bgcolor="${paper}" style="background-color:${paper};border:1px solid #014E4C;border-radius:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><!--language:start--><tr><td class="window-bar" bgcolor="#87B8B5" style="background-color:#87B8B5;border-bottom:1px solid #014E4C;color:#123E3C;font:bold 14px/1.4 VT323,Courier New,monospace;padding:10px 15px">${escape(copy.window)}</td></tr>
 <tr><td class="content" style="padding:18px 24px 20px">${picture}${heading}${content}</td></tr><!--language:end--></table></td></tr>
 ${alert ? `<tr><td class="muted" align="center" style="font:13px/1.7 Arial,sans-serif;padding:17px 4px 0">${alertLink(alert.manage, "Manage Search Alerts")} · ${alertLink(alert.optOut, "Turn off alerts")}<br>Questions? Just reply to this email.<br><em>Born in Berlin. At home in the world.</em></td></tr>` : `<tr><td class="muted" align="center" style="font:13px/1.7 Arial,sans-serif;color:#5B6B69;padding:17px 4px 0">${de ? "Fragen? Antworte einfach auf diese E-Mail." : "Questions? Just reply to this email."}<br><a class="text-link" href="mailto:hello@simbacasa.com" style="color:#014E4C">hello@simbacasa.com</a> · <a class="text-link" href="https://simbacasa.com" style="color:#014E4C">simbacasa.com</a></td></tr>
-<tr><td class="muted" align="center" style="font:italic 14px/1.5 Georgia,serif;color:#5B6B69;padding:8px 0 0">${de ? "In Berlin geboren. Überall zu Hause." : "Born in Berlin. At home in the world."}</td></tr>`}
+<tr><td class="muted" align="center" style="font:italic 14px/1.5 Georgia,serif;color:#5B6B69;padding:8px 0 0">${de ? "In Berlin geboren. Überall zu Hause." : "Born in Berlin. At home in the world."}</td></tr>${company ? `
+<tr><td class="muted" align="center" style="font:11px/1.5 Arial,sans-serif;color:#5B6B69;padding:12px 0 0">${escape(company)}</td></tr>` : ""}`}
 </table><!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`;
 }
@@ -238,7 +247,9 @@ export function renderTransactionalEmail(design: EmailDesign, text: string, asse
   const plainBody = alert ? searchAlertEmailText(alert) : (design.scenario === "verify-email" || design.scenario === "ready-to-join") && actionUrl ? `${copy.intro}\n\n${actionUrl}` : text;
   const included = new Set([...plainBody.matchAll(webLinks)].map(([url]) => linkKey(url)));
   const missingLinks = [...links].filter(([key]) => !included.has(key)).map(([, link]) => `${link.label}: ${link.url}`);
-  const plain = missingLinks.length ? `${plainBody.trimEnd()}\n\n${missingLinks.join("\n")}` : plainBody;
+  const linked = missingLinks.length ? `${plainBody.trimEnd()}\n\n${missingLinks.join("\n")}` : plainBody;
+  const company = companyLine(design);
+  const plain = company ? `${linked.trimEnd()}\n\n${company}` : linked;
   return { html, text: plain, subject: cleanEmailSubject(alert ? searchAlertCopy(alert).subject : copy.subject), preheader: alert ? searchAlertCopy(alert).intro : copy.preheader, fields };
 }
 
