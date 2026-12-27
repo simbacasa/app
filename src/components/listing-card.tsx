@@ -1,6 +1,6 @@
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
-import { accommodationQuote, formatAdvertisedPrice } from "@/lib/accommodation-cost";
+import { accommodationQuote, approximateAmount, approximatePrices, formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
@@ -218,12 +218,14 @@ function StayPrice({ listing, stay, partial = false, locale }:
   const supported = stay && nights >= (listing.minNights ?? 1) && nights <= (listing.maxNights ?? Infinity);
   const quote = supported ? accommodationQuote(listing, stay) : null;
   const de = locale === "de";
+  const approximate = approximatePrices(listing, listing.searchCurrency, locale, true).join(" · ");
   return (
     <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       {quote ? (
         <>
           <span className="text-[1.125rem] font-semibold tabular-nums monetary-amount">
             {quote.complete ? de ? "Ca." : "Est." : de ? "Nur Miete" : "Rent only"} {formatMoney(quote.totalCents, listing.currency, true, locale)}
+            {listing.searchCurrency && <span className="text-sm font-normal text-ink-muted"> ({approximateAmount(quote.totalCents, listing.searchCurrency, locale)})</span>}
           </span>
           <span className="text-sm text-ink-muted">
             {partial
@@ -239,6 +241,7 @@ function StayPrice({ listing, stay, partial = false, locale }:
       ) : (
         <span className="text-[1.0625rem] font-semibold tabular-nums monetary-amount">
           {formatAdvertisedPrice(listing, listing.currency, locale, true)}
+          {approximate && <span className="text-sm font-normal text-ink-muted"> ({approximate})</span>}
         </span>
       )}
     </div>

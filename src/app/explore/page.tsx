@@ -2,7 +2,7 @@ import { SharePost } from "@/components/post-sharing";
 import { activeSharedPostOwner } from "@/lib/shared-posts";
 import { accommodationQuote, advertisedRecurringRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { budgetPerNight } from "@/lib/pricing";
-import { convertIndicative } from "@/lib/exchange-rates";
+import { convertIndicative, searchCurrencyFor } from "@/lib/exchange-rates";
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
 import { SwapToggle } from "@/components/explore/swap-toggle";
 import { ExploreEmptyResults } from "@/components/explore/empty-results";
@@ -204,7 +204,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
       const best = bestHomeFit(h, own, locale, exchangeRates);
-      return { key: h.id, fit: best?.fit.percent ?? null, node: <HomeRow home={h} locale={locale} swap={swapIds?.has(h.id)}
+      return { key: h.id, fit: best?.fit.percent ?? null, node: <HomeRow home={{ ...h, searchCurrency: filterByBudget ? searchCurrencyFor(h.currency, budgetCurrency, exchangeRates, today) : null }} locale={locale} swap={swapIds?.has(h.id)}
         match={<>
           {filterByBudget && budgetMatch(h) === null && <p className="text-sm text-ink-muted">
             {!length && h.oneTimeMandatoryCostCents ? (de ? "Wähle Reisedaten, um die einmaligen Kosten zu berücksichtigen." : "Choose stay dates to include the one-time charge.") : recurringCostsUnknown(h) ? (de ? "Nur die Miete konnte verglichen werden." : "Only rent could be compared.") : (de ? "Budgetvergleich ohne aktuellen Wechselkurs nicht möglich." : "Budget comparison unavailable without a current exchange rate.")}

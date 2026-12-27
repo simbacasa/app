@@ -3,7 +3,7 @@ import Link from "next/link";
 import { runOpenEndedSearch, type OpenEndedFilters } from "@/lib/search";
 import type { HousingRequest } from "@/lib/requests";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
-import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
+import { approximatePrices, formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { photoUrl } from "@/lib/photos";
 
 export async function OpenEndedMatches({ request, locale, filters, browsing = false }: { request: HousingRequest; locale: "en" | "de"; filters?: OpenEndedFilters; browsing?: boolean }) {
@@ -20,7 +20,7 @@ export async function OpenEndedMatches({ request, locale, filters, browsing = fa
           <div className="min-w-0">
             <h3 className="public-card-title text-petrol">{home.title}</h3>
             <p className="text-sm">{home.location} · {formatOpenEnded(home.startDay, home.minimumNights > 1 ? home.minimumNights : null, locale)}</p>
-            <p className="text-sm font-medium">{formatAdvertisedPrice(home.amounts, home.currency, locale, true)}</p>
+            <p className="text-sm font-medium">{formatAdvertisedPrice(home.amounts, home.currency, locale, true)}{home.searchCurrency && <span className="font-normal text-ink-muted"> ({approximatePrices(home.amounts, home.searchCurrency, locale, true).join(" · ")})</span>}</p>
             {neighbourhoodFitReason(home.neighbourhoodFit, locale) && <p className="text-sm text-ink-muted">{neighbourhoodFitReason(home.neighbourhoodFit, locale)}</p>}
             {home.capacityUnknown && <p className="text-sm text-ink-muted">The host hasn’t specified how many people can stay.</p>}
             {home.budgetFit === "over" && <p className="text-sm text-ink-muted">The recurring cost is above your budget.</p>}

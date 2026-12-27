@@ -1,4 +1,6 @@
 import { acceptsFixedStay, formatFixedStayPrice, formatRate, NIGHTS_IN, periodsInStay, quotedRates, quoteForStay, type PricePeriod, type Prices, type StaySpan } from "./pricing";
+import type { SearchCurrency } from "./exchange-rates";
+import { formatMoney } from "./currency";
 import { mandatoryCostDetails, readUtilityStatus, type UtilityStatus } from "./utilities";
 
 export type RecurringMandatoryCost = { cents: number; period: PricePeriod };
@@ -58,6 +60,25 @@ export function advertisedPrice(offer: Prices & AccommodationCosts, currency: st
     return `${total.estimated ? "≈ " : ""}${formatRate(Math.round(total.cents), period, currency, locale, true)}`;
   }).join(" · ");
   return { text, qualification };
+}
+
+/**
+ * The advertised price in the currency someone searches in, such as "about
+ * €836", one per rate that advertisedPrice shows. The host's own price is what
+ * people pay, so this only ever goes next to it.
+ */
+export function approximatePrices(offer: Prices & AccommodationCosts, search: SearchCurrency | null | undefined, locale: "en" | "de" = "en", allRates = false): string[] {
+  if (!search) return [];
+  const { fixedStayPrice: fixed } = offer;
+  const rates = quotedRates(offer);
+  const cents = fixed
+    ? [accommodationQuote(offer, { checkIn: fixed.startDay, checkOut: fixed.endDay })?.totalCents ?? fixed.cents]
+    : (allRates ? rates : rates.slice(-1)).map(([period, rent]) => advertisedRecurringRate(rent, period, offer).cents);
+  return cents.map(amount => approximateAmount(amount, search, locale));
+}
+
+export function approximateAmount(cents: number, search: SearchCurrency, locale: "en" | "de" = "en") {
+  return `${locale === "de" ? "etwa" : "about"} ${formatMoney(Math.round(cents * search.factor), search.currency, false, locale)}`;
 }
 
 export function formatAdvertisedPrice(offer: Prices & AccommodationCosts, currency: string, locale: "en" | "de" = "en", allRates = false) {

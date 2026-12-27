@@ -1,7 +1,7 @@
 import { neighbourhoodFit, type NeighbourhoodFit } from "./neighbourhood-fit";
 import { requiresMatchConfirmation } from "./match-certainty";
 import { accommodationQuote, type AccommodationCosts } from "./accommodation-cost";
-import { convertIndicative } from "./exchange-rates";
+import { convertIndicative, searchCurrencyFor, type SearchCurrency } from "./exchange-rates";
 import { exchangeRateSnapshot } from "./frankfurter-rates";
 import { listingPhotoGroups } from "./listing-photo-groups";
 /**
@@ -88,6 +88,8 @@ export interface ResultListing extends AccommodationCosts {
   pricePerNightCents: number;
   /** ISO 4217: every price above is in it. */
   currency: string;
+  /** Set when the budget is in another currency: what the prices are worth in it. */
+  searchCurrency?: SearchCurrency | null;
   roomType: "whole_flat" | "shared";
   flatmateCount: number | null;
   maxGuests: number | null;
@@ -153,7 +155,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
 
   const compareCurrencies = Boolean(params.budgetCurrency &&
     (params.totalBudgetCents !== undefined || params.flexibleBudgetCents !== undefined || params.maxPricePerNightCents !== null));
-  const candidates = compareCurrencies ? { ...params, budgetCurrency: undefined, maxPricePerNightCents: null } : params;
+  const candidates = compareCurrencies ? { ...params, budgetCurrency: undefined, maxPricePerNightCents: null, allCandidates: true } : params;
   // Amounts in different currencies cannot share a raw SQL budget cutoff.
   const exactQ = params.flexibleDuration ? flexibleMatchQuery(candidates) : exactMatchQuery(candidates);
   const exactRows = await searchRows<ListingRow & Record<string, unknown>>(exactQ, db);
@@ -225,9 +227,15 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   const span = { checkIn: params.checkIn, checkOut: params.checkOut };
   const budget = params.maxPricePerNightCents;
   const quote = (listing: ResultListing) => accommodationQuote(listing, span);
-  const exactAll = exactRows.map(toResult);
-  const rates = (compareCurrencies || params.flexibleBudgetCents !== undefined) && [...exactRows, ...relaxedRows].some(row => row.currency !== params.budgetCurrency)
+  const allRows = [...exactRows, ...relaxedRows];
+  const rates = (compareCurrencies || params.flexibleBudgetCents !== undefined
+      ? allRows.some(row => row.currency !== params.budgetCurrency)
+      : !raw.exactOnly && exactRows.some(row => row.currency !== exactRows[0].currency))
     ? await exchangeRateSnapshot() : null;
+  const inSearchCurrency = (row: ListingRow): ResultListing => ({
+    ...toResult(row), searchCurrency: searchCurrencyFor(row.currency, params.budgetCurrency, rates, today),
+  });
+  const exactAll = exactRows.map(inSearchCurrency);
   function splitConfirmed(candidates: ResultListing[]) {
     const exact: ResultListing[] = [];
     const unconfirmed: ResultListing[] = [];
@@ -300,8 +308,15 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     else overBudget.push(listing);
   }
   // Cheapest first by what the stay costs in full, not by rent alone.
-  exact.sort((a, b) => (quote(a)?.totalCents ?? Infinity) - (quote(b)?.totalCents ?? Infinity) || a.id - b.id);
-  const nearMisses = [...overBudget, ...relaxedRows.map(toResult)]
+  // In one currency, or ¥100,000 would count as more than £1,000.
+  const sortCurrency = params.budgetCurrency ?? exactRows[0]?.currency;
+  const fullCost = (listing: ResultListing) => {
+    const total = quote(listing)?.totalCents;
+    return total === undefined ? Infinity : convertIndicative(total, listing.currency, sortCurrency, rates, today) ?? Infinity;
+  };
+  const costs = new Map(exact.map(listing => [listing.id, fullCost(listing)]));
+  exact.sort((a, b) => (costs.get(a.id) === costs.get(b.id) ? 0 : costs.get(a.id)! - costs.get(b.id)!) || a.id - b.id);
+  const nearMisses = [...overBudget, ...relaxedRows.map(inSearchCurrency)]
     .map((listing) => {
       const limit = budgetInListingCurrency(listing);
       if (limit === undefined) return null;
@@ -408,6 +423,7 @@ export async function runOpenEndedSearch(request: HousingRequest, options: { lis
       recurringMandatoryCost: offer.recurring_mandatory_cost, oneTimeMandatoryCostCents: offer.one_time_mandatory_cost_cents,
     };
     return [ { id: offer.id, startDay, title: offer.title, currency: offer.currency, amounts,
+      searchCurrency: searchCurrencyFor(offer.currency, request.currency, rates, todayInBerlin()),
       matchChangedAt: Number(offer.match_changed_at), cover: photos.get(offer.id)?.[0], location: areaOf(offer.address, offer.city, offer.neighbourhood),
       minimumNights: Math.max(request.openEndedMinimumNights ?? 1, offer.min_nights ?? 1), capacityUnknown: offer.max_guests === null,
       neighbourhoodFit: neighbourhoodFit(request.areas, offer.neighbourhood, offer.city),
