@@ -236,8 +236,8 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
                 : published ? "Published" : stay.completed ? "Awaiting publication" : "Stay incomplete";
               return <div key={row.id} className="space-y-2 text-sm">
                 <p className="font-medium">{visibility}</p>
-                <p>Submitted {reviewTimestamp.format(row.created_at)}</p>
-                {published && <p>Publication {row.published_at ? reviewTimestamp.format(row.published_at)
+                <p>Submitted {reviewTimestamp.format(new Date(row.created_at))}</p>
+                {published && <p>Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
                   : deadline !== null ? <>{formatDay(deadline)} · Review window ended</> : null}</p>}
                 {visibility === "Awaiting publication" && deadline !== null && <p>Publishes when both review or on {formatDay(deadline)}.</p>}
                 <p className="whitespace-pre-wrap break-words">{row.answers.join(" · ")}<br />{row.recommendation}<br />{row.body}</p>

@@ -21,6 +21,7 @@ Do not change these back without asking Ezequiel.
 | Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the six-week introductory publishing period. | Joining waiver based on the publishing cutoff |
 | Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
 | Editing an open-ended post | Counts as a new publication. | Not covered |
+| Editing a free launch post | Free without a membership while it stays the same post. A new city, a later end date or no end date needs a membership (Boris, 27 Dec 2026). | Every edit was free |
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
 | When HQ removes a member | The membership ends at once and the unused prepaid days are refunded (Boris, 26 Dec 2026). Deleting an account in HQ refunds first too. The joining contribution is not refunded. A suspended member gets no refund and is not charged for a renewal. | Not covered |
