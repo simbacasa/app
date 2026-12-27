@@ -1,4 +1,6 @@
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
+import { searchCurrencyFor } from "@/lib/exchange-rates";
+import { approximateAmount } from "@/lib/accommodation-cost";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
@@ -118,8 +120,13 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
   if ((offer ? ranked.length : exact.length + near.length) === 0) return <>{empty}</>;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
+  // Next to a budget in another currency, once there is a price to compare it with.
+  const approximateBudget = (r: Flat) => {
+    const own = searchCurrencyFor(r.currency, c.currency, rates, today);
+    return own && r.maxBudgetCents !== null ? approximateAmount(r.maxBudgetCents, own, locale) : null;
+  };
   const card = ({ request: r, reasons, fit, unknown }: PeopleMatch<Flat>, meter: boolean) => (
-    <PersonRow key={r.id} request={r} member={r.member} viewer={viewer} locale={locale}
+    <PersonRow key={r.id} request={r} approximateBudget={approximateBudget(r)} member={r.member} viewer={viewer} locale={locale}
       match={(meter || reasons.length > 0) && <MatchSummary fit={fit} unknown={unknown} reasons={reasons} locale={locale} />}
       href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ ...(locale === "de" ? { lang: locale } : {}), fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
   );

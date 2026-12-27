@@ -40,6 +40,8 @@ export interface SearchParams {
   excludeHostId?: string;
   matchChangedSince?: number;
   budgetCurrency?: string;
+  /** The budget is compared after the query, so its row limits would drop homes that fit. */
+  allCandidates?: boolean;
   flintaOnly: boolean;
   /** Hard requirements, like FLINTA: never relaxed. */
   anmeldung: boolean;
@@ -202,7 +204,7 @@ export function exactMatchQuery(p: SearchParams): { sql: string; binds: unknown[
           AND b.end_day   >  ${today}
       ))
     ORDER BY l.price_per_night_cents ASC, l.id ASC
-    ${p.matchChangedSince === undefined ? "LIMIT 100" : ""}
+    ${p.matchChangedSince === undefined && !p.allCandidates ? "LIMIT 100" : ""}
   `;
   return { sql, binds: q.values() };
 }
@@ -245,7 +247,7 @@ export function relaxedQuery(
           AND b.end_day   > ${from}
           AND b.start_day < ${to}
       ))
-    LIMIT 200
+    ${p.allCandidates ? "" : "LIMIT 200"}
   `;
   return { sql, binds: q.values() };
 }

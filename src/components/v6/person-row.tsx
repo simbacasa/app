@@ -17,7 +17,9 @@ import { PreviewContactRow } from "@/components/member-contact-row";
 type SearchMemberRow = Awaited<ReturnType<typeof listMemberSearches>>[number]["member"];
 type SearchMember = Omit<SearchMemberRow, "profileSticker"> & Partial<Pick<SearchMemberRow, "profileSticker">>;
 
-export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, previewOnly = false }: {
+export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, previewOnly = false, approximateBudget }: {
+  /** The budget in the currency the host asks for, such as "about £683". */
+  approximateBudget?: string | null;
   request: Pick<HousingRequest, "id" | "city" | "areas" | "checkIn" | "checkOut" | "requestedPeriods" | "coveredPeriods" | "datesFlexible" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency"> & Partial<Pick<HousingRequest, "swapListingId" | "flexibleDuration" | "openEndedMinimumNights">>;
   member: SearchMember;
   href?: string;
@@ -83,7 +85,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           </span>
         </p>}
         {identity && request.swapListingId != null && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
-        {budget && <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}</p>}
+        {budget && <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}{approximateBudget && <span className="font-normal text-ink-muted"> ({approximateBudget})</span>}</p>}
         {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
           className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link font-retro">
           {de ? "Wohnungsgesuch ansehen ›" : "View home search ›"}

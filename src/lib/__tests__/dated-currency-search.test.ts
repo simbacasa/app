@@ -33,7 +33,11 @@ it("uses the dated weekly quote and cached reference rate without relabelling th
   const result = await runSearch(request);
   expect(result.exact[0]).toMatchObject({ currency: "GBP", priceWeekCents: 70000 });
   expect(rates).toHaveBeenCalledOnce();
+  expect(result.exact[0].searchCurrency).toEqual({ currency: "EUR", factor: 1.25 });
   expect(unsafe.mock.calls[0][0]).not.toMatch(/l\.currency\s*=/);
+  // Row limits come before the budget check, so they would drop homes that fit.
+  expect(unsafe.mock.calls[0][0]).not.toContain("LIMIT");
+  expect(unsafe.mock.calls[1][0]).not.toContain("LIMIT");
 });
 
 it("keeps unavailable conversions out of exact and near matches used by notifications", async () => {
@@ -42,4 +46,16 @@ it("keeps unavailable conversions out of exact and near matches used by notifica
   expect(result.exact).toEqual([]);
   expect(result.nearMisses).toEqual([]);
   expect(result.budgetUnknown?.[0]?.id).toBe(1);
+});
+
+it("puts the cheapest home first across currencies", async () => {
+  unsafe.mockReset();
+  const yenOffer = { ...gbpOffer, id: 2, title: "Tokyo flat", currency: "JPY", price_week_cents: 1_600_000 };
+  const block = { start_day: checkIn, end_day: checkOut };
+  unsafe.mockResolvedValueOnce([gbpOffer, yenOffer]).mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ listing_id: 1, ...block }, { listing_id: 2, ...block }])
+    .mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+  const referenceDate = fromDayNumber(todayInBerlin());
+  rates.mockResolvedValue({ source: "Frankfurter / ECB", rates: { GBP: { referenceDate, rate: .8 }, JPY: { referenceDate, rate: 160 } } });
+  expect((await runSearch(request)).exact.map(home => home.title)).toEqual(["Tokyo flat", "London flat"]);
 });
