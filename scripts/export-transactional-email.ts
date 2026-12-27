@@ -79,7 +79,7 @@ async function exportCollection() {
         "posts-restored": "/my-listings",
       } as Record<string, string>)[scenario] ?? "/profile/membership";
       const contract = scenario === "membership-contract";
-      const contractTerms = contract ? membershipTermsAnnual[locale].map(([heading, body]) => `${heading}\n${body}`).join("\n\n") : undefined;
+      const contractTerms = contract ? membershipTermsAnnual()[locale].map(([heading, body]) => `${heading}\n${body}`).join("\n\n") : undefined;
       const summary = contract ? [
         { label: de ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax", value: amounts },
         { label: de ? "Beginn" : "Membership starts", value: de ? "15. Januar 2027" : "15 January 2027" },

@@ -6,18 +6,17 @@ import { legalNoticeDocuments, privacyDocuments, termsDocuments } from "@/lib/le
 
 export const metadata = { title: "Legal · SimbaCasa" };
 
-const documents = [
-  ["impressum", legalNoticeDocuments],
-  ["privacy", privacyDocuments],
-  ["terms", termsDocuments],
-] as const;
-
 export default async function LegalPage({ searchParams }: {
   searchParams: Promise<{ lang?: string; section?: string }>;
 }) {
   const { lang, section } = await searchParams;
   const locale = legalLanguage(lang ?? (await cookies()).get(legalLanguageCookie)?.value);
   const de = locale === "de";
+  const documents = [
+    ["impressum", legalNoticeDocuments],
+    ["privacy", privacyDocuments],
+    ["terms", termsDocuments()],
+  ] as const;
   const fallback = documents.find(([id]) => id === section)?.[0];
   const aliases: Record<string, string> = {
     english: fallback ?? "impressum",

@@ -33,7 +33,10 @@ describe("charging start", () => {
   });
 });
 
-import { freePostingText } from "../launch-copy";
+import { freePostingText, launchTerms } from "../launch-copy";
+import { termsDocuments } from "../legal-documents";
+import { membershipTermsAnnual } from "../membership-terms-monthly";
+import { publishingEmailPayload } from "../transactional-email/publishing";
 import { toDayNumber } from "../dates";
 
 describe("free posting sentence", () => {
@@ -47,5 +50,31 @@ describe("free posting sentence", () => {
   });
   it("disappears from 00:00 Berlin on the charging day", () => {
     expect(freePostingText("en", new Date("2027-02-25T23:00:00Z"), start)).toBeNull();
+  });
+});
+
+describe("every launch text follows the setting", () => {
+  const day = toDayNumber("2027-03-11");
+  const posting = (locale: "en" | "de", startDay: number | null) => termsDocuments(startDay)[locale].sections[2].body[0];
+  const contract = (locale: "en" | "de", startDay: number | null) => membershipTermsAnnual(startDay)[locale][3][1];
+
+  it("names the last free day in the Terms and in the contract", () => {
+    expect(posting("en", day)).toMatch(/^During our free launch, up to and including 10 March 2027, eligible members can post for free\. After that, you need /);
+    expect(posting("de", day)).toMatch(/^In unserer kostenlosen Startphase bis einschließlich 10\. März 2027 können .+ veröffentlichen\. Danach ist für neue /);
+    expect(contract("en", day).startsWith(launchTerms("en", day))).toBe(true);
+    expect(contract("de", day).startsWith(launchTerms("de", day))).toBe(true);
+  });
+
+  it("promises nothing free in the Terms or the contract while no date is set", () => {
+    expect(posting("en", null)).toMatch(/^You need valid publishing access /);
+    expect(posting("de", null)).toMatch(/^Für neue Angebote .+ ist eine gültige Veröffentlichungsberechtigung erforderlich\.$/);
+    expect(contract("en", null)).toMatch(/^Eligible posts /);
+    expect(contract("de", null)).toMatch(/^Berechtigte Beiträge /);
+  });
+
+  it("never says how many weeks the launch lasts", () => {
+    const message = publishingEmailPayload("founding", { end: "2027-03-11T12:00:00Z" }, path => `https://simbacasa.com${path}`).text;
+    expect(message).toContain("From 11 March 2027, new posts will need an annual membership");
+    expect(JSON.stringify([termsDocuments(day), membershipTermsAnnual(day), message])).not.toMatch(/six weeks|sechs Wochen|free weeks/i);
   });
 });

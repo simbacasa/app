@@ -1,5 +1,6 @@
 import { LISTING_GRACE_DAYS } from "@/lib/listing-visibility-policy";
 import { scheduledMembershipChange } from "@/lib/membership-renewal";
+import { freePostingText } from "@/lib/launch-copy";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { readContractConfirmation } from "@/lib/membership-contract-email";
 import { ContactUs } from "@/components/contact-us";
@@ -127,7 +128,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               </> : nextPayment && <p className="text-sm text-ink-muted">{nextPayment}</p>}
             </section>
             {failed && <Notification tone="action" announce="off">{freePosting
-              ? (de ? "Deine Verlängerungszahlung ist offen. Während unseres Starts kannst du weiterhin kostenlos veröffentlichen." : "Your renewal payment is outstanding. Posting is still free during our launch.")
+              ? (de ? "Deine Verlängerungszahlung ist offen. " : "Your renewal payment is outstanding. ") + (freePostingText(locale, now) ?? "")
               : grace ? (de ? `Deine Verlängerungszahlung ist offen. Neue Beiträge brauchen eine bestätigte Zahlung. Für bestehende Beiträge gilt die siebentägige Übergangsfrist.` : `Your renewal payment is outstanding. New posts require a confirmed payment. Existing eligible posts have a seven-day grace period.`)
                 : (de ? "Neue Beiträge sind pausiert. Geschützte Startbeiträge bleiben sichtbar." : "New publishing is paused. Protected launch posts stay visible.")}</Notification>}
             {failed && terminationDue && <p>{de ? "Ohne Zahlung endet die Mitgliedschaft am" : "If unpaid, membership ends on"} {billingDate(terminationDue, locale)}.</p>}
@@ -179,9 +180,10 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             {grace && billing?.status !== "withdrawn" && <p className="text-sm text-ink-muted">
               {de ? "Berechtigte bezahlte Beiträge bleiben sichtbar bis" : "Eligible paid posts stay visible until"} {billingDate(graceEndsAt, locale)}.
             </p>}
-            {freePosting && standalone && <Notification tone="action" announce="off" title={de ? "Unsere ersten sechs Wochen" : "Our first six weeks"}>
-              {de ? "Während unseres Starts ist das Veröffentlichen kostenlos. Ob du uns von Anfang an unterstützt, entscheidest du."
-                : "Posting is free during our launch. Supporting us from the beginning is entirely optional."}
+            {freePosting && standalone && <Notification tone="action" announce="off" title={de ? "Unsere kostenlose Startphase" : "Our free launch"}>
+              {freePostingText(locale, now)}{" "}
+              {de ? "Ob du uns von Anfang an unterstützt, entscheidest du."
+                : "Supporting us from the beginning is entirely optional."}
             </Notification>}
             <p className="text-sm text-ink-muted">{de ? "Jahresmitgliedschaft zum Veröffentlichen ab 20 € / Jahr." : "Annual publishing membership from €20 / year."}</p>
             {!contributionLocked && <Link href={`/membership?lang=${locale}#choose-contribution`} className="btn btn-primary min-h-11">{de ? "Wähle deinen Beitrag ›" : "Choose your contribution ›"}</Link>}
