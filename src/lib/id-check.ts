@@ -9,9 +9,9 @@
  * Photos are stored separately and read only through the authenticated admin
  * route, which logs every successful read. Upload keys are scoped to members.
  */
-import { and, count, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, like, lte, ne, notLike, or, sql } from "drizzle-orm";
 import { getDb, getServiceDb } from "@/db";
-import { deletionCleanup, idCheckViews, identityCodes, users, type User } from "@/db/schema";
+import { botNotices, deletionCleanup, idCheckViews, identityCodes, users, type User } from "@/db/schema";
 import { isLocalIdPhotoKey, isOwnIdCheckKey } from "./photos";
 import { idPhotoContentType, idPhotoSize, openIdPhoto } from "./id-photo-storage";
 
@@ -53,6 +53,17 @@ function expiredSubmissions(now: Date) {
     or(isNull(users.idSubmittedAt), lte(users.idSubmittedAt, olderThanPendingWindow(now))));
 }
 
+/** Notes that someone still has to hear about their photos. The message itself gets its own record once sent. */
+const photosExpiredNotice = (at: Date) => `id-photos-expired:${at.toISOString()}`;
+
+/** People whose photos were deleted unchecked since then, who haven't started another check. */
+export async function peopleWithExpiredIdPhotos(since: Date) {
+  return getDb().select({ userId: users.id, noticeKey: botNotices.noticeKey }).from(botNotices)
+    .innerJoin(users, eq(users.id, botNotices.userId))
+    .where(and(like(botNotices.noticeKey, "id-photos-expired:%"), notLike(botNotices.noticeKey, "%:message"), gt(botNotices.createdAt, since),
+      eq(users.idCheckStatus, "none"), eq(users.isBanned, false), ne(users.memberStatus, "rejected")));
+}
+
 export async function expirePendingIdentityEvidence(now = new Date()) {
   const db = getDb();
   const candidates = await db.select({ id: users.id }).from(users).where(expiredSubmissions(now));
@@ -65,6 +76,8 @@ export async function expirePendingIdentityEvidence(now = new Date()) {
       await queueEvidenceCleanup(tx, [person.idDocKey, person.idSelfieKey]);
       await tx.update(users).set({ idCheckStatus: "none", idDocKey: null, idSelfieKey: null, idSubmittedAt: null, updatedAt: now })
         .where(eq(users.id, person.id));
+      // retryApplicationNews tells them, later in the same daily run.
+      await tx.insert(botNotices).values({ userId: person.id, noticeKey: photosExpiredNotice(now), outcome: "sending", createdAt: now });
       return true;
     });
     if (result) expired++;

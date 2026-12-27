@@ -76,6 +76,29 @@ describe.skipIf(!hasTestDatabase)("news a person has to hear", () => {
     expect(bodies()[1]).toContain("You're nearly in!");
   });
 
+  it("says once that unchecked ID photos were deleted, by email without Telegram, and not after a new check", async () => {
+    const { retryApplicationNews } = await import("@/lib/bot");
+    await db`update users set member_status='pending', id_check_status='none' where id=${person}`;
+    await db`insert into bot_notices (user_id, notice_key, outcome) values (${person}, 'id-photos-expired:now', 'sending')`;
+    bot.script(() => busy(300));
+    await retryApplicationNews();
+    bot.script(() => undefined);
+    await retryApplicationNews();
+    await retryApplicationNews();
+    expect(bodies()).toHaveLength(2);
+    expect(bodies()[1]).toContain("Please verify your identity again.");
+
+    await db`delete from bot_notices where user_id=${person} and outcome='sent'`;
+    await db`update users set telegram_id=null where id=${person}`;
+    await retryApplicationNews();
+    expect(scenarios()).toEqual(["id-photos-expired"]);
+
+    mail.account.mockClear();
+    await db`update users set id_check_status='verified' where id=${person}`;
+    await retryApplicationNews();
+    expect(mail.account).not.toHaveBeenCalled();
+  });
+
   it("waits briefly when Telegram asks for a short pause", async () => {
     const { onApplicationSubmitted } = await import("@/lib/bot");
     let refused = false;
