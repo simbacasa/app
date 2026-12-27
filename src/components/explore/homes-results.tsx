@@ -261,10 +261,10 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
 
         <section aria-labelledby={exact.length === 0 ? "fits" : undefined}>
           <SectionHead id="fits" title={exact.length === 0
-              ? "Nothing fits those dates exactly."
+              ? unknown.length > 0 ? "These homes are free on your dates." : "Nothing fits those dates exactly."
               : undefined}
             note={exact.length === 0
-              ? nearMisses.length > 0 ? "But some come close: see below." : null
+              ? unknown.length > 0 ? "We can’t compare them with your budget yet." : nearMisses.length > 0 ? "But some come close: see below." : null
               : mine?.flexibleDuration ? `Available for a continuous stay within your dates. Desired stay: ${formatFlexibleDuration(mine.flexibleDuration, locale)}.`
               : `Free for all of ${formatRange(checkIn, checkOut)}, ${nights} ${nights === 1 ? "night" : "nights"}, based on the published dates.`} />
           {restExact.length > 0 && (
