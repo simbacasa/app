@@ -25,6 +25,7 @@ import {
 import { geocodeOfferEditLocation, retainOfferLocation } from "@/lib/geo";
 import { deletePhoto, listingPhotoError, OFFER_PHOTO_REQUIRED } from "@/lib/photos";
 import { requireActivatedMember, requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
+import { Refusal } from "@/lib/refusal";
 
 export async function GET(
   request: Request,
@@ -144,7 +145,7 @@ export async function PUT(
 
 const HIDDEN_BY_ADMIN = "An admin has hidden this place. Ask an admin before putting it back up.";
 
-class MissingOfferPhotoError extends Error {}
+class MissingOfferPhotoError extends Refusal {}
 
 /** Mark taken or archived. Hosts don't hard-delete: links stay meaningful. */
 export async function PATCH(

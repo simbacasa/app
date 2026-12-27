@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { TelevisionInterruption } from "@/components/v6/television-interruption";
+import { reportBrowserError } from "@/lib/browser-reports";
 
 function subscribe(listener: () => void) {
   window.addEventListener("online", listener);
@@ -14,10 +15,14 @@ function subscribe(listener: () => void) {
   };
 }
 
-export default function ErrorBoundary({ retry }: { retry: () => void }) {
+export default function ErrorBoundary({ error, retry }: { error: unknown; retry: () => void }) {
   const path = usePathname();
   const memberScreen = path !== "/admin" && !path?.startsWith("/admin/");
   const offline = useSyncExternalStore(subscribe, () => !navigator.onLine, () => false);
+  // An error with a digest happened on the server, which has already reported it.
+  useEffect(() => {
+    if (navigator.onLine && !(error instanceof Error && "digest" in error)) reportBrowserError(error);
+  }, [error]);
   return (
     <TelevisionInterruption
       special={memberScreen}

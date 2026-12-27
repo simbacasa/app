@@ -1,3 +1,5 @@
+import { Refusal } from "./refusal";
+
 export const hidingReasons = {
   scam: "Suspected scam or fake listing",
   unauthorised: "Unauthorised rental or subletting",
@@ -28,13 +30,13 @@ export function isHidingReason(value: unknown): value is HidingReason {
   return typeof value === "string" && Object.hasOwn(hidingReasons, value);
 }
 
-export class HiddenPostInCityError extends Error {
+export class HiddenPostInCityError extends Refusal {
   constructor() {
     super("We’ve hidden a post of yours in this city, so you can’t add another one there yet. Contact us and we’ll sort it out together.");
   }
 }
 
-export class SuspendedPostError extends Error {
+export class SuspendedPostError extends Refusal {
   constructor() {
     super("Your post is currently hidden. Contact SimbaCasa if you have questions.");
   }

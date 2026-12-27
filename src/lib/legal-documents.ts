@@ -7,6 +7,9 @@
  * before publication. Text of the form simbacasa.com/… is shown as a link.
  */
 
+import { launchTerms } from "./launch-copy";
+import { chargingStartDay } from "./publishing-rights";
+
 export type LegalBlock = string | { list: string[] };
 export type LegalSection = { id: string; title: string; body: LegalBlock[] };
 export type LegalDocument = { title: string; draftNote: string; sections: LegalSection[] };
@@ -20,7 +23,8 @@ const vatId = "DE466306901";
 const cancelUrl = "simbacasa.com/membership/cancel";
 const withdrawUrl = "simbacasa.com/membership/withdraw";
 
-export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
+/** The free launch in section 3 follows CHARGING_STARTS. */
+export const termsDocuments = (startDay: number | null = chargingStartDay()): { en: LegalDocument; de: LegalDocument } => ({
   en: {
     title: "Terms and Conditions",
     draftNote: "Draft pending legal review",
@@ -34,13 +38,13 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
         "After individual application approval and completion of the verification requirements, your community account is activated. We suggest a one-time joining contribution of €5, which includes the identity check. You can join without contributing or choose a whole-euro contribution of €1 or more. Verified community access carries no recurring charge.",
       ] },
       { id: "posting", title: "3. Posting and launch", body: [
-        "Eligible members can post for free in the first six weeks from 15 January 2027, up to and including 25 February 2027. After that, you need valid publishing access to publish, relist or make substantial changes, including changes to photos or availability dates.",
+        `${launchTerms("en", startDay)}${startDay === null ? "You" : "After that, you"} need valid publishing access to publish, relist or make substantial changes, including changes to photos or availability dates.`,
         "Each eligible post published during the free launch keeps its own protection under normal listing rules. Editing that post does not require membership, unless you change the city, choose a later end date or remove the end date. The protection cannot be transferred to a different post. Other eligible paid posts remain visible for seven days after paid access expires, then are hidden. The grace period does not allow new publishing. Confirming availability, small factual corrections and lowering a price or budget remain free. So does completing, deactivating or deleting a post. Recording a successful connection carries no charge.",
       ] },
       { id: "membership", title: "4. Annual publishing membership and payment", body: [
         "Happy Roar costs €20 per year and Mighty Roar costs €30 per year. Supporter Roar starts at €30 per year in whole euros. All amounts include applicable VAT and give the same publishing access. Before checkout we show the total, billing interval and cancellation conditions.",
         "Recurring membership runs until cancelled. Stripe charges the selected contribution annually in advance. If you choose a different contribution, it applies on your next billing date. Your billing date stays the same. Existing subscriptions keep their agreed billing interval and terms. Statutory rights remain in force.",
-        "Membership also includes search alerts. We let you know by email, Telegram or both when a new home matches your search. Alerts are off until you turn them on and you can stop them at any time. They need an active membership, also during the free weeks after launch.",
+        "Membership also includes search alerts. We let you know by email, Telegram or both when a new home matches your search. Alerts are off until you turn them on and you can stop them at any time. They need an active membership, also during the free launch.",
       ] },
       { id: "cancellation", title: "5. Failed payments and cancellation", body: [
         "If a renewal payment fails, we notify you. Verified community access continues. Existing eligible paid posts remain visible for seven days after paid access expires. New publishing requires a confirmed payment.",
@@ -87,7 +91,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
         "Nach der individuellen Zusage und der erforderlichen Verifizierung wird dein Community-Konto freigeschaltet. Wir schlagen einen einmaligen Beitrittsbeitrag von 5 € inklusive Identitätsprüfung vor. Du kannst ohne Beitrag beitreten oder einen ganzen Eurobetrag ab 1 € wählen. Für den verifizierten Community-Zugang fallen keine laufenden Kosten an.",
       ] },
       { id: "de-veroeffentlichungen", title: "3. Veröffentlichungen und Startphase", body: [
-        "In den ersten sechs Wochen ab dem 15. Januar 2027, also bis einschließlich 25. Februar 2027, können berechtigte Mitglieder kostenlos veröffentlichen. Danach ist für neue Angebote und Gesuche, erneute Veröffentlichungen und wesentliche Änderungen, etwa an Fotos oder Verfügbarkeitszeiträumen, eine gültige Veröffentlichungsberechtigung erforderlich.",
+        `${launchTerms("de", startDay)}${startDay === null ? "Für" : "Danach ist für"} neue Angebote und Gesuche, erneute Veröffentlichungen und wesentliche Änderungen, etwa an Fotos oder Verfügbarkeitszeiträumen, ${startDay === null ? "ist eine" : "eine"} gültige Veröffentlichungsberechtigung erforderlich.`,
         "Jeder berechtigte Beitrag aus der Startphase bleibt nach den allgemeinen Beitragsregeln geschützt. Für die Bearbeitung dieses Beitrags brauchst du keine Mitgliedschaft, außer du änderst die Stadt, wählst ein späteres Enddatum oder entfernst das Enddatum. Der Schutz lässt sich nicht auf einen anderen Beitrag übertragen. Andere berechtigte bezahlte Beiträge bleiben nach Ablauf der Mitgliedschaft sieben Tage sichtbar und werden dann ausgeblendet. Neue Veröffentlichungen sind in dieser Übergangsfrist nicht möglich. Bestätigungen, begrenzte sachliche Korrekturen, Preis- und Budgetsenkungen sowie das Abschließen, Deaktivieren oder Löschen eines Beitrags bleiben kostenlos. Wenn du eine erfolgreiche Vermittlung einträgst, kostet das nichts.",
       ] },
       { id: "mitgliedschaft", title: "4. Mitgliedschaft und Zahlung", body: [
@@ -127,7 +131,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
       ] },
     ],
   },
-};
+});
 
 export const privacyDocuments: Record<"en" | "de", LegalDocument> = {
   en: {
@@ -172,7 +176,7 @@ export const privacyDocuments: Record<"en" | "de", LegalDocument> = {
       { id: "retention", title: "7. Retention and deletion", body: [
         "We keep your account and profile while you use the service and until account deletion. We use application and invitation records for admission, account administration and necessary follow-up.",
         "Posts become unavailable in discovery when they should no longer be visible, such as when completed or expired. Some listing and connection data may be retained when needed for restoration or documenting a connection. On account deletion, we revoke access, remove the account and posts from the service and arrange deletion of associated images. Deleted accounts no longer appear in the visible invitation history. Material already forwarded by third parties or messages outside SimbaCasa are beyond our control.",
-        "If you tell our team that something wasn’t right about a stay, we keep your message when one of the two accounts is deleted. It then holds the name of the person it is about, the title of the home and the dates of the stay. If the person who wrote it deletes their account, we remove their name. Only authorised staff can see it. We delete it at the end of the third calendar year after it was sent. We rely on our legitimate interest in protecting the community (Article 6(1)(f) GDPR).",
+        "If you tell our team that something wasn’t right about a stay, only the staff handling it can see your message. While we look into it, we keep it even if one of the two accounts is deleted. It then holds the name of the person it is about, the title of the home and the dates of the stay. If the person who wrote it deletes their account, we remove their name. The message itself may still show who they are. Once we close the matter, we delete the message after six months, or straight away if one of the two accounts is deleted. We only keep it longer if we need it for a specific legal claim. In that case we record the reason and set a date to review it. We rely on our legitimate interest in protecting the community (Article 6(1)(f) GDPR).",
         "We use application and invitation records for admission, account administration and necessary follow-up. We keep accounting and tax records in line with the rules applicable to each document. Where we need information for a specific legal claim, we restrict its use to that purpose.",
         "To recognise someone we removed for a serious or repeated breach, we compare new applications with their name, Telegram ID, email address and the protected codes from their ID check. We also keep the reason. Only authorised staff can see this list. If a name or code matches, our team sees a note and a person decides. We delete the entry, including the codes, at the end of the third calendar year after the removal.",
         "We rely on our legitimate interest in protecting the community (Article 6(1)(f) GDPR). You can object or ask for a review at hello@simbacasa.com. If the removal was a mistake, we delete the entry.",
@@ -231,7 +235,7 @@ export const privacyDocuments: Record<"en" | "de", LegalDocument> = {
       { id: "de-speicherdauer", title: "7. Speicherdauer und Kontolöschung", body: [
         "Wir speichern Konto und Profil während der Nutzung bis zur Kontolöschung. Bewerbungs- und Einladungsdaten dienen der Prüfung, Kontoverwaltung und notwendigen Nachbearbeitung.",
         "Beiträge werden aus der Suche genommen, wenn sie nicht mehr sichtbar sein sollen, etwa weil sie erledigt oder abgelaufen sind. Soweit eine Wiederherstellung oder die Dokumentation einer Verbindung benötigt wird, können bestimmte Beitrags- und Verbindungsdaten noch gespeichert werden. Bei Kontolöschung entziehen wir den Zugang, entfernen Konto und Beiträge aus dem Dienst und veranlassen die Löschung zugehöriger Bilder. Gelöschte Konten erscheinen nicht in der sichtbaren Einladungsübersicht. Bereits von Dritten weitergeleitete Inhalte oder Nachrichten außerhalb von SimbaCasa liegen außerhalb unserer Kontrolle.",
-        "Wenn du unserem Team schreibst, dass bei einem Aufenthalt etwas nicht in Ordnung war, bewahren wir deine Nachricht auch auf, wenn eines der beiden Konten gelöscht wird. Sie enthält dann den Namen der Person, um die es geht, den Titel des Zuhauses und den Zeitraum des Aufenthalts. Löscht die Person, die sie geschrieben hat, ihr Konto, entfernen wir deren Namen. Nur berechtigte Teammitglieder können die Nachricht sehen. Wir löschen sie am Ende des dritten Kalenderjahres nach dem Versand. Rechtsgrundlage ist unser berechtigtes Interesse am Schutz der Community (Art. 6 Abs. 1 lit. f DSGVO).",
+        "Wenn du unserem Team schreibst, dass bei einem Aufenthalt etwas nicht in Ordnung war, können nur die zuständigen Teammitglieder deine Nachricht sehen. Solange wir den Fall prüfen, bewahren wir sie auch auf, wenn eines der beiden Konten gelöscht wird. Sie enthält dann den Namen der Person, um die es geht, den Titel des Zuhauses und den Zeitraum des Aufenthalts. Löscht die Person, die sie geschrieben hat, ihr Konto, entfernen wir deren Namen. Aus der Nachricht selbst kann trotzdem hervorgehen, wer sie geschrieben hat. Ist der Fall abgeschlossen, löschen wir die Nachricht nach sechs Monaten oder sofort, wenn eines der beiden Konten gelöscht wird. Länger bewahren wir sie nur auf, wenn wir sie für einen konkreten Rechtsanspruch brauchen. Dann halten wir den Grund fest und legen ein Datum für die Überprüfung fest. Rechtsgrundlage ist unser berechtigtes Interesse am Schutz der Community (Art. 6 Abs. 1 lit. f DSGVO).",
         "Um Personen zu erkennen, die wir wegen eines schweren oder wiederholten Verstoßes entfernt haben, gleichen wir neue Bewerbungen mit deren Namen, Telegram-ID, E-Mail-Adresse und den geschützten Codes aus ihrer Identitätsprüfung ab. Auch den Grund speichern wir. Nur berechtigte Teammitglieder können diese Liste sehen. Stimmt ein Name oder Code überein, sieht unser Team einen Hinweis und ein Mensch entscheidet. Wir löschen den Eintrag samt Codes am Ende des dritten Kalenderjahres nach der Entfernung.",
         "Rechtsgrundlage ist unser berechtigtes Interesse am Schutz der Community (Art. 6 Abs. 1 lit. f DSGVO). Du kannst unter hello@simbacasa.com widersprechen oder eine Überprüfung verlangen. War die Entfernung ein Fehler, löschen wir den Eintrag.",
         "Wenn du dein Konto selbst löschst, entsteht kein Sicherheitsvermerk und wir gleichen neue Bewerbungen nicht mit deinem alten Konto ab. Das tun wir nur bei Mitgliedern, die wir entfernt haben, wie oben beschrieben.",
@@ -250,15 +254,17 @@ export const privacyDocuments: Record<"en" | "de", LegalDocument> = {
   },
 };
 
+const noticeSource = termsDocuments(null);
+
 export const legalNoticeDocuments: Record<"en" | "de", LegalDocument> = {
   en: {
     title: "Legal Notice",
-    draftNote: termsDocuments.en.draftNote,
-    sections: [{ id: "operator", title: "Operator and contact", body: termsDocuments.en.sections[0].body.slice(0, 1) }],
+    draftNote: noticeSource.en.draftNote,
+    sections: [{ id: "operator", title: "Operator and contact", body: noticeSource.en.sections[0].body.slice(0, 1) }],
   },
   de: {
     title: "Impressum",
-    draftNote: termsDocuments.de.draftNote,
-    sections: [{ id: "anbieterin", title: "Anbieterin und Kontakt", body: termsDocuments.de.sections[0].body.slice(0, 1) }],
+    draftNote: noticeSource.de.draftNote,
+    sections: [{ id: "anbieterin", title: "Anbieterin und Kontakt", body: noticeSource.de.sections[0].body.slice(0, 1) }],
   },
 };

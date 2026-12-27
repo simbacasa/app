@@ -20,9 +20,9 @@ import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./ident
  *       logins (signs them out everywhere), offers, searches, availability,
  *       photo rows, contact reveals, stays they hosted, reviews they wrote or
  *       received, ordinary private check-ins they gave or got on a stay they
- *       hosted. Reports they filed and concerns about a stay are kept without
- *       the name of whoever wrote them, if that's the account that goes
- *       (moderation records). Admin decisions they made
+ *       hosted, and closed concerns about a stay. Reports they filed and
+ *       concerns that are open or on hold are kept without the name of
+ *       whoever wrote them, if that's the account that goes. Admin decisions they made
  *       about others stay, with "by" anonymised.
  *  2. The queue is worked through right away (Telegram, R2).
  *  3. Anything that failed stays queued and the daily cron retries it, so no
@@ -108,16 +108,21 @@ async function keepContractEmails(tx: Tx, userId: string) {
 }
 
 /**
- * A concern about a stay stays with the team, whichever of the two accounts goes. A concern about this
- * member keeps their name, the home and the dates. One they wrote themselves no longer says who wrote it.
+ * A concern the team is still looking into, or keeps for a legal claim, stays whichever of the two accounts goes.
+ * One about this member keeps their name, the home and the dates. One they wrote no longer says who wrote it.
+ * A closed concern goes with either account.
  */
 async function keepStayConcerns(tx: Tx, userId: string) {
   await tx.execute(sql`
+    DELETE FROM stay_feedback f WHERE f.mood = 'not_right' AND NOT f.flag_open AND f.kept_details->'hold' IS NULL
+      AND (f.author_id = ${userId} OR f.kept_details->>'aboutId' = ${userId}
+        OR EXISTS (SELECT 1 FROM stays s WHERE s.id = f.stay_id AND (s.host_id = ${userId} OR s.guest_id = ${userId})))`);
+  await tx.execute(sql`
     UPDATE stay_feedback f SET
-      kept_details = coalesce(f.kept_details, jsonb_build_object(
+      kept_details = coalesce(f.kept_details, '{}') || CASE WHEN f.kept_details->'title' IS NOT NULL THEN '{}' ELSE jsonb_build_object(
         'about', CASE WHEN f.role = 'host' THEN g.name ELSE h.name END,
         'aboutId', CASE WHEN f.role = 'host' THEN s.guest_id ELSE s.host_id END, 'title', s.listing_title,
-        'startsOn', s.starts_on, 'endsOn', s.ends_on, 'cancelled', s.cancelled_at IS NOT NULL)),
+        'startsOn', s.starts_on, 'endsOn', s.ends_on, 'cancelled', s.cancelled_at IS NOT NULL) END,
       stay_id = CASE WHEN s.host_id = ${userId} THEN NULL ELSE f.stay_id END
     FROM stays s JOIN users h ON h.id = s.host_id LEFT JOIN users g ON g.id = s.guest_id
     WHERE f.stay_id = s.id AND f.mood = 'not_right' AND (s.host_id = ${userId} OR s.guest_id = ${userId})`);

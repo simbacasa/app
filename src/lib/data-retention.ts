@@ -2,8 +2,8 @@
  * The daily clean-up. Each rule says which records it watches and since when. A record is due once
  * that date is older than the rule's period in data-retention-policy.ts.
  *
- * In "list" mode nothing changes: HQ shows what would go. In "delete" mode every record is checked
- * again inside the transaction that deletes it, so someone who signs in or edits just before is safe.
+ * HQ shows what is due. Every record is checked again inside the transaction that deletes it, so
+ * someone who signs in or edits just before is safe.
  */
 import { eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -13,8 +13,9 @@ import {
 import { deleteAccount, draftPhotoKeys, ownAvatarKey, photoTasks, postCleanupTasks } from "./account-deletion";
 import { sendAccountEmail } from "./billing-email";
 import { siteUrl } from "./bot";
-import { cutoff, deletedFrom, keepFor, periodLabel, photoSweepAllowed, retentionMode, suspensionReminder, type Period } from "./data-retention-policy";
+import { cutoff, deletedFrom, keepFor, periodLabel, openConcernReminder, photoSweepAllowed, suspensionReminder, type Period } from "./data-retention-policy";
 import { billingDate } from "./membership-contract";
+import { fromDayNumber, todayInBerlin } from "./dates";
 import { deletePhoto, storedListingUploads } from "./photos";
 import { withPostOwnerLock, type Executor, type Tx } from "./post-limits";
 import { emailCatalogue } from "./transactional-email/render";
@@ -179,7 +180,13 @@ const rules: Rule[] = [
   },
   {
     key: "stay-feedback", title: "Private stay feedback", period: keepFor.stayFeedback,
-    records: sql`SELECT id::text AS id, '' AS owner, 'Feedback #' || id AS label, created_at AS since FROM stay_feedback WHERE NOT flag_open`,
+    records: sql`SELECT id::text AS id, '' AS owner, 'Feedback #' || id AS label, created_at AS since FROM stay_feedback WHERE mood <> 'not_right'`,
+    table: [sql`stay_feedback`, sql`id`],
+  },
+  {
+    key: "closed-concerns", title: "Closed concerns about a stay", period: keepFor.closedConcern,
+    records: sql`SELECT id::text AS id, '' AS owner, 'Concern #' || id AS label, coalesce(handled_at, updated_at) AS since
+      FROM stay_feedback WHERE mood = 'not_right' AND NOT flag_open AND kept_details->'hold' IS NULL`,
     table: [sql`stay_feedback`, sql`id`],
   },
   {
@@ -269,21 +276,13 @@ export async function leftoverPhotos(now = new Date()) {
 
 /** Runs once a day (src/app/api/cron/daily/route.ts). Counts only, so nothing personal reaches the logs. */
 export async function runDataRetention(now = new Date()) {
-  const mode = retentionMode();
   const counts: Record<string, number> = {};
   const failed: string[] = [];
-  if (mode === "off") return { mode, counts, failed };
   for (const rule of rules) {
     try {
-      if (mode === "list") {
-        const [row] = await getDb().execute<{ total: number }>(
-          sql`SELECT count(*)::int AS total FROM (${rule.records}) due WHERE ${before(rule, now)}`);
-        counts[rule.key] = row.total;
-      } else {
-        const result = await removeDue(rule, now);
-        counts[rule.key] = result.removed;
-        if (result.failed) failed.push(rule.key);
-      }
+      const result = await removeDue(rule, now);
+      counts[rule.key] = result.removed;
+      if (result.failed) failed.push(rule.key);
     } catch {
       failed.push(rule.key);
     }
@@ -298,9 +297,9 @@ export async function runDataRetention(now = new Date()) {
     }
   }
   const done = Object.entries(counts).filter(([key, total]) => total > 0 && key !== "sessions" && key !== "finished-cleanup");
-  if (mode === "delete" && done.length) await getDb().execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
+  if (done.length) await getDb().execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
     VALUES ('system', 'data-clean-up', ${done.map(([key, total]) => `${key}: ${total}`).join(", ")})`);
-  return { mode, counts, failed };
+  return { counts, failed };
 }
 
 /** For HQ owners: what is due under each rule today, and when the next record will be. */
@@ -327,5 +326,16 @@ export async function longSuspensions(now = new Date()) {
     WHERE u.is_banned AND s.at < ${cutoff(suspensionReminder, now).toISOString()}::timestamptz
       AND NOT EXISTS (SELECT 1 FROM membership_billing_events e WHERE e.user_id = u.id AND e.kind = 'member-removed')
     ORDER BY s.at`);
+  return [...rows].map(row => ({ ...row, since: new Date(row.since) }));
+}
+
+/** Concerns open for more than three months, and ones kept for a legal claim whose review day has come. HQ decides. */
+export async function concernsToReview(now = new Date()) {
+  const rows = await getDb().execute<{ id: number; since: string; hold: boolean }>(sql`
+    SELECT id, created_at AS since, false AS hold FROM stay_feedback
+      WHERE flag_open AND created_at < ${cutoff(openConcernReminder, now).toISOString()}::timestamptz
+    UNION ALL SELECT id, (kept_details->'hold'->>'until')::date::timestamp AT TIME ZONE 'Europe/Berlin', true FROM stay_feedback
+      WHERE NOT flag_open AND kept_details->'hold'->>'until' <= ${fromDayNumber(todayInBerlin(now))}
+    ORDER BY since`);
   return [...rows].map(row => ({ ...row, since: new Date(row.since) }));
 }

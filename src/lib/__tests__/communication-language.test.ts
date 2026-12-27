@@ -53,7 +53,7 @@ describe("automated communication languages", () => {
   });
 
   it("retains the original contract language and wording for downloads, separate from the email editions", () => {
-    const terms = membershipTermsAnnual.de.map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n");
+    const terms = membershipTermsAnnual().de.map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n");
     const details = { locale: "de" as const, reference: "sub_demo_only", version: MEMBERSHIP_TERMS_VERSION, terms,
       amountCents: 4700, interval: "year" as const, startsAt: new Date("2026-12-18"), renewsAt: new Date("2027-12-18") };
     const contract = membershipContractEmail(details);

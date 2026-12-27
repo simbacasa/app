@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSql } from "@/db";
-import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanReadConcerns, hqCanWrite } from "@/lib/hq-session";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { hqActionLabel, hqNoticeLabel, hqPostKeyLabel, hqReasonLabel, hqStatusLabel } from "@/lib/hq-labels";
@@ -271,7 +271,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
               </div>;
             })}
           </section>)}</div>
-          {concerns.filter(row => row.arrangement_id === stay.id).map(row =>
+          {hqCanReadConcerns(admin) && concerns.filter(row => row.arrangement_id === stay.id).map(row =>
             <Link key={row.id} href={`/admin?view=reports&supportTab=stays#feedback-${row.id}`} className="v6-link block">Confidential concern</Link>)}
         </article>;
       })}</div>

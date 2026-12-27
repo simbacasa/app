@@ -15,8 +15,10 @@ import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBE
 import { siteUrl } from "./bot";
 import { refundRemainingMembership } from "./membership-refunds";
 import type { Executor } from "./post-limits";
+import { Refusal } from "./refusal";
+import { reportError } from "./report-error";
 
-export class BillingConflict extends Error {}
+export class BillingConflict extends Refusal {}
 type Billing = typeof membershipBilling.$inferSelect;
 const asDate = (time: number) => new Date(time * 1000);
 const stripeId = (value: string | { id: string } | null | undefined) => typeof value === "string" ? value : value?.id;
@@ -162,7 +164,7 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
     await tx.insert(membershipBillingEvents).values({
       key: session.id, userId, kind: "renewal-consent",
       details: { journey, attempt, version: MEMBERSHIP_TERMS_VERSION, amountCents: cents, interval, locale, option,
-        terms: membershipTermsAnnual[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n") },
+        terms: membershipTermsAnnual()[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n") },
     }).onConflictDoNothing();
     return session.url;
   });
@@ -593,8 +595,9 @@ export async function closeUnpaidRenewals(now = new Date()) {
         key, userId: row.userId, periodAt: now, kind: "ended-unpaid",
       }).onConflictDoNothing();
       return true;
-    }).catch(() => {
+    }).catch((error) => {
       console.error("Could not reconcile an unpaid membership renewal");
+      reportError(error, "Unpaid membership renewal");
       return false;
     });
     if (closed) ended++;

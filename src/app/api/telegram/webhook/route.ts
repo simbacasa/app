@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { handleUpdate, type TelegramUpdate } from "@/lib/bot";
 import { isTelegramOn } from "@/lib/env";
+import { reportError } from "@/lib/report-error";
 
 /**
  * Telegram calls this with every update for the bot (set up by
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // Answer 200 anyway: otherwise Telegram retries the same update forever.
     console.error("Telegram update failed", error);
+    reportError(error, "Telegram update");
   }
   return Response.json({ ok: true });
 }

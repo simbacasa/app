@@ -17,8 +17,8 @@ Do not change these back without asking Ezequiel.
 |---|---|---|
 | Membership price | €20, €30 (preselected) or a custom amount from €30 a year. Renews automatically. | €25 a year, no automatic renewal |
 | Payments | Memberships are on sale from launch day. | Only when the free period ends |
-| Free period | Publishing is free until `CHARGING_STARTS`. Search alerts are paid from day one. | Everything free |
-| Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the six-week introductory publishing period. | Joining waiver based on the publishing cutoff |
+| Free period | Publishing is free until `CHARGING_STARTS`. Every text takes the date from there, also the Terms and new membership contracts, so moving it needs no code (Ezequiel, 27 Dec 2026). No text says how many weeks it lasts. Search alerts are paid from day one. | Everything free |
+| Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the introductory publishing period. | Joining waiver based on the publishing cutoff |
 | Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
 | Editing an open-ended post | Counts as a new publication. | Not covered |
 | Editing a free launch post | Free without a membership while it stays the same post. A new city, a later end date or no end date needs a membership (Boris, 27 Dec 2026). | Every edit was free |
@@ -216,7 +216,7 @@ sites can't turn it on. So:
 
 New publishing memberships are annual. Happy Roar is €20 and Mighty Roar is €30, initially selected. Supporter Roar offers €50 by default, €75, €100 or a custom whole-euro amount from €30. All contributions carry the same publishing rights. The suggested one-time joining contribution is €5 after approval and identity verification. Members can join for €0 or choose a paid whole-euro amount from €1, within the existing checkout limit. Joining and one-time support remain separate from annual membership.
 
-The six-week free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
+The free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
 
 
 ## Identity check with Didit (Ezequiel, 23 Dec 2026)
@@ -264,9 +264,10 @@ birth date and one of the names. Nothing is blocked by it.
 - Every member gets a code, because Didit and Stripe delete their copy long before we might remove someone. It goes with the account.
 - Accents, capital letters, umlauts written out and middle names don't matter. Someone with a new last name is still noted through
   the birth date and first name.
-- People checked before this was switched on have no code. HQ says so when an application could not be compared.
-- It is off until `IDENTITY_CODE_KEY` is set (64 hex characters, one per environment, never changed). Set it on the live site only
-  once the privacy notice explains it. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
+- People checked before this was built have no code. HQ says so when an application could not be compared.
+- It is always on, with no switch (Ezequiel, 27 Dec 2026). `IDENTITY_CODE_KEY` is the secret that protects the codes: 64 hex
+  characters, one per environment, never changed. Without it the daily job reports an error. The privacy notice has to explain the
+  codes before this reaches the live site. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
 
 ## How long we keep data (Boris, 26 Dec 2026)
 
@@ -283,20 +284,20 @@ together with the privacy notice. The HQ log also has its period in the database
 | Ended post | 12 months after it ended |
 | Contact message | 12 months after it was solved |
 | Report | 3 years from the end of the year, or 6 months if dismissed |
-| HQ log and private stay feedback | 3 years from the end of the year. Concerns about a stay also when an account behind them is deleted |
+| HQ log and private stay feedback | 3 years from the end of the year |
+| Concern about a stay | Open: until HQ closes it, also when an account behind it is deleted. Closed: 6 months, or until either account is deleted. Longer only for a specific legal claim, with a reason and a review day (Boris, 27 Dec 2026) |
 | Contract emails, cancellation and withdrawal forms | 6 years from the end of the year, also when the account is deleted |
 | Expired sign-ins and finished clean-up tasks | 1 month |
 
 - Invoices and payments stay at Stripe for 8 years. We don't delete them.
-- A suspension should be temporary. HQ is reminded after three months and decides. Nothing happens by itself.
+- A suspension should be temporary. HQ is reminded after three months and decides. Nothing happens by itself. The same goes for a concern that is still open.
 - We never delete an account for inactivity if the warning could not be sent.
 - A report stays when the post it was about is deleted.
 - Photos in drafts go together with the account.
 
-`DATA_RETENTION_MODE` is `list` on staging and `off` on the live site unless set. `list` shows in HQ, under Data clean-up, what
-would go. `delete` deletes it once a day. A deletion can't be undone, so Boris sees the list before it is switched on. Photos left
-over from accounts that no longer exist are deleted only if `DATA_RETENTION_PHOTO_BUCKET` names the same bucket as `R2_BUCKET`:
-if two environments shared a bucket, each would take the other's photos for leftovers.
+The clean-up is part of the system and runs once a day everywhere, with no switch (Ezequiel, 27 Dec 2026). HQ shows under Data
+clean-up what is due and when the next record will be. Photos left over from accounts that no longer exist are only deleted on the
+live site. Staging and local testing share a bucket, so each would take the other's photos for leftovers. HQ lists them there.
 
 ## Essential email and Telegram
 

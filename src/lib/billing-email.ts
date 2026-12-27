@@ -13,6 +13,7 @@ import {
   billingEmailAllowed, billingEmailsToEveryone, isHostedStaging, isStagingEmailEnvironment, membershipPaymentsEnabled,
   membershipTestEmails, membershipTestInbox, undeliverableAddress,
 } from "./membership-contract";
+import { reportError } from "./report-error";
 
 export function billingEmailConfigured() {
   return membershipPaymentsEnabled() && emailProviderConfigured();
@@ -164,6 +165,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
     // A timeout may happen after acceptance. Check provider logs before any replay.
   }
   await db.update(billingEmailDispatches).set({ state, retryAt, providerReference }).where(eq(billingEmailDispatches.key, key));
+  if (state !== "accepted") reportError(null, `Email not sent: ${state}`);
   return state === "accepted";
 }
 

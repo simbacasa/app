@@ -23,7 +23,10 @@ export const keepFor = {
   solvedContactMessage: { months: 12 },
   handledReport: { yearsFromYearEnd: 3 },
   dismissedReport: { months: 6 },
+  /** Ordinary check-ins. They go earlier when an account does. */
   stayFeedback: { yearsFromYearEnd: 3 },
+  /** Counted from the day HQ closed it. Open ones and ones kept for a legal claim wait for a person. */
+  closedConcern: { months: 6 },
   hqLog: { yearsFromYearEnd: 3 },
   /** Fixed by law for business letters. Invoices, 8 years, are kept by Stripe and not deleted here. */
   contractRecord: { yearsFromYearEnd: 6 },
@@ -33,6 +36,9 @@ export const keepFor = {
 
 /** Nothing is deleted after this time: HQ is reminded to let a suspended member back in or remove them. */
 export const suspensionReminder: Period = { months: 3 };
+
+/** Nothing is closed or deleted after this time: HQ is reminded to finish looking into a concern about a stay. */
+export const openConcernReminder: Period = { months: 3 };
 
 const berlinYear = (date: Date) =>
   Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", year: "numeric" }).format(date));
@@ -65,23 +71,10 @@ export function periodLabel(period: Period) {
   return period.months === 1 ? "1 month" : period.months === 24 ? "2 years" : `${period.months} months`;
 }
 
-export type RetentionMode = "off" | "list" | "delete";
-
 /**
- * Staging lists what would go and deletes nothing. The live site does nothing until
- * DATA_RETENTION_MODE is set, because a deletion can't be undone.
- */
-export function retentionMode(env: Record<string, string | undefined> = process.env): RetentionMode {
-  const chosen = env.DATA_RETENTION_MODE;
-  if (chosen === "off" || chosen === "list" || chosen === "delete") return chosen;
-  const live = env.VERCEL_ENV === "production" || env.APP_ENV === "production";
-  return live ? "off" : "list";
-}
-
-/**
- * Stored photos without an account are only deleted from the bucket named here. If staging and the
- * live site ever shared a bucket, each would take the other's photos for leftovers.
+ * Stored photos without an account are only deleted on the live site. Staging and local testing share
+ * a bucket, so each would take the other's photos for leftovers.
  */
 export function photoSweepAllowed(env: Record<string, string | undefined> = process.env) {
-  return retentionMode(env) === "delete" && Boolean(env.R2_BUCKET) && env.DATA_RETENTION_PHOTO_BUCKET === env.R2_BUCKET;
+  return env.VERCEL_ENV === "production";
 }

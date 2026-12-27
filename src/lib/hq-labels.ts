@@ -6,7 +6,7 @@ const actions: Record<string, string> = {
   approve: "Approved application", "approve-and-welcome": "Approved application and ID", reject: "Declined application",
   "verify-id": "Approved ID", "reject-id": "Asked for new ID photos", "save-id-name": "Saved the name on the ID",
   "request-application-info": "Asked the applicant a question", dismiss: "Dismissed report", "resolve-report": "Resolved report",
-  "feedback-handled": "Handled private stay feedback", ban: "Suspended member", "restore-member": "Restored member",
+  "feedback-handled": "Closed a concern about a stay", "concern-hold": "Kept a concern for a legal claim", "concern-release": "Stopped keeping a concern", ban: "Suspended member", "restore-member": "Restored member",
   "member-suspended": "Suspended member", "member-moderation-suspended": "Suspended member after a report", "member-restored": "Restored member", "member-removed": "Removed member",
   "member-moderation-notice:sent": "Told the member", "member-moderation-notice:needs-review": "Couldn’t reach the member",
   "telegram-group-blocked": "Taken out of the Telegram group", "telegram-group-unblocked": "Can join the Telegram group again",

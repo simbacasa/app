@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 import { lanAddresses } from "./src/lib/lan";
 
@@ -32,4 +33,17 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Error reports (src/instrumentation.ts). With SENTRY_AUTH_TOKEN, a build also gives Sentry the
+// source maps that turn a browser error into a readable line of our code. Members never get them.
+const uploadsSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+export default withSentryConfig(nextConfig, {
+  org: "simbacasa",
+  project: "simbacasa-app",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: true,
+  telemetry: false,
+  sourcemaps: { disable: !uploadsSourceMaps, delete: true },
+  release: { create: uploadsSourceMaps },
+  // A problem at Sentry must not stop us from publishing the site.
+  errorHandler: (error) => console.warn("Sentry source maps:", error.message),
+});

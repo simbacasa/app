@@ -23,6 +23,7 @@ import { clearPause, publishingNow } from "./publishing-rights";
 
 import { IdCheckRequiredError, needsIdCheckToPublish } from "./session";
 import { publicationEntitlement, recordPublication } from "./publication-entitlement";
+import { Refusal } from "./refusal";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -31,17 +32,17 @@ export type Executor = Db | Tx;
 
 export type PostKind = "offer" | "search";
 
-export class PostLimitError extends Error {
+export class PostLimitError extends Refusal {
   constructor(public kind: PostKind) {
     super(kind === "offer" ? TOO_MANY_LISTINGS : TOO_MANY_SEARCHES);
   }
 }
 
-export class DailyPostLimitError extends Error {
+export class DailyPostLimitError extends Refusal {
   constructor() { super(TOO_MANY_NEW_POSTS); }
 }
 
-export class OfferCityLimitError extends Error {
+export class OfferCityLimitError extends Refusal {
   constructor() { super("You already have an active home offer in this city."); }
 }
 

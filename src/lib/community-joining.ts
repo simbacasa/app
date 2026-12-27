@@ -10,6 +10,7 @@ import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
 import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
 import { stripe } from "./stripe-membership";
+import { Refusal } from "./refusal";
 
 export { JOINING_CENTS, parseJoiningAmount } from "./community-activation-policy";
 const LEGACY_JOINING_CENTS = 700;
@@ -19,7 +20,7 @@ export function joiningCheckoutEnabled() {
   return Boolean(stripeKey() && stripeSetting("WEBHOOK_SECRET") && stripeSetting("COMMUNITY_JOINING_PRICE"));
 }
 
-export class JoiningCheckoutError extends Error {}
+export class JoiningCheckoutError extends Refusal {}
 
 const MIN_PAID_JOINING_CENTS = 100;
 const HISTORICAL_MIN_PAID_JOINING_CENTS = 50;
