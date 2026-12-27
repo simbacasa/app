@@ -60,6 +60,8 @@ describe("automated communication languages", () => {
     expect(contract.text).toContain(terms);
     expect(contract.text).not.toContain("Confirmation of your membership");
     expect(contract.design.locale).toBe("de");
+    expect(contract.text).toContain(`Bedingungen: SimbaCasa-Mitgliedschaftsbedingungen (${MEMBERSHIP_TERMS_VERSION})`);
+    expect(membershipContractEmail({ ...details, locale: "en" }).text).toContain(`Terms: SimbaCasa Membership Terms (${MEMBERSHIP_TERMS_VERSION})`);
     const email = renderDeliveryEmail(contract.design, contract.text);
     expect(email.text).not.toContain("Confirmation of your membership");
     expect(email.html).toContain('<html lang="de">');

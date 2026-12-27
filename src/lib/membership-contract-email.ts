@@ -14,20 +14,22 @@ type ContractDetails = {
 export function membershipContractEmail({ locale, reference, version, terms, amountCents, interval, startsAt, renewsAt }: ContractDetails) {
   const de = locale === "de";
   const amount = contribution(amountCents, locale);
+  // Our records keep the version on its own.
+  const termsName = `${de ? "SimbaCasa-Mitgliedschaftsbedingungen" : "SimbaCasa Membership Terms"} (${version})`;
   return {
     design: { scenario: "membership-contract", locale, actionUrl: siteUrl(`/profile/membership?lang=${locale}`), contractTerms: terms, summary: [
       { label: interval === "year" ? (de ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax") : (de ? "Monatsbeitrag inkl. Steuern" : "Monthly contribution incl. tax"), value: amount },
       { label: de ? "Beginn" : "Membership starts", value: billingDate(startsAt, locale) },
       { label: de ? "Erste Verlängerung" : "First renewal", value: billingDate(renewsAt, locale) },
       { label: de ? "Vertragsreferenz" : "Contract reference", value: reference },
-      { label: de ? "Bedingungen" : "Terms version", value: version },
+      { label: de ? "Bedingungen" : "Terms", value: termsName },
       ...(interval === "year" ? [{ label: de ? "Mitgliedschaft" : "Membership", value: ROARING_MEMBERSHIP_NAME }] : []),
     ] } satisfies EmailDesign,
     subject: emailCatalogue["membership-contract"][locale].subject,
     text: [
       de ? "Bestätigung deiner Mitgliedschaft" : "Confirmation of your membership",
       `${de ? "Vertragsreferenz" : "Contract reference"}: ${reference}`,
-      `${de ? "Bedingungen" : "Terms version"}: ${version}`,
+      `${de ? "Bedingungen" : "Terms"}: ${termsName}`,
       `${interval === "year" ? `${ROARING_MEMBERSHIP_NAME} · ${de ? "Jahresbeitrag inklusive Steuern" : "Annual contribution including tax"}`
         : (de ? "Monatsbeitrag inklusive Steuern" : "Monthly contribution including tax")}: ${amount}`,
       `${de ? "Beginn" : "Membership starts"}: ${billingDate(startsAt, locale)}`,
