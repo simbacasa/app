@@ -2622,6 +2622,17 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 
 @media (max-width: 767px) {
+  /* Chosen dates need the whole row to stay readable. */
+  .explore-toolbar:has(.explore-when > div > button + button) {
+    grid-template-areas:
+      "tabs tabs tabs tabs tabs tabs"
+      "location location location location location location"
+      "when when when when when when"
+      "budget budget budget filters filters filters"
+      "sort sort sort swap swap swap"
+      ". . . publish publish publish";
+  }
+
   .explore-toolbar .explore-sort > button {
     width: auto;
     border-color: transparent;
@@ -2839,6 +2850,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 
 .explore-publish {
   box-shadow: 0 0 0 2px var(--signature-teal), 0 0 0 3px var(--post-accent-ink);
+  /* Keep the ring in line with the page edge. */
+  margin-right: 3px;
 }
 
 .explore-publish:hover:not(:disabled) {

@@ -111,7 +111,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       && !viewer.onboardingProfileAt && (!needsInvite || referred || membership === "member")) {
     const identityIntro = `${here}?${new URLSearchParams({ next: returnTo, step: "identity-intro" })}`;
     return <>
-      <ApplicationJourney code={code} continueHref={identityIntro} profile={viewer.applicationProfile} referred={referred}
+      <ApplicationJourney viewerId={viewer.id} code={code} continueHref={identityIntro} profile={viewer.applicationProfile} referred={referred}
         email={(await pendingAccountEmail(viewer.id)) ?? viewer.accountEmail ?? undefined} confirmedEmail={confirmedEmail} />
     </>;
   }

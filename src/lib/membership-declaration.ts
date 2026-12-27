@@ -9,6 +9,13 @@ import { billingDispatchReady, billingRecipientCondition, sendBillingEmail } fro
 
 type Declaration = typeof membershipDeclarations.$inferSelect;
 
+function receivedAt(date: Date, locale: Declaration["locale"]) {
+  return new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+    day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    timeZone: "Europe/Berlin", timeZoneName: "short",
+  }).format(date);
+}
+
 export function declarationReceipt(row: Declaration): string {
   const de = row.locale === "de";
   const kind = row.kind === "withdraw" ? (de ? "Widerruf" : "Withdrawal")
@@ -19,9 +26,9 @@ export function declarationReceipt(row: Declaration): string {
     de ? "Über die Online-Bestätigungsfunktion abgegeben." : "Submitted through the online confirmation button.",
     `${de ? "Vorgang" : "Reference"}: ${row.id}`,
     `${de ? "Name" : "Name"}: ${row.name}`,
-    row.contractRef && `${de ? "Vertrag" : "Contract"}: ${row.contractRef}`,
+    row.contractRef && `${de ? "Vertrag" : "Contract"}: ${/^sub_/.test(row.contractRef) ? (de ? "SimbaCasa-Mitgliedschaft" : "SimbaCasa Membership") : row.contractRef}`,
     row.email && `${de ? "E-Mail" : "Email"}: ${row.email}`,
-    `${de ? "Eingang" : "Received"}: ${row.submittedAt.toISOString()}`,
+    `${de ? "Eingang" : "Received"}: ${receivedAt(row.submittedAt, row.locale)}`,
     row.desiredDate && `${de ? "Gewünschtes Ende" : "Requested end"}: ${row.desiredDate}`,
     row.reason && `${de ? "Begründung" : "Reason"}: ${row.reason}`,
     row.effectiveAt
@@ -113,6 +120,15 @@ export async function retryDeclarationConfirmations() {
   for (const { declaration: row } of confirmations) await confirmDeclaration(row).catch(() => undefined);
   for (const { declaration } of cancellations) await processDeclaration(declaration);
   return new Set([...confirmations.map(row => row.declaration.id), ...cancellations.map(row => row.declaration.id)]).size;
+}
+
+/** A withdrawal we received for this contract and haven't completed yet. */
+export async function hasPendingWithdrawal(userId: string, contractRef: string) {
+  const [row] = await getDb().select({ id: membershipDeclarations.id }).from(membershipDeclarations)
+    .where(and(eq(membershipDeclarations.accountUserId, userId), eq(membershipDeclarations.contractRef, contractRef),
+      eq(membershipDeclarations.kind, "withdraw"), isNull(membershipDeclarations.effectiveAt), isNull(membershipDeclarations.reviewedAt)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function effectiveWithdrawalDeclarations(userId: string) {

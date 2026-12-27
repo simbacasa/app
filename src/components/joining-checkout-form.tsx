@@ -12,8 +12,9 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: 0,
-  }).format((cents ?? JOINING_CENTS) / 100);
+  }).format((cents ?? 0) / 100);
   const primaryLabel = cents === 0 ? freeLabel
+    : cents === null ? (de ? "Beitreten und beitragen" : "Join and contribute")
     : de ? `Beitreten und ${formattedAmount} beitragen` : `Join and contribute ${formattedAmount}`;
   const returnFields = <>
     <input type="hidden" name="lang" value={de ? "de" : "en"} />
@@ -33,10 +34,15 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
           <span aria-hidden>€</span>
           <input name="amount" type="number" inputMode="numeric" min={0} max={MAX_JOINING_CENTS / 100}
             step={1} value={amount} onChange={(event) => setAmount(event.target.value)} required
+            aria-invalid={cents === null || undefined} aria-describedby={cents === null ? "joining-amount-hint" : undefined}
             className="w-28 border border-petrol bg-paper px-2 py-1 text-center lining-nums" />
         </span>
         <span className="text-sm text-ink-muted">{de ? "Vorgeschlagener Betrag: 5 €" : "Suggested amount: €5"}</span>
       </label>
+      {cents === null && <p id="joining-amount-hint" role="status" className="text-center text-sm text-petrol">
+        {de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."
+          : "Please choose €0 or a whole-euro amount from €1 to €1,000."}
+      </p>}
       <button className="btn btn-primary w-full" type="submit" name="intent" value={cents === 0 ? "free" : "pay"} disabled={cents === null}>
         {primaryLabel}
       </button>

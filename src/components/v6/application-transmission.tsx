@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { applicationWaitingCopy } from "@/lib/noticeglobe-application";
+import { useKeepChecking } from "../use-keep-checking";
 import { ApplicationScene } from "./application-scene";
 
 export const applicationSavedKey = "simbacasa:onboarding-submitted";
@@ -10,6 +11,7 @@ export const applicationSavedKey = "simbacasa:onboarding-submitted";
 export function ApplicationTransmission({ previewPlay = false, de = false, emailHref, emailConfirmed = false, identityConfirmed = false, identitySubmitted = false, identityHref, children }: { previewPlay?: boolean; de?: boolean; emailHref?: string; emailConfirmed?: boolean; identityConfirmed?: boolean; identitySubmitted?: boolean; identityHref?: string; children?: ReactNode }) {
   const copy = applicationWaitingCopy[de ? "de" : "en"];
   const [fresh, setFresh] = useState(false);
+  useKeepChecking(Boolean(emailHref) && !emailConfirmed);
 
   useEffect(() => {
     try {

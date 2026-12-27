@@ -10,9 +10,9 @@ import { Mascot } from "./brand/mascot";
 
 export type DeclarationPrefill = { name?: string; email?: string; contractRef?: string; contractLabel?: string; price?: string; expectedEnd?: string; recordedPayment?: string; paymentOutstanding?: boolean };
 
-export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss, onLanguageChange, inline = false }: {
+export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss, onLanguageChange, inline = false, languageAbove = false }: {
   locale: MembershipLocale; withdraw: boolean; prefill?: DeclarationPrefill;
-  onDismiss?: (received: boolean) => void; onLanguageChange?: (locale: MembershipLocale) => void; inline?: boolean;
+  onDismiss?: (received: boolean) => void; onLanguageChange?: (locale: MembershipLocale) => void; inline?: boolean; languageAbove?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -72,7 +72,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
   </div>;
   const content = (
       <div lang={locale}>
-        {!receipt && inline && <div className="flex justify-end">
+        {!receipt && inline && !languageAbove && <div className="flex justify-end">
           <LegalLanguageSelector locale={locale} disabled={busy} onChange={onLanguageChange} />
         </div>}
         {receipt ? <section role="status">

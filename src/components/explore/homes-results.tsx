@@ -4,11 +4,9 @@ import { recurringCostsUnknown, unknownRecurringCostCopy } from "@/lib/accommoda
 import { currencyFor } from "@/lib/currency";
 import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
 import { PreviewContactRow } from "@/components/member-contact-row";
-import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { exploreRadius } from "@/lib/explore-radius";
 import { noticeboardScope } from "@/lib/noticeboard-search";
-import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { OpenEndedMatches } from "@/components/open-ended-matches";
@@ -187,7 +185,6 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
   if (raw.sort !== "newest") restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
   const locale = raw.lang === "de" ? "de" : "en";
-  const copy = explorePublishingCopy[locale];
   const renderCard = (listing: ResultListing & { near?: NearMiss }, budgetUnknown = false) => {
     const selectedStay = listing.matchingStay;
     const source = new URLSearchParams(returnParams);
@@ -216,7 +213,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
   return (
     <>
     {sortControl}
-    <Shell searchActions={
+    <Shell searchActions={(ownSearches.length > 0 || mine) &&
              <div className="mt-3 flex max-w-3xl flex-wrap items-start gap-x-4 gap-y-2">
                {ownSearches.length > 0 && (
                  <details className="min-w-0">
@@ -243,13 +240,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
                    ))}
                  </div>
                )}
-               {mine ? (
-                 <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>
-               ) : exact.length > 0 && (
-                 <PublishingQuickStart kind="search" prefill={prefill} className="btn btn-secondary">
-                   {explorePublishingCopy[raw.lang === "de" ? "de" : "en"].search}
-                 </PublishingQuickStart>
-               )}
+               {mine && <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>}
              </div>
            }>
       <div className="min-w-0">

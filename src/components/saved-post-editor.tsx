@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { clearPublishingDraft, readPublishingDraft } from "@/lib/membership-draft";
 import { returnFromPostEditor } from "./post-edit-link";
 import { RetroDialog } from "./v6/retro-dialog";
 import { UnsavedChanges } from "./unsaved-changes";
@@ -34,6 +35,11 @@ export function SavedPostEditor({ title, back, children, de = false }: {
     returnFromPostEditor(router, back);
   }
 
+  function discard() {
+    if (readPublishingDraft()?.path === location.pathname + location.search) clearPublishingDraft();
+    leave();
+  }
+
   function close() {
     const editor = form();
     if (editor?.getAttribute("aria-busy") === "true") return;
@@ -53,7 +59,7 @@ export function SavedPostEditor({ title, back, children, de = false }: {
     <RetroDialog title={title} framed lockScroll wide onClose={close} seafoam>
       <div ref={body} onClickCapture={handleClick}>{children}</div>
     </RetroDialog>
-    {confirming && <UnsavedChanges kind="post" de={de} onKeep={() => setConfirming(false)} onDiscard={leave}
+    {confirming && <UnsavedChanges kind="post" de={de} onKeep={() => setConfirming(false)} onDiscard={discard}
       onSave={() => {
         setConfirming(false);
         requestAnimationFrame(() => form()?.requestSubmit());

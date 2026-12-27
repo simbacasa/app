@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AccountDraft, DraftRevision } from "@/lib/account-draft-types";
 import type { PublishingKind } from "@/lib/publishing-types";
+
+/** Choosing how to start a post isn't an edit, so it doesn't create a draft. */
+function content(snapshot: string | undefined) {
+  if (snapshot === undefined) return undefined;
+  const { entryVisible: _entryVisible, ...values } = JSON.parse(snapshot);
+  return JSON.stringify(values);
+}
 
 export function useAccountDraft(kind: PublishingKind | null, initial: AccountDraft | undefined, paused: boolean) {
   const revision = useRef<DraftRevision | null>(null);
@@ -56,7 +63,7 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
     return operation;
   }, [initial, kind]);
 
-  const dirty = snapshot !== undefined && snapshot !== baseline;
+  const dirty = useMemo(() => snapshot !== undefined && snapshot !== baseline && content(snapshot) !== content(baseline), [baseline, snapshot]);
   useEffect(() => {
     if (!snapshot || !dirty || paused || status === "saving") return;
     // After a failed save, wait for the next edit before trying again.

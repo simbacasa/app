@@ -222,11 +222,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const symbol = currencySymbol(currency);
 
   const [draftRestored, setDraftRestored] = useState(false);
+  const [changesRestored, setChangesRestored] = useState(false);
   useEffect(() => {
     setDraftRestored(true);
     const draft = readPublishingDraft(wizard?.ownerId);
     const values = wizard?.draftSnapshot ?? (draft?.path === (wizard?.draftPath ?? location.pathname + location.search) ? draft?.values : undefined);
     if (!values) return;
+    setChangesRestored(!wizard && Boolean(existing));
     showEntry(values.entryVisible === true);
     if (typeof values.reviewExtraction === "boolean") setReviewExtraction(values.reviewExtraction);
     if (typeof values.unselectedCity === "string") setUnselectedCity(values.unselectedCity);
@@ -433,6 +435,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-6" : "space-y-6"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-6">
+      {changesRestored && <p role="status" className="mb-4 border border-petrol bg-petrol-tint px-3 py-2 text-sm">
+        We kept the changes you couldn’t save last time. To go back to your published post, choose Cancel and then Discard changes.
+      </p>}
       {!existing && (aiEnabled || wizard) && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX}
         enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
         onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
@@ -462,7 +467,6 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
 
       <Section title={de ? "Wann" : "When"}>
-        {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
         <fieldset className="grid grid-cols-2 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:gap-4">
           <legend className="sr-only">Availability mode</legend>
           <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={!flexibleMode && !openEnded} onChange={() => { setOpenEnded(false); setFlexibleMode(false); }} /> Specific dates</label>
@@ -661,7 +665,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
-          {saving ? "Posting…" : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
+          {saving ? (e ? "Saving…" : "Posting…") : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
         </button>
       </div>
     </form>

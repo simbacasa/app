@@ -18,6 +18,7 @@ import { PreviewContactRow } from "@/components/member-contact-row";
 import type { User } from "@/db/schema";
 import { ListingFacts, ListingStory, type OverviewFact } from "@/components/listing-overview";
 import { listingDateRange, listingDetailCopy, listingDetailRate } from "@/lib/listing-detail-copy";
+import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { canSeeNames } from "@/lib/access";
 import { BackLink } from "@/components/v6/back-link";
@@ -157,6 +158,7 @@ export default async function RequestPage({ params, searchParams }: {
         </BackLink>
       </div>
       {status === "hidden" && <HiddenPostNotice locale={locale} />}
+      {isOwner && status === "open" && <MembershipEndedNotice userId={viewer.id} kind="search" id={id} locale={locale} />}
       {isOwner && justPosted && status === "open" && (
         <Moment postKind="search" title="Your search is up." className="mb-6 max-w-md">
           Your search is on Explore under Home seekers. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
