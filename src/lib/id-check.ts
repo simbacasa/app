@@ -22,6 +22,8 @@ import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
 
 const pendingEvidenceAge = 7 * 24 * 60 * 60 * 1000;
 const cleanupAlertAge = 24 * 60 * 60 * 1000;
+// Stripe confirms a deletion it has accepted within four days.
+const stripeDeletionAge = 4 * 24 * 60 * 60 * 1000;
 
 type IdentityTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
@@ -100,7 +102,8 @@ export async function withdrawPendingIdentityEvidence(userId: string) {
 export async function overdueIdentityCleanupCount(now = new Date()) {
   const [result] = await getDb().select({ total: count() }).from(deletionCleanup)
     .where(and(or(eq(deletionCleanup.bucket, "id"), eq(deletionCleanup.kind, "didit_sandbox"), eq(deletionCleanup.kind, "stripe_identity_sandbox")), isNull(deletionCleanup.doneAt),
-      lte(deletionCleanup.createdAt, new Date(now.getTime() - cleanupAlertAge))));
+      or(and(isNull(deletionCleanup.providerRequestedAt), lte(deletionCleanup.createdAt, new Date(now.getTime() - cleanupAlertAge))),
+        lte(deletionCleanup.providerRequestedAt, new Date(now.getTime() - stripeDeletionAge)))));
   return result.total;
 }
 

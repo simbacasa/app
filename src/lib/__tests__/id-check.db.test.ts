@@ -360,6 +360,24 @@ describe.skipIf(!hasTestDatabase)("ID check (database)", () => {
     expect(r2.deleted).toContain(doc);
   });
 
+  it("warns HQ about a Stripe deletion after its four days, or after one day if Stripe never accepted it", async () => {
+    const { overdueIdentityCleanupCount } = await import("@/lib/id-check");
+    const created = new Date("2026-12-01T12:00:00Z");
+    const after = (hours: number) => new Date(created.getTime() + hours * 60 * 60 * 1000);
+    const [accepted, unanswered] = ["itest_stripe:accepted", "itest_stripe:unanswered"];
+    const counts = () => Promise.all([23, 25, 96, 98].map(hours => overdueIdentityCleanupCount(after(hours))));
+    const before = await counts();
+    try {
+      await sql`INSERT INTO deletion_cleanup (kind, ref, created_at, provider_requested_at)
+        VALUES ('stripe_identity_sandbox', ${accepted}, ${created}, ${after(1)})`;
+      expect((await counts()).map((total, i) => total - before[i])).toEqual([0, 0, 0, 1]);
+      await sql`INSERT INTO deletion_cleanup (kind, ref, created_at) VALUES ('stripe_identity_sandbox', ${unanswered}, ${created})`;
+      expect((await counts()).map((total, i) => total - before[i])).toEqual([0, 1, 1, 2]);
+    } finally {
+      await sql`DELETE FROM deletion_cleanup WHERE ref IN (${accepted}, ${unanswered})`;
+    }
+  });
+
   it("keeps a saved verification decision and retries only the image that failed to delete", async () => {
     const [doc, selfie] = [await uploadKey(), await uploadKey()];
     r2.sizes.set(doc, MB);
