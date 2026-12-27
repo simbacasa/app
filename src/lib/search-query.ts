@@ -18,6 +18,7 @@ import type { HomePreferences, HomeType } from "./explore-filters";
 import { noticeboardNeighbourhood } from "./noticeboard-search";
 import { liveOfferSql } from "./post-discovery";
 import { todayInBerlin } from "./dates";
+import { GRID } from "./visibility";
 import { NEAR_MISS_BUDGET_FACTOR, NEAR_MISS_WINDOW_PAD } from "./matching";
 
 export interface SearchParams {
@@ -52,9 +53,13 @@ export interface SearchParams {
   near: { lat: number; lng: number; radiusM: number } | null;
 }
 
+/** The SQL side of areaPoint: a home's area centre, or for older homes the grid point that maps show. */
+const areaCoordinate = (column: "l.lat" | "l.lng") => `CASE WHEN l.location_is_coarse THEN ${column} ELSE round(${column} / ${GRID}) * ${GRID} END`;
+const AREA_POINT = `CASE WHEN l.location_is_coarse THEN l.location ELSE ST_MakePoint(${areaCoordinate("l.lng")}, ${areaCoordinate("l.lat")})::geography END`;
+
 /** Columns needed to render a result card. Kept explicit to avoid SELECT *. */
 const LISTING_COLUMNS = `
-  l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.country, l.lat, l.lng,
+  l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.country, ${areaCoordinate("l.lat")} AS lat, ${areaCoordinate("l.lng")} AS lng,
   l.open_ended_start_day,
   CASE WHEN l.fixed_stay_cents IS NOT NULL THEN jsonb_build_object('cents', l.fixed_stay_cents, 'startDay', l.fixed_stay_start_day, 'endDay', l.fixed_stay_end_day) END AS fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
   l.price_per_night_cents, l.currency, l.mandatory_costs, l.utility_status, l.utilities_included, l.recurring_mandatory_cost, l.one_time_mandatory_cost_cents,
@@ -151,12 +156,12 @@ function commonFilters(
   if (p.near) {
     // Use the same inclusive spherical distance as the application filters.
     clauses.push(
-      `ST_DWithin(l.location, ST_MakePoint(${q.bind(p.near.lng)}, ${q.bind(p.near.lat)})::geography, ${q.bind(p.near.radiusM + radiusBoundaryToleranceM)}, false)`,
+      `ST_DWithin(${AREA_POINT}, ST_MakePoint(${q.bind(p.near.lng)}, ${q.bind(p.near.lat)})::geography, ${q.bind(p.near.radiusM + radiusBoundaryToleranceM)}, false)`,
     );
   } else if (p.bbox) {
     // Map viewport: a rectangle, not a radius.
     clauses.push(
-      `ST_Intersects(l.location, ST_MakeEnvelope(${q.bind(p.bbox.west)}, ${q.bind(p.bbox.south)}, ${q.bind(p.bbox.east)}, ${q.bind(p.bbox.north)}, 4326)::geography)`,
+      `ST_Intersects(${AREA_POINT}, ST_MakeEnvelope(${q.bind(p.bbox.west)}, ${q.bind(p.bbox.south)}, ${q.bind(p.bbox.east)}, ${q.bind(p.bbox.north)}, 4326)::geography)`,
     );
   }
   return clauses;

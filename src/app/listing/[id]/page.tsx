@@ -53,6 +53,7 @@ import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { WhosLooking } from "@/components/whos-looking";
 import { FitMeter, FitReasons } from "@/components/listing-card";
 import { bestHomeFit, homeFit, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
+import { approximatePin } from "@/lib/visibility";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
 import { formatRange, rentalDateRange } from "@/lib/dates";
 import styles from "@/components/listing-spread.module.css";
@@ -122,7 +123,7 @@ export default async function ListingPage({ params, searchParams }: {
       const searches = (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest);
       const rates = searches.some(search => search.maxBudgetCents !== null && search.currency !== listing.currency)
         ? await exchangeRateSnapshot() : null;
-      const best = bestHomeFit(listing, searches, locale, rates);
+      const best = bestHomeFit(approximatePin(listing), searches, locale, rates);
       if (best) fit = { fit: best.fit, against: best.label };
     }
   }

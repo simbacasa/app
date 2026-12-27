@@ -15,6 +15,7 @@ describe("what people without an approved account see", () => {
   it("never shows a bare street or a postcode as the area", () => {
     expect(areaOf("Weserstraße 10", "Berlin")).toBe("Berlin");
     expect(areaOf("Weserstraße 10, Neukölln, 12047", "Berlin")).toBe("Neukölln, Berlin");
+    expect(areaOf("Hinterhaus, Weserstr 17, Berlin", "Berlin")).toBe("Berlin");
     expect(areaOf("Rua Augusta 1, Lisbon", "Lisbon")).toBe("Lisbon");
   });
 

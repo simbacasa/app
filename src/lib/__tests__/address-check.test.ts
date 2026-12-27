@@ -57,24 +57,25 @@ it("doesn't send text without a number", async () => {
   expect(parse).not.toHaveBeenCalled();
 });
 
-it("saves the text unchanged when the check fails, without logging the text", async () => {
+it("still removes a plainly written address when the check fails, without logging the text", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   parse.mockRejectedValue(Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" }));
   const texts = { description: "The flat is at Weserstraße 58" };
-  expect(await removeAddresses(texts)).toEqual({ texts, addresses: [] });
+  expect(await removeAddresses(texts)).toEqual({ texts: { description: "The flat is at [address removed]" }, addresses: ["Weserstraße 58"] });
   expect(log).toHaveBeenCalledWith("Address check failed", "APIConnectionTimeoutError");
   expect(JSON.stringify(log.mock.calls)).not.toContain("Weserstraße");
   log.mockRestore();
 });
 
-it("changes nothing after a refusal or without an API key", async () => {
-  const texts = { description: "The flat is at Weserstraße 58" };
+it("only uses the patterns after a refusal or without an API key", async () => {
+  const texts = { title: "2 rooms during 3 months", description: "The flat is at Weserstraße 58" };
+  const cleaned = { texts: { title: texts.title, description: "The flat is at [address removed]" }, addresses: ["Weserstraße 58"] };
   parse.mockResolvedValue({ stop_reason: "refusal", parsed_output: null });
-  expect(await removeAddresses(texts)).toEqual({ texts, addresses: [] });
+  expect(await removeAddresses(texts)).toEqual(cleaned);
 
   vi.stubEnv("ANTHROPIC_API_KEY", "");
   parse.mockClear();
-  expect(await removeAddresses(texts)).toEqual({ texts, addresses: [] });
+  expect(await removeAddresses(texts)).toEqual(cleaned);
   expect(parse).not.toHaveBeenCalled();
 });
 

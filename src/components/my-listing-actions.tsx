@@ -19,7 +19,7 @@ import { formatRange, fromDayNumber, orderDateInputs, todayInBerlin, toDayNumber
 import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
 import type { Block } from "@/lib/matching";
 
-interface Candidate { id: string; name: string | null; image: string | null; telegramHandle: string | null }
+interface Candidate { id: string; name: string | null; image: string | null }
 
 /**
  * A place's buttons on My Posts. Recording agreed dates is the action we
@@ -181,12 +181,12 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
     setSearchError("");
     try {
       const response = await fetch(`/api/listings/${listingId}?guest=${encodeURIComponent(term)}`);
-      const body = await response.json() as { members?: Omit<Candidate, "telegramHandle">[]; error?: string };
+      const body = await response.json() as { members?: Candidate[]; error?: string };
       if (!response.ok || !body.members) {
         setSearchError(body.error ?? "Couldn't find members. Try again.");
         return;
       }
-      setResults(body.members.map((person) => ({ ...person, telegramHandle: null })));
+      setResults(body.members);
     } catch {
       setSearchError("Couldn't find members. Try again.");
     } finally {
@@ -199,11 +199,10 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
 
   const key = (c: Choice) => (c.kind === "member" ? c.id : c.kind);
 
-  const options: { choice: Choice; label: string; note?: string; person?: Candidate }[] = [
+  const options: { choice: Choice; label: string; person?: Candidate }[] = [
     ...Array.from(people.values(), (c) => ({
       choice: { kind: "member", id: c.id } as Choice,
-      label: c.name ?? c.telegramHandle ?? "A member",
-      note: c.telegramHandle ?? undefined,  // stored with its @
+      label: c.name ?? "A member",
       person: c,
     })),
     { choice: { kind: "outside" }, label: "Someone outside SimbaCasa" },
@@ -258,7 +257,6 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
               {o.person && <Avatar name={o.person.name} image={o.person.image} size={32} />}
               <span className="min-w-0">
                 <span className="block text-sm font-medium truncate">{o.label}</span>
-                {o.note && <span className="block text-xs text-ink-faint">{o.note}</span>}
               </span>
             </button>
           );

@@ -1,3 +1,4 @@
+import { INTERNATIONAL_PHONE, LABELLED_PHONE, TELEGRAM_NAME } from "./contact-details";
 import { looksLikeAddress, redactAddressLabelsAndCoordinates } from "./property-address";
 import { OFFER_TITLE_LIMIT, shortenGeneratedOfferTitle } from "./offer-title";
 import { utilityStatuses } from "./utilities";
@@ -145,9 +146,9 @@ export function redactListingContactDetails(post: string): string {
   return redactAddressLabelsAndCoordinates(post)
     .replace(/https?:\/\/[^\s]+/gi, "[link removed]")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email removed]")
-    .replace(/(?<![\w@])@[a-z\d_]{3,}/gi, "[handle removed]")
-    .replace(/\+\d(?:[ .()-]*\d){7,}/g, "[phone removed]")
-    .replace(/\b(tel(?:ephone)?|phone|mobil|telefon|whatsapp)\s*[:.]?\s*0(?:[ .()/-]*\d){7,}/gi, "$1 [phone removed]")
+    .replace(TELEGRAM_NAME, "[handle removed]")
+    .replace(INTERNATIONAL_PHONE, "[phone removed]")
+    .replace(LABELLED_PHONE, "$1 [phone removed]")
     .replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b/g, "[possible bank details removed]");
 }
 

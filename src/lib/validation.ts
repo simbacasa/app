@@ -5,6 +5,7 @@ import { supportedCurrencies } from "./currency";
 import { OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit } from "./offer-title";
 import { stickerColours } from "./profile-sticker";
 import { reportCategoriesByKind } from "./report-categories";
+import { CONTACT_DETAILS_IN_POST, mentionsPhoneOrTelegramName } from "./contact-details";
 import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, type ProfilePortraitChange } from "./lion-avatars";
@@ -134,6 +135,10 @@ export function listingSchemaForEdit(previousTitle?: string) {
       photoKeys: z.array(z.string()),
       allowPublicSharing: z.boolean().optional(),
     })
+    .refine((listing) => ![
+      listing.title, listing.description, listing.summary, listing.swapDestination, listing.mandatoryCosts,
+      listing.propertyDetails?.floor, listing.propertyDetails?.sharedLiving,
+    ].some(mentionsPhoneOrTelegramName), { message: CONTACT_DETAILS_IN_POST, path: ["description"] })
     .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(mandatoryCostDetails(listing.mandatoryCosts)), {
       message: "Say what the additional mandatory costs are for.",
       path: ["mandatoryCosts"],
@@ -244,6 +249,7 @@ export const requestSchema = z
     // LOCAL DRAFT: one of their own published places, offered as a swap.
     swapListingId: z.number().int().positive().nullable().default(null),
   })
+  .refine((r) => !mentionsPhoneOrTelegramName(r.note), { message: CONTACT_DETAILS_IN_POST, path: ["note"] })
   .refine((r) => r.checkOut === null ? !r.requestedPeriods && !r.flexibleDuration && (r.maxBudgetCents === null || r.budgetPeriod !== "total") : r.checkOut > r.checkIn && r.openEndedMinimumNights == null, {
     message: "The move-out date must be after the move-in date",
     path: ["checkOut"],
