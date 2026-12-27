@@ -17,8 +17,7 @@ import { PersonalMembership } from "@/components/personal-membership";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import { supportPreviewEnabled } from "@/lib/support-preview";
-import { lastFreeDay } from "@/lib/launch-copy";
-import { inFreeLaunch } from "@/lib/community-activation-policy";
+import { freePostingText, lastFreeDay } from "@/lib/launch-copy";
 import { ANNUAL_CONTRIBUTION_EUROS, recurringContributionCents } from "@/lib/membership-contribution";
 import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
@@ -133,7 +132,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const applicationStep = viewer && checkoutState === "joining" ? noticeGlobeApplicationAction(viewer, locale) : null;
   const expired = checkoutState === "ready" && (paidHistory.length > 0 || billing?.status === "canceled");
   const pendingCheckout = checkoutState === "ready" && billing?.status === "pending" && Boolean(billing.checkoutId);
-  const freeLaunch = checkoutState === "ready" && inFreeLaunch(now);
+  const freePosting = checkoutState === "ready" ? freePostingText(locale, now) : null;
 
   return (
     <div data-onboarding-payment={viewer ? true : undefined}
@@ -173,9 +172,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           ? (de ? "Deine zahlende Mitgliedschaft wurde widerrufen." : "Your paid membership was withdrawn.")
           : (de ? "Deine zahlende Mitgliedschaft ist beendet. Wähle einen Beitrag, um sie zu erneuern."
             : "Your paid membership has ended. Choose a contribution to renew.")}</Notification>}
-        {freeLaunch && <Notification className="mt-3">{de
-          ? "Während der Startphase kannst du kostenlos veröffentlichen."
-          : "You can publish for free during our launch. Contributing now is optional."}</Notification>}
+        {freePosting && <Notification className="mt-3">{freePosting}{de ? "" : " Contributing now is optional."}</Notification>}
         {pendingCheckout && <Notification className="mt-3">
           {de ? "Es gibt einen begonnenen Zahlungsvorgang. Du kannst unten zur Zahlung zurückkehren."
             : "You’ve started a payment. You can return to checkout below."}

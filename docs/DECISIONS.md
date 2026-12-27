@@ -17,8 +17,8 @@ Do not change these back without asking Ezequiel.
 |---|---|---|
 | Membership price | €20, €30 (preselected) or a custom amount from €30 a year. Renews automatically. | €25 a year, no automatic renewal |
 | Payments | Memberships are on sale from launch day. | Only when the free period ends |
-| Free period | Publishing is free until `CHARGING_STARTS`. Search alerts are paid from day one. | Everything free |
-| Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the six-week introductory publishing period. | Joining waiver based on the publishing cutoff |
+| Free period | Publishing is free until `CHARGING_STARTS`. Every text takes the date from there, also the Terms and new membership contracts, so moving it needs no code (Ezequiel, 27 Dec 2026). No text says how many weeks it lasts. Search alerts are paid from day one. | Everything free |
+| Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the introductory publishing period. | Joining waiver based on the publishing cutoff |
 | Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
 | Editing an open-ended post | Counts as a new publication. | Not covered |
 | Editing a free launch post | Free without a membership while it stays the same post. A new city, a later end date or no end date needs a membership (Boris, 27 Dec 2026). | Every edit was free |
@@ -216,7 +216,7 @@ sites can't turn it on. So:
 
 New publishing memberships are annual. Happy Roar is €20 and Mighty Roar is €30, initially selected. Supporter Roar offers €50 by default, €75, €100 or a custom whole-euro amount from €30. All contributions carry the same publishing rights. The suggested one-time joining contribution is €5 after approval and identity verification. Members can join for €0 or choose a paid whole-euro amount from €1, within the existing checkout limit. Joining and one-time support remain separate from annual membership.
 
-The six-week free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
+The free publishing launch and protection for eligible launch posts remain in place. The approved Berlin-time charging start requires confirmation before activation. Browsing and community contact retain their existing membership and identity requirements. Ordinary cancellation ends at the end of the current paid period and starts a seven-day listing visibility grace period. Protected free-launch posts are exempt. Existing agreements keep their original terms. See the [launch handover](MEMBERSHIP_LAUNCH_2026-12-15.md).
 
 
 ## Identity check with Didit (Ezequiel, 23 Dec 2026)

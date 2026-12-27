@@ -164,7 +164,7 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
     await tx.insert(membershipBillingEvents).values({
       key: session.id, userId, kind: "renewal-consent",
       details: { journey, attempt, version: MEMBERSHIP_TERMS_VERSION, amountCents: cents, interval, locale, option,
-        terms: membershipTermsAnnual[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n") },
+        terms: membershipTermsAnnual()[locale].map(([heading, paragraph]) => `${heading}\n${paragraph}`).join("\n\n") },
     }).onConflictDoNothing();
     return session.url;
   });

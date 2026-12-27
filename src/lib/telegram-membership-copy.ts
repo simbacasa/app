@@ -60,8 +60,8 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
     continued: [de ? "Schön, dass du bleibst! 🦁" : "Glad you're staying! 🦁",
       de ? "Deine Kündigung ist zurückgenommen. Deine Mitgliedschaft läuft ganz normal weiter." : "Your cancellation is withdrawn. Your membership continues as before.", membership, "/profile/membership"],
     founding: [de ? "Ein neues Kapitel für SimbaCasa ☀️" : "A new chapter for SimbaCasa ☀️",
-      de ? `Danke, dass du in unseren ersten sechs Wochen dabei warst! Ab dem ${end} brauchst du für neue Beiträge eine Jahresmitgliedschaft ab 20 €. Deine bereits veröffentlichten Launch-Beiträge bleiben kostenlos. Du kannst weiterhin stöbern und als verifiziertes Mitglied Kontakt aufnehmen.`
-        : `Thanks for being part of our first six weeks! From ${end}, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.`, explore, "/membership"],
+      de ? `Danke, dass du bei unserem Start dabei warst! Ab dem ${end} brauchst du für neue Beiträge eine Jahresmitgliedschaft ab 20 €. Deine bereits veröffentlichten Launch-Beiträge bleiben kostenlos. Du kannst weiterhin stöbern und als verifiziertes Mitglied Kontakt aufnehmen.`
+        : `Thanks for being part of our launch! From ${end}, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.`, explore, "/membership"],
     transition: [de ? "Auf das nächste Kapitel! ☀️" : "Here's to the next chapter! ☀️",
       de ? "Die kostenlose Phase für neue Beiträge ist vorbei. Du kannst weiterhin stöbern und andere Mitglieder kontaktieren."
         : "The free publishing period has ended. You can still browse and contact members without a publishing membership.", de ? "Wie es weitergeht" : "What's next", "/membership"],

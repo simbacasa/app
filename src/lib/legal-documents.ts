@@ -7,6 +7,9 @@
  * before publication. Text of the form simbacasa.com/… is shown as a link.
  */
 
+import { launchTerms } from "./launch-copy";
+import { chargingStartDay } from "./publishing-rights";
+
 export type LegalBlock = string | { list: string[] };
 export type LegalSection = { id: string; title: string; body: LegalBlock[] };
 export type LegalDocument = { title: string; draftNote: string; sections: LegalSection[] };
@@ -20,7 +23,8 @@ const vatId = "DE466306901";
 const cancelUrl = "simbacasa.com/membership/cancel";
 const withdrawUrl = "simbacasa.com/membership/withdraw";
 
-export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
+/** The free launch in section 3 follows CHARGING_STARTS. */
+export const termsDocuments = (startDay: number | null = chargingStartDay()): { en: LegalDocument; de: LegalDocument } => ({
   en: {
     title: "Terms and Conditions",
     draftNote: "Draft pending legal review",
@@ -34,13 +38,13 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
         "After individual application approval and completion of the verification requirements, your community account is activated. We suggest a one-time joining contribution of €5, which includes the identity check. You can join without contributing or choose a whole-euro contribution of €1 or more. Verified community access carries no recurring charge.",
       ] },
       { id: "posting", title: "3. Posting and launch", body: [
-        "Eligible members can post for free in the first six weeks from 15 January 2027, up to and including 25 February 2027. After that, you need valid publishing access to publish, relist or make substantial changes, including changes to photos or availability dates.",
+        `${launchTerms("en", startDay)}${startDay === null ? "You" : "After that, you"} need valid publishing access to publish, relist or make substantial changes, including changes to photos or availability dates.`,
         "Each eligible post published during the free launch keeps its own protection under normal listing rules. Editing that post does not require membership, unless you change the city, choose a later end date or remove the end date. The protection cannot be transferred to a different post. Other eligible paid posts remain visible for seven days after paid access expires, then are hidden. The grace period does not allow new publishing. Confirming availability, small factual corrections and lowering a price or budget remain free. So does completing, deactivating or deleting a post. Recording a successful connection carries no charge.",
       ] },
       { id: "membership", title: "4. Annual publishing membership and payment", body: [
         "Happy Roar costs €20 per year and Mighty Roar costs €30 per year. Supporter Roar starts at €30 per year in whole euros. All amounts include applicable VAT and give the same publishing access. Before checkout we show the total, billing interval and cancellation conditions.",
         "Recurring membership runs until cancelled. Stripe charges the selected contribution annually in advance. If you choose a different contribution, it applies on your next billing date. Your billing date stays the same. Existing subscriptions keep their agreed billing interval and terms. Statutory rights remain in force.",
-        "Membership also includes search alerts. We let you know by email, Telegram or both when a new home matches your search. Alerts are off until you turn them on and you can stop them at any time. They need an active membership, also during the free weeks after launch.",
+        "Membership also includes search alerts. We let you know by email, Telegram or both when a new home matches your search. Alerts are off until you turn them on and you can stop them at any time. They need an active membership, also during the free launch.",
       ] },
       { id: "cancellation", title: "5. Failed payments and cancellation", body: [
         "If a renewal payment fails, we notify you. Verified community access continues. Existing eligible paid posts remain visible for seven days after paid access expires. New publishing requires a confirmed payment.",
@@ -87,7 +91,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
         "Nach der individuellen Zusage und der erforderlichen Verifizierung wird dein Community-Konto freigeschaltet. Wir schlagen einen einmaligen Beitrittsbeitrag von 5 € inklusive Identitätsprüfung vor. Du kannst ohne Beitrag beitreten oder einen ganzen Eurobetrag ab 1 € wählen. Für den verifizierten Community-Zugang fallen keine laufenden Kosten an.",
       ] },
       { id: "de-veroeffentlichungen", title: "3. Veröffentlichungen und Startphase", body: [
-        "In den ersten sechs Wochen ab dem 15. Januar 2027, also bis einschließlich 25. Februar 2027, können berechtigte Mitglieder kostenlos veröffentlichen. Danach ist für neue Angebote und Gesuche, erneute Veröffentlichungen und wesentliche Änderungen, etwa an Fotos oder Verfügbarkeitszeiträumen, eine gültige Veröffentlichungsberechtigung erforderlich.",
+        `${launchTerms("de", startDay)}${startDay === null ? "Für" : "Danach ist für"} neue Angebote und Gesuche, erneute Veröffentlichungen und wesentliche Änderungen, etwa an Fotos oder Verfügbarkeitszeiträumen, ${startDay === null ? "ist eine" : "eine"} gültige Veröffentlichungsberechtigung erforderlich.`,
         "Jeder berechtigte Beitrag aus der Startphase bleibt nach den allgemeinen Beitragsregeln geschützt. Für die Bearbeitung dieses Beitrags brauchst du keine Mitgliedschaft, außer du änderst die Stadt, wählst ein späteres Enddatum oder entfernst das Enddatum. Der Schutz lässt sich nicht auf einen anderen Beitrag übertragen. Andere berechtigte bezahlte Beiträge bleiben nach Ablauf der Mitgliedschaft sieben Tage sichtbar und werden dann ausgeblendet. Neue Veröffentlichungen sind in dieser Übergangsfrist nicht möglich. Bestätigungen, begrenzte sachliche Korrekturen, Preis- und Budgetsenkungen sowie das Abschließen, Deaktivieren oder Löschen eines Beitrags bleiben kostenlos. Wenn du eine erfolgreiche Vermittlung einträgst, kostet das nichts.",
       ] },
       { id: "mitgliedschaft", title: "4. Mitgliedschaft und Zahlung", body: [
@@ -127,7 +131,7 @@ export const termsDocuments: { en: LegalDocument; de: LegalDocument } = {
       ] },
     ],
   },
-};
+});
 
 export const privacyDocuments: Record<"en" | "de", LegalDocument> = {
   en: {
@@ -244,15 +248,17 @@ export const privacyDocuments: Record<"en" | "de", LegalDocument> = {
   },
 };
 
+const noticeSource = termsDocuments(null);
+
 export const legalNoticeDocuments: Record<"en" | "de", LegalDocument> = {
   en: {
     title: "Legal Notice",
-    draftNote: termsDocuments.en.draftNote,
-    sections: [{ id: "operator", title: "Operator and contact", body: termsDocuments.en.sections[0].body.slice(0, 1) }],
+    draftNote: noticeSource.en.draftNote,
+    sections: [{ id: "operator", title: "Operator and contact", body: noticeSource.en.sections[0].body.slice(0, 1) }],
   },
   de: {
     title: "Impressum",
-    draftNote: termsDocuments.de.draftNote,
-    sections: [{ id: "anbieterin", title: "Anbieterin und Kontakt", body: termsDocuments.de.sections[0].body.slice(0, 1) }],
+    draftNote: noticeSource.de.draftNote,
+    sections: [{ id: "anbieterin", title: "Anbieterin und Kontakt", body: noticeSource.de.sections[0].body.slice(0, 1) }],
   },
 };
