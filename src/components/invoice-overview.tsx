@@ -67,7 +67,9 @@ export async function InvoiceOverview({ filters, canExport }: { filters: Invoice
               <td>{invoice.description ?? invoice.lines.data[0]?.description ?? "—"}</td>
               <td>{option && contributions[option as keyof typeof contributions] || "—"}</td>
               <td>{invoiceMoney(invoice.total, invoice.currency)}<br />{invoice.total_taxes?.length ? invoiceMoney(invoice.total_taxes.reduce((sum, tax) => sum + tax.amount, 0), invoice.currency) : "—"}</td>
-              <td>{invoice.status}</td>
+              {/* Every refund we make gets a credit note, so the credited amount is the refunded amount. */}
+              <td>{invoice.status}{invoice.post_payment_credit_notes_amount > 0 &&
+                <><br />Refunded {invoiceMoney(invoice.post_payment_credit_notes_amount, invoice.currency)}</>}</td>
               <td>{invoiceDate(period?.start)} – {invoiceDate(period?.end)}</td>
               <td><a className="v6-link" href={href}>PDF</a>{(invoice.hosted_invoice_url || invoice.invoice_pdf) &&
                 <> · <a className="v6-link" href={`${href}?original=1`}>Stripe</a></>}</td>
