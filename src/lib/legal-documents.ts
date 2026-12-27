@@ -9,6 +9,7 @@
 
 import { launchTerms } from "./launch-copy";
 import { chargingStartDay } from "./publishing-rights";
+import { SERVICE_PHONE } from "./service-phone";
 
 export type LegalBlock = string | { list: string[] };
 export type LegalSection = { id: string; title: string; body: LegalBlock[] };
@@ -30,7 +31,7 @@ export const termsDocuments = (startDay: number | null = chargingStartDay()): { 
     draftNote: "Draft pending legal review",
     sections: [
       { id: "operator", title: "1. Operator and service", body: [
-        `SimbaCasa is operated by ${operatorEn}. Managing director Boris Tankilewitsch. Registered with Amtsgericht Charlottenburg, HRB 293058 B. VAT identification number under section 27a of the German VAT Act: ${vatId}. Email ${serviceEmail}.`,
+        `SimbaCasa is operated by ${operatorEn}. Managing director Boris Tankilewitsch. Registered with Amtsgericht Charlottenburg, HRB 293058 B. VAT identification number under section 27a of the German VAT Act: ${vatId}. Email ${serviceEmail}. Phone ${SERVICE_PHONE}.`,
         "SimbaCasa operates an online noticeboard for home offers and searches, including home swaps. Members make their own arrangements directly. Rental and swap agreements are between the people involved. SimbaCasa does not collect rent or deposits or guarantee a home's availability, a match or performance of a member agreement.",
       ] },
       { id: "account", title: "2. Account and contact", body: [
@@ -52,7 +53,7 @@ export const termsDocuments = (startDay: number | null = chargingStartDay()): { 
         "If you delete your account yourself, your membership ends immediately and we take no further payments. We don’t refund the unused days of your current paid period. If you want to use them, cancel your membership and delete your account later. Your statutory rights, including withdrawal within 14 days, are unaffected.",
       ] },
       { id: "withdrawal-information", title: "6. Consumer right of withdrawal", body: [
-        `You have 14 days from the day the contract is concluded to withdraw without giving a reason. Tell ${operatorEn}, ${serviceEmail} by a clear statement, such as a letter or email. You can also use “Withdraw from contract” in the footer or at ${withdrawUrl} or the model form below. Send the statement before the deadline to exercise your right in time.`,
+        `You have 14 days from the day the contract is concluded to withdraw without giving a reason. Tell ${operatorEn}, phone ${SERVICE_PHONE}, ${serviceEmail} by a clear statement, such as a letter or email. You can also use “Withdraw from contract” in the footer or at ${withdrawUrl} or the model form below. Send the statement before the deadline to exercise your right in time.`,
         "For a valid withdrawal we refund all payments under the withdrawn contract without undue delay and within 14 days of receiving your statement. We use the same means of payment unless expressly agreed otherwise. We charge no refund fees or amount for use before withdrawal. Future charges under that contract stop. Posts published solely through the withdrawn membership are deactivated. They remain saved and can be republished with valid publishing access.",
         "Model withdrawal form",
         { list: [
@@ -83,7 +84,7 @@ export const termsDocuments = (startDay: number | null = chargingStartDay()): { 
     draftNote: "Entwurf zur rechtlichen Prüfung",
     sections: [
       { id: "de-anbieterin", title: "1. Anbieterin und Leistung", body: [
-        `SimbaCasa wird von ${operatorDe}, betrieben. Geschäftsführer ist Boris Tankilewitsch. Handelsregister Amtsgericht Charlottenburg, HRB 293058 B. Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: ${vatId}. E-Mail ${serviceEmail}.`,
+        `SimbaCasa wird von ${operatorDe}, betrieben. Geschäftsführer ist Boris Tankilewitsch. Handelsregister Amtsgericht Charlottenburg, HRB 293058 B. Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: ${vatId}. E-Mail ${serviceEmail}. Telefon ${SERVICE_PHONE}.`,
         "SimbaCasa betreibt ein digitales Schwarzes Brett für Wohnungsangebote und Wohnungsgesuche, einschließlich Wohnungstausch. Die Beteiligten treffen ihre Vereinbarungen direkt miteinander. Ein Miet- oder Tauschvertrag kommt zwischen den Beteiligten zustande. SimbaCasa nimmt keine Miete oder Kaution entgegen und garantiert weder die Verfügbarkeit einer Unterkunft noch das Zustandekommen oder die Erfüllung einer Vereinbarung.",
       ] },
       { id: "de-konto", title: "2. Konto und Kontakt", body: [
@@ -105,7 +106,7 @@ export const termsDocuments = (startDay: number | null = chargingStartDay()): { 
         "Wenn du dein Konto selbst löschst, endet deine Mitgliedschaft sofort und wir buchen nichts mehr ab. Die ungenutzten Tage des laufenden bezahlten Zeitraums erstatten wir nicht. Wenn du sie noch nutzen möchtest, kündige deine Mitgliedschaft und lösche dein Konto später. Deine gesetzlichen Rechte, auch das Widerrufsrecht innerhalb von 14 Tagen, bleiben unberührt.",
       ] },
       { id: "widerrufsbelehrung", title: "6. Widerrufsbelehrung für Verbraucherinnen und Verbraucher", body: [
-        `Du hast das Recht, diesen Vertrag binnen 14 Tagen ohne Angabe von Gründen zu widerrufen. Die Frist beginnt mit dem Tag des Vertragsschlusses. Um dein Widerrufsrecht auszuüben, informiere ${operatorDe}, ${serviceEmail}, durch eine eindeutige Erklärung, etwa per Brief oder E-Mail. Du kannst auch „Vertrag widerrufen“ in der Fußzeile oder unter ${withdrawUrl} oder das folgende Musterformular verwenden. Zur Fristwahrung genügt es, die Erklärung vor Ablauf der Frist abzusenden.`,
+        `Du hast das Recht, diesen Vertrag binnen 14 Tagen ohne Angabe von Gründen zu widerrufen. Die Frist beginnt mit dem Tag des Vertragsschlusses. Um dein Widerrufsrecht auszuüben, informiere ${operatorDe}, Telefon ${SERVICE_PHONE}, ${serviceEmail}, durch eine eindeutige Erklärung, etwa per Brief oder E-Mail. Du kannst auch „Vertrag widerrufen“ in der Fußzeile oder unter ${withdrawUrl} oder das folgende Musterformular verwenden. Zur Fristwahrung genügt es, die Erklärung vor Ablauf der Frist abzusenden.`,
         "Bei einem wirksamen Widerruf erstatten wir alle Zahlungen aus dem widerrufenen Vertrag unverzüglich und spätestens binnen 14 Tagen ab Eingang der Erklärung. Wir verwenden dasselbe Zahlungsmittel, es sei denn, wir haben mit dir ausdrücklich etwas anderes vereinbart. Es fallen keine Rückzahlungsentgelte an. Wir berechnen keinen Wertersatz für die bisherige Nutzung. Künftige Abbuchungen aus diesem Vertrag stellen wir ein. Beiträge, deren Veröffentlichung ausschließlich auf der widerrufenen Mitgliedschaft beruhte, werden deaktiviert. Sie bleiben gespeichert und können mit gültiger Berechtigung erneut veröffentlicht werden.",
         "Muster-Widerrufsformular",
         { list: [

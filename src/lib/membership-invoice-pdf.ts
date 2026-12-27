@@ -1,6 +1,7 @@
 import { documentMint as mint, documentPetrol as petrol, drawMembershipPdfBrand, registerMembershipPdfFonts } from "./membership-pdf-brand";
 import PDFDocument from "pdfkit";
 import type Stripe from "stripe";
+import { SERVICE_PHONE } from "./service-phone";
 
 const cream = "#f8f3e7";
 
@@ -130,7 +131,7 @@ export function renderMembershipInvoice(invoice: Stripe.Invoice, lines: Stripe.I
     font("body", 8).text("Space Time Studios UG (haftungsbeschränkt)", x, footer + 23, { lineBreak: false });
     font("body", 8).text("Mariannenplatz 21c, 10997 Berlin, Germany", x, footer + 36, { lineBreak: false });
     font("body", 8).text("Amtsgericht Charlottenburg · HRB 293058 B", x, footer + 49, { lineBreak: false });
-    font("body", 8).text("hello@simbacasa.com · +49 176 23897107", x, footer + 62, { lineBreak: false });
+    font("body", 8).text(`hello@simbacasa.com · ${SERVICE_PHONE}`, x, footer + 62, { lineBreak: false });
     font("italic", 9).text("Born in Berlin. At home in the world.", x + 270, footer + 22, { lineBreak: false });
     font("pixel", 11).text(`Page ${page + 1} of ${count}`, x + width - 64, footer + 8, { lineBreak: false });
   }
