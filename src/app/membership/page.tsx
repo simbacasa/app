@@ -33,7 +33,7 @@ export const dynamic = "force-dynamic";
 const membershipDetails = {
   en: [
     ["What happens to posts published during the free launch?", "Posts published during the free launch remain free for as long as they remain active and eligible."],
-    ["Which changes to a post need a Roaring Membership?", "Once paid publishing starts, you need an active Roaring Membership to relist a post or make major changes such as adding photos or changing dates. Eligible posts from the free launch can still be maintained and edited for free."],
+    ["Which changes to a post need a Roaring Membership?", "Once paid publishing starts, you need an active Roaring Membership to relist a post or make major changes such as adding photos or changing dates. Eligible posts from the free launch can still be edited for free, unless you change the city, choose a later end date or remove the end date."],
     ["Does paying more give me more benefits?", "No. All three contribution options include the same membership benefits. How much you contribute is up to you."],
     ["Where does my contribution go?", "Your contribution helps us run and improve SimbaCasa, look after our community and keep home sharing fair and accessible."],
     ["Can I change my contribution?", "Of course. You can change your contribution in your membership settings. The new amount takes effect at your next renewal."],
@@ -42,7 +42,7 @@ const membershipDetails = {
   ],
   de: [
     ["Was passiert mit Beiträgen aus der kostenlosen Startphase?", "Beiträge aus der kostenlosen Startphase bleiben kostenlos, solange sie aktiv sind und die üblichen Voraussetzungen erfüllen."],
-    ["Für welche Änderungen brauche ich eine Roaring Membership?", "Sobald das Veröffentlichen kostenpflichtig wird, brauchst du eine aktive Roaring Membership, um einen Beitrag erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen. Beiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos pflegen und bearbeiten, solange sie die üblichen Voraussetzungen erfüllen."],
+    ["Für welche Änderungen brauche ich eine Roaring Membership?", "Sobald das Veröffentlichen kostenpflichtig wird, brauchst du eine aktive Roaring Membership, um einen Beitrag erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen. Beiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos bearbeiten, solange sie die üblichen Voraussetzungen erfüllen, außer du änderst die Stadt, wählst ein späteres Enddatum oder entfernst das Enddatum."],
     ["Habe ich mehr Vorteile, wenn ich mehr zahle?", "Nein. Alle drei Beiträge bieten dieselben Vorteile. Wie viel du beiträgst, entscheidest du."],
     ["Wofür wird mein Beitrag verwendet?", "Dein Beitrag hilft uns, SimbaCasa zu betreiben und weiterzuentwickeln, uns um die Community zu kümmern und das Teilen von Wohnraum fair und zugänglich zu halten."],
     ["Kann ich meinen Beitrag ändern?", "Klar. Du kannst deinen Beitrag in den Einstellungen deiner Mitgliedschaft ändern. Der neue Betrag gilt ab der nächsten Verlängerung."],
