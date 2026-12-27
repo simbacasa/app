@@ -43,7 +43,9 @@ export async function renderSharingImage({ kind, format, post, source, treatment
   const dateLine = dates.length > periodsShown && !post.dates.includes("Open-ended")
     ? `${dates.slice(0, periodsShown).join(" · ")} · +${dates.length - periodsShown} more`
     : post.dates;
-  const price = post.price?.replace(/^Up to /, "").split(" / ");
+  // The picture's fonts have no “≈”, so an estimated price would look exact.
+  const [mainPrice, ...morePrices] = post.price?.replace(/^Up to /, "").replaceAll("≈ ", "~").split(" · ") ?? [];
+  const price = mainPrice?.split(" / ");
   const [fontData, brand] = await Promise.all([
     Promise.all(fonts.map(async ({ name, load }) => ({ name, data: await load() }))),
     publicAsset("/brand/simbacasa-golden-brush.webp").then(bytes => sharp(bytes).resize(wordmarkWidth * 2).png().toBuffer()),
@@ -76,10 +78,13 @@ export async function renderSharingImage({ kind, format, post, source, treatment
     <div style={{ fontSize: detail }}>{[post.type, kind === "search" ? post.people : null].filter(Boolean).join(" · ")}</div>
     <div style={{ fontSize: detail, lineHeight: 1.2 }}>{dateLine}</div>
     {kind === "search" && post.duration && <div style={{ fontSize: detail }}>{post.duration}</div>}
-    {price && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", alignSelf: "flex-start", gap: 8, padding: "7px 13px", backgroundColor: accent }}>
-      {kind === "search" && <span style={{ fontSize: wide ? 20 : 29 }}>Up to</span>}
-      <span style={{ fontFamily: "fraunces", fontSize: wide ? (price[0].length > 12 ? 41 : 49) : story ? 74 : 62, lineHeight: 1.05 }}>{price[0]}</span>
-      {price[1] && <span style={{ fontSize: wide ? 21 : 29 }}>/ {price[1]}</span>}
+    {price && <div style={{ display: "flex", flexDirection: "column", alignSelf: "flex-start", gap: 4, padding: "7px 13px", backgroundColor: accent }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
+        {kind === "search" && <span style={{ fontSize: wide ? 20 : 29 }}>Up to</span>}
+        <span style={{ fontFamily: "fraunces", fontSize: wide ? (price[0].length > 12 ? 41 : 49) : story ? 74 : 62, lineHeight: 1.05 }}>{price[0]}</span>
+        {price[1] && <span style={{ fontSize: wide ? 21 : 29 }}>/ {price[1]}</span>}
+      </div>
+      {morePrices.length > 0 && <div style={{ fontSize: wide ? 21 : 29 }}>{morePrices.join(" · ")}</div>}
     </div>}
     {post.qualification && <div style={{ fontSize: wide ? 18 : 24 }}>{post.qualification}</div>}
     {post.swap && <div style={{ fontSize: wide ? 19 : 26 }}>Open to a home swap</div>}
@@ -104,5 +109,9 @@ export async function renderSharingImage({ kind, format, post, source, treatment
     </div>,
     { ...size, fonts: fontData, headers: sharingHeaders },
   );
-  return new Response(await response.arrayBuffer(), response);
+  const png = await response.arrayBuffer();
+  if (!wide) return new Response(png, response);
+  // Link previews use the landscape picture. WhatsApp wants less than 600 KB, which a PNG can exceed.
+  const jpeg = await sharp(Buffer.from(png)).jpeg({ quality: 85, chromaSubsampling: "4:4:4" }).toBuffer();
+  return new Response(new Uint8Array(jpeg), { headers: { ...sharingHeaders, "Content-Type": "image/jpeg" } });
 }
