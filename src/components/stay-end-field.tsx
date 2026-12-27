@@ -42,7 +42,7 @@ export function AvailabilityPeriod({ period, onChange, startId, endId, min, de =
         {de ? "Bestimmte Dauer" : "A certain length of time"}
       </label>
     </fieldset>}
-    <div className="grid gap-3 min-[380px]:grid-cols-2">
+    <div className={`grid gap-3 ${byLength ? "min-[480px]:grid-cols-2" : "min-[380px]:grid-cols-2"}`}>
       <div className="min-w-0">
         <label className="label" htmlFor={startId ?? `${name}-start`}>{de ? "Einzug" : "Move in"}</label>
         {startHint}

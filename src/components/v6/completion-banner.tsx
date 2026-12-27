@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Mascot } from "@/components/brand/mascot";
+import { LionAnimation } from "./lion-animation";
 import { paintBannerWater, WATER_WIDTH, WATER_HEIGHT } from "@/lib/banner-water";
 
 export type CompletionScene = "offer" | "search" | "connection" | "welcome" | "membership";
@@ -97,22 +98,20 @@ export function CompletionBanner({ scene, play = false, approvalStamp, previewTi
 
 export function MembershipThankYou({ play, className = "completion-thank-you" }: { play: boolean; className?: string }) {
   const poster = "/brand/membership/thank-you.png";
-  const [showVideo, setShowVideo] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    setShowVideo(play && !preference.matches);
+    setMoving(play && !preference.matches);
     const stopForReducedMotion = () => {
-      if (preference.matches) setShowVideo(false);
+      if (preference.matches) setMoving(false);
     };
     preference.addEventListener("change", stopForReducedMotion);
     return () => preference.removeEventListener("change", stopForReducedMotion);
   }, [play]);
 
-  // Keep the video mounted at its natural end so the last pose stays visible.
-  return play && showVideo
-    ? <video className={className} src="/brand/membership/thank-you.webm" poster={poster}
-      width={512} height={512} autoPlay muted playsInline onError={() => setShowVideo(false)} />
+  return play && moving
+    ? <LionAnimation name="thank-you" still={poster} className={className} />
     : <Image className={className} src={poster} alt="" width={512} height={512} unoptimized />;
 }
 

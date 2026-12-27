@@ -1795,6 +1795,47 @@
   max-inline-size: 38rem;
 }
 
+/* A phone held sideways: slim bars leave the height to the form. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .retro-dialog-framed:has([data-publishing-progress]) {
+    block-size: calc(var(--dialog-viewport-height, 100dvh) - 0.5rem);
+  }
+
+  .retro-dialog-framed:has([data-publishing-progress]) .window-title-bar {
+    padding-block: 0;
+  }
+
+  .retro-dialog-framed:has([data-publishing-progress]) :is([data-dialog-subheader], [data-dialog-footer]) {
+    padding-block: 0.125rem;
+  }
+
+  .publishing-step-tabs > .retro-tab {
+    min-block-size: 1.75rem;
+    padding-block: 0;
+  }
+
+  /* The draft status sits between Back and the other buttons. */
+  .retro-dialog-framed:has([data-publishing-progress]) [data-dialog-footer] > div {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .retro-dialog-framed [data-dialog-footer] [role="status"] {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+  }
+
+  .retro-dialog-framed [data-dialog-footer] [role="status"] + div {
+    display: contents;
+  }
+
+  .retro-dialog-framed [data-dialog-footer] [role="status"] + div > button {
+    order: -1;
+  }
+}
+
 .onboarding-rules .rules-clipboard-paper {
   padding-block: 0.5rem;
 }
@@ -2226,6 +2267,50 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   width: 5rem;
   height: 5rem;
   image-rendering: pixelated;
+}
+
+/* The poses of a membership lion, side by side in one picture. */
+.lion-animation {
+  display: block;
+  background-repeat: no-repeat;
+  background-size: 400% 100%;
+  image-rendering: pixelated;
+}
+.lion-animation[data-lion="thank-you"] { background-size: 300% 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lion-animation[data-lion="happy-roar"] { animation: lion-happy-roar 2.5s step-end; }
+  .lion-animation[data-lion="supporter-roar-centred"] { animation: lion-supporter-roar 3s step-end; }
+  .lion-animation[data-lion="thank-you"] { animation: lion-thank-you 2.5s step-end; }
+}
+
+@keyframes lion-happy-roar {
+  0% { background-position-x: 0%; }
+  21.667% { background-position-x: 33.333%; }
+  30% { background-position-x: 66.667%; }
+  31.667% { background-position-x: 100%; }
+  53.333% { background-position-x: 66.667%; }
+  55% { background-position-x: 33.333%; }
+  66.667% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
+}
+@keyframes lion-supporter-roar {
+  0% { background-position-x: 0%; }
+  11.667% { background-position-x: 33.333%; }
+  23.333% { background-position-x: 66.667%; }
+  35% { background-position-x: 100%; }
+  40% { background-position-x: 66.667%; }
+  53.333% { background-position-x: 33.333%; }
+  70% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
+}
+@keyframes lion-thank-you {
+  0% { background-position-x: 0%; }
+  23.333% { background-position-x: 50%; }
+  35% { background-position-x: 100%; }
+  60% { background-position-x: 50%; }
+  73.333% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
 }
 
 .status-notice {

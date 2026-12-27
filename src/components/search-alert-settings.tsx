@@ -45,7 +45,7 @@ export function SearchAlertFields({ options, value, onChange, onTelegramConnecte
     onChange(next.length ? { ...value, transport: next.length === 2 ? "both" : next[0] } : { mode: "off", transport: null });
   }
   return <div className="space-y-2">
-    <fieldset className="flex items-center gap-1">
+    <fieldset data-validation-picker className="flex items-center gap-1">
       <legend className="sr-only">Search alerts</legend>
       {(["Off", "On"] as const).map(label => {
         const on = label === "On";
