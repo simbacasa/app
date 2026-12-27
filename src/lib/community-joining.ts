@@ -3,12 +3,13 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb, getServiceDb } from "@/db";
-import { communityJoiningPayments, users } from "@/db/schema";
+import { communityJoiningPayments, membershipBillingMail, users } from "@/db/schema";
 import { siteUrl } from "./bot";
 import { eligibleForActivation, JOINING_CENTS, MAX_JOINING_CENTS } from "./community-activation-policy";
 import type { MembershipLocale } from "./membership-contract";
 import { onboardingReturnPath } from "./onboarding-return";
 import { joiningTaxMode, membershipCheckoutTax } from "./membership-tax";
+import { joiningReceiptEmail } from "./payment-emails";
 import { stripe } from "./stripe-membership";
 import { Refusal } from "./refusal";
 
@@ -86,7 +87,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
       mode: "payment",
       branding_settings: { display_name: "SimbaCasa" },
       ...membershipCheckoutTax(taxMode),
-      invoice_creation: { enabled: true, invoice_data: { metadata: { purpose: JOINING_PURPOSE } } },
+      invoice_creation: { enabled: true, invoice_data: { metadata: { purpose: JOINING_PURPOSE, userId } } },
       locale: checkoutLocale,
       client_reference_id: userId,
       customer_email: person.accountEmail ?? undefined,
@@ -135,6 +136,11 @@ export async function recordJoiningPayment(session: Stripe.Checkout.Session, pai
     if (!person || !attempt || attempt.checkoutId !== session.id || attempt.paidAt
       || attempt.approvalAt.toISOString() !== session.metadata?.approval) return null;
     await tx.update(communityJoiningPayments).set({ paidAt, paymentIntentId }).where(eq(communityJoiningPayments.userId, userId));
+    const recipient = (session.customer_details?.email ?? person.accountEmail)?.trim().toLowerCase();
+    if (recipient) await tx.insert(membershipBillingMail).values({
+      key: `receipt:${session.id}`, userId, kind: "receipt", periodAt: paidAt,
+      payload: { ...joiningReceiptEmail(expectedAmount, paidAt), recipient, invoice: session.id },
+    }).onConflictDoNothing();
     if (!eligibleForActivation(person)
       || person.communityApprovedAt?.getTime() !== attempt.approvalAt.getTime()) return null;
     await tx.update(users).set({

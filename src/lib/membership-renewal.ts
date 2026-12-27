@@ -1,6 +1,7 @@
 import { renewalRecoveryEmail, renewalNeedsConfirmation } from "./membership-recovery";
 import { enqueueMembershipNotice, publishingJourney, type PublishingJourney } from "./telegram-membership";
 import { membershipContractEmail } from "./membership-contract-email";
+import { renewalReceiptEmail } from "./payment-emails";
 import { membershipTermsAnnual } from "./membership-terms-monthly";
 import { crossBorderTurnoverHold } from "./membership-turnover";
 import { membershipCheckoutTax, membershipTaxMode, membershipTaxPhase } from "./membership-tax";
@@ -383,14 +384,26 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
           details: { amountCents: billingInvoice.amount_paid, checkoutId: row.checkoutId, option: recordedConsent.option },
         }).onConflictDoNothing();
       }
+      const paid = { amountCents: billingInvoice.amount_paid, until: end,
+        paidAt: billingInvoice.status_transitions?.paid_at ? asDate(billingInvoice.status_transitions.paid_at) : start };
       if (payment.length && current.status === "active") {
         if (billingInvoice.billing_reason === "subscription_create") {
           await enqueueMembershipNotice(tx, userId, `activated:${subId}`, {
             notice: prior ? "reactivated" : "paid", journey: publishingJourney(recordedConsent.journey),
           });
         } else if (row.failedInvoiceId === invoiceId) {
-          await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, { notice: "recovered" });
+          // That email is the receipt too, so there is no second one.
+          await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, {
+            notice: "recovered", receipt: { invoice: key, text: renewalReceiptEmail(paid).text },
+          });
         }
+      }
+      if (payment.length && billingInvoice.billing_reason !== "subscription_create"
+        && !(current.status === "active" && row.failedInvoiceId === invoiceId)) {
+        await tx.insert(membershipBillingMail).values({
+          key: `receipt:${invoiceId}`, userId, kind: "receipt", periodAt: start,
+          payload: { ...renewalReceiptEmail(paid), invoice: key },
+        }).onConflictDoNothing();
       }
       if (current.status === "active") {
         await tx.update(membershipBilling).set({
@@ -401,7 +414,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
       if (billingInvoice.billing_reason === "subscription_create" && recordedConsent.terms && recordedConsent.version) {
         const payload = membershipContractEmail({
           locale: row.locale, reference: subId, version: recordedConsent.version, terms: recordedConsent.terms,
-          amountCents: billingInvoice.amount_paid, interval: row.billingInterval, startsAt: start, renewsAt: asDate(line.period.end),
+          amountCents: billingInvoice.amount_paid, interval: row.billingInterval, startsAt: start, renewsAt: asDate(line.period.end), invoice: key,
         });
         await tx.insert(membershipBillingMail).values({
           key: `contract:${subId}`, userId, kind: "contract", periodAt: start, payload,

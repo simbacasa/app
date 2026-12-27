@@ -878,5 +878,65 @@
       "window": "Your post",
       "preheader": "Have a look at your post."
     }
+  },
+  "payment-receipt": {
+    "en": {
+      "label": "Renewal receipt",
+      "subject": "Your membership receipt",
+      "heading": "Thanks for another year!",
+      "intro": "We received your annual contribution of €30 on 15 January 2028. Your membership now runs until 15 January 2029.\n\nYour invoice SC-0042 is attached.",
+      "action": "My membership",
+      "window": "Your annual membership",
+      "preheader": "Your payment went through. Your invoice is attached."
+    },
+    "de": {
+      "label": "Beleg für die Verlängerung",
+      "subject": "Dein Zahlungsbeleg",
+      "heading": "Danke für ein weiteres Jahr!",
+      "intro": "Dein Jahresbeitrag von 30 € ist am 15. Januar 2028 eingegangen. Deine Mitgliedschaft läuft jetzt bis zum 15. Januar 2029.\n\nDeine Rechnung SC-0042 ist angehängt.",
+      "action": "Meine Mitgliedschaft",
+      "window": "Deine Jahresmitgliedschaft",
+      "preheader": "Deine Zahlung ist eingegangen. Deine Rechnung ist angehängt."
+    }
+  },
+  "joining-receipt": {
+    "en": {
+      "label": "Joining contribution receipt",
+      "subject": "Your contribution receipt",
+      "heading": "Thanks for chipping in!",
+      "intro": "We received your one-time joining contribution of €5 on 15 January 2027. It helps cover our running costs.\n\nYour invoice SC-0042 is attached.",
+      "action": "",
+      "window": "Your contribution",
+      "preheader": "Your payment went through. Your invoice is attached."
+    },
+    "de": {
+      "label": "Beleg für den Beitrittsbeitrag",
+      "subject": "Dein Zahlungsbeleg",
+      "heading": "Danke für deinen Beitrag!",
+      "intro": "Dein einmaliger Beitrittsbeitrag von 5 € ist am 15. Januar 2027 eingegangen. Er hilft uns, die laufenden Kosten zu decken.\n\nDeine Rechnung SC-0042 ist angehängt.",
+      "action": "",
+      "window": "Dein Beitrag",
+      "preheader": "Deine Zahlung ist eingegangen. Deine Rechnung ist angehängt."
+    }
+  },
+  "card-expiring": {
+    "en": {
+      "label": "Saved card expiring",
+      "subject": "Your saved card expires soon",
+      "heading": "Time for a new card?",
+      "intro": "The card we have saved for your membership, ending in 4242, expires at the end of December 2027. Your membership renews on 15 January 2028.\n\nPlease add your new card before then so your renewal goes through.",
+      "action": "Update my card",
+      "window": "Payment details",
+      "preheader": "Add your new card before your membership renews."
+    },
+    "de": {
+      "label": "Gespeicherte Karte läuft ab",
+      "subject": "Deine gespeicherte Karte läuft bald ab",
+      "heading": "Zeit für eine neue Karte?",
+      "intro": "Die für deine Mitgliedschaft gespeicherte Karte mit den Endziffern 4242 läuft Ende Dezember 2027 ab. Deine Mitgliedschaft verlängert sich am 15. Januar 2028.\n\nBitte hinterlege vorher deine neue Karte, damit die Verlängerung klappt.",
+      "action": "Karte aktualisieren",
+      "window": "Zahlungsdaten",
+      "preheader": "Hinterlege deine neue Karte, bevor sich deine Mitgliedschaft verlängert."
+    }
   }
 }

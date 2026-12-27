@@ -22,14 +22,14 @@ export function publishingEmailScenario(kind: MembershipNotice) {
 }
 
 export function publishingEmailPayload(kind: MembershipNotice, details: NoticeDetails | undefined,
-  siteUrl: (path: string) => string, delayedRestoration = false) {
+  siteUrl: (path: string) => string, delayedRestoration = false, receipt?: string) {
   const scenario = publishingEmailScenario(kind);
   const variant = (locale: EmailLanguage) => {
     const de = locale === "de";
     const copy = membershipNoticeCopy(kind, de, details);
     const action = new URL(siteUrl(copy.path));
     if (de) action.searchParams.set("lang", "de");
-    return { subject: copy.heading, text: `${publishingEmailBody(kind, de, details, delayedRestoration)}\n\n${action.href}`,
+    return { subject: copy.heading, text: `${publishingEmailBody(kind, de, details, delayedRestoration)}${receipt ? `\n\n${receipt}` : ""}\n\n${action.href}`,
       actionUrl: action.href };
   };
   const locale = communityEmailLanguage;

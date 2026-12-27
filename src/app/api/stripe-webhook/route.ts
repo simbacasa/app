@@ -15,6 +15,14 @@ export async function POST(request: Request) {
     && event.data.object.metadata?.purpose === JOINING_PURPOSE) {
     const member = await recordJoiningPayment(event.data.object, new Date(event.created * 1000));
     if (member) after(() => onCommunityActivated(member));
+    const payer = event.data.object.client_reference_id;
+    if (payer) after(() => sendMembershipMail(new Date(), payer));
+    return Response.json({ received: true });
+  }
+  // Stripe can finish the invoice after the checkout. The receipt waits for it.
+  if (event.type === "invoice.paid" && event.data.object.metadata?.purpose === JOINING_PURPOSE) {
+    const payer = event.data.object.metadata.userId;
+    if (payer) after(() => sendMembershipMail(new Date(), payer));
     return Response.json({ received: true });
   }
   if (event.type === "customer.updated") {

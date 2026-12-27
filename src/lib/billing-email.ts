@@ -86,6 +86,9 @@ async function withCreditNote(text: string, design?: EmailDesign) {
   };
 }
 
+/** A file made here, base64 encoded. */
+export type EmailAttachment = { name: string; content: string };
+
 /** Include accepted dispatches to reconcile a crash before the parent record was marked sent. */
 export function billingDispatchReady(dispatch: { state: PgColumn; retryAt: PgColumn }, now: Date) {
   return or(eq(dispatch.state, "accepted"), and(inArray(dispatch.state, emailRetryStates), lte(dispatch.retryAt, now)));
@@ -112,15 +115,15 @@ export async function emailWaiting(key: string) {
   return Boolean(dispatch && isEmailDispatchRetry(dispatch.state));
 }
 
-export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign) {
+export async function sendBillingEmail(key: string, to: string, subject: string, text: string, design?: EmailDesign, attachment?: EmailAttachment) {
   if (!billingEmailConfigured() || !billingEmailAllowed(to)) return false;
-  return sendTransactionalEmail(key, to, subject, text, design);
+  return sendTransactionalEmail(key, to, subject, text, design, attachment);
 }
 
 // Callers decide who may receive mail: sendBillingEmail and sendAccountEmail.
 // Subjects are sent exactly as written, with no test mark, so staging mail matches production
 // (decided by Ezequiel on 19 Dec 2026: staging testers know they are on staging).
-async function sendTransactionalEmail(key: string, to: string, subject: string, message: string, layout?: EmailDesign) {
+async function sendTransactionalEmail(key: string, to: string, subject: string, message: string, layout?: EmailDesign, attachment?: EmailAttachment) {
   const db = getDb();
   const attemptedAt = new Date();
   const [claim] = await db.insert(billingEmailDispatches)
@@ -138,7 +141,7 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
   let retryAt: Date | null = null;
   let providerReference: string | null = null;
   try {
-    const { text, design, file } = await withCreditNote(message, layout);
+    const { text, design, file = attachment } = await withCreditNote(message, layout);
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
     const artwork = design && emailArtwork[design.scenario];

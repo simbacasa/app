@@ -12,7 +12,8 @@ import { siteUrl } from "./bot";
 import { todayInBerlin } from "./dates";
 
 export type PublishingJourney = { attempt: string; kind: "offer" | "search" };
-type EventDetails = NoticeDetails & { notice: MembershipNotice; journey?: PublishingJourney; decision?: MembershipNotice; restored?: { kind: "offer" | "search"; id: number }[] };
+type EventDetails = NoticeDetails & { notice: MembershipNotice; journey?: PublishingJourney; decision?: MembershipNotice; restored?: { kind: "offer" | "search"; id: number }[];
+  receipt?: { invoice: string; text: string } };
 
 export function publishingJourney(value: unknown): PublishingJourney | undefined {
   if (!value || typeof value !== "object") return;
@@ -93,7 +94,8 @@ async function decide(key: string) {
       // The email dispatcher applies the existing staging allowlist and delivery deduplication.
       await tx.insert(membershipBillingMail).values({
         userId: event.userId, key: `mail:${event.key}`, kind: "publishing-notice", periodAt: new Date(),
-        payload: publishingEmailPayload(details.decision, details, siteUrl, details.notice === "restored"),
+        payload: { ...publishingEmailPayload(details.decision, details, siteUrl, details.notice === "restored", details.receipt?.text),
+          invoice: details.receipt?.invoice },
       }).onConflictDoNothing();
     }
     await tx.update(membershipBillingEvents).set({ details }).where(eq(membershipBillingEvents.key, key));

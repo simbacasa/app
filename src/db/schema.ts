@@ -822,9 +822,10 @@ export const membershipSupportContacts = pgTable("membership_support_contacts", 
 export const membershipBillingMail = pgTable("membership_billing_mail", {
   key: text("key").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date", "publishing-notice"] }).notNull(),
+  kind: text("kind", { enum: ["30", "7", "paid", "failed", "failed-7", "ended-unpaid", "cancelled", "contract", "refund", "cancellation-date", "publishing-notice", "receipt", "card-expiring"] }).notNull(),
   periodAt: timestamp("period_at", { withTimezone: true }).notNull(),
-  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string; design?: EmailDesign }>(),
+  /** `invoice`: the payment whose invoice is attached, as a renewal reference or a Checkout Session id. */
+  payload: jsonb("payload").$type<{ subject: string; text: string; recipient?: string; design?: EmailDesign; invoice?: string }>(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
 

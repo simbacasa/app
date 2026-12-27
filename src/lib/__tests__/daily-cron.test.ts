@@ -17,6 +17,7 @@ vi.mock("@/lib/invitation-notices", () => ({ sendInvitationNotices: ok("sendInvi
 vi.mock("@/lib/publishing-extraction-limit", () => ({ prunePublishingExtractions: ok("prunePublishingExtractions") }));
 vi.mock("@/lib/membership-turnover", () => ({ turnoverReview: () => ({ missing: false, stale: false, level: "none", years: [] }) }));
 vi.mock("@/lib/membership-renewal", () => ({ closeUnpaidRenewals: ok("closeUnpaidRenewals"), reconcileRecurringMemberships: ok("reconcileRecurringMemberships") }));
+vi.mock("@/lib/card-expiry", () => ({ queueCardExpiryEmails: ok("queueCardExpiryEmails") }));
 vi.mock("@/lib/membership-declaration", () => ({ retryDeclarationConfirmations: ok("retryDeclarationConfirmations") }));
 vi.mock("@/lib/membership-contract", async importOriginal => ({
   ...await importOriginal<typeof import("../membership-contract")>(),

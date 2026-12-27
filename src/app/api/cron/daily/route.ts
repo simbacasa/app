@@ -16,6 +16,7 @@ import { prunePublishingExtractions } from "@/lib/publishing-extraction-limit";
 import { turnoverReview } from "@/lib/membership-turnover";
 import { syncSuspendedRenewals } from "@/lib/member-removal";
 import { closeUnpaidRenewals, reconcileRecurringMemberships } from "@/lib/membership-renewal";
+import { queueCardExpiryEmails } from "@/lib/card-expiry";
 import { retryDeclarationConfirmations } from "@/lib/membership-declaration";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { billingEmailDeliveryCounts } from "@/lib/billing-email";
@@ -99,6 +100,7 @@ export async function GET(request: Request) {
   await step("sendDailyMatchNotifications", sendDailyMatchNotifications, null);
   const billingEnabled = membershipPaymentsEnabled();
   const declarations = billingEnabled ? await step("retryDeclarationConfirmations", retryDeclarationConfirmations, null) : 0;
+  await step("queueCardExpiryEmails", () => queueCardExpiryEmails(), 0);
   const membershipEmails = await step("sendMembershipMail", () => sendMembershipMail(), null);
   const membershipEmailDelivery = billingEnabled ? await step("billingEmailDeliveryCounts", billingEmailDeliveryCounts, null) : {};
   const taxAlert = await step("taxTurnoverReview", async () => {

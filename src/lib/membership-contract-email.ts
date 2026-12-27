@@ -8,15 +8,16 @@ import { siteUrl } from "./bot";
 
 type ContractDetails = {
   locale: MembershipLocale; reference: string; version: string; terms: string;
-  amountCents: number; interval: "month" | "year"; startsAt: Date; renewsAt: Date;
+  amountCents: number; interval: "month" | "year"; startsAt: Date; renewsAt: Date; invoice?: string;
 };
 
-export function membershipContractEmail({ locale, reference, version, terms, amountCents, interval, startsAt, renewsAt }: ContractDetails) {
+export function membershipContractEmail({ locale, reference, version, terms, amountCents, interval, startsAt, renewsAt, invoice }: ContractDetails) {
   const de = locale === "de";
   const amount = contribution(amountCents, locale);
   // Our records keep the version on its own.
   const termsName = `${de ? "SimbaCasa-Mitgliedschaftsbedingungen" : "SimbaCasa Membership Terms"} (${version})`;
   return {
+    invoice,
     design: { scenario: "membership-contract", locale, actionUrl: siteUrl(`/profile/membership?lang=${locale}`), contractTerms: terms, summary: [
       { label: interval === "year" ? (de ? "Jahresbeitrag inkl. Steuern" : "Annual contribution incl. tax") : (de ? "Monatsbeitrag inkl. Steuern" : "Monthly contribution incl. tax"), value: amount },
       { label: de ? "Beginn" : "Membership starts", value: billingDate(startsAt, locale) },

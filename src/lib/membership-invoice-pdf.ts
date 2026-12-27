@@ -66,7 +66,7 @@ export function renderMembershipInvoice(invoice: Stripe.Invoice, lines: Stripe.I
     if (line) font("body", 10).text(line, x, doc.y, { width });
   }
   doc.moveDown();
-  title("Your membership invoice");
+  title(invoice.metadata?.purpose === "community-joining" ? "Your joining contribution" : "Your membership invoice");
   const summaryTop = doc.y;
   doc.rect(x, summaryTop, width, 51).fill(cream);
   font("display", 20).text(money(invoice.status === "paid" ? invoice.amount_paid : invoice.amount_remaining), x + 10, summaryTop + 8, { lineBreak: false });

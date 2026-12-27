@@ -4,6 +4,8 @@ import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } fro
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges, publishingMemberships } from "@/db/schema";
+import { invoiceFilename, invoiceForPayment, invoicePdf } from "./membership-invoice-records";
+import { reportError } from "./report-error";
 import { billingDate, contribution, unpaidEndsAt } from "./membership-contract";
 import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
 import { todayInBerlin } from "./dates";
@@ -16,6 +18,17 @@ export { sendBillingEmail } from "./billing-email";
 export function reminderKind(now: Date, renewal: Date): "30" | "7" | null {
   const days = todayInBerlin(renewal) - todayInBerlin(now);
   return days === 30 ? "30" : days === 7 ? "7" : null;
+}
+
+/** The invoice for a payment, or nothing while Stripe doesn't have it ready. */
+async function attachedInvoice(userId: string, reference: string) {
+  try {
+    const invoice = await invoiceForPayment(userId, reference);
+    if (invoice?.status !== "paid" || !invoice.number) return;
+    return { number: invoice.number, name: invoiceFilename(invoice), content: (await invoicePdf(invoice)).toString("base64") };
+  } catch (error) {
+    reportError(error, "Invoice for a receipt email");
+  }
 }
 
 export async function sendMembershipMail(now = new Date(), onlyUserId?: string) {
@@ -48,8 +61,10 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
 
   const dispatch = alias(billingEmailDispatches, "membership_mail_dispatch");
   const kinds: (typeof membershipBillingMail.$inferSelect)["kind"][] = [
-    "contract", "refund", "cancelled", "cancellation-date", "ended-unpaid", "publishing-notice",
+    "contract", "refund", "cancelled", "cancellation-date", "ended-unpaid", "publishing-notice", "receipt",
     "30", "7", "failed", "failed-7",
+    // Only the daily job has just checked that the card is still the saved one.
+    ...(onlyUserId ? [] : ["card-expiring" as const]),
   ];
   const queue = await db.select({ message: membershipBillingMail, member: membershipBilling, scheduled: membershipScheduledChanges, dispatchState: dispatch.state })
     .from(membershipBillingMail).leftJoin(membershipBilling, eq(membershipBillingMail.userId, membershipBilling.userId))
@@ -60,7 +75,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     .where(and(isNull(membershipBillingMail.sentAt), inArray(membershipBillingMail.kind, kinds),
       onlyUserId ? eq(membershipBillingMail.userId, onlyUserId) : undefined,
       or(isNotNull(membershipBillingMail.payload),
-        notInArray(membershipBillingMail.kind, ["contract", "refund", "cancellation-date", "publishing-notice"])),
+        notInArray(membershipBillingMail.kind, ["contract", "refund", "cancellation-date", "publishing-notice", "receipt", "card-expiring"])),
       billingRecipientCondition(sql`lower(coalesce(${membershipBillingMail.payload}->>'recipient', ${membershipBilling.email}))`),
       or(isNull(dispatch.key), billingDispatchReady(dispatch, now))))
     .orderBy(membershipBillingMail.periodAt).limit(onlyUserId ? 5 : 50);
@@ -105,13 +120,30 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     }
     if (payload) {
       const recipient = payload.recipient || member?.email;
-      if (recipient && await sendBillingEmail(key, recipient, payload.subject, payload.text, payload.design ?? design)) {
+      let { text } = payload;
+      let layout = payload.design ?? design;
+      let invoice: Awaited<ReturnType<typeof attachedInvoice>>;
+      if (payload.invoice && dispatchState !== "accepted") {
+        invoice = await attachedInvoice(message.userId, payload.invoice);
+        // A receipt is there to bring the invoice. The others are urgent, and the invoice is also on the membership page.
+        if (!invoice && kind === "receipt") continue;
+        const de = layout?.scenario === "membership-contract" && layout.locale === "de";
+        const line = invoice ? (de ? `Deine Rechnung ${invoice.number} ist angehängt.` : `Your invoice ${invoice.number} is attached.`)
+          : de ? "Deine Rechnung findest du unter „Meine Mitgliedschaft“." : "You can download your invoice under My membership.";
+        // Above the closing link, if there is one.
+        text = text.replace(/(\n\nhttps?:\S+)?$/, (link: string) => `\n\n${line}${link}`);
+        if (layout?.summary) layout = { ...layout, summary: [...layout.summary, { label: de ? "Rechnung" : "Invoice",
+          value: invoice ? `${invoice.number} (${de ? "angehängt" : "attached"})` : de ? "Unter „Meine Mitgliedschaft“" : "Under My membership" }] };
+      }
+      if (recipient && await sendBillingEmail(key, recipient, payload.subject, text, layout,
+        invoice && { name: invoice.name, content: invoice.content })) {
         await db.update(membershipBillingMail).set({ sentAt: now }).where(eq(membershipBillingMail.key, key));
         sent++;
       }
       continue;
     }
-    if (!member || kind === "contract" || kind === "refund" || kind === "cancellation-date" || kind === "publishing-notice") continue;
+    if (!member || kind === "contract" || kind === "refund" || kind === "cancellation-date" || kind === "publishing-notice"
+      || kind === "receipt" || kind === "card-expiring") continue;
     const edition = (locale: "en" | "de") => {
       const language = locale === "de" ? "?lang=de" : "";
       const actionUrl = siteUrl(`/profile/membership${language}`);
