@@ -77,3 +77,34 @@ it.each([
   expect(payload).toMatchObject({ from, subject: "Confirm your email address" });
   expect(payload).not.toHaveProperty("reply_to");
 });
+
+const creditNote = { number: "SC-1-CN-01", pdf: "https://pay.stripe.com/credit_notes/x/pdf" };
+const refundMail = () => {
+  const text = "Refund amount: €10.96";
+  return sendAccountEmail("refund:re_1", tester, "Refund", text, {
+    scenario: "refund-confirmed", locale: "en", creditNote, delivery: { en: { text }, de: { text: "Erstattung" } } });
+};
+
+it("attaches Stripe's credit note to our refund email", async () => {
+  env({ NODE_ENV: "development", VERCEL_ENV: "" });
+  const fetch = vi.fn(async (url: unknown, _init?: RequestInit) => String(url).startsWith("https://pay.stripe.com")
+    ? new Response("%PDF-1.7") : Response.json({ request_id: "ok" }));
+  vi.stubGlobal("fetch", fetch);
+  expect(await refundMail()).toBe(true);
+  const sent = JSON.parse(String(fetch.mock.calls[1][1]?.body));
+  expect(sent.attachments).toEqual([{
+    name: "simbacasa-credit-note-SC-1-CN-01.pdf", mime_type: "application/pdf", content: Buffer.from("%PDF-1.7").toString("base64"),
+  }]);
+  expect(sent.htmlbody).toContain("Your credit note SC-1-CN-01 is attached.");
+});
+
+it("sends the refund email with a link when the credit note can't be fetched", async () => {
+  env({ NODE_ENV: "development", VERCEL_ENV: "" });
+  const fetch = vi.fn(async (url: unknown, _init?: RequestInit) => String(url).startsWith("https://pay.stripe.com")
+    ? new Response("", { status: 500 }) : Response.json({ request_id: "ok" }));
+  vi.stubGlobal("fetch", fetch);
+  expect(await refundMail()).toBe(true);
+  const sent = JSON.parse(String(fetch.mock.calls[1][1]?.body));
+  expect(sent.attachments).toBeUndefined();
+  expect(sent.textbody).toContain(creditNote.pdf);
+});

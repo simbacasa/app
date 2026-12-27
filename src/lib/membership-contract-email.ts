@@ -1,4 +1,4 @@
-import { emailCatalogue, type EmailDesign } from "./transactional-email/render";
+import { emailCatalogue, type CreditNoteFile, type EmailDesign } from "./transactional-email/render";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { membershipBillingMail } from "@/db/schema";
@@ -44,7 +44,7 @@ export function membershipContractEmail({ locale, reference, version, terms, amo
 }
 
 export async function queueRefundEmail(db: Executor, userId: string, locale: MembershipLocale,
-  refund: { id: string; status: string | null; amount: number } | null,
+  refund: { id: string; status: string | null; amount: number; creditNote?: CreditNoteFile } | null,
   details: { reference: string; recipient?: string; withdrawal?: boolean }) {
   if (refund?.status !== "succeeded") return;
   const edition = (locale: MembershipLocale) => {
@@ -67,7 +67,8 @@ export async function queueRefundEmail(db: Executor, userId: string, locale: Mem
   const subject = emailCatalogue["refund-confirmed"][locale].subject;
   await db.insert(membershipBillingMail).values({
     key: `refund:${refund.id}`, userId, kind: "refund", periodAt: new Date(),
-    payload: { subject, text, recipient: details.recipient || undefined, design: { scenario: "refund-confirmed", locale, delivery } },
+    payload: { subject, text, recipient: details.recipient || undefined, 
+      design: { scenario: "refund-confirmed", locale, delivery, creditNote: refund.creditNote } },
   }).onConflictDoNothing();
 }
 

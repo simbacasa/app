@@ -435,7 +435,7 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       payment_intent: "pi_test", amount: 3750, metadata: { simbacasa_refund: "withdrawal-refund:in_test_refund" },
     }, { idempotencyKey: "withdrawal-refund:in_test_refund" });
     expect(api.creditNotes.create).toHaveBeenLastCalledWith({
-      invoice: "in_test_refund", amount: 3750, reason: "order_change",
+      invoice: "in_test_refund", amount: 3750, reason: "order_change", email_type: "none",
       refunds: [{ refund: "re_rest", amount_refunded: 3750 }],
       metadata: { simbacasa_refund: "re_rest" },
     }, { idempotencyKey: "membership-credit-note:re_rest" });
@@ -450,18 +450,22 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     });
     api.creditNotes.preview.mockResolvedValueOnce({ total: 2500, total_taxes: [{ amount: 399 }] })
       .mockResolvedValueOnce({ total: 1250, total_taxes: [{ amount: 200 }] });
-    await documentInvoiceRefund("in_original", { id: "re_full", amount: 2500 });
+    await documentInvoiceRefund("in_original", { id: "re_full", amount: 2500, status: "succeeded" });
     expect(api.creditNotes.create).toHaveBeenLastCalledWith(expect.objectContaining({
       lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", quantity: 1 }],
     }), { idempotencyKey: "membership-credit-note:re_full" });
-    await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250 });
+    await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250, status: "succeeded" });
     expect(api.creditNotes.create).toHaveBeenLastCalledWith(expect.objectContaining({
       lines: [{ type: "invoice_line_item", invoice_line_item: "il_taxed", amount: 1250 }],
     }), { idempotencyKey: "membership-credit-note:re_part" });
     api.creditNotes.list.mockReturnValueOnce([{ status: "issued", metadata: { simbacasa_refund: "re_part" } }]);
     const calls = api.creditNotes.create.mock.calls.length;
-    await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250 });
+    await documentInvoiceRefund("in_original", { id: "re_part", amount: 1250, status: "succeeded" });
     expect(api.creditNotes.create).toHaveBeenCalledTimes(calls);
+    // Our own email waits for the refund to succeed, so a pending one keeps Stripe's.
+    api.creditNotes.preview.mockResolvedValueOnce({ total: 1250, total_taxes: [{ amount: 200 }] });
+    await documentInvoiceRefund("in_original", { id: "re_slow", amount: 1250, status: "pending" });
+    expect(api.creditNotes.create).toHaveBeenLastCalledWith(expect.objectContaining({ email_type: "credit_note" }), expect.anything());
   });
 
   it("moves no money when Stripe can't document a taxed refund", async () => {

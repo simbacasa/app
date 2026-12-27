@@ -189,7 +189,7 @@ export async function deleteAccount(userId: string, hq?: {
   const { done, failed } = await processDeletionCleanup(plan.taskIds);
   if (plan.membership?.cents && plan.membership.email) {
     // The account and its mail queue are gone, so this is sent once, directly.
-    const mail = removalEmail(new Date(), plan.membership.cents, null);
+    const mail = removalEmail(new Date(), plan.membership.cents, null, plan.membership.creditNote);
     const key = `member-deleted:${plan.membership.refundId}`;
     const sent = await sendBillingEmail(key, plan.membership.email, mail.subject, mail.text, mail.design)
       .catch(() => { console.warn("The refund email for a deleted member could not be sent."); return false; });

@@ -40,14 +40,14 @@ describe("automated communication languages", () => {
     const email = renderDeliveryEmail({ scenario: "withdrawal-received", locale: "de", delivery: {
       en: { text: "Reference: WD-42" }, de: { text: record },
     } }, record);
-    expect(email.text).toBe("Reference: WD-42");
+    expect(email.text).toMatch(/^Reference: WD-42\n\nSpace Time Studios UG .*director/);
     expect(email.html).toContain('<html lang="en">');
     expect(email.html).not.toContain(record);
   });
 
   it("keeps historical German-only declarations intact without a placeholder", () => {
     const email = renderDeliveryEmail({ scenario: "withdrawal-received", locale: "de" }, "Vorgang: WD-42");
-    expect(email.text).toBe("Vorgang: WD-42");
+    expect(email.text).toMatch(/^Vorgang: WD-42\n\nSpace Time Studios UG .*Geschäftsführer/);
     expect(email.html).toContain('<html lang="de">');
     expect(email.html).not.toContain("English section");
   });
