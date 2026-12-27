@@ -71,23 +71,10 @@ export function periodLabel(period: Period) {
   return period.months === 1 ? "1 month" : period.months === 24 ? "2 years" : `${period.months} months`;
 }
 
-export type RetentionMode = "off" | "list" | "delete";
-
 /**
- * Staging lists what would go and deletes nothing. The live site does nothing until
- * DATA_RETENTION_MODE is set, because a deletion can't be undone.
- */
-export function retentionMode(env: Record<string, string | undefined> = process.env): RetentionMode {
-  const chosen = env.DATA_RETENTION_MODE;
-  if (chosen === "off" || chosen === "list" || chosen === "delete") return chosen;
-  const live = env.VERCEL_ENV === "production" || env.APP_ENV === "production";
-  return live ? "off" : "list";
-}
-
-/**
- * Stored photos without an account are only deleted from the bucket named here. If staging and the
- * live site ever shared a bucket, each would take the other's photos for leftovers.
+ * Stored photos without an account are only deleted on the live site. Staging and local testing share
+ * a bucket, so each would take the other's photos for leftovers.
  */
 export function photoSweepAllowed(env: Record<string, string | undefined> = process.env) {
-  return retentionMode(env) === "delete" && Boolean(env.R2_BUCKET) && env.DATA_RETENTION_PHOTO_BUCKET === env.R2_BUCKET;
+  return env.VERCEL_ENV === "production";
 }

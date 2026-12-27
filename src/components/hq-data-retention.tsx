@@ -4,15 +4,14 @@ import { getDb } from "@/db";
 import { keptContractEmails } from "@/db/schema";
 import { currentHqAdmin, hqCanReadConcerns } from "@/lib/hq-session";
 import { concernsToReview, leftoverPhotos, longSuspensions, retentionOverview } from "@/lib/data-retention";
-import { photoSweepAllowed, retentionMode } from "@/lib/data-retention-policy";
+import { photoSweepAllowed } from "@/lib/data-retention-policy";
 
 const date = (value: Date) => value.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
 const member = (id: string) => `/admin?${new URLSearchParams({ view: "members", member: id })}#member-detail`;
 
-/** For owners: how long each kind of data is kept and exactly what the daily clean-up would delete today. */
+/** For owners: how long each kind of data is kept and exactly what the next daily clean-up deletes. */
 export async function HqDataRetention() {
   const now = new Date();
-  const mode = retentionMode();
   const admin = await currentHqAdmin();
   const [rules, suspended, concerns, photos, emails] = await Promise.all([
     retentionOverview(now), longSuspensions(now), admin && hqCanReadConcerns(admin) ? concernsToReview(now) : [],
@@ -22,10 +21,7 @@ export async function HqDataRetention() {
   const due = rules.reduce((total, rule) => total + rule.due, 0);
   return <div className="space-y-6">
     <p className="border border-petrol bg-paper p-4" role="status">
-      {mode === "delete" ? "Automatic deletion is on. Everything due is deleted once a day and can’t be brought back."
-        : mode === "list" ? "Automatic deletion is off. This page only lists what would go. Nothing is deleted."
-        : "Automatic deletion is off."}
-      {" "}<strong>{due === 0 ? "Nothing is due today." : `${due} ${due === 1 ? "record is" : "records are"} due today.`}</strong>
+      Everything due is deleted once a day and can’t be brought back.{" "}<strong>{due === 0 ? "Nothing is due today." : `${due} ${due === 1 ? "record is" : "records are"} due today.`}</strong>
     </p>
 
     {suspended.length > 0 && <section aria-labelledby="long-suspensions">
@@ -51,7 +47,7 @@ export async function HqDataRetention() {
         </div>
         <p className="text-ink-muted">{rule.period} · {rule.kept} on record{rule.next && ` · next on ${date(rule.next)}`}</p>
         {rule.records.length > 0 && <details open={rule.records.length <= 10} className="mt-2">
-          <summary className="v6-link cursor-pointer">{mode === "delete" ? "Due" : "Would go"}{rule.due > rule.records.length && `, first ${rule.records.length}`}</summary>
+          <summary className="v6-link cursor-pointer">Due{rule.due > rule.records.length && `, first ${rule.records.length}`}</summary>
           <ul className="mt-1 space-y-1">{rule.records.map(record => <li key={record.id} className="break-words">
             {record.owner ? <Link className="v6-link" href={member(record.owner)}>{record.label}</Link> : record.label} · since {date(record.since)}
           </li>)}</ul>
@@ -63,7 +59,7 @@ export async function HqDataRetention() {
       <h2 id="leftover-photos" className="v6-h2">Photos without an account</h2>
       {photos ? <>
         <p className="text-sm">{photos.keys.length} of {photos.stored} uploaded photos belong to accounts that no longer exist. Storage: {photos.bucket}.</p>
-        <p className="text-sm text-ink-muted">{photoSweepAllowed() ? "They are deleted with the daily clean-up." : "They stay until deletion is switched on for this storage."}</p>
+        <p className="text-sm text-ink-muted">{photoSweepAllowed() ? "They are deleted with the daily clean-up." : "They are only deleted on the live site, because the test site shares its storage with local testing."}</p>
         {photos.keys.length > 0 && <details className="mt-2 text-sm">
           <summary className="v6-link cursor-pointer">Show the files{photos.keys.length > 200 && ", first 200"}</summary>
           <ul className="mt-1 space-y-1">{photos.keys.slice(0, 200).map(key => <li key={key} className="break-all">{key}</li>)}</ul>

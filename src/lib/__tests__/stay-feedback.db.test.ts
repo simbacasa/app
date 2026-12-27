@@ -214,7 +214,6 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
   it("deletes closed concerns after six months, never open or held ones, and reminds HQ of old open ones", async () => {
     const { saveFeedback, markFeedbackHandled, holdConcern, releaseConcern } = await lib();
     const { concernsToReview, runDataRetention } = await import("@/lib/data-retention");
-    vi.stubEnv("DATA_RETENTION_MODE", "delete");
     const id = await stay();
     const save = async (note: string) => {
       const saved = await saveFeedback(id, "itest_guest", "not_right", note, END_MOMENT, true);
