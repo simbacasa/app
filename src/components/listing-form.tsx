@@ -364,7 +364,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       return;
     }
     if (hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts)) {
-      issue("publishing-mandatory-costs", "Describe the additional mandatory costs.");
+      issue("publishing-mandatory-costs", "Say what the additional mandatory costs are for.");
       return;
     }
     if (fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1)) {
@@ -547,7 +547,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           (openEnded ? !openStart : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
           ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
           utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
-          hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Describe the additional mandatory costs.", target: "publishing-mandatory-costs", step: 0 },
+          hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Say what the additional mandatory costs are for.", target: "publishing-mandatory-costs", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
   function hint(target: string) {
     const issue = reviewExtraction && clarifications.find(item => item.target === target);
@@ -831,7 +831,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </label>}
             {availableRateFields.filter((rate) => rate.unit === primaryRate || rate.value ||
               (showOtherRates && primaryRate !== "total" && rate.unit !== "total")).map((rate) => (
-              <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value} onChange={(value) => {
+              <RateField key={rate.unit} label={rate.unit === "total" ? rate.label : `Rent per ${rate.unit}`} symbol={symbol} value={rate.value} onChange={(value) => {
                 if (rate.unit === primaryRate) setRentUnit(rate.unit);
                 rate.update(value);
               }} />
@@ -849,37 +849,40 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               value={utilityStatus ?? ""} onChange={value => setUtilityStatus(utilityStatuses.find(status => status === value) ?? null)}
               options={[{ value: "", label: "Choose an answer" }, ...utilityStatuses.map(status => ({ value: status, label: utilityLabels[status] }))]} />
           </label>
-          <div className="space-y-2">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-petrol">
-              <input type="checkbox" checked={hasAdditionalMandatoryCosts} aria-controls={hasAdditionalMandatoryCosts ? "publishing-mandatory-costs" : undefined}
-                onChange={event => setHasAdditionalMandatoryCosts(event.target.checked)} />
-              Are there any additional mandatory costs?
-            </label>
-            {hasAdditionalMandatoryCosts && <div>
-              <label className="label" htmlFor="publishing-mandatory-costs">Additional mandatory costs</label>
+          <label>
+            <span className="label">Are there any additional mandatory costs?</span>
+            <RetroDropdown label="Are there any additional mandatory costs?" className="flex w-full"
+              value={hasAdditionalMandatoryCosts ? "yes" : "no"} onChange={value => setHasAdditionalMandatoryCosts(value === "yes")}
+              options={[{ value: "no", label: "No" }, { value: "yes", label: "Yes" }]} />
+          </label>
+          {utilityStatus && utilityStatus !== "included" && <p className="text-xs text-ink-muted sm:col-span-2">
+            The listing will show that {utilityStatus === "partly_included" ? "some utilities are excluded" : "utilities are excluded"} from the rent.
+            If any separate utility charges are mandatory, choose “Yes” for additional mandatory costs and add them.
+          </p>}
+          {hasAdditionalMandatoryCosts && <>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="publishing-mandatory-costs">What are the costs for?</label>
               {hint("publishing-mandatory-costs")}
               <input id="publishing-mandatory-costs" className="field" maxLength={500} required value={mandatoryCosts}
-                onChange={event => setMandatoryCosts(event.target.value)} placeholder="Amount and how often it is due" />
-              <div className="mt-2 grid gap-2">
-                <label className="label" htmlFor="publishing-recurring-cost">Recurring costs outside rent (optional)</label>
-                <div className="flex flex-wrap gap-2">
-                  <input id="publishing-recurring-cost" className="field min-w-0 flex-1" type="number" min="0.01" step="0.01"
-                    value={recurringCost} onChange={event => setRecurringCost(event.target.value)} />
-                  <RetroDropdown label="Recurring costs frequency" value={recurringCostPeriod}
-                    onChange={value => { if (value === "night" || value === "week" || value === "month") setRecurringCostPeriod(value); }}
-                    options={[{ value: "night", label: "Per night" }, { value: "week", label: "Per week" }, { value: "month", label: "Per month" }]} />
-                </div>
-                <p className="text-xs text-ink-muted">Enter the total of all mandatory recurring costs in {currency}. Leave out anything already in the rent and any refundable deposit.</p>
-                <label className="label" htmlFor="publishing-one-time-cost">One-time mandatory charge (optional)</label>
-                <input id="publishing-one-time-cost" className="field" type="number" min="0.01" step="0.01"
-                  value={oneTimeCost} onChange={event => setOneTimeCost(event.target.value)} />
+                onChange={event => setMandatoryCosts(event.target.value)} placeholder="Cleaning" />
+            </div>
+            <div>
+              <label className="label" htmlFor="publishing-recurring-cost">Regular costs (optional)</label>
+              <div className="flex flex-wrap gap-2">
+                <input id="publishing-recurring-cost" className="field min-w-0 flex-1" type="number" min="0.01" step="0.01"
+                  value={recurringCost} onChange={event => setRecurringCost(event.target.value)} />
+                <RetroDropdown label="How often regular costs are due" value={recurringCostPeriod}
+                  onChange={value => { if (value === "night" || value === "week" || value === "month") setRecurringCostPeriod(value); }}
+                  options={[{ value: "night", label: "Per night" }, { value: "week", label: "Per week" }, { value: "month", label: "Per month" }]} />
               </div>
-            </div>}
-            {utilityStatus && utilityStatus !== "included" && <p className="text-xs text-ink-muted">
-              The listing will show that {utilityStatus === "partly_included" ? "some utilities are excluded" : "utilities are excluded"} from the rent.
-              If any separate utility charges are mandatory, select the checkbox and describe them.
-            </p>}
-          </div>
+              <p className="mt-2 text-xs text-ink-muted">Enter the total of all mandatory regular costs in {currency}. Leave out anything already in the rent and any refundable deposit.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="publishing-one-time-cost">One-time cost (optional)</label>
+              <input id="publishing-one-time-cost" className="field" type="number" min="0.01" step="0.01"
+                value={oneTimeCost} onChange={event => setOneTimeCost(event.target.value)} />
+            </div>
+          </>}
         </div>
         <div className="pt-2">
           <label className="label" htmlFor="deposit">Deposit ({symbol}, 0 for none)</label>
@@ -1020,13 +1023,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 function RateField({ label, symbol, value, onChange }:
   { label: string; symbol: string; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-24 shrink-0 text-sm text-ink-soft">{label}</span>
-      <div className="relative flex-1 sm:max-w-40">
+    <label className="block">
+      <span className="label">{label}</span>
+      <div className="relative">
         <input suppressHydrationWarning aria-label={label} type="number" min={0} step="0.01" className="field pr-12" value={value}
                placeholder="Optional" onChange={(e) => onChange(e.target.value)} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
       </div>
-    </div>
+    </label>
   );
 }

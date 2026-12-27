@@ -135,7 +135,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
       allowPublicSharing: z.boolean().optional(),
     })
     .refine((listing) => listing.hasAdditionalMandatoryCosts !== true || Boolean(mandatoryCostDetails(listing.mandatoryCosts)), {
-      message: "Describe the additional mandatory costs.",
+      message: "Say what the additional mandatory costs are for.",
       path: ["mandatoryCosts"],
     })
     .transform(({ hasAdditionalMandatoryCosts, ...listing }) => ({
