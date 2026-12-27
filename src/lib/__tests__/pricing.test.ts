@@ -67,7 +67,7 @@ describe("quote for a stay", () => {
   it("works when only one rate is quoted", () => {
     const q = quoteForStay(p(null, null, 90000), 45)!;
     expect(q.period).toBe("month");
-    expect(q.totalCents).toBe(180000); // two months
+    expect(q.totalCents).toBe(135000); // a month and a half
   });
 
   it("reports the per-night cost of the chosen option", () => {

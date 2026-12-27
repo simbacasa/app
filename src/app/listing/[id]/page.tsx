@@ -25,7 +25,7 @@ import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
-import { requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
+import { requireNotBlocked, requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
 import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
@@ -73,7 +73,7 @@ export default async function ListingPage({ params, searchParams }: {
 
   const viewer = await currentUser();
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/listing/${id}`, from) })}`);
-  if (viewer.isBanned) notFound();
+  requireNotBlocked(viewer, withMyPostsOrigin(`/listing/${id}`, from), de);
   requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/listing/${id}`, from), locale === "de");
   const listing = await getListing(id);
   if (!listing || listing.status === "draft") notFound();

@@ -17,6 +17,8 @@ export interface ExploreHome extends ShowcaseHome {
   utilityStatus: typeof listings.$inferSelect.utilityStatus;
   recurringMandatoryCost: typeof listings.$inferSelect.recurringMandatoryCost;
   oneTimeMandatoryCostCents: typeof listings.$inferSelect.oneTimeMandatoryCostCents;
+  /** The viewer's own home. */
+  own: boolean;
   neighbourhood: string | null;
   city: string; country: string; lat: number; lng: number;
   propertyDetails: typeof listings.$inferSelect.propertyDetails;
@@ -36,7 +38,7 @@ function utilitiesIncluded(row: Pick<typeof listings.$inferSelect, "utilityStatu
 const { description, privateAddress, location, correctionBaseline, ...homeFields } = getTableColumns(listings);
 
 /** Every eligible published home, newest first, with its cover photo. */
-export async function exploreHomes(): Promise<ExploreHome[]> {
+export async function exploreHomes(viewerId?: string): Promise<ExploreHome[]> {
   const db = getDb();
   const eligible = await db.select({ listing: homeFields }).from(listings).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
     .orderBy(desc(listings.createdAt), desc(listings.id));
@@ -51,7 +53,7 @@ export async function exploreHomes(): Promise<ExploreHome[]> {
   ]);
   const galleries = listingPhotoGroups(photos);
   return rows.map((r) => ({
-    id: r.id, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)?.[0] ?? null,
+    id: r.id, own: r.hostId === viewerId, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)?.[0] ?? null,
     fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
     mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents,
     roomType: r.roomType, flatmateCount: r.flatmateCount, createdAt: Number(r.createdAt), city: r.city, country: r.country, ...areaPoint(r),

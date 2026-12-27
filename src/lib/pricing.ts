@@ -158,10 +158,10 @@ function shortStayCost(p: Prices, nights: number): { totalCents: number; period:
 
 /**
  * The best-value way to price a specific stay, as hosts actually bill:
- * whole calendar months (see splitStay), then the left-over nights by the
- * week and/or night, or as one more month if that is cheaper or the only
- * rate. A 9-night stay on a weekly-only rate costs two weeks; 5 nights at
- * a monthly-only place cost a month. Pass the dates where known; a bare
+ * whole calendar months (see splitStay), then the left-over nights as a share
+ * of their month, or by the week and/or night if that is cheaper. A 9-night
+ * stay on a weekly-only rate costs two weeks; 5 nights at a monthly-only
+ * place cost a month, because there is no full month to add them to. Pass the dates where known; a bare
  * number of nights uses 28 to 31 nights a month.
  */
 export function quoteForStay(p: Prices, stay: number | StaySpan): StayQuote | null {
@@ -175,7 +175,8 @@ export function quoteForStay(p: Prices, stay: number | StaySpan): StayQuote | nu
   const month = p.priceMonthCents;
   if (month !== null) {
     const rest = split.restNights;
-    options.push({ totalCents: month * (split.months + (rest > 0 ? 1 : 0)), period: "month" });
+    const share = split.months > 0 ? rest / split.restMonthNights : rest > 0 ? 1 : 0;
+    options.push({ totalCents: month * (split.months + share), period: "month" });
     const restCost = shortStayCost(p, rest);
     if (split.months > 0 && rest > 0 && restCost && (p.priceNightCents !== null || p.priceWeekCents !== null)) {
       options.push({ totalCents: month * split.months + restCost.totalCents, period: "month" });
@@ -257,6 +258,11 @@ export function budgetPerNight(cents: number, period: PricePeriod, stay?: number
   return (cents * periodsInStay(period, stay)) / nights;
 }
 
+/** A home at exactly the budget fits: sharing out a month leaves differences far below a cent. */
+export function withinBudget(cents: number, limitCents: number): boolean {
+  return cents <= limitCents + 0.001;
+}
+
 /** Nights one budget period stands for in this stay (for "€X/month over"). */
 export function nightsPerPeriod(period: PricePeriod, stay: number | StaySpan): number {
   const nights = splitStay(stay).nights;
@@ -266,7 +272,7 @@ export function nightsPerPeriod(period: PricePeriod, stay: number | StaySpan): n
 
 /**
  * What a listing costs per night for this stay, as it would be billed
- * (quoteForStay: whole periods, best value). This, not the cheapest rate,
+ * (quoteForStay, best value). This, not the cheapest rate,
  * is what a budget is compared with: a place quoting only €900/month isn't
  * within a €40/night budget for a 5-night stay.
  */

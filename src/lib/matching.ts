@@ -20,7 +20,7 @@
 import { formatMoney } from "./currency";
 import { dateFormatter, formatRange, fromDayNumber } from "./dates";
 import { fitShare } from "./fit-meter";
-import { NIGHTS_IN, type BudgetPeriod } from "./pricing";
+import { NIGHTS_IN, type BudgetPeriod, withinBudget } from "./pricing";
 
 /* -------------------------------------------------------------- tuning */
 
@@ -151,7 +151,7 @@ export function isExactMatch(host: HostTerms, criteria: SearchCriteria): boolean
   if (nights < 1) return false;
   if (host.maxGuests !== null && criteria.guests !== null && host.maxGuests < criteria.guests) return false;
   if (criteria.maxPricePerNightCents !== null &&
-      host.pricePerNightCents > criteria.maxPricePerNightCents) return false;
+      !withinBudget(host.pricePerNightCents, criteria.maxPricePerNightCents)) return false;
   if (!hostAcceptsLength(host, nights)) return false;
   return host.blocks.some((b) => blockContains(b, criteria.stay));
 }
@@ -221,7 +221,7 @@ export function scoreNearMiss(host: HostTerms, criteria: SearchCriteria): NearMi
 
   // --- budget and capacity -------------------------------------------
   if (criteria.maxPricePerNightCents !== null &&
-      host.pricePerNightCents > criteria.maxPricePerNightCents) {
+      !withinBudget(host.pricePerNightCents, criteria.maxPricePerNightCents)) {
     shortfalls.push({
       kind: "overBudget",
       overByCents: host.pricePerNightCents - criteria.maxPricePerNightCents,

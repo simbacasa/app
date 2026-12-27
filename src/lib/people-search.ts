@@ -22,7 +22,7 @@ import { mergeBlocks } from "./blocks";
  * budget that falls short make a near match, with the reason, as on Places.
  */
 import { formatRange } from "./dates";
-import { budgetPerNight, formatRate, quoteForStay, stayPricePerNight, totalBudgetForStay, type FixedStayPrice, type Prices, type PricePeriod } from "./pricing";
+import { budgetPerNight, formatRate, quoteForStay, stayPricePerNight, totalBudgetForStay, withinBudget, type FixedStayPrice, type Prices, type PricePeriod } from "./pricing";
 import { budgetPerNightCents, SEARCH_RADIUS_M, type HousingRequest } from "./requests";
 
 export type PeopleRequest = Pick<HousingRequest,
@@ -185,7 +185,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
           if (quoted === undefined) {
             unknown = true;
             reasons.push(de ? "Die Gesamtmiete für diese Daten ist unbekannt." : "The total rent for these dates is unknown.");
-          } else if (quoted > total * exchangeFactor) {
+          } else if (!withinBudget(quoted, total * exchangeFactor)) {
             reasons.push(`${indicative ? "≈ " : ""}Budget ${formatRate(total, "total", r.currency, locale)}, ${de ? "unter deinem Gesamtpreis" : "under your total price"}`);
             priceShare = total * exchangeFactor / quoted;
           }
