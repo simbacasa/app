@@ -17,7 +17,7 @@ export function CommunityActivationWindow({ de, active = false, centred = active
         <img src={`${scene}-poster.png`} alt="" width={270} height={90}
              className="block h-auto w-full [image-rendering:pixelated]" />
       </picture>
-      <div className="mt-2 space-y-3" lang={de ? "de" : "en"}>
+      <div className={active ? "mt-7 space-y-7 sm:mt-8 sm:space-y-8" : "mt-2 space-y-3"} lang={de ? "de" : "en"}>
         <h1 id="community-activation-heading" className="v6-h1 text-balance text-center">{heading}</h1>
         {children}
       </div>
