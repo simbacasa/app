@@ -1,12 +1,13 @@
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { searchAlertPreferenceAllowed } from "@/lib/search-alert-settings";
 import { removeAddressesFromSearch } from "@/lib/address-check";
-import { comparableCopy, searchCorrection } from "@/lib/listing-edit-entitlement";
+import { comparableCopy, keepsLaunchSearch, searchCorrection } from "@/lib/listing-edit-entitlement";
 import { after } from "next/server";
 import { syncSearchPost } from "@/lib/bot";
 import { eq } from "drizzle-orm";
-import { setRequestStatus, getRequest, updateRequest, deleteRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
+import { setRequestStatus, getRequest, updateRequest, isActiveRequest, changeSearchPeriod, SearchPeriodError } from "@/lib/requests";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
+import { deleteOwnPost } from "@/lib/reported-post";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { getDb } from "@/db";
 import { housingRequests } from "@/db/schema";
@@ -119,6 +120,10 @@ export async function PUT(
     const saved = await publishWithinLimit("search", user.id,
       {
         postId: id, isAlreadyActive: (tx) => isActive(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx),
+        keepsLaunchPost: async (tx) => {
+          const current = await getRequest(id, tx);
+          return Boolean(current && keepsLaunchSearch(current, data));
+        },
         isFreeCorrection: async (tx) => {
           const current = await getRequest(id, tx);
           return Boolean(current && searchCorrection(current, data, addresses));
@@ -153,13 +158,13 @@ export async function DELETE(
   try {
     const user = await requireApprovedMember();
     const id = Number((await params).id);
-    if (!(await deleteRequest(id, user.id))) {
+    if (!(await deleteOwnPost("search", id, user.id))) {
       return Response.json({ error: "Not found." }, { status: 404 });
     }
     after(() => syncSearchPost(id));
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't delete that." }, { status: 500 },
     );
   }

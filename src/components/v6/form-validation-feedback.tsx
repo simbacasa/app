@@ -12,6 +12,29 @@ function fieldIsGerman(field: HTMLElement) {
     || new URLSearchParams(window.location.search).get("lang") === "de";
 }
 
+function limitCopy(field: HTMLInputElement, de: boolean): string | null {
+  const { validity, min, max, type } = field;
+  if (type === "date") {
+    const day = (value: string) => new Intl.DateTimeFormat(de ? "de-DE" : "en-GB", { dateStyle: "long", timeZone: "UTC" })
+      .format(new Date(`${value}T00:00:00Z`));
+    if (validity.badInput) return de ? "Gib ein vollständiges Datum ein." : "Enter a full date.";
+    if (validity.rangeUnderflow) return de ? `Wähle den ${day(min)} oder einen späteren Tag.` : `Choose ${day(min)} or later.`;
+    if (validity.rangeOverflow) return de ? `Wähle den ${day(max)} oder einen früheren Tag.` : `Choose ${day(max)} or earlier.`;
+  }
+  if (type === "number") {
+    const number = (value: string) => new Intl.NumberFormat(de ? "de-DE" : "en-GB").format(Number(value));
+    if (validity.badInput) return de ? "Gib eine Zahl ein." : "Enter a number.";
+    if (validity.rangeUnderflow) return Number(min) > 0 && Number(min) < 1
+      ? (de ? "Gib einen Betrag über 0 ein." : "Enter an amount above 0.")
+      : (de ? `Gib ${number(min)} oder mehr ein.` : `Enter ${number(min)} or more.`);
+    if (validity.rangeOverflow) return de ? `Gib höchstens ${number(max)} ein.` : `Enter ${number(max)} or less.`;
+    if (validity.stepMismatch) return Number(field.step || 1) < 1
+      ? (de ? "Gib höchstens zwei Nachkommastellen ein." : "Use no more than two decimal places.")
+      : (de ? "Gib eine ganze Zahl ein." : "Enter a whole number.");
+  }
+  return null;
+}
+
 function validationCopy(field: Field, de: boolean): string {
   const { validity } = field;
   if (validity.customError) return field.validationMessage;
@@ -20,6 +43,10 @@ function validationCopy(field: Field, de: boolean): string {
     if (validity.typeMismatch && field.type === "url") return de ? "Gib eine gültige Webadresse ein." : "Enter a valid web address.";
     if (validity.valueMissing && field.type === "checkbox") return de ? "Setze hier ein Häkchen." : "Tick this box to continue.";
     if (validity.valueMissing && field.type === "file") return de ? "Wähle eine Datei aus." : "Choose a file.";
+  }
+  if (field instanceof HTMLInputElement && !validity.valueMissing) {
+    const limit = limitCopy(field, de);
+    if (limit) return limit;
   }
   if (!validity.valueMissing) return field.validationMessage;
 
@@ -99,7 +126,7 @@ export function FormValidationFeedback() {
         const picker = field.closest("[data-validation-picker]");
         const choice = field instanceof HTMLInputElement && ["radio", "checkbox"].includes(field.type)
           ? field.closest("label") : null;
-        if (field.matches("input, textarea, select")) (picker ?? choice ?? field).after(inlineMount);
+        if (field.matches("input, textarea, select, button")) (picker ?? choice ?? field).after(inlineMount);
         else (field.closest("[data-validation-anchor]") ?? field).append(inlineMount);
         setAnchor(inlineMount);
         setMessage(message);

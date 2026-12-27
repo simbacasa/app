@@ -8,7 +8,7 @@ import Link from "next/link";
 import { draftsAnchor } from "@/lib/account-draft-types";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { InviteTrigger } from "@/components/invite-link";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
 import { MembershipWindowTitle } from "@/components/membership-management";
@@ -52,10 +52,12 @@ export function EditProfileTrigger({ profile, next, editProfile, photograph = fa
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref, draftKinds = [] }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref, draftKinds = [], paidMembership = false }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
   membershipContent?: ReactNode; membershipTitle?: string; membershipHref?: string; connectionVisibility?: boolean; invitationHidden?: boolean; supportHref?: string;
+  /** Deleting the account ends a paid membership without a refund. */
+  paidMembership?: boolean;
   /** One entry per unfinished draft. Private to the owner. */
   draftKinds?: ("offer" | "search")[];
 }) {
@@ -68,6 +70,11 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  const errorMessage = useRef<HTMLDivElement>(null);
+  // The message sits at the end of a scrolling window, so bring it into view.
+  useEffect(() => {
+    if (error) errorMessage.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   function close() {
     setOpen(false);
     setConfirming(false);
@@ -197,13 +204,20 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           {confirming ? <>
             <h3 className="v6-h2">{de ? "Konto endgültig löschen?" : "Delete your account permanently?"}</h3>
             <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reports you sent about others are kept without your name."}</p>
+            {paidMembership && <div className="mt-3 space-y-2 border border-petrol bg-paper p-3 text-sm">
+              <p className="font-medium">{de ? "Deine Mitgliedschaft endet sofort. Nicht genutzte Tage erstatten wir nicht." : "Your membership ends straight away and we don’t refund unused days."}</p>
+              <p>{de ? <>Möchtest du die bezahlte Zeit noch nutzen? Dann <Link href="/membership/cancel?lang=de" className="v6-link">kündige</Link> und lösche dein Konto später.</>
+                : <>Want to use the time you’ve paid for? <Link href="/membership/cancel?lang=en" className="v6-link">Cancel your membership</Link> and delete your account later.</>}</p>
+              <p>{de ? <>In den ersten 14 Tagen deiner Mitgliedschaft kannst du den <Link href="/membership/withdraw?lang=de" className="v6-link">Vertrag widerrufen</Link> und bekommst dein Geld zurück. Mach das am besten, bevor du dein Konto löschst.</>
+                : <>In the first 14 days of your membership you can <Link href="/membership/withdraw?lang=en" className="v6-link">withdraw from the contract</Link> and get your money back. It’s best to do that before you delete your account.</>}</p>
+            </div>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirming(false)}>{de ? "Konto behalten" : "Keep account"}</button>
               <button type="button" className="btn btn-danger" disabled={busy} onClick={() => accountAction("delete")}>{de ? "Ja, löschen" : "Yes, delete"}</button>
             </div>
           </> : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>{de ? "Konto löschen" : "Delete account"}</button>}
         </section>}
-        {error && <RetroError>{error}</RetroError>}
+        {error && <div ref={errorMessage}><RetroError>{error}</RetroError></div>}
       </div>
     </RetroDialog>}
   </aside>;

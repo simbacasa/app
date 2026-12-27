@@ -33,7 +33,8 @@ import { AvailabilityPeriod } from "./stay-end-field";
 import { PreferredNeighbourhoods } from "./publishing-neighbourhoods";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toDayNumber, fromDayNumber } from "@/lib/dates";
@@ -41,10 +42,11 @@ import { boxAround } from "@/lib/geo";
 import type { HousingRequest } from "@/lib/requests";
 import { REQUEST_NOTE_MAX } from "@/lib/request-rules";
 import { areasFor, normaliseNeighbourhoods } from "@/lib/areas";
-import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, supportedCurrencies } from "@/lib/currency";
+import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, namesOtherCurrency, supportedCurrencies } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
 import { usePublishingExtraction } from "./use-publishing-extraction";
+import { CONFIRM_DRAFT_DATES, ConfirmDraftDates } from "./confirm-draft-dates";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import type { SearchListingDraft } from "@/lib/listing-draft";
 import { PlaceInput } from "./place-input";
@@ -139,6 +141,11 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const [periodKeys, setPeriodKeys] = useState<string[]>([]);
 
+  // The dates the member still has to confirm. Changing them counts as confirming.
+  const [datesToConfirm, setDatesToConfirm] = useState<string | null>(null);
+  const confirmDates = datesToConfirm !== null && datesToConfirm === JSON.stringify(
+    openEnded ? [checkIn] : flexibleMode ? [checkIn, checkOut] : [checkIn, checkOut, ...extraPeriods]);
+
   const apply = usePublishingExtraction({
     location: { place, suggestedCity, suggestedAreas, areas },
     note, periods: { checkIn, checkOut, extraPeriods }, datesFlexible, roomType, guests,
@@ -168,6 +175,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (first) apply("periods", { checkIn: first.start, checkOut: first.end, extraPeriods: others }, value => {
       editDates(value.checkIn, value.checkOut); setExtraPeriods(value.extraPeriods);
     });
+    const { openEnded: open, flexibleAvailability: window } = draft;
+    setDatesToConfirm(!draft.datesToConfirm ? null : JSON.stringify(
+      open ? [open.start] : window ? [window.start, window.end] : first ? [first.start, first.end, ...others] : null));
     if (draft.datesFlexible !== null) apply("datesFlexible", draft.datesFlexible, setDatesFlexible);
     if (draft.roomType) apply("roomType", draft.roomType, setRoomType);
     if (draft.guests !== null) apply("guests", String(draft.guests), setGuests);
@@ -183,6 +193,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorBox = useRef<HTMLDivElement>(null);
+  /** The message sits below a long review, so bring it into view. */
+  function showError(message: string) {
+    flushSync(() => setError(message));
+    errorBox.current?.scrollIntoView({ block: "nearest" });
+  }
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New searches: details (stage 2), then a preview (stage 3) before posting.
   const flow = !e;
@@ -222,11 +238,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const symbol = currencySymbol(currency);
 
   const [draftRestored, setDraftRestored] = useState(false);
+  const [changesRestored, setChangesRestored] = useState(false);
   useEffect(() => {
     setDraftRestored(true);
     const draft = readPublishingDraft(wizard?.ownerId);
     const values = wizard?.draftSnapshot ?? (draft?.path === (wizard?.draftPath ?? location.pathname + location.search) ? draft?.values : undefined);
     if (!values) return;
+    setChangesRestored(!wizard && Boolean(existing));
     showEntry(values.entryVisible === true);
     if (typeof values.reviewExtraction === "boolean") setReviewExtraction(values.reviewExtraction);
     if (typeof values.unselectedCity === "string") setUnselectedCity(values.unselectedCity);
@@ -240,6 +258,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     }
     if (typeof values.sourceText === "string") setSourceText(values.sourceText);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
+    if (typeof values.datesToConfirm === "string") setDatesToConfirm(values.datesToConfirm);
     if (typeof values.openMinimum === "string") setOpenMinimum(values.openMinimum);
     if (typeof values.flexibleMode === "boolean") setFlexibleMode(values.flexibleMode);
     if (values.duration) setDuration(values.duration as FlexibleDuration);
@@ -264,7 +283,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("swapListingId" in values) setSwapListingId(values.swapListingId as typeof swapListingId);
   }, []);
 
-  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
+  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, datesToConfirm, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
 
   const serializedDraft = wizard?.onSnapshot && draftRestored ? JSON.stringify(draftValues()) : undefined;
   const onSnapshot = wizard?.onSnapshot;
@@ -293,6 +312,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue(!checkIn ? "checkIn" : "checkOut", "Pick a move-in date and a move-out date after it.");
       return;
     }
+
+    if (confirmDates) { issue("publishing-confirm-dates", CONFIRM_DRAFT_DATES); return; }
 
     if (durationInvalid) {
       issue("flexible-desired", "Choose a window that fits your desired stay and check the minimum and maximum durations.");
@@ -358,7 +379,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         const gate = wizard && publishingGateFailed(response.status, body);
         if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement(body.needsTelegramUsername);
-        setError(body.error ?? "Couldn't save that.");
+        showError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
@@ -373,7 +394,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (returnHref) returnFromPostEditor(router, returnHref, true);
       else router.push(e ? withMyPostsOrigin(`/requests/${body.id}`, fromMyPosts) : `/explore?mine=${body.id}&posted=${body.id}`);
     } catch {
-      setError("Couldn’t save your post. Please try again.");
+      showError("Couldn’t save your post. Please try again.");
     } finally {
       setSaving(false);
       wizard?.setBusy(false);
@@ -383,6 +404,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const clarifications = ([
           (!checkIn || !openEnded && (!checkOut || invalidDates)) && { label: "Confirm your move-in and move-out dates.", target: !checkIn ? "checkIn" : "checkOut", step: 0 },
+          confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
           durationInvalid && { label: "Confirm the desired stay and any minimum or maximum.", target: "flexible-desired", step: 0 },
           !place && { label: "Confirm the city using the location suggestions.", target: "place", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
@@ -433,6 +455,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-6" : "space-y-6"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-6">
+      {changesRestored && <p role="status" className="mb-4 border border-petrol bg-petrol-tint px-3 py-2 text-sm">
+        We kept the changes you couldn’t save last time. To go back to your published post, choose Cancel and then Discard changes.
+      </p>}
       {!existing && (aiEnabled || wizard) && <AIPublishingInput<SearchListingDraft> kind="search" descriptionLimit={REQUEST_NOTE_MAX}
         enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
         onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
@@ -447,7 +472,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         {hint("place")}
         <PlaceInput key={`${suggestedCity}:${draftRestored}`} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={unselectedCity || suggestedCity} onTextChange={wizard ? setUnselectedCity : undefined} required
           onChange={(selected) => {
-            if (budget.trim()) setCurrency(currency);
+            // A budget read from the member's text is in the currency of the city it names, unless it says otherwise.
+            const cityCurrency = currencyFor(selected?.country);
+            const budgetFromText = reviewExtraction && !place && currency === currencyFor(null)
+              && selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0
+              && !namesOtherCurrency(sourceText, cityCurrency);
+            if (budget.trim()) setCurrency(budgetFromText ? cityCurrency : currency);
             setPlace(selected);
             const sameCity = selected?.country === place?.country && selected?.name.toLowerCase() === place?.name.toLowerCase();
             const matchesDraftCity = selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0;
@@ -462,7 +492,6 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
 
       <Section title={de ? "Wann" : "When"}>
-        {existing && <p className="text-sm text-ink-muted">Changing dates needs publishing access after launch.</p>}
         <fieldset className="grid grid-cols-2 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:gap-4">
           <legend className="sr-only">Availability mode</legend>
           <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={!flexibleMode && !openEnded} onChange={() => { setOpenEnded(false); setFlexibleMode(false); }} /> Specific dates</label>
@@ -473,6 +502,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             if (budgetPeriod === "total") setBudgetPeriod("month");
           }} /> No fixed move-out date</label>
         </fieldset>
+        {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
         {openEnded ? <div className="space-y-3">
           <label className="label block">{datesFlexible ? "Earliest move-in date" : "Move-in date"}
             <input id="checkIn" type="date" className="field" required value={checkIn} onChange={event => setCheckIn(event.target.value)} />
@@ -629,7 +659,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       </div>
 
-      {error && (
+      <div ref={errorBox} className="scroll-mb-3">{error && (
         <RetroError className="mt-6" title={error === TOO_MANY_SEARCHES ? "You already have two active home searches." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
           {error === TOO_MANY_SEARCHES && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
@@ -648,7 +678,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </>
           )}
         </RetroError>
-      )}
+      )}</div>
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
@@ -661,7 +691,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
-          {saving ? "Posting…" : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
+          {saving ? (e ? "Saving…" : "Posting…") : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
         </button>
       </div>
     </form>

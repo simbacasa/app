@@ -5,6 +5,7 @@ import { sharedPostInvitationRequests as requests, users } from "@/db/schema";
 import { accountEmailDeliveryAvailable, sendAccountEmail } from "./billing-email";
 import { inviteUrl, personalInvitationEligibility, personalInviteCode } from "./invites";
 import { activeSharedPostOwner, loadSharedPost, memberPostPath, type SharedPostKind } from "./shared-posts";
+import { sendMemberNews } from "./member-news";
 import { allowSupportSubmission } from "./support-rate";
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -53,17 +54,32 @@ export async function beginSharedInvitation(request: Request, origin: string, in
   return "unavailable";
 }
 
+/** Returns the id of the request that was just confirmed. */
 export async function verifySharedInvitation(token: string) {
-  if (!/^[\w-]{43}$/.test(token)) return false;
+  if (!/^[\w-]{43}$/.test(token)) return null;
   const db = getDb();
   const now = new Date();
   const [row] = await db.select().from(requests).where(and(eq(requests.tokenDigest, digest(token)), gt(requests.expiresAt, now))).limit(1);
-  if (!row || row.status !== "unverified") return false;
-  if (await activeSharedPostOwner(...postOf(row)) !== row.ownerId || !await canReceiveInvitations(row.ownerId)) return false;
+  if (!row || row.status !== "unverified") return null;
+  if (await activeSharedPostOwner(...postOf(row)) !== row.ownerId || !await canReceiveInvitations(row.ownerId)) return null;
   const [saved] = await db.update(requests).set({ status: "pending", expiresAt: new Date(+now + inboxLifetime) })
     .where(and(eq(requests.id, row.id), eq(requests.status, "unverified"), gt(requests.expiresAt, now)))
     .returning({ id: requests.id });
-  return Boolean(saved);
+  return saved?.id ?? null;
+}
+
+/** Tell the member that a visitor confirmed their request. */
+export async function announceSharedInvitation(id: string) {
+  const [row] = await getDb().select({ ownerId: requests.ownerId }).from(requests)
+    .where(and(eq(requests.id, id), eq(requests.status, "pending"), gt(requests.expiresAt, new Date())));
+  if (row) await sendMemberNews(row.ownerId, `shared-invitation:${id}`, "invitationRequest");
+}
+
+/** Daily (cron): announcements from the last week that couldn't be delivered at the time. */
+export async function retrySharedInvitationNews(now = new Date()) {
+  const rows = await getDb().select({ id: requests.id }).from(requests).where(and(eq(requests.status, "pending"),
+    gt(requests.expiresAt, new Date(+now + inboxLifetime - 7 * 86_400_000))));
+  for (const { id } of rows) await announceSharedInvitation(id);
 }
 
 export async function sharedInvitationInbox(ownerId: string) {

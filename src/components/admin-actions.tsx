@@ -79,13 +79,14 @@ export function HqActions({ choices, target }: {
           </select>
         </label>}
         {reasonRequired && <label className="block">
-          <span className="label">{hiding ? "Specify the reason" : "Reason for this decision"}</span>
+          <span className="label">{hiding ? "Reason, sent to the member" : "Reason for this decision"}</span>
           <textarea className="field" rows={3} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} />
         </label>}
         {moderationSuspension && <label className="block">
           <span className="label">Explanation to send to the member</span>
           <textarea className="field" rows={3} maxLength={500} required value={memberExplanation} onChange={event => setMemberExplanation(event.target.value)} />
         </label>}
+        {moderating && <p className="text-sm">We tell the owner by Telegram, or by email if Telegram can’t reach them.</p>}
         {moderating && <label className="block">
           <span className="label">Internal notes (optional)</span>
           <textarea className="field" rows={3} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} />
@@ -107,10 +108,8 @@ export function AdminActions({ reportId, listingId, postKind, hostId, hidden, re
   return <HqActions target={{ reportId, listingId, postKind, hostId }} choices={[
     { action: "dismiss", label: "Dismiss report" },
     { action: "resolve-report", label: "Record action taken" },
-    ...(recentMfa && listingId ? [
-      { action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" },
-      ...(hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
-    ] : []),
+    ...(recentMfa && listingId ? [{ action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" }] : []),
+    ...(recentMfa && hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
   ]} />;
 }
 

@@ -1795,6 +1795,47 @@
   max-inline-size: 38rem;
 }
 
+/* A phone held sideways: slim bars leave the height to the form. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .retro-dialog-framed:has([data-publishing-progress]) {
+    block-size: calc(var(--dialog-viewport-height, 100dvh) - 0.5rem);
+  }
+
+  .retro-dialog-framed:has([data-publishing-progress]) .window-title-bar {
+    padding-block: 0;
+  }
+
+  .retro-dialog-framed:has([data-publishing-progress]) :is([data-dialog-subheader], [data-dialog-footer]) {
+    padding-block: 0.125rem;
+  }
+
+  .publishing-step-tabs > .retro-tab {
+    min-block-size: 1.75rem;
+    padding-block: 0;
+  }
+
+  /* The draft status sits between Back and the other buttons. */
+  .retro-dialog-framed:has([data-publishing-progress]) [data-dialog-footer] > div {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .retro-dialog-framed [data-dialog-footer] [role="status"] {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+  }
+
+  .retro-dialog-framed [data-dialog-footer] [role="status"] + div {
+    display: contents;
+  }
+
+  .retro-dialog-framed [data-dialog-footer] [role="status"] + div > button {
+    order: -1;
+  }
+}
+
 .onboarding-rules .rules-clipboard-paper {
   padding-block: 0.5rem;
 }
@@ -2228,6 +2269,50 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   image-rendering: pixelated;
 }
 
+/* The poses of a membership lion, side by side in one picture. */
+.lion-animation {
+  display: block;
+  background-repeat: no-repeat;
+  background-size: 400% 100%;
+  image-rendering: pixelated;
+}
+.lion-animation[data-lion="thank-you"] { background-size: 300% 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lion-animation[data-lion="happy-roar"] { animation: lion-happy-roar 2.5s step-end; }
+  .lion-animation[data-lion="supporter-roar-centred"] { animation: lion-supporter-roar 3s step-end; }
+  .lion-animation[data-lion="thank-you"] { animation: lion-thank-you 2.5s step-end; }
+}
+
+@keyframes lion-happy-roar {
+  0% { background-position-x: 0%; }
+  21.667% { background-position-x: 33.333%; }
+  30% { background-position-x: 66.667%; }
+  31.667% { background-position-x: 100%; }
+  53.333% { background-position-x: 66.667%; }
+  55% { background-position-x: 33.333%; }
+  66.667% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
+}
+@keyframes lion-supporter-roar {
+  0% { background-position-x: 0%; }
+  11.667% { background-position-x: 33.333%; }
+  23.333% { background-position-x: 66.667%; }
+  35% { background-position-x: 100%; }
+  40% { background-position-x: 66.667%; }
+  53.333% { background-position-x: 33.333%; }
+  70% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
+}
+@keyframes lion-thank-you {
+  0% { background-position-x: 0%; }
+  23.333% { background-position-x: 50%; }
+  35% { background-position-x: 100%; }
+  60% { background-position-x: 50%; }
+  73.333% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
+}
+
 .status-notice {
   --notice-bg: #e3eee7;
   --notice-border: #648880;
@@ -2622,6 +2707,17 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 
 @media (max-width: 767px) {
+  /* Chosen dates need the whole row to stay readable. */
+  .explore-toolbar:has(.explore-when > div > button + button) {
+    grid-template-areas:
+      "tabs tabs tabs tabs tabs tabs"
+      "location location location location location location"
+      "when when when when when when"
+      "budget budget budget filters filters filters"
+      "sort sort sort swap swap swap"
+      ". . . publish publish publish";
+  }
+
   .explore-toolbar .explore-sort > button {
     width: auto;
     border-color: transparent;
@@ -2831,7 +2927,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 [data-post-accent="offer"] { --post-accent: var(--post-offer); }
 [data-post-accent="search"] { --post-accent: var(--post-search); }
 
-.quick-choice-action,
 .explore-publish {
   background: var(--signature-teal);
   color: var(--post-accent-ink);
@@ -2840,16 +2935,31 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 
 .explore-publish {
   box-shadow: 0 0 0 2px var(--signature-teal), 0 0 0 3px var(--post-accent-ink);
+  /* Keep the ring in line with the page edge. */
+  margin-right: 3px;
 }
 
-.quick-choice-action:hover:not(:disabled),
 .explore-publish:hover:not(:disabled) {
   background: var(--member-interaction-hover);
 }
 
-.quick-choice-action:active:not(:disabled),
 .explore-publish:active:not(:disabled) {
   background: color-mix(in srgb, var(--signature-teal) 87%, var(--post-accent-ink));
+}
+
+/* The homepage pop-up choices share the noticeboard's beige, a step darker than the cream window. */
+.quick-choice-action {
+  background: var(--noticeboard-paper, #eadcc4);
+  color: var(--color-petrol-deep);
+  border-color: var(--color-petrol-deep);
+}
+
+.quick-choice-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--noticeboard-paper, #eadcc4) 92%, var(--color-petrol-deep));
+}
+
+.quick-choice-action:active:not(:disabled) {
+  background: color-mix(in srgb, var(--noticeboard-paper, #eadcc4) 84%, var(--color-petrol-deep));
 }
 
 .retro-tab[data-post-accent]:not([aria-current="page"]) {

@@ -9,6 +9,8 @@ import { MAX_ACTIVE_LISTINGS, TOO_MANY_LISTINGS } from "@/lib/listing-rules";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { postFormHref, searchPostHref } from "@/lib/post-prefill";
 import { countActiveOffers, countActiveSearches } from "@/lib/post-limits";
+import { freePostingText } from "@/lib/launch-copy";
+import { hasActiveMembership, publishingNow } from "@/lib/publishing-rights";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "@/lib/request-rules";
 import { currentUser, isMember, needsIdCheckToPublish } from "@/lib/session";
 import { ownPublishedPlaces } from "@/lib/swap";
@@ -61,15 +63,17 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
     limit: { title: "Draft unavailable", message: "Open My Posts to find your saved drafts." },
   };
   const accountDraft = draft?.snapshot ? { id: draft.id, version: draft.version, snapshot: draft.snapshot } : undefined;
+  const freePosting = freePostingText() ?? undefined;
+  const access = freePosting ? { freePosting } : { needsMembership: !await hasActiveMembership(getDb(), user.id, publishingNow()) };
   const member = { name: user.name, image: user.image, profileSticker: user.profileSticker };
   if (offer) {
     if (publishing && !needsVerification && await countActiveOffers(getDb(), user.id) >= MAX_ACTIVE_LISTINGS) {
       return { limit: { title: "You already have two active home offers.", message: TOO_MANY_LISTINGS } };
     }
-    return { ready: { ownerId: user.id, member, path, accountDraft, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
+    return { ready: { ownerId: user.id, ...access, member, path, accountDraft, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: [] } };
   }
   if (publishing && !needsVerification && await countActiveSearches(getDb(), user.id) >= MAX_ACTIVE_SEARCHES) {
     return { limit: { title: "You already have two active home searches.", message: TOO_MANY_SEARCHES } };
   }
-  return { ready: { ownerId: user.id, member, path, accountDraft, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: await searchAlertOptions(user) } };
+  return { ready: { ownerId: user.id, ...access, member, path, accountDraft, hasDirectContact: hasContact(user), aiEnabled: isAiConfigured(), ownPlaces: await ownPublishedPlaces(user.id), notificationConnection: knownNotificationConnection(user, path), searchAlerts: await searchAlertOptions(user) } };
 }

@@ -142,7 +142,10 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
           )}
 
           {/* Every screen size: a native <details> menu, works before JS. */}
-          <details ref={menu} className="relative">
+          <details ref={menu} className="relative" onBlur={event => {
+            // Tabbing past the menu closes it, so it doesn't cover what's focused next.
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu();
+          }}>
               <summary aria-label={locale === "de" ? "Navigation öffnen" : "Open navigation menu"}
                        className="btn btn-primary flex h-11 min-w-14 cursor-pointer list-none items-center justify-center gap-1 !px-2 [&::-webkit-details-marker]:hidden">
                 {menuHouse}

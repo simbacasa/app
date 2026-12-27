@@ -5,8 +5,8 @@ import { postEditorHref } from "@/lib/my-posts-navigation";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { SharePost } from "@/components/post-sharing";
 import { activeSharedPostOwner, sharedPostPath } from "@/lib/shared-posts";
-import { advertisedPrice } from "@/lib/accommodation-cost";
-import { convertIndicative } from "@/lib/exchange-rates";
+import { advertisedPrice, approximatePrices } from "@/lib/accommodation-cost";
+import { convertIndicative, searchCurrencyFor, type SearchCurrency } from "@/lib/exchange-rates";
 import { todayInBerlin as rateDate } from "@/lib/dates";
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
 import { swapListingIds } from "@/lib/swap";
@@ -26,6 +26,7 @@ import { listings, users } from "@/db/schema";
 import { approvedPostOwner, liveOfferFilter } from "@/lib/post-discovery";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
+import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
@@ -52,6 +53,7 @@ import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { WhosLooking } from "@/components/whos-looking";
 import { FitMeter, FitReasons } from "@/components/listing-card";
 import { bestHomeFit, homeFit, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
+import { approximatePin } from "@/lib/visibility";
 import { getRequestsBySeeker, isActiveRequest } from "@/lib/requests";
 import { formatRange, rentalDateRange } from "@/lib/dates";
 import styles from "@/components/listing-spread.module.css";
@@ -104,12 +106,15 @@ export default async function ListingPage({ params, searchParams }: {
 
   // How well it fits the search you came from, or else your own search post here.
   let fit: { fit: DetailFit; against: string } | null = null;
+  let searchCurrency: SearchCurrency | null = null;
   if (!isOwner && live) {
     const fromUrl = wantsFromSearchUrl(searchUrl);
     if (fromUrl) {
       const differentCurrency = fromUrl.budgetCurrency && fromUrl.budgetCurrency !== listing.currency;
+      const rates = differentCurrency && fromUrl.budgetCents !== null ? await exchangeRateSnapshot() : null;
+      searchCurrency = searchCurrencyFor(listing.currency, fromUrl.budgetCurrency, rates, rateDate());
       const converted = differentCurrency && fromUrl.budgetCents !== null
-        ? convertIndicative(fromUrl.budgetCents, fromUrl.budgetCurrency!, listing.currency, await exchangeRateSnapshot(), rateDate())
+        ? convertIndicative(fromUrl.budgetCents, fromUrl.budgetCurrency!, listing.currency, rates, rateDate())
         : fromUrl.budgetCents;
       const f = homeFit(listing, { ...fromUrl, budgetCents: converted ?? null,
         budgetCurrencyUnknown: converted === undefined }, locale);
@@ -121,7 +126,7 @@ export default async function ListingPage({ params, searchParams }: {
       const searches = (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest);
       const rates = searches.some(search => search.maxBudgetCents !== null && search.currency !== listing.currency)
         ? await exchangeRateSnapshot() : null;
-      const best = bestHomeFit(listing, searches, locale, rates);
+      const best = bestHomeFit(approximatePin(listing), searches, locale, rates);
       if (best) fit = { fit: best.fit, against: best.label };
     }
   }
@@ -178,6 +183,7 @@ export default async function ListingPage({ params, searchParams }: {
   const displayedRent = fixed
     ? [advertised.text.split(" · ")[0], nightLabel(fixed.endDay - fixed.startDay)].join(" · ")
     : advertised.text.replaceAll(" / ", de ? " pro " : " per ");
+  const approximate = approximatePrices(listing, searchCurrency, locale, true);
   const match = fit?.fit.stay;
   const matchDatesAlreadyShown = match && sameAvailability(match.checkIn, match.checkOut);
   const matchTotalAlreadyShown = match && fixed && fixed.startDay === match.checkIn && fixed.endDay === match.checkOut;
@@ -195,12 +201,13 @@ export default async function ListingPage({ params, searchParams }: {
   const price = (
     <>
       {displayedRent && <div className="space-y-0.5">
-        {(fixed ? [displayedRent] : displayedRent.split(" · ")).map(rate => {
+        {(fixed ? [displayedRent] : displayedRent.split(" · ")).map((rate, index) => {
           const separator = fixed ? (de ? " insgesamt" : " total") : de ? " pro " : " per ";
           const boundary = rate.indexOf(separator);
           return <p className="flex flex-wrap items-baseline gap-x-1.5" key={rate}>
             <strong className={`monetary-amount ${styles.priceList}`}>{boundary < 0 ? rate : rate.slice(0, boundary)}</strong>
             {boundary >= 0 && <span className="text-sm text-ink-soft">{rate.slice(boundary).trim()}</span>}
+            {approximate[index] && <span className="text-sm text-ink-soft">({approximate[index]})</span>}
           </p>;
         })}
       </div>}
@@ -255,6 +262,7 @@ export default async function ListingPage({ params, searchParams }: {
         </BackLink>
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
+      {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
           This place has been taken. It&apos;s kept here for reference.

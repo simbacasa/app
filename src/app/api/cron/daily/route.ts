@@ -1,5 +1,6 @@
+import { sendWaitingEmails } from "@/lib/catch-up";
 import { sendDailyMatchNotifications } from "@/lib/match-notifications";
-import { pruneSharedInvitationRequests } from "@/lib/shared-invitation-requests";
+import { pruneSharedInvitationRequests, retrySharedInvitationNews } from "@/lib/shared-invitation-requests";
 import { runCityArtworkJobs } from "@/lib/city-artwork-jobs";
 import { reconcileHostedIdentity } from "@/lib/identity-check-status";
 import { captureMissingIdentityCodes } from "@/lib/identity-code";
@@ -20,9 +21,11 @@ import { membershipPaymentsEnabled } from "@/lib/membership-contract";
 import { billingEmailDeliveryCounts } from "@/lib/billing-email";
 import { sendBillingEmail, sendMembershipMail } from "@/lib/membership-mail";
 import { expireListingPeriods } from "@/lib/listing-lifecycle";
-import { syncListingPost, syncSearchPost, sendReviewRequests, retryTelegramPosts } from "@/lib/bot";
+import { syncListingPost, syncSearchPost, sendReviewRequests, retryApplicationNews, retryTelegramPosts } from "@/lib/bot";
 import { processDeletionCleanup } from "@/lib/account-deletion";
 import { runDataRetention } from "@/lib/data-retention";
+import { retryGroupAccess } from "@/lib/group-access";
+import { retryStayNews } from "@/lib/stay-news";
 import { sendMemberNotices } from "@/lib/member-notices";
 
 /**
@@ -43,6 +46,7 @@ export async function GET(request: Request) {
   // Each step runs on its own: one failure is logged and reported, and the
   // later steps (deletion cleanup, notices, emails) still run.
   const failed: string[] = [];
+  const started = Date.now();
   async function step<T>(name: string, run: () => Promise<T>, fallback: T, logDetails = true): Promise<T> {
     try {
       return await run();
@@ -68,7 +72,6 @@ export async function GET(request: Request) {
   await syncPosts("syncVisibilityPost", listingVisibility);
   // Reconciliation can restore posts after the original reactivation notice.
   await step("dispatchMembershipNoticesAfterVisibility", () => dispatchMembershipNotices(), undefined);
-  const telegram = await step("retryTelegramPosts", retryTelegramPosts, null);
   const expiredIdentityEvidence = await step("expirePendingIdentityEvidence", expirePendingIdentityEvidence, null, false);
   // Ask about open checks first: once the documents are queued for deletion, a late pass no longer counts.
   await step("reconcileHostedIdentity", reconcileHostedIdentity, null, false);
@@ -78,9 +81,14 @@ export async function GET(request: Request) {
   const dataRetention = await step("runDataRetention", () => runDataRetention(), null, false);
   if (dataRetention?.failed.length) failed.push("runDataRetention");
   const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null, false);
+  await step("sendWaitingEmails", () => sendWaitingEmails(started + 100_000), 0);
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
   const notices = await step("sendMemberNotices", sendMemberNotices, null);
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
+  await step("retryGroupAccess", retryGroupAccess, 0);
+  await step("retryApplicationNews", () => retryApplicationNews(), undefined);
+  await step("retryStayNews", () => retryStayNews(), undefined);
+  await step("retrySharedInvitationNews", () => retrySharedInvitationNews(), undefined);
   await step("syncSuspendedRenewals", syncSuspendedRenewals, 0);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
   await step("sendDailyMatchNotifications", sendDailyMatchNotifications, null);
@@ -104,6 +112,8 @@ export async function GET(request: Request) {
     step("pruneSupportRateLimits", pruneSupportRateLimits, undefined, false),
   ]);
   await step("pruneSharedInvitationRequests", pruneSharedInvitationRequests, undefined);
+  // Near the end, because after a rush Telegram makes us wait between posts.
+  const telegram = await step("retryTelegramPosts", () => retryTelegramPosts(started + 200_000), null);
   const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
   if (cityArtwork === "failed") failed.push("cityArtwork");
   return Response.json({

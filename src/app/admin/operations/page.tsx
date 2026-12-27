@@ -3,7 +3,8 @@ import { getSql } from "@/db";
 import { hqPageAdmin, hqCanWrite } from "@/lib/hq-session";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
-import { inFreeLaunch } from "@/lib/community-activation-policy";
+import { hqActionLabel, hqNoticeLabel, hqPostKeyLabel, hqReasonLabel, hqStatusLabel } from "@/lib/hq-labels";
+import { freePostingText } from "@/lib/launch-copy";
 import { postModerationHistory } from "@/lib/post-moderation";
 import { hidingReasons, isHidingReason } from "@/lib/post-moderation-policy";
 import { reviewWindowDays, type ExperienceReview } from "@/lib/home-sharing-experiences";
@@ -18,7 +19,7 @@ const labels = {
   offers: "Home offers",
   searches: "Home searches",
   connections: "Connections",
-  experiences: "Stay Reviews",
+  experiences: "Public Stay Reviews",
   telegram: "Telegram",
   retention: "Data clean-up",
   settings: "Settings",
@@ -86,7 +87,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           .filter(([amount]) => amount != null).map(([amount, unit]) => `${money(Number(amount), row.currency)} / ${unit}`).join(" · ")}
           <div>{[...row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])),
             ...(row.open_ended_start_day === null ? [] : [formatOpenEnded(row.open_ended_start_day, row.min_nights)])].join(" · ") || "No dates"}</div></div>,
-        <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
+        <div key="status">{hqStatusLabel(row.status)} · Telegram: {row.telegram ?? "no record"}<br />{row.fair_rent_pledged_at ? "Fair Rent Pledge recorded" : "No Fair Rent Pledge"}
           <br />Created {date(Number(row.created_at))}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
         <Link key="action" href={listUrl(section, { offer: String(row.id) })} className="v6-link">Moderate</Link>,
       ])} />
@@ -117,8 +118,8 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <Table columns={["Search", "Member", "Dates and budget", "Status"]} rows={rows.slice(0, pageSize).map(row => [
         <Link key="search" className="v6-link" href={listUrl(section, { search: String(row.id) })}>{[`Looking in ${row.city}`, ...row.areas].join(" · ")}</Link>, row.name ?? "No name",
         <div key="dates">{row.check_out === null ? formatOpenEnded(row.check_in, row.open_ended_minimum_nights) : (row.requested_periods ?? [{startDay: row.check_in, endDay: row.check_out}]).map(({startDay, endDay}: {startDay: number; endDay: number}) => formatRange(startDay, endDay)).join(" · ") || "No dates remaining"}<br />
-          {row.max_budget_cents == null ? "No budget supplied" : `${money(row.max_budget_cents, row.currency)} / ${row.budget_period ?? "period"}`} · {row.guests} people</div>,
-        <div key="status">{row.status} · Telegram: {row.telegram ?? "no record"}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
+          {row.max_budget_cents == null ? "No budget supplied" : `${money(row.max_budget_cents, row.currency)} / ${row.budget_period ?? "period"}`} · {row.guests} {row.guests === 1 ? "person" : "people"}</div>,
+        <div key="status">{hqStatusLabel(row.status)} · Telegram: {row.telegram ?? "no record"}<br />{row.availability_confirmed_at ? `Confirmed ${date(row.availability_confirmed_at)}` : "No confirmation recorded"}</div>,
       ])} />
       <Pagination page={page} count={rows.length} href={next => listUrl(section, { page: String(next) })} /></>;
   } else if (section === "connections") {
@@ -129,7 +130,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           CASE WHEN count(DISTINCT s.listing_id) = 1 THEN min(s.listing_id) END AS listing_id, min(s.starts_on) AS starts_on,
           max(s.ends_on) AS ends_on, min(s.created_at) AS created_at, max(h.name) AS host, max(g.name) AS guest
         FROM stays s JOIN users h ON h.id=s.host_id JOIN users g ON g.id=s.guest_id
-        WHERE s.cancelled_at IS NULL
+        WHERE s.cancelled_at IS NULL AND NOT s.denied
         GROUP BY coalesce(s.arrangement_id::text, 'historical:' || s.id::text)
       ) SELECT * FROM confirmed ORDER BY created_at DESC
     `;
@@ -150,10 +151,11 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       ])} /></>;
   } else if (section === "experiences") {
     const selected = z.uuid().safeParse(arrangement);
+    const disputed = status === "disputed";
     const [arrangements, metrics, history] = await Promise.all([
       arrangement !== undefined && !selected.success ? [] : db<{
         id: string; title: string; host: string | null; guest: string | null;
-        start_day: number | null; end_day: number | null; completed: boolean;
+        start_day: number | null; end_day: number | null; completed: boolean; denied_by: string[]; all_cancelled: boolean;
       }[]>`
         WITH grouped AS (
           SELECT s.arrangement_id AS id, max(s.listing_title) AS title, max(h.name) AS host, max(g.name) AS guest,
@@ -161,19 +163,23 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
             max(s.ends_on) FILTER (WHERE s.cancelled_at IS NULL) AS end_day,
             count(*) FILTER (WHERE s.cancelled_at IS NULL) > 0
               AND count(*) FILTER (WHERE s.cancelled_at IS NULL AND s.ends_on IS NULL) = 0
-              AND coalesce(max(s.ends_on) FILTER (WHERE s.cancelled_at IS NULL) <= ${today}, false) AS completed
+              AND coalesce(max(s.ends_on) FILTER (WHERE s.cancelled_at IS NULL) <= ${today}, false) AS completed,
+            bool_and(s.cancelled_at IS NOT NULL) AS all_cancelled,
+            array_remove(ARRAY[
+              CASE WHEN bool_or(s.denied AND s.cancelled_at IS NULL AND s.host_denied_at IS NOT NULL) THEN 'host' END,
+              CASE WHEN bool_or(s.denied AND s.cancelled_at IS NULL AND s.guest_denied_at IS NOT NULL) THEN 'guest' END], NULL) AS denied_by
           FROM stays s JOIN users h ON h.id=s.host_id LEFT JOIN users g ON g.id=s.guest_id
           WHERE s.arrangement_id IS NOT NULL
             ${selected.success ? db`AND s.arrangement_id=${selected.data}` : db``}
           GROUP BY s.arrangement_id
         )
-        SELECT * FROM grouped a WHERE a.completed OR EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id)
+        SELECT * FROM grouped a WHERE ${disputed ? db`cardinality(a.denied_by)>0 AND` : db`a.completed OR`} EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id)
         ORDER BY a.end_day DESC NULLS LAST, a.id LIMIT ${pageSize + 1} OFFSET ${selected.success ? 0 : offset}
       `,
       db`
         WITH eligible AS (
           SELECT arrangement_id,max(host_id) AS host_id,max(guest_id) AS guest_id
-          FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND guest_id IS NOT NULL
+          FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND NOT denied AND guest_id IS NOT NULL
           GROUP BY arrangement_id HAVING count(ends_on)=count(*) AND max(ends_on)<=${today}
         ), participants AS (
           SELECT e.arrangement_id,x.role,x.member FROM eligible e
@@ -188,7 +194,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         GROUP BY p.role
       `,
       db`SELECT actor_id,action,target,reason,created_at FROM hq_audit
-         WHERE action IN ('experience-hide','experience-restore') ORDER BY created_at DESC LIMIT 100`,
+         WHERE action IN ('experience-hide','experience-restore','stay-counts') ORDER BY created_at DESC LIMIT 100`,
     ]);
     const displayed = arrangements.slice(0, pageSize);
     const arrangementIds = displayed.map(row => row.id);
@@ -213,7 +219,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     const reviewTimestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
     const proportion = (value: number, total: number) => total ? `${Math.round(100 * value / total)}% (${value}/${total})` : "No responses";
     body = <>
-      {arrangement !== undefined && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
+      {(arrangement !== undefined || disputed) && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
       {displayed.length === 0 && <p className="my-4 text-ink-muted">No reviewable stays found.</p>}
       <div className="my-4 space-y-4">{displayed.map(stay => {
         const deadline = stay.completed && stay.end_day !== null ? stay.end_day + reviewWindowDays : null;
@@ -223,8 +229,20 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           { label: "Guest review", member: stay.guest, rows: submitted.filter(row => !row.by_host) },
         ];
         return <article key={stay.id} className="space-y-3 border border-line bg-paper p-4">
-          <h2 className="v6-h2">{stay.title}</h2>
+          <h2 className="v6-h2">{stay.title}{stay.all_cancelled && " · Cancelled"}</h2>
           {stay.start_day !== null && stay.end_day !== null && <p className="text-sm">{formatRange(stay.start_day, stay.end_day)}</p>}
+          {stay.denied_by.length > 0 && <div className="space-y-2 border border-delete p-3 text-sm">
+            <p>{stay.denied_by.length === 2 ? "Both members say" : `The ${stay.denied_by[0]} says`} this stay didn’t take place. It doesn’t count and its reviews aren’t shown.</p>
+            {hqCanWrite(admin) && <details>
+              <summary className="cursor-pointer">It did take place</summary>
+              <form method="post" action="/api/admin/experiences" className="mt-2">
+                <input type="hidden" name="arrangement" value={stay.id} />
+                <input type="hidden" name="action" value="stay-counts" />
+                <label className="block text-sm">Reason<input name="reason" className="field" maxLength={500} required /></label>
+                <button className="btn btn-secondary mt-2">Count this stay</button>
+              </form>
+            </details>}
+          </div>}
           <div className="grid gap-3 sm:grid-cols-2">{roles.map(role => <section key={role.label} className="space-y-2 border border-line p-3">
             <h3 className="font-medium">{role.label}{role.member && <> · {role.member}</>}</h3>
             {role.rows.length === 0 && <p className="text-sm text-ink-muted">
@@ -233,11 +251,11 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
             {role.rows.map(row => {
               const published = stay.completed && (row.published_at !== null || (deadline !== null && today >= deadline));
               const visibility = row.hidden_at ? "Hidden by HQ" : !row.author_visible ? "Author unavailable"
-                : published ? "Published" : stay.completed ? "Awaiting publication" : "Stay incomplete";
+                : stay.denied_by.length ? "Not shown" : published ? "Published" : stay.completed ? "Awaiting publication" : "Stay incomplete";
               return <div key={row.id} className="space-y-2 text-sm">
                 <p className="font-medium">{visibility}</p>
-                <p>Submitted {reviewTimestamp.format(row.created_at)}</p>
-                {published && <p>Publication {row.published_at ? reviewTimestamp.format(row.published_at)
+                <p>Submitted {reviewTimestamp.format(new Date(row.created_at))}</p>
+                {published && !stay.denied_by.length && <p>Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
                   : deadline !== null ? <>{formatDay(deadline)} · Review window ended</> : null}</p>}
                 {visibility === "Awaiting publication" && deadline !== null && <p>Publishes when both review or on {formatDay(deadline)}.</p>}
                 <p className="whitespace-pre-wrap break-words">{row.answers.join(" · ")}<br />{row.recommendation}<br />{row.body}</p>
@@ -264,35 +282,36 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
           proportion(row.communication,row.submitted),row.role === "guest" ? proportion(row.fairness,row.submitted) : "Guest question",
           row.role === "host" ? proportion(row.care,row.submitted) : "Host questions"])} />
       <h2 className="v6-h2 mt-5">Moderation history</h2>
-      <Table columns={["Review","Action","Staff","Reason","Date"]} rows={history.map(row => [row.target,row.action,row.actor_id,row.reason,date(row.created_at)])} />
+      <Table columns={["Review","Action","Staff","Reason","Date"]} rows={history.map(row => [row.target,hqActionLabel(row.action),row.actor_id,row.reason,date(row.created_at)])} />
     </>;
   } else if (section === "telegram") {
     const attention = status === "attention";
     const [posts, notices] = await Promise.all([
       db`SELECT post_key,state,attempts,updated_at FROM telegram_posts WHERE (NOT ${attention} OR state IN ('failed', 'unknown')) ORDER BY updated_at DESC LIMIT 100`,
-      db`SELECT notice_key,outcome,created_at FROM bot_notices ORDER BY created_at DESC LIMIT 100`,
+      db`SELECT n.notice_key,n.outcome,n.created_at,n.user_id,u.name FROM bot_notices n JOIN users u ON u.id=n.user_id ORDER BY n.created_at DESC LIMIT 100`,
     ]);
-    body = <><p className="mb-3">Live Telegram delivery is disabled in this synthetic workspace. Records below show stored outcomes.</p>
+    body = <><p className="mb-3">What we sent to Telegram and whether it arrived.</p>
       <nav className="my-3 flex gap-4" aria-label="Telegram posts">
         <Link className="v6-link" href="/admin/operations?tab=telegram" aria-current={!attention ? "page" : undefined}>All posts</Link>
         <Link className="v6-link" href="/admin/operations?tab=telegram&status=attention" aria-current={attention ? "page" : undefined}>Needs attention</Link>
       </nav>
       <h2 className="v6-h2">Post distribution</h2>
-      <Table columns={["Post", "State", "Attempts", "Updated"]} rows={posts.map(row => [row.post_key,row.state === "unknown" ? "Delivery unknown" : row.state,row.attempts,date(row.updated_at)])} />
+      <Table columns={["Post", "State", "Attempts", "Updated"]} rows={posts.map(row => [hqPostKeyLabel(row.post_key),row.state === "unknown" ? "Delivery unknown" : hqStatusLabel(row.state),row.attempts,date(row.updated_at)])} />
       <h2 className="v6-h2 mt-5">Recorded notifications</h2>
-      <Table columns={["Notification", "Outcome", "Recorded"]} rows={notices.map(row => [row.notice_key,row.outcome,date(row.created_at)])} />
+      <Table columns={["Notification", "Member", "Outcome", "Recorded"]} rows={notices.map(row => [hqNoticeLabel(row.notice_key),
+        <Link key="member" className="v6-link" href={`/admin?${new URLSearchParams({ view: "members", member: row.user_id })}#member-detail`}>{row.name ?? "No name"}</Link>, hqStatusLabel(row.outcome),date(row.created_at)])} />
       <p className="mt-4 text-sm">Unknown delivery outcomes need investigation before a retry. This view does not send messages.</p></>;
   } else if (section === "retention") {
     body = <HqDataRetention />;
   } else {
     const [audit, failedIdentityCleanup] = await Promise.all([
-      db`SELECT a.action,a.target,a.reason,a.created_at,h.email FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id ORDER BY a.id DESC LIMIT 100`,
+      db`SELECT a.action,a.target,a.reason,a.created_at,h.email,t.name AS target_name FROM hq_audit a LEFT JOIN hq_accounts h ON h.user_id=a.actor_id LEFT JOIN users t ON t.id=a.target ORDER BY a.id DESC LIMIT 100`,
       db`SELECT id, attempts, created_at FROM deletion_cleanup
         WHERE bucket = 'id' AND done_at IS NULL AND last_error IS NOT NULL ORDER BY created_at LIMIT 100`,
     ]);
     body = <><dl className="space-y-2 border border-line bg-paper p-4">
-      <div><dt className="font-medium">Environment</dt><dd>Synthetic local test. Password-only HQ access is disabled in production.</dd></div>
-      <div><dt className="font-medium">Launch posting entitlement</dt><dd>{inFreeLaunch(new Date()) ? "Active" : "Inactive"}</dd></div>
+      <div><dt className="font-medium">Environment</dt><dd>{process.env.VERCEL_ENV === "production" ? "Live site" : process.env.VERCEL ? "Test site" : "Local test copy"}</dd></div>
+      <div><dt className="font-medium">Free launch period</dt><dd>{freePostingText() ?? "Posting needs a membership."}</dd></div>
       <div><dt className="font-medium">Sessions</dt><dd>Four-hour expiry. Sign out revokes the current session.</dd></div>
       <div><dt className="font-medium">Team access</dt><dd>Owners manage operations. Reviewers review applications and identity checks.</dd></div>
     </dl>
@@ -304,7 +323,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       </section>}
       <h2 className="v6-h2 mt-5">Audit history</h2>
       <Table columns={["Administrator", "Action", "Record", "Reason", "Recorded"]} rows={audit.map(row => [
-        row.email ?? "Former administrator",row.action,row.target ?? "None",row.reason ?? "None",date(row.created_at),
+        row.email ?? "Former administrator",hqActionLabel(row.action),row.target_name ?? (row.target ? hqPostKeyLabel(row.target) : "None"),hqReasonLabel(row.reason) ?? "None",date(row.created_at),
       ])} /></>;
   }
 
@@ -335,7 +354,7 @@ function Filters({ tab, q, status, options }: { tab: string; q?: string; status?
     <input type="hidden" name="tab" value={tab} />
     <label className="grow"><span className="label">Search</span><input name="q" defaultValue={q} maxLength={100} className="field" /></label>
     <label><span className="label">Status</span><select name="status" defaultValue={status ?? ""} className="field"><option value="">All statuses</option>
-      {options.map(option => <option key={option} value={option}>{option}</option>)}
+      {options.map(option => <option key={option} value={option}>{hqStatusLabel(option)}</option>)}
     </select></label>
     <button className="btn btn-secondary">Filter</button>
   </form>;
@@ -344,9 +363,10 @@ function Filters({ tab, q, status, options }: { tab: string; q?: string; status?
 function Table({ columns, rows }: { columns: string[]; rows: React.ReactNode[][] }) {
   if (!rows.length) return <p className="my-4 text-ink-muted">No records match this view.</p>;
   return <div className="overflow-x-auto border border-petrol bg-paper">
-    <table className="w-full text-left text-sm">
-      <thead className="bg-petrol text-background"><tr>{columns.map(column => <th key={column} scope="col" className="whitespace-nowrap px-3 py-2">{column}</th>)}</tr></thead>
-      <tbody>{rows.map((row, i) => <tr key={i} className="border-t border-line">{row.map((cell, j) => <td key={j} className="px-3 py-2 align-top">{cell}</td>)}</tr>)}</tbody>
+    <table className="w-full text-left text-sm max-sm:block">
+      <thead className="bg-petrol text-background max-sm:sr-only"><tr>{columns.map(column => <th key={column} scope="col" className="whitespace-nowrap px-3 py-2">{column}</th>)}</tr></thead>
+      <tbody className="max-sm:block">{rows.map((row, i) => <tr key={i} className="border-t border-line max-sm:block max-sm:py-2">{row.map((cell, j) => <td key={j} className="px-3 py-2 align-top max-sm:block max-sm:py-1 max-sm:[overflow-wrap:anywhere]">
+        <span aria-hidden="true" className="block text-xs text-ink-muted sm:hidden">{columns[j]}</span>{cell}</td>)}</tr>)}</tbody>
     </table>
   </div>;
 }
@@ -362,7 +382,7 @@ async function ListingModeration({ kind, id, hidden, canWrite }: { kind: "offer"
       <summary className="v6-link cursor-pointer">View moderation history</summary>
       {events.length ? <ul className="mt-2 space-y-3 text-sm">
         {events.map(event => <li key={event.id} className="border-t border-line pt-2">
-          <p>{event.action === "listing-hide" ? "Hidden" : "Restored"} · {event.created_at.toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} · {event.actor_id}</p>
+          <p>{event.action === "listing-hide" ? "Hidden" : "Restored"} · {new Date(event.created_at).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} · {event.actor_id}</p>
           {event.details && <><p>{event.details.from} → {event.details.to} · {isHidingReason(event.details.reason) ? hidingReasons[event.details.reason] : event.details.reason}</p>
             {event.details.notes && <p className="whitespace-pre-wrap break-words">{event.details.notes}</p>}</>}
         </li>)}

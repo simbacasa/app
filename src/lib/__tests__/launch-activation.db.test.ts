@@ -4,7 +4,7 @@ import { reviewIdCheck } from "../id-check";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, recordJoiningPayment } from "../community-joining";
+import { activateWaivedCommunityAccount, beginJoiningCheckout, JOINING_CENTS, JOINING_PURPOSE, joiningPaymentFailed, recordJoiningPayment } from "../community-joining";
 import * as stripeMembership from "../stripe-membership";
 import { reconcileListingVisibility } from "../membership-visibility";
 
@@ -259,6 +259,32 @@ describe.skipIf(!hasTestDatabase)("launch activation and listing expiry", () => 
       const payment = session(id, { amount_total: paid,
         metadata: { purpose: JOINING_PURPOSE, approval: approvedAt.toISOString(), joiningAmount: cents } });
       expect(await recordJoiningPayment(payment, approvedAt)).toBe(activates ? id : null);
+    }
+  });
+
+  it("tells a refused bank payment from one that is still on its way", async () => {
+    const id = "itest_refused_payment";
+    await createUser(db, id);
+    await db`INSERT INTO community_joining_payments (user_id,checkout_id,approval_at) VALUES (${id},'cs_test_refused',${approvedAt})`;
+    const intent = vi.fn();
+    const stripe = vi.spyOn(stripeMembership, "stripe").mockReturnValue({
+      checkout: { sessions: { retrieve: async () => session(id, { status: "complete", payment_status: "unpaid" }) } },
+      paymentIntents: { retrieve: intent },
+    } as unknown as Stripe);
+    for (const [name, value] of Object.entries({ APP_ENV: "test", VERCEL_ENV: "preview", MEMBERSHIP_PAYMENTS: "sandbox",
+      STRIPE_SECRET_KEY: "sk_test_synthetic", STRIPE_WEBHOOK_SECRET: "whsec_synthetic", STRIPE_COMMUNITY_JOINING_PRICE: "price_test_joining" })) {
+      vi.stubEnv(name, value);
+    }
+    try {
+      intent.mockResolvedValueOnce({ status: "processing" });
+      expect(await joiningPaymentFailed(id)).toBe(false);
+      intent.mockResolvedValueOnce({ status: "requires_payment_method" });
+      expect(await joiningPaymentFailed(id)).toBe(true);
+      intent.mockRejectedValueOnce(new Error("synthetic outage"));
+      expect(await joiningPaymentFailed(id)).toBe(false);
+    } finally {
+      stripe.mockRestore();
+      vi.unstubAllEnvs();
     }
   });
 

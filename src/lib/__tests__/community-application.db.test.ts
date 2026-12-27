@@ -69,7 +69,7 @@ it.skipIf(!hasTestDatabase)("sends a confirmation link when the account has no c
   expect(result.delivery.status).toBe("send");
 });
 
-it.skipIf(!hasTestDatabase)("resumes a private draft and saves only the chosen answer on submission", async () => {
+it.skipIf(!hasTestDatabase)("resumes a private draft and puts only the chosen answer on the profile", async () => {
   const draft = { step: 4, motivation: "Sharing homes when I travel.", prompt: "homeName" as const,
     answers: { homeName: "The reading room", littleJoy: "Tea" }, email: "private-journey@example.com", socialUrl: "" };
   expect(await saveCommunityApplicationDraft(await account(journeyUser), null, draft)).toBe(true);
@@ -89,7 +89,7 @@ it.skipIf(!hasTestDatabase)("resumes a private draft and saves only the chosen a
     socialUrl: "https://example.com/private-application-profile",
   });
   expect(saved.applicationProfile?.draft).toBeUndefined();
-  expect(saved.profileAnswers).not.toHaveProperty("homeName");
+  expect(saved.profileAnswers).toEqual({ ...resumed.profileAnswers, homeName: draft.answers.homeName });
   expect(saved.socialUrl).toBe(resumed.socialUrl);
   expect(await saveCommunityApplicationDraft(saved, null, draft)).toBe(false);
 });

@@ -6,12 +6,12 @@
 
 const EURO = [
   "AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT",
-  "LU", "MT", "NL", "PT", "SK", "SI", "ES", "AD", "MC", "SM", "VA", "ME", "XK",
+  "LU", "MT", "NL", "PT", "SK", "SI", "ES", "BG", "AD", "MC", "SM", "VA", "ME", "XK",
 ];
 
 const BY_COUNTRY: Record<string, string> = {
   GB: "GBP", US: "USD", CH: "CHF", LI: "CHF", DK: "DKK", SE: "SEK", NO: "NOK",
-  IS: "ISK", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", BG: "BGN", RS: "RSD",
+  IS: "ISK", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", RS: "RSD",
   AL: "ALL", MK: "MKD", BA: "BAM", TR: "TRY", UA: "UAH", GE: "GEL", AM: "AMD",
   IL: "ILS", AE: "AED", MA: "MAD", EG: "EGP", ZA: "ZAR", KE: "KES",
   CA: "CAD", MX: "MXN", BR: "BRL", AR: "ARS", CL: "CLP", CO: "COP", PE: "PEN",
@@ -54,4 +54,18 @@ export function formatMoney(cents: number, currency: string, exact = false, loca
 /** Just the symbol, for labels and input suffixes: "€", "£", "CHF". */
 export function currencySymbol(currency: string): string {
   return formatMoney(0, currency).replace(/[\d\s.,]/g, "") || currency;
+}
+
+const DOLLARS = ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN", "ARS", "CLP", "COP"];
+const NAMED_CURRENCIES: readonly [RegExp, readonly string[]][] = [
+  [/€|\beuros?\b|\beur\b/i, ["EUR"]],
+  [/£|\bpounds?\b|\bgbp\b/i, ["GBP"]],
+  [/\bchf\b|\bfranken\b/i, ["CHF"]],
+  [/\busd\b/i, ["USD"]],
+  [/\$/, DOLLARS],
+];
+
+/** Whether a post names a currency other than the one its city uses, so its prices can't be taken over as they are. */
+export function namesOtherCurrency(post: string, currency: string): boolean {
+  return NAMED_CURRENCIES.some(([name, codes]) => name.test(post) && !codes.includes(currency));
 }

@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, like, lte, ne, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import {
   identityCodes, membershipBilling, membershipBillingEvents, membershipBillingMail, membershipDeclarations, publishingMemberships, users,
 } from "@/db/schema";
@@ -77,7 +77,7 @@ export function removalEmail(ended: Date, cents: number, reason: string | null) 
 }
 
 export async function removeMember(id: string, actor: string, reason: string, notes: string | null = null) {
-  return getDb().transaction(async tx => {
+  return getServiceDb().transaction(async tx => {
     await billingLock(tx, id);
     await assertHqMemberTarget(tx, id, actor);
     const [person] = await tx.select({ status: users.memberStatus, email: users.accountEmail, verified: users.accountEmailVerifiedAt })
@@ -189,7 +189,7 @@ async function collectFailedRenewal(invoiceId: string | null, collect: boolean) 
  */
 export async function syncSuspendedRenewal(userId: string) {
   if (!membershipPaymentsEnabled()) return;
-  await getDb().transaction(async tx => {
+  await getServiceDb().transaction(async tx => {
     await billingLock(tx, userId);
     const row = await billingFor(userId, tx);
     if (!row?.subscriptionId || !LIVE.includes(row.status)) return;

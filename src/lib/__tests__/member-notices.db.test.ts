@@ -56,6 +56,29 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       values (${member}, ${starts}, ${ends}, 'payment')`;
   }
 
+  it("skips paying members and emails members Telegram can't reach", async () => {
+    configureLaunch();
+    enableTestBillingMail();
+    await activateFounder();
+    const { sendMemberNotices } = await import("@/lib/member-notices");
+    const mail = () => db`select key, period_at, payload from membership_billing_mail where user_id=${member}`;
+    await addPeriod(shift(dayBefore, 300), shift(dayBefore, -60));
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(0);
+    expect(await mail()).toHaveLength(0);
+    await db`delete from publishing_memberships where user_id=${member}`;
+    await db`update users set bot_dm_status='blocked', account_email='hello@simbacasa.com', account_email_verified_at=now() where id=${member}`;
+    await sendMemberNotices(dayBefore);
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(0);
+    const queued = await mail();
+    expect(queued).toHaveLength(1);
+    expect(queued[0].payload).toMatchObject({ recipient: "hello@simbacasa.com", text: expect.stringContaining("11 January 2027") });
+    await db`update users set bot_dm_status='ok' where id=${member}`;
+    await sendMemberNotices(dayBefore);
+    expect(bodies()).toHaveLength(0);
+  });
+
   it("announces the publishing transition once to members without sending applicants a joining deadline", async () => {
     configureLaunch();
     await activateFounder();
@@ -113,7 +136,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await sendMemberNotices(hiddenAt);
     await sendMemberNotices(hiddenAt);
     expect(bodies()).toHaveLength(2);
-    expect(bodies()[1]).toContain("We've paused 1");
+    expect(bodies()[1]).toContain("We've paused one");
     expect(await db`select id, status from listings where id in (${paid}, ${protectedOffer}) order by id`).toEqual([
       { id: paid, status: "paused" }, { id: protectedOffer, status: "published" },
     ]);
@@ -167,7 +190,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       notifyNewPublication(member, "offer", id, "A test room", journey.attempt)]);
     expect(bodies()).toHaveLength(alreadyPublished ? 1 : 2);
     expect(bot.calls.filter(call => call.method === "sendSticker")).toHaveLength(1);
-    expect(bodies().at(-1)).toContain(alreadyPublished ? "Your membership is active and your home" : "Your home is on the Noticeboard");
+    expect(bodies().at(-1)).toContain(alreadyPublished ? "Your membership is active and your home" : "Your home is on the NoticeGlobe");
   });
   it.each(["paid", "reactivated"] as const)("sends Happy Roar only for a first paid activation (%s)", async notice => {
     const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
@@ -255,6 +278,8 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
       await (index === 0 ? confirmEmail() : approve());
       expect(mails).toHaveLength(index);
       expect(bodies().filter(body => body.includes("Good news! 🦁"))).toHaveLength(index);
+      // Approved before the address is confirmed: they hear about it and what is left to do.
+      expect(bodies().filter(body => body.includes("You're nearly in! 🦁"))).toHaveLength(index);
       await (index === 0 ? approve() : confirmEmail());
       await Promise.all([onMemberApproved(id), onMemberApproved(id)]);
       expect(mails).toHaveLength(index + 1);
@@ -342,7 +367,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await addPeriod(shift(now, 30), shift(now, -1));
     await enqueueMembershipNotice(getDb(), member, "pending-restore", { notice: "reactivated" });
     await dispatchMembershipNotices(member);
-    expect(bodies()).toEqual([expect.stringContaining("Your publishing membership is active again")]);
+    expect(bodies()).toEqual([expect.stringContaining("Your membership is active again")]);
     await db`update listings set status='paused', paused_reason='membership_expiry' where id=${offer}`;
     await reconcileListingVisibility(now);
     await reconcileListingVisibility(now);
@@ -458,7 +483,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(await sendMembershipMail(now, member)).toBe(1);
     expect(await sendMembershipMail(now, member)).toBe(0);
     expect(deliveries).toHaveLength(1);
-    expect(deliveries[0].textbody).toContain("Your publishing membership ends on");
+    expect(deliveries[0].textbody).toContain("Your membership ends on");
     expect(deliveries[0].textbody).not.toContain("Deine Mitgliedschaft");
     expect(deliveries[0].htmlbody).toContain('lang="en"');
   });

@@ -9,7 +9,7 @@
  */
 import { approvedPostOwner, liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import { and, eq, gte, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getServiceDb } from "@/db";
 import { normaliseTelegramUsername, refreshTelegramUsername } from "./telegram-username";
 import { contactReveals, users, listings, housingRequests } from "@/db/schema";
 
@@ -41,7 +41,7 @@ export function revealContact(listingId: number, viewerId: string, kind: "listin
 }
 
 export async function revealMemberContact(target: ContactTarget, viewerId: string): Promise<RevealOutcome> {
-  return getDb().transaction(async db => {
+  return getServiceDb().transaction(async db => {
     await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${viewerId}`}, 0))`);
     const since = Date.now() - DAY_MS;
     const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(contactReveals)

@@ -15,6 +15,7 @@ describe("what people without an approved account see", () => {
   it("never shows a bare street or a postcode as the area", () => {
     expect(areaOf("Weserstraße 10", "Berlin")).toBe("Berlin");
     expect(areaOf("Weserstraße 10, Neukölln, 12047", "Berlin")).toBe("Neukölln, Berlin");
+    expect(areaOf("Hinterhaus, Weserstr 17, Berlin", "Berlin")).toBe("Berlin");
     expect(areaOf("Rua Augusta 1, Lisbon", "Lisbon")).toBe("Lisbon");
   });
 
@@ -68,13 +69,22 @@ describe("posting a place", () => {
   });
 
   it("requires details for declared costs and accepts existing stored cost text", () => {
-    const offer = { ...base, hasAdditionalMandatoryCosts: true, utilityStatus: "partly_included" };
+    const offer = { ...base, hasAdditionalMandatoryCosts: true, utilityStatus: "partly_included", oneTimeMandatoryCostCents: 2000 };
     for (const mandatoryCosts of [null, "", "None", "No additional mandatory costs"]) {
       expect(listingSchema.safeParse({ ...offer, mandatoryCosts }).success).toBe(false);
     }
     const mandatoryCosts = "Electricity billed separately at €20 per month";
     expect(listingSchema.parse({ ...offer, mandatoryCosts }).mandatoryCosts).toBe(mandatoryCosts);
     expect(listingSchema.parse({ ...offer, hasAdditionalMandatoryCosts: undefined, mandatoryCosts }).mandatoryCosts).toBe(mandatoryCosts);
+  });
+
+  it("requires a regular or one-time amount for declared costs", () => {
+    const offer = { ...base, hasAdditionalMandatoryCosts: true, mandatoryCosts: "Cleaning", utilityStatus: "included" };
+    const missing = listingSchema.safeParse(offer);
+    expect(missing.error?.issues[0]?.message).toBe("Enter a regular or one-time amount. An estimate is fine.");
+    expect(listingSchema.safeParse({ ...offer, oneTimeMandatoryCostCents: 3000 }).success).toBe(true);
+    expect(listingSchema.safeParse({ ...offer, recurringMandatoryCost: { cents: 3000, period: "week" } }).success).toBe(true);
+    expect(listingSchema.safeParse({ ...offer, hasAdditionalMandatoryCosts: undefined }).success).toBe(true);
   });
 
   it("accepts city-based posts without requiring a personal pledge", () => {

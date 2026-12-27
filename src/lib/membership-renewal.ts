@@ -8,7 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { annualContributionOption, isRecurringContribution, type MembershipInterval } from "./membership-contribution";
 import { and, desc, eq, gt, isNotNull, like, lte, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, getServiceDb } from "@/db";
 import { membershipBilling, membershipBillingEvents, membershipBillingMail, membershipScheduledChanges, publishingMemberships, users } from "@/db/schema";
 import { hasSimplifiedInvoiceAmount, membershipCheckoutBilling, stripe } from "./stripe-membership";
 import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, contribution, MEMBERSHIP_TERMS_VERSION, cancelsAtPeriodEnd, plannedTermination, renewalGraceEnd, membershipPaymentsEnabled, stripeSetting, unpaidEndsAt, type MembershipLocale } from "./membership-contract";
@@ -81,7 +81,7 @@ export async function startRenewalCheckout(userId: string, cents: number, locale
   if (interval !== "year" || !isRecurringContribution(cents, interval, selectedOption)) throw new BillingConflict("amountError");
   if (!membershipPaymentsEnabled() || consent !== MEMBERSHIP_TERMS_VERSION) throw new BillingConflict("consent");
   const option = annualContributionOption(cents, selectedOption);
-  return getDb().transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await billingLock(tx, userId);
     const previous = await billingFor(userId, tx);
     if (previous?.subscriptionId && previous.status !== "withdrawn") {
@@ -281,7 +281,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
   const { userId, membershipAttempt } = initial.metadata;
   if (!userId || !membershipAttempt) return;
 
-  await getDb().transaction(async (tx) => {
+  await getServiceDb().transaction(async (tx) => {
     await billingLock(tx, userId);
     const row = await billingFor(userId, tx);
     if (!row?.checkoutId || row.status === "withdrawn" || (row.subscriptionId && row.subscriptionId !== subId)) return;
@@ -385,11 +385,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
             notice: prior ? "reactivated" : "paid", journey: publishingJourney(recordedConsent.journey),
           });
         } else if (row.failedInvoiceId === invoiceId) {
-          await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, { notice: "reactivated" });
-          await tx.insert(membershipBillingMail).values({
-            key: `recovered:${invoiceId}`, userId, kind: "publishing-notice", periodAt: start,
-            payload: renewalRecoveryEmail("renewal-recovered", invoiceId),
-          }).onConflictDoNothing();
+          await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, { notice: "recovered" });
         }
       }
       if (current.status === "active") {
@@ -416,7 +412,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
         .where(eq(membershipBilling.userId, userId));
       if (!needsConfirmation) await enqueueMembershipNotice(tx, userId, `failed:${invoiceId}`, { notice: "failed" });
       await tx.insert(membershipBillingMail).values({ key: `failed:${invoiceId}`, userId, kind: "failed", periodAt: start,
-        ...(needsConfirmation ? { payload: renewalRecoveryEmail("renewal-confirmation-required", invoiceId) } : {}),
+        ...(needsConfirmation ? { payload: renewalRecoveryEmail(invoiceId) } : {}),
       })
         .onConflictDoNothing();
     }
@@ -430,7 +426,7 @@ export async function syncBillingEmail(customerId: string) {
   const [owner] = await getDb().select({ userId: membershipBilling.userId }).from(membershipBilling)
     .where(eq(membershipBilling.customerId, customerId));
   if (!owner) return;
-  return getDb().transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await billingLock(tx, owner.userId);
     const row = await billingFor(owner.userId, tx);
     if (!row || row.customerId !== customerId) return;
@@ -448,7 +444,7 @@ type BillingAction = { kind: "amount"; cents: number; interval?: MembershipInter
 
 export async function manageRecurringMembership(userId: string, action: BillingAction) {
   if (!membershipPaymentsEnabled()) throw new BillingConflict("unavailable");
-  return getDb().transaction(async (tx) => {
+  return getServiceDb().transaction(async (tx) => {
     await billingLock(tx, userId);
     const row = await billingFor(userId, tx);
     if (!row?.subscriptionId || !row.customerId) throw new BillingConflict("unavailable");
@@ -526,7 +522,7 @@ export async function manageRecurringMembership(userId: string, action: BillingA
         notice: "cancelled", end: asDate(updated.cancel_at).toISOString(),
       });
     } else if (action.kind === "reactivate" && updated.status === "active" && !updated.cancel_at) {
-      await enqueueMembershipNotice(tx, userId, `reactivated:${updated.id}:${current.cancel_at}:${Date.now()}`, { notice: "reactivated" });
+      await enqueueMembershipNotice(tx, userId, `reactivated:${updated.id}:${current.cancel_at}:${Date.now()}`, { notice: "continued" });
     }
     await tx.insert(membershipBillingEvents).values({
       key: `action:${randomUUID()}`, userId, kind: action.kind,
@@ -567,7 +563,7 @@ export async function closeUnpaidRenewals(now = new Date()) {
       lte(membershipBilling.failedPeriodAt, new Date(now.getTime() - 30 * 86_400_000)))).limit(50);
   let ended = 0;
   for (const candidate of candidates) {
-    const closed = await db.transaction(async (tx) => {
+    const closed = await getServiceDb().transaction(async (tx) => {
       await billingLock(tx, candidate.userId);
       const row = await billingFor(candidate.userId, tx);
       if (!row?.failedInvoiceId || row.failedInvoiceId !== candidate.failedInvoiceId || !row.failedPeriodAt

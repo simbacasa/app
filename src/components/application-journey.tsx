@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { APPLICATION_MOTIVATION_MAX, type ApplicationJourneyDraft, type ApplicationProfile } from "@/lib/application-profile";
@@ -9,6 +9,7 @@ import { PROFILE_ANSWER_MAX } from "@/lib/profile-text";
 import { APPLICATION_SOCIAL_LINK_MAX, normaliseApplicationSocialLink } from "@/lib/social-link";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { ApplicationJourneyArt } from "./application-journey-art";
+import { MotivationExplorer, preloadMotivationExplorer } from "./motivation-explorer";
 import { ProfilePromptIcon } from "./profile-prompt-icon";
 import { HouseRulesDialog } from "./house-rules-dialog";
 import { InvitationPrivacyNotice } from "./invitation-privacy-notice";
@@ -16,9 +17,10 @@ import { RetroError } from "./v6/retro-error";
 
 const fieldHelp = "mt-1.5 font-sans text-[13px] font-normal leading-snug text-ink-muted";
 const milestones = ["Introduction", "Motivation", "The little things", "Contact details", "House Rules"];
-const art = ["seat", "motivation", "littleThings", "question", "contact", "rules"] as const;
+const art = ["seat", "explorer", "littleThings", "question", "contact", "rules"] as const;
 
-export function ApplicationJourney({ code, continueHref, profile, email, confirmedEmail, referred, preview = false }: {
+export function ApplicationJourney({ viewerId, code, continueHref, profile, email, confirmedEmail, referred, preview = false }: {
+  viewerId?: string;
   code: string | null;
   continueHref: string;
   profile: ApplicationProfile | null;
@@ -44,6 +46,37 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
   const { step, motivation, prompt, answers, socialUrl } = draft;
   const answer = prompt ? answers[prompt] ?? "" : "";
   const milestone = step < 3 ? step : step - 1;
+  const scene = art[step] ?? "seat";
+  if (step < 2) preloadMotivationExplorer();
+
+  // Answers are saved on Continue. Until then this tab keeps them, so a reload doesn't lose them.
+  const draftKey = viewerId ? `simbacasa:application-journey:${viewerId}` : null;
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(draftKey) ?? "null");
+      if (!kept || kept.step !== step || kept.prompt !== prompt) return;
+      setDraft(current => ({ ...current,
+        ...(typeof kept.motivation === "string" && { motivation: kept.motivation }),
+        ...(typeof kept.email === "string" && { email: kept.email }),
+        ...(typeof kept.socialUrl === "string" && { socialUrl: kept.socialUrl }),
+        ...(prompt && typeof kept.answers?.[prompt] === "string" && { answers: { ...current.answers, [prompt]: kept.answers[prompt] } }),
+      }));
+    } catch { /* The form works without browser storage. */ }
+    // Only when the page opens: later steps already hold their own answers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+
+  function edit(change: Partial<ApplicationJourneyDraft>) {
+    const updated = { ...draft, ...change };
+    setDraft(updated);
+    if (!draftKey) return;
+    try { sessionStorage.setItem(draftKey, JSON.stringify(updated)); } catch { /* Keep the answers in memory. */ }
+  }
+
+  function forgetDraft() {
+    try { if (draftKey) sessionStorage.removeItem(draftKey); } catch { /* No local draft to clear. */ }
+  }
 
   async function send(payload: object) {
     const response = await fetch("/api/join", {
@@ -69,6 +102,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
       if (!preview) await send({ step: "application-draft", code, draft: updated });
       setDraft(updated);
       setSaved(updated);
+      forgetDraft();
       requestAnimationFrame(() => heading.current?.focus());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Please try again.");
@@ -90,6 +124,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
     try {
       await send({ step: "application-journey", code, motivation, email: confirmedEmail ?? draft.email,
         socialUrl, accepted, littleThing: { prompt, answer } });
+      forgetDraft();
       trackLaunchEvent("application_started");
       window.location.replace(continueHref);
     } catch (failure) {
@@ -103,7 +138,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
 
   return <section className="onboarding-panel" aria-label="Your application"
     data-unsaved={JSON.stringify(draft) !== JSON.stringify(saved) || undefined}>
-    <ApplicationJourneyArt scene={art[step] ?? "seat"} prompt={prompt} />
+    {scene === "explorer" ? <MotivationExplorer /> : <ApplicationJourneyArt scene={scene} prompt={prompt} />}
     <form onSubmit={submit} className="mx-auto mt-1 space-y-4">
       <div tabIndex={-1} ref={heading} className="text-center outline-none">
         {step === 0 && <>
@@ -114,7 +149,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         {step === 1 && <h1 className="v6-h1" id="journey-question">What brings you to SimbaCasa?</h1>}
         {step === 2 && <>
           <h1 className="v6-h1">The little things.</h1>
-          <p className="mt-2">Pick one to complete. You can answer the others later in your profile.</p>
+          <p className="mt-2">Pick one to complete. Members can see it on your profile once you join. You can add the others later.</p>
         </>}
         {step === 3 && <h1 className="v6-h1 text-balance" id="journey-question">{prompt && profilePrompts[prompt]}</h1>}
         {step === 4 && <h1 className="v6-h1">A few details.</h1>}
@@ -127,7 +162,7 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
       {step === 1 && <div className="mx-auto max-w-md">
         <textarea className="field block min-h-28 w-full" aria-labelledby="journey-question" aria-describedby="journey-motivation-help"
           placeholder="In your own words…" required maxLength={APPLICATION_MOTIVATION_MAX} value={motivation}
-          onChange={event => setDraft({ ...draft, motivation: event.target.value })} />
+          onChange={event => edit({ motivation: event.target.value })} />
         <p id="journey-motivation-help" className={fieldHelp}>A few words are enough.</p>
       </div>}
       {step === 2 && <div className="grid gap-2">
@@ -138,24 +173,27 @@ export function ApplicationJourney({ code, continueHref, profile, email, confirm
         </button>)}
       </div>}
       {step === 3 && prompt && <>
-        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" placeholder="In your own words…"
+        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" aria-describedby="journey-answer-help" placeholder="In your own words…"
           required maxLength={PROFILE_ANSWER_MAX} value={answer}
-          onChange={event => setDraft({ ...draft, answers: { ...answers, [prompt]: event.target.value } })} />
-        <p className="mx-auto max-w-md text-right text-sm tabular-nums text-ink-muted">{answer.length} / {PROFILE_ANSWER_MAX}</p>
+          onChange={event => edit({ answers: { ...answers, [prompt]: event.target.value } })} />
+        <div className="mx-auto flex max-w-md items-baseline justify-between gap-3 text-sm text-ink-muted">
+          <p id="journey-answer-help">Members can see this on your profile once you join.</p>
+          <p className="shrink-0 tabular-nums">{answer.length} / {PROFILE_ANSWER_MAX}</p>
+        </div>
       </>}
       {step === 4 && <div className="space-y-4">
         <div><label className="block">
           <span className="label">Email address</span>
           <input className="field" type="email" placeholder="you@example.com" autoComplete="email" maxLength={254}
             value={confirmedEmail ?? draft.email} readOnly={Boolean(confirmedEmail)} required aria-describedby="journey-email-help"
-            onChange={event => setDraft({ ...draft, email: event.target.value })} />
+            onChange={event => edit({ email: event.target.value })} />
         </label>
         <p id="journey-email-help" className={fieldHelp}>To confirm your account and keep you posted. Other members can’t see it.</p></div>
         <div><label className="block">
           <span className="label">Social profile or website</span>
           <input className="field" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Link to your profile or website"
             value={socialUrl} maxLength={APPLICATION_SOCIAL_LINK_MAX} aria-describedby="journey-social-help"
-            onChange={event => setDraft({ ...draft, socialUrl: event.target.value })} />
+            onChange={event => edit({ socialUrl: event.target.value })} />
         </label>
         <p id="journey-social-help" className={fieldHelp}>Only if you’d like to share it.</p></div>
       </div>}

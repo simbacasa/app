@@ -66,6 +66,24 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
     }
   });
 
+  it("waits when Telegram asks for a pause, then sends the post once", async () => {
+    const { syncListingPost, sendWaitingTelegramPosts } = await bot();
+    let limited = true;
+    tg.script((call) => call.method === "sendMessage" && limited
+      ? { ok: false, description: "Too Many Requests: retry after 1", error_code: 429, parameters: { retry_after: 1 } } : undefined);
+    await syncListingPost(listingId);
+    expect((await row()).state).toBe("failed");
+    await sendWaitingTelegramPosts(Date.now() + 100); // No time left to wait.
+    expect(tg.sends()).toHaveLength(1);
+    limited = false;
+    const started = Date.now();
+    await sendWaitingTelegramPosts(started + 10_000);
+    expect(Date.now() - started).toBeGreaterThan(500);
+    expect((await row()).state).toBe("sent");
+    await sendWaitingTelegramPosts(Date.now() + 10_000);
+    expect(tg.sends()).toHaveLength(2);
+  });
+
   it("an edit updates the same message, never a new one", async () => {
     const { syncListingPost } = await bot();
     await syncListingPost(listingId);

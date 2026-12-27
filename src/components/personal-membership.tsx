@@ -10,7 +10,7 @@ import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft
 import Link from "next/link";
 import { MembershipManagement } from "@/components/membership-management";
 import { declarationDetails } from "@/lib/membership-declaration-prefill";
-import { effectiveWithdrawalDeclarations } from "@/lib/membership-declaration";
+import { effectiveWithdrawalDeclarations, hasPendingWithdrawal } from "@/lib/membership-declaration";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
 import type { billingFor, membershipHistory } from "@/lib/membership-renewal";
 import { billingDate, contribution, membershipPaymentsEnabled, unpaidEndsAt, unusedContribution } from "@/lib/membership-contract";
@@ -44,6 +44,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const billingPreview = process.env.NODE_ENV === "development" && billing?.subscriptionId === "sub_preview";
   const withdrawals = available && !billingPreview && paidHistory.length > 0
     ? await effectiveWithdrawalDeclarations(user.id) : [];
+  const withdrawalPending = Boolean(billing?.subscriptionId && !billingPreview && billing.status !== "withdrawn"
+    && await hasPendingWithdrawal(user.id, billing.subscriptionId));
   const scheduled = billing?.subscriptionId && !billingPreview ? await scheduledMembershipChange(user.id).catch(() => undefined) : undefined;
   const processing = (checkout === "returned" && !current && !billingActive) ||
     Boolean(billing?.checkoutId && !billing.subscriptionId && billing.status === "pending") ||
@@ -85,7 +87,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const contract = membershipPaymentsEnabled() && !billingPreview && billing?.subscriptionId
     ? await readContractConfirmation(user.id, billing.subscriptionId).catch(() => null) : null;
   return (
-    <MembershipManagement details={declarationDetails(user, billing, payments, locale)} locale={locale}>
+    <MembershipManagement languageAbove={standalone} details={declarationDetails(user, billing, payments, locale)} locale={locale}>
     <div className={communityOnly ? "space-y-2" : "space-y-3"} lang={locale}>
       {!historyOnly && <section className={communityOnly ? "space-y-2" : "space-y-3"}>
         {billingActive && billing && paidCents !== null ? (
@@ -102,7 +104,9 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               </p>}
               {!cancelAt && !failed && <p className="text-sm font-semibold text-petrol">{de ? "Mitgliedschaft aktiv" : "Membership active"}</p>}
               {failed && <p className="text-sm font-semibold text-petrol">{de ? "Zahlung offen" : "Payment due"}</p>}
-              {cancelAt ? <>
+              {withdrawalPending ? <Notification announce="off" title={de ? "Widerruf eingegangen" : "Withdrawal received"}>
+                {de ? "Eine gegebenenfalls fällige Erstattung bearbeiten wir nach den gesetzlichen Vorgaben." : "We’ll process any refund due under statutory rules."}
+              </Notification> : cancelAt ? <>
                 <p className="text-sm text-ink-muted">
                   {de ? "Die automatische Verlängerung ist ausgeschaltet." : "Auto-renewal is off."}
                   {" "}{furtherPayment ? nextPayment : !failed && noFurtherPayment
@@ -132,8 +136,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             </a>}
             {membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={paidCents} paidCents={paidCents}
               renewalAt={renewalAt?.toISOString() ?? null}
-              canReactivate={Boolean(cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
-              canAdjust={!cancelAt && !failed && Boolean(expectedPaymentAt)} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
+              canReactivate={Boolean(!withdrawalPending && cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
+              canAdjust={!withdrawalPending && !cancelAt && !failed && Boolean(expectedPaymentAt)} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
             <details>
               <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Rechnungsdetails" : "Billing details"}</summary>
               <dl className="space-y-2">
@@ -185,11 +189,11 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
         ) : (
           <h2 className="v6-h2 text-petrol">{de ? "Einrichtung läuft" : "Setup in progress"}</h2>
         )}
-        {(billingActive || current?.source === "payment") && billing?.status !== "withdrawn" && (
+        {(billingActive || current?.source === "payment") && billing?.status !== "withdrawn" && !withdrawalPending && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <MembershipDeclarationLink de={de} className="v6-link inline-flex min-h-11 items-center text-sm">
+            {!cancelAt && <MembershipDeclarationLink de={de} className="v6-link inline-flex min-h-11 items-center text-sm">
               {de ? "Mitgliedschaft kündigen" : "Cancel membership"}
-            </MembershipDeclarationLink>
+            </MembershipDeclarationLink>}
             <MembershipDeclarationLink withdraw de={de} className="v6-link inline-flex min-h-11 items-center text-sm font-semibold">
               {de ? "Vertrag widerrufen" : "Withdraw from contract"}
             </MembershipDeclarationLink>

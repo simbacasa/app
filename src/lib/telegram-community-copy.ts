@@ -5,6 +5,10 @@ const messages = {
     ["Hey, welcome to SimbaCasa! 🦁", "We'll keep you posted here.", "Open SimbaCasa", "/"],
     ["Hey, willkommen bei SimbaCasa! 🦁", "Hier halten wir dich auf dem Laufenden.", "SimbaCasa öffnen", "/"],
   ],
+  help: [
+    ["Hello from SimbaCasa! 🦁", "I only send updates, so I can't answer questions here. Contact us on our website and someone from our team will help.", "Contact us", "/contact"],
+    ["Hallo von SimbaCasa! 🦁", "Ich schicke nur Neuigkeiten und kann hier keine Fragen beantworten. Schreib uns über unsere Website, dann hilft dir jemand aus unserem Team.", "Kontakt", "/contact"],
+  ],
   submitted: [
     ["Thanks for applying! 🦁", "Someone from our team will personally review your application and get back to you.", "My application", "/join"],
     ["Danke für deine Bewerbung! 🦁", "Wir schauen sie uns an und melden uns bald bei dir.", "Meine Bewerbung", "/join"],
@@ -16,6 +20,10 @@ const messages = {
   identity: [
     ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
     ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
+  ],
+  confirmEmail: [
+    ["You're nearly in! 🦁", "Your application has been approved. Confirm your email address and you can activate your profile.", "Confirm my email", "/account-email"],
+    ["Du bist fast dabei! 🦁", "Deine Bewerbung wurde angenommen. Bestätige noch deine E-Mail-Adresse, dann kannst du dein Profil aktivieren.", "E-Mail-Adresse bestätigen", "/account-email"],
   ],
   readyToJoin: [
     ["Good news! 🦁", "Your application has been approved. We're happy to have you with us!", "Activate my profile", "/join/activate"],
@@ -33,17 +41,17 @@ const messages = {
     ["News about your invitations 🦁", "There's an update on one of your invitations.", "My invitations", "/invite"],
     ["Kleine Neuigkeiten aus deiner Runde! 🦁", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
   ],
-  connectedGuest: [
-    ["A home found. ☀️", "Happy for you. Make yourself at home.", "My connections", "/profile"],
-    ["Ein Zuhause gefunden. ☀️", "Wir freuen uns für dich. Fühl dich wie zu Hause.", "Meine Kontakte", "/profile"],
+  invitationRequest: [
+    ["Someone would like to join! 🦁", "They saw your post and asked you for an invitation. Have a look and decide if you'd like to invite them.", "View request", "/invite"],
+    ["Jemand möchte dazukommen! 🦁", "Die Person hat deinen Beitrag gesehen und dich um eine Einladung gebeten. Schau dir die Anfrage an und entscheide, ob du sie einladen möchtest.", "Anfrage ansehen", "/invite"],
   ],
   connectedHost: [
     ["A home shared. 🦁", "Thanks for sharing a little part of your world.", "My posts", "/my-listings"],
     ["Ein Zuhause geteilt. 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],
   ],
   offer: [
-    ["Your home is on the Noticeboard! 🏠", "", "View my post", "/listing/"],
-    ["Dein Zuhause ist am Schwarzen Brett! 🏠", "", "Meinen Beitrag ansehen", "/listing/"],
+    ["Your home is on the NoticeGlobe! 🏠", "", "View my post", "/listing/"],
+    ["Dein Zuhause ist auf dem NoticeGlobe! 🏠", "", "Meinen Beitrag ansehen", "/listing/"],
   ],
   search: [
     ["Your search is out there! ☀️", "", "View my search", "/requests/"],

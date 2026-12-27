@@ -1,3 +1,4 @@
+import { syncGroupAccess } from "@/lib/group-access";
 import { changeMemberSuspension } from "@/lib/hq-member-management";
 import { removedMatches, syncSuspendedRenewal } from "@/lib/member-removal";
 import { HqMemberError } from "@/lib/hq-member-safety";
@@ -6,6 +7,7 @@ import { requireHqWrite, hqCanWrite, recordHqAudit, recordHqOutcome, requireHqId
 import { postLimitResponse } from "@/lib/post-limits";
 import { moderatePost, PostModerationError } from "@/lib/post-moderation";
 import { isHidingReason } from "@/lib/post-moderation-policy";
+import { sendModerationNews } from "@/lib/moderation-news";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
@@ -16,7 +18,7 @@ import { reviewJoinRequest } from "@/lib/invites";
 import { approveCheckedApplication, reviewIdCheck } from "@/lib/id-check";
 import { captureIdentityCode, identityCodeOwners, identityCodesEnabled, saveReviewedIdentity } from "@/lib/identity-code";
 import { markFeedbackHandled } from "@/lib/stay-feedback";
-import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, notifyModerationSuspension, syncListingPost, syncSearchPost } from "@/lib/bot";
+import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, syncListingPost, syncSearchPost } from "@/lib/bot";
 
 const idIdentity = z.object({ firstName: z.string().trim().max(200), lastName: z.string().trim().max(200), birthDate: z.string().max(10) });
 
@@ -51,10 +53,15 @@ export async function POST(request: Request) {
       if (reportId !== undefined && (!Number.isInteger(reportId) || reportId < 1 || reportId > 2_147_483_647)) {
         return Response.json({ error: "Choose an open report." }, { status: 400 });
       }
-      await moderatePost({ kind, id: listingId, actorId: admin.id, action: action === "hide" ? "hide" : "restore",
+      const result = await moderatePost({ kind, id: listingId, actorId: admin.id, action: action === "hide" ? "hide" : "restore",
         reason: typeof reasonCode === "string" && action === "hide" ? reasonCode : explanation,
         notes: [action === "hide" && explanation, internalNotes].filter(Boolean).join("\n") || undefined, reportId });
-      after(() => kind === "offer" ? syncListingPost(listingId) : syncSearchPost(listingId));
+      after(async () => {
+        await sendModerationNews(result.ownerId, `post-moderation:${result.eventId}`, action === "hide"
+          ? { kind: "postHidden", post: kind, title: result.title, reason: String(reasonCode), explanation }
+          : { kind: "postRestored", post: kind, id: listingId, title: result.title, online: result.online });
+        await (kind === "offer" ? syncListingPost(listingId) : syncSearchPost(listingId));
+      });
       return Response.json({ ok: true });
     }
     const target = userId ?? hostId ?? listingId ?? reportId ?? feedbackId;
@@ -93,12 +100,12 @@ export async function POST(request: Request) {
       case "ban":
       case "restore-member": {
         if (!hostId) return Response.json({ error: "Choose a member." }, { status: 400 });
-        const posts = await changeMemberSuspension(hostId, admin.id, action === "ban", auditReason!, reportId);
+        const { posts, eventId } = await changeMemberSuspension(hostId, admin.id, action === "ban", auditReason!, reportId);
         after(async () => {
-          if (action === "ban") {
-            const delivered = await notifyModerationSuspension(hostId, publicExplanation);
-            await recordHqOutcome(admin.id, delivered ? "member-moderation-notice:sent" : "member-moderation-notice:needs-review", hostId);
-          }
+          await syncGroupAccess(hostId, admin.id);
+          const delivered = await sendModerationNews(hostId, `member-moderation:${eventId}`, action === "ban"
+            ? { kind: "suspended", explanation: publicExplanation } : { kind: "accountRestored", posts: posts.length });
+          await recordHqOutcome(admin.id, delivered ? "member-moderation-notice:sent" : "member-moderation-notice:needs-review", hostId);
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
           await syncSuspendedRenewal(hostId);
         });

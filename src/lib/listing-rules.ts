@@ -14,6 +14,13 @@ export const MAX_ACTIVE_LISTINGS = 2;
 export const TOO_MANY_LISTINGS =
   `You can edit or close an existing offer before sharing another home.`;
 
+/**
+ * At most this many new posts in 24 hours per member, homes and searches together (Boris, 27 Dec 2026).
+ * Each one goes to the Telegram group. Putting a closed post back up counts, and deleting one doesn't give it back.
+ */
+export const MAX_NEW_POSTS_A_DAY = 5;
+
+export const TOO_MANY_NEW_POSTS = `You’ve put up ${MAX_NEW_POSTS_A_DAY} posts in the last 24 hours. Please wait a little before the next one.`;
 
 /** Human-readable stay limits shared by cards, listings and the post preview. */
 export function stayLengthLabel(min: number | null, max: number | null): string {

@@ -116,13 +116,28 @@ export function photoUrl(key: string, width?: 400 | 800 | 1600): string {
   return `${base}/cdn-cgi/image/width=${width},quality=82,format=auto/${key}`;
 }
 
+/** The smaller sizes of a listing photo that pages ask for. */
+export const LISTING_PHOTO_WIDTHS = [400, 800] as const;
+export type ListingPhotoWidth = (typeof LISTING_PHOTO_WIDTHS)[number];
+
+/** Smaller copies are kept beside the uploads, and deletePhoto() removes them with the original. */
+const resizedPhotoKey = (key: string, width: ListingPhotoWidth) => `resized/${width}/${key}`;
+
 /**
- * Delete a photo from R2, over the S3 API.
+ * Delete a photo from R2, over the S3 API, with its smaller copies.
  *
  * There is no Workers binding here — the app runs on Vercel — so deletes go
  * through the same signed-request path as uploads.
  */
 export async function deletePhoto(key: string, bucket: string = requireEnv("R2_BUCKET")): Promise<void> {
+  // Copies first: if one fails, the original is still there and the whole delete is tried again.
+  if (isListingPhotoKey(key)) {
+    await Promise.all(LISTING_PHOTO_WIDTHS.map(width => deleteObject(resizedPhotoKey(key, width), bucket)));
+  }
+  await deleteObject(key, bucket);
+}
+
+async function deleteObject(key: string, bucket: string): Promise<void> {
   const response = await r2Client().fetch(objectUrl(bucket, key), { method: "DELETE" });
   if (!response.ok && response.status !== 404) {
     throw new Error(`Could not delete photo ${key}: ${response.status}`);
@@ -160,6 +175,28 @@ export function isListingPhotoKey(key: string) {
 export async function readListingPhoto(key: string) {
   if (!isListingPhotoKey(key)) throw new Error("Invalid listing photo key");
   return r2Client().fetch(objectUrl(requireEnv("R2_BUCKET"), key));
+}
+
+/** The stored smaller copy, or null if nobody has asked for this size yet. */
+export async function readResizedPhoto(key: string, width: ListingPhotoWidth): Promise<Response | null> {
+  if (!isListingPhotoKey(key)) throw new Error("Invalid listing photo key");
+  const response = await r2Client().fetch(objectUrl(requireEnv("R2_BUCKET"), resizedPhotoKey(key, width)));
+  if (response.ok) return response;
+  // Read the short error to free the connection. Next copies fetch bodies, so cancelling one can wait forever.
+  await response.arrayBuffer();
+  return null;
+}
+
+export async function storeResizedPhoto(key: string, width: ListingPhotoWidth, image: Uint8Array<ArrayBuffer>) {
+  if (!isListingPhotoKey(key)) throw new Error("Invalid listing photo key");
+  const bucket = requireEnv("R2_BUCKET");
+  const copy = resizedPhotoKey(key, width);
+  const stored = await r2Client().fetch(objectUrl(bucket, copy), {
+    method: "PUT", headers: { "Content-Type": "image/webp" }, body: image,
+  });
+  if (!stored.ok) throw new Error(`Could not store a smaller photo: ${stored.status}`);
+  // The original may have been deleted while this copy was being made.
+  if (await objectSize(key, bucket) === null) await deleteObject(copy, bucket);
 }
 
 function r2Client(): AwsClient {

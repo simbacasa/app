@@ -32,6 +32,7 @@ export function PlaceInput({
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [lookupFailed, setLookupFailed] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   const [keyboardChoice, setKeyboardChoice] = useState<PlaceSuggestion | null>(null);
   // Keep the keyboard choice with the same place when results arrive in a new order.
   const choiceIndex = keyboardChoice ? suggestions.findIndex(candidate =>
@@ -77,6 +78,7 @@ export function PlaceInput({
         setLookupFailed(false);
         setSuggestions(places);
         setOpen(places.length > 0);
+        setNotFound(places.length === 0 && !destinationSearch);
       } catch {
         if (!controller.signal.aborted && !matchingKnownPlaces.length) {
           setSuggestions([]);
@@ -116,6 +118,7 @@ export function PlaceInput({
 
   function choose(p: PlaceSuggestion) {
     closeSuggestions();
+    setNotFound(false);
     setText(p.label);
     onTextChange?.("");
     onChange(p);
@@ -167,6 +170,7 @@ export function PlaceInput({
             request.current?.abort();
             setQuery(nextQuery);
             setLookupFailed(false);
+            setNotFound(false);
             setSuggestions([]);
             setOpen(false);
             setKeyboardChoice(null);
@@ -187,11 +191,13 @@ export function PlaceInput({
       {clear && <button type="button" aria-label="Clear city" onClick={() => {
         closeSuggestions();
         setText("");
+        setNotFound(false);
         onTextChange?.("");
         clear();
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
+      {notFound && !place && <p role="status" className="mt-1 text-sm text-ink-muted">We couldn’t find that city. Check the spelling or try a bigger city nearby.</p>}
       {open && suggestions.length > 0 && (
         <div className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 w-full`}>
         <ul id={`${id}-suggestions`} className="max-h-56 overflow-auto overscroll-contain" role="listbox">

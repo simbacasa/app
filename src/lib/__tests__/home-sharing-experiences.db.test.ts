@@ -53,11 +53,11 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     const partial = randomUUID();
     await period(partial, today - 8, today - 2);
     const future = await period(partial, today + 2, today + 6);
-    expect(await cancelExperiencePeriod(partial, future, outsider)).toBe(false);
-    expect(await cancelExperiencePeriod(partial, future, host)).toBe(true);
+    expect(await cancelExperiencePeriod(partial, future, outsider)).toBe("closed");
+    expect(await cancelExperiencePeriod(partial, future, host)).toBe("cancelled");
     expect((await experienceForParticipant(partial, guest))?.window?.open).toBe(true);
     const full = randomUUID();
-    expect(await cancelExperiencePeriod(full, await period(full, today + 3, today + 8), guest)).toBe(true);
+    expect(await cancelExperiencePeriod(full, await period(full, today + 3, today + 8), guest)).toBe("cancelled");
     expect(await submitExperience(full, guest, draft)).toBe("closed");
     const notices = await experienceNotices(today, 100);
     expect(notices.filter(row => row.id === partial)).toHaveLength(2);

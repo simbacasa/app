@@ -2,8 +2,9 @@ import { offerHasAvailability } from "@/lib/post-discovery";
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
+import { coveredNights, holdOfferNights } from "@/lib/stay-dates";
 import { randomUUID } from "node:crypto";
-import { comparableCopy, offerCorrection } from "@/lib/listing-edit-entitlement";
+import { comparableCopy, keepsLaunchOffer, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { after } from "next/server";
 import { notifyListingMatches, trackOfferMatchEdit } from "@/lib/match-notifications";
@@ -13,6 +14,7 @@ import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { availabilityBlocks, flexibleDays, listingPhotos, listings, stays } from "@/db/schema";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
+import { deleteOwnPost } from "@/lib/reported-post";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "@/lib/blocks";
 import { listingSchemaForEdit } from "@/lib/validation";
@@ -96,15 +98,20 @@ export async function PUT(
 
     // Exact addresses written into the text come out before the post is saved.
     const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
+    const located = { ...data, publicLocation: {
+      city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
+    } };
     const saved = await publishWithinLimit("offer", user.id, {
       postId: id,
       isAlreadyActive: (tx) => isPublished(tx, id),
       checkNewPublication: (tx) => requirePublishingTelegram(user, tx),
+      keepsLaunchPost: async (tx) => {
+        const current = await getListing(id, tx);
+        return Boolean(current && keepsLaunchOffer(current, located));
+      },
       isFreeCorrection: async (tx) => {
         const current = await getListing(id, tx);
-        return Boolean(current && offerCorrection(current, { ...data, publicLocation: {
-          city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
-        } }, addresses));
+        return Boolean(current && offerCorrection(current, located, addresses));
       },
     }, async (tx, freeCorrection) => {
       const [previous] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id)).for("update");
@@ -185,7 +192,9 @@ export async function PATCH(
     } catch {
       return Response.json({ error: "Check the move-in and move-out dates." }, { status: 400 });
     }
-    if (status === "taken" && startDay !== null && (!guest || endDay === null || startDay >= endDay)) {
+    // The move-out day of an open-ended home can be added later, on the stay's own page.
+    const openEnded = existing.openEndedStartDay != null;
+    if (status === "taken" && startDay !== null && (!guest || (endDay === null ? !openEnded : startDay >= endDay))) {
       return Response.json({ error: "Choose a move-in and a later move-out date." }, { status: 400 });
     }
 
@@ -229,21 +238,26 @@ export async function PATCH(
         }
         if (current.status !== "published" && current.status !== "paused") return false;
 
-        if (coverage === "full" || (startDay !== null && endDay !== null)) {
+        const recorded = (periods: { startDay: number; endDay: number }[]) => tx.select({ id: stays.id }).from(stays)
+          .where(and(eq(stays.listingId, id), isNull(stays.cancelledAt), eq(stays.denied, false), or(...periods.map((period) =>
+            and(lt(stays.startsOn, period.endDay), gt(stays.endsOn, period.startDay)))))).limit(1);
+        if (current.openEndedStartDay !== null && startDay !== null
+            && (await recorded([{ startDay, endDay: endDay ?? startDay + 1 }])).length) return "overlap" as const;
+
+        if (coverage === "full" || (startDay !== null && endDay !== null && current.openEndedStartDay === null)) {
           const previous = await tx.select().from(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
           const today = todayInBerlin();
           const open = mergeBlocks(previous).filter((block) => block.endDay > today);
-          const periods = coverage === "full" ? open : [{ startDay: startDay!, endDay: endDay! }];
-          if (coverage === "full" && (!periods.length || !Array.isArray(openBlocks) ||
-              periods.length !== openBlocks.length || periods.some((block, index) =>
+          // An entire period that began before today starts today. Nobody stayed on the days that passed.
+          const periods = coverage === "full" ? open.map((block) => ({ startDay: Math.max(block.startDay, today), endDay: block.endDay }))
+            : [{ startDay: startDay!, endDay: endDay! }];
+          if (coverage === "full" && (!open.length || !Array.isArray(openBlocks) ||
+              open.length !== openBlocks.length || open.some((block, index) =>
                 block.startDay !== openBlocks[index]?.startDay || block.endDay !== openBlocks[index]?.endDay))) return false;
           if (coverage === "partial" && !open.some((block) =>
             block.startDay < endDay! && startDay! < block.endDay)) return false;
-          const [overlappingStay] = await tx.select({ id: stays.id }).from(stays)
-            .where(and(eq(stays.listingId, id), isNull(stays.cancelledAt), or(...periods.map((period) =>
-              and(lt(stays.startsOn, period.endDay), gt(stays.endsOn, period.startDay)))))).limit(1);
-          if (overlappingStay) return "overlap" as const;
-          const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), open);
+          if ((await recorded(periods)).length) return "overlap" as const;
+          const remaining = coverage === "full" ? [] : periods.reduce((blocks, period) => removeBookedNights(blocks, period), open);
           const flexible = await tx.select({ day: flexibleDays.day }).from(flexibleDays)
             .where(eq(flexibleDays.listingId, id));
           await tx.delete(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
@@ -267,10 +281,16 @@ export async function PATCH(
             let firstStayId: number | null = null;
             const arrangementId = randomUUID();
             for (const period of periods) {
-              const recorded = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay, arrangementId);
-              firstStayId ??= recorded;
+              const stay = await recordStay(id, user.id, guest, period.endDay, tx, period.startDay, arrangementId);
+              await holdOfferNights(tx, stay, [period]);
+              firstStayId ??= stay;
             }
             return { firstStayId, periods };
+          }
+          if (guest) {
+            const stay = await recordStay(id, user.id, guest, endDay, tx, startDay);
+            await holdOfferNights(tx, stay, coveredNights(open, periods[0]));
+            return stay;
           }
         } else {
           if (guest) {
@@ -318,7 +338,7 @@ export async function DELETE(
     }
 
     // Cascades to blocks, flexible days and photos via the schema's foreign keys.
-    await getDb().delete(listings).where(eq(listings.id, id));
+    if (!await deleteOwnPost("offer", id, user.id)) return Response.json({ error: "Not found." }, { status: 404 });
     after(async () => {
       await removeListingPost(id, existing.telegramMessageId);
       // The rows are gone with the listing; the files would otherwise stay in R2.
@@ -326,7 +346,7 @@ export async function DELETE(
     });
     return Response.json({ ok: true });
   } catch (error) {
-    return authErrorResponse(error) ?? Response.json(
+    return authErrorResponse(error) ?? postLimitResponse(error) ?? Response.json(
       { error: "Couldn't delete that." }, { status: 500 },
     );
   }

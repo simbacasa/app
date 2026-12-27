@@ -4,7 +4,8 @@ import { bestHomeFit, personDetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, createListing as createFixtureListing, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { getRequest, changeSearchPeriod, requestToSearch, saveRequest, updateRequest, deleteRequest } from "@/lib/requests";
+import { getRequest, changeSearchPeriod, requestToSearch, saveRequest, updateRequest } from "@/lib/requests";
+import { deleteOwnPost } from "@/lib/reported-post";
 import { todayInBerlin, fromDayNumber } from "@/lib/dates";
 import { notifyListingMatches, sendDailyMatchNotifications, trackOfferMatchEdit } from "@/lib/match-notifications";
 import { searchAlertFields } from "@/lib/search-alert-settings";
@@ -460,7 +461,7 @@ it.skipIf(!hasTestDatabase)("uses edited search criteria and never sends after o
   const expired = await search(expiredOwner, "instant");
   const deleted = await search(deletedOwner, "instant");
   await db!`UPDATE housing_requests SET check_in = ${today - 16}, check_out = ${today - 1} WHERE id = ${expired}`;
-  expect(await deleteRequest(deleted, deletedOwner)).toBe(true);
+  expect(await deleteOwnPost("search", deleted, deletedOwner)).toBe(true);
 
   // The unedited €50/night preference would qualify. The new budget must win.
   await withPostOwnerLock(owner, tx => updateRequest(edited, { ...searchInput("instant"), maxBudgetCents: 2000 }, owner, tx));
@@ -574,6 +575,6 @@ it.skipIf(!hasTestDatabase)("turns off every alert from a signed link and keeps 
   await sendDailyMatchNotifications();
   expect(messages(891062)).toHaveLength(1);
   // The record outlives the search.
-  await deleteRequest(first, owner);
+  await deleteOwnPost("search", first, owner);
   expect(await db!`SELECT 1 FROM search_alert_consents WHERE request_id = ${first}`).toHaveLength(2);
 });

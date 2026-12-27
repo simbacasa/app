@@ -42,6 +42,7 @@ export function RetroDialog({
 
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     const root = pageScrollRegion();
     const previousOverflow = root.style.overflow;
     const previousScroll = root.scrollTop;
@@ -67,6 +68,10 @@ export function RetroDialog({
       if (lockScroll) {
         root.style.overflow = previousOverflow;
         root.scrollTop = previousScroll;
+      }
+      // The browser can't return focus once the dialog has left the page.
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
       }
     };
   }, [clipboard, framed, lockScroll]);
@@ -99,11 +104,11 @@ export function RetroDialog({
             ? <div className="flex shrink-0 items-center gap-2">{titleAction}<RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus /></div>
             : <RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus />}
         />
-        {subheader && <div className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
+        {subheader && <div data-dialog-subheader className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
         <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>
           <div className={bodyHeight ? undefined : "contents"} style={bodyHeight ? { blockSize: bodyHeight } : undefined}>{children}</div>
         </div>
-        {footer && <div className={`shrink-0 border-t border-line-strong bg-paper px-4 sm:px-5 ${compactFooter ? "py-2" : "py-3"} ${footerClassName}`}>{footer}</div>}
+        {footer && <div data-dialog-footer className={`shrink-0 border-t border-line-strong bg-paper px-4 sm:px-5 ${compactFooter ? "py-2" : "py-3"} ${footerClassName}`}>{footer}</div>}
       </div>}
     </dialog>
   );

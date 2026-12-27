@@ -44,7 +44,6 @@ it.each([
   ["paid", "test-roar"],
   ["combinedOffer", "test-roar"],
   ["combinedSearch", "test-roar"],
-  ["connectedGuest", "test-found"],
   ["connectedHost", "test-found"],
 ] as const)("sends %s with the configured file ID once, after text", async (notice, id) => {
   await sendCommunityMessage("test-user", "milestone", notice, { firstPaidActivation: true });

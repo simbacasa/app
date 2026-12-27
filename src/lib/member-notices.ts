@@ -1,10 +1,10 @@
 import { publishingEmailPayload } from "./transactional-email/publishing";
-import { experienceNotices } from "./home-sharing-experiences";
+import { experienceNotices, reviewWindowDays } from "./home-sharing-experiences";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
 import { botNotices, membershipBilling, membershipBillingMail, publishingMemberships, users } from "@/db/schema";
-import { toDayNumber, todayInBerlin } from "./dates";
+import { formatDay, toDayNumber, todayInBerlin } from "./dates";
 import { inFreeLaunch } from "./community-activation-policy";
 import { siteUrl } from "./bot";
 import { billingEmailConfigured, billingRecipientCondition, billingRecipientsExist } from "./billing-email";
@@ -84,20 +84,32 @@ const notYetSent = (key: ReturnType<typeof sql> | string) => notExists(
     .where(and(eq(botNotices.userId, users.id), eq(botNotices.noticeKey, key))),
 );
 
-async function launchMessages(now: Date, limit: number): Promise<Outgoing[]> {
+/** Before and on the day the free launch ends. Not for members who already pay, and by email when Telegram can't reach them. */
+async function launchMessages(now: Date, limit: number, channel: "telegram" | "email" = "telegram"): Promise<(Outgoing & { recipient: string | null })[]> {
   const cutoff = process.env.CHARGING_STARTS?.trim();
   if (!cutoff) return [];
-  let days: number;
-  try { days = toDayNumber(cutoff) - todayInBerlin(now); } catch { return []; }
+  let start: number;
+  try { start = toDayNumber(cutoff); } catch { return []; }
+  const days = start - todayInBerlin(now);
   if (days > 7 || days < -6) return [];
   const key = `launch-transition:${cutoff}:${days > 0 ? "before" : "after"}`;
   const db = getDb();
+  const m = publishingMemberships;
+  const paidFrom = days > 0 ? new Date(`${cutoff}T12:00:00Z`) : now;
+  const offTelegram = isBotConfigured() ? or(isNull(users.telegramId), eq(users.botDmStatus, "blocked")) : undefined;
   const rows = await db.select({
-    userId: users.id, telegramId: users.telegramId, activatedAt: users.communityActivatedAt,
-  }).from(users).where(and(reachable(), isNotNull(users.communityActivatedAt), notYetSent(key)))
+    userId: users.id, telegramId: users.telegramId, activatedAt: users.communityActivatedAt, email: users.accountEmail,
+  }).from(users).where(and(isNotNull(users.communityActivatedAt),
+    notExists(db.select({ one: sql`1` }).from(m).where(and(eq(m.userId, users.id), lte(m.startsAt, now), gt(m.endsAt, paidFrom)))),
+    notExists(db.select({ one: sql`1` }).from(membershipBillingMail).where(eq(membershipBillingMail.key, sql`${`${key}:`} || ${users.id}`))),
+    channel === "telegram" ? and(reachable(), notYetSent(key))
+      : and(eq(users.memberStatus, "member"), eq(users.isBanned, false), isNotNull(users.accountEmailVerifiedAt),
+        billingRecipientCondition(sql`lower(${users.accountEmail})`), offTelegram,
+        notExists(db.select({ one: sql`1` }).from(botNotices).where(and(eq(botNotices.userId, users.id),
+          eq(botNotices.noticeKey, key), ne(botNotices.outcome, "blocked")))))))
     .orderBy(users.id).limit(limit);
   return rows.flatMap(row => row.activatedAt && inFreeLaunch(row.activatedAt)
-    ? [{ userId: row.userId, telegramId: row.telegramId!, key, kind: days > 0 ? "founding" : "transition",
+    ? [{ userId: row.userId, telegramId: row.telegramId ?? 0, recipient: row.email, key, kind: days > 0 ? "founding" as const : "transition" as const,
       details: { end: `${cutoff}T12:00:00Z` } }] : []);
 }
 
@@ -124,6 +136,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   const missedAdvanceAndExpiry = and(unsent(endKey), unsent(expiredKey));
   const hiddenKey = sql`'membership-posts-hidden:' || ${m.id}`;
   const candidates = await db.select({ id: m.id, endsAt: m.endsAt, userId: users.id, telegramId: users.telegramId,
+    failedInvoiceId: membershipBilling.failedInvoiceId,
   })
     .from(m).innerJoin(users, eq(users.id, m.userId))
     .leftJoin(membershipBilling, eq(membershipBilling.userId, m.userId))
@@ -142,6 +155,9 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
   for (const row of candidates) {
     const grace = graceDate(row.endsAt);
     const kind = row.endsAt > now ? "ending" : grace <= now ? "hidden" : "graceReminder";
+    const unpaid = row.failedInvoiceId !== null;
+    // The payment reminder email goes out the same day and already says the posts are offline.
+    if (channel === "email" && kind === "hidden" && unpaid) continue;
     let count: number;
     if (kind === "hidden") {
       const [result] = await getSql()`select count(*)::int as count from (
@@ -157,7 +173,7 @@ async function membershipMessages(now: Date, limit: number, channel: "telegram" 
     if (!count) continue;
     const prefix = kind === "hidden" ? "posts-hidden" : kind === "graceReminder" ? "grace-reminder" : "ending";
     out.push({ userId: row.userId, telegramId: row.telegramId ?? 0, key: `membership-${prefix}:${row.id}`, kind,
-      details: { count, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
+      details: { count, unpaid, end: row.endsAt.toISOString(), grace: grace.toISOString() } });
   }
   return out;
 }
@@ -192,6 +208,14 @@ async function queuePublishingEmails(now: Date) {
         payload: publishingEmailPayload(message.kind!, message.details, siteUrl),
       }))).onConflictDoNothing();
     }
+    const launch = await launchMessages(now, MAX_SENDS_PER_RUN, "email");
+    if (launch.length) {
+      await getDb().insert(membershipBillingMail).values(launch.map(message => ({
+        userId: message.userId, key: `${message.key}:${message.userId}`, kind: "publishing-notice" as const,
+        periodAt: message.kind === "founding" ? new Date(message.details!.end!) : now,
+        payload: { ...publishingEmailPayload(message.kind!, message.details, siteUrl), recipient: message.recipient! },
+      }))).onConflictDoNothing();
+    }
   }
 }
 
@@ -208,8 +232,13 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
   for (const row of await experienceNotices(todayInBerlin(now), MAX_SENDS_PER_RUN)) {
     due.push({
       userId: row.user_id, telegramId: Number(row.telegram_id), key: `experience:${row.id}:${row.kind}`,
-      text: [row.as_host ? "How was sharing your home?" : "How was your stay?",
-        "Every shared home has a little story. We'd love to hear yours."].join("\n\n"),
+      text: (row.kind === "reminder" ? [
+        row.as_host ? "Still have a story to tell about sharing your home?" : "Still have a story to tell about your stay?",
+        `You can write your review until ${formatDay(row.end_day + reviewWindowDays - 1)}. A few words are enough.`,
+      ] : [
+        row.as_host ? "How was sharing your home?" : "How was your stay?",
+        "Every shared home has a little story. We'd love to hear yours.",
+      ]).join("\n\n"),
       link: siteUrl(`/experiences/${row.id}`),
     });
   }

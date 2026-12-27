@@ -21,19 +21,28 @@ Do not change these back without asking Ezequiel.
 | Joining contribution | Joining is permanently voluntary. The suggested one-time payment is €5, with the same community access at €0. `CHARGING_STARTS` only governs the six-week introductory publishing period. | Joining waiver based on the publishing cutoff |
 | Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
 | Editing an open-ended post | Counts as a new publication. | Not covered |
+| Editing a free launch post | Free without a membership while it stays the same post. A new city, a later end date or no end date needs a membership (Boris, 27 Dec 2026). | Every edit was free |
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
 | When HQ removes a member | The membership ends at once and the unused prepaid days are refunded (Boris, 26 Dec 2026). Deleting an account in HQ refunds first too. The joining contribution is not refunded. A suspended member gets no refund and is not charged for a renewal. | Not covered |
 | Members we removed | They can't join again with the same Telegram account or email address for as long as we keep their short record. A matching name, or a matching ID, only shows a note to the reviewer. See [recognising a removed member by their ID](#recognising-a-removed-member-by-their-id-boris-26-dec-2026) (Boris, 26 Dec 2026). | Not covered |
 | How long we keep data | Deleted automatically after fixed periods. See [how long we keep data](#how-long-we-keep-data-boris-26-dec-2026). | Kept with no end date |
 | Telegram group | One post for each home and each search, in the topic for its place, with a link. No daily summary. | The same; the daily summary had replaced it |
-| Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. | Not covered |
+| Prices shown | Always the full cost: rent plus mandatory costs, in Explore, budget filters and matching. A home with additional mandatory costs needs at least one amount, regular or one-time, and an estimate is fine. Existing posts need one at their next edit (Boris, 27 Dec 2026). | Not covered |
+| Prices in another currency | A home always shows its own price first, with the rough amount in the search currency next to it: "£700 / month (about €836)" (Boris, 27 Dec 2026). Rates come from the European Central Bank, and from Frankfurter's average of central banks for currencies it doesn't publish. Without dates, a home without a price in the budget's unit is compared by its other rates, a month counting as 30 nights: "£170 / week (about €870 / month)". | The converted amount wasn't shown |
+| Close matches | Best fit first, by the share of nights that are free and how far the price is over budget (Boris, 27 Dec 2026). Homes more than 25% over budget aren't listed. Homes free on none of the nights come last. People looking are ordered the same way, without a budget limit. | Every home over budget counted the same, however far over |
 | Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. An edited home also triggers an alert when the edit makes it fit a search, such as a lower price (24 Dec 2026). | Not covered |
 | Stay reviews | Part of the launch and always on (24 Dec 2026). See [home-sharing experiences](HOME_SHARING_EXPERIENCES.md). The older reviews, which publish at once, stay off. | Hidden during the pilot |
 | Report and contact emails | Always sent to hello@simbacasa.com, on staging too (24 Dec 2026). | An on/off setting and a separate staging inbox |
 | Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
 | Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
 | Text limits | Display names up to 16 characters, home titles up to 70. | No limit |
+| New posts per day | At most 5 in 24 hours per member, homes and searches together. Reopening a closed post counts and deleting one doesn't give it back (Boris, 27 Dec 2026). | No daily limit |
+| Hidden posts | The owner can't delete a post HQ has hidden, or publish another of the same kind in that city, until HQ has decided. Posts hidden as outdated don't stop a new one (Boris, 27 Dec 2026). | Could be deleted or replaced |
+| Contact details in posts | No phone numbers, @names or links to Telegram, WhatsApp or payment services. Email addresses and other links are fine (Boris, 27 Dec 2026). | Only phone numbers and @names |
+| Display names | Names that look like the SimbaCasa team are refused. Existing names stay (Boris, 27 Dec 2026). | Any name |
+| Telegram group | Suspended and removed members are taken out and blocked until HQ lets them back in. The bot needs the right to ban users (Boris, 27 Dec 2026). | They stayed in the group |
+| Reports and contact emails | A second report on the same post or member is added to the first and opens it again. At most 20 contact form emails a day, then one summary (Boris, 27 Dec 2026). | Second report ignored, no cap |
 | Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. Contacting a member uses their saved username when Telegram cannot confirm it. | Publishing without a username |
 | Public link to a post | The owner's choice, off by default. | Listing basics open to visitors |
 | ID check | Didit instead of our own photo and selfie upload. The team still approves every account. | Manual check of a photo and selfie |
@@ -72,7 +81,8 @@ posts share the same data structure, validation and publication endpoints.
 
 Preserve the original language of the post. Keep relevant details that cannot
 be represented in structured fields in the description and flag them for
-review. Leave ambiguous structured fields unfilled. Apply the existing privacy
+review. Leave ambiguous structured fields unfilled, with one exception (Boris, 27 Dec 2026):
+when a post leaves out the year, fill in the next possible date and ask the member to confirm it. Apply the existing privacy
 redaction and description limits.
 
 Claude calls belong only to the initial text extraction. Matching,
@@ -226,7 +236,8 @@ Staging and local machines always use Didit's test account (`DIDIT_SANDBOX_*`). 
 
 A Didit problem must not stop anyone from joining. The verify screen offers "Having problems with this verification?".
 It explains the change and takes the person straight to Stripe Identity, without waiting for the team or for Didit's deletion.
-If Stripe can't open a check, nothing changes and Didit is still offered. HQ shows which provider each person used and
+If Stripe can't open a check, nothing changes and Didit is still offered. If Stripe can't read a photo or match the selfie, the person can try again,
+because nobody reviews checks at Stripe (27 Dec 2026). HQ shows which provider each person used and
 lists everyone who switched, so the team can ask them what happened. No staff notification is sent.
 
 It is open to everyone. Stripe follows the same `IDENTITY_CHECKS` mode as Didit, with `STRIPE_IDENTITY_SANDBOX_*` or
@@ -272,7 +283,7 @@ together with the privacy notice. The HQ log also has its period in the database
 | Ended post | 12 months after it ended |
 | Contact message | 12 months after it was solved |
 | Report | 3 years from the end of the year, or 6 months if dismissed |
-| HQ log and private stay feedback | 3 years from the end of the year |
+| HQ log and private stay feedback | 3 years from the end of the year. Concerns about a stay also when an account behind them is deleted |
 | Contract emails, cancellation and withdrawal forms | 6 years from the end of the year, also when the account is deleted |
 | Expired sign-ins and finished clean-up tasks | 1 month |
 

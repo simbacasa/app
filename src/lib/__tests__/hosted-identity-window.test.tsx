@@ -66,8 +66,8 @@ describe("identity screen after an interruption", () => {
     }
     const mismatch = screen({ provider: "stripe-sandbox", status: "inconclusive", failureReason: "human-review",
       expiresAt: past, evidenceCleanupQueuedAt: past }, { choices });
-    expect(mismatch).toContain("We’ll take a closer look.");
-    expect(mismatch).not.toContain(stripe);
+    expect(mismatch).toContain("Let’s try that again.");
+    expect(mismatch).toContain(stripe);
   });
 
   it("offers our own check only when Didit and Stripe haven't worked", () => {

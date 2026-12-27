@@ -1,3 +1,4 @@
+import { tellGuestAboutStay } from "./stay-news";
 import { escapeHtml, siteUrl } from "./message-links";
 export { escapeHtml, siteUrl } from "./message-links";
 import { formatOpenEnded } from "./open-ended-availability";
@@ -6,9 +7,10 @@ import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
 import { createHash } from "node:crypto";
-import { sendAccountEmail } from "./billing-email";
+import { dueEmailRetries, emailWaiting, sendAccountEmail } from "./billing-email";
+import { sendMemberNews } from "./member-news";
 import { eligibleForActivation } from "./community-activation-policy";
-import { onboardingReady } from "./onboarding-progress";
+import { approvedAwaitingEmail, onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
 import { liveOfferFilter } from "./post-discovery";
@@ -31,9 +33,9 @@ import { liveOfferFilter } from "./post-discovery";
  * Without TELEGRAM_BOT_TOKEN every call is skipped, so the site works the
  * same locally and before the bot exists.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, reviews, stayFeedback, stays, users } from "@/db/schema";
+import { listings, reviews, stayFeedback, stays, users, type User } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
@@ -45,10 +47,10 @@ import { stayLengthEnd } from "./flexible-search";
 import { longestStay, swapTopicId, topicFor, topicId, type Place } from "./telegram-topics";
 import { formatRange, todayInBerlin } from "./dates";
 import { reviewsEnabled } from "./pilot-flags";
-import { botCall, isBotConfigured } from "./telegram-api";
+import { botCall, chatPauseMs, isBotConfigured } from "./telegram-api";
 import {
   syncTelegramPost, removeTelegramPost, offerKey, searchKey, swapKey, offerTarget, searchTarget,
-  inactiveOfferPosts, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWithDeferredEdits, type PostTarget,
+  inactiveOfferPosts, inactiveSearchPosts, offersWithExpiredPeriods, postsNeedingAttention, postsWaitingForTelegram, postsWithDeferredEdits, type PostTarget,
 } from "./telegram-posts";
 
 export { botCall, isBotConfigured };
@@ -94,22 +96,50 @@ async function dm(userId: string, html: string) {
 
 /* ---------------------------------------------------------------- joining */
 
+const readyToJoinPrefix = "ready-to-join:";
+
+function readyToJoinKey(userId: string, approvedAt: Date) {
+  return readyToJoinPrefix + createHash("sha256").update(userId).update(":").update(approvedAt.toISOString()).digest("hex");
+}
+
+async function sendReadyToJoinEmail(person: Pick<User, "id" | "accountEmail" | "communityApprovedAt">) {
+  if (!person.accountEmail || !person.communityApprovedAt) return false;
+  const locale = communityEmailLanguage;
+  const copy = emailCatalogue["ready-to-join"][locale];
+  const url = siteUrl("/join/activate");
+  return sendAccountEmail(readyToJoinKey(person.id, person.communityApprovedAt), person.accountEmail, copy.subject,
+    `${copy.intro}\n\n${url}`, { scenario: "ready-to-join", locale, actionUrl: url });
+}
+
+/** Send the ready-to-join emails the provider refused earlier, to people who still haven't joined. */
+export async function sendWaitingReadyToJoinEmails(deadline: number) {
+  const due = new Set((await dueEmailRetries(readyToJoinPrefix)).map(email => email.key));
+  if (!due.size) return 0;
+  const people = await getDb().select().from(users)
+    .where(and(isNotNull(users.communityApprovedAt), isNull(users.communityActivatedAt), eq(users.isBanned, false)))
+    .orderBy(users.communityApprovedAt);
+  let sent = 0;
+  for (const person of people) {
+    if (Date.now() >= deadline) break;
+    if (!eligibleForActivation(person)) continue;
+    const key = readyToJoinKey(person.id, person.communityApprovedAt!);
+    if (!due.has(key)) continue;
+    if (await sendReadyToJoinEmail(person)) sent++;
+    else if (await emailWaiting(key)) break; // Still over the limit, so the others would be refused too.
+  }
+  return sent;
+}
+
 export async function onMemberApproved(userId: string) {
   try {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (!person) return;
     if (eligibleForActivation(person)) {
-      const tasks = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin")];
-      if (person.accountEmail && person.communityApprovedAt) {
-        const locale = communityEmailLanguage;
-        const copy = emailCatalogue["ready-to-join"][locale];
-        const url = siteUrl("/join/activate");
-        const lifecycle = createHash("sha256").update(userId).update(":").update(person.communityApprovedAt.toISOString()).digest("hex");
-        tasks.push(sendAccountEmail(`ready-to-join:${lifecycle}`, person.accountEmail, copy.subject, `${copy.intro}\n\n${url}`,
-          { scenario: "ready-to-join", locale, actionUrl: url }).then(() => undefined));
-      }
+      const tasks: Promise<unknown>[] = [sendCommunityMessage(userId, "community-joining-request", "readyToJoin"), sendReadyToJoinEmail(person)];
       const deliveries = await Promise.allSettled(tasks);
       if (deliveries.some(result => result.status === "rejected")) console.warn("Ready-to-join delivery needs review.");
+    } else if (approvedAwaitingEmail(person)) {
+      await sendCommunityMessage(userId, "community-confirm-email", "confirmEmail");
     } else if (isBotConfigured() && onboardingReady(person)) {
       await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
       await approveWaitingGroupRequest(userId);
@@ -128,7 +158,7 @@ export async function onApplicationFollowup(userId: string) {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (person?.memberStatus !== "pending" || !person.applicationFollowupRequestedAt
       || person.applicationFollowupAnsweredAt) return;
-    await sendCommunityMessage(userId, `community-followup:${person.applicationFollowupRequestedAt.toISOString()}`, "followup");
+    await sendMemberNews(userId, `community-followup:${person.applicationFollowupRequestedAt.toISOString()}`, "followup");
   });
 }
 
@@ -142,7 +172,7 @@ async function approveWaitingGroupRequest(userId: string) {
 }
 
 export async function onMemberRejected(userId: string) {
-  await sendCommunityMessage(userId, "community-application-rejected", "rejected");
+  await sendMemberNews(userId, "community-application-rejected", "rejected");
   await quietly("decline a waiting group join request", async () => {
     const chatId = await telegramIdOf(userId);
     const group = groupId();
@@ -155,24 +185,32 @@ export async function onIdChecked(userId: string, decision: "verified" | "reject
   await quietly("send the identity retry", async () => {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
     if (person?.idCheckStatus !== "rejected" || !person.idCheckedAt) return;
-    await sendCommunityMessage(userId, `identity-retry:${person.idCheckedAt.toISOString()}`, "identity");
+    await sendMemberNews(userId, `identity-retry:${person.idCheckedAt.toISOString()}`, "identity");
   });
 }
 
-/** Moderation notices must still be deliverable after access is suspended. */
-export async function notifyModerationSuspension(userId: string, explanation: string): Promise<boolean> {
-  if (!isBotConfigured()) return false;
-  try {
-    const chatId = await telegramIdOf(userId);
-    if (!chatId) return false;
-    await botCall("sendMessage", {
-      chat_id: chatId, parse_mode: "HTML",
-      text: `<b>Your SimbaCasa account has been suspended</b>\n\n${escapeHtml(explanation)}\n\nIf you have questions, contact hello@simbacasa.com.`,
-      link_preview_options: { is_disabled: true },
-    });
-    return true;
-  } catch {
-    return false;
+/**
+ * Daily (cron): news from the last week that Telegram or the email provider was too busy to accept.
+ * Each message has its own key, so anything already delivered is not sent again.
+ */
+export async function retryApplicationNews(now = new Date()) {
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const people = await getDb().select().from(users).where(and(eq(users.isBanned, false), or(
+    gt(users.applicationFollowupRequestedAt, since), gt(users.idCheckedAt, since), gt(users.reviewedAt, since),
+    gt(users.communityApprovedAt, since), gt(users.communityActivatedAt, since))));
+  const recent = (date: Date | null) => date !== null && date > since;
+  for (const person of people) {
+    if (person.memberStatus === "rejected") {
+      if (recent(person.reviewedAt)) await sendMemberNews(person.id, "community-application-rejected", "rejected");
+    } else if (person.idCheckStatus === "rejected") {
+      if (recent(person.idCheckedAt)) await onIdChecked(person.id, "rejected");
+    } else if (person.memberStatus === "pending") {
+      if (recent(person.applicationFollowupRequestedAt)) await onApplicationFollowup(person.id);
+    } else if (eligibleForActivation(person) || approvedAwaitingEmail(person)) {
+      if (recent(person.communityApprovedAt)) await onMemberApproved(person.id);
+    } else if (recent(person.communityActivatedAt) && onboardingReady(person)) {
+      await sendCommunityMessage(person.id, "community-admission-welcome", "welcome");
+    }
   }
 }
 
@@ -193,11 +231,9 @@ export async function onStayRecorded(stayId: number) {
   await quietly("share the successful connection", async () => {
     const [stay] = await getDb().select().from(stays).where(eq(stays.id, stayId)).limit(1);
     if (!stay?.guestId) return;
-    await Promise.all([
-      sendCommunityMessage(stay.guestId, `stay-guest:${stayId}`, "connectedGuest"),
-      sendCommunityMessage(stay.hostId, `stay-host:${stayId}`, "connectedHost"),
-    ]);
+    await sendCommunityMessage(stay.hostId, `stay-host:${stayId}`, "connectedHost");
   });
+  await tellGuestAboutStay(stayId);
 }
 
 /**
@@ -250,8 +286,8 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
       .select({ authorId: stayFeedback.authorId, role: stayFeedback.role, title: stays.listingTitle })
       .from(stayFeedback).innerJoin(stays, eq(stays.id, stayFeedback.stayId))
       .where(eq(stayFeedback.id, feedbackId)).limit(1);
-    if (!row) return;
-    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
+    if (!row?.authorId) return;
+    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right about a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
   });
@@ -283,7 +319,11 @@ export async function handleUpdate(update: TelegramUpdate) {
       await botCall("sendMessage", {
         chat_id: request.user_chat_id, parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
-        text: person
+        text: person?.memberStatus === "rejected"
+          ? `Thanks for asking to join the group. It’s for SimbaCasa members, and we couldn’t approve your application. If you think that’s a mistake, contact us.\n\n${siteUrl("/contact")}`
+          : person?.memberStatus === "member"
+          ? `Thanks for asking to join the group. Your application is approved. Finish joining SimbaCasa and we’ll let you in.\n\n${siteUrl("/join")}`
+          : person
           ? `Thanks for asking to join the group. You can check your SimbaCasa application in Profile. Once we approve it, we’ll let you into the group.\n\n${siteUrl("/profile")}`
           : `Hi from SimbaCasa. To apply, ask a SimbaCasa member for a personal invitation.\n\n${siteUrl("/join")}`,
       });
@@ -291,16 +331,17 @@ export async function handleUpdate(update: TelegramUpdate) {
     return;
   }
 
-  // Private messages: there's no conversation, just point to the site.
+  // Private messages: there's no conversation. Start gets a hello, anything else gets our contact form.
   const message = update.message;
   if (message && message.chat.type === "private") {
     // Pressing Start means the bot may write to them: remember it.
-    if (message.from && message.text?.startsWith("/start")) {
+    const started = message.text?.startsWith("/start");
+    if (message.from && started) {
       await getDb().update(users).set({ botDmStatus: "ok" })
         .where(eq(users.telegramId, message.from.id));
     }
     await botCall("sendMessage",
-      englishCommunityMessage(message.chat.id, "connected"));
+      englishCommunityMessage(message.chat.id, started ? "connected" : "help"));
   }
 }
 
@@ -440,7 +481,7 @@ export async function removeListingPost(listingId: number, legacyMessageId: numb
  * edits that didn't go through. "unknown" sends are left for an admin: they
  * may already be in the group. Returns how many were retried and held.
  */
-export async function retryTelegramPosts(): Promise<{ retried: number; heldUnknown: number }> {
+export async function retryTelegramPosts(deadline = Date.now() + 120_000): Promise<{ retried: number; heldUnknown: number }> {
   if (!isBotConfigured()) return { retried: 0, heldUnknown: 0 };
   const attention = await postsNeedingAttention();
   const deferred = await postsWithDeferredEdits();
@@ -448,15 +489,40 @@ export async function retryTelegramPosts(): Promise<{ retried: number; heldUnkno
   const expiredPeriods = searchTarget() ? await offersWithExpiredPeriods() : [];
   const keys = new Set([...attention.filter((p) => p.state === "failed"), ...deferred, ...inactiveOffers, ...inactiveSearches, ...expiredPeriods]
     .map((post) => post.postKey));
-  let retried = 0;
-  for (const key of keys) {
-    const [kind, id] = key.split(":");
-    if (kind === "offer") await syncListingPost(Number(id));
-    else if (kind === "search") await syncSearchPost(Number(id));
-    else continue;
-    retried++;
-  }
+  const retried = await syncPostsInTurn([...keys], deadline);
   const heldUnknown = attention.filter((p) => p.state === "unknown" || p.state === "pending").length;
   if (heldUnknown > 0) console.warn(`Bot: ${heldUnknown} group post(s) need an admin to check the group (state unknown).`);
   return { retried, heldUnknown };
+}
+
+/** Send the posts Telegram put off during a rush, including any that join the queue during the pauses. */
+export async function sendWaitingTelegramPosts(deadline: number) {
+  if (!isBotConfigured()) return;
+  const tried = new Set<string>();
+  while (Date.now() < deadline) {
+    const waiting = (await postsWaitingForTelegram()).map(post => post.postKey).filter(key => !tried.has(key));
+    if (!waiting.length) return;
+    waiting.forEach(key => tried.add(key));
+    await syncPostsInTurn(waiting, deadline);
+  }
+}
+
+/** Sync one post after another. When Telegram asks for a pause, wait it out and try that post again. */
+async function syncPostsInTurn(keys: string[], deadline: number) {
+  // A home swap has two messages, and one sync covers both.
+  const posts = new Set(keys.map(key => key.split(":").slice(0, 2).join(":")));
+  const pause = () => { const group = groupId(); return group ? chatPauseMs(group) : 0; };
+  let synced = 0;
+  for (const post of posts) {
+    const [kind, id] = post.split(":");
+    if (kind !== "offer" && kind !== "search") continue;
+    do {
+      const wait = pause();
+      if (Date.now() + wait >= deadline) return synced;
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+      await (kind === "offer" ? syncListingPost(Number(id)) : syncSearchPost(Number(id)));
+    } while (pause() > 0);
+    synced++;
+  }
+  return synced;
 }

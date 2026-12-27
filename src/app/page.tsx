@@ -1,5 +1,5 @@
+import { freePostingText } from "@/lib/launch-copy";
 import { memberRemoval } from "@/lib/member-removal";
-import { applicationIntroduction } from "@/lib/application-profile";
 import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
 import { featuredGlobeDestinations, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
@@ -115,7 +115,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
               <span>Wherever You Are!</span>
             </h1>
             <div className="landing-welcome-copy">
-              <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>
+              {loggedOut && <p className="landing-welcome-subtitle">{de ? "Wir teilen Wohnraum." : "We share places to live."}</p>}
               {showInvitation && <p className="landing-welcome-invitation">
                 {de ? "Kennst du jemanden aus der Community? Bitte um " : <>
                   <span className="landing-invitation-question">Know someone in the community?</span>{" "}Ask them to{" "}
@@ -125,10 +125,9 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
                   <Image src="/brand/mascot/lion-welcome-bow.svg" alt="" width={34} height={20} />
                 </span>
               </p>}
-              {showInvitation && !de && <p className="text-sm text-ink-muted">{applicationIntroduction.review}</p>}
               {!loggedOut && welcomeAction?.message && <p className="text-sm text-ink-muted">{welcomeAction.message}</p>}
             </div>
-            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : welcomeAction && (
+            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} freePosting={freePostingText(locale)} /> : welcomeAction && (
               <div className="landing-community-actions">
                 <Link href={welcomeAction.href} prefetch={false} className="btn btn-primary home-welcome-action !min-h-12">{welcomeAction.label}</Link>
               </div>

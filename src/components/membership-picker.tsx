@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import Image from "next/image";
+import { LionAnimation } from "./v6/lion-animation";
 import { Mascot } from "./brand/mascot";
 import { RetroError } from "./v6/retro-error";
 import { contribution, type MembershipLocale } from "@/lib/membership-contract";
@@ -44,9 +45,9 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
   const options = [
     { key: "happy", label: "Happy Roar", artwork: null, animation: null,
       description: de ? "Unsere günstigste Mitgliedschaft." : "Our most affordable membership." },
-    { key: "mighty", label: "Mighty Roar", artwork: "/brand/membership/happy-roar.png", animation: "/brand/membership/happy-roar.webm",
+    { key: "mighty", label: "Mighty Roar", artwork: "/brand/membership/happy-roar.png", animation: "happy-roar",
       description: de ? "Unser Vorschlag für deinen Jahresbeitrag." : "Our suggested annual contribution." },
-    { key: "custom", label: "Supporter Roar", artwork: "/brand/membership/supporter-roar-centred.png", animation: "/brand/membership/supporter-roar-centred.webm",
+    { key: "custom", label: "Supporter Roar", artwork: "/brand/membership/supporter-roar-centred.png", animation: "supporter-roar-centred",
       description: de ? "Für alle, die etwas mehr beitragen möchten." : "For those who would like to give a little extra." },
   ] as const;
 
@@ -110,17 +111,12 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                   <span className="ml-1 text-xs">/ {period}</span>
                 </span>
               )}
-              <span className="mt-1 block text-sm leading-tight text-ink-soft">{description}</span>
+              <span className={`mt-1 block text-sm leading-tight ${selected ? "text-ink" : "text-ink-soft"}`}>{description}</span>
             </span>
             <span className="relative -mt-1 flex h-[3.875rem] w-20 shrink-0 items-center justify-center overflow-hidden [image-rendering:pixelated]">
-              {artwork && animation ? (
-                <>
-                  <Image src={artwork} alt="" width={512} height={512}
-                    className={`${artworkPosition} ${animate ? "motion-safe:invisible" : ""}`} />
-                  {animate && <video aria-hidden="true" className={`${artworkPosition} motion-reduce:hidden`}
-                    src={animation} poster={artwork} width={512} height={512}
-                    autoPlay muted playsInline onEnded={stopAnimation} onError={stopAnimation} />}
-                </>
+              {artwork && animation ? (animate
+                ? <LionAnimation name={animation} still={artwork} className={artworkPosition} onEnd={stopAnimation} />
+                : <Image src={artwork} alt="" width={512} height={512} className={artworkPosition} />
               ) : (
                 <span onAnimationEnd={stopAnimation} className={animate ? "motion-safe:[&_.simba-mascot-sprite]:animate-[mascot-stride_0.48s_steps(6,jump-none)_2]" : undefined}>
                   <Mascot pose="run" className="[--mascot-width:4.75rem]" />
@@ -135,7 +131,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                   className={`btn ${value === String(amount) ? "btn-primary" : "btn-secondary"}`}
                   onClick={() => changeAmount(String(amount))}>{contribution(amount * 100, locale)}</button>)}
               </div>
-              <p id={`${id}-supporter-minimum`} className="text-sm text-ink-muted">
+              <p id={`${id}-supporter-minimum`} className="text-sm text-ink">
                 {de ? "Ganze Euro ab" : "Whole euros from"} {contribution(minimum * 100, locale)}.
               </p>
             </fieldset>}

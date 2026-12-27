@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { availabilityThrough, openEndedBudgetFit } from "../open-ended-availability";
+import { availabilityThrough, openEndedBudget } from "../open-ended-availability";
 import { formatRequestedPeriods, requestPeriods } from "../request-periods";
 import { fromDayNumber, todayInBerlin, toDayNumber } from "../dates";
 import { matchPeople } from "../people-search";
@@ -28,13 +28,13 @@ it("compares recurring costs in the asking currency without pricing an indefinit
   const prices = { priceNightCents: null, priceWeekCents: null, priceMonthCents: 85000,
     mandatoryCosts: "Electricity", recurringMandatoryCost: { cents: 10000, period: "month" as const }, oneTimeMandatoryCostCents: 50000 };
   const search = { maxBudgetCents: 90000, budgetPeriod: "month" as const, currency: "EUR" };
-  expect(openEndedBudgetFit(prices, search, "EUR", null)).toBe("over");
-  expect(openEndedBudgetFit(prices, search, "GBP", null)).toBe("unknown");
+  expect(openEndedBudget(prices, search, "EUR", null).fit).toBe("over");
+  expect(openEndedBudget(prices, search, "GBP", null).fit).toBe("unknown");
   const rates = { source: "Frankfurter / ECB" as const, rates: {
     GBP: { rate: 1.1, referenceDate: fromDayNumber(todayInBerlin()) },
   } };
-  expect(openEndedBudgetFit(prices, search, "GBP", rates)).toBe("fits");
-  expect(openEndedBudgetFit({ ...prices, recurringMandatoryCost: null, utilityStatus: "not_included" }, search, "EUR", null)).toBe("unknown");
+  expect(openEndedBudget(prices, search, "GBP", rates).fit).toBe("fits");
+  expect(openEndedBudget({ ...prices, recurringMandatoryCost: null, utilityStatus: "not_included" }, search, "EUR", null).fit).toBe("unknown");
 });
 
 it("rejects a fixed total budget and finite alternatives for a search that has no departure", () => {

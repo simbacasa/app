@@ -4,6 +4,7 @@ import { cleanup, createListing, createRequest, createUser, hasTestDatabase } fr
 import { getDb, getSql } from "@/db";
 import { hasActiveMembership } from "@/lib/publishing-rights";
 import { ANNUAL_CHANGE_CONSENT_VERSION, MEMBERSHIP_TERMS_VERSION } from "@/lib/membership-contract";
+import { dispatchMembershipNotices } from "@/lib/telegram-membership";
 import { billingFor, closeUnpaidRenewals, manageRecurringMembership, processRenewalEvent, startRenewalCheckout } from "@/lib/membership-renewal";
 
 const api = vi.hoisted(() => ({
@@ -281,11 +282,12 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     await processRenewalEvent(subscriptionEvent("evt_recovered", "invoice.paid", paid));
     expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(true);
     expect((await billingFor(userId))?.graceUntil).toBeNull();
-    expect(await sql`select payload->'design'->>'scenario' as scenario from membership_billing_mail where key = 'recovered:in_renewal'`)
-      .toEqual([{ scenario: "renewal-recovered" }]);
+    await dispatchMembershipNotices(userId);
+    expect(await sql`select payload->'design'->>'scenario' as scenario from membership_billing_mail
+      where user_id=${userId} and key like '%recovered:in_renewal'`).toEqual([{ scenario: "renewal-recovered" }]);
     expect(await sql`select details->>'notice' as notice from membership_billing_events
       where user_id=${userId} and key in ('telegram:failed:in_renewal', 'telegram:recovered:in_renewal') order by key`)
-      .toEqual([{ notice: "failed" }, { notice: "reactivated" }]);
+      .toEqual([{ notice: "failed" }, { notice: "recovered" }]);
   });
   it("publishes a checkout draft only once when two requests resume it", async () => {
     const { publishOnce } = await import("@/lib/post-limits");
@@ -495,6 +497,12 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       await expect(publishWithinLimit(kind, owner, {
         postId, isAlreadyActive: async () => false, isFreeCorrection: async () => true,
       }, async () => postId)).rejects.toThrow("paid membership");
+      await sql`UPDATE ${sql(kind === "offer" ? "listings" : "housing_requests")} SET launch_entitled = true WHERE id = ${postId}`;
+      const edit = (keeps: boolean) => publishWithinLimit(kind, owner, {
+        postId, isAlreadyActive: async () => true, isFreeCorrection: async () => false, keepsLaunchPost: async () => keeps,
+      }, async () => postId);
+      expect(await edit(true)).toBe(postId);
+      await expect(edit(false)).rejects.toThrow("paid membership");
     }
   });
 
@@ -647,8 +655,8 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     const guest = "itest_v04_stay_guest";
     await createUser(sql, host, { telegramId: 910011 });
     await createUser(sql, guest, { telegramId: 910010 });
-    const [stay] = await sql<{ id: number }[]>`insert into stays (listing_title, host_id, guest_id)
-      values ('Test stay', ${host}, ${guest}) returning id`;
+    const [stay] = await sql<{ id: number }[]>`insert into stays (listing_title, host_id, guest_id, arrangement_id)
+      values ('Test stay', ${host}, ${guest}, gen_random_uuid()) returning id`;
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-bot");
     vi.stubEnv("TELEGRAM_CONNECTION_STICKER_ID", "test-connection");
     const bot = fakeTelegram();

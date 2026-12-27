@@ -8,8 +8,8 @@ extraction prompt. It has no tools for publishing or reading member records.
 Before sending text to the provider, the server strips patterns for common
 emails, phone numbers, possible IBANs, links, handles, lines labelled as an
 address and precise coordinates. Street addresses in running text are left to
-the address check below: patterns that find them also remove ordinary text
-such as "during 3 months". Pattern-based redaction can miss unusual formats and
+the address check below: broad patterns that find them also remove ordinary
+text such as "during 3 months". Pattern-based redaction can miss unusual formats and
 names. The form asks members to leave private information out of pasted text.
 An offer uses a confirmed city and, when available, a known neighbourhood.
 Saving an existing offer replaces its address and coordinates with a coarse
@@ -59,8 +59,10 @@ The server replaces only excerpts that occur in the text and contain a number,
 so the rest of the text stays as the member wrote it.
 
 Validation removes lines labelled as an address and coordinates before the
-check. Without an API key, when the request fails, or after eight seconds, the
-post is saved without the check. Failures are logged by error class only. The
+check, and asks the member to take out phone numbers, @names and chat or payment links. Narrow patterns
+also remove plainly written addresses such as "Weserstraße 58" on every save.
+Without an API key, when the request fails, or after eight seconds, only the
+patterns apply. Failures are logged by error class only. The
 check stores nothing besides the saved post.
 
 Unlike AI drafting, the check applies to every save. The privacy notice

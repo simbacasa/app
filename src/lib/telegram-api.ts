@@ -51,6 +51,14 @@ export function isIsolatedTelegramBot(expected: string | undefined) {
   return Boolean(isBotConfigured() && expected && /^\d+$/.test(expected) && id === expected && id !== PRODUCTION_BOT_ID);
 }
 
+/** Until when Telegram asked us not to write to a chat, by chat id. */
+const pausedUntil = new Map<string, number>();
+
+/** How long Telegram still wants us to wait before writing to this chat, in milliseconds. */
+export function chatPauseMs(chatId: string, now = Date.now()): number {
+  return Math.max(0, (pausedUntil.get(chatId) ?? 0) - now);
+}
+
 /** One Bot API call. Throws TelegramError or TelegramUnreachableError. */
 export async function botCall<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
   if (productionBotOutsideProduction()) {
@@ -78,6 +86,8 @@ export async function botCall<T = unknown>(method: string, params: Record<string
     throw new TelegramUnreachableError(method, new Error(`HTTP ${response.status}`));
   }
   if (!body.ok) {
+    const wait = body.parameters?.retry_after;
+    if (wait && params.chat_id !== undefined) pausedUntil.set(String(params.chat_id), Date.now() + wait * 1000);
     throw new TelegramError(method, body.description ?? `HTTP ${response.status}`,
       body.error_code ?? response.status, body.parameters?.retry_after);
   }

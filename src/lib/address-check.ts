@@ -1,19 +1,19 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { removeAddressExcerpts } from "./property-address";
+import { plainAddresses, removeAddressExcerpts } from "./property-address";
 import type { ListingInput, RequestInput } from "./validation";
 
 /**
  * Removes exact addresses that members write into a post, when the post is saved.
  *
  * The address field is never shown, but members sometimes type their address into the text
- * anyway. Patterns can't find those without also matching ordinary sentences such as "during
- * 3 months", so Claude Haiku reads the text and lists the exact addresses it finds. It rewrites
- * nothing: this code removes only excerpts that occur in the text and contain a number, so the
- * rest of the post stays as the member wrote it.
+ * anyway. Narrow patterns find the plainly written ones. They leave anything that could be an
+ * ordinary sentence such as "during 3 months", so Claude Haiku also reads the text and lists the
+ * exact addresses it finds. It rewrites nothing: this code removes only excerpts that occur in the
+ * text and contain a number, so the rest of the post stays as the member wrote it.
  *
- * Without an API key, or when the check fails or takes too long, the text is saved as it is.
+ * Without an API key, or when the check fails or takes too long, only the patterns apply.
  * Validation has already removed lines labelled as the address and map coordinates.
  *
  * Server only: it uses the Anthropic API key.
@@ -63,13 +63,14 @@ export async function removeAddressesFromSearch(search: RequestInput): Promise<{
 
 /**
  * The same texts with each exact address replaced by "[address removed]", in one request per post,
- * and the addresses removed: the excerpts Claude returned that occur in the texts.
+ * and the addresses removed: those found by pattern, and the excerpts Claude returned that occur in the texts.
  */
 export async function removeAddresses<T extends Texts>(texts: T): Promise<{ texts: T; addresses: string[] }> {
   // An address has a house number, and coordinates are numbers: without a digit there's nothing to find.
   const candidates = Object.values(texts).filter((text): text is string => typeof text === "string" && /\d/.test(text));
   if (candidates.length === 0) return { texts, addresses: [] };
-  const found = [...new Set((await findAddresses(candidates)).map((excerpt) => excerpt.trim()))];
+  const excerpts = [...candidates.flatMap(plainAddresses), ...await findAddresses(candidates)];
+  const found = [...new Set(excerpts.map((excerpt) => excerpt.trim()))];
   const addresses = found.filter((excerpt) => candidates.some((text) => removeAddressExcerpts(text, [excerpt]) !== text));
   if (addresses.length === 0) return { texts, addresses };
   const clean: Texts = {};

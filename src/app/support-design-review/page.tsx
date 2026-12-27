@@ -28,7 +28,7 @@ export default async function SupportDesignReview({ searchParams }: {
       </div>
     </header>
     <ProfileAccountActions telegramHandle={null} telegramLinked={false} isBanned={false} canInvite
-      accountEmail={null} verificationStatus="verified" de={false}
+      accountEmail={null} verificationStatus="verified" de={false} paidMembership={paying}
       membershipTitle={paying ? "Manage membership" : "Membership"}
       membershipContent={<p>{paying ? "Roaring Membership" : "Free community membership"}</p>}
       supportHref={`${profile}&view=support`} />

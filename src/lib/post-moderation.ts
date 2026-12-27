@@ -66,8 +66,8 @@ export async function moderatePost(input: {
   const [target] = await db.select({ ownerId }).from(table).where(eq(table.id, id)).limit(1);
   if (!target) throw new PostModerationError("This post could not be found.", 404);
 
-  await withPostOwnerLock(target.ownerId, async tx => {
-    const [post] = await tx.select({ status: table.status, pausedReason: table.pausedReason, suspended: table.hiddenByMemberSuspension }).from(table).where(and(eq(table.id, id), eq(ownerId, target.ownerId))).for("update");
+  return withPostOwnerLock(target.ownerId, async tx => {
+    const [post] = await tx.select({ title: offer ? listings.title : sql<null>`null`, status: table.status, pausedReason: table.pausedReason, suspended: table.hiddenByMemberSuspension }).from(table).where(and(eq(table.id, id), eq(ownerId, target.ownerId))).for("update");
     if (!post) throw new PostModerationError("This post could not be found.", 404);
     if (post.suspended && action === "restore") throw new PostModerationError("Resolve the member suspension before restoring this post.");
     if (!post.suspended && (post.status === "hidden") === (action === "hide")) {
@@ -102,7 +102,8 @@ export async function moderatePost(input: {
       .where(eq(housingRequests.id, id));
 
     const details: AuditDetails = { reason, notes, from: post.suspended ? activeStatus : post.status, to: nextStatus };
-    await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
-      VALUES (${actorId}, ${"listing-" + action}, ${auditTarget}, ${JSON.stringify(details)})`);
+    const [event] = await tx.execute<{ id: string }>(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
+      VALUES (${actorId}, ${"listing-" + action}, ${auditTarget}, ${JSON.stringify(details)}) RETURNING id`);
+    return { ownerId: target.ownerId, title: post.title, online: nextStatus === activeStatus, eventId: String(event.id) };
   });
 }

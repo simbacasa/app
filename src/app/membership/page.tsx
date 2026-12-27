@@ -17,12 +17,13 @@ import { PersonalMembership } from "@/components/personal-membership";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import { supportPreviewEnabled } from "@/lib/support-preview";
+import { lastFreeDay } from "@/lib/launch-copy";
 import { inFreeLaunch } from "@/lib/community-activation-policy";
 import { ANNUAL_CONTRIBUTION_EUROS, recurringContributionCents } from "@/lib/membership-contribution";
 import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
 import { formatDay, todayInBerlin } from "@/lib/dates";
-import { chargingHasStarted, publishingNow } from "@/lib/publishing-rights";
+import { publishingNow } from "@/lib/publishing-rights";
 import { currentUser } from "@/lib/session";
 import { isStripeConfigured } from "@/lib/stripe-membership";
 
@@ -32,7 +33,7 @@ export const dynamic = "force-dynamic";
 const membershipDetails = {
   en: [
     ["What happens to posts published during the free launch?", "Posts published during the free launch remain free for as long as they remain active and eligible."],
-    ["Which changes to a post need a Roaring Membership?", "Once paid publishing starts, you need an active Roaring Membership to relist a post or make major changes such as adding photos or changing dates. Eligible posts from the free launch can still be maintained and edited for free."],
+    ["Which changes to a post need a Roaring Membership?", "Once paid publishing starts, you need an active Roaring Membership to relist a post or make major changes such as adding photos or changing dates. Eligible posts from the free launch can still be edited for free, unless you change the city, choose a later end date or remove the end date."],
     ["Does paying more give me more benefits?", "No. All three contribution options include the same membership benefits. How much you contribute is up to you."],
     ["Where does my contribution go?", "Your contribution helps us run and improve SimbaCasa, look after our community and keep home sharing fair and accessible."],
     ["Can I change my contribution?", "Of course. You can change your contribution in your membership settings. The new amount takes effect at your next renewal."],
@@ -41,7 +42,7 @@ const membershipDetails = {
   ],
   de: [
     ["Was passiert mit Beiträgen aus der kostenlosen Startphase?", "Beiträge aus der kostenlosen Startphase bleiben kostenlos, solange sie aktiv sind und die üblichen Voraussetzungen erfüllen."],
-    ["Für welche Änderungen brauche ich eine Roaring Membership?", "Sobald das Veröffentlichen kostenpflichtig wird, brauchst du eine aktive Roaring Membership, um einen Beitrag erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen. Beiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos pflegen und bearbeiten, solange sie die üblichen Voraussetzungen erfüllen."],
+    ["Für welche Änderungen brauche ich eine Roaring Membership?", "Sobald das Veröffentlichen kostenpflichtig wird, brauchst du eine aktive Roaring Membership, um einen Beitrag erneut zu veröffentlichen oder größere Änderungen vorzunehmen, etwa bei Fotos oder Terminen. Beiträge aus der kostenlosen Startphase kannst du weiterhin kostenlos bearbeiten, solange sie die üblichen Voraussetzungen erfüllen, außer du änderst die Stadt, wählst ein späteres Enddatum oder entfernst das Enddatum."],
     ["Habe ich mehr Vorteile, wenn ich mehr zahle?", "Nein. Alle drei Beiträge bieten dieselben Vorteile. Wie viel du beiträgst, entscheidest du."],
     ["Wofür wird mein Beitrag verwendet?", "Dein Beitrag hilft uns, SimbaCasa zu betreiben und weiterzuentwickeln, uns um die Community zu kümmern und das Teilen von Wohnraum fair und zugänglich zu halten."],
     ["Kann ich meinen Beitrag ändern?", "Klar. Du kannst deinen Beitrag in den Einstellungen deiner Mitgliedschaft ändern. Der neue Betrag gilt ab der nächsten Verlängerung."],
@@ -51,11 +52,11 @@ const membershipDetails = {
 };
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; recover?: string; paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
-  const launchEnded = chargingHasStarted(publishingNow());
   const [user, { checkout, billing: portal, recover, paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
   const viewer = user && !user.isBanned ? user : null;
   const locale = membershipLocale(lang);
   const de = locale === "de";
+  const lastFree = lastFreeDay(locale, publishingNow());
   const invoice = typeof recover === "string" && /^in_[A-Za-z0-9_]+$/.test(recover) ? recover : null;
   if (!viewer && !user && (invoice || checkout === "returned" || portal === "returned")) {
     const resume = new URLSearchParams({ lang: locale });
@@ -220,13 +221,13 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </div>
         </section>
 
-        {!launchEnded && <section aria-labelledby="membership-launch">
+        {lastFree && <section aria-labelledby="membership-launch">
           <h2 id="membership-launch" className="v6-h2 text-petrol">
             {de ? "Eine Kleinigkeit zum Start." : "A little something to get us started."}
           </h2>
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
-            <p>{de ? "In unseren ersten sechs Wochen kannst du Wohnangebote und Gesuche ohne Roaring Membership veröffentlichen."
-              : "For our first six weeks, you can publish home offers and searches without a Roaring Membership."}</p>
+            <p>{de ? `Bis zum ${lastFree} kannst du Wohnangebote und Gesuche ohne Roaring Membership veröffentlichen.`
+              : `Until ${lastFree}, you can publish home offers and searches without a Roaring Membership.`}</p>
             <p>{de ? "Beiträge aus dieser Zeit bleiben kostenlos, solange sie aktiv sind und die üblichen Voraussetzungen erfüllen."
               : "Any posts published during this time remain free for as long as they remain active and eligible."}</p>
             <p>{de ? "Suchalarme gehören von Anfang an zur Roaring Membership."

@@ -76,7 +76,7 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
   });
 
   it("flags 'something wasn't right' for the team, tells admins privately, and can be handled", async () => {
-    const { saveFeedback, openFeedbackFlagCount, markFeedbackHandled, feedbackForAdmin } = await lib();
+    const { saveFeedback, openSupportCounts, markFeedbackHandled, feedbackForAdmin } = await lib();
     const { onStayFeedbackFlagged } = await import("@/lib/bot");
     const id = await stay();
     const saved = await saveFeedback(id, "itest_guest", "not_right", "The heating was off the whole week", END_MOMENT);
@@ -86,16 +86,16 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
 
     expect(dmsTo(880009)).toHaveLength(1);
     const text = String(dmsTo(880009)[0].params.text);
-    expect(text).toMatch(/said something wasn't right after a stay at <b>Sunny room<\/b>/);
+    expect(text).toMatch(/said something wasn't right about a stay at <b>Sunny room<\/b>/);
     expect(text).not.toMatch(/heating/); // the note stays on the site
     expect(dmsTo(880001)).toHaveLength(0); // never the host
 
-    expect(await openFeedbackFlagCount()).toBe(1);
+    expect((await openSupportCounts()).stays).toBe(1);
     // Editing only the note keeps the flag as it is, and doesn't re-alert.
     expect(await saveFeedback(id, "itest_guest", "not_right", "Heating off", dayAfter(1))).toMatchObject({ flagOpened: false });
     expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(true);
     expect(await markFeedbackHandled(saved.id, "itest_admin", dayAfter(2))).toBe(false);
-    expect(await openFeedbackFlagCount()).toBe(0);
+    expect((await openSupportCounts()).stays).toBe(0);
     const [row] = await feedbackForAdmin();
     expect(row).toMatchObject({
       stayId: id, role: "guest", mood: "not_right", note: "Heating off", flagOpen: false,
@@ -103,7 +103,7 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
     });
     // Still "not right" after handling: an edit doesn't reopen it.
     await saveFeedback(id, "itest_guest", "not_right", "Heating off, sorted now", dayAfter(3));
-    expect(await openFeedbackFlagCount()).toBe(0);
+    expect((await openSupportCounts()).stays).toBe(0);
   });
 
   it("reminds each side once, the day after, even without a charging date", async () => {
@@ -133,5 +133,54 @@ describe.skipIf(!hasTestDatabase)("stay feedback (database, fake Telegram)", () 
     expect(await sql`SELECT author_id FROM stay_feedback WHERE stay_id = ${id}`).toEqual([{ author_id: "itest_host" }]);
     await sql`DELETE FROM users WHERE id = 'itest_host'`;
     expect(await sql`SELECT 1 FROM stay_feedback WHERE stay_id = ${id}`).toHaveLength(0);
+  });
+
+  it("keeps a concern in HQ when either account is deleted", async () => {
+    const { saveFeedback, feedbackForAdmin, openSupportCounts } = await lib();
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    const id = await stay();
+    await saveFeedback(id, "itest_guest", "not_right", "The door didn't lock", END_MOMENT, true);
+    await saveFeedback(id, "itest_guest", "great", null, END_MOMENT);
+    await saveFeedback(id, "itest_host", "not_right", "Left without paying", END_MOMENT, true);
+
+    await deleteAccount("itest_host");
+    expect((await openSupportCounts()).stays).toBe(2);
+    const rows = await feedbackForAdmin();
+    expect(rows).toHaveLength(2); // the ordinary "Great" went with the stay
+    expect(rows.find((row) => row.role === "guest")).toMatchObject({
+      note: "The door didn't lock", stayId: null, listingTitle: "Sunny room", startsOn: END - 14, endsOn: END, flagOpen: true,
+      author: { id: "itest_guest" }, other: { id: null, name: "Test itest_host" },
+    });
+    // What the deleted member wrote stays too, without their name.
+    expect(rows.find((row) => row.role === "host")).toMatchObject({
+      note: "Left without paying", author: null, other: { id: "itest_guest" },
+    });
+    await deleteAccount("itest_guest");
+    const last = await feedbackForAdmin();
+    expect(last).toHaveLength(2);
+    expect(last.every((row) => row.author === null)).toBe(true);
+    expect(JSON.stringify(last.find((row) => row.role === "guest"))).not.toContain("itest_guest");
+    expect(last.find((row) => row.role === "host")?.other).toEqual({ id: null, name: "Test itest_guest" });
+    expect(await sql`SELECT 1 FROM stay_feedback WHERE kept_details ? 'aboutId'`).toHaveLength(0);
+  });
+
+  it("keeps the name when the guest a concern is about deletes their account", async () => {
+    const { saveFeedback, feedbackForAdmin } = await lib();
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    const id = await stay();
+    await saveFeedback(id, "itest_host", "not_right", "Broke the window", END_MOMENT, true);
+    await deleteAccount("itest_guest");
+    expect(await feedbackForAdmin()).toMatchObject([{ stayId: id, author: { id: "itest_host" }, other: { id: null, name: "Test itest_guest" } }]);
+  });
+
+  it("keeps every concern, even weeks later, and flags each one", async () => {
+    const { saveFeedback, feedbackStay, openSupportCounts } = await lib();
+    const id = await stay();
+    expect(await saveFeedback(id, "itest_guest", "not_right", "First", END_MOMENT, true)).toMatchObject({ flagOpened: true });
+    expect(await saveFeedback(id, "itest_guest", "not_right", "First", END_MOMENT, true)).toMatchObject({ flagOpened: false });
+    expect(await saveFeedback(id, "itest_guest", "not_right", "Second", dayAfter(60), true)).toMatchObject({ flagOpened: true });
+    expect((await openSupportCounts()).stays).toBe(2);
+    expect((await feedbackStay(id, "itest_guest", dayAfter(60), true))?.earlier.map((row) => row.note)).toEqual(["First", "Second"]);
+    expect((await feedbackStay(id, "itest_host", dayAfter(60), true))?.earlier).toEqual([]);
   });
 });

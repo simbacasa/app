@@ -1,6 +1,6 @@
 import { TelegramUsernamePrompt } from "@/components/telegram-username-prompt";
 import { normaliseTelegramUsername } from "@/lib/telegram-username";
-import { loadPersonalMembership } from "@/lib/personal-membership";
+import { loadPersonalMembership, losesPaidDays } from "@/lib/personal-membership";
 import { invitationConnections, type InvitationConnectionPerson } from "@/lib/invitation-connections";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { supportPreviewEnabled } from "@/lib/support-preview";
@@ -134,9 +134,9 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
           <div className={styles.identity}>
             {owner ? <h2 id="member-profile-name" className="v6-h2 text-petrol">{displayName}</h2>
               : <h1 id="member-profile-name" className="v6-h1 text-petrol">{de ? `Lerne ${firstName} kennen.` : `Meet ${firstName}.`}</h1>}
-            <p className="mt-1 text-sm text-ink-muted">
+            {person.memberStatus === "member" && <p className="mt-1 text-sm text-ink-muted">
               {de ? "Mitglied seit" : "Member since"} {new Date(person.createdAt).toLocaleDateString(de ? "de-DE" : "en-GB", { month: "long", year: "numeric" })}
-            </p>
+            </p>}
           </div>
           {(bio || publicSocialLabel) && (
             <div className={styles.introduction}>
@@ -254,6 +254,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
         draftKinds={draftKinds}
+        paidMembership={billingInformation ? losesPaidDays(billingInformation) : false}
         suggestedEmail={billingInformation?.billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}
         de={de}

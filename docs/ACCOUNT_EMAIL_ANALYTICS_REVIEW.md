@@ -2,7 +2,7 @@
 
 ## Product specification
 
-Community applications request a personal motivation, private account email and the existing agreement. Email verification requires explicit submission from a single-use link. The challenge expires after 30 minutes. Members can correct an unconfirmed address or resend the confirmation. New applicants must confirm email as well as satisfy existing community and identity requirements. Existing activated members can verify from their profile without losing access. Allow at least 90 days of reminders before reviewing a deadline. An address from Stripe never establishes ownership of the account email. Stripe can receive the verified account email as a checkout suggestion.
+Community applications request a personal motivation, private account email and the existing agreement. Email verification requires explicit submission from a single-use link. The challenge expires after 24 hours. Members can correct an unconfirmed address or resend the confirmation. New applicants must confirm email as well as satisfy existing community and identity requirements. Existing activated members can verify from their profile without losing access. Allow at least 90 days of reminders before reviewing a deadline. An address from Stripe never establishes ownership of the account email. Stripe can receive the verified account email as a checkout suggestion.
 
 The cancellation and withdrawal dialogs keep their existing public and authenticated submission paths. Receipt wording confirms receipt. Stripe processing and refund records determine the actual contractual outcome.
 

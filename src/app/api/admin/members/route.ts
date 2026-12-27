@@ -1,12 +1,14 @@
 import { after } from "next/server";
 import { deleteAccount } from "@/lib/account-deletion";
 import { syncListingPost, syncSearchPost } from "@/lib/bot";
+import { syncGroupAccess } from "@/lib/group-access";
 import { removeMember, syncSuspendedRenewal } from "@/lib/member-removal";
 import { sendMembershipMail } from "@/lib/membership-mail";
 import { changeMemberInvitationAccess, changeMemberSuspension } from "@/lib/hq-member-management";
 import { changeRetainedSafetyFlag, HqMemberError, removeMemberSafetyFlag, saveMemberSafetyFlag } from "@/lib/hq-member-safety";
 import { canRetainSafetyReason, isSafetyReason } from "@/lib/hq-safety-policy";
-import { requireHqWrite } from "@/lib/hq-session";
+import { sendModerationNews } from "@/lib/moderation-news";
+import { recordHqOutcome, requireHqWrite } from "@/lib/hq-session";
 import { authErrorResponse } from "@/lib/session";
 import { telegramSignUpsEnabled } from "@/lib/telegram-sign-ups";
 
@@ -41,8 +43,12 @@ export async function POST(request: Request) {
         break;
       case "suspend":
       case "restore": {
-        const posts = await changeMemberSuspension(target, admin.id, action === "suspend", action === "suspend" ? context || explanation || null : explanation);
+        const { posts, eventId } = await changeMemberSuspension(target, admin.id, action === "suspend", action === "suspend" ? [explanation, context].filter(Boolean).join("\n") || null : explanation);
         after(async () => {
+          await syncGroupAccess(target, admin.id);
+          const delivered = await sendModerationNews(target, `member-moderation:${eventId}`, action === "suspend"
+            ? { kind: "suspended", explanation } : { kind: "accountRestored", posts: posts.length });
+          await recordHqOutcome(admin.id, delivered ? "member-moderation-notice:sent" : "member-moderation-notice:needs-review", target);
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
           await syncSuspendedRenewal(target);
         });
@@ -51,6 +57,7 @@ export async function POST(request: Request) {
       case "remove": {
         const { posts } = await removeMember(target, admin.id, explanation, context || null);
         after(async () => {
+          await syncGroupAccess(target, admin.id);
           await sendMembershipMail(new Date(), target).catch(() => undefined);
           for (const post of posts) await (post.kind === "offer" ? syncListingPost(post.id) : syncSearchPost(post.id));
         });

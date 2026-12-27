@@ -78,6 +78,9 @@ function sharedOptions() {
 export function getAuth() {
   return betterAuth({
     ...sharedOptions(),
+    // Starting a Telegram sign-in checks no secret here, so it gets the same allowance as every
+    // other auth path. People at an event share one address.
+    rateLimit: { customRules: { "/sign-in/social": { window: 10, max: 100 } } },
     plugins: [
       ...(isTelegramConfigured()
         ? [genericOAuth({

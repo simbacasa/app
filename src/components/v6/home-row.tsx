@@ -14,11 +14,14 @@ import { rentalDateHint, rentalDateRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { cardPhotoAspect, cardPhotoFrame, polaroidGridCard } from "./polaroid";
-import { advertisedPrice } from "@/lib/accommodation-cost";
+import { advertisedPrice, approximatePrices } from "@/lib/accommodation-cost";
+import type { SearchCurrency } from "@/lib/exchange-rates";
 
-type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null };
+type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null; searchCurrency?: SearchCurrency | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, profileHref, discovery = false, previewOnly = false, swap = false, stickerPlacement = "below" }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, profileHref, discovery = false, previewOnly = false, swap = false, stickerPlacement = "below", budgetEquivalent }: {
+  /** The price in the unit someone filters by, such as "about €857 / month" for a weekly price. */
+  budgetEquivalent?: string | null;
   home: CardHome;
   swap?: boolean;
   stickerPlacement?: "below" | "beside";
@@ -34,6 +37,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
 }) {
   const de = locale === "de";
   const price = advertisedPrice(home, home.currency, locale);
+  const approximate = budgetEquivalent ?? approximatePrices(home, home.searchCurrency, locale)[0];
   const destination = href ?? `/listing/${home.id}${de ? "?lang=de" : ""}`;
   const homepage = homepageHost !== undefined;
   const hostName = homepageHost?.name?.trim();
@@ -106,7 +110,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             </span>
           </p>}
           {swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
-          {price.text && <p className="mt-1 text-sm font-semibold tabular-nums monetary-amount text-ink">{price.text}</p>}
+          {price.text && <p className="mt-1 text-sm font-semibold tabular-nums monetary-amount text-ink">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</p>}
           {price.text && price.qualification && <p className="mt-0.5 text-xs text-ink-muted">{price.qualification}</p>}
         </div>
         {homepage && !discovery && hostName && <div

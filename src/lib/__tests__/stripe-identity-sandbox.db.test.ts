@@ -207,15 +207,18 @@ describe.skipIf(!hasTestDatabase)("Stripe Identity sandbox integration", () => {
     vi.stubEnv("DIDIT_SANDBOX_API_KEY", "");
   });
 
-  it("keeps mismatches for human review and reconciles missing callbacks, cancellation and expired sessions", async () => {
+  it("lets people try again after a mismatch and reconciles missing callbacks, cancellation and expired sessions", async () => {
     await selectUser(failed);
     const first = await start(post({ automatedMatching: "yes" }));
     const failedId = first.headers.get("location")!.split("synthetic-")[1];
     sessions.set(failedId, { ...sessions.get(failedId)!, last_error: { code: "selfie_face_mismatch", reason: "private details" } });
     await reconcileHostedIdentity();
     expect(await sql`SELECT status,failure_reason FROM identity_provider_attempts WHERE user_id = ${failed}`)
-      .toEqual([{ status: "inconclusive", failure_reason: "human-review" }]);
-    expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(base + "/verify");
+      .toEqual([{ status: "inconclusive", failure_reason: "retryable" }]);
+    // A check saved as waiting for a review, before mismatches could be retried, opens up again too.
+    await sql`UPDATE identity_provider_attempts SET failure_reason = 'human-review' WHERE user_id = ${failed}`;
+    await reconcileHostedIdentity();
+    expect((await start(post({ automatedMatching: "yes" }))).headers.get("location")).toBe(first.headers.get("location"));
 
     await selectUser(expired);
     controls.create.mockRejectedValueOnce(new Error("synthetic provider timeout"));

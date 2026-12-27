@@ -36,7 +36,6 @@ const states: Record<string, State> = {
   "stripe-failed": { label: "Stripe · Didn’t work either", status: "inconclusive", failureReason: "retryable", provider: "stripe-sandbox", stripe: true, didit: false },
   consent: { label: "Automated matching declined", status: "inconclusive", failureReason: "consent-declined", didit: false },
   review: { label: "Didit review", status: "inconclusive", failureReason: "human-review" },
-  "stripe-review": { label: "Stripe · Team review needed", status: "inconclusive", failureReason: "human-review", provider: "stripe-sandbox", didit: false },
   manual: { label: "Manual verification requested", manual: true, didit: false },
   cleanup: { label: "Preparing another attempt", status: "inconclusive", cleanup: true, didit: false },
 };

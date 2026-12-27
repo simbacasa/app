@@ -4,10 +4,11 @@ import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } fro
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { billingEmailDispatches, membershipBilling, membershipBillingMail, membershipScheduledChanges, publishingMemberships } from "@/db/schema";
-import { billingDate, contribution, renewalGraceEnd, unpaidEndsAt } from "./membership-contract";
+import { billingDate, contribution, unpaidEndsAt } from "./membership-contract";
 import { LISTING_GRACE_DAYS } from "./listing-visibility-policy";
 import { todayInBerlin } from "./dates";
 import { siteUrl } from "./bot";
+import { graceDate } from "./telegram-membership";
 import { billingDispatchReady, billingEmailConfigured, billingRecipientCondition, sendBillingEmail } from "./billing-email";
 
 export { sendBillingEmail } from "./billing-email";
@@ -67,7 +68,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
   for (const { message, member, scheduled, dispatchState } of queue) {
     const { kind, periodAt, key, payload } = message;
     const locale = communityEmailLanguage;
-    const manage = siteUrl("/membership");
+    const manage = siteUrl("/profile/membership");
     const scenario: EmailScenario | undefined = ({
       contract: "membership-contract", refund: "refund-confirmed", cancelled: "cancellation-confirmed",
       "cancellation-date": "cancellation-confirmed", "ended-unpaid": "unpaid-ended",
@@ -75,6 +76,10 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     } as Partial<Record<typeof kind, EmailScenario>>)[kind];
     const design: EmailDesign | undefined = scenario ? { scenario, locale, actionUrl: manage } : undefined;
     if (kind === "publishing-notice" && dispatchState !== "accepted") {
+      if (/^launch-transition:.*:before:/.test(key) && todayInBerlin(periodAt) <= todayInBerlin(now)) {
+        await db.delete(membershipBillingMail).where(eq(membershipBillingMail.key, key));
+        continue;
+      }
       const warning = /^membership-(ending|ended|grace-reminder):(\d+)$/.exec(key);
       if (warning) {
         const [period] = await db.select({ endsAt: publishingMemberships.endsAt }).from(publishingMemberships)
@@ -109,7 +114,7 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     if (!member || kind === "contract" || kind === "refund" || kind === "cancellation-date" || kind === "publishing-notice") continue;
     const edition = (locale: "en" | "de") => {
       const language = locale === "de" ? "?lang=de" : "";
-      const actionUrl = siteUrl(`/membership${language}`);
+      const actionUrl = siteUrl(`/profile/membership${language}`);
       const cancel = siteUrl(`/membership/cancel${language}`);
       const date = billingDate(periodAt, locale);
       const amount = contribution(scheduled?.contributionCents ?? member.contributionCents, locale);
@@ -118,26 +123,30 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
         const annual = (scheduled?.billingInterval ?? member.billingInterval) === "year";
         const de = locale === "de";
         body = de
-          ? `Deine Mitgliedschaft zum Veröffentlichen verlängert sich am ${billingDate(periodAt, "de")}. Dein ${annual ? "Jahresbeitrag" : "Monatsbeitrag"} beträgt ${amount}. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.`
-          : `Your publishing membership renews on ${date}. Your ${annual ? "annual" : "monthly"} contribution is ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
+          ? `Deine Mitgliedschaft verlängert sich am ${date}. Dein ${annual ? "Jahresbeitrag" : "Monatsbeitrag"} beträgt ${amount}. Du kannst deinen Beitrag ändern oder kündigen. Wenn alles passt, brauchst du nichts zu tun.`
+          : `Your membership renews on ${date}. Your ${annual ? "annual" : "monthly"} contribution is ${amount}. You can change your contribution or cancel. If you’re happy with your contribution, there’s nothing you need to do.`;
       } else if (kind === "failed" || kind === "failed-7") {
-        const graceUntil = member.graceUntil ?? renewalGraceEnd(periodAt);
-        const grace = billingDate(graceUntil, "en");
-        const end = billingDate(unpaidEndsAt(periodAt), "en");
-        if (locale === "de") {
-          const graceDe = billingDate(graceUntil, locale);
-          const endDe = billingDate(unpaidEndsAt(periodAt), locale);
-          body = `${kind === "failed-7" ? "Deine Zahlung steht noch aus." : "Die Zahlung für deine Mitgliedschaft hat nicht geklappt."} Bitte prüfe deine Zahlungsdaten in deiner Mitgliedschaft. Für neue Beiträge brauchst du eine bestätigte Zahlung. Berechtigte bezahlte Beiträge bleiben bis zum ${graceDe} sichtbar. Falls die Zahlung ausbleibt, endet der offene Zahlungsvorgang am ${endDe}. Du bleibst Teil unserer Community.`;
-        } else body = `${kind === "failed-7" ? "Your renewal payment is still outstanding." : "Your renewal payment didn’t go through."} Update your payment method from your profile. New posts require a confirmed payment. Existing eligible paid posts remain visible until ${grace}. If the renewal remains unpaid, the pending charge is closed on ${end}. Your verified community access stays active.`;
+        // Posts go offline a week after the paid period ends, which is also when the reminder goes out.
+        const postsEnd = billingDate(graceDate(periodAt), locale);
+        const end = billingDate(unpaidEndsAt(periodAt), locale);
+        body = locale === "de"
+          ? (kind === "failed"
+            ? `Die Zahlung für deine Mitgliedschaft hat nicht geklappt. Bitte prüfe deine Zahlungsdaten. Deine bezahlten Beiträge bleiben bis zum ${postsEnd} online. Neue Beiträge kannst du wieder veröffentlichen, sobald die Zahlung eingegangen ist.`
+            : `Deine Zahlung steht noch aus. Deine bezahlten Beiträge sind deshalb jetzt offline. Wir haben sie für dich gespeichert. Prüfe bitte deine Zahlungsdaten. Sobald die Zahlung eingegangen ist, gehen sie wieder online, wenn die Termine noch passen.`)
+            + `\n\nBleibt die Zahlung bis zum ${end} aus, endet deine Mitgliedschaft und du musst nichts mehr zahlen. Du bleibst Teil unserer Community.`
+          : (kind === "failed"
+            ? `Your renewal payment didn’t go through. Please check your payment details. Your paid posts stay online until ${postsEnd}. You can publish new posts again once the payment goes through.`
+            : `We still haven’t received your renewal payment, so your paid posts are now offline. They’re saved for you. Please check your payment details. Once the payment goes through, your posts go back online if the dates still work.`)
+            + `\n\nIf the payment still hasn’t gone through by ${end}, your membership ends and there’s nothing left to pay. You’re still part of the community.`;
       } else if (kind === "ended-unpaid") {
-        body = locale === "de" ? "Der offene Beitrag wurde erlassen. Dein Community-Konto bleibt aktiv. Geschützte Beiträge aus der Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen."
-          : "The unpaid contribution has been waived. Your community account remains active. Protected free-launch posts stay eligible for discovery.";
+        body = locale === "de" ? "Deine Verlängerungszahlung ist nicht eingegangen. Deine Mitgliedschaft ist deshalb beendet und du musst nichts mehr zahlen. Du bleibst Teil unserer Community. Beiträge aus der kostenlosen Startphase bleiben online."
+          : "Your renewal payment didn’t go through, so your membership has ended. There’s nothing left to pay. You’re still part of the community, and posts from our free launch stay online.";
       } else {
         body = locale === "de"
-          ? `Deine Mitgliedschaft zum Veröffentlichen endet am ${billingDate(periodAt, locale)}. Dein Community-Konto bleibt aktiv.`
-          : `Your publishing membership ends on ${date}. Your community account stays active.`;
+          ? `Deine Mitgliedschaft endet am ${date}. Du bleibst Teil unserer Community.`
+          : `Your membership ends on ${date}. You’re still part of the community.`;
       }
-      return { text: `${body}\n\n${actionUrl}${isReminder ? `\n${cancel}` : `\n${locale === "de" ? "Vertrag kündigen" : "Cancel your contract"}: ${cancel}`}`, actionUrl };
+      return { text: `${body}\n\n${actionUrl}${isReminder ? `\n${cancel}` : kind === "failed" || kind === "failed-7" ? `\n${locale === "de" ? "Vertrag kündigen" : "Cancel your contract"}: ${cancel}` : ""}`, actionUrl };
     };
     const variant = edition(locale);
     const finalDesign = design && { ...design, actionUrl: variant.actionUrl,

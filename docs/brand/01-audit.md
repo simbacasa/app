@@ -32,7 +32,7 @@ What exists in `simbacasa/app` on 6 Dec 2026, before the brand work on this bran
 4. **The First Pride doesn't exist in data.** No founding-host flag or numbering. Campaign page and cards are design proposals with sample numbers.
 5. **Seekers' posts are private.** `/requests/[id]` is visible to its author only; hosts can't browse people looking for homes yet. The equal-status card system is designed and used where requests already appear; a public "people looking" feed needs a product decision (privacy) before it is built.
 6. **No About page, no 404 page.** Both added as content pages.
-7. **Fair price reporting** exists only as the generic "Report this listing". Copy now invites price reports through the same flow; no new report type.
+7. **Fair price reporting** exists only as the generic "Report this post". Copy now invites price reports through the same flow; no new report type.
 8. **Identity verification ≠ community approval.** Both exist and are separate (admin approves membership; admin checks ID before publishing). The new copy keeps them apart.
 
 ## Preserve / refine / rework

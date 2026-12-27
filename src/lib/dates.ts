@@ -39,9 +39,18 @@ export function fromDayNumber(day: number): string {
   return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-// en-CA formats as YYYY-MM-DD, which is what toDayNumber expects. Shared, because creating a
-// formatter is slow and searches ask for today's date thousands of times.
-const berlinDate = new Intl.DateTimeFormat("en-CA", {
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Shared formatters, because creating one is slow and Explore formats thousands of dates. */
+export function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}:${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) formatters.set(key, formatter = new Intl.DateTimeFormat(locale, options));
+  return formatter;
+}
+
+// en-CA formats as YYYY-MM-DD, which is what toDayNumber expects.
+const berlinDate = dateFormatter("en-CA", {
   timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
@@ -59,7 +68,7 @@ export function nightsBetween(start: number, end: number): number {
 export function formatRange(start: number, end: number, locale: "en" | "de" = "en"): string {
   if (locale === "de") return compactDateRange(start, end, locale);
   const fmt = (day: number, withYear: boolean) =>
-    new Intl.DateTimeFormat("en-GB", {
+    dateFormatter("en-GB", {
       timeZone: "UTC",
       day: "numeric",
       month: "short",
@@ -75,7 +84,7 @@ export function formatRange(start: number, end: number, locale: "en" | "de" = "e
 
 /** One day for display, e.g. "20 Mar 2026". */
 export function formatDay(day: number, locale: "en" | "de" = "en"): string {
-  return new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+  return dateFormatter(locale === "de" ? "de-DE" : "en-GB", {
     timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
   }).format(new Date(day * MS_PER_DAY));
 }
@@ -86,10 +95,10 @@ export function calendarMonth(year: number, month: number, locale: "en" | "de" =
   const firstDay = first.getTime() / MS_PER_DAY;
   const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const leading = (first.getUTCDay() + 6) % 7;
-  const formatter = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+  const formatter = dateFormatter(locale === "de" ? "de-DE" : "en-GB", {
     timeZone: "UTC", month: "long", year: "numeric",
   });
-  const weekdays = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+  const weekdays = dateFormatter(locale === "de" ? "de-DE" : "en-GB", {
     timeZone: "UTC", weekday: "short",
   });
   return {
@@ -112,7 +121,7 @@ export function compactDateRange(start: number, end: number, locale: "en" | "de"
     return `${first.getUTCDate()}${locale === "de" ? "." : ""}–${formatDay(end, locale)}`;
   }
 
-  const short = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+  const short = dateFormatter(locale === "de" ? "de-DE" : "en-GB", {
     timeZone: "UTC", day: "numeric", month: "short",
   });
   return `${sameYear ? short.format(first) : formatDay(start, locale)} – ${formatDay(end, locale)}`;

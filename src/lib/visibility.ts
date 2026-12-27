@@ -16,7 +16,7 @@ import { looksLikeAddress } from "./property-address";
  */
 
 /** Pins move to a ~500 m grid: close enough to judge the area, not the building. */
-const GRID = 0.005;
+export const GRID = 0.005;
 
 export function approximate(value: number): number {
   return Math.round(value / GRID) * GRID;
@@ -24,6 +24,11 @@ export function approximate(value: number): number {
 
 export function approximatePin<T extends { lat: number; lng: number }>(listing: T): T {
   return { ...listing, lat: approximate(listing.lat), lng: approximate(listing.lng) };
+}
+
+/** Where a home counts as being in area searches: its area's centre, or for older homes the same grid point as its pin. */
+export function areaPoint({ lat, lng, locationIsCoarse }: { lat: number; lng: number; locationIsCoarse: boolean }) {
+  return locationIsCoarse ? { lat, lng } : approximatePin({ lat, lng });
 }
 
 /**

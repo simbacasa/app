@@ -20,7 +20,7 @@ import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
-import { mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
+import { MANDATORY_COST_AMOUNT_REQUIRED, mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
 
 import { scrollPageToTop } from "@/lib/app-scroll";
 import { TOO_MANY_LISTINGS } from "@/lib/listing-rules";
@@ -31,6 +31,7 @@ import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,9 +45,10 @@ import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
-import { currencyFor, currencySymbol } from "@/lib/currency";
+import { currencyFor, currencySymbol, namesOtherCurrency } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import { usePublishingExtraction } from "./use-publishing-extraction";
+import { CONFIRM_DRAFT_DATES, ConfirmDraftDates } from "./confirm-draft-dates";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import { countryName } from "@/lib/explore-locations";
 import type { ListingDraft } from "@/lib/listing-draft";
@@ -146,9 +148,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       : start?.from != null && start.until != null ? [{ start: fromDayNumber(start.from), end: fromDayNumber(start.until) }] : [],
   );
 
+  // The dates the member still has to confirm. Changing them counts as confirming.
+  const [datesToConfirm, setDatesToConfirm] = useState<string | null>(null);
+  const confirmDates = datesToConfirm !== null && datesToConfirm === JSON.stringify(openEnded ? openStart : availabilityPeriods);
+
   const apply = usePublishingExtraction({
     title, description, location: [cityHint, neighbourhood, addressCity], rates: [fixedStay, priceNight, priceWeek, priceMonth],
-    propertyDetails, utilityStatus, additionalCosts: { hasAdditionalMandatoryCosts, mandatoryCosts }, deposit, roomType, maxGuests, flintaOnly, anmeldung, petsAllowed,
+    propertyDetails, utilityStatus, additionalCosts: { hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod }, deposit, roomType, maxGuests, flintaOnly, anmeldung, petsAllowed,
     stay: { minNights, maxNights, showStayLimits }, availabilityPeriods,
   });
 
@@ -191,9 +197,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (extractedUtilities) apply("utilityStatus", extractedUtilities, setUtilityStatus);
     if (d.mandatoryCosts) {
       const details = mandatoryCostDetails(d.mandatoryCosts).slice(0, 500);
-      apply("additionalCosts", { hasAdditionalMandatoryCosts: Boolean(details), mandatoryCosts: details }, costs => {
+      apply("additionalCosts", {
+        hasAdditionalMandatoryCosts: Boolean(details), mandatoryCosts: details,
+        oneTimeCost: details ? eur(d.oneTimeCostEuros ?? null) : "",
+        recurringCost: details ? eur(d.recurringCost?.amount ?? null) : "",
+        recurringCostPeriod: d.recurringCost?.period ?? recurringCostPeriod,
+      }, costs => {
         setHasAdditionalMandatoryCosts(costs.hasAdditionalMandatoryCosts);
         setMandatoryCosts(costs.mandatoryCosts);
+        setOneTimeCost(costs.oneTimeCost);
+        setRecurringCost(costs.recurringCost);
+        setRecurringCostPeriod(costs.recurringCostPeriod);
       });
     }
     if (d.depositEuros !== null) apply("deposit", eur(d.depositEuros), setDeposit);
@@ -218,10 +232,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       setRentUnit("month");
     }
     if (d.periods.length) apply("availabilityPeriods", d.periods, setAvailabilityPeriods);
+    setDatesToConfirm(d.datesToConfirm ? JSON.stringify(d.openEnded ? d.openEnded.start : d.periods) : null);
   }
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorBox = useRef<HTMLDivElement>(null);
+  /** The message sits below a long review, so bring it into view. */
+  function showError(message: string) {
+    flushSync(() => setError(message));
+    errorBox.current?.scrollIntoView({ block: "nearest" });
+  }
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New posts: details (stage 2), then a preview (stage 3) before publishing.
   // The fields stay mounted while previewing, so Back keeps everything.
@@ -247,11 +268,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const showStep = (next: boolean) => { setPreview(next); scrollPageToTop(); };
 
   const [draftRestored, setDraftRestored] = useState(false);
+  const [changesRestored, setChangesRestored] = useState(false);
   useEffect(() => {
     setDraftRestored(true);
     const draft = readPublishingDraft(wizard?.ownerId);
     const values = wizard?.draftSnapshot ?? (draft?.path === (wizard?.draftPath ?? location.pathname + location.search) ? draft?.values : undefined);
     if (!values) return;
+    setChangesRestored(!wizard && Boolean(existing));
     showEntry(values.entryVisible === true);
     if (typeof values.reviewExtraction === "boolean") setReviewExtraction(values.reviewExtraction);
     if (typeof values.unselectedCity === "string") setUnselectedCity(values.unselectedCity);
@@ -302,6 +325,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (typeof values.cityHint === "string") setCityHint(values.cityHint);
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
+    if (typeof values.datesToConfirm === "string") setDatesToConfirm(values.datesToConfirm);
     if (typeof values.openStart === "string") setOpenStart(values.openStart);
     if (Array.isArray(values.availabilityPeriods)) setAvailabilityPeriods(values.availabilityPeriods as DatedPeriod[]);
     else if (Array.isArray(values.availableDays)) setAvailabilityPeriods(daysToBlocks(values.availableDays as number[]));
@@ -314,7 +338,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
       recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys,
-      availabilityPeriods, openEnded, openStart, rentUnit, unselectedCity, entryVisible: wizard?.entryVisible, reviewExtraction,
+      availabilityPeriods, openEnded, openStart, datesToConfirm, rentUnit, unselectedCity, entryVisible: wizard?.entryVisible, reviewExtraction,
     };
   }
 
@@ -359,12 +383,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue("publishing-availability", "Enter complete availability periods that don’t overlap.");
       return;
     }
+    if (confirmDates) { issue("publishing-confirm-dates", CONFIRM_DRAFT_DATES); return; }
     if (utilityStatus === null && (!existing || hasAdditionalMandatoryCosts)) {
       issue("publishing-utilities", "Confirm whether utilities are included.");
       return;
     }
     if (hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts)) {
-      issue("publishing-mandatory-costs", "Describe the additional mandatory costs.");
+      issue("publishing-mandatory-costs", "Say what the additional mandatory costs are for.");
+      return;
+    }
+    if (hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost)) {
+      issue("publishing-recurring-cost", MANDATORY_COST_AMOUNT_REQUIRED);
       return;
     }
     if (fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1)) {
@@ -421,8 +450,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
 
     if (!existing && (!personalHome || !authorisedToRent)) {
-      setError(confirmations.required);
-      e.currentTarget.querySelector<HTMLInputElement>("#home-offer-declaration")?.focus();
+      e.currentTarget.querySelector<HTMLInputElement>("#home-offer-declaration")?.focus({ preventScroll: true });
+      showError(confirmations.required);
       return;
     }
     setSaving(true);
@@ -488,7 +517,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         const gate = wizard && publishingGateFailed(response.status, body);
         if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement(body.needsTelegramUsername);
-        setError(body.error ?? "Couldn't save that.");
+        showError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
@@ -503,7 +532,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (returnHref) returnFromPostEditor(router, returnHref, true);
       else router.push(existing ? withMyPostsOrigin(`/listing/${body.id}`, fromMyPosts) : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
     } catch {
-      setError("Couldn’t save your post. Please try again.");
+      showError("Couldn’t save your post. Please try again.");
     } finally {
       setSaving(false);
       wizard?.setBusy(false);
@@ -545,9 +574,11 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
           !validLocation && { label: "Confirm the city.", target: "offer-city", step: 0 },
           (openEnded ? !openStart : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
+          confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
           ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
           utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
-          hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Describe the additional mandatory costs.", target: "publishing-mandatory-costs", step: 0 },
+          hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Say what the additional mandatory costs are for.", target: "publishing-mandatory-costs", step: 0 },
+          hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost) && { label: MANDATORY_COST_AMOUNT_REQUIRED, target: "publishing-recurring-cost", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
   function hint(target: string) {
     const issue = reviewExtraction && clarifications.find(item => item.target === target);
@@ -616,6 +647,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       <div hidden={preview} className={flow && !wizard ? "mt-8 space-y-6" : "space-y-6"}>
       <div data-publishing-step hidden={Boolean(wizard && wizard.step !== 0)} className="space-y-6">
+      {changesRestored && <p role="status" className="mb-4 border border-petrol bg-petrol-tint px-3 py-2 text-sm">
+        We kept the changes you couldn’t save last time. To go back to your published post, choose Cancel and then Discard changes.
+      </p>}
       {!existing && (aiEnabled || wizard) && <AIPublishingInput<ListingDraft> kind="offer" descriptionLimit={4000}
         enabled={aiEnabled} entryVisible={choosingMethod} post={sourceText} onTextChange={setSourceText}
         onDraft={draft => { applyDraft(draft); showEntry(false); setError(null); }}
@@ -639,13 +673,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           {hint("title")}
         </div>
 
-        {existing && <div>
+        {existing?.summary && <div>
           <label className="label" htmlFor="summary">Short description <span className="font-normal text-ink-faint">(optional)</span></label>
           <input suppressHydrationWarning id="summary" maxLength={160} className="field" value={summary}
                  onChange={(e) => setSummary(e.target.value)}
                  placeholder="Bright room with a balcony, two calm flatmates, close to the canal" />
           <p className="mt-1 text-xs text-ink-faint">
-            Everyone can see this, including people who aren&apos;t members yet. Leave out your address and names.
+            Members see this above your description. Leave out your address and names.
             <span className="float-right tabular-nums">{summary.length}/160</span>
           </p>
         </div>}
@@ -678,7 +712,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               setAddressCity(city);
               if (!sameCity) setNeighbourhood("");
               const nextCountry = city?.country ?? existing?.country ?? null;
-              if (!existing && currencyFor(nextCountry) !== currency && (fixedStay || priceNight || priceWeek || priceMonth || Number(deposit) > 0)) {
+              // Prices read from the member's text are already in the currency of the city it names.
+              const pricesFromText = reviewExtraction && country === null && sameCity && !namesOtherCurrency(sourceText, currencyFor(nextCountry));
+              if (!existing && !pricesFromText && currencyFor(nextCountry) !== currency && (fixedStay || priceNight || priceWeek || priceMonth || Number(deposit) > 0)) {
                 setFixedStay("");
                 setPriceNight("");
                 setPriceWeek("");
@@ -763,6 +799,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       <Section title="Availability">
         <div id="publishing-availability">{hint("publishing-availability")}
+          {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={openEnded} onChange={event => {
             setOpenEnded(event.target.checked);
             if (event.target.checked) {
@@ -831,7 +868,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </label>}
             {availableRateFields.filter((rate) => rate.unit === primaryRate || rate.value ||
               (showOtherRates && primaryRate !== "total" && rate.unit !== "total")).map((rate) => (
-              <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value} onChange={(value) => {
+              <RateField key={rate.unit} label={rate.unit === "total" ? rate.label : `Rent per ${rate.unit}`} symbol={symbol} value={rate.value} onChange={(value) => {
                 if (rate.unit === primaryRate) setRentUnit(rate.unit);
                 rate.update(value);
               }} />
@@ -849,37 +886,42 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               value={utilityStatus ?? ""} onChange={value => setUtilityStatus(utilityStatuses.find(status => status === value) ?? null)}
               options={[{ value: "", label: "Choose an answer" }, ...utilityStatuses.map(status => ({ value: status, label: utilityLabels[status] }))]} />
           </label>
-          <div className="space-y-2">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-petrol">
-              <input type="checkbox" checked={hasAdditionalMandatoryCosts} aria-controls={hasAdditionalMandatoryCosts ? "publishing-mandatory-costs" : undefined}
-                onChange={event => setHasAdditionalMandatoryCosts(event.target.checked)} />
-              Are there any additional mandatory costs?
-            </label>
-            {hasAdditionalMandatoryCosts && <div>
-              <label className="label" htmlFor="publishing-mandatory-costs">Additional mandatory costs</label>
+          <label>
+            <span className="label">Are there any additional mandatory costs?</span>
+            <RetroDropdown label="Are there any additional mandatory costs?" className="flex w-full"
+              value={hasAdditionalMandatoryCosts ? "yes" : "no"} onChange={value => setHasAdditionalMandatoryCosts(value === "yes")}
+              options={[{ value: "no", label: "No" }, { value: "yes", label: "Yes" }]} />
+          </label>
+          {utilityStatus && utilityStatus !== "included" && <p className="text-xs text-ink-muted sm:col-span-2">
+            The listing will show that {utilityStatus === "partly_included" ? "some utilities are excluded" : "utilities are excluded"} from the rent.
+            If any separate utility charges are mandatory, choose “Yes” for additional mandatory costs and add them.
+          </p>}
+          {hasAdditionalMandatoryCosts && <>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="publishing-mandatory-costs">What are the costs for?</label>
               {hint("publishing-mandatory-costs")}
               <input id="publishing-mandatory-costs" className="field" maxLength={500} required value={mandatoryCosts}
-                onChange={event => setMandatoryCosts(event.target.value)} placeholder="Amount and how often it is due" />
-              <div className="mt-2 grid gap-2">
-                <label className="label" htmlFor="publishing-recurring-cost">Recurring costs outside rent (optional)</label>
-                <div className="flex flex-wrap gap-2">
-                  <input id="publishing-recurring-cost" className="field min-w-0 flex-1" type="number" min="0.01" step="0.01"
-                    value={recurringCost} onChange={event => setRecurringCost(event.target.value)} />
-                  <RetroDropdown label="Recurring costs frequency" value={recurringCostPeriod}
-                    onChange={value => { if (value === "night" || value === "week" || value === "month") setRecurringCostPeriod(value); }}
-                    options={[{ value: "night", label: "Per night" }, { value: "week", label: "Per week" }, { value: "month", label: "Per month" }]} />
-                </div>
-                <p className="text-xs text-ink-muted">Enter the total of all mandatory recurring costs in {currency}. Leave out anything already in the rent and any refundable deposit.</p>
-                <label className="label" htmlFor="publishing-one-time-cost">One-time mandatory charge (optional)</label>
-                <input id="publishing-one-time-cost" className="field" type="number" min="0.01" step="0.01"
-                  value={oneTimeCost} onChange={event => setOneTimeCost(event.target.value)} />
+                onChange={event => setMandatoryCosts(event.target.value)} placeholder="Cleaning" />
+              <p className="mt-2 text-xs text-ink-muted">Enter at least one amount below. An estimate is fine.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="publishing-recurring-cost">Regular costs</label>
+              {hint("publishing-recurring-cost")}
+              <div className="flex flex-wrap gap-2 [&>span]:order-1 [&>span]:basis-full">
+                <input id="publishing-recurring-cost" className="field min-w-0 flex-1" type="number" min="0.01" step="0.01"
+                  value={recurringCost} onChange={event => setRecurringCost(event.target.value)} />
+                <RetroDropdown label="How often regular costs are due" value={recurringCostPeriod}
+                  onChange={value => { if (value === "night" || value === "week" || value === "month") setRecurringCostPeriod(value); }}
+                  options={[{ value: "night", label: "Per night" }, { value: "week", label: "Per week" }, { value: "month", label: "Per month" }]} />
               </div>
-            </div>}
-            {utilityStatus && utilityStatus !== "included" && <p className="text-xs text-ink-muted">
-              The listing will show that {utilityStatus === "partly_included" ? "some utilities are excluded" : "utilities are excluded"} from the rent.
-              If any separate utility charges are mandatory, select the checkbox and describe them.
-            </p>}
-          </div>
+              <p className="mt-2 text-xs text-ink-muted">Enter the total of all mandatory regular costs in {currency}. Leave out anything already in the rent and any refundable deposit.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="publishing-one-time-cost">One-time cost</label>
+              <input id="publishing-one-time-cost" className="field" type="number" min="0.01" step="0.01"
+                value={oneTimeCost} onChange={event => setOneTimeCost(event.target.value)} />
+            </div>
+          </>}
         </div>
         <div className="pt-2">
           <label className="label" htmlFor="deposit">Deposit ({symbol}, 0 for none)</label>
@@ -977,7 +1019,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </div>
         </fieldset>
       )}
-      {error && (
+      <div ref={errorBox} className="scroll-mb-3">{error && (
         <RetroError className="mt-6" title={error === TOO_MANY_LISTINGS ? "You already have two active home offers." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
           {error === TOO_MANY_LISTINGS && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
@@ -996,7 +1038,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </>
           )}
         </RetroError>
-      )}
+      )}</div>
 
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
@@ -1009,7 +1051,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <Link data-edit-cancel={existing ? "" : undefined} href={existing ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
-          {saving ? "Publishing…" : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}
+          {saving ? (existing ? "Saving…" : "Publishing…") : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}
         </button>
       </div>
     </form>
@@ -1020,13 +1062,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 function RateField({ label, symbol, value, onChange }:
   { label: string; symbol: string; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-24 shrink-0 text-sm text-ink-soft">{label}</span>
-      <div className="relative flex-1 sm:max-w-40">
+    <label className="block">
+      <span className="label">{label}</span>
+      <div className="relative">
         <input suppressHydrationWarning aria-label={label} type="number" min={0} step="0.01" className="field pr-12" value={value}
                placeholder="Optional" onChange={(e) => onChange(e.target.value)} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
       </div>
-    </div>
+    </label>
   );
 }
