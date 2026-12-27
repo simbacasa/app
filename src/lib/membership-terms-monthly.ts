@@ -1,5 +1,6 @@
 import { launchTerms } from "./launch-copy";
 import { chargingStartDay } from "./publishing-rights";
+import { SERVICE_PHONE } from "./service-phone";
 
 export const membershipTermsMonthly = {
   en: [
@@ -32,7 +33,7 @@ export const membershipTermsAnnual = (startDay: number | null = chargingStartDay
         "Once your application is approved and your identity is verified, you can activate your community account. A one-time joining contribution is voluntary. We suggest €5 and you can also join for €0. You don’t need a publishing membership to browse or contact other members.",
       ).replace(
         "HRB 293058 B. ",
-        "HRB 293058 B. SimbaCasa is a home-sharing community with a digital noticeboard where members can publish home offers and searches. Members arrange stays directly with each other. SimbaCasa handles membership payments. Members arrange bookings and pay rent directly to each other. ",
+        `HRB 293058 B. Phone ${SERVICE_PHONE}. SimbaCasa is a home-sharing community with a digital noticeboard where members can publish home offers and searches. Members arrange stays directly with each other. SimbaCasa handles membership payments. Members arrange bookings and pay rent directly to each other. `,
       )
     : index === 2
     ? "Stripe charges your selected annual contribution in advance and renews it each year until you cancel. The standard contributions are €20 and €30 per year, or you can choose a whole-euro amount from €30. All amounts include applicable VAT. All amounts provide the same benefits. Changes apply from your next renewal without an immediate charge, refund or prorated adjustment."
@@ -49,7 +50,7 @@ export const membershipTermsAnnual = (startDay: number | null = chargingStartDay
         "Sobald deine Bewerbung angenommen und deine Identität bestätigt ist, kannst du dein Community-Konto aktivieren. Ein einmaliger Beitrittsbeitrag ist freiwillig. Wir schlagen 5 € vor. Du kannst auch für 0 € beitreten. Zum Stöbern und für die Kontaktaufnahme brauchst du keine Mitgliedschaft zum Veröffentlichen.",
       ).replace(
         "HRB 293058 B. ",
-        "HRB 293058 B. SimbaCasa ist eine Home-Sharing-Community mit einem digitalen Schwarzen Brett für Wohnungsangebote und Gesuche. Aufenthalte vereinbaren die Mitglieder direkt miteinander. SimbaCasa wickelt die Mitgliedsbeiträge ab. Buchungen und Mietzahlungen regeln die Mitglieder direkt untereinander. ",
+        `HRB 293058 B. Telefon ${SERVICE_PHONE}. SimbaCasa ist eine Home-Sharing-Community mit einem digitalen Schwarzen Brett für Wohnungsangebote und Gesuche. Aufenthalte vereinbaren die Mitglieder direkt miteinander. SimbaCasa wickelt die Mitgliedsbeiträge ab. Buchungen und Mietzahlungen regeln die Mitglieder direkt untereinander. `,
       )
     : index === 2
     ? "Stripe bucht deinen gewählten Jahresbeitrag im Voraus ab und verlängert die Mitgliedschaft jedes Jahr bis zur Kündigung. Du kannst 20 € oder 30 € pro Jahr oder einen eigenen vollen Eurobetrag ab 30 € wählen. Alle Beträge enthalten die jeweils geltende Mehrwertsteuer und bieten dieselben Leistungen. Änderungen gelten ab der nächsten Verlängerung ohne sofortige Abbuchung, Erstattung oder anteilige Anpassung."
