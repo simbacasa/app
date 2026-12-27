@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const image = new URL(post ? sharingImagePath(sharedPostPath(kind, id), "landscape", post.version) : brand, base);
   return {
     title: `${title} · SimbaCasa`, description, robots: { index: false, follow: false }, referrer: "no-referrer",
-    openGraph: { type: "website", title, description, url, images: [{ url: image, ...(post ? sharingFormats.landscape : {}), alt: title }] },
+    openGraph: { type: "website", title, description, url, images: [{ url: image, ...(post ? { ...sharingFormats.landscape, type: "image/jpeg" } : {}), alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }

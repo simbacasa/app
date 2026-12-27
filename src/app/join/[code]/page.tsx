@@ -4,9 +4,16 @@ import { canResumeApplication } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
 import { JoinPage } from "@/components/join-page";
+import { socialMetadata } from "@/lib/social-metadata";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "You're invited · SimbaCasa", robots: { index: false, follow: false }, referrer: "no-referrer" as const };
+const previewTitle = "You’re invited to SimbaCasa";
+// The preview never names the member who sent the link.
+export const metadata = {
+  title: "You're invited · SimbaCasa", robots: { index: false, follow: false }, referrer: "no-referrer" as const,
+  openGraph: { ...socialMetadata.openGraph, title: previewTitle },
+  twitter: { ...socialMetadata.twitter, title: previewTitle },
+};
 
 /** A member's personal invite link. */
 export default async function JoinThroughInvitePage({ params, searchParams }: {

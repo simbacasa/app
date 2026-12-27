@@ -17,9 +17,12 @@ describe("branded sharing images", () => {
   it.each(Object.keys(sharingFormats) as SharingFormat[])("renders the %s format at its published dimensions", async format => {
     const source = await readFile("public/brand/noticeglobe/illustrations/home-15.webp");
     const rendered = await renderSharingImage({ kind: "search", format, post, source, treatment: "illustration" });
-    expect(rendered.headers.get("content-type")).toContain("image/png");
+    expect(rendered.headers.get("content-type")).toBe(format === "landscape" ? "image/jpeg" : "image/png");
     expect(rendered.headers.get("cache-control")).toContain("no-store");
-    expect(await sharp(Buffer.from(await rendered.arrayBuffer())).metadata()).toMatchObject(sharingFormats[format]);
+    const bytes = Buffer.from(await rendered.arrayBuffer());
+    expect(await sharp(bytes).metadata()).toMatchObject(sharingFormats[format]);
+    // WhatsApp asks for link preview pictures under 600 KB.
+    if (format === "landscape") expect(bytes.length).toBeLessThan(300_000);
   });
 
   it("uses the approved destination illustration and recognises only supported profile artwork", () => {
