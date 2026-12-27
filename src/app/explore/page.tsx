@@ -1,6 +1,6 @@
 import { SharePost } from "@/components/post-sharing";
 import { activeSharedPostOwner } from "@/lib/shared-posts";
-import { accommodationQuote, advertisedRecurringRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
+import { accommodationQuote, browsingRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { budgetPerNight } from "@/lib/pricing";
 import { convertIndicative, searchCurrencyFor } from "@/lib/exchange-rates";
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
@@ -14,7 +14,7 @@ import { notFound, redirect } from "next/navigation";
 import { exploreHref } from "@/lib/explore-href";
 import { ExploreDateFilter } from "@/components/explore/date-filter";
 import { matchesHomePreferences, readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
-import { quotedRates, isPricePeriod } from "@/lib/pricing";
+import { formatRate, isPricePeriod } from "@/lib/pricing";
 import { fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { swapListingIds } from "@/lib/swap";
 import { PreviewContactRow } from "@/components/member-contact-row";
@@ -185,11 +185,17 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         }
         return false;
       }
-      const rate = quotedRates(home).find(([unit]) => unit === budgetUnitForFilter);
+      const rate = browsingRate(home, budgetUnitForFilter);
       if (!rate) return false;
-      const amount = advertisedRecurringRate(rate[1], budgetUnitForFilter, home).cents;
-      const ask = convertIndicative(amount, home.currency, budgetCurrency, exchangeRates, today);
-      return ask === undefined || (ask <= price * 100 && (recurringCostsUnknown(home) || Boolean(home.oneTimeMandatoryCostCents))) ? null : ask <= price * 100;
+      const ask = convertIndicative(rate.cents, home.currency, budgetCurrency, exchangeRates, today);
+      return ask === undefined || (ask <= price * 100 && (recurringCostsUnknown(home) || Boolean(!home.fixedStayPrice && home.oneTimeMandatoryCostCents))) ? null : ask <= price * 100;
+    };
+    // A weekly price next to a monthly budget: say what it comes to, in the search currency.
+    const budgetEquivalent = (home: typeof homes[number]) => {
+      const rate = filterByBudget && !length ? browsingRate(home, budgetUnitForFilter) : null;
+      const cents = rate?.converted ? convertIndicative(rate.cents, home.currency, budgetCurrency, exchangeRates, today) : undefined;
+      if (cents === undefined) return null;
+      return `${de ? "etwa" : "about"} ${formatRate(Math.round(cents), budgetUnitForFilter, budgetCurrency, locale)}`;
     };
     const scopedHomes = homes.filter(h => inPicked(h, picked) && inHomeScope(h)
       && (!roomTypes.length || roomTypes.includes(h.roomType))
@@ -204,10 +210,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
       const best = bestHomeFit(h, own, locale, exchangeRates);
-      return { key: h.id, fit: best?.fit.percent ?? null, node: <HomeRow home={{ ...h, searchCurrency: filterByBudget ? searchCurrencyFor(h.currency, budgetCurrency, exchangeRates, today) : null }} locale={locale} swap={swapIds?.has(h.id)}
+      return { key: h.id, fit: best?.fit.percent ?? null, node: <HomeRow budgetEquivalent={budgetEquivalent(h)} home={{ ...h, searchCurrency: filterByBudget ? searchCurrencyFor(h.currency, budgetCurrency, exchangeRates, today) : null }} locale={locale} swap={swapIds?.has(h.id)}
         match={<>
           {filterByBudget && budgetMatch(h) === null && <p className="text-sm text-ink-muted">
-            {!length && h.oneTimeMandatoryCostCents ? (de ? "Wähle Reisedaten, um die einmaligen Kosten zu berücksichtigen." : "Choose stay dates to include the one-time charge.") : recurringCostsUnknown(h) ? (de ? "Nur die Miete konnte verglichen werden." : "Only rent could be compared.") : (de ? "Budgetvergleich ohne aktuellen Wechselkurs nicht möglich." : "Budget comparison unavailable without a current exchange rate.")}
+            {!length && !h.fixedStayPrice && h.oneTimeMandatoryCostCents ? (de ? "Wähle Reisedaten, um die einmaligen Kosten zu berücksichtigen." : "Choose stay dates to include the one-time charge.") : recurringCostsUnknown(h) ? (de ? "Nur die Miete konnte verglichen werden." : "Only rent could be compared.") : (de ? "Budgetvergleich ohne aktuellen Wechselkurs nicht möglich." : "Budget comparison unavailable without a current exchange rate.")}
           </p>}
           {best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />}
         </>}

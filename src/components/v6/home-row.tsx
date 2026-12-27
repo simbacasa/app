@@ -19,7 +19,9 @@ import type { SearchCurrency } from "@/lib/exchange-rates";
 
 type CardHome = Omit<ShowcaseHome, "coverPhotoKey"> & { coverPhotoKey: string | null; searchCurrency?: SearchCurrency | null };
 
-export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, profileHref, discovery = false, previewOnly = false, swap = false, stickerPlacement = "below" }: {
+export function HomeRow({ home, locale = "en", footer, href, match, homepageHost, profileHref, discovery = false, previewOnly = false, swap = false, stickerPlacement = "below", budgetEquivalent }: {
+  /** The price in the unit someone filters by, such as "about €857 / month" for a weekly price. */
+  budgetEquivalent?: string | null;
   home: CardHome;
   swap?: boolean;
   stickerPlacement?: "below" | "beside";
@@ -35,7 +37,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
 }) {
   const de = locale === "de";
   const price = advertisedPrice(home, home.currency, locale);
-  const [approximate] = approximatePrices(home, home.searchCurrency, locale);
+  const approximate = budgetEquivalent ?? approximatePrices(home, home.searchCurrency, locale)[0];
   const destination = href ?? `/listing/${home.id}${de ? "?lang=de" : ""}`;
   const homepage = homepageHost !== undefined;
   const hostName = homepageHost?.name?.trim();
