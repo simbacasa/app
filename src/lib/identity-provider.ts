@@ -4,6 +4,7 @@ import { getDb, getServiceDb } from "@/db";
 import { identityProviderAttempts as attempts, identityProviderEvents as events, deletionCleanup, identitySandboxRequests, users } from "@/db/schema";
 import { awaitsHumanReview, diditProvider, stripeIdentityProvider, hostedIdentityProviders, failureReasons } from "./hosted-identity-policy";
 import { accountEmailNeeded, canSubmitIdentity } from "./onboarding-progress";
+import { countIdentityCheck, identityCheckOpen, identityChecksLeft, newIdentityCheckAllowed } from "./identity-check-limits";
 
 const providerName = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 const opaqueRef = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
@@ -118,6 +119,9 @@ export async function startHostedIdentityAttempt(
     const routing = await tx.query.identitySandboxRequests.findFirst({ where: eq(identitySandboxRequests.userId, userId) });
     if (routing?.manualRequestedAt || current?.status === "verified"
       || (current?.provider === provider && awaitsHumanReview(current))) return null;
+    // Before switching provider, so a limit leaves everything as it was.
+    const continuing = current?.provider === provider && identityCheckOpen(current, now);
+    if (!continuing && !newIdentityCheckAllowed(await identityChecksLeft(tx, userId, now), provider)) return null;
     if (authorise) {
       if (!await authorise(tx, current)) return null;
       // Switching provider closes the current attempt.
@@ -138,6 +142,7 @@ export async function startHostedIdentityAttempt(
       if (current.sessionRef === session.sessionRef) {
         if (current.status === "inconclusive") {
           await tx.update(attempts).set({ hostedRetries: sql`${attempts.hostedRetries} + 1` }).where(eq(attempts.id, current.id));
+          await countIdentityCheck(tx, provider, now);
         }
         return session.hosted;
       }
@@ -152,6 +157,7 @@ export async function startHostedIdentityAttempt(
       await queueSandboxEvidence(tx, current.id, now);
     }
     await tx.insert(attempts).values({ provider, userId, sessionRef: session.sessionRef, providerApplicationId: applicationId, hostedStartKey: startKey, createdAt: now, expiresAt: session.expiresAt });
+    await countIdentityCheck(tx, provider, now);
     return session.hosted;
   });
 }

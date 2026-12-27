@@ -17,7 +17,7 @@ type Choices = Awaited<ReturnType<typeof identitySandboxChoices>>;
 export function HostedIdentityWindow({ choices, waitingFor, german, unavailable, applicationHref }: {
   choices: Choices; waitingFor?: ProviderReading["waitingFor"]; german: boolean; unavailable: boolean; applicationHref: string;
 }) {
-  const { attempt, request, stripe, didit, canSwitch } = choices;
+  const { attempt, request, stripe, didit, canSwitch, limit } = choices;
   const de = german;
   const lang = de ? "de" : "en";
   const expired = !!attempt && attempt.status === "pending" && attempt.expiresAt <= new Date();
@@ -41,6 +41,8 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     : status === "verified" ? "verified"
     : awaitsHumanReview(attempt) ? "review"
     : failure === "consent-declined" ? "consent"
+    : limit === "person" ? "personLimit"
+    : limit === "day" ? "dayLimit"
     : preparing ? "preparing"
     : unavailable ? "unavailable"
     : status === "pending" ? (waitingFor === "applicant" ? "continue" : "processing")
@@ -81,6 +83,12 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     consent: [de ? "Du hast die Wahl." : "It’s up to you.",
       de ? "Wenn du keinen automatischen Abgleich möchtest, prüft unser Team deinen Ausweis selbst."
         : "If you’d rather skip the automated comparison, our team can check your ID instead."],
+    personLimit: [de ? "Ab hier übernimmt unser Team." : "Our team will take it from here.",
+      de ? "Die automatische Prüfung hat bei dir leider nicht geklappt. Schick uns ein Foto von deinem Ausweis und ein Selfie und wir vergleichen sie selbst."
+        : "The automatic check didn’t work out this time. Send us a photo of your ID and a selfie and we’ll compare them by eye."],
+    dayLimit: [de ? "Heute prüft unser Team." : "Our team can check your ID today.",
+      de ? "Die automatische Prüfung macht bis morgen Pause. Schick uns ein Foto von deinem Ausweis und ein Selfie oder schau morgen wieder vorbei."
+        : "The automatic check is taking a break until tomorrow. Send us a photo of your ID and a selfie or come back tomorrow."],
     unavailable: [de ? "Verifizierung vorübergehend nicht verfügbar" : "Verification temporarily unavailable",
       de ? "Wir konnten deine Verifizierung gerade nicht starten. Versuche es später noch einmal."
         : "We couldn’t start your verification right now. Please try again later."],
@@ -101,11 +109,14 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
     review: null,
     manual: null,
     consent: "identity-retry",
+    personLimit: "identity-retry",
+    dayLimit: "identity-retry",
     unavailable: "identity-retry",
   }[screen];
   const nothingElse = !didit && !stripeAvailable && !canSwitch;
   // Joining may not depend on agreeing to the automated comparison, so our own check is offered from the first screen.
-  const showManual = screen === "consent" || screen === "start" || screen === "continue" || screen === "retry" || screen === "unavailable";
+  const showManual = screen === "consent" || screen === "start" || screen === "continue" || screen === "retry" || screen === "unavailable"
+    || screen === "personLimit" || screen === "dayLimit";
   const stillFailing = screen === "retry" && stripeAttempt && status === "inconclusive" && failure !== "cancelled";
   const manualPrimary = screen === "consent" || nothingElse;
   const backAction = screen === "review" || screen === "manual";

@@ -23,7 +23,8 @@ stores a hash of the redacted input, a member ID, and the validated result for
 short-term reuse. The result can still contain personal information. It is
 eligible for reuse for one minute, removed on subsequent extraction by that
 member once expired, and otherwise removed by the daily job. Deleting the member
-removes these rows through the database foreign key. Application errors are
+removes these rows through the database foreign key. A daily count per member is kept
+under a hash of the member ID for eight days, without any text. Application errors are
 logged by error class. Verify that infrastructure logs and backups follow the
 approved retention policy.
 

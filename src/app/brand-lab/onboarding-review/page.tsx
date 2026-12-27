@@ -73,7 +73,7 @@ export default async function OnboardingReview({ searchParams }: {
     {state === "invitation" && !de ? <InvitationLanding action={<Link className="btn btn-primary" href={review("regular")}>Connect Telegram</Link>} /> :
       state === "identity" && !de ? <ApplicationIdentityIntro href={review("pending")} /> :
       state === "identity-provider" ? <div inert><HostedIdentityWindow
-        choices={{ attempt: undefined, request: undefined, stripe: true, didit: true, canSwitch: false }}
+        choices={{ attempt: undefined, request: undefined, stripe: true, didit: true, canSwitch: false, limit: null }}
         german={de} unavailable={false} applicationHref={review("pending")} /></div> :
       state === "no-invitation" ? <InvitationOnlyMessage de={de} showSignIn /> :
       state === "pending" || state === "pending-confirmed" ? <ApplicationTransmission previewPlay={state === "pending"} de={de} identityConfirmed={state === "pending-confirmed"} identitySubmitted={state === "pending"} emailConfirmed={state === "pending-confirmed"} emailHref={state === "pending" ? review("approved-email") : undefined} /> :
