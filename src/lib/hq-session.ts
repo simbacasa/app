@@ -7,6 +7,7 @@ import { ForbiddenError, UnauthorizedError } from "./session";
 import { hqDatabase, verifyHqPassword } from "./hq-policy.mjs";
 
 import { adminLane, hqDatabaseTarget } from "./hq-routing";
+import { reportError } from "./report-error";
 
 const localCookie = "simbacasa.hq.session";
 const staffCookie = "__Host-simbacasa-hq";
@@ -117,8 +118,9 @@ export async function recordHqAudit(actor: string, action: string, target: strin
 export async function recordHqOutcome(actor: string, action: string, target: string) {
   try {
     await recordHqAudit(actor, action, target);
-  } catch {
+  } catch (error) {
     console.error("Could not record HQ action outcome", { action });
+    reportError(error, "HQ log");
   }
 }
 

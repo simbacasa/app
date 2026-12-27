@@ -3,6 +3,7 @@ import { and, desc, eq, gt, lte } from "drizzle-orm";
 import { housingRequests, listings, membershipBilling, publishingMemberships } from "@/db/schema";
 import { toDayNumber, todayInBerlin } from "./dates";
 import type { Executor, PostKind } from "./post-limits";
+import { Refusal } from "./refusal";
 
 /**
  * The Berlin day paid joining and publishing begin (CHARGING_STARTS, YYYY-MM-DD),
@@ -19,7 +20,7 @@ export function chargingHasStarted(now: Date, startDay: number | null = charging
   return startDay === null || todayInBerlin(now) >= startDay;
 }
 
-export class PublishingMembershipRequiredError extends Error {
+export class PublishingMembershipRequiredError extends Refusal {
   constructor() {
     super("New posts and substantial changes need a paid membership.");
   }

@@ -7,11 +7,12 @@ import { paidListingVisibility } from "./listing-visibility-policy";
 import { onboardingReady } from "./onboarding-progress";
 import { countActive, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type PostKind, type Tx } from "./post-limits";
 import type { HidingReason } from "./post-moderation-policy";
+import { Refusal } from "./refusal";
 
 type ModerationAction = "hide" | "restore";
 type AuditDetails = { reason: string; notes?: string; from: string; to: string };
 
-export class PostModerationError extends Error {
+export class PostModerationError extends Refusal {
   constructor(message: string, public readonly status = 409) { super(message); }
 }
 

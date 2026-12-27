@@ -27,6 +27,7 @@ import { runDataRetention } from "@/lib/data-retention";
 import { retryGroupAccess } from "@/lib/group-access";
 import { retryStayNews } from "@/lib/stay-news";
 import { sendMemberNotices } from "@/lib/member-notices";
+import { reportError } from "@/lib/report-error";
 
 /**
  * Once a day (vercel.json): archive places whose dates have all passed, and
@@ -53,6 +54,7 @@ export async function GET(request: Request) {
     } catch (error) {
       failed.push(name);
       console.error(`daily cron: ${name} failed`, logDetails ? error : undefined);
+      reportError(logDetails ? error : null, `Daily job: ${name.split(":")[0]}`);
       return fallback;
     }
   }
@@ -79,7 +81,10 @@ export async function GET(request: Request) {
   const sandboxEvidenceQueued = await step("queueAgedSandboxEvidence", queueAgedSandboxEvidence, null, false);
   // Before the queue is worked through, so photos and group posts of anything deleted go today.
   const dataRetention = await step("runDataRetention", () => runDataRetention(), null, false);
-  if (dataRetention?.failed.length) failed.push("runDataRetention");
+  if (dataRetention?.failed.length) {
+    failed.push("runDataRetention");
+    reportError(null, "Daily job: runDataRetention");
+  }
   const deletionCleanup = await step("processDeletionCleanup", processDeletionCleanup, null, false);
   await step("sendWaitingEmails", () => sendWaitingEmails(started + 100_000), 0);
   const reviewRequests = await step("sendReviewRequests", sendReviewRequests, null);
@@ -115,7 +120,10 @@ export async function GET(request: Request) {
   // Near the end, because after a rush Telegram makes us wait between posts.
   const telegram = await step("retryTelegramPosts", () => retryTelegramPosts(started + 200_000), null);
   const cityArtwork = await step("cityArtwork", runCityArtworkJobs, null, false);
-  if (cityArtwork === "failed") failed.push("cityArtwork");
+  if (cityArtwork === "failed") {
+    failed.push("cityArtwork");
+    reportError(null, "Daily job: cityArtwork");
+  }
   return Response.json({
     cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, dataRetention, deletionCleanup, invitationNotices,
   }, { status: failed.length ? 500 : 200 });

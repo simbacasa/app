@@ -5,6 +5,7 @@ import { stripeIdentityProvider } from "@/lib/hosted-identity-policy";
 import { stripeIdentitySandboxConfig, startStripeIdentity } from "@/lib/stripe-identity-sandbox";
 import { canSubmitIdentity } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
+import { reportError } from "@/lib/report-error";
 
 export async function POST(request: Request) {
   const config = stripeIdentitySandboxConfig();
@@ -30,7 +31,8 @@ export async function POST(request: Request) {
       Location: hosted.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
       "Set-Cookie": `simbacasa-identity-lang=${input.get("lang") === "de" ? "de" : "en"}; Path=/verify; Max-Age=172800; HttpOnly; SameSite=Lax${callback.protocol === "https:" ? "; Secure" : ""}`,
     } });
-  } catch {
+  } catch (error) {
+    reportError(error, "Starting the ID check with Stripe");
     back.searchParams.set("sandbox", "unavailable");
   }
   return Response.redirect(back, 303);

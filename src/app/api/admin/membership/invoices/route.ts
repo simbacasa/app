@@ -48,8 +48,7 @@ export async function POST(request: Request) {
       ...invoiceHeaders, "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="simbacasa-invoices-${mode}.zip"`,
     } });
   } catch (error) {
-    return authErrorResponse(error) ?? (error instanceof RangeError ?
-      new Response(error.message, { status: 400, headers: invoiceHeaders }) :
-      new Response("Invoice export is temporarily unavailable.", { status: 502, headers: invoiceHeaders }));
+    if (error instanceof RangeError) return new Response(error.message, { status: 400, headers: invoiceHeaders });
+    return authErrorResponse(error) ?? new Response("Invoice export is temporarily unavailable.", { status: 502, headers: invoiceHeaders });
   }
 }
