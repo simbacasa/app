@@ -10,7 +10,7 @@ import { Notification } from "@/components/v6/notification";
 import { CompletionBody } from "./v6/completion-banner";
 import { PublishingCelebration } from "./v6/publishing-celebration";
 import { TelevisionLoading, useDelayedPending } from "./v6/television-loading";
-import { PublishingStepTabs } from "./v6/step-progress";
+import { PublishingProgress } from "./v6/step-progress";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 
 import Link from "next/link";
@@ -40,7 +40,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const [entryVisible, setEntryVisible] = useState(true);
   const [step, setStep] = useState<0 | 1>(0);
   const focusTarget = useRef<string | null>(null);
-  const stepLabel = useRef<HTMLDivElement>(null);
+  const stepLabel = useRef<HTMLOListElement>(null);
   const editStep = (next: 0 | 1, target?: string) => {
     if (next === step && target) { focusPublishingField(target); return; }
     focusTarget.current = target ?? null;
@@ -151,7 +151,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy || uploading || closingBusy || draft.status === "saving"} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
-        <PublishingStepTabs focusRef={stepLabel} step={step} />
+        <PublishingProgress focusRef={stepLabel} step={step} />
       )}
       footer={showFooter ? <div ref={setFooter} className="space-y-1" /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
@@ -245,7 +245,7 @@ export function PublishingSuccess({ kind, postId, publicSharing, launchPost, onN
 
 function ScrollStep({ focusTarget, stepLabel }: {
   focusTarget: { current: string | null };
-  stepLabel: { current: HTMLDivElement | null };
+  stepLabel: { current: HTMLElement | null };
 }) {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {

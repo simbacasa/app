@@ -91,8 +91,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const existingRanges = e?.flexibleDuration ? [{ startDay: e.checkIn, endDay: e.checkOut! }] : e ? requestPeriods(e) : [];
   const [openEnded, setOpenEnded] = useState(e?.checkOut === null);
   const [openMinimum, setOpenMinimum] = useState(e?.openEndedMinimumNights?.toString() ?? "");
-  const [telegramConnected, setTelegramConnected] = useState(false);
-  const searchAlerts = initialSearchAlerts && { ...initialSearchAlerts, telegram: initialSearchAlerts.telegram || telegramConnected };
+  const [alertStatus, setAlertStatus] = useState<SearchAlertOptions | null>(null);
+  const searchAlerts = initialSearchAlerts && (alertStatus ?? initialSearchAlerts);
   const [checkIn, setCheckIn] = useState(e?.checkOut === null ? fromDayNumber(e.checkIn) : existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : p?.from != null ? fromDayNumber(p.from) : "");
   const [checkOut, setCheckOut] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].endDay) : p?.until != null ? fromDayNumber(p.until) : "");
 
@@ -641,8 +641,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       {searchAlerts && <Section title="Search alerts">
         <div id="search-alert-options" tabIndex={-1}>{searchAlerts.membership
-          ? <SearchAlertFields options={searchAlerts} value={alert} onTelegramConnected={() => setTelegramConnected(true)} onChange={setAlert} />
-          : <SearchAlertInvitation paused={alert.mode !== "off"} />}</div>
+          ? <SearchAlertFields options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
+          : <SearchAlertInvitation paused={alert.mode !== "off"} onStatus={setAlertStatus} />}</div>
       </Section>}
 
       <Section title="About your stay"

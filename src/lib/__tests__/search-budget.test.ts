@@ -86,12 +86,22 @@ describe("a month is a calendar month (28 to 31 nights)", () => {
     expect(quoteForStay(monthly, span("2027-01-20", "2027-02-17"))!.totalCents).toBe(100000);
   });
 
-  it("bills a month and a bit: whole months, then the rest the cheapest way", () => {
+  it("counts days after a full month as a share of the next one", () => {
     // 10 Jan → 14 Feb: one month (to 10 Feb) + 4 nights.
     expect(splitStay(span("2027-01-10", "2027-02-14"))).toMatchObject({ months: 1, restNights: 4 });
-    expect(quoteForStay(prices(4000, null, 100000), span("2027-01-10", "2027-02-14"))!.totalCents).toBe(116000);
-    // Monthly only: the 4 nights cost another month.
-    expect(quoteForStay(monthly, span("2027-01-10", "2027-02-14"))!.totalCents).toBe(200000);
+    // 10 Feb to 10 Mar has 28 nights, so 4 of them are a seventh of the month.
+    expect(quoteForStay(monthly, span("2027-01-10", "2027-02-14"))!.totalCents).toBeCloseTo(114286, 0);
+    // A cheaper nightly rate still wins.
+    expect(quoteForStay(prices(3400, null, 100000), span("2027-01-10", "2027-02-14"))!.totalCents).toBe(113600);
+    // Shorter than a month, a monthly price stays the price.
+    expect(quoteForStay(monthly, span("2027-01-10", "2027-01-24"))!.totalCents).toBe(100000);
+  });
+
+  it("keeps a home within a monthly budget when the stay gets a few days longer", () => {
+    for (const end of ["2027-02-25", "2027-02-27", "2027-03-05", "2027-03-24", "2027-03-25", "2027-04-02"]) {
+      const s = span("2027-01-25", end);
+      expect(stayPricePerNight(prices(null, null, 48000), s)).toBeLessThanOrEqual(budgetPerNight(60000, "month", s));
+    }
   });
 
   it("knows the end of a short month (31 Jan + 1 month = 28 Feb)", () => {

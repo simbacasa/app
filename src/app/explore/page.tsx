@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { SharePost } from "@/components/post-sharing";
 import { activeSharedPostOwner } from "@/lib/shared-posts";
 import { accommodationQuote, browsingRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
-import { budgetPerNight } from "@/lib/pricing";
+import { budgetPerNight, withinBudget } from "@/lib/pricing";
 import { convertIndicative, searchCurrencyFor } from "@/lib/exchange-rates";
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
 import { SwapToggle } from "@/components/explore/swap-toggle";
@@ -11,8 +11,8 @@ import { ExploreEmptyResults } from "@/components/explore/empty-results";
 import emptyStyles from "@/components/explore/empty-results.module.css";
 import { IllustratedCard, illustratedDestination } from "@/components/noticeglobe/illustrated-card";
 import { RetroError } from "@/components/v6/retro-error";
-import { requireVerifiedMarketplace } from "@/lib/access";
-import { notFound, redirect } from "next/navigation";
+import { requireNotBlocked, requireVerifiedMarketplace } from "@/lib/access";
+import { redirect } from "next/navigation";
 import { exploreHref } from "@/lib/explore-href";
 import { ExploreDateFilter } from "@/components/explore/date-filter";
 import { matchesHomePreferences, readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
@@ -87,7 +87,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
-  if (viewer.isBanned) notFound();
+  requireNotBlocked(viewer, exploreHref(tab, raw), locale === "de");
   requireVerifiedMarketplace(viewer, exploreHref(tab, raw), locale === "de");
   after(() => catchUpOnVisit());
   const canFilterSwaps = Boolean(viewer && isMember(viewer) && !viewer.isBanned);
@@ -126,7 +126,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const radius = exploreRadius(raw);
   const requestedScope = noticeboardScope(raw);
   const [loadedHomes, loadedSearches, matchingDestination] = await Promise.all([
-    tab === "homes" ? exploreHomes().catch(() => null) : [],
+    tab === "homes" ? exploreHomes(viewer.id).catch(() => null) : [],
     tab === "people" ? listMemberSearches().catch(() => null) : [],
     requestedScope.city && requestedScope.country
       ? exploreDestination(requestedScope.city, requestedScope.country).catch(() => undefined)
@@ -195,7 +195,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         for (const span of staysForLength(home, length, today)) {
           const nights = span.checkOut - span.checkIn;
           const quote = accommodationQuote(home, span);
-          if (quote && quote.totalCents <= budgetPerNight(amount, budgetUnitForFilter, span) * nights) return quote.complete ? true : null;
+          if (quote && withinBudget(quote.totalCents, budgetPerNight(amount, budgetUnitForFilter, span) * nights)) return quote.complete ? true : null;
         }
         return false;
       }
@@ -222,7 +222,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       && (!filterByBudget || budgetMatch(h) !== false));
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
-      const bestFit = once(() => bestHomeFit(h, own, locale, exchangeRates));
+      const bestFit = once(() => h.own ? null : bestHomeFit(h, own, locale, exchangeRates));
       return { key: h.id, fit: () => bestFit()?.fit.percent ?? null, node: () => { const best = bestFit(); return <HomeRow budgetEquivalent={budgetEquivalent(h)} home={{ ...h, photoKeys: galleries.get(h.id), searchCurrency: filterByBudget ? searchCurrencyFor(h.currency, budgetCurrency, exchangeRates, today) : null }} locale={locale} swap={swapIds?.has(h.id)}
         match={<>
           {filterByBudget && budgetMatch(h) === null && <p className="text-sm text-ink-muted">
@@ -286,7 +286,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     && (radius || !selectedCountry || place.country === selectedCountry);
   const hasRealPostsInLocation = tab === "homes"
     ? homes.some(matchesLocation)
-    : searches.some(({ request }) => matchesLocation(request));
+    : people.some(({ request }) => matchesLocation(request));
   const hasFilters = Boolean((canFilterSwaps && raw.swap === "1") || filterCount || length || raw.checkIn || raw.checkOut || raw.mine || raw.offer
     || scope.area || radius || raw.bbox || (selectedCity && selectedCountry && Number.isFinite(price) && price >= 0));
   const reset = new URLSearchParams(tab === "people" ? { tab } : {});
@@ -401,7 +401,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale}
-          className="explore-publish min-h-11 gap-1">
+          className="explore-publish min-h-11 gap-1 px-3">
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>
       </div>

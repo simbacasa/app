@@ -39,7 +39,7 @@ const formatters = new Map<string, Intl.NumberFormat>();
 
 /** "€40", "£40", "$40", "CHF 40": whole units, the local symbol. */
 export function formatMoney(cents: number, currency: string, exact = false, locale: "en" | "de" = "en"): string {
-  const digits = exact && cents % 100 !== 0 ? 2 : 0;
+  const digits = exact && Math.round(cents) % 100 !== 0 ? 2 : 0;
   const key = `${locale}:${currency}:${digits}`;
   let f = formatters.get(key);
   if (!f) {

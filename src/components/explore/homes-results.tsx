@@ -205,7 +205,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
     const label = bothWays.get(listing.id) ?? (swapIds.has(listing.id) ? (locale === "de" ? "Offen für Wohnungstausch" : "Open to a home swap") : null);
     return <HomeRow key={listing.id} home={{ ...listing, tentativeDays: [] }} locale={locale}
       href={`/listing/${listing.id}?${params}`} footer={contactRow(listing.id)}
-      match={<MatchSummary locale={locale} fit={listing.near ? fitPercent(listing.near) : budgetUnknown || confirmation.length || districtReason ? 99 : 100} unknown={budgetUnknown || confirmation.length > 0 || listing.neighbourhoodFit === "unknown"}
+      match={viewer && hosts.get(listing.id)?.id === viewer.id ? null : <MatchSummary locale={locale} fit={listing.near ? fitPercent(listing.near) : budgetUnknown || confirmation.length || districtReason ? 99 : 100} unknown={budgetUnknown || confirmation.length > 0 || listing.neighbourhoodFit === "unknown"}
         reasons={reasons} label={label} />} />;
   };
   return (
