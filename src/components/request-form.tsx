@@ -33,7 +33,8 @@ import { AvailabilityPeriod } from "./stay-end-field";
 import { PreferredNeighbourhoods } from "./publishing-neighbourhoods";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toDayNumber, fromDayNumber } from "@/lib/dates";
@@ -192,6 +193,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorBox = useRef<HTMLDivElement>(null);
+  /** The message sits below a long review, so bring it into view. */
+  function showError(message: string) {
+    flushSync(() => setError(message));
+    errorBox.current?.scrollIntoView({ block: "nearest" });
+  }
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New searches: details (stage 2), then a preview (stage 3) before posting.
   const flow = !e;
@@ -372,7 +379,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         const gate = wizard && publishingGateFailed(response.status, body);
         if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !e ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement(body.needsTelegramUsername);
-        setError(body.error ?? "Couldn't save that.");
+        showError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
@@ -387,7 +394,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (returnHref) returnFromPostEditor(router, returnHref, true);
       else router.push(e ? withMyPostsOrigin(`/requests/${body.id}`, fromMyPosts) : `/explore?mine=${body.id}&posted=${body.id}`);
     } catch {
-      setError("Couldn’t save your post. Please try again.");
+      showError("Couldn’t save your post. Please try again.");
     } finally {
       setSaving(false);
       wizard?.setBusy(false);
@@ -652,7 +659,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       </div>
 
-      {error && (
+      <div ref={errorBox} className="scroll-mb-3">{error && (
         <RetroError className="mt-6" title={error === TOO_MANY_SEARCHES ? "You already have two active home searches." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
           {error === TOO_MANY_SEARCHES && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
@@ -671,7 +678,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </>
           )}
         </RetroError>
-      )}
+      )}</div>
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}

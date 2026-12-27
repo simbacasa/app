@@ -31,6 +31,7 @@ import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -236,6 +237,12 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorBox = useRef<HTMLDivElement>(null);
+  /** The message sits below a long review, so bring it into view. */
+  function showError(message: string) {
+    flushSync(() => setError(message));
+    errorBox.current?.scrollIntoView({ block: "nearest" });
+  }
   const [needsPublishingAccess, setNeedsPublishingAccess] = useState(false);
   // New posts: details (stage 2), then a preview (stage 3) before publishing.
   // The fields stay mounted while previewing, so Back keeps everything.
@@ -443,8 +450,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
 
     if (!existing && (!personalHome || !authorisedToRent)) {
-      setError(confirmations.required);
-      e.currentTarget.querySelector<HTMLInputElement>("#home-offer-declaration")?.focus();
+      e.currentTarget.querySelector<HTMLInputElement>("#home-offer-declaration")?.focus({ preventScroll: true });
+      showError(confirmations.required);
       return;
     }
     setSaving(true);
@@ -510,7 +517,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         const gate = wizard && publishingGateFailed(response.status, body);
         if (body.needsPublishingMembership || body.needsIdCheck || gate) savePublishingDraft(draftValues(), path, wizard?.ownerId, body.needsPublishingMembership && !existing ? { endpoint, payload, key } : undefined);
         if (gate) wizard.onRequirement(body.needsTelegramUsername);
-        setError(body.error ?? "Couldn't save that.");
+        showError(body.error ?? "Couldn't save that.");
         setSaving(false);
         return;
       }
@@ -525,7 +532,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       if (returnHref) returnFromPostEditor(router, returnHref, true);
       else router.push(existing ? withMyPostsOrigin(`/listing/${body.id}`, fromMyPosts) : `/explore?tab=people&offer=${body.id}&posted=${body.id}`);
     } catch {
-      setError("Couldn’t save your post. Please try again.");
+      showError("Couldn’t save your post. Please try again.");
     } finally {
       setSaving(false);
       wizard?.setBusy(false);
@@ -1012,7 +1019,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </div>
         </fieldset>
       )}
-      {error && (
+      <div ref={errorBox} className="scroll-mb-3">{error && (
         <RetroError className="mt-6" title={error === TOO_MANY_LISTINGS ? "You already have two active home offers." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           <p>{error}</p>
           {error === TOO_MANY_LISTINGS && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
@@ -1031,7 +1038,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </>
           )}
         </RetroError>
-      )}
+      )}</div>
 
 
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
