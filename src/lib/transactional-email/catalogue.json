@@ -619,6 +619,86 @@
       "preheader": "Decide if you’d like to invite them."
     }
   },
+  "stay-recorded": {
+    "en": {
+      "label": "Stay recorded",
+      "subject": "Your stay is recorded",
+      "heading": "A home found.",
+      "intro": "Your host recorded your stay with them. If this isn’t right, please tell us.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "See the home and the dates."
+    },
+    "de": {
+      "label": "Stay recorded",
+      "subject": "Your stay is recorded",
+      "heading": "A home found.",
+      "intro": "Your host recorded your stay with them. If this isn’t right, please tell us.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "See the home and the dates."
+    }
+  },
+  "stay-cancelled": {
+    "en": {
+      "label": "Stay cancelled",
+      "subject": "A stay was cancelled",
+      "heading": "A stay was cancelled.",
+      "intro": "The other member cancelled a stay you had agreed.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "Have a look at the dates."
+    },
+    "de": {
+      "label": "Stay cancelled",
+      "subject": "A stay was cancelled",
+      "heading": "A stay was cancelled.",
+      "intro": "The other member cancelled a stay you had agreed.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "Have a look at the dates."
+    }
+  },
+  "stay-changed": {
+    "en": {
+      "label": "Stay dates changed",
+      "subject": "A stay has new dates",
+      "heading": "A stay has new dates.",
+      "intro": "The other member changed the dates of your stay.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "Have a look at the new dates."
+    },
+    "de": {
+      "label": "Stay dates changed",
+      "subject": "A stay has new dates",
+      "heading": "A stay has new dates.",
+      "intro": "The other member changed the dates of your stay.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "Have a look at the new dates."
+    }
+  },
+  "stay-denied": {
+    "en": {
+      "label": "Stay didn't take place",
+      "subject": "Did this stay happen?",
+      "heading": "Did this stay happen?",
+      "intro": "The other member told us that a stay didn’t take place.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "Tell us if it did take place."
+    },
+    "de": {
+      "label": "Stay didn't take place",
+      "subject": "Did this stay happen?",
+      "heading": "Did this stay happen?",
+      "intro": "The other member told us that a stay didn’t take place.",
+      "action": "See the stay",
+      "window": "Your stay",
+      "preheader": "Tell us if it did take place."
+    }
+  },
   "membership-continued": {
     "en": {
       "label": "Cancellation withdrawn",

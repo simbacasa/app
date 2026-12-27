@@ -96,20 +96,10 @@ export function MyListingActions({ id, from, status, blocks, expired, openEnded 
       {error && !asking && <RetroError className="mt-2">{error}</RetroError>}
 
       {connection && <ConnectionConfirmation host partial={connection.partial} language={language} onClose={() => setConnection(null)} />}
-      {asking && openEnded && (
-        <RetroDialog title="Mark as rented?" onClose={() => setAsking(false)} busy={busy} footer={
-          <div className="btn-row">
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void setStatus("taken")}>Mark as rented</button>
-          </div>
-        }>
-          <p>Mark this open-ended offer as rented to remove it from discovery.</p>
-          {error && <RetroError>{error}</RetroError>}
-        </RetroDialog>
-      )}
-      {asking && !openEnded && (
+      {asking && (
         <WhoIsStaying
           listingId={id}
+          openEnded={openEnded}
           fixedPrice={fixedPrice}
           language={language}
           suggestedGuests={suggestedGuests}
@@ -126,12 +116,15 @@ export function MyListingActions({ id, from, status, blocks, expired, openEnded 
 
 type Coverage = "full" | "partial";
 type CoveredDates = { coverage: "full"; openBlocks: Block[] } |
-  { coverage: "partial"; startsOn: string; endsOn: string };
+  { coverage: "partial"; startsOn: string; endsOn: string } |
+  /** An open-ended home. The move-out day can be added later. */
+  { startsOn: string; endsOn: string | null };
 
 type Choice = { kind: "member"; id: string } | { kind: "outside" };
 
-function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks, busy, error, onCancel, onConfirm }: {
+function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGuests, blocks, busy, error, onCancel, onConfirm }: {
   listingId: number;
+  openEnded: boolean;
   fixedPrice: boolean;
   language: ConnectionLanguage;
   suggestedGuests: Candidate[];
@@ -146,7 +139,7 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const today = todayInBerlin();
   const openBlocks = mergeBlocks(blocks).filter((block) => block.endDay > today);
-  const [startsOn, setStartsOn] = useState("");
+  const [startsOn, setStartsOn] = useState(openEnded ? fromDayNumber(today) : "");
   const [endsOn, setEndsOn] = useState("");
   const startId = useId();
   const stay = (() => {
@@ -160,7 +153,9 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
       return null;
     }
   })();
-  const dates: CoveredDates | null = coverage === "full" && openBlocks.length
+  const dates: CoveredDates | null = openEnded
+    ? startsOn && (!endsOn || startsOn < endsOn) ? { startsOn, endsOn: endsOn || null } : null
+    : coverage === "full" && openBlocks.length
     ? { coverage, openBlocks }
     : stay ? { coverage: "partial", startsOn: fromDayNumber(stay.startDay), endsOn: fromDayNumber(stay.endDay) } : null;
   const remaining = stay ? removeBookedNights(openBlocks, stay) : [];
@@ -209,17 +204,17 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
   ];
 
   return (
-    <RetroDialog title={copy.providerTitle} onClose={onCancel} busy={busy} footer={
+    <RetroDialog title={openEnded ? "Mark as rented" : copy.providerTitle} onClose={onCancel} busy={busy} footer={
         <div className="btn-row">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>
           <button type="button" disabled={busy || choice === null || !dates} className="btn btn-gold"
                   onClick={() => choice && dates && onConfirm(choice, dates)}>
-            {busy ? copy.saving : copy.confirmConnection}
+            {busy ? copy.saving : openEnded ? "Mark as rented" : copy.confirmConnection}
           </button>
         </div>
       }>
       <p className="text-sm text-ink-soft">
-        {copy.providerBody}
+        {openEnded ? "Tell us who is staying. Your home leaves the NoticeGlobe until you make it available again." : copy.providerBody}
       </p>
       <a className="v6-link inline-flex min-h-11 items-center text-sm text-ink-muted"
         href={`${homeSharingGuideHref(language)}#safe-home-handover`} target="_blank" rel="noopener noreferrer">
@@ -263,7 +258,20 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
         })}
       </div>
 
-      <fieldset className="mt-4">
+      {openEnded ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label htmlFor={startId}>
+          <span className="label">Move-in day</span>
+          <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field" value={startsOn}
+            onChange={(event) => setStartsOn(event.target.value)} />
+        </label>
+        <label htmlFor={endsOnId}>
+          <span className="label">Move-out day (optional)</span>
+          <input suppressHydrationWarning id={endsOnId} type="date" min={startsOn} max="9999-12-31" className="field" value={endsOn}
+            onChange={(event) => setEndsOn(event.target.value)} />
+        </label>
+        <p className="text-sm text-ink-muted sm:col-span-2">Not sure when it ends? You can add the move-out day later.</p>
+        {startsOn && endsOn && startsOn >= endsOn && <RetroError className="sm:col-span-2">Choose a move-out day after the move-in day.</RetroError>}
+      </div> : <fieldset className="mt-4">
         <legend className="label">{copy.coveredDates}</legend>
           <label className="flex min-h-11 items-center gap-2">
             <input type="radio" name={startId + "-coverage"} checked={coverage === "full"} onChange={() => setCoverage("full")} />
@@ -313,10 +321,10 @@ function WhoIsStaying({ listingId, fixedPrice, language, suggestedGuests, blocks
         {coverage === "partial" && startsOn && endsOn && !stay && (
           <RetroError className="mt-2">{copy.invalidDates}</RetroError>
         )}
-      </fieldset>
+      </fieldset>}
 
       <div className="mt-3 text-sm" aria-live="polite">
-        {dates && (remaining.length ? (
+        {!openEnded && dates && (remaining.length ? (
           <>
             <h3 className="font-semibold">{copy.remainingDates}</h3>
             <ul className="my-1">

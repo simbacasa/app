@@ -1,3 +1,4 @@
+import { tellGuestAboutStay } from "./stay-news";
 import { escapeHtml, siteUrl } from "./message-links";
 export { escapeHtml, siteUrl } from "./message-links";
 import { formatOpenEnded } from "./open-ended-availability";
@@ -230,11 +231,9 @@ export async function onStayRecorded(stayId: number) {
   await quietly("share the successful connection", async () => {
     const [stay] = await getDb().select().from(stays).where(eq(stays.id, stayId)).limit(1);
     if (!stay?.guestId) return;
-    await Promise.all([
-      sendCommunityMessage(stay.guestId, `stay-guest:${stayId}`, "connectedGuest"),
-      sendCommunityMessage(stay.hostId, `stay-host:${stayId}`, "connectedHost"),
-    ]);
+    await sendCommunityMessage(stay.hostId, `stay-host:${stayId}`, "connectedHost");
   });
+  await tellGuestAboutStay(stayId);
 }
 
 /**
@@ -287,8 +286,8 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
       .select({ authorId: stayFeedback.authorId, role: stayFeedback.role, title: stays.listingTitle })
       .from(stayFeedback).innerJoin(stays, eq(stays.id, stayFeedback.stayId))
       .where(eq(stayFeedback.id, feedbackId)).limit(1);
-    if (!row) return;
-    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right after a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
+    if (!row?.authorId) return;
+    const text = `${escapeHtml(await nameOf(row.authorId))} (${row.role}) said something wasn't right about a stay at <b>${escapeHtml(row.title)}</b>. Have a look${hqLink(`/admin#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
   });

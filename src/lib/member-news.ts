@@ -24,6 +24,9 @@ export async function sendMemberNews(userId: string, noticeKey: string, kind: ke
   await sendNewsEmail(userId, noticeKey, scenario, emailCatalogue[scenario][communityEmailLanguage].intro, copy.path);
 }
 
+export const newsEmailKey = (userId: string, noticeKey: string) =>
+  `member-news:${createHash("sha256").update(`${userId}:${noticeKey}`).digest("hex")}`;
+
 /** One email per person and key, to a confirmed address only. Says whether it was accepted. */
 export async function sendNewsEmail(userId: string, noticeKey: string, scenario: EmailScenario, text: string, path: string) {
   const [person] = await getDb().select({ email: users.accountEmail, verifiedAt: users.accountEmailVerifiedAt })
@@ -32,7 +35,6 @@ export async function sendNewsEmail(userId: string, noticeKey: string, scenario:
   const locale = communityEmailLanguage;
   const copy = emailCatalogue[scenario][locale];
   const actionUrl = copy.action ? siteUrl(path) : undefined;
-  const key = `member-news:${createHash("sha256").update(`${userId}:${noticeKey}`).digest("hex")}`;
-  return sendAccountEmail(key, person.email, copy.subject, [text, actionUrl].filter(Boolean).join("\n\n"),
+  return sendAccountEmail(newsEmailKey(userId, noticeKey), person.email, copy.subject, [text, actionUrl].filter(Boolean).join("\n\n"),
     { scenario, locale, actionUrl });
 }

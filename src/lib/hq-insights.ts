@@ -29,7 +29,7 @@ export async function communityInsights(period: Period) {
       count(*) filter (where member_status='member' and id_check_status='verified' and not is_banned)::int as verified_members
       from users`,
     raw`with confirmed as (
-      select min(created_at) as at from stays where cancelled_at is null and guest_id is not null
+      select min(created_at) as at from stays where cancelled_at is null and not denied and guest_id is not null
       group by coalesce(arrangement_id::text, 'historical:' || id::text)
     ), events as (
       select 'Applications' as label, join_requested_at as at from users
@@ -54,7 +54,7 @@ export async function communityInsights(period: Period) {
     raw`with confirmed as (
       select min(s.created_at) as at, min(l.created_at) as published
       from stays s left join listings l on l.id=s.listing_id
-      where s.cancelled_at is null and s.guest_id is not null
+      where s.cancelled_at is null and not s.denied and s.guest_id is not null
       group by coalesce(s.arrangement_id::text, 'historical:' || s.id::text)
     ), durations as (
       select (extract(epoch from at) - published / 1000.0) / 86400 as days from confirmed
@@ -73,7 +73,7 @@ export async function communityInsights(period: Period) {
         and jsonb_typeof(covered_periods)='array' and covered_periods <> '[]'::jsonb) as partial_searches,
       (select count(*)::int from listings l where l.status='published' and exists
         (select 1 from availability_blocks a where a.listing_id=l.id and a.end_day > ${todayInBerlin()})
-        and exists (select 1 from stays s where s.listing_id=l.id and s.cancelled_at is null and s.guest_id is not null)) as partial_offers`,
+        and exists (select 1 from stays s where s.listing_id=l.id and s.cancelled_at is null and not s.denied and s.guest_id is not null)) as partial_offers`,
   ]);
   const cities = new Map<string, { city: string; country: string; offers: number; searches: number }>();
   for (const [kind, rows] of [["offers", offers], ["searches", searches]] as const) {

@@ -279,7 +279,7 @@ together with the privacy notice. The HQ log also has its period in the database
 | Ended post | 12 months after it ended |
 | Contact message | 12 months after it was solved |
 | Report | 3 years from the end of the year, or 6 months if dismissed |
-| HQ log and private stay feedback | 3 years from the end of the year |
+| HQ log and private stay feedback | 3 years from the end of the year. Concerns about a stay also when an account behind them is deleted |
 | Contract emails, cancellation and withdrawal forms | 6 years from the end of the year, also when the account is deleted |
 | Expired sign-ins and finished clean-up tasks | 1 month |
 

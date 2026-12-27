@@ -30,6 +30,7 @@ import { getDb, getSql } from "@/db";
 import { billingEmailDispatches, reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, FeedbackHandledButton, HqActions } from "@/components/admin-actions";
+import { disputedStayCount } from "@/lib/home-sharing-experiences";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdIdentityForm, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
@@ -185,6 +186,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const declarations = showDeclarations ? await getDb().select().from(membershipDeclarations)
     .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openSupport = owner && showReports ? await openSupportCounts() : null;
+  const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
   const openFlags = feedback.filter((f) => f.flagOpen).length;
 
   const open = rows.filter((r) => r.report.status === "open");
@@ -194,7 +196,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const memberDetails = selectedMember ? await Promise.all([
     getSql()`SELECT id,title,status FROM listings WHERE host_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT id,city,status FROM housing_requests WHERE seeker_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
-    getSql()`SELECT listing_title, starts_on, ends_on FROM stays WHERE host_id=${selectedMember.person.id} OR guest_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
+    getSql()`SELECT listing_title, starts_on, ends_on, cancelled_at IS NOT NULL AS cancelled, denied FROM stays WHERE host_id=${selectedMember.person.id} OR guest_id=${selectedMember.person.id} ORDER BY created_at DESC LIMIT 50`,
     getSql()`SELECT action,reason,created_at FROM hq_audit WHERE target=${selectedMember.person.id} ORDER BY id DESC LIMIT 50`,
     getDb().select({ application: users.applicationProfile }).from(users).where(eq(users.id, selectedMember.person.id)).limit(1),
     getDb().select({
@@ -303,8 +305,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {overdueIdentityCleanup} identity evidence deletion tasks have been unresolved for at least 24 hours. Check the private cleanup queue.
       </p>}
       {openFlags > 0 && <p role="status" className="mt-3 border-2 border-delete bg-paper p-3">
-        <strong>{openFlags === 1 ? "A member said something wasn’t right after a stay." : `${openFlags} times, members said something wasn’t right after a stay.`}</strong>{" "}
+        <strong>{openFlags === 1 ? "A member said something wasn’t right about a stay." : `${openFlags} times, members said something wasn’t right about a stay.`}</strong>{" "}
         <Link className="v6-link" href="/admin?view=reports&supportTab=stays">Have a look</Link>
+      </p>}
+      {disputedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
+        {disputedStays === 1 ? "Two members disagree on whether a stay took place." : `For ${disputedStays} stays, the two members disagree on whether they took place.`}{" "}
+        <Link className="v6-link" href="/admin/operations?tab=experiences&status=disputed">Have a look</Link>
       </p>}
       <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div><dt>Applications ready for review</dt>
@@ -601,20 +607,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {f.flagOpen && <span className="text-sm font-normal"> · open</span>}
               </p>
               <p className="mt-1 text-sm">
-                <Link href={`/members/${f.author.id}`} className="font-medium hover:underline">{f.author.name ?? "A member"}</Link>
+                {f.author
+                  ? <Link href={hqMemberUrl(f.author.id)} className="font-medium hover:underline">{f.author.name ?? "A member"}</Link>
+                  : <span className="text-ink-soft">A deleted account</span>}
                 <span className="text-ink-soft"> ({f.role}) about </span>
-                {f.other
-                  ? <Link href={`/members/${f.other.id}`} className="font-medium hover:underline">{f.other.name ?? "a member"}</Link>
-                  : <span className="text-ink-soft">a deleted account</span>}
+                {f.other.id
+                  ? <Link href={hqMemberUrl(f.other.id)} className="font-medium hover:underline">{f.other.name ?? "a member"}</Link>
+                  : <span className="text-ink-soft">{f.other.name ? `${f.other.name} (account deleted)` : "a deleted account"}</span>}
               </p>
               {f.note && <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{f.note}</p>}
               <p className="mt-1.5 text-xs text-ink-faint">
                 {f.listingId !== null
-                  ? <Link href={`/listing/${f.listingId}`} className="underline underline-offset-2">{f.listingTitle}</Link>
+                  ? <Link href={`/admin/operations?tab=offers&offer=${f.listingId}`} className="underline underline-offset-2">{f.listingTitle}</Link>
                   : f.listingTitle}
                 {f.startsOn !== null && f.endsOn !== null ? ` · ${formatRange(f.startsOn, f.endsOn)}`
                   : f.endsOn !== null ? ` · until ${formatDay(f.endsOn)}` : ""}
-                {" · stay #"}{f.stayId}{" · answered "}{date(f.createdAt)}
+                {f.cancelled && " · cancelled"}
+                {f.stayId !== null && ` · stay #${f.stayId}`}{" · answered "}{date(f.createdAt)}
                 {f.updatedAt.getTime() - f.createdAt.getTime() > 60_000 && `, changed ${date(f.updatedAt)}`}
                 {f.handledAt && ` · handled ${date(f.handledAt)}${f.handledByName ? ` by ${f.handledByName}` : ""}`}
               </p>
@@ -677,7 +686,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {memberDetails[1].map(row => <li key={`search-${row.id}`}><Link href={`/admin/operations?tab=searches&search=${row.id}`} className="v6-link">Search in {row.city}</Link> · {hqStatusLabel(row.status)}</li>)}</ul>
         <h4 className="font-medium">Recorded stays</h4>
         <ul className="text-sm">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}
-          {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}</li>)}</ul>
+          {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}{row.cancelled ? " · cancelled" : row.denied ? " · didn’t take place" : ""}</li>)}</ul>
         <h4 className="font-medium">Administrative history</h4>
         <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {hqActionLabel(row.action)}{row.reason && ` · ${hqReasonLabel(row.reason)}`}</li>)}</ul>
       </article>}

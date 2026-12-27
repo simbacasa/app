@@ -45,10 +45,6 @@ const messages = {
     ["Someone would like to join! 🦁", "They saw your post and asked you for an invitation. Have a look and decide if you'd like to invite them.", "View request", "/invite"],
     ["Jemand möchte dazukommen! 🦁", "Die Person hat deinen Beitrag gesehen und dich um eine Einladung gebeten. Schau dir die Anfrage an und entscheide, ob du sie einladen möchtest.", "Anfrage ansehen", "/invite"],
   ],
-  connectedGuest: [
-    ["A home found. ☀️", "Happy for you. Make yourself at home.", "My connections", "/profile"],
-    ["Ein Zuhause gefunden. ☀️", "Wir freuen uns für dich. Fühl dich wie zu Hause.", "Meine Kontakte", "/profile"],
-  ],
   connectedHost: [
     ["A home shared. 🦁", "Thanks for sharing a little part of your world.", "My posts", "/my-listings"],
     ["Ein Zuhause geteilt. 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],

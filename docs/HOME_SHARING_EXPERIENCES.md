@@ -42,6 +42,27 @@ remaining periods, while a fully cancelled arrangement drops out of eligibility
 and the HQ connection total. Cancelling dates does not automatically republish
 an offer or change membership entitlements.
 
+## When plans change
+
+Decided by Boris on 27 Dec 2026. The code is in `src/lib/home-sharing-experiences.ts`,
+`src/lib/stay-dates.ts` and `src/lib/stay-news.ts` (migration 0094).
+
+- **The guest hears what was recorded:** home, dates and host, with a "This isn't right" button. No extra confirmation step.
+- **Cancelling** works until the move-in day, that day included. The other person is told by Telegram, or by email if that fails.
+- **Shorter stays:** either of them can shorten a stay until it ends. The other is told and the review opens on the new
+  move-out day. A longer stay is recorded from the open dates as usual.
+- **Dates back online:** a stay remembers which nights it took out of the offer (`stay_offer_nights`). Once a stay is cancelled,
+  shortened or didn't take place, the host can put them back into the same post. It is the same publication, so it needs no
+  new membership. Nights someone else has by now stay out. The two-post and one-per-city limits still apply.
+  A price for the whole stay needs a look unless exactly that period is open again.
+- **"No, it didn't"** is saved. The stay then doesn't count, nobody is reminded and no review is shown. It can be taken back
+  until the review window closes. The other person can still write a review. If they do, HQ sees the disagreement and can
+  count the stay, so nobody can hide an honest review by saying it never happened.
+- **Open-ended homes** ask who is staying too. The move-out day can be added later by either of them.
+- **An entire period that already began** is recorded from today.
+- **A suspended member** loses their name and picture on the other person's stay page. The page itself stays, with the dates
+  and the way to the team.
+
 The review route, profile section and Telegram review notices are always on
 (Ezequiel, 24 Dec 2026). There is no on/off setting. Migration `0054_confidential_stay_concerns.sql` separates confidential concerns from ordinary check-ins in the existing private feedback table. Keep `REVIEWS_ENABLED` off. The
 existing reviews table stores one row per arrangement and author. Immediate

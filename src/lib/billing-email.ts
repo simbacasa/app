@@ -71,6 +71,13 @@ export function dueEmailRetries(prefix: string, now = new Date()) {
     lte(billingEmailDispatches.retryAt, now)));
 }
 
+/** The provider took this email. */
+export async function billingEmailAccepted(key: string) {
+  const [dispatch] = await getDb().select({ state: billingEmailDispatches.state }).from(billingEmailDispatches)
+    .where(eq(billingEmailDispatches.key, key));
+  return dispatch?.state === "accepted";
+}
+
 /** The provider refused this email for now, for example because the daily limit is reached. */
 export async function emailWaiting(key: string) {
   const [dispatch] = await getDb().select({ state: billingEmailDispatches.state }).from(billingEmailDispatches)
