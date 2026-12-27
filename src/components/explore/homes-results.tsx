@@ -181,8 +181,6 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
   const twoWayNear = nearMisses.filter((l) => bothWays.has(l.id));
   const restExact = exact.filter((l) => !bothWays.has(l.id));
   const restNear = nearMisses.filter((l) => !bothWays.has(l.id));
-  // One list by fit: the exact matches (100%), then the close ones, best first.
-  if (raw.sort !== "newest") restNear.sort((a, b) => fitPercent(b.near) - fitPercent(a.near));
 
   const locale = raw.lang === "de" ? "de" : "en";
   const renderCard = (listing: ResultListing & { near?: NearMiss }, budgetUnknown = false) => {

@@ -19,10 +19,10 @@ import {
   flexibleDaysForListingsQuery, coverPhotosQuery, hostsForListingsQuery, type SearchParams,
 } from "./search-query";
 import {
-  scoreNearMiss, compareNearMiss, countFlexibleNights, NEAR_MISS_LIMIT,
+  scoreNearMiss, compareNearMiss, countFlexibleNights, nearBudget, withinNearBudget, NEAR_MISS_LIMIT,
   type Block, type NearMiss, type HostTerms,
 } from "./matching";
-import { availabilityThrough, openEndedBudgetFit } from "./open-ended-availability";
+import { availabilityThrough, openEndedBudget } from "./open-ended-availability";
 import { requestHousingFilters, type HousingRequest } from "./requests";
 import { todayInBerlin } from "./dates";
 import { budgetPerNight, nightsPerPeriod, stayPricePerNight, type FixedStayPrice } from "./pricing";
@@ -278,7 +278,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
             budgetPeriod: params.budgetPeriod ?? "total",
             budgetPeriodNights: params.budgetPeriod ? nightsPerPeriod(params.budgetPeriod, matchingStay) : nights,
           });
-          if (near && (!nearMatch || compareNearMiss({ ...candidate, near }, nearMatch) < 0)) nearMatch = { ...candidate, near };
+          if (near && nearBudget(near) && (!nearMatch || compareNearMiss({ ...candidate, near }, nearMatch) < 0)) nearMatch = { ...candidate, near };
         }
       }
       if (confirmed) exact.push(confirmed);
@@ -336,7 +336,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
         budgetPeriod: params.totalBudgetCents === undefined ? params.budgetPeriod : "total",
         budgetPeriodNights: params.totalBudgetCents === undefined ? params.budgetPeriodNights : nights,
       });
-      return near ? { ...listing, near } : null;
+      return near && nearBudget(near) ? { ...listing, near } : null;
     })
     .filter((r): r is ResultListing & { near: NearMiss } => r !== null)
     .sort(compareNearMiss)
@@ -422,11 +422,13 @@ export async function runOpenEndedSearch(request: HousingRequest, options: { lis
       mandatoryCosts: offer.mandatory_costs, utilityStatus: offer.utility_status, utilitiesIncluded: offer.utilities_included,
       recurringMandatoryCost: offer.recurring_mandatory_cost, oneTimeMandatoryCostCents: offer.one_time_mandatory_cost_cents,
     };
+    const budget = openEndedBudget(amounts, request, offer.currency, rates);
+    if (budget.fit === "over" && !withinNearBudget(budget.share)) return [];
     return [ { id: offer.id, startDay, title: offer.title, currency: offer.currency, amounts,
       searchCurrency: searchCurrencyFor(offer.currency, request.currency, rates, todayInBerlin()),
       matchChangedAt: Number(offer.match_changed_at), cover: photos.get(offer.id)?.[0], location: areaOf(offer.address, offer.city, offer.neighbourhood),
       minimumNights: Math.max(request.openEndedMinimumNights ?? 1, offer.min_nights ?? 1), capacityUnknown: offer.max_guests === null,
       neighbourhoodFit: neighbourhoodFit(request.areas, offer.neighbourhood, offer.city),
-      budgetFit: openEndedBudgetFit(amounts, request, offer.currency, rates) } ];
+      budgetFit: budget.fit } ];
   });
 }

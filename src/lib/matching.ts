@@ -19,6 +19,7 @@
 
 import { formatMoney } from "./currency";
 import { formatRange, fromDayNumber } from "./dates";
+import { fitShare } from "./fit-meter";
 import { NIGHTS_IN, type BudgetPeriod } from "./pricing";
 
 /* -------------------------------------------------------------- tuning */
@@ -95,7 +96,8 @@ export type Shortfall =
   | { kind: "endsEarly"; availableUntil: number; daysShort: number }
   | { kind: "hostMinStay"; hostMinNights: number; wantedNights: number }
   | { kind: "hostMaxStay"; hostMaxNights: number; wantedNights: number }
-  | { kind: "overBudget"; overByCents: number; period?: BudgetPeriod; periodNights?: number }
+  /** `share` is the budget as a share of the price: 0.8 for €40 against €50. */
+  | { kind: "overBudget"; overByCents: number; share: number; period?: BudgetPeriod; periodNights?: number }
   | { kind: "tooSmall"; sleeps: number; needed: number };
 
 /**
@@ -223,6 +225,7 @@ export function scoreNearMiss(host: HostTerms, criteria: SearchCriteria): NearMi
     shortfalls.push({
       kind: "overBudget",
       overByCents: host.pricePerNightCents - criteria.maxPricePerNightCents,
+      share: criteria.maxPricePerNightCents / host.pricePerNightCents,
       ...(criteria.budgetPeriod ? { period: criteria.budgetPeriod } : {}),
       ...(criteria.budgetPeriodNights ? { periodNights: criteria.budgetPeriodNights } : {}),
     });
@@ -237,10 +240,21 @@ export function scoreNearMiss(host: HostTerms, criteria: SearchCriteria): NearMi
   if (shortfalls.length > NEAR_MISS_MAX_SHORTFALLS) return null;
 
   const score = shortfalls.reduce((sum, s) => sum + shortfallPenalty(s), 0);
-  if (score > NEAR_MISS_SCORE_CUTOFF) return null;
+  // Over a long stay the missing nights add up, though most of it is free: 139 of 184 nights is close.
+  const missingNights = available * 2 >= wanted ? (wanted - available) * WEIGHTS.missingNight : 0;
+  if (score - missingNights > NEAR_MISS_SCORE_CUTOFF) return null;
 
   shortfalls.sort((a, b) => SHORTFALL_RANK[a.kind] - SHORTFALL_RANK[b.kind]);
   return { shortfalls, score };
+}
+
+/** Is the price close enough to the budget to list? A home's own page still says how far over it is. */
+export function nearBudget(near: NearMiss): boolean {
+  return near.shortfalls.every((s) => s.kind !== "overBudget" || withinNearBudget(s.share));
+}
+
+export function withinNearBudget(share: number): boolean {
+  return share * NEAR_MISS_BUDGET_FACTOR >= 1 - 1e-9;
 }
 
 /** The block overlapping the stay most; falls back to the nearest block. */
@@ -341,11 +355,12 @@ export function explainShortfall(s: Shortfall, currency = "EUR", locale: "en" | 
   }
 }
 
-/** Total ordering for the near-miss section, so results never shuffle. */
+/** Best fit first, then a total ordering, so results never shuffle. */
 export function compareNearMiss<T extends { near: NearMiss; pricePerNightCents: number; id: number }>(
   a: T, b: T,
 ): number {
   return (
+    fitShare(b.near) - fitShare(a.near) ||
     a.near.score - b.near.score ||
     a.near.shortfalls.length - b.near.shortfalls.length ||
     SHORTFALL_RANK[a.near.shortfalls[0].kind] - SHORTFALL_RANK[b.near.shortfalls[0].kind] ||

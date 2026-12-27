@@ -84,7 +84,7 @@ it("quotes matching dates with one-time charges and only marks a comparable budg
     oneTimeMandatoryCostCents: 2500, mandatoryCosts: "None" };
   const search = { checkIn: d("2027-01-10"), checkOut: d("2027-01-18"), guests: 1, budgetCents: 35000,
     budgetPeriod: "total" as const, budgetCurrency: "EUR" };
-  expect(homeFit(offer, search)).toMatchObject({ percent: 75, stay: {
+  expect(homeFit(offer, search)).toMatchObject({ percent: 90, stay: {
     checkIn: search.checkIn, checkOut: search.checkOut, totalCents: 38500, aboveBudget: true,
   } });
   expect(homeFit(offer, { ...search, budgetCurrency: "USD" })?.stay?.aboveBudget).toBe(false);
