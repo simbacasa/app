@@ -139,8 +139,17 @@ describe("approved transactional email collection", () => {
       expect(result.html.split(`href="${actionUrl}"`)).toHaveLength(2);
       expect(result.html.split('href="https://simbacasa.com/membership/cancel"')).toHaveLength(2);
       expect(result.html).not.toContain(`>${actionUrl}<`);
-      expect(result.text).toBe(body);
+      expect(result.text.startsWith(`${body}\n\nSpace Time Studios UG`)).toBe(true);
     } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("names the company in emails about the contract or money, and nowhere else", () => {
+    for (const [scenario, named] of [["refund-confirmed", true], ["membership-removed", true], ["payment-failed", true],
+      ["search-alert", false], ["stay-recorded", false], ["ready-to-join", false]] as const) {
+      const { html, text } = renderTransactionalEmail({ scenario, locale: "en" }, "Example");
+      expect(html.includes("HRB 293058 B")).toBe(named);
+      expect(text.includes("HRB 293058 B")).toBe(named);
+    }
   });
 
   it("keeps the original contract text and escapes untrusted records in HTML", () => {
