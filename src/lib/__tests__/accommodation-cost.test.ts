@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accommodationQuote, advertisedPrice, advertisedRecurringRate, recurringCostsUnknown, unknownRecurringCostCopy } from "../accommodation-cost";
+import { accommodationQuote, advertisedPrice, browsingRate, advertisedRecurringRate, recurringCostsUnknown, unknownRecurringCostCopy } from "../accommodation-cost";
 import { toDayNumber } from "../dates";
 import { homeFit } from "../detail-fit";
 import { matchPeople, criteriaForListing } from "../people-search";
@@ -64,4 +64,15 @@ it("adds a one-time charge once to a stay without advertising it as part of the 
   expect(accommodationQuote(withFee, stay)).toMatchObject({ rentCents: 85000, totalCents: 97000, complete: true });
   expect(advertisedPrice({ ...withFee, fixedStayPrice: { startDay: stay.checkIn, endDay: stay.checkOut, cents: 85000 } }, "EUR").text)
     .toContain("€970 total");
+});
+
+it("compares a home by its other rates when it has no price in the budget's unit", () => {
+  const weekly = { priceNightCents: null, priceWeekCents: 21000, priceMonthCents: null };
+  expect(browsingRate(weekly, "week")).toEqual({ cents: 21000, converted: false });
+  expect(browsingRate(weekly, "month")).toEqual({ cents: 90000, converted: true });
+  expect(browsingRate({ ...weekly, recurringMandatoryCost: { cents: 700, period: "week" } }, "month")?.cents).toBe(93000);
+  expect(browsingRate({ priceNightCents: 4000, priceWeekCents: 21000, priceMonthCents: 80000 }, "month")).toEqual({ cents: 80000, converted: false });
+  expect(browsingRate({ priceNightCents: null, priceWeekCents: null, priceMonthCents: null,
+    fixedStayPrice: { cents: 60000, startDay: 0, endDay: 20 } }, "month")).toEqual({ cents: 90000, converted: true });
+  expect(browsingRate({ priceNightCents: null, priceWeekCents: null, priceMonthCents: null }, "month")).toBeNull();
 });

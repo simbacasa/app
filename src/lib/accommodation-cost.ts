@@ -37,6 +37,24 @@ export function advertisedRecurringRate(rentCents: number, period: PricePeriod, 
   };
 }
 
+/**
+ * What a home asks for one budget unit when the dates aren't known yet. Without
+ * a price in that unit, its longest other rate stands in: €200 a week is about
+ * €857 for a 30-night month.
+ */
+export function browsingRate(offer: Prices & AccommodationCosts, unit: PricePeriod): { cents: number; converted: boolean } | null {
+  const fixed = offer.fixedStayPrice;
+  if (fixed) {
+    const total = accommodationQuote(offer, { checkIn: fixed.startDay, checkOut: fixed.endDay })?.totalCents ?? fixed.cents;
+    return { cents: total * NIGHTS_IN[unit] / (fixed.endDay - fixed.startDay), converted: true };
+  }
+  const rates = quotedRates(offer);
+  const own = rates.find(([period]) => period === unit);
+  const [period, rent] = own ?? rates[rates.length - 1] ?? [];
+  if (!period || rent === undefined) return null;
+  return { cents: advertisedRecurringRate(rent, period, offer).cents * NIGHTS_IN[unit] / NIGHTS_IN[period], converted: !own };
+}
+
 export function advertisedCostQualification(costs: AccommodationCosts, locale: "en" | "de" = "en") {
   const status = recurringCostStatus(costs);
   if (status === "unspecified") return locale === "de" ? "Zusatzkosten fallen an." : "Additional costs apply.";
