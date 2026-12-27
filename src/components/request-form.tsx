@@ -41,7 +41,7 @@ import { boxAround } from "@/lib/geo";
 import type { HousingRequest } from "@/lib/requests";
 import { REQUEST_NOTE_MAX } from "@/lib/request-rules";
 import { areasFor, normaliseNeighbourhoods } from "@/lib/areas";
-import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, supportedCurrencies } from "@/lib/currency";
+import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, namesOtherCurrency, supportedCurrencies } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
 import { usePublishingExtraction } from "./use-publishing-extraction";
@@ -465,7 +465,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         {hint("place")}
         <PlaceInput key={`${suggestedCity}:${draftRestored}`} placeholder={de ? "Stadt eingeben…" : "Enter a city…"} id="place" place={place} initialText={unselectedCity || suggestedCity} onTextChange={wizard ? setUnselectedCity : undefined} required
           onChange={(selected) => {
-            if (budget.trim()) setCurrency(currency);
+            // A budget read from the member's text is in the currency of the city it names, unless it says otherwise.
+            const cityCurrency = currencyFor(selected?.country);
+            const budgetFromText = reviewExtraction && !place && currency === currencyFor(null)
+              && selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0
+              && !namesOtherCurrency(sourceText, cityCurrency);
+            if (budget.trim()) setCurrency(budgetFromText ? cityCurrency : currency);
             setPlace(selected);
             const sameCity = selected?.country === place?.country && selected?.name.toLowerCase() === place?.name.toLowerCase();
             const matchesDraftCity = selected?.name.localeCompare(suggestedCity, undefined, { sensitivity: "base" }) === 0;
