@@ -149,7 +149,7 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
         {step === 1 && <h1 className="v6-h1" id="journey-question">What brings you to SimbaCasa?</h1>}
         {step === 2 && <>
           <h1 className="v6-h1">The little things.</h1>
-          <p className="mt-2">Pick one to complete. You can answer the others later in your profile.</p>
+          <p className="mt-2">Pick one to complete. Members can see it on your profile once you join. You can add the others later.</p>
         </>}
         {step === 3 && <h1 className="v6-h1 text-balance" id="journey-question">{prompt && profilePrompts[prompt]}</h1>}
         {step === 4 && <h1 className="v6-h1">A few details.</h1>}
@@ -173,10 +173,13 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
         </button>)}
       </div>}
       {step === 3 && prompt && <>
-        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" placeholder="In your own words…"
+        <textarea className="field mx-auto block min-h-28 max-w-md" aria-labelledby="journey-question" aria-describedby="journey-answer-help" placeholder="In your own words…"
           required maxLength={PROFILE_ANSWER_MAX} value={answer}
           onChange={event => edit({ answers: { ...answers, [prompt]: event.target.value } })} />
-        <p className="mx-auto max-w-md text-right text-sm tabular-nums text-ink-muted">{answer.length} / {PROFILE_ANSWER_MAX}</p>
+        <div className="mx-auto flex max-w-md items-baseline justify-between gap-3 text-sm text-ink-muted">
+          <p id="journey-answer-help">Members can see this on your profile once you join.</p>
+          <p className="shrink-0 tabular-nums">{answer.length} / {PROFILE_ANSWER_MAX}</p>
+        </div>
       </>}
       {step === 4 && <div className="space-y-4">
         <div><label className="block">
