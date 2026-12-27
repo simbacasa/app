@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ContactUs } from "@/components/contact-us";
 import { Notification } from "@/components/v6/notification";
 import { TelegramIcon } from "@/components/v6/telegram-icon";
 
 type Check = "missing" | "unavailable";
+
+/** Opens Telegram's username screen. Apps that don't know this path open the nearest settings page. */
+const USERNAME_SETTINGS = "tg://settings/edit/username";
 
 export function TelegramUsernamePrompt({ profile, onVerified, onDraft, initialIssue }: {
   profile?: boolean; onVerified?: () => void; onDraft?: () => void; initialIssue?: Check;
@@ -14,41 +18,64 @@ export function TelegramUsernamePrompt({ profile, onVerified, onDraft, initialIs
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [issue, setIssue] = useState<Check | undefined>(initialIssue);
+  const [openedTelegram, setOpenedTelegram] = useState(false);
+  const checking = useRef(false);
 
-  async function check() {
+  /** `quiet` is for the check on return from Telegram: someone may just be rereading the steps, so only success shows. */
+  const check = useCallback(async (quiet = false) => {
+    if (checking.current) return;
+    checking.current = true;
     setBusy(true);
-    setIssue(undefined);
+    let found: Check | "verified" = "unavailable";
     try {
       const response = await fetch("/api/profile/telegram-username", { method: "POST" });
       const result = await response.json();
-      if (response.ok && result.status === "verified") {
-        setChecked(true);
-        if (onVerified) onVerified();
-        else router.refresh();
-        return;
-      }
-      setIssue(result.status === "missing" ? "missing" : "unavailable");
+      if (response.ok && result.status === "verified") found = "verified";
+      else if (result.status === "missing") found = "missing";
     } catch {
-      setIssue("unavailable");
-    } finally {
-      setBusy(false);
+      // No answer counts as unavailable.
     }
-  }
+    checking.current = false;
+    setBusy(false);
+    if (found === "verified") {
+      setChecked(true);
+      if (onVerified) onVerified();
+      else router.refresh();
+    } else if (!quiet) setIssue(found);
+  }, [onVerified, router]);
+
+  useEffect(() => {
+    if (!openedTelegram || checked) return;
+    const returned = () => { if (!document.hidden) void check(true); };
+    // Telegram on a computer covers the page without hiding it, so focus counts as coming back too.
+    window.addEventListener("focus", returned);
+    document.addEventListener("visibilitychange", returned);
+    return () => {
+      window.removeEventListener("focus", returned);
+      document.removeEventListener("visibilitychange", returned);
+    };
+  }, [check, checked, openedTelegram]);
 
   if (checked) return null;
-  return <Notification tone="action" title={profile ? "Your Telegram username is missing." : "Let's make it easy to connect."}>
-    <p>{profile ? "Set one up so other SimbaCasa members can get in touch with you."
-      : "You'll need a Telegram username so other members can get in touch with you about your post."}</p>
-    <p className="mt-1 text-sm">Set one up in Telegram under Settings → Edit Profile → Username.</p>
+  const title = issue === "missing" ? "We still can't see a username."
+    : issue === "unavailable" ? "We couldn't check your username."
+      : profile ? "Your Telegram username is missing." : "Let's make it easy to connect.";
+  return <Notification tone={issue ? "error" : "action"} announce="polite" title={title}>
+    {issue === "unavailable"
+      ? <p>Telegram didn't give us an answer. Try again in a moment. If that doesn't help, sign out of SimbaCasa and sign in again.</p>
+      : <>
+        <p>{issue ? "Other members need it to get in touch with you. Is it saved on the Telegram account you use for SimbaCasa?"
+          : profile ? "Set one up so other SimbaCasa members can get in touch with you."
+            : "You'll need a Telegram username so other members can get in touch with you about your post."}</p>
+        <p className="mt-1 text-sm">{issue ? "You'll find it" : "Set one up"} in Telegram under Settings → Edit Profile → Username.</p>
+      </>}
     <div className="mt-3 flex flex-wrap gap-2">
-      <a href="tg://settings" className="btn btn-primary gap-2"><TelegramIcon />Set up my username</a>
+      <a href={USERNAME_SETTINGS} className="btn btn-primary gap-2" onClick={() => setOpenedTelegram(true)}><TelegramIcon />Set up my username</a>
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void check()}>
-        {busy ? "Checking Telegram…" : "I've set up my username"}
+        {busy ? "Checking Telegram…" : issue ? "Check again" : "I've set up my username"}
       </button>
     </div>
-    {issue && <p role="status" className="mt-2 text-sm">{issue === "missing"
-      ? "We still can't see a username. Check that you saved it on the Telegram account you use for SimbaCasa, then try again."
-      : "We couldn't check your username right now. Try again shortly. If it keeps happening, open the SimbaCasa bot in the same Telegram account."}</p>}
+    {issue && <div className="mt-1 text-sm">Still stuck? <ContactUs topic="technical" /></div>}
     {onDraft && <button type="button" className="v6-link mt-1 min-h-11 text-sm" onClick={onDraft}>Continue with a draft</button>}
   </Notification>;
 }
