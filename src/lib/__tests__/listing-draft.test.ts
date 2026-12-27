@@ -60,7 +60,7 @@ it("returns a reviewable flexible draft from the assisted publishing response", 
     parsed_output: {
       city: "Lisbon", areas: [], description: post, reviewExcerpts: [], periods: [],
       flexibleAvailability: { start: "--03", end: "--06", unit: "month", desired: 2, minimum: 1, maximum: 2 },
-      openEnded: null, datesFlexible: true, roomType: null, guests: null, budget: null, budgetPeriod: null,
+      openEnded: null, datesFlexible: true, datesToConfirm: false, roomType: null, guests: null, budget: null, budgetPeriod: null,
       needsAnmeldung: null, preferredAmenities: [], withPets: null, flintaOnly: null,
     },
   });
@@ -79,7 +79,7 @@ it("extracts a reviewable open-ended search without inventing a departure", asyn
     model: "test", stop_reason: "end_turn", usage: {},
     parsed_output: {
       city: "Lisbon", areas: [], description: post, reviewExcerpts: [], periods: [],
-      openEnded: { start: "2030-03-01", minimumNights: 30 }, flexibleAvailability: null, datesFlexible: true,
+      openEnded: { start: "2030-03-01", minimumNights: 30 }, flexibleAvailability: null, datesFlexible: true, datesToConfirm: false,
       roomType: null, guests: null, budget: null, budgetPeriod: null,
       needsAnmeldung: null, preferredAmenities: [], withPets: null, flintaOnly: null,
     },
@@ -97,6 +97,7 @@ const offerAnswer = {
   propertyDetails: { furnishing: null, smoking: null, petPolicy: null, registrationByArrangement: false, amenities: [] },
   utilityStatus: null, mandatoryCosts: null, depositEuros: null, roomType: "whole_flat", maxGuests: null, flintaOnly: null,
   anmeldung: null, petsAllowed: null, minNights: null, maxNights: null, openEnded: null, periods: [],
+  datesToConfirm: false, oneTimeCostEuros: null, recurringCost: null,
 };
 
 it("extracts an indefinite offer and drops any conflicting finite period from the assistant", async () => {
@@ -155,4 +156,30 @@ it("does not use an answer that was cut short", async () => {
     model: "test", stop_reason: "schema_enforcement_failed", usage: {}, parsed_output: offerAnswer,
   });
   expect(await draftFromPost("A flat in Lisbon, €950 per month.")).toBeNull();
+});
+
+it("fills in the next possible dates when the year is missing and asks the member to confirm them", async () => {
+  provider.parse.mockResolvedValueOnce({
+    model: "test", stop_reason: "end_turn", usage: {},
+    parsed_output: { ...offerAnswer, periods: [{ start: "--03-03", end: "--03-28" }] },
+  });
+  const result = await draftFromPost("Flat in Lisbon from 3 March until 28 March, €950 per month.");
+  expect(result?.periods).toEqual([{ start: expect.stringMatching(/^20\d\d-03-03$/), end: expect.stringMatching(/^20\d\d-03-28$/) }]);
+  expect(result?.datesToConfirm).toBe(true);
+});
+
+it("has nothing to confirm when no dates could be filled in", async () => {
+  provider.parse.mockResolvedValueOnce({
+    model: "test", stop_reason: "end_turn", usage: {}, parsed_output: { ...offerAnswer, datesToConfirm: true },
+  });
+  expect((await draftFromPost("Flat in Lisbon, €950 per month."))?.datesToConfirm).toBe(false);
+});
+
+it("passes the amounts of extra costs on to the form", async () => {
+  provider.parse.mockResolvedValueOnce({
+    model: "test", stop_reason: "end_turn", usage: {},
+    parsed_output: { ...offerAnswer, mandatoryCosts: "Cleaning", oneTimeCostEuros: 45, recurringCost: { amount: 15, period: "week" } },
+  });
+  expect(await draftFromPost("Flat in Lisbon, cleaning €45 once, power €15 a week."))
+    .toMatchObject({ oneTimeCostEuros: 45, recurringCost: { amount: 15, period: "week" } });
 });

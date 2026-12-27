@@ -47,6 +47,7 @@ import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { fromDayNumber, toDayNumber } from "@/lib/dates";
 import { usePublishingExtraction } from "./use-publishing-extraction";
+import { CONFIRM_DRAFT_DATES, ConfirmDraftDates } from "./confirm-draft-dates";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
 import { countryName } from "@/lib/explore-locations";
 import type { ListingDraft } from "@/lib/listing-draft";
@@ -146,9 +147,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       : start?.from != null && start.until != null ? [{ start: fromDayNumber(start.from), end: fromDayNumber(start.until) }] : [],
   );
 
+  // The dates the member still has to confirm. Changing them counts as confirming.
+  const [datesToConfirm, setDatesToConfirm] = useState<string | null>(null);
+  const confirmDates = datesToConfirm !== null && datesToConfirm === JSON.stringify(openEnded ? openStart : availabilityPeriods);
+
   const apply = usePublishingExtraction({
     title, description, location: [cityHint, neighbourhood, addressCity], rates: [fixedStay, priceNight, priceWeek, priceMonth],
-    propertyDetails, utilityStatus, additionalCosts: { hasAdditionalMandatoryCosts, mandatoryCosts }, deposit, roomType, maxGuests, flintaOnly, anmeldung, petsAllowed,
+    propertyDetails, utilityStatus, additionalCosts: { hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod }, deposit, roomType, maxGuests, flintaOnly, anmeldung, petsAllowed,
     stay: { minNights, maxNights, showStayLimits }, availabilityPeriods,
   });
 
@@ -191,9 +196,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (extractedUtilities) apply("utilityStatus", extractedUtilities, setUtilityStatus);
     if (d.mandatoryCosts) {
       const details = mandatoryCostDetails(d.mandatoryCosts).slice(0, 500);
-      apply("additionalCosts", { hasAdditionalMandatoryCosts: Boolean(details), mandatoryCosts: details }, costs => {
+      apply("additionalCosts", {
+        hasAdditionalMandatoryCosts: Boolean(details), mandatoryCosts: details,
+        oneTimeCost: details ? eur(d.oneTimeCostEuros ?? null) : "",
+        recurringCost: details ? eur(d.recurringCost?.amount ?? null) : "",
+        recurringCostPeriod: d.recurringCost?.period ?? recurringCostPeriod,
+      }, costs => {
         setHasAdditionalMandatoryCosts(costs.hasAdditionalMandatoryCosts);
         setMandatoryCosts(costs.mandatoryCosts);
+        setOneTimeCost(costs.oneTimeCost);
+        setRecurringCost(costs.recurringCost);
+        setRecurringCostPeriod(costs.recurringCostPeriod);
       });
     }
     if (d.depositEuros !== null) apply("deposit", eur(d.depositEuros), setDeposit);
@@ -218,6 +231,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       setRentUnit("month");
     }
     if (d.periods.length) apply("availabilityPeriods", d.periods, setAvailabilityPeriods);
+    setDatesToConfirm(d.datesToConfirm ? JSON.stringify(d.openEnded ? d.openEnded.start : d.periods) : null);
   }
 
   const [saving, setSaving] = useState(false);
@@ -304,6 +318,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (typeof values.cityHint === "string") setCityHint(values.cityHint);
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
+    if (typeof values.datesToConfirm === "string") setDatesToConfirm(values.datesToConfirm);
     if (typeof values.openStart === "string") setOpenStart(values.openStart);
     if (Array.isArray(values.availabilityPeriods)) setAvailabilityPeriods(values.availabilityPeriods as DatedPeriod[]);
     else if (Array.isArray(values.availableDays)) setAvailabilityPeriods(daysToBlocks(values.availableDays as number[]));
@@ -316,7 +331,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
       recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys,
-      availabilityPeriods, openEnded, openStart, rentUnit, unselectedCity, entryVisible: wizard?.entryVisible, reviewExtraction,
+      availabilityPeriods, openEnded, openStart, datesToConfirm, rentUnit, unselectedCity, entryVisible: wizard?.entryVisible, reviewExtraction,
     };
   }
 
@@ -361,6 +376,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue("publishing-availability", "Enter complete availability periods that don’t overlap.");
       return;
     }
+    if (confirmDates) { issue("publishing-confirm-dates", CONFIRM_DRAFT_DATES); return; }
     if (utilityStatus === null && (!existing || hasAdditionalMandatoryCosts)) {
       issue("publishing-utilities", "Confirm whether utilities are included.");
       return;
@@ -551,6 +567,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
           !validLocation && { label: "Confirm the city.", target: "offer-city", step: 0 },
           (openEnded ? !openStart : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
+          confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
           ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
           utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
           hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Say what the additional mandatory costs are for.", target: "publishing-mandatory-costs", step: 0 },
@@ -773,6 +790,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 
       <Section title="Availability">
         <div id="publishing-availability">{hint("publishing-availability")}
+          {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={openEnded} onChange={event => {
             setOpenEnded(event.target.checked);
             if (event.target.checked) {

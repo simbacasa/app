@@ -73,7 +73,8 @@ posts share the same data structure, validation and publication endpoints.
 
 Preserve the original language of the post. Keep relevant details that cannot
 be represented in structured fields in the description and flag them for
-review. Leave ambiguous structured fields unfilled. Apply the existing privacy
+review. Leave ambiguous structured fields unfilled, with one exception (Boris, 27 Dec 2026):
+when a post leaves out the year, fill in the next possible date and ask the member to confirm it. Apply the existing privacy
 redaction and description limits.
 
 Claude calls belong only to the initial text extraction. Matching,
