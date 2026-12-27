@@ -11,7 +11,7 @@ import { refundRemainingMembership } from "./membership-refunds";
 import { billingFor, billingLock, clearMembershipSchedule, closeBillingBeforeAccountDeletion, subscriptionState } from "./membership-renewal";
 import type { Executor } from "./post-limits";
 import { stripe } from "./stripe-membership";
-import type { EmailDesign } from "./transactional-email/render";
+import type { CreditNoteFile, EmailDesign } from "./transactional-email/render";
 import { reportError } from "./report-error";
 
 const REMOVED = "member-removed";
@@ -27,7 +27,7 @@ export async function endMembershipWithRefund(db: Executor, userId: string) {
   const row = await billingFor(userId, db);
   if (!row?.subscriptionId || !LIVE.includes(row.status)) {
     await closeBillingBeforeAccountDeletion(userId, db);
-    return { cents: 0, refundId: null, reference: row?.subscriptionId ?? null, email: row?.email || null };
+    return { cents: 0, refundId: null, reference: row?.subscriptionId ?? null, email: row?.email || null, creditNote: undefined };
   }
   const subscriptionId = row.subscriptionId;
   const [withdrawing] = await db.select({ key: membershipBillingEvents.key }).from(membershipBillingEvents)
@@ -55,7 +55,8 @@ export async function endMembershipWithRefund(db: Executor, userId: string) {
     await db.update(membershipBilling).set({
       status: "canceled", cancelAt: ended, graceUntil: null, failedInvoiceId: null, failedPeriodAt: null,
     }).where(eq(membershipBilling.userId, userId));
-    return { cents: refund?.cents ?? 0, refundId: refund?.refundId ?? null, reference: subscriptionId, email: row.email || null };
+    return { cents: refund?.cents ?? 0, refundId: refund?.refundId ?? null, reference: subscriptionId, email: row.email || null,
+      creditNote: refund?.creditNote };
   } catch (error) {
     if (error instanceof HqMemberError) throw error;
     console.error("Membership could not be ended with a refund", error);
@@ -65,7 +66,7 @@ export async function endMembershipWithRefund(db: Executor, userId: string) {
 }
 
 /** The one email a removed member gets: why, when it ended, what comes back and how to answer. */
-export function removalEmail(ended: Date, cents: number, reason: string | null) {
+export function removalEmail(ended: Date, cents: number, reason: string | null, creditNote?: CreditNoteFile) {
   const date = ended.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
   const text = [
     `Your SimbaCasa membership ended on ${date}. Your posts are no longer visible.`,
@@ -74,7 +75,7 @@ export function removalEmail(ended: Date, cents: number, reason: string | null) 
       "The refund goes to your original payment method. It may take a few days to appear. No further payments will be taken."] : []),
     "", "If you think this is a mistake, write to hello@simbacasa.com and tell us what happened.",
   ].join("\n");
-  const design: EmailDesign = { scenario: "membership-removed", locale: "en" };
+  const design: EmailDesign = { scenario: "membership-removed", locale: "en", creditNote };
   return { subject: "Your SimbaCasa membership has ended", text, design };
 }
 
@@ -96,7 +97,7 @@ export async function removeMember(id: string, actor: string, reason: string, no
     });
     const recipient = membership.email ?? (person.verified ? person.email : null);
     if (recipient) await tx.insert(membershipBillingMail).values({
-      key, userId: id, kind: "publishing-notice", periodAt: now, payload: { ...removalEmail(now, membership.cents, reason), recipient },
+      key, userId: id, kind: "publishing-notice", periodAt: now, payload: { ...removalEmail(now, membership.cents, reason, membership.creditNote), recipient },
     });
     await tx.execute(sql`INSERT INTO hq_audit (actor_id, action, target, reason)
       VALUES (${actor}, 'member-removed', ${id}, ${[reason, notes].filter(Boolean).join("\n")})`);

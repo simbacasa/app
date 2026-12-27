@@ -84,6 +84,7 @@ export async function beginJoiningCheckout(userId: string, locale: MembershipLoc
     };
     const session = await client.checkout.sessions.create({
       mode: "payment",
+      branding_settings: { display_name: "SimbaCasa" },
       ...membershipCheckoutTax(taxMode),
       invoice_creation: { enabled: true, invoice_data: { metadata: { purpose: JOINING_PURPOSE } } },
       locale: checkoutLocale,
