@@ -53,12 +53,14 @@ describe("identity codes", () => {
     expect(identityCode(id("Anna", "Schmidt"))!.personCode).not.toBe(code.personCode);
   });
 
-  it("makes no code without a key, a name or a real birth date", () => {
+  it("makes no code without a name or a real birth date, and fails loudly without a proper key", () => {
     for (const date of ["", "1990-02-30", "05.04.1990", "1890-01-01", "2999-01-01"]) expect(identityCode(id("Anna", "Schmidt", date))).toBeNull();
     expect(identityCode(id("", " "))).toBeNull();
     expect(identityCode(id("Anna", ""))).toMatchObject({ lastNameCode: null });
-    vi.stubEnv("IDENTITY_CODE_KEY", "");
-    expect(identityCode(id("Anna", "Schmidt"))).toBeNull();
+    for (const key of ["", "too-short"]) {
+      vi.stubEnv("IDENTITY_CODE_KEY", key);
+      expect(() => identityCode(id("Anna", "Schmidt"))).toThrow("IDENTITY_CODE_KEY");
+    }
   });
 });
 
@@ -142,12 +144,13 @@ describe.skipIf(!hasTestDatabase)("recognising a removed member by their ID", ()
     expect(await matches()).toEqual(["id"]);
   });
 
-  it("asks nobody and stores nothing while it is switched off", async () => {
+  it("lets a check pass when the key is missing, asks for no name and has the daily job report it", async () => {
     vi.stubEnv("IDENTITY_CODE_KEY", "");
     const session = randomUUID();
     await attempt("didit-sandbox", session, application);
     decision = didit(session, {});
-    await pass(session);
+    expect(await pass(session)).toBe("applied");
+    await expect(captureMissingIdentityCodes()).rejects.toThrow("IDENTITY_CODE_KEY");
     expect(fetch).not.toHaveBeenCalled();
     expect(await code()).toBeUndefined();
   });

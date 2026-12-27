@@ -261,9 +261,10 @@ birth date and one of the names. Nothing is blocked by it.
 - Every member gets a code, because Didit and Stripe delete their copy long before we might remove someone. It goes with the account.
 - Accents, capital letters, umlauts written out and middle names don't matter. Someone with a new last name is still noted through
   the birth date and first name.
-- People checked before this was switched on have no code. HQ says so when an application could not be compared.
-- It is off until `IDENTITY_CODE_KEY` is set (64 hex characters, one per environment, never changed). Set it on the live site only
-  once the privacy notice explains it. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
+- People checked before this was built have no code. HQ says so when an application could not be compared.
+- It is always on, with no switch (Ezequiel, 27 Dec 2026). `IDENTITY_CODE_KEY` is the secret that protects the codes: 64 hex
+  characters, one per environment, never changed. Without it the daily job reports an error. The privacy notice has to explain the
+  codes before this reaches the live site. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
 
 ## How long we keep data (Boris, 26 Dec 2026)
 

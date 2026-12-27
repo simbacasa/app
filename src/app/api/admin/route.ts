@@ -17,7 +17,7 @@ import { reports, housingRequests, listings, users } from "@/db/schema";
 import { authErrorResponse } from "@/lib/session";
 import { reviewJoinRequest } from "@/lib/invites";
 import { approveCheckedApplication, reviewIdCheck } from "@/lib/id-check";
-import { captureIdentityCode, identityCodeOwners, identityCodesEnabled, saveReviewedIdentity } from "@/lib/identity-code";
+import { captureIdentityCode, identityCodeOwners, saveReviewedIdentity } from "@/lib/identity-code";
 import { cleanHold, holdConcern, isConcernOutcome, markFeedbackHandled, releaseConcern } from "@/lib/stay-feedback";
 import { onApplicationFollowup, onMemberApproved, onMemberRejected, onIdChecked, syncListingPost, syncSearchPost } from "@/lib/bot";
 
@@ -164,7 +164,7 @@ export async function POST(request: Request) {
       case "approve-and-welcome":
       case "reject-id": {
         const decision = action === "reject-id" ? "rejected" : "verified";
-        if (decision === "verified" && userId && identityCodesEnabled() && !(await identityCodeOwners([userId])).size) {
+        if (decision === "verified" && userId && !(await identityCodeOwners([userId])).size) {
           return Response.json({ error: "Save the name and birth date on the ID first." }, { status: 409 });
         }
         if (!userId || !(await reviewIdCheck(userId, decision, admin.id,

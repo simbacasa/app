@@ -18,6 +18,8 @@ export interface AppEnv {
   R2_BUCKET: string;
   /** Private bucket for ID checks: no public access, EU jurisdiction. */
   R2_ID_BUCKET: string;
+  /** Protects the codes made from checked IDs (src/lib/identity-code.ts). 64 hex characters, never changed. */
+  IDENTITY_CODE_KEY: string;
   /** Public base URL photos are served from (R2 custom domain or r2.dev). */
   PHOTOS_BASE_URL: string;
 }

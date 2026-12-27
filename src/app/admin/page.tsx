@@ -1,5 +1,5 @@
 import { removalOverview, removedMatches, type RemovedMatch } from "@/lib/member-removal";
-import { identityCodeOwners, identityCodesEnabled } from "@/lib/identity-code";
+import { identityCodeOwners } from "@/lib/identity-code";
 import { profilePrompts } from "@/lib/profile-prompts";
 import { reportEmailKey, supportNotificationBlocker } from "@/lib/support-notifications";
 import { emailDispatchStatus, type EmailDispatchState } from "@/lib/email-dispatch-status";
@@ -441,7 +441,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {owner && removal.reason && <p className="break-words">Reason: {removal.reason}</p>}
                 {owner && <Link href={hqMemberUrl(removal.id)} className="v6-link">Open the removed member</Link>}
               </div>)}
-              {identityCodesEnabled() && person.idCheckStatus === "verified" && !coded.has(person.id) && <p className="my-3 text-sm">
+              {person.idCheckStatus === "verified" && !coded.has(person.id) && <p className="my-3 text-sm">
                 We couldn’t compare the name on this ID with members we removed.</p>}
               {currentProvider && person.idCheckStatus !== "verified" && <div className="text-sm">
                 <Link prefetch={false} href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}
@@ -475,8 +475,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {person.applicationFollowupAnswer && <p className="whitespace-pre-wrap">{person.applicationFollowupAnswer}</p>}
               </div>}
               <div className="mt-4 space-y-2 border-t border-line pt-3">
-                {idCheck && canReadIdentity && canWrite && identityCodesEnabled() && <IdIdentityForm key={String(coded.has(person.id))} userId={person.id} saved={coded.has(person.id)} />}
-                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} canApprove={!identityCodesEnabled() || coded.has(person.id)} />}
+                {idCheck && canReadIdentity && canWrite && <IdIdentityForm key={String(coded.has(person.id))} userId={person.id} saved={coded.has(person.id)} />}
+                {idCheck && canReadIdentity && canWrite && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt) && <IdReviewActions userId={person.id} isApplication={idCheck.memberStatus === "pending"} canApprove={coded.has(person.id)} />}
                 {community && canWrite && <JoinReviewActions userId={person.id} manualApproval={manualApproval}
                   canRequestInfo={!person.applicationFollowupRequestedAt || Boolean(person.applicationFollowupAnsweredAt)}
                   approvalBlocker={approvalBlocker} />}
