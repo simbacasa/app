@@ -260,9 +260,10 @@ birth date and one of the names. Nothing is blocked by it.
 - Every member gets a code, because Didit and Stripe delete their copy long before we might remove someone. It goes with the account.
 - Accents, capital letters, umlauts written out and middle names don't matter. Someone with a new last name is still noted through
   the birth date and first name.
-- People checked before this was switched on have no code. HQ says so when an application could not be compared.
-- It is off until `IDENTITY_CODE_KEY` is set (64 hex characters, one per environment, never changed). Set it on the live site only
-  once the privacy notice explains it. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
+- People checked before this was built have no code. HQ says so when an application could not be compared.
+- It is always on, with no switch (Ezequiel, 27 Dec 2026). `IDENTITY_CODE_KEY` is the secret that protects the codes: 64 hex
+  characters, one per environment, never changed. Without it the daily job reports an error. The privacy notice has to explain the
+  codes before this reaches the live site. Stripe's restricted key also needs to read "Recent Detailed Verification Results".
 
 ## How long we keep data (Boris, 26 Dec 2026)
 
@@ -289,10 +290,9 @@ together with the privacy notice. The HQ log also has its period in the database
 - A report stays when the post it was about is deleted.
 - Photos in drafts go together with the account.
 
-`DATA_RETENTION_MODE` is `list` on staging and `off` on the live site unless set. `list` shows in HQ, under Data clean-up, what
-would go. `delete` deletes it once a day. A deletion can't be undone, so Boris sees the list before it is switched on. Photos left
-over from accounts that no longer exist are deleted only if `DATA_RETENTION_PHOTO_BUCKET` names the same bucket as `R2_BUCKET`:
-if two environments shared a bucket, each would take the other's photos for leftovers.
+The clean-up is part of the system and runs once a day everywhere, with no switch (Ezequiel, 27 Dec 2026). HQ shows under Data
+clean-up what is due and when the next record will be. Photos left over from accounts that no longer exist are only deleted on the
+live site. Staging and local testing share a bucket, so each would take the other's photos for leftovers. HQ lists them there.
 
 ## Essential email and Telegram
 

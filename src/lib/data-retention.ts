@@ -2,8 +2,8 @@
  * The daily clean-up. Each rule says which records it watches and since when. A record is due once
  * that date is older than the rule's period in data-retention-policy.ts.
  *
- * In "list" mode nothing changes: HQ shows what would go. In "delete" mode every record is checked
- * again inside the transaction that deletes it, so someone who signs in or edits just before is safe.
+ * HQ shows what is due. Every record is checked again inside the transaction that deletes it, so
+ * someone who signs in or edits just before is safe.
  */
 import { eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -13,7 +13,7 @@ import {
 import { deleteAccount, draftPhotoKeys, ownAvatarKey, photoTasks, postCleanupTasks } from "./account-deletion";
 import { sendAccountEmail } from "./billing-email";
 import { siteUrl } from "./bot";
-import { cutoff, deletedFrom, keepFor, periodLabel, photoSweepAllowed, retentionMode, suspensionReminder, type Period } from "./data-retention-policy";
+import { cutoff, deletedFrom, keepFor, periodLabel, photoSweepAllowed, suspensionReminder, type Period } from "./data-retention-policy";
 import { billingDate } from "./membership-contract";
 import { deletePhoto, storedListingUploads } from "./photos";
 import { withPostOwnerLock, type Executor, type Tx } from "./post-limits";
@@ -269,21 +269,13 @@ export async function leftoverPhotos(now = new Date()) {
 
 /** Runs once a day (src/app/api/cron/daily/route.ts). Counts only, so nothing personal reaches the logs. */
 export async function runDataRetention(now = new Date()) {
-  const mode = retentionMode();
   const counts: Record<string, number> = {};
   const failed: string[] = [];
-  if (mode === "off") return { mode, counts, failed };
   for (const rule of rules) {
     try {
-      if (mode === "list") {
-        const [row] = await getDb().execute<{ total: number }>(
-          sql`SELECT count(*)::int AS total FROM (${rule.records}) due WHERE ${before(rule, now)}`);
-        counts[rule.key] = row.total;
-      } else {
-        const result = await removeDue(rule, now);
-        counts[rule.key] = result.removed;
-        if (result.failed) failed.push(rule.key);
-      }
+      const result = await removeDue(rule, now);
+      counts[rule.key] = result.removed;
+      if (result.failed) failed.push(rule.key);
     } catch {
       failed.push(rule.key);
     }
@@ -298,9 +290,9 @@ export async function runDataRetention(now = new Date()) {
     }
   }
   const done = Object.entries(counts).filter(([key, total]) => total > 0 && key !== "sessions" && key !== "finished-cleanup");
-  if (mode === "delete" && done.length) await getDb().execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
+  if (done.length) await getDb().execute(sql`INSERT INTO hq_audit (actor_id, action, reason)
     VALUES ('system', 'data-clean-up', ${done.map(([key, total]) => `${key}: ${total}`).join(", ")})`);
-  return { mode, counts, failed };
+  return { counts, failed };
 }
 
 /** For HQ owners: what is due under each rule today, and when the next record will be. */

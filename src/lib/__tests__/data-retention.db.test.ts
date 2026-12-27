@@ -42,7 +42,7 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
     mail.sendAccountEmail.mockClear().mockResolvedValue(true);
     for (const [key, value] of Object.entries({
       TELEGRAM_BOT_TOKEN: "123:fake", TELEGRAM_GROUP_ID: "-100998", R2_ACCOUNT_ID: "acc", R2_ACCESS_KEY_ID: "k", R2_SECRET_ACCESS_KEY: "s",
-      R2_BUCKET: "photos-bucket", R2_ID_BUCKET: "id-bucket", DATA_RETENTION_MODE: "delete",
+      R2_BUCKET: "photos-bucket", R2_ID_BUCKET: "id-bucket",
     })) vi.stubEnv(key, value);
     tg = fakeTelegram();
     await createUser(sql, owner, { isAdmin: true });
@@ -52,17 +52,14 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
   afterAll(async () => { await reset(); await sql.end(); });
 
-  it("only lists what is due until deletion is switched on", async () => {
+  it("shows HQ what is due before the daily clean-up deletes it", async () => {
     await sql`UPDATE users SET member_status = 'rejected', reviewed_at = '2026-01-10T12:00:00Z' WHERE id = ${person}`;
-    vi.stubEnv("DATA_RETENTION_MODE", "list");
     const now = "2026-07-10T12:00:01Z";
-    const result = await run(now);
-    expect(result).toMatchObject({ mode: "list", counts: { "declined-applications": 1 }, failed: [] });
-    expect(await exists(person)).toBe(true);
     const rule = (await retentionOverview(new Date(now))).find(row => row.key === "declined-applications")!;
     expect(rule).toMatchObject({ due: 1, records: [{ id: person }] });
-    vi.stubEnv("DATA_RETENTION_MODE", "off");
-    expect(await run(now)).toEqual({ mode: "off", counts: {}, failed: [] });
+    expect(await exists(person)).toBe(true);
+    expect(await run(now)).toMatchObject({ counts: { "declined-applications": 1 }, failed: [] });
+    expect(await exists(person)).toBe(false);
   });
 
   it("deletes a declined application after six months and not a moment earlier", async () => {
@@ -265,7 +262,7 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
     expect(await sql`SELECT 1 FROM kept_contract_emails WHERE recipient = 'person@keep.example'`).toHaveLength(0);
   });
 
-  it("finds photos without an account and deletes them only in the bucket it was given", async () => {
+  it("finds photos without an account and deletes them only on the live site", async () => {
     const deletes: string[] = [];
     const entry = (key: string, at: string) => `<Contents><Key>${key}</Key><LastModified>${at}</LastModified></Contents>`;
     vi.stubGlobal("fetch", vi.fn(async (input: Request | string) => {
@@ -279,7 +276,7 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
     expect(await leftoverPhotos()).toEqual({ bucket: "photos-bucket", stored: 3, keys: [upload("gone", 2)] });
     await runDataRetention();
     expect(deletes).toEqual([]);
-    vi.stubEnv("DATA_RETENTION_PHOTO_BUCKET", "photos-bucket");
+    vi.stubEnv("VERCEL_ENV", "production");
     expect((await runDataRetention()).counts["leftover-photos"]).toBe(1);
     expect(deletes.sort()).toEqual(["resized/400/", "resized/800/", ""].map(folder => `/photos-bucket/${folder}${upload("gone", 2)}`));
   });

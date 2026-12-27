@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cutoff, deletedFrom, keepFor, photoSweepAllowed, retentionMode, type Period } from "../data-retention-policy";
+import { cutoff, deletedFrom, keepFor, photoSweepAllowed, type Period } from "../data-retention-policy";
 
 const due = (period: Period, since: string, now: string) => new Date(since) < cutoff(period, new Date(now));
 
@@ -31,19 +31,9 @@ describe("how long data is kept", () => {
     expect(keepFor.inactiveAccount.months - keepFor.inactiveAccountWarning.months).toBe(1);
   });
 
-  it("deletes nothing unless it is switched on", () => {
-    expect(retentionMode({ VERCEL_ENV: "production" })).toBe("off");
-    expect(retentionMode({ APP_ENV: "production" })).toBe("off");
-    expect(retentionMode({ VERCEL_ENV: "preview", APP_ENV: "staging" })).toBe("list");
-    expect(retentionMode({ VERCEL_ENV: "production", DATA_RETENTION_MODE: "yes" })).toBe("off");
-    expect(retentionMode({ VERCEL_ENV: "production", DATA_RETENTION_MODE: "delete" })).toBe("delete");
-  });
-
-  it("only sweeps leftover photos in the bucket it was told to", () => {
-    const env = { DATA_RETENTION_MODE: "delete", R2_BUCKET: "live-photos" };
-    expect(photoSweepAllowed(env)).toBe(false);
-    expect(photoSweepAllowed({ ...env, DATA_RETENTION_PHOTO_BUCKET: "staging-photos" })).toBe(false);
-    expect(photoSweepAllowed({ ...env, DATA_RETENTION_PHOTO_BUCKET: "live-photos" })).toBe(true);
-    expect(photoSweepAllowed({ ...env, DATA_RETENTION_PHOTO_BUCKET: "live-photos", DATA_RETENTION_MODE: "list" })).toBe(false);
+  it("only sweeps leftover photos on the live site", () => {
+    expect(photoSweepAllowed({ VERCEL_ENV: "production" })).toBe(true);
+    expect(photoSweepAllowed({ VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "staging" })).toBe(false);
+    expect(photoSweepAllowed({})).toBe(false);
   });
 });

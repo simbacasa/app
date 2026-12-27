@@ -5,25 +5,26 @@
  * a name from a code, but the same person gives the same code again. Every member needs one, because
  * Didit and Stripe delete their copy long before we might remove someone.
  *
- * Off until IDENTITY_CODE_KEY is set (64 hex characters, a different key per environment). If the key
- * changes, older codes no longer match. A match is a note for the reviewer and never a decision.
+ * IDENTITY_CODE_KEY is a secret of 64 hex characters, a different one per environment. If it changes,
+ * older codes no longer match. A match is a note for the reviewer and never a decision.
  */
 import { createHmac } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { identityCodes, identityProviderAttempts, users } from "@/db/schema";
 import { readDiditIdentity } from "./didit-sandbox";
+import { requireEnv } from "./env";
 import { diditProvider, stripeIdentityProvider } from "./hosted-identity-policy";
 import { readStripeIdentity } from "./stripe-identity-sandbox";
 
 /** birthDate as YYYY-MM-DD. */
 export type IdIdentity = { firstName: string; lastName: string; birthDate: string };
 
-const key = () => {
-  const value = process.env.IDENTITY_CODE_KEY;
-  return value && /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : null;
-};
-export const identityCodesEnabled = () => key() !== null;
+function key() {
+  const value = requireEnv("IDENTITY_CODE_KEY");
+  if (!/^[0-9a-f]{64}$/i.test(value)) throw new Error("IDENTITY_CODE_KEY must be 64 hex characters.");
+  return Buffer.from(value, "hex");
+}
 
 const special: Record<string, string> = { ß: "ss", ø: "o", æ: "a", œ: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
 
@@ -45,7 +46,7 @@ export function identityCode({ firstName, lastName, birthDate }: IdIdentity) {
   // Middle names are often left out, so only the first of the given names counts.
   const first = comparable(firstName.trim().split(/[\s,]+/)[0]);
   const last = comparable(lastName);
-  if (!secret || !validBirthDate(birthDate) || !(first || last)) return null;
+  if (!validBirthDate(birthDate) || !(first || last)) return null;
   const protect = (kind: string, name: string) =>
     createHmac("sha256", secret).update(`simbacasa-identity:v1:${kind}:${birthDate}:${name}`).digest("hex");
   return {
@@ -81,8 +82,8 @@ const awaitingCode = and(eq(identityProviderAttempts.status, "verified"), isNull
 
 /** Reads a passed check at Didit or Stripe once. True if a code was saved. A failure never holds anyone up. */
 export async function captureIdentityCode(userId: string, replace = false) {
-  if (!identityCodesEnabled()) return false;
   try {
+    key(); // Without it there is no reason to ask for the name.
     if (!replace && (await identityCodeOwners([userId])).size) return false;
     const [attempt] = await getDb().select().from(identityProviderAttempts)
       .where(and(eq(identityProviderAttempts.userId, userId), awaitingCode));
@@ -98,7 +99,7 @@ export async function captureIdentityCode(userId: string, replace = false) {
 
 /** Daily, before the providers are asked to delete their copy: checks whose answer we couldn't read at the time. */
 export async function captureMissingIdentityCodes() {
-  if (!identityCodesEnabled()) return 0;
+  key(); // Without it every check would be missed quietly. Here the daily job reports it.
   const missing = await getDb().select({ userId: identityProviderAttempts.userId }).from(identityProviderAttempts)
     .leftJoin(identityCodes, eq(identityCodes.userId, identityProviderAttempts.userId))
     .where(and(awaitingCode, isNull(identityCodes.userId))).limit(50);
