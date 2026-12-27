@@ -2366,6 +2366,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   font-family: var(--font-retro);
 }
 
+/* A window opened from a notice keeps its own type. */
+.status-notice dialog a {
+  font-family: inherit;
+}
+
 .status-notice__action a,
 .status-notice__action button:not(.btn) {
   display: inline-flex;
