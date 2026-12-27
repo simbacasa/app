@@ -253,7 +253,8 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
       ${sql.json({ subject: "removed", text: "Why", recipient: "person@keep.example" })}, '2026-02-01T00:00:00Z')`;
     await draft(person, 2, [upload(person, 2), upload(other, 3)], new Date().toISOString());
     expect(await deleteAccount(person)).toMatchObject({ deleted: true, stillQueued: 0 });
-    expect(tg.r2Deletes).toEqual([`photos-bucket/${upload(person, 2)}`]);
+    expect(tg.r2Deletes.slice(0, -1).sort()).toEqual([400, 800].map(width => `photos-bucket/resized/${width}/${upload(person, 2)}`));
+    expect(tg.r2Deletes.at(-1)).toBe(`photos-bucket/${upload(person, 2)}`);
     expect(await sql`SELECT kind, subject, body FROM kept_contract_emails WHERE recipient = 'person@keep.example' ORDER BY subject`).toEqual([
       { kind: "contract", subject: "contract", body: "Text of contract" },
       { kind: "publishing-notice", subject: "removed", body: "Why" },
@@ -280,7 +281,7 @@ describe.skipIf(!hasTestDatabase)("data retention", () => {
     expect(deletes).toEqual([]);
     vi.stubEnv("DATA_RETENTION_PHOTO_BUCKET", "photos-bucket");
     expect((await runDataRetention()).counts["leftover-photos"]).toBe(1);
-    expect(deletes).toEqual([`/photos-bucket/${upload("gone", 2)}`]);
+    expect(deletes.sort()).toEqual(["resized/400/", "resized/800/", ""].map(folder => `/photos-bucket/${folder}${upload("gone", 2)}`));
   });
 
   it("reminds HQ of a suspension after three months and does nothing by itself", async () => {

@@ -28,7 +28,8 @@ export async function checkNewListingPhotos(keys: string[], existing: string[] =
     if (!photo.ok && photo.status !== 404) throw new Error("Could not check the uploaded photograph.");
     if (!photo.ok || photo.headers.get("content-type") !== "image/jpeg"
       || Number(photo.headers.get("content-length")) > MAX_PHOTO_BYTES) {
-      await photo.body?.cancel();
+      // Not awaited: Next copies fetch bodies, so cancelling one can wait forever.
+      void photo.body?.cancel().catch(() => undefined);
       return false;
     }
     const reader = photo.body?.getReader();
@@ -40,7 +41,7 @@ export async function checkNewListingPhotos(keys: string[], existing: string[] =
       if (chunk.done) break;
       size += chunk.value.byteLength;
       if (size > MAX_PHOTO_BYTES) {
-        await reader.cancel();
+        void reader.cancel().catch(() => undefined);
         return false;
       }
       parts.push(chunk.value);

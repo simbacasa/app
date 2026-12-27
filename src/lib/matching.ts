@@ -18,7 +18,7 @@
  */
 
 import { formatMoney } from "./currency";
-import { formatRange, fromDayNumber } from "./dates";
+import { dateFormatter, formatRange, fromDayNumber } from "./dates";
 import { fitShare } from "./fit-meter";
 import { NIGHTS_IN, type BudgetPeriod } from "./pricing";
 
@@ -306,7 +306,7 @@ function shortfallPenalty(s: Shortfall): number {
 /* ------------------------------------------------------------------ copy */
 
 const dayName = (day: number) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" })
+  dateFormatter("en-GB", { timeZone: "UTC", day: "numeric", month: "short" })
     .format(new Date(fromDayNumber(day) + "T00:00:00Z"));
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

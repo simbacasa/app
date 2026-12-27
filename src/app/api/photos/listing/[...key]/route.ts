@@ -1,9 +1,10 @@
+import { after } from "next/server";
 import sharp from "sharp";
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listingPhotos, listings } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
-import { isListingPhotoKey, MAX_PHOTO_BYTES, readListingPhoto } from "@/lib/photos";
+import { isListingPhotoKey, LISTING_PHOTO_WIDTHS, MAX_PHOTO_BYTES, readListingPhoto, readResizedPhoto, storeResizedPhoto } from "@/lib/photos";
 import { authErrorResponse, requireUser } from "@/lib/session";
 
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -21,20 +22,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
         .where(and(eq(listingPhotos.r2Key, key), ne(listings.status, "hidden"), ne(listings.status, "draft"))).limit(1);
       if (!visible) return new Response(null, { status: 404, headers: privateHeaders });
     }
+    const requested = Number(new URL(request.url).searchParams.get("width"));
+    const width = LISTING_PHOTO_WIDTHS.find(size => size === requested);
+    const copy = width && await readResizedPhoto(key, width);
+    if (copy) return new Response(copy.body, { headers: { ...privateHeaders, "Content-Type": "image/webp" } });
     const photo = await readListingPhoto(key);
     if (!photo.ok) return new Response(null, { status: photo.status === 404 ? 404 : 502, headers: privateHeaders });
     const type = photo.headers.get("content-type");
     if (!type || !["image/jpeg", "image/png", "image/webp"].includes(type)) {
       return new Response(null, { status: 415, headers: privateHeaders });
     }
-    const width = Number(new URL(request.url).searchParams.get("width"));
     const length = Number(photo.headers.get("content-length"));
-    if ((width === 400 || width === 800) && length > 0 && length <= MAX_PHOTO_BYTES) {
+    if (width && length > 0 && length <= MAX_PHOTO_BYTES) {
       const source = await photo.arrayBuffer();
       try {
-        const resized = await sharp(source, { limitInputPixels: 24_000_000 }).autoOrient()
-          .resize({ width, height: width, fit: "inside", withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
-        return new Response(new Uint8Array(resized), { headers: { ...privateHeaders, "Content-Type": "image/webp" } });
+        const resized = new Uint8Array(await sharp(source, { limitInputPixels: 24_000_000 }).autoOrient()
+          .resize({ width, height: width, fit: "inside", withoutEnlargement: true }).webp({ quality: 84 }).toBuffer());
+        after(() => storeResizedPhoto(key, width, resized).catch(() => console.warn("Could not store a smaller photo.")));
+        return new Response(resized, { headers: { ...privateHeaders, "Content-Type": "image/webp" } });
       } catch {
         // Older photos remain readable even when the variant cannot be generated.
         return new Response(source, { headers: { ...privateHeaders, "Content-Type": type } });
