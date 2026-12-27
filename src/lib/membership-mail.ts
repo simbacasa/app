@@ -75,6 +75,10 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
     } as Partial<Record<typeof kind, EmailScenario>>)[kind];
     const design: EmailDesign | undefined = scenario ? { scenario, locale, actionUrl: manage } : undefined;
     if (kind === "publishing-notice" && dispatchState !== "accepted") {
+      if (/^launch-transition:.*:before:/.test(key) && todayInBerlin(periodAt) <= todayInBerlin(now)) {
+        await db.delete(membershipBillingMail).where(eq(membershipBillingMail.key, key));
+        continue;
+      }
       const warning = /^membership-(ending|ended|grace-reminder):(\d+)$/.exec(key);
       if (warning) {
         const [period] = await db.select({ endsAt: publishingMemberships.endsAt }).from(publishingMemberships)

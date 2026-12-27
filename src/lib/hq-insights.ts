@@ -117,3 +117,14 @@ export async function membershipInsights(period: Period) {
   ]);
   return { current, events, receipts };
 }
+
+/** Posts visitors can find right now, counted the same way for Overview and Insights. */
+export async function activePostCounts(): Promise<[number, number]> {
+  const db = getDb();
+  const total = { count: sql<number>`count(*)::int` };
+  const [[offers], [searches]] = await Promise.all([
+    db.select(total).from(listings).innerJoin(users, eq(users.id, listings.hostId)).where(liveOfferFilter()),
+    db.select(total).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId)).where(liveSearchFilter()),
+  ]);
+  return [offers.count, searches.count];
+}

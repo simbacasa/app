@@ -21,6 +21,10 @@ vi.mock("../account-drafts", async original => ({
   ...await original<typeof import("../account-drafts")>(),
   getAccountDraft: readDraft, saveAccountDraft: saveDraft, retireAccountDraft: retireDraft,
 }));
+vi.mock("@/db", () => ({ getDb: () => ({}) }));
+vi.mock("../publishing-rights", async original => ({
+  ...await original<typeof import("../publishing-rights")>(), hasActiveMembership: async () => false,
+}));
 vi.mock("../search-alert-settings", () => ({ searchAlertOptions: async () => ({}) }));
 vi.mock("../swap", () => ({ ownPublishedPlaces: async () => [] }));
 

@@ -72,7 +72,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
     .where(eq(users.id, member)).limit(1) : [];
   const people = member ? [] : await db.select(memberBillingFields).from(users)
     .leftJoin(membershipBilling, eq(membershipBilling.userId, users.id))
-    .where(and(memberSearch, failedOnly ? isNotNull(membershipBilling.failedInvoiceId) : undefined))
+    .where(and(memberSearch, sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})`, failedOnly ? isNotNull(membershipBilling.failedInvoiceId) : undefined))
     .orderBy(desc(users.createdAt)).limit(100);
   const details = owner ? await Promise.all([
     membershipHistory(owner.id),

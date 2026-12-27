@@ -3,6 +3,7 @@ import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import Image from "next/image";
 import { LionSeal } from "@/components/v6/lion-seal";
+import { freePostingText } from "@/lib/launch-copy";
 import { ANNUAL_CONTRIBUTION_EUROS } from "@/lib/membership-contribution";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ const editorialSubheading = "display text-xl leading-snug text-petrol";
 export default async function AboutPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const de = (await searchParams).lang === "de";
   const language = de ? 1 : 0;
+  const freePosting = freePostingText(de ? "de" : "en");
   const annualAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
     style: "currency", currency: "EUR", maximumFractionDigits: 0,
   }).format(ANNUAL_CONTRIBUTION_EUROS.happy);
@@ -125,6 +127,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
               : "Once your application has been approved, you can choose how you contribute to SimbaCasa. As a member, you can discover homes and connect with others without an annual contribution."}</p>
             <p>{de ? `Wenn du eigene Angebote oder Gesuche veröffentlichen möchtest, beginnen die Jahresbeiträge bei ${annualAmount}. Wer sich für einen Jahresbeitrag entscheidet, erhält unabhängig von der Höhe dieselben Vorteile.`
               : `If you would like to publish your own offers or searches, annual contributions start at ${annualAmount}. Everyone who chooses an annual contribution receives the same benefits, regardless of the amount.`}</p>
+            {freePosting && <p>{freePosting}</p>}
             <p>{de ? "Wir verlangen keine Provision auf eure Miete. Eure Beiträge helfen uns, SimbaCasa zu betreuen und weiterzuentwickeln." : "We don't take a commission on your rent. Your contributions help us look after and continue developing SimbaCasa."}</p>
           </div>
           <Link href={de ? "/membership?lang=de" : "/membership"} className="btn mt-5 min-h-11 !rounded-none !border-petrol bg-[var(--pastel-seafoam,#a8cdc0)] text-petrol hover:bg-petrol-tint">{de ? "So funktioniert die Mitgliedschaft" : "How membership works"}</Link>

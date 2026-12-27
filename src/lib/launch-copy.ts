@@ -1,40 +1,27 @@
 /**
- * The one wording of the free period, used everywhere it appears so the
- * pages can't drift apart. Rules: src/lib/publishing-rights.ts.
- * It describes today (free) and what changes once memberships begin.
+ * The one wording of the free launch period, used everywhere it appears so the
+ * pages can't drift apart. The date always comes from CHARGING_STARTS.
+ * Rules: src/lib/publishing-rights.ts.
  */
-import { formatDay, todayInBerlin } from "./dates";
 import { chargingStartDay } from "./publishing-rights";
+import { todayInBerlin } from "./dates";
 
-/**
- * Boris, 8 Dec 2026: said publicly that posting is free for the first six
- * weeks after launch. The exact date comes from CHARGING_STARTS once he
- * approves it; it is never written here.
- */
-export const LAUNCH_OFFER =
-  "Posting a home or a home search is free for the first 6 weeks after launch.";
+const MS_PER_DAY = 86_400_000;
 
-export const LAUNCH_OFFER_SMALL_PRINT =
-  "After that, posting something new or changing a post needs a membership. Posts you've put up stay live through their dates, even after your membership year ends. Taking a post down is always free.";
-
-/**
- * Advance notice of paid publishing (Boris, 7 Dec 2026: the community is told
- * before charging begins). Once CHARGING_STARTS is set to a future date, every
- * page that shows the free-period copy also names the date. Null while no date
- * is set or once charging has started.
- */
-export function chargingNotice(now: Date = new Date(), startDay: number | null = chargingStartDay()): string | null {
+/** The last free day in words, or null when nothing is free (no date set, or charging has started). */
+export function lastFreeDay(locale: "en" | "de" = "en", now: Date = new Date(), startDay: number | null = chargingStartDay()): string | null {
   if (startDay === null || todayInBerlin(now) >= startDay) return null;
-  return `Paid publishing starts on ${formatDay(startDay)}. Until then, posting and editing stay free.`;
+  return new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })
+    .format(new Date((startDay - 1) * MS_PER_DAY));
 }
 
-/**
- * The free-period sentence for today: the exact date while it's ahead, and
- * plain words once charging runs or when no date is set (nothing is free then).
- */
-export function freePeriodText(now: Date = new Date(), startDay: number | null = chargingStartDay()): string {
-  if (startDay === null || todayInBerlin(now) >= startDay) {
-    return "Posting a home or a home search needs a membership.";
-  }
-  return chargingNotice(now, startDay)!;
+export function freePostingText(locale: "en" | "de" = "en", now?: Date, startDay?: number | null): string | null {
+  const day = lastFreeDay(locale, now, startDay);
+  if (!day) return null;
+  return locale === "de" ? `Bis zum ${day} kannst du kostenlos veröffentlichen.` : `Posting is free until ${day}.`;
 }
+
+export const LAUNCH_POST_EDITS = {
+  en: "Posts from our launch stay free. You only need a membership for a new city, a later end date or no end date.",
+  de: "Beiträge aus unserer Startphase bleiben kostenlos. Eine Mitgliedschaft brauchst du nur für eine neue Stadt, ein späteres Enddatum oder kein Enddatum.",
+};

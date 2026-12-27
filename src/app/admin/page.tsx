@@ -38,6 +38,8 @@ import { applicationQuestions, isApplicationQuestion, referralOptions, type Appl
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
+import { hqActionLabel, hqReasonLabel, hqStatusLabel } from "@/lib/hq-labels";
+import { activePostCounts } from "@/lib/hq-insights";
 import { HqLegacySection } from "@/components/hq-legacy-section";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +49,7 @@ const host = alias(users, "host");
 const hostInviter = alias(users, "host_inviter");
 
 const date = (d: Date | null) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Europe/Berlin" }) : "");
+const dateTime = (d: Date) => new Date(d).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
@@ -70,7 +73,7 @@ function InboxNotification({ dispatch, notifiedAt }: {
   const retry = dispatch?.retryAt;
   return <p className="mt-1 text-xs text-ink-muted">
     <strong>Inbox notification · {label}</strong> {detail}
-    {retry && <> Next eligible attempt {retry.toISOString().slice(0, 16).replace("T", " ")} UTC.</>}
+    {retry && <> Next attempt {dateTime(retry)}.</>}
   </p>;
 }
 
@@ -150,9 +153,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
         AND (NOT community_activation_required OR community_activated_at IS NOT NULL)) AS verified,
-      (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
-        AND community_activation_required AND community_activated_at IS NULL AND community_approved_at IS NOT NULL
-        AND account_email_verified_at IS NOT NULL) AS awaiting_joining,
+      (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned
+        AND community_activation_required AND community_activated_at IS NULL) AS awaiting_joining,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND
         onboarding_completed_at >= date_trunc('month', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin') AS joined,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND invited_by_id IS NOT NULL) AS invited,
@@ -161,13 +163,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='year' AND subscription_id IS NOT NULL) AS annual_gross,
       (SELECT count(*)::int FROM membership_billing WHERE failed_invoice_id IS NOT NULL) AS payments,
       (SELECT count(*)::int FROM membership_declarations WHERE kind='withdraw' AND reviewed_at IS NULL) AS withdrawals,
-      (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram,
-      (SELECT count(*)::int FROM listings l JOIN users u ON u.id=l.host_id
-         WHERE l.status='published' AND u.member_status='member' AND NOT u.is_banned
-           AND (l.open_ended_start_day IS NOT NULL OR EXISTS (SELECT 1 FROM availability_blocks a WHERE a.listing_id=l.id AND a.end_day > ${todayInBerlin()}))) AS offers,
-      (SELECT count(*)::int FROM housing_requests r JOIN users u ON u.id=r.seeker_id
-         WHERE r.status='open' AND (r.check_out IS NULL OR r.check_out > ${todayInBerlin()}) AND u.member_status='member' AND NOT u.is_banned) AS searches
+      (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram
   ` : [];
+  const [activeOffers, activeSearches] = owner && area === "overview" ? await activePostCounts() : [0, 0];
   const funnel = owner && area === "overview" ? await getSql()<{ metric: string; total: number }[]>`
     WITH report_period AS (SELECT now() - interval '30 days' AS cutoff)
     SELECT 'Applications submitted' AS metric, count(*)::int AS total FROM users, report_period WHERE join_requested_at >= cutoff
@@ -308,11 +306,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <dd className="font-retro text-2xl"><Link href="/admin?view=applications&application=ready">{readyCases.length}</Link></dd>
           <dd><Link className="v6-link text-sm" href="/admin?view=applications">All open applications ({requests.length})</Link></dd>
         </div>
-        <div><dt>Pending ID checks</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{manualCases.length}</Link></dd></div>
-        {canReadIdentity && <div><dt>Provider approvals pending in SimbaCasa</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
-        {canReadIdentity && <div><dt>Manual ID check requests</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
+        <div><dt>ID photos to review</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{manualCases.length}</Link></dd></div>
+        {canReadIdentity && <div><dt>Passed ID checks not updated yet</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
+        {canReadIdentity && <div><dt>Members asking us to check their ID</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
         {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
-        {owner && <div><dt>Feedback flags</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
+        {owner && <div><dt>Private stay feedback to handle</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
         {metrics && <>
           <div><dt>Withdrawals awaiting review</dt><dd className="font-retro text-2xl"><Link href="/admin?view=declarations">{metrics.withdrawals}</Link></dd></div>
           <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership?tab=failed">{metrics.payments}</Link></dd></div>
@@ -327,8 +325,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div><dt>Joined this month</dt><dd>{metrics.joined}</dd></div>
         <div><dt>Joined through an invitation</dt><dd>{metrics.invited}</dd></div>
         <div><dt>Active paid subscriptions</dt><dd>{metrics.paid}</dd></div>
-        <div><dt>Active home offers</dt><dd><Link href="/admin/operations?tab=offers&status=published" className="v6-link">{metrics.offers}</Link></dd></div>
-        <div><dt>Active home searches</dt><dd><Link href="/admin/operations?tab=searches&status=open" className="v6-link">{metrics.searches}</Link></dd></div>
+        <div><dt>Active home offers</dt><dd><Link href="/admin/operations?tab=offers&status=published" className="v6-link">{activeOffers}</Link></dd></div>
+        <div><dt>Active home searches</dt><dd><Link href="/admin/operations?tab=searches&status=open" className="v6-link">{activeSearches}</Link></dd></div>
         <div><dt>Gross monthly contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.gross) / 100)}</dd></div>
         <div><dt>Gross annual contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.annual_gross) / 100)}</dd></div>
       </dl>}
@@ -346,7 +344,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           canConfigure={recentMfa && !!stripeSettings?.startEnabled && !!diditConfig()
             && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
         {area === "verification" && canReadIdentity && <section id="manual-id-checks" className="mt-4">
-          <h2 className="v6-h2 text-petrol">Manual ID check requests</h2>
+          <h2 className="v6-h2 text-petrol">Members asking us to check their ID</h2>
           <p className="text-sm text-ink-muted">{manualRequests.length
             ? "These people asked for a manual check instead of Didit. We’ve told them we’ll be in touch."
             : "Nobody is waiting for a manual ID check."}</p>
@@ -483,7 +481,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div id="reports" />
       {notificationBlocker && <p className="mt-2 text-sm text-ink-muted">{notificationBlocker} New requests and reports can remain pending without a send attempt.</p>}
       <nav aria-label="Support & Reports" className="mt-2 flex flex-wrap gap-2">
-        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "General feedback"], ["stays", "After-stay feedback"]] as const).map(([key, label]) =>
+        {([["support", "Support requests"], ["reports", "Reports"], ["feedback", "General feedback"], ["stays", "Private stay feedback"]] as const).map(([key, label]) =>
           <Link key={key} href={`/admin?view=reports&supportTab=${key}`} aria-current={tab === key ? "page" : undefined}
             className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}</Link>)}
       </nav>
@@ -534,7 +532,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {listing?.title ?? `Home search in ${search?.city ?? ""}`}
                 </Link>}
             {host && <p className="mt-0.5 text-xs text-ink-soft">
-              {deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
+              {report.memberReport ? (deReports ? "Gemeldetes Mitglied:" : "Reported member:") : deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
               {hostInviter?.name || hostInviter?.telegramHandle ? ` · ${deReports ? "Eingeladen von" : "Invited by"} ${who(hostInviter)}` : ""}
             </p>}
             {report.category && <p className="mt-1 text-sm font-medium">{reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</p>}
@@ -549,7 +547,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {canDoRoutineWork && <details className="mt-4">
               <summary className="cursor-pointer font-medium">Moderation actions</summary>
               <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
-                hostId={listing?.hostId} hidden={(listing?.status ?? search?.status) === "hidden"} />
+                hostId={listing?.hostId ?? (report.memberReport ? report.reportedMemberId ?? undefined : undefined)} hidden={(listing?.status ?? search?.status) === "hidden"} />
             </details>}
           </article>
         ))}
@@ -627,11 +625,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {declarations.length === 0 && <p>No membership declarations recorded.</p>}
         <ul className="mt-3 space-y-3">
           {declarations.map((entry) => <li key={entry.id} id={`declaration-${entry.id}`} className="card break-words p-4">
-            <p className="font-medium">{entry.kind} · {entry.name}</p>
-            <p>{entry.email} · {entry.contractRef}</p>
+            <p className="font-medium">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"} · {entry.name}</p>
+            <p>{entry.email}{entry.contractRef && (!entry.accountUserId || !entry.contractRef.startsWith("sub_")) ? ` · Contract ${entry.contractRef}` : ""}</p>
             {entry.accountUserId && <Link className="v6-link" href={`/admin/membership?member=${encodeURIComponent(entry.accountUserId)}`}>Open membership record</Link>}
-            <p>Received {entry.submittedAt.toISOString()} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
-            <p>{entry.effectiveAt ? `Effective ${entry.effectiveAt.toISOString()}` : "Needs review"}</p>
+            <p>Received {dateTime(entry.submittedAt)} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
+            <p>{entry.effectiveAt ? `Effective ${dateTime(entry.effectiveAt)}` : entry.reviewedAt ? `Reviewed ${dateTime(entry.reviewedAt)}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
             {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
             {canWrite && withdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
@@ -644,9 +642,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="mt-1 text-sm text-ink-soft tabular-nums">
         {members.filter((m) => m.person.memberStatus === "member").length} members
       </p>
+      {selectedMember && <Link href="/admin?view=members" className="v6-link inline-flex min-h-11 items-center">All members</Link>}
       {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
         <h3 className="v6-h2">{who(selectedMember.person)}</h3>
-        <p>Joined {date(selectedMember.person.createdAt)} · Community: {selectedMember.person.memberStatus} · ID: {selectedMember.person.idCheckStatus}{identityMethodLabel(selectedMember.person)}</p>
+        <p>Joined {date(selectedMember.person.createdAt)} · Community: {removals.removed.has(selectedMember.person.id) ? "Removed" : memberStatusLabel(selectedMember.person)} · ID: {hqStatusLabel(selectedMember.person.idCheckStatus)}{identityMethodLabel(selectedMember.person)}</p>
         {approvedMemberActivationStatus(selectedMember.person) && <p className="text-sm font-medium">{approvedMemberActivationStatus(selectedMember.person)}</p>}
         <section aria-labelledby="member-invitations" className="space-y-2 border-y border-line py-3">
           <h4 id="member-invitations" className="font-medium">Invitations</h4>
@@ -669,13 +668,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
         <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>
         <h4 className="font-medium">Posts</h4>
-        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {row.status}</li>)}
-          {memberDetails[1].map(row => <li key={`search-${row.id}`}>Search in {row.city} · {row.status}</li>)}</ul>
+        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {hqStatusLabel(row.status)}</li>)}
+          {memberDetails[1].map(row => <li key={`search-${row.id}`}><Link href={`/admin/operations?tab=searches&search=${row.id}`} className="v6-link">Search in {row.city}</Link> · {hqStatusLabel(row.status)}</li>)}</ul>
         <h4 className="font-medium">Recorded stays</h4>
         <ul className="text-sm">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}
           {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}</li>)}</ul>
         <h4 className="font-medium">Administrative history</h4>
-        <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {row.action}{row.reason && ` · ${row.reason}`}</li>)}</ul>
+        <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {hqActionLabel(row.action)}{row.reason && ` · ${hqReasonLabel(row.reason)}`}</li>)}</ul>
       </article>}
       <div className="mt-4 card divide-y divide-line">
         <form action="/admin" className="flex flex-wrap items-end gap-2 p-3">
@@ -691,7 +690,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </label>
           <button className="btn btn-secondary">Search members</button>
         </form>
-        {memberStatus !== "deleted" && (matchingMembers ?? members)
+        {memberStatus !== "deleted" && (selectedMember ? [selectedMember] : matchingMembers ?? members)
           .filter(({ person }) => !memberStatus || ({
             active: onboardingReady(person),
             awaiting: !person.isBanned && person.memberStatus === "member" && !onboardingReady(person),

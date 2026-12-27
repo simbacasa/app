@@ -1,3 +1,4 @@
+import { freePostingText } from "@/lib/launch-copy";
 import { memberRemoval } from "@/lib/member-removal";
 import { swapListingIds } from "@/lib/swap";
 import { activeCityArtwork } from "@/lib/city-artwork-jobs";
@@ -126,7 +127,7 @@ function Front({ loggedOut, admitted, welcomeAction, showInvitation, action, loc
               </p>}
               {!loggedOut && welcomeAction?.message && <p className="text-sm text-ink-muted">{welcomeAction.message}</p>}
             </div>
-            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} /> : welcomeAction && (
+            {admitted ? <HomeDoors className="landing-actions" resume={action} locale={locale} freePosting={freePostingText(locale)} /> : welcomeAction && (
               <div className="landing-community-actions">
                 <Link href={welcomeAction.href} prefetch={false} className="btn btn-primary home-welcome-action !min-h-12">{welcomeAction.label}</Link>
               </div>
