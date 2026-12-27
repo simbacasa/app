@@ -390,6 +390,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
         if (billingInvoice.billing_reason === "subscription_create") {
           await enqueueMembershipNotice(tx, userId, `activated:${subId}`, {
             notice: prior ? "reactivated" : "paid", journey: publishingJourney(recordedConsent.journey),
+            confirmed: Boolean(recordedConsent.terms && recordedConsent.version),
           });
         } else if (row.failedInvoiceId === invoiceId) {
           // That email is the receipt too, so there is no second one.

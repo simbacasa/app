@@ -13,7 +13,9 @@ import { todayInBerlin } from "./dates";
 
 export type PublishingJourney = { attempt: string; kind: "offer" | "search" };
 type EventDetails = NoticeDetails & { notice: MembershipNotice; journey?: PublishingJourney; decision?: MembershipNotice; restored?: { kind: "offer" | "search"; id: number }[];
-  receipt?: { invoice: string; text: string } };
+  receipt?: { invoice: string; text: string };
+  /** The membership confirmation goes out by email for the same purchase. */
+  confirmed?: boolean };
 
 export function publishingJourney(value: unknown): PublishingJourney | undefined {
   if (!value || typeof value !== "object") return;
@@ -90,11 +92,12 @@ async function decide(key: string) {
       }
     }
     details.decision ??= details.notice;
-    if (emailedNotices.includes(details.notice)) {
+    // After a new purchase the confirmation says it all, unless posts came back online too.
+    if (emailedNotices.includes(details.notice) && !(details.confirmed && details.decision !== "restored")) {
       // The email dispatcher applies the existing staging allowlist and delivery deduplication.
       await tx.insert(membershipBillingMail).values({
         userId: event.userId, key: `mail:${event.key}`, kind: "publishing-notice", periodAt: new Date(),
-        payload: { ...publishingEmailPayload(details.decision, details, siteUrl, details.notice === "restored", details.receipt?.text),
+        payload: { ...publishingEmailPayload(details.decision, details, siteUrl, details.notice === "restored" || details.confirmed, details.receipt?.text),
           invoice: details.receipt?.invoice },
       }).onConflictDoNothing();
     }

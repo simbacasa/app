@@ -360,6 +360,27 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     expect(bodies()).toHaveLength(0);
   });
 
+  it("sends only the confirmation when someone buys again, unless posts came back online", async () => {
+    const { enqueueMembershipNotice, dispatchMembershipNotices } = await import("@/lib/telegram-membership");
+    const queued = () => db`select payload->>'text' as text from membership_billing_mail where user_id=${member}`;
+    await addPeriod(shift(now, 365), shift(now, -1));
+    await enqueueMembershipNotice(getDb(), member, "bought-again", { notice: "reactivated", confirmed: true });
+    await dispatchMembershipNotices(member);
+    expect(await queued()).toHaveLength(0);
+    expect(bodies()).toEqual([expect.stringContaining("Your membership is active again")]);
+
+    await enqueueMembershipNotice(getDb(), member, "no-confirmation", { notice: "reactivated" });
+    await dispatchMembershipNotices(member);
+    expect(await queued()).toEqual([{ text: expect.stringContaining("Your membership is active again") }]);
+    await db`delete from membership_billing_mail where user_id=${member}`;
+
+    const offer = await paidOffer(false);
+    await db`update listings set status='paused', paused_reason='membership_expiry' where id=${offer}`;
+    await enqueueMembershipNotice(getDb(), member, "bought-again-with-post", { notice: "reactivated", confirmed: true });
+    await dispatchMembershipNotices(member);
+    expect(await queued()).toEqual([{ text: expect.stringMatching(/^One of your posts is back online/) }]);
+  });
+
   it("queues a separate notice only after a later restoration succeeds", async () => {
     const offer = await paidOffer(false);
     const { reconcileListingVisibility } = await import("@/lib/membership-visibility");
