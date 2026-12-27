@@ -3,7 +3,7 @@ import { matchConfirmationReasons } from "./match-certainty";
 import { SEARCH_RADIUS_M } from "./requests";
 import { withinRadius } from "./search-distance";
 import { neighbourhoodFit, neighbourhoodFitReason } from "./neighbourhood-fit";
-import { availabilityThrough, formatOpenEnded, openEndedBudgetFit } from "./open-ended-availability";
+import { availabilityThrough, formatOpenEnded, openEndedBudget } from "./open-ended-availability";
 import { accommodationQuote, unknownRecurringCostCopy, type AccommodationCosts } from "./accommodation-cost";
 import { convertIndicative, type RateSnapshot } from "./exchange-rates";
 import { todayInBerlin } from "./dates";
@@ -230,7 +230,7 @@ export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
           return block.startDay <= arrival && block.endDay - arrival >= minimum;
         });
       if (!canArrive) continue;
-      const budget = openEndedBudgetFit(home, r, home.currency, rates);
+      const { fit: budget, share } = openEndedBudget(home, r, home.currency, rates);
       const reasons = [home.openEndedStartDay == null
         ? "This home could cover the minimum stay. The offer has a fixed end date."
         : "The dates could work. Agree the length of the stay with the host."];
@@ -238,7 +238,7 @@ export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
       if (districtReason) reasons.push(districtReason);
       if (budget === "over") reasons.push("The recurring cost is above your budget.");
       if (budget === "unknown" && r.maxBudgetCents !== null) reasons.push("The recurring cost could not be fully compared.");
-      const fit = { percent: budget === "over" ? 66 : 99, unknown: budget !== "over", reasons };
+      const fit = { percent: Math.min(99, Math.floor(share * 100)), unknown: budget !== "over", reasons };
       if (!best || fit.percent > best.fit.percent) best = { fit, label: formatOpenEnded(start, r.openEndedMinimumNights, locale) };
       continue;
     }

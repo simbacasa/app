@@ -18,20 +18,24 @@ export function availabilityThrough(blocks: Block[], openFrom: number | null | u
   return openFrom == null || openFrom >= until ? blocks : mergeBlocks([...blocks, { startDay: openFrom, endDay: until }]);
 }
 
-export function openEndedBudgetFit(
+/** `share` is the budget as a share of the price when it falls short, else 1. */
+export function openEndedBudget(
   offer: Prices & AccommodationCosts,
   request: { maxBudgetCents: number | null; budgetPeriod: BudgetPeriod | null; currency: string },
   currency: string,
   rates: RateSnapshot | null,
-): "fits" | "over" | "unknown" {
-  if (request.maxBudgetCents === null || !request.budgetPeriod || request.budgetPeriod === "total") return "unknown";
+): { fit: "fits" | "over" | "unknown"; share: number } {
+  const unknown = { fit: "unknown", share: 1 } as const;
+  if (request.maxBudgetCents === null || !request.budgetPeriod || request.budgetPeriod === "total") return unknown;
   const converted = convertIndicative(request.maxBudgetCents, request.currency, currency, rates, todayInBerlin());
-  if (converted === undefined) return "unknown";
+  if (converted === undefined) return unknown;
   const ratesByPeriod = new Map(quotedRates(offer));
   const preferredUnits = [request.budgetPeriod, "month", "week", "night"] as const;
   const unit = preferredUnits.find(period => ratesByPeriod.has(period));
-  if (!unit) return "unknown";
+  if (!unit) return unknown;
   const rate = advertisedRecurringRate(ratesByPeriod.get(unit)!, unit, offer);
-  if (rate.cents / NIGHTS_IN[unit] > converted / NIGHTS_IN[request.budgetPeriod]) return "over";
-  return recurringCostsUnknown(offer) ? "unknown" : "fits";
+  const price = rate.cents / NIGHTS_IN[unit];
+  const budget = converted / NIGHTS_IN[request.budgetPeriod];
+  if (price > budget) return { fit: "over", share: budget / price };
+  return recurringCostsUnknown(offer) ? unknown : { fit: "fits", share: 1 };
 }

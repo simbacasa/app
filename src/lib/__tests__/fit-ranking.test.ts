@@ -5,14 +5,14 @@ import { toDayNumber } from "../dates";
 
 describe("person fit", () => {
   it("is 100 only when nothing is off", () => {
-    expect(personFit(1, 0)).toBe(100);
-    expect(personFit(1, 1)).toBe(67);
-    expect(personFit(1, 2)).toBe(33);
+    expect(personFit(1)).toBe(100);
+    expect(personFit(1, 790 / 800)).toBe(99);
+    expect(personFit(1, 1, true)).toBe(67);
   });
   it("uses the share of their nights you can host", () => {
-    expect(personFit(0.5, 0)).toBe(50);
-    expect(personFit(0.5, 1)).toBe(25);
-    expect(personFit(0.999, 0)).toBe(99);
+    expect(personFit(0.5)).toBe(50);
+    expect(personFit(0.5, 0.5)).toBe(25);
+    expect(personFit(0.999)).toBe(99);
   });
   it("ranks best fit first and keeps newest-first among equals", () => {
     const ranked = byFit([{ id: "a", fit: 50 }, { id: "b", fit: 100 }, { id: "c", fit: 50 }]);
@@ -28,6 +28,15 @@ describe("person fit", () => {
     expect(exact.map((m) => [m.request.id, m.fit])).toEqual([[1, 100]]);
     expect(near.map((m) => [m.request.id, m.fit])).toEqual([[2, 50]]);
   });
+});
+
+it("puts a budget just under the price before one far below it", () => {
+  const base = { city: "Berlin", cityLat: 52.52, cityLng: 13.405, roomType: "either" as const,
+    budgetPeriod: "month" as const, currency: "EUR", guests: 1,
+    checkIn: toDayNumber("2027-03-01"), checkOut: toDayNumber("2027-06-01") };
+  const { near } = matchPeople([{ ...base, id: 1, maxBudgetCents: 30000 }, { ...base, id: 2, maxBudgetCents: 79000 }],
+    { checkIn: base.checkIn, checkOut: base.checkOut, priceCents: 80000, pricePeriod: "month", currency: "EUR" });
+  expect(byFit(near).map((m) => [m.request.id, m.fit])).toEqual([[2, 99], [1, 38]]);
 });
 
 describe("own search as a home search", () => {
