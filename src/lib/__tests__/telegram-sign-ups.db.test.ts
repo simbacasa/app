@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
 import { fakeTelegram } from "@/test/telegram-mock";
 
-const mocks = vi.hoisted(() => ({ requireHqWrite: vi.fn(), requireHqFreshOwner: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireHqWrite: vi.fn() }));
 vi.mock("@/lib/hq-session", () => mocks);
 
 describe.skipIf(!hasTestDatabase)("HQ Telegram sign-ups (database)", () => {

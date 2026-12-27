@@ -1,12 +1,12 @@
 import { zipSync } from "fflate";
-import { requireHqFreshOwner, recordHqAudit } from "@/lib/hq-session";
+import { requireHqWrite, recordHqAudit } from "@/lib/hq-session";
 import { authErrorResponse } from "@/lib/session";
 import { invoiceCSV, invoiceFilters, listMembershipInvoices, type InvoiceFilters } from "@/lib/invoice-list";
 import { invoiceFilename, invoiceHeaders, invoicePdf } from "@/lib/membership-invoice-records";
 
 export async function POST(request: Request) {
   try {
-    const actor = await requireHqFreshOwner();
+    const actor = await requireHqWrite(true);
     const form = await request.formData();
     const filters: InvoiceFilters = {};
     for (const field of invoiceFilters) {

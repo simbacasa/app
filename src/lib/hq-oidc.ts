@@ -58,8 +58,6 @@ export async function verifyHqIdentity(
     ? issuer === googleIssuer && payload.hd === policy.hostedDomain
       && (payload.amr === undefined || (Array.isArray(payload.amr) && payload.amr.includes("mfa")))
     : payload.acr === policy.acr;
-  const freshMfaProven = typeof payload.auth_time === "number" &&
-    (policy.provider !== "google" || (Array.isArray(payload.amr) && payload.amr.includes("mfa")));
   if (policy.provider === "google" && payload.auth_time === undefined) payload.auth_time = payload.iat;
   const maxAuthenticationAge = policy.provider === "google" ? 12 * 60 * 60 : 600;
   if (payload.nonce !== nonce || !mfaConfirmed || payload.email_verified !== true
@@ -71,8 +69,7 @@ export async function verifyHqIdentity(
       || ((Array.isArray(payload.aud) && payload.aud.length > 1 || payload.azp !== undefined)
         && payload.azp !== clientId)) throw new Error("HQ identity requirements were not met");
   const mfaAt = new Date(payload.auth_time * 1000);
-  return { issuer, subject: payload.sub, email: payload.email.trim().toLowerCase(), mfaAt,
-    freshMfaAt: freshMfaProven ? mfaAt : null };
+  return { issuer, subject: payload.sub, email: payload.email.trim().toLowerCase(), mfaAt };
 }
 
 export function hqAuthorizationParameters(config: HqIdentityPolicy): Record<string, string> {

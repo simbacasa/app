@@ -1,7 +1,7 @@
 import { InvoiceOverview } from "@/components/invoice-overview";
 import { invoiceFilters, type InvoiceFilters } from "@/lib/invoice-list";
 import { hasDownloadableInvoice } from "@/lib/membership-invoice-records";
-import { hqFreshOwner, hqPageAdmin, hqCanWrite, recordHqOutcome, requireHqWrite } from "@/lib/hq-session";
+import { hqPageAdmin, hqCanWrite, recordHqOutcome, requireHqWrite } from "@/lib/hq-session";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { completeMembershipContact } from "@/lib/membership-support";
@@ -28,7 +28,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
     }
     return <div className="mx-auto max-w-6xl px-5 py-8">
       <Link href="/admin/membership" className="v6-link">Back to Membership</Link>
-      <InvoiceOverview filters={filters} canExport={hqFreshOwner(admin)} />
+      <InvoiceOverview filters={filters} canExport={hqCanWrite(admin)} />
     </div>;
   }
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";

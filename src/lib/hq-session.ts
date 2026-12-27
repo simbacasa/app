@@ -11,7 +11,7 @@ import { reportError } from "./report-error";
 
 const localCookie = "simbacasa.hq.session";
 const staffCookie = "__Host-simbacasa-hq";
-type Admin = { id: string; email: string; role: "owner" | "reviewer"; lane: "local" | "oidc"; mfaAt?: Date; freshMfaAt?: Date | null };
+type Admin = { id: string; email: string; role: "owner" | "reviewer"; lane: "local" | "oidc"; mfaAt?: Date };
 export const requestAdminLane = async () => adminLane((await headers()).get("host"));
 const sessionSeconds = 4 * 60 * 60;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -43,7 +43,7 @@ export async function currentHqAdmin(): Promise<Admin | null> {
     WHERE s.token_hash = ${digest(token)} AND s.expires_at > now() AND NOT a.disabled
       AND NOT u.is_banned AND a.password_hash IS NOT NULL
   ` : await db<Array<Omit<Admin, "lane">>>`
-    SELECT a.user_id AS id, a.email, a.role, s.mfa_at AS "mfaAt", s.fresh_mfa_at AS "freshMfaAt" FROM hq_sessions s
+    SELECT a.user_id AS id, a.email, a.role, s.mfa_at AS "mfaAt" FROM hq_sessions s
     JOIN hq_accounts a ON a.user_id = s.user_id JOIN users u ON u.id = a.user_id
     WHERE s.token_hash = ${digest(token)} AND s.expires_at > now() AND NOT a.disabled
       AND NOT u.is_banned AND a.oidc_issuer = ${process.env.HQ_OIDC_ISSUER ?? ""}
@@ -51,7 +51,7 @@ export async function currentHqAdmin(): Promise<Admin | null> {
   `;
   // Raw queries return timestamps as text.
   const date = (value?: Date | string | null) => value ? new Date(value) : undefined;
-  return admin ? { ...admin, mfaAt: date(admin.mfaAt), freshMfaAt: date(admin.freshMfaAt), lane: lane.kind } : null;
+  return admin ? { ...admin, mfaAt: date(admin.mfaAt), lane: lane.kind } : null;
 }
 
 export async function requireHqAdmin(ownerOnly = false) {
@@ -87,19 +87,6 @@ export async function requireHqWrite(ownerOnly = false) {
   await requireHqOrigin();
   const admin = await requireHqAdmin(ownerOnly);
   if (!hqCanWrite(admin)) throw new ForbiddenError();
-  return admin;
-}
-
-export function hqFreshOwner(admin: Admin, now = Date.now()) {
-  if (admin.role !== "owner" || !hqCanWrite(admin)) return false;
-  if (admin.lane === "local") return true; // Local HQ is restricted to its dedicated fixture database.
-  const age = admin.freshMfaAt ? now - admin.freshMfaAt.getTime() : Infinity;
-  return age >= 0 && age <= 10 * 60_000;
-}
-
-export async function requireHqFreshOwner() {
-  const admin = await requireHqWrite(true);
-  if (!hqFreshOwner(admin)) throw new ForbiddenError();
   return admin;
 }
 
@@ -189,7 +176,7 @@ async function enrolDomainStaff(tx: Tx, identity: { issuer: string; subject: str
   return { user_id: actor };
 }
 
-export async function issueFederatedHqSession(identity: { issuer: string; subject: string; email: string; mfaAt: Date; freshMfaAt?: Date | null }) {
+export async function issueFederatedHqSession(identity: { issuer: string; subject: string; email: string; mfaAt: Date }) {
   const lane = await allowedLane();
   if (lane?.kind !== "oidc") throw new ForbiddenError();
   const token = randomBytes(32).toString("hex");
@@ -206,8 +193,8 @@ export async function issueFederatedHqSession(identity: { issuer: string; subjec
     if (!account) throw new ForbiddenError();
     if (prior) await tx`DELETE FROM hq_sessions WHERE token_hash = ${digest(prior)}`;
     await tx`DELETE FROM hq_sessions WHERE expires_at <= now()`;
-    await tx`INSERT INTO hq_sessions (token_hash, user_id, expires_at, auth_method, mfa_at, fresh_mfa_at)
-      VALUES (${digest(token)}, ${account.user_id}, now() + ${sessionSeconds} * interval '1 second', 'oidc', ${identity.mfaAt.toISOString()}::timestamptz, ${identity.freshMfaAt?.toISOString() ?? null}::timestamptz)`;
+    await tx`INSERT INTO hq_sessions (token_hash, user_id, expires_at, auth_method, mfa_at)
+      VALUES (${digest(token)}, ${account.user_id}, now() + ${sessionSeconds} * interval '1 second', 'oidc', ${identity.mfaAt.toISOString()}::timestamptz)`;
     await tx`INSERT INTO hq_audit (actor_id, action) VALUES (${account.user_id}, 'mfa-sign-in')`;
   });
   jar.set(staffCookie, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: sessionSeconds });
