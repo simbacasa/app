@@ -3,7 +3,6 @@
 import { ConnectionConfirmation } from "./v6/connection-confirmation";
 
 
-import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 import { DateRangeCalendar } from "./date-range-calendar";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -15,6 +14,8 @@ import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
+import { KeysScene } from "./keys-scene";
+import { StayDateFields } from "./stay-date-fields";
 import { MemberPicker, type Candidate, type Choice } from "./member-picker";
 import { formatRange, fromDayNumber, orderDateInputs, todayInBerlin, toDayNumber } from "@/lib/dates";
 import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
@@ -170,31 +171,15 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
           </button>
         </div>
       }>
+      <KeysScene picked={choice !== null} />
       <p className="text-sm text-ink-soft">
-        {openEnded ? "Tell us who is staying. Your home leaves the NoticeGlobe until you make it available again." : copy.providerBody}
+        {openEnded ? "Your home goes offline until you make it available." : copy.providerBody}
       </p>
-      <a className="v6-link inline-flex min-h-11 items-center text-sm text-ink-muted"
-        href={`${homeSharingGuideHref(language)}#safe-home-handover`} target="_blank" rel="noopener noreferrer">
-        {language === "de" ? "Übergabeprotokoll" : "Handover record"}
-      </a>
-
-      <MemberPicker className="mt-4" searchUrl={`/api/listings/${listingId}?guest=`} suggested={suggestedGuests}
+      <MemberPicker className="mt-3" label="Who is moving in?" searchUrl={`/api/listings/${listingId}?guest=`} suggested={suggestedGuests}
         suggestedTitle="Members who asked about this home" choice={choice} onChoose={setChoice} />
 
-      {openEnded ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label htmlFor={startId}>
-          <span className="label">Move-in day</span>
-          <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field" value={startsOn}
-            onChange={(event) => setStartsOn(event.target.value)} />
-        </label>
-        <label htmlFor={endsOnId}>
-          <span className="label">Move-out day (optional)</span>
-          <input suppressHydrationWarning id={endsOnId} type="date" min={startsOn} max="9999-12-31" className="field" value={endsOn}
-            onChange={(event) => setEndsOn(event.target.value)} />
-        </label>
-        <p className="text-sm text-ink-muted sm:col-span-2">Not sure when it ends? You can add the move-out day later.</p>
-        {startsOn && endsOn && startsOn >= endsOn && <RetroError className="sm:col-span-2">Choose a move-out day after the move-in day.</RetroError>}
-      </div> : <fieldset className="mt-4">
+      {openEnded ? <StayDateFields className="mt-2" value={{ startsOn, endsOn }} endOptional
+        onChange={(next) => { setStartsOn(next.startsOn); setEndsOn(next.endsOn); }} /> : <fieldset className={choice ? "mt-3" : "mt-1"}>
         <legend className="label">{copy.coveredDates}</legend>
           <label className="flex min-h-11 items-center gap-2">
             <input type="radio" name={startId + "-coverage"} checked={coverage === "full"} onChange={() => setCoverage("full")} />
@@ -208,7 +193,7 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
           {copy.available} {openBlocks.map((block) => formatRange(block.startDay, block.endDay)).join(" · ")}
         </p>
         {coverage === "partial" && (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-2 gap-3">
             <label htmlFor={startId}>
               <span className="label">{copy.moveIn}</span>
               <input suppressHydrationWarning id={startId} type="date" max="9999-12-31" className="field"
@@ -246,7 +231,7 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
         )}
       </fieldset>}
 
-      <div className="mt-3 text-sm" aria-live="polite">
+      <div className="mt-3 text-sm empty:hidden" aria-live="polite">
         {!openEnded && dates && (remaining.length ? (
           <>
             <h3 className="font-semibold">{copy.remainingDates}</h3>

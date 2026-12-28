@@ -4,7 +4,7 @@ export const connectionCopy = {
     seekerBody: "Choose the dates you’ve found a home for. Your search stays open for any dates you still need.",
     seekerCompleteBody: "This will close your flexible search.",
     providerTitle: "Record agreed dates",
-    providerBody: "Once you and your guest have agreed on dates, record them here. The dates you record will no longer show as available.",
+    providerBody: "Record the dates you and your guest agreed on. They will no longer show as available.",
     paymentNote: "Updating your search is free.",
     confirmFound: "Save dates",
     coveredDates: "Which dates are now covered?",

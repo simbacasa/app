@@ -8,6 +8,7 @@ import { formatRange, fromDayNumber } from "@/lib/dates";
 import type { Block } from "@/lib/matching";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
+import { KeysScene } from "./keys-scene";
 import { HomePicker, type Choice } from "./member-picker";
 import { datesReady, StayDateFields } from "./stay-date-fields";
 import { claimNote } from "@/lib/stay-claim-copy";
@@ -126,6 +127,7 @@ export function RequestActions({ id, share, from, management = false, status, da
               </button>
             </div>
           }>
+            <KeysScene picked={home !== null} />
             <p className="text-sm text-ink-soft">{flexible || openEnded ? "This will close your search." : copy.seekerBody}</p>
             {!flexible && !openEnded && <fieldset className="mt-3 space-y-3">
               <legend className="label">{copy.coveredDates}</legend>
@@ -135,7 +137,7 @@ export function RequestActions({ id, share, from, management = false, status, da
               <label className="flex min-h-11 items-center gap-2">
                 <input type="radio" checked={partial} onChange={() => setPartial(true)} /> {copy.partialPeriod}
               </label>
-              {partial && <div className="grid gap-3 sm:grid-cols-2">
+              {partial && <div className="grid grid-cols-2 gap-3">
                 <label className="min-w-0"><span className="label">Move in</span>
                   <input type="date" className="field" value={start} onInput={event => setStart(event.currentTarget.value)} />
                 </label>
