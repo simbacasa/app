@@ -47,6 +47,7 @@ export function InvitationRequestCard({ request, explain = false }: { request: I
           {email && <a className="btn btn-secondary" href={`mailto:${email}`}>Write an email</a>}
           {status === "pending" && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void answer("decline")}>Decline</button>}
         </div>
+        <p className="text-sm">Not a member yet, so we haven’t checked their ID.</p>
         {explain && <p className="text-sm text-ink-muted">If you invite them, they can apply to join. Our team still checks every application.</p>}</>}
   </div>;
 }
