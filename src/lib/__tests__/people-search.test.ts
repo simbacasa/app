@@ -29,7 +29,7 @@ describe("matchPeople (Explore → People)", () => {
       { checkIn: d("2027-01-20"), checkOut: d("2027-03-01") });
     expect(exact).toHaveLength(0);
     expect(near).toHaveLength(1);
-    expect(near[0].reasons[0]).toMatch(/21 nights overlap/);
+    expect(near[0].reasons[0]).toMatch(/^Your dates cover 21 of their 31 nights/);
   });
 
   it("compares budget and price over the person's own stay", () => {
@@ -75,7 +75,7 @@ describe("requested dates and home availability", () => {
     const search = req({ requestedPeriods: [block(1, 23), block(18, 40)] });
     const result = matchPeople([search], { availability: [block(1, 20), block(15, 35)] });
     expect(totalNights(requestPeriods(search))).toBe(39);
-    expect(result.near[0]?.reasons.join(" ")).toContain("34 nights overlap");
+    expect(result.near[0]?.reasons.join(" ")).toContain("Your dates cover 34 of their 39 nights");
   });
 
   it("compares separate requested periods against any of the home's availability blocks", () => {
@@ -89,7 +89,7 @@ describe("requested dates and home availability", () => {
     const search = { ...req({ requestedPeriods: [block(1, 8)] }), datesFlexible: true };
     const result = matchPeople([search], { availability: [block(2, 8)] });
     expect(result.near[0]?.request.datesFlexible).toBe(true);
-    expect(result.near[0]?.reasons.join(" ")).toContain("6 nights overlap");
+    expect(result.near[0]?.reasons.join(" ")).toContain("Your dates cover 6 of their 7 nights");
   });
 
   it("does not count the checkout date when availability starts on that day", () => {

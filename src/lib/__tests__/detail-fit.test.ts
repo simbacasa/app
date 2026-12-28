@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bestHomeFit, homeFit, wantsFromRequest, wantsFromSearchUrl } from "../detail-fit";
+import { criteriaForListing } from "../people-search";
+import { matchLevel, matchStatus } from "../match-level";
+import { bestHomeFit, bestPersonFit, homeFit, wantsFromRequest, wantsFromSearchUrl } from "../detail-fit";
 import { toDayNumber } from "../dates";
 
 const d = (s: string) => toDayNumber(s);
@@ -60,7 +62,7 @@ describe("best of your posts", () => {
     // One only partly inside the free dates, one fully inside, one elsewhere.
     const best = bestHomeFit(berlin, [r("2027-02-20", "2027-03-10"), r("2027-01-05", "2027-01-15"), r("2027-01-05", "2027-01-15", "Lisbon")]);
     expect(best!.fit.percent).toBe(100);
-    expect(best!.label).toBe("with your Berlin search, 5 Jan to 15 Jan 2027");
+    expect(best!.label).toBe("Compared with your Berlin search, 5 Jan to 15 Jan 2027");
     expect(bestHomeFit(berlin, [r("2027-01-05", "2027-01-15", "Lisbon")])).toBeNull();
   });
 });
@@ -75,7 +77,7 @@ it("checks each separate requested period as an opportunity for an individual ho
     ],
   };
   expect(bestHomeFit(available, [search])).toMatchObject({
-    fit: { percent: 100 }, label: "with your Berlin search, 5 Jan to 15 Jan 2027",
+    fit: { percent: 100 }, label: "Compared with your Berlin search, 5 Jan to 15 Jan 2027",
   });
 });
 
@@ -90,4 +92,23 @@ it("quotes matching dates with one-time charges and only marks a comparable budg
   expect(homeFit(offer, { ...search, budgetCurrency: "USD" })?.stay?.aboveBudget).toBe(false);
   const shorter = { ...offer, blocks: [{ startDay: d("2027-01-12"), endDay: search.checkOut }] };
   expect(homeFit(shorter, search)?.stay).toMatchObject({ checkIn: d("2027-01-12"), totalCents: 29500, aboveBudget: false });
+});
+
+it("tells a host what their own post leaves out, and a seeker what to ask", () => {
+  const startDay = d("2030-01-01");
+  const search = { city: "Berlin", cityLat: 52.52, cityLng: 13.405, checkIn: startDay, checkOut: startDay + 10, guests: 1,
+    roomType: "either" as const, maxBudgetCents: null, budgetPeriod: null, currency: "EUR", areas: [] };
+  const loft = { ...home, title: "Loft", city: "Berlin", lat: 52.52, lng: 13.405, roomType: "whole_flat" as const,
+    blocks: [{ startDay, endDay: startDay + 30 }], maxGuests: null };
+  const asHost = bestPersonFit(search, [loft], criteriaForListing)!;
+  expect(asHost.fit).toMatchObject({ percent: 99, unknown: true, homeIncomplete: true, reasons: ["Your post doesn’t say how many people can stay."] });
+  expect(bestPersonFit(search, [{ ...loft, maxGuests: 2 }], criteriaForListing)!.fit).toEqual({ percent: 100, reasons: [], unknown: undefined });
+  expect(bestHomeFit(loft, [search])!.fit).toMatchObject({ percent: 99, unknown: true, reasons: ["Ask the host how many people can stay."] });
+});
+
+it("names what a match is compared with, and only calls it open when nothing is known to be off", () => {
+  expect(matchStatus(matchLevel(100), "home")).toBe("Fits your home");
+  expect(matchStatus(matchLevel(99, true), "home")).toBe("Could fit your home");
+  expect(matchStatus(matchLevel(50, true), "search")).toBe("Almost fits your search");
+  expect(matchStatus(matchLevel(99), "filters")).toBe("Almost fits your filters");
 });

@@ -9,6 +9,7 @@ import { coverPosition } from "@/lib/property-details";
 import type { ResultListing, ResultHost } from "@/lib/search";
 import type { NearMiss } from "@/lib/matching";
 import { explainShortfall } from "@/lib/matching";
+import { matchLevel, matchStatus, type MatchAgainst } from "@/lib/match-level";
 import { fitPercent, fitSegments, FIT_SEGMENTS } from "@/lib/fit-meter";
 import { stayLengthLabel } from "@/lib/listing-rules";
 import { compactDateRange } from "@/lib/dates";
@@ -127,11 +128,9 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
  * How well a near miss fits: a row of pixel blocks filling up like a loading
  * bar, with outlined empty segments and a status label in VT323.
  */
-export function FitMeter({ percent, compact = false, unknown = false, label, locale = "en" }: { percent: number; compact?: boolean; unknown?: boolean; label?: string; locale?: "en" | "de" }) {
+export function FitMeter({ percent, compact = false, unknown = false, against = "search", locale = "en" }: { percent: number; compact?: boolean; unknown?: boolean; against?: MatchAgainst; locale?: "en" | "de" }) {
   const filled = fitSegments(percent);
-  const statusLabel = label ?? (locale === "de"
-    ? unknown ? "Nachfragen lohnt sich" : percent === 100 ? "Passt zu deiner Suche" : "Passt fast"
-    : unknown ? "Worth checking" : percent === 100 ? "Fits your search" : "Almost a match");
+  const statusLabel = matchStatus(matchLevel(percent, unknown), against, locale);
   return (
     <p className={compact ? "flex items-center gap-2 md:gap-2.5" : "flex items-center gap-2.5"}>
       <span className="flex gap-[3px]" aria-hidden>
@@ -154,7 +153,7 @@ export function FitReasons({ reasons, plain = false, locale = "en" }: { reasons:
   const lines = reasons.flatMap((r) => r.split(/;\s*|\s·\s/)).map((r) => r.trim().replace(/\.$/, "")).filter(Boolean);
   if (lines.length === 0) return null;
   return (
-    <ul className="mt-1.5 space-y-0.5" aria-label={locale === "de" ? "Was nicht passt" : "What doesn’t fit"}>
+    <ul className="mt-1.5 space-y-0.5" aria-label={plain ? (locale === "de" ? "Details zum Vergleich" : "How it compares") : locale === "de" ? "Was nicht passt" : "What doesn’t fit"}>
       {lines.map((line) => (
         <li key={line} className="flex items-baseline gap-2 text-sm leading-snug text-ink-muted">
           {!plain && <span aria-hidden className="retro w-3 shrink-0 text-center text-[1.0625rem] leading-none text-petrol">≠</span>}

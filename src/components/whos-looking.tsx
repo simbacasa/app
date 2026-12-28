@@ -34,7 +34,7 @@ export async function WhosLooking({ listing }: { listing: Parameters<typeof crit
                 city={r.city} checkIn={r.checkIn} checkOut={r.checkOut} openEndedMinimumNights={r.openEndedMinimumNights} requestedPeriods={r.requestedPeriods} flexibleDuration={r.flexibleDuration} guests={r.guests}
                 roomLabel={REQUEST_ROOM_LABEL[r.roomType]} areas={r.areas} note={r.note}
                 budget={r.maxBudgetCents !== null && r.budgetPeriod ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency) : null} />
-              <FitReasons reasons={reasons} />
+              <FitReasons plain reasons={reasons} />
             </div>
           ))}
         </div>

@@ -2773,8 +2773,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   text-align: left;
   color: var(--color-petrol);
   font: 1.125rem/1.1 var(--font-retro);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .explore-location-panel {
@@ -2825,7 +2823,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     border: 1px solid var(--color-petrol);
     background: var(--color-petrol-tint);
     padding-inline: 12px;
-    text-decoration: none;
   }
 }
 
