@@ -65,18 +65,8 @@ export function Checklist({ language }: { language: Language }) {
     catch { /* Retain progress in this visit when storage is unavailable. */ }
   }
 
-  function downloadChecklist() {
-    const lines = items.map(({ title, detail }, index) =>
-      `${checked[role].includes(index) ? "[x]" : "[ ]"} ${title}\n${detail}`);
-    const url = URL.createObjectURL(new Blob([[guide.title, guide[role], ...lines].join("\n\n")], {
-      type: "text/plain;charset=utf-8",
-    }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `SimbaCasa-${role}-checklist-${language}.txt`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  const downloadQuery = new URLSearchParams({ role, language });
+  if (count) downloadQuery.set("done", checked[role].toSorted().join(","));
 
   return <details id="safe-home-checklist" open className={`${styles.checklist} ${styles.accordion}`}>
     <AccordionSummary>{guide.check}</AccordionSummary>
@@ -126,7 +116,7 @@ export function Checklist({ language }: { language: Language }) {
           </div>}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={downloadChecklist} className="btn btn-primary">{guide.copy}</button>
+          <a className="btn btn-primary" download href={`/api/safe-home-sharing/checklist?${downloadQuery}`}>{guide.copy}</a>
           {interactive && <button type="button" onClick={() => updateProgress([])}
             className="v6-link inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>}
         </div>
