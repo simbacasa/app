@@ -63,6 +63,8 @@ export default async function HomePage({ searchParams }: {
   const welcomeAction = admitted ? null : communityEntryAction(viewer, locale, invitation ?? application);
   const showCommunity = !admitted && !viewer?.joinRequestedAt && viewer?.memberStatus !== "member"
     && viewer?.memberStatus !== "rejected" && !viewer?.isBanned;
+  // For newcomers: visitors and applicants until they're approved. Members already know it.
+  const showWorldWeShare = !viewer || (signedIn && viewer.memberStatus === "pending");
   const finalGlobeReview = admitted && process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
 
 
@@ -82,7 +84,7 @@ export default async function HomePage({ searchParams }: {
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
-      {(showCommunity || admitted) && <Community locale={locale} />}
+      {showWorldWeShare && <Community locale={locale} />}
     </div>
   );
 }
