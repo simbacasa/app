@@ -19,7 +19,7 @@ type Period = { id: number; starts_on: number | null; ends_on: number | null; ca
 type ArrangementPeriod = Period & {
   denied: boolean; host_denied_at: Date | null; guest_denied_at: Date | null; hq_confirmed_at: Date | null;
   nights: { startDay: number; endDay: number }[]; can_put_back: boolean; open_ended: boolean;
-  host_available: boolean; guest_available: boolean;
+  host_available: boolean; guest_available: boolean; listing_id: number | null;
   host_id: string; guest_id: string | null; guest_outside: boolean; host_name: string | null; guest_name: string | null;
   host_image: string | null; guest_image: string | null;
   host_sticker: StickerPreferences | null; guest_sticker: StickerPreferences | null; city: string | null; listing_title: string;
@@ -46,7 +46,7 @@ export function freeNights(stay: Pick<Period, "starts_on" | "ends_on" | "cancell
 
 export async function experienceForParticipant(arrangement: string, member: string, db: Sql = getSql()) {
   const periods = await db<ArrangementPeriod[]>`
-    SELECT s.id,s.starts_on,s.ends_on,s.cancelled_at,s.denied,s.host_denied_at,s.guest_denied_at,s.hq_confirmed_at,s.host_id,s.guest_id,s.guest_outside,s.listing_title,
+    SELECT s.id,s.starts_on,s.ends_on,s.cancelled_at,s.denied,s.host_denied_at,s.guest_denied_at,s.hq_confirmed_at,s.host_id,s.guest_id,s.guest_outside,s.listing_id,s.listing_title,
       h.name AS host_name,g.name AS guest_name,h.image AS host_image,g.image AS guest_image,
       h.profile_sticker AS host_sticker,g.profile_sticker AS guest_sticker,l.city,
       h.member_status='member' AND NOT h.is_banned AS host_available,

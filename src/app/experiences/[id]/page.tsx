@@ -1,13 +1,33 @@
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ExperienceWindow } from "@/components/experience-window";
+import { getDb } from "@/db";
+import { listingPhotos, listings, users } from "@/db/schema";
+import { photoUrl } from "@/lib/photos";
+import { liveOfferFilter } from "@/lib/post-discovery";
+import { stayLine, stayMoment } from "@/lib/stay-line";
 import { currentUser, isMember } from "@/lib/session";
-import { requireMarketplaceAdmission } from "@/lib/access";
+import { canSeeNames, requireMarketplaceAdmission } from "@/lib/access";
 import { experienceForParticipant, publishedPair } from "@/lib/home-sharing-experiences";
 import { openWriterQuestion } from "@/lib/review-reports";
 import { formatDay, formatRange, fromDayNumber, todayInBerlin } from "@/lib/dates";
 
-export const metadata = { title: "Your home-sharing experience · SimbaCasa" };
+export const metadata = { title: "Your stay · SimbaCasa" };
+
+/** The home as this member may still see it: the picture like on My Posts, the post only while it's online. */
+async function stayHome(listingId: number | null, asHost: boolean, visible: boolean) {
+  if (!listingId || !visible) return { photo: null, href: null };
+  const db = getDb();
+  const [[home], live] = await Promise.all([
+    db.select({ photo: listingPhotos.r2Key }).from(listings).leftJoin(listingPhotos, eq(listingPhotos.listingId, listings.id))
+      .where(and(eq(listings.id, listingId), notInArray(listings.status, ["hidden", "draft"])))
+      .orderBy(asc(listingPhotos.sortOrder), asc(listingPhotos.id)).limit(1),
+    asHost ? [] : db.select({ id: listings.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(eq(listings.id, listingId), liveOfferFilter())).limit(1),
+  ]);
+  return { photo: home?.photo ? photoUrl(home.photo, 800) : null, href: home && (asHost || live.length) ? `/listing/${listingId}` : null };
+}
 
 export default async function ExperiencePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wrong?: string }> }) {
   const [route, { wrong }] = await Promise.all([params, searchParams]);
@@ -21,7 +41,10 @@ export default async function ExperiencePage({ params, searchParams }: { params:
   const experience = await experienceForParticipant(id.data, viewer.id);
   if (!experience) notFound();
   const { other, available, asHost, own, window, city, periods, denied, free } = experience;
-  const [reviews, question] = await Promise.all([publishedPair(id.data, viewer.id, other.id), own ? openWriterQuestion(id.data, viewer.id) : null]);
+  const applicable = periods.filter(period => !period.cancelled_at);
+  const listingId = (applicable.find(period => period.listing_id) ?? periods.find(period => period.listing_id))?.listing_id ?? null;
+  const [reviews, question, home] = await Promise.all([publishedPair(id.data, viewer.id, other.id), own ? openWriterQuestion(id.data, viewer.id) : null,
+    stayHome(listingId, asHost, canSeeNames(viewer) && (asHost || available))]);
   const today = todayInBerlin();
   const dates = periods.map(period => ({
     id: period.id,
@@ -34,10 +57,12 @@ export default async function ExperiencePage({ params, searchParams }: { params:
       earliestEnd: fromDayNumber(Math.max(today, period.starts_on + 1)),
     } : null,
   }));
-  const applicable = periods.filter(period => !period.cancelled_at);
   const started = applicable.some(period => period.starts_on === null || period.starts_on <= today);
   return <ExperienceWindow id={id.data} viewerId={viewer.id} profileHref={available && other.id ? `/members/${encodeURIComponent(other.id)}` : null} name={other.name} image={other.image} profileSticker={other.profileSticker}
-    city={city} dates={dates} asHost={asHost} reviewOpen={Boolean(window?.open && !own?.published_at && available)}
+    home={{ title: periods[0].listing_title, city, ...home }}
+    line={stayLine({ name: !asHost && !available ? "a SimbaCasa member" : other.name, asHost,
+      moment: denied.mine || denied.other ? null : stayMoment(applicable, today) })}
+    dates={dates} asHost={asHost} reviewOpen={Boolean(window?.open && !own?.published_at && available)}
     denied={denied} canDeny={applicable.length > 0 && !own && !periods.some(period => period.hq_confirmed_at) && (!asHost || started) && !(window && today >= window.deadline)}
     available={available} askWhatsWrong={wrong === "1"} free={free.flatMap(period => period.nights.map(night => formatRange(night.startDay, night.endDay)))}
     rented={asHost && periods.some(period => period.open_ended)}

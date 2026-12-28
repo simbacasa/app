@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { againLabel, ResponseIcon } from "./experience-breakdown";
 import { patchReview, ReviewActions } from "./review-actions";
 import { CONCERN_DETAILS_MAX, concernTopics, experienceAnswerLabels, experienceQuestions, SIDE_MAX, type ConcernTopic, type ExperienceAnswer } from "@/lib/experience-questions";
+import { ListingPhotograph } from "./listing-photograph";
 import { ProfileSticker } from "./profile-sticker";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -38,9 +39,13 @@ function ReviewText({ title, shownOn, review, again, replyTitle, children }: {
   </section>;
 }
 
-export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, ownHidden, question, reviews, reportHref,
+export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, home, line, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, ownHidden, question, reviews, reportHref,
   denied, canDeny, askWhatsWrong, free, rented, available }: {
-  id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; city: string | null;
+  id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; 
+  /** Where the stay was. `href` only while the post can be opened. */
+  home: { title: string; city: string | null; photo: string | null; href: string | null };
+  /** "You stayed with Cleo" */
+  line: string;
   dates: { id: number; label: string; cancelled: boolean; canCancel: boolean; change: { startsOn: string; endsOn: string; earliestEnd: string } | null }[];
   asHost: boolean; reviewOpen: boolean; reviewDeadline: string | null; reviewOpensOn: string | null; initial?: ExperienceReview; published: boolean; reportHref: string | null;
   /** The team hid this person's review, for good or while it looks into a report. */
@@ -150,7 +155,9 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
     } finally { setBusy(false); }
   }
 
-  return <RetroDialog title="Your home-sharing experience" onClose={() => router.push("/my-posts")} busy={busy} lockScroll wide
+  const photo = home.photo && <ListingPhotograph src={home.photo} className={`mb-2 w-full object-cover ${showReview ? "h-28" : "h-40 sm:h-56"}`} />;
+
+  return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={() => router.push("/my-posts")} busy={busy} lockScroll wide
     footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
       disabled={busy || !draft.recommendation || (needsWords && !draft.body.trim())}>Share your experience ›</button> : undefined}>
     {status ? <div className="space-y-3">
@@ -162,13 +169,19 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {writtenReviews}
       <Link href="/my-posts" className="btn btn-primary">My Posts</Link>
     </div> : <div className="space-y-4">
-      <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
+      <div className="space-y-1 [overflow-wrap:anywhere]">
+        {photo && (home.href ? <Link href={home.href} tabIndex={-1} aria-hidden="true" className="block">{photo}</Link> : photo)}
+        <p className="v6-h3 text-petrol">{home.title}</p>
+        <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink-muted">
+          {home.city}{home.href && <Link href={home.href} className="v6-link inline-flex min-h-11 items-center">{asHost ? "See your home" : "See the home"}</Link>}
+        </p>
+      </div>
       <div className="flex items-start gap-4">
         {profileHref ? <Link href={profileHref} aria-label={`View ${name}’s profile`} className="block w-24 max-w-[40%] flex-none">
           <ProfileSticker size="compact" name={name} image={image} preferences={profileSticker} />
         </Link> : <ProfileSticker size="compact" name={name} image={image} preferences={profileSticker} />}
         <div className="min-w-0 flex-1 space-y-1">
-          {city && <p className="v6-h2 text-petrol">{city}</p>}
+          <h1 className="v6-h2 text-petrol">{line}</h1>
           <ul className="text-sm text-ink-muted">{dates.map(date => <li key={date.id}>
             {date.label}{date.cancelled && " · Cancelled"}
             {cancel === date.id ? <span className="mt-1 block">
@@ -245,6 +258,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
             onClick={() => save({ action: "undo-deny" }, () => confirmStay(true))}>It did take place</button>}
         </div>
       </div>}
+      {showReview && <h2 className="v6-h2 border-t border-line pt-4">{asHost ? "How was sharing your home?" : "How was your stay?"}</h2>}
       {showReview && <form id="experience-review" className="space-y-3" onSubmit={event => { event.preventDefault(); submitReview(); }}>
         <section className="space-y-3" aria-labelledby="member-review-answers">
           <h2 id="member-review-answers" className="v6-h3 text-petrol">Shared with approved members</h2>
