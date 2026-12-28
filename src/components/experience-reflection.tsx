@@ -18,7 +18,7 @@ export function ExperienceReflection({ text }: { text: string }) {
   }, [text, expanded]);
 
   return <>
-    <blockquote ref={block} className={`whitespace-pre-wrap font-display leading-relaxed text-petrol ${expanded ? "" : "line-clamp-4"}`}>{text}</blockquote>
+    <blockquote ref={block} className={`whitespace-pre-wrap font-display leading-normal text-ink-soft ${expanded ? "" : "line-clamp-4"}`}>{text}</blockquote>
     {(overflows || expanded) && <button type="button" aria-expanded={expanded} className="v6-link min-h-9 text-sm"
       onClick={() => setExpanded(value => !value)}>{expanded ? "Read less" : "Read more"}</button>}
   </>;

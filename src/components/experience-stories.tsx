@@ -41,16 +41,16 @@ function ExperienceStory({ review, hostName, ownProfile }: { review: Review; hos
     : ownProfile ? "Stayed at your home" : "Stayed at their home";
   const profile = `/members/${encodeURIComponent(review.author_id)}`;
   return <article className="group/review grid min-w-0 max-w-2xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)] items-start gap-2.5 px-2 py-2 sm:gap-3">
-    <Link href={profile} tabIndex={-1} aria-hidden="true" className="block min-w-0">
+    <Link href={profile} tabIndex={-1} aria-hidden="true" className="block w-[68%] min-w-0">
       <ProfileSticker name={author} image={review.author_image} preferences={review.author_sticker} showName={false} />
     </Link>
     <div className="min-w-0 [overflow-wrap:anywhere]">
-      <h3><Link href={profile} aria-label={`View ${author}’s profile`} className="display inline-flex min-h-7 items-center gap-1.5 text-lg leading-tight text-petrol underline-offset-2 hover:underline focus-visible:underline group-has-[a:hover]/review:underline">
+      <h3><Link href={profile} aria-label={`View ${author}’s profile`} className="display inline-flex min-h-7 items-center gap-1.5 text-base leading-tight text-petrol underline-offset-2 hover:underline focus-visible:underline group-has-[a:hover]/review:underline">
         {author}<span aria-hidden="true">›</span>
       </Link></h3>
       <p className="text-sm leading-snug text-ink-muted">{hostName ? "Stayed at this home" : role} · {month}</p>
-      {review.body && <div className="mt-1.5"><ExperienceReflection text={review.body} /></div>}
-      <p className="mt-1.5 flex items-start gap-2 text-sm text-petrol">
+      {review.body && <div className="mt-1 text-[.9375rem]"><ExperienceReflection text={review.body} /></div>}
+      <p className="mt-1 flex items-start gap-2 text-sm text-petrol">
         <span className="mt-0.5 shrink-0"><ResponseIcon response={review.recommendation} /></span>
         {recommendation[review.recommendation]}
       </p>
