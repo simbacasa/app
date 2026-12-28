@@ -106,9 +106,7 @@ production ones (a bot has a single webhook, so a local test would take it over)
    messages, Manage topics); put its id in `TELEGRAM_GROUP_ID` and the
    Listings topic id in `TELEGRAM_LISTINGS_TOPIC_ID`.
 5. `node --env-file=.env.local scripts/telegram-setup.mjs <address>` sets the
-   webhook and prints `TELEGRAM_GROUP_INVITE_LINK`. Members who aren't in the
-   group are shown this link. It has to be one this script made: any other link
-   is never shown.
+   webhook. The bot makes the link to the group itself.
 6. Restart `npm run dev` and open the site at the ngrok address.
 
 While the address isn't localhost the test accounts are off. When done, set

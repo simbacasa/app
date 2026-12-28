@@ -143,7 +143,6 @@ describe.skipIf(!hasTestDatabase)("news a person has to hear", () => {
     const { onCommunityActivated, retryApplicationNews } = await import("@/lib/bot");
     const link = "https://t.me/+itest";
     vi.stubEnv("TELEGRAM_GROUP_ID", "-100900");
-    vi.stubEnv("TELEGRAM_GROUP_INVITE_LINK", link);
     const activate = () => db`update users set community_activation_required=true, community_entry_source='invitation', join_requested_at=now(),
       community_approved_at=now(), community_activated_at=now(), bot_dm_status='unknown' where id=${person}`;
     const restart = async () => { await db`delete from bot_notices where user_id=${person}`; await activate(); };
@@ -152,7 +151,7 @@ describe.skipIf(!hasTestDatabase)("news a person has to hear", () => {
     let blocked = false;
     bot.script(call => call.method === "sendMessage" && blocked
       ? { ok: false, description: "Forbidden: bot was blocked by the user", error_code: 403 } : undefined);
-    bot.answer(call => call.method === "getMe" ? { id: 1 } : call.method === "editChatInviteLink" ? { creates_join_request: true }
+    bot.answer(call => call.method === "getMe" ? { id: 1 } : call.method === "createChatInviteLink" ? { invite_link: link, creates_join_request: true }
       : call.method === "getChatMember" ? { status: call.params.user_id === 1 ? "administrator" : place } : undefined);
 
     await activate();

@@ -6,12 +6,9 @@
  *   node --env-file=.env.local scripts/telegram-setup.mjs https://your-domain
  *
  * Needs TELEGRAM_BOT_TOKEN, TELEGRAM_GROUP_ID and TELEGRAM_WEBHOOK_SECRET.
- * It:
- *  1. points the bot's webhook at https://your-domain/api/telegram/webhook,
- *     with the secret, for private messages and group join requests only;
- *  2. creates the group's invite link that only makes join requests (so the
- *     bot can check each person) and prints it: put it in
- *     TELEGRAM_GROUP_INVITE_LINK.
+ * It points the bot's webhook at https://your-domain/api/telegram/webhook,
+ * with the secret, for private messages and group join requests only.
+ * The site makes the group's invite link itself (src/lib/telegram-community.ts).
  *
  * Without a domain it only prints what the bot can see, to check the setup.
  */
@@ -66,8 +63,3 @@ await call("setWebhook", {
   allowed_updates: ["message", "chat_join_request"],
 });
 console.log(`Webhook: ${domain}/api/telegram/webhook`);
-
-const link = await call("createChatInviteLink", {
-  chat_id: group, name: "SimbaCasa members", creates_join_request: true,
-});
-console.log(`\nInvite link (put in TELEGRAM_GROUP_INVITE_LINK):\n${link.invite_link}`);

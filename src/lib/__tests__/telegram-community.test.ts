@@ -50,19 +50,21 @@ describe("the link to the group", () => {
   const link = "https://t.me/+test";
   const member = { ...user, memberStatus: "member", idCheckStatus: "verified", isBanned: false,
     onboardingCompletedAt: new Date(), onboardingProfileAt: null, houseRulesAcceptedAt: null } as Parameters<typeof groupInviteLink>[0];
-  /** Each test has its own link, because a checked link is remembered. */
-  const telegram = (status: string, edited: object | Error = { creates_join_request: true, is_revoked: false }) =>
+  const telegram = (status: string, made: object | Error = { invite_link: link, creates_join_request: true }) =>
     botCall.mockImplementation(async (method: string, payload: { user_id?: number }) => {
       if (method === "getMe") return { id: 456 };
-      if (method !== "editChatInviteLink") return { status: payload?.user_id === 456 ? "administrator" : status };
-      if (edited instanceof Error) throw edited;
-      return edited;
+      if (method !== "createChatInviteLink") return { status: payload?.user_id === 456 ? "administrator" : status };
+      if (made instanceof Error) throw made;
+      return made;
     });
 
   it("is only for finished members who aren't in the group and weren't taken out", async () => {
-    vi.stubEnv("TELEGRAM_GROUP_INVITE_LINK", `${link}1`);
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-3001");
     telegram("left");
-    expect(await groupInviteLink(member)).toBe(`${link}1`);
+    expect(await groupInviteLink(member)).toBe(link);
+    expect(await groupInviteLink(member)).toBe(link);
+    expect(botCall.mock.calls.filter(([method]) => method === "createChatInviteLink")).toEqual([
+      ["createChatInviteLink", { chat_id: "-3001", name: "SimbaCasa members", creates_join_request: true }]]);
     for (const change of [{ isBanned: true }, { memberStatus: "pending" as const }, { idCheckStatus: "submitted" as const },
       { communityActivationRequired: true, communityActivatedAt: null }]) expect(await groupInviteLink({ ...member, ...change })).toBeNull();
     for (const status of ["member", "administrator", "kicked"]) {
@@ -71,17 +73,12 @@ describe("the link to the group", () => {
     }
   });
 
-  it("stays hidden unless Telegram confirms that people have to ask first", async () => {
-    vi.stubEnv("TELEGRAM_GROUP_INVITE_LINK", "");
-    telegram("left");
-    expect(await groupInviteLink(member)).toBeNull();
-    vi.stubEnv("TELEGRAM_GROUP_INVITE_LINK", `${link}2`);
-    for (const answer of [{ creates_join_request: false }, { creates_join_request: true, is_revoked: true },
-      new TelegramError("editChatInviteLink", "Bad Request: INVITE_HASH_EXPIRED", 400)]) {
+  it("stays hidden when the bot can't make one that asks first", async () => {
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-3002");
+    for (const answer of [{ invite_link: link, creates_join_request: false },
+      new TelegramError("createChatInviteLink", "Bad Request: not enough rights to manage chat invite link", 400)]) {
       telegram("left", answer);
       expect(await groupInviteLink(member)).toBeNull();
     }
-    telegram("left", new TelegramError("editChatInviteLink", "Bad Request: CHAT_NOT_MODIFIED", 400));
-    expect(await groupInviteLink(member)).toBe(`${link}2`);
   });
 });
