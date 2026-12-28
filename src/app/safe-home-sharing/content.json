@@ -1,7 +1,7 @@
 {
   "en": {
     "title": "Share a home with care.",
-    "intro": "A guide to sharing and finding a home, whether for a few days, a few months or longer. The country-specific guidance focuses on Berlin and Germany.",
+    "intro": "A guide to sharing and finding a home.",
     "host": "Sharing a home",
     "guest": "Looking for a home",
     "hostdesc": "Prepare your home for someone new.",
@@ -255,7 +255,7 @@
   },
   "de": {
     "title": "Ein Zuhause teilen – mit einem guten Gefühl.",
-    "intro": "Ein Leitfaden für alle, die ein Zuhause teilen oder suchen – für ein paar Tage, ein paar Monate oder länger. Die länderspezifischen Hinweise beziehen sich auf Berlin und Deutschland.",
+    "intro": "Ein Leitfaden für alle, die ein Zuhause teilen oder suchen.",
     "host": "Ein Zuhause teilen",
     "guest": "Ein Zuhause suchen",
     "hostdesc": "Mach dein Zuhause für jemanden bereit.",
