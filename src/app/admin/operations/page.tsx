@@ -250,18 +250,18 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     body = <>
       {(arrangement !== undefined || disputed || unseenNo) && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
       {displayed.length === 0 && <p className="my-4 text-ink-muted">No reviewable stays found.</p>}
-      <div className="my-4 space-y-4">{displayed.map(stay => {
+      <div className={displayed.length ? "my-4 divide-y divide-line-strong border-y border-line-strong" : ""}>{displayed.map(stay => {
         const deadline = stay.completed && stay.end_day !== null ? stay.end_day + reviewWindowDays : null;
         const submitted = reviews.filter(row => row.arrangement_id === stay.id);
         const roles = [
           { label: "Host review", member: stay.host, rows: submitted.filter(row => row.by_host) },
           { label: "Guest review", member: stay.guest, rows: submitted.filter(row => !row.by_host) },
         ];
-        return <article key={stay.id} className="space-y-3 border border-line bg-paper p-4">
-          <h2 className="v6-h2">{stay.title}{stay.all_cancelled && " · Cancelled"}</h2>
-          {stay.start_day !== null && stay.end_day !== null && <p className="text-sm">{formatRange(stay.start_day, stay.end_day)}</p>}
-          {stay.denied_by.length > 0 && <div className="space-y-2 border border-delete p-3 text-sm">
-            <p>{stay.denied_by.length === 2 ? "Both members say" : `The ${stay.denied_by[0]} says`} this stay didn’t take place. It doesn’t count and its reviews aren’t shown.</p>
+        return <article key={stay.id} className="space-y-3 py-6">
+          <h2 className="v6-h2 text-petrol">{stay.title}{stay.all_cancelled && " · Cancelled"}</h2>
+          {stay.start_day !== null && stay.end_day !== null && <p className="text-sm text-ink-muted">{formatRange(stay.start_day, stay.end_day)}</p>}
+          {stay.denied_by.length > 0 && <div className="space-y-2 text-sm">
+            <p className="font-medium">{stay.denied_by.length === 2 ? "Both members say" : `The ${stay.denied_by[0]} says`} this stay didn’t take place. It doesn’t count and its reviews aren’t shown.</p>
             {hqCanWrite(admin) && <details>
               <summary className="cursor-pointer">It did take place</summary>
               <form method="post" action="/api/admin/experiences" className="mt-2">
@@ -272,8 +272,8 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
               </form>
             </details>}
           </div>}
-          <div className="grid gap-3 sm:grid-cols-2">{roles.map(role => <section key={role.label} className="space-y-2 border border-line p-3">
-            <h3 className="font-medium">{role.label}{role.member && <> · {role.member}</>}</h3>
+          <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{roles.map(role => <section key={role.label} className="space-y-2">
+            <h3 className="v6-h3">{role.label}{role.member && <> · {role.member}</>}</h3>
             {role.rows.length === 0 && <p className="text-sm text-ink-muted">
               {deadline === null || today >= deadline ? "No review submitted" : "Awaiting review"}
             </p>}
@@ -282,13 +282,14 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
               const visibility = row.hidden_at ? "Hidden by HQ" : !row.author_visible ? "Author unavailable"
                 : stay.denied_by.length ? "Not shown" : published ? "Published" : stay.completed ? "Awaiting publication" : "Stay incomplete";
               return <div key={row.id} className="space-y-2 text-sm">
-                <p className="font-medium">{visibility}</p>
-                <p>Submitted {reviewTimestamp.format(new Date(row.created_at))}</p>
-                {published && !stay.denied_by.length && <p>Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
+                <p className="flex flex-wrap items-center gap-x-3 font-medium">{visibility}
+                  {row.recommendation === "no" && !row.hq_seen_at && <span className="bg-gold px-1.5 font-retro text-lg leading-tight text-petrol-deep">To look at</span>}</p>
+                <p className="text-ink-muted">Submitted {reviewTimestamp.format(new Date(row.created_at))}</p>
+                {published && !stay.denied_by.length && <p className="text-ink-muted">Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
                   : deadline !== null ? <>{formatDay(deadline)} · Review window ended</> : null}</p>}
                 {visibility === "Awaiting publication" && deadline !== null && <p>Publishes when both review or on {formatDay(deadline)}.</p>}
                 <p className="font-medium">{againLabel(row.recommendation, row.subject?.trim().split(/\s+/)[0] || "this member", row.by_host ? "guest" : "host")}</p>
-                {row.body && <p className="whitespace-pre-wrap break-words">{row.body}</p>}
+                {row.body && <p className="whitespace-pre-wrap break-words font-display text-base leading-relaxed">{row.body}</p>}
                 {row.reply && <p className="whitespace-pre-wrap break-words">Reply: {row.reply}</p>}
                 {row.answers.some(Boolean) && <dl className="text-ink-muted">{experienceQuestions[row.by_host ? "host" : "guest"].map((question, index) => {
                   const answer = row.answers[index];
