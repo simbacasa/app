@@ -121,8 +121,8 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       <button className="btn btn-secondary">Search</button>
     </form>
     </>}
-    {owner && details && <section className="card mt-4 space-y-4 p-5">
-      <h2 className="v6-h2">{owner.name ?? owner.id}</h2>
+    {owner && details && <section className="mt-6 space-y-5">
+      <h2 className="v6-h2 text-petrol">{owner.name ?? owner.id}</h2>
       <Link className="v6-link" href={`/admin?view=members&member=${encodeURIComponent(owner.id)}#member-detail`}>Open member profile</Link>
       <dl className="grid gap-3 text-sm sm:grid-cols-3">
         <div><dt className="font-medium">Community</dt><dd className="capitalize">{owner.approval}</dd></div>
@@ -132,8 +132,8 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         </dd>{owner.renewal && owner.billing === "active" && !owner.cancel && <dd>Renews {billingDate(owner.renewal, "en")}</dd>}
           {owner.cancel && <dd>Scheduled end {billingDate(owner.cancel, "en")}</dd>}</div>
       </dl>
-      <section aria-labelledby="membership-history" className="space-y-2">
-        <h3 id="membership-history" className="font-medium">Contract history</h3>
+      <section aria-labelledby="membership-history" className="space-y-2 border-t border-line-strong pt-5">
+        <h3 id="membership-history" className="v6-h3 text-petrol">Contract history</h3>
         <Link className="v6-link text-sm" href={`/admin/membership?${new URLSearchParams({ tab: "invoices", member: owner.id })}`}>View all invoices for this member</Link>
         {contracts.length === 0 && <p className="text-sm text-ink-muted">No contract history recorded.</p>}
         {contracts.map(contract => {
@@ -142,7 +142,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
           const title = current ? "Active membership" : withdrawn ? "Withdrawn contract"
             : contract.payments.some(row => row.source === "admin") ? "Publishing access granted by HQ"
             : contract.reference ? "Membership contract" : "Publishing and payment record";
-          return <details key={contract.key} className="border border-line bg-paper p-3">
+          return <details key={contract.key} className="border-t border-line py-3">
             <summary className="cursor-pointer font-medium">{title} · {billingDate(contract.startsAt, "en")}</summary>
             {contract.reference && <p className="mt-2 break-all text-xs text-ink-muted">Reference {contract.reference}</p>}
             {contract.confirmations.map(record => <p key={record.key} className="mt-2 text-sm">
@@ -175,14 +175,14 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
           </details>;
         })}
       </section>
-      <h3 className="font-medium">Posts and launch protection</h3>
+      <h3 className="v6-h3 border-t border-line-strong pt-5 text-petrol">Posts and launch protection</h3>
       <ul className="text-sm">{(["offer", "search"] as const).flatMap((kind, index) =>
         (index === 0 ? details[2] : details[3]).map((row) => {
           const publication = details[4].find((item) => item.postId === row.id && item.kind === kind);
           return <li key={`${kind}:${row.id}`}>{kind} #{row.id} · {row.title} · {row.status}
             {row.free ? " · launch-protected" : publication ? ` · ${publication.source}${publication.paymentId ? `, payment #${publication.paymentId}` : ""}` : " · no recorded publication source"}</li>;
         }))}</ul>
-      <details><summary className="cursor-pointer font-medium">Audit history</summary>
+      <details className="border-t border-line-strong pt-5"><summary className="cursor-pointer font-medium">Audit history</summary>
       <ul className="space-y-2 text-sm">{details[1].map((entry) => <li key={entry.key} className="break-all">
         {entry.createdAt.toISOString()} · {entry.kind} · {entry.key}
         <details><summary>Details</summary><pre className="whitespace-pre-wrap">{JSON.stringify(entry.details, null, 2)}</pre></details>

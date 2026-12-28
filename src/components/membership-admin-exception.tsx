@@ -28,8 +28,8 @@ export function MembershipAdminException({ userId, grants }: { userId: string; g
     } catch { setStatus("Couldn’t save the exception."); }
     finally { setBusy(false); }
   }
-  return <form className="card mt-5 space-y-3 p-4" onSubmit={submit}>
-    <h3 className="font-medium">Publishing exception</h3>
+  return <form className="mt-5 space-y-3 border-t border-line-strong pt-5" onSubmit={submit}>
+    <h3 className="v6-h3 text-petrol">Publishing exception</h3>
     <p className="text-sm text-ink-muted">Recorded with your reason. This adjusts publishing access only and does not change Stripe billing.</p>
     <label className="block"><span className="label">Action</span>
       <select className="field" value={action} onChange={(event) => setAction(event.target.value)}>
