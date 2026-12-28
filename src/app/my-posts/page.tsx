@@ -19,7 +19,6 @@ import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
 import { ExperiencesToDo, MyPostExperiences } from "@/components/my-post-experiences";
 import { StayQuestions } from "@/components/stay-questions";
-import { RecordOwnStay } from "@/components/record-own-stay";
 import { openClaims } from "@/lib/stay-claims";
 import { openOutcomeQuestions } from "@/lib/post-outcomes";
 import { listMemberArrangements } from "@/lib/home-sharing-experiences";
@@ -232,8 +231,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
           <Drafts kind="search" drafts={drafts} />
         </MyPostsScene>
       </div>
-      <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
-      {onboardingReady(user) && <RecordOwnStay />}
+      <MyPostExperiences arrangements={arrangements} locale={language} today={today} canAdd={onboardingReady(user)} />
     </div>
   );
 }

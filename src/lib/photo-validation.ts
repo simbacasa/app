@@ -7,9 +7,56 @@ export async function inspectOptimisedPhoto(bytes: Uint8Array, maxDimension: num
   const image = sharp(bytes, { limitInputPixels: maxDimension ** 2, failOn: "warning" });
   const { format, width, height, exif, iptc, xmp } = await image.metadata();
   if (format !== "jpeg" || !width || !height || Math.max(width, height) > maxDimension
-    || (square && width !== height) || exif || iptc || xmp) return false;
+    || (square && width !== height) || xmp
+    || (exif && !hasOnlyTechnicalExif(exif)) || (iptc && !isEmptyPhotoshopBlock(iptc))) return false;
   await image.stats(); // Decode the pixels too, so a valid header alone does not pass.
   return true;
+}
+
+// Safari and every iPhone browser add these to a photo they have just redrawn. They describe the
+// pixels, never the person or place: resolution, colour space and size.
+const TECHNICAL_IFD0_TAGS = new Set([0x011a, 0x011b, 0x0128]);
+const TECHNICAL_EXIF_TAGS = new Set([0xa001, 0xa002, 0xa003]);
+const ORIENTATION = 0x0112;
+const EXIF_IFD = 0x8769;
+
+/** False for anything beyond those tags, such as a location, camera, date, thumbnail or rotation. */
+function hasOnlyTechnicalExif(exif: Buffer) {
+  try {
+    const tiff = exif.subarray(exif.toString("latin1", 0, 6) === "Exif\0\0" ? 6 : 0);
+    const order = tiff.toString("latin1", 0, 2);
+    if (order !== "MM" && order !== "II") return false;
+    const u16 = (at: number) => order === "MM" ? tiff.readUInt16BE(at) : tiff.readUInt16LE(at);
+    const u32 = (at: number) => order === "MM" ? tiff.readUInt32BE(at) : tiff.readUInt32LE(at);
+    const allowed = (ifd: number, check: (tag: number, entry: number) => boolean) => {
+      const count = u16(ifd);
+      for (let i = 0; i < count; i++) {
+        const entry = ifd + 2 + i * 12;
+        if (!check(u16(entry), entry)) return false;
+      }
+      return u32(ifd + 2 + count * 12) === 0; // A second directory holds a thumbnail.
+    };
+    return allowed(u32(4), (tag, entry) => TECHNICAL_IFD0_TAGS.has(tag)
+      || (tag === ORIENTATION && u16(entry + 8) === 1)
+      || (tag === EXIF_IFD && allowed(u32(entry + 8), nested => TECHNICAL_EXIF_TAGS.has(nested))));
+  } catch {
+    return false; // Offsets outside the block.
+  }
+}
+
+/** Safari's Photoshop block holds an empty caption record (0x0404) and its checksum (0x0425). */
+function isEmptyPhotoshopBlock(block: Buffer) {
+  const header = "Photoshop 3.0\0";
+  if (block.toString("latin1", 0, header.length) !== header) return false;
+  let at = header.length;
+  while (at + 12 <= block.length) {
+    if (block.toString("latin1", at, at + 4) !== "8BIM" || block.readUInt16BE(at + 6) !== 0) return false;
+    const id = block.readUInt16BE(at + 4);
+    const size = block.readUInt32BE(at + 8);
+    if (!(id === 0x0404 && size === 0) && !(id === 0x0425 && size === 16)) return false;
+    at += 12 + size;
+  }
+  return at === block.length;
 }
 
 export async function validAvatarPhoto(file: File) {

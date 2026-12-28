@@ -6,11 +6,12 @@ import { reviewWindowDays, type MemberArrangement } from "@/lib/home-sharing-exp
 import { photoUrl } from "@/lib/photos";
 import { ListingPhotograph, MissingListingPhotograph } from "./listing-photograph";
 import { ProfileSticker } from "./profile-sticker";
+import { RecordOwnStay } from "./record-own-stay";
 import { Notification } from "./v6/notification";
 
 const copy = {
   en: {
-    heading: "Home sharing experiences", guide: "Move-in, move-out and handover",
+    heading: "Home sharing experiences", moving: "Moving in or out?", guide: "Move-in, move-out and handover",
     cancelled: "Cancelled", denied: "Didn’t take place", putBack: "Put dates back", outside: "Someone outside SimbaCasa", partlyCancelled: "Some dates cancelled", ended: "Stay ended", confirmed: "Confirmed",
     view: "View experience", open: "Open experience", from: "Move-in", until: "Move-out", unknown: "Dates not recorded", all: "See all experiences",
     hosted: (name: string) => `How was sharing your home with ${name}?`, stayed: (name: string) => `How was your stay with ${name}?`,
@@ -18,7 +19,7 @@ const copy = {
     free: "These dates are free again.", putBackLong: "You can put them back online.",
   },
   de: {
-    heading: "Erfahrungen beim Wohnen auf Zeit", guide: "Einzug, Auszug und Übergabe",
+    heading: "Erfahrungen beim Wohnen auf Zeit", moving: "Einzug oder Auszug?", guide: "Einzug, Auszug und Übergabe",
     cancelled: "Abgesagt", denied: "Hat nicht stattgefunden", putBack: "Termine wieder anbieten", outside: "Jemand außerhalb von SimbaCasa", partlyCancelled: "Einige Termine abgesagt", ended: "Aufenthalt beendet", confirmed: "Bestätigt",
     view: "Erfahrung ansehen", open: "Erfahrung öffnen", from: "Einzug", until: "Auszug", unknown: "Keine Termine erfasst", all: "Alle Erfahrungen ansehen",
     hosted: (name: string) => `Wie war es, dein Zuhause mit ${name} zu teilen?`, stayed: (name: string) => `Wie war dein Aufenthalt bei ${name}?`,
@@ -44,8 +45,9 @@ export function ExperiencesToDo({ arrangements, locale }: Props) {
   </div>;
 }
 
-export function MyPostExperiences({ arrangements, locale, today }: Props & { today: number }) {
-  if (!arrangements.length) return null;
+/** `canAdd`: this member can tell us about a stay themselves. */
+export function MyPostExperiences({ arrangements, locale, today, canAdd }: Props & { today: number; canAdd: boolean }) {
+  if (!arrangements.length && !canAdd) return null;
   const labels = copy[locale];
   const items = arrangements.map(arrangement => {
     const ended = arrangement.end_day !== null && arrangement.end_day <= today;
@@ -84,15 +86,21 @@ export function MyPostExperiences({ arrangements, locale, today }: Props & { tod
     <section aria-labelledby="my-experiences" className="mt-10">
       <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol">{labels.heading}</h2>
       <MyPostsAnimation kind="experience" compact />
-      <ul className={`mt-3 ${list}`}>{items.slice(0, 4)}</ul>
+      <div className="divide-y divide-line-strong border-b border-line-strong">
+        {canAdd && <RecordOwnStay />}
+        {items.length > 0 && <div className="flex items-center gap-3 py-4">
+          <Image src="/icons/listing-information/document.png" width={48} height={48} alt="" unoptimized className="shrink-0 [image-rendering:pixelated]" />
+          <div className="min-w-0">
+            <h3 className="v6-h3 text-petrol">{labels.moving}</h3>
+            <Link href="/safe-home-sharing#safe-home-handover" className="v6-link inline-flex min-h-11 items-center text-sm">{labels.guide}</Link>
+          </div>
+        </div>}
+      </div>
+      {items.length > 0 && <ul className={`mt-3 ${list}`}>{items.slice(0, 4)}</ul>}
       {items.length > 4 && <details>
         <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{labels.all}</summary>
         <ul className={list}>{items.slice(4)}</ul>
       </details>}
-      <Link href="/safe-home-sharing#safe-home-handover" className="v6-link mt-2 inline-flex min-h-11 items-center gap-2 text-sm">
-        <Image src="/icons/listing-information/document.png" width={18} height={18} alt="" unoptimized className="shrink-0 [image-rendering:pixelated]" />
-        {labels.guide}
-      </Link>
     </section>
   );
 }
