@@ -15,7 +15,7 @@ export function HqIdentitySandboxActivity({ userId, overview, canReview, stripeA
     {current && <h4 className="font-medium">{identitySandboxProviderLabels[current.provider] ?? current.provider} · {attempts.length} {attempts.length === 1 ? "attempt" : "attempts"}</h4>}
     {request?.manualRequestedAt && <p>Manual review requested on {request.manualRequestedAt.toLocaleDateString("en-GB")}.</p>}
     {switched ? <p>Reported a problem with Didit and switched to Stripe Identity.</p> : request?.fallbackReason && <p>Alternative verification authorised · {request.fallbackReason}.</p>}
-    {attempts.length > 0 && <details open>
+    {attempts.length > 0 && <details>
       <summary className="cursor-pointer">Verification history</summary>
       <ul className="mt-2 space-y-1">
         {attempts.map(row => <li key={row.id}>
@@ -59,8 +59,7 @@ export function HqIdentitySandboxSummary({ stats, primary, canConfigure, switche
   canConfigure: boolean;
   switches: ProviderSwitch[];
 }) {
-  return <section className="mt-4 space-y-2 text-sm" aria-label="Verification providers">
-    <h3 className="font-medium">Verification providers</h3>
+  return <section className="mt-3 space-y-2 text-sm" aria-label="Verification providers">
     <p>Primary: {identitySandboxProviderLabels[primary]} · Secondary: {identitySandboxProviderLabels[primary === diditProvider ? stripeIdentityProvider : diditProvider]}</p>
     {stats.map(row => <p key={row.provider}>{identitySandboxProviderLabels[row.provider]} · {row.verified}/{row.starts} verified
       · {row.retries} same-provider retries · {row.switches}/{row.starts} starts after fallback
@@ -70,7 +69,7 @@ export function HqIdentitySandboxSummary({ stats, primary, canConfigure, switche
       <summary className="cursor-pointer">Switched from Didit to Stripe Identity ({switches.length})</summary>
       <ul className="mt-2 space-y-1">
         {switches.map(person => <li key={person.id}>
-          <Link href={`/admin?member=${encodeURIComponent(person.id)}#member-detail`} className="v6-link">{person.name?.trim() || "No name"}</Link>
+          <Link href={`/admin?view=members&member=${encodeURIComponent(person.id)}#member-detail`} className="v6-link">{person.name?.trim() || "No name"}</Link>
           {" "}· {person.at.toLocaleDateString("en-GB")} · {person.passed ? "Passed with Stripe Identity" : "Not passed yet"}
         </li>)}
       </ul>

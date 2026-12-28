@@ -51,6 +51,7 @@ export const hqNoticeLabel = (key: string) => notices.find(([pattern]) => patter
 
 export function hqPostKeyLabel(key: string) {
   const [, kind, id, extra] = /^(offer|search):(\d+)(.*)$/.exec(key) ?? [];
+  if (key.startsWith("digest:")) return "Summary for the group";
   return kind ? `Home ${kind} #${id}${extra ? ` (${plain(extra).toLowerCase()})` : ""}` : key;
 }
 
