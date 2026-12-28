@@ -234,7 +234,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
       )}
 
       {showExperiences && <section id="home-sharing-experiences" className="mt-5 scroll-mt-6 sm:mt-7">
-        <h2 className="v6-h2">Home-sharing experiences.</h2>
+        <h2 className="v6-h2">Home sharing experiences.</h2>
         <p className="mt-2 text-sm text-ink-muted">
           {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
           {" · "}{reviews.length} published {reviews.length === 1 ? "review" : "reviews"}
