@@ -8,6 +8,24 @@ const petrol = "#164b4b", gold = "#f3c269", roof = "#d59b45", wall = "#f4e3ba";
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (value: number) => { const v = clamp(value); return v * v * (3 - 2 * v); };
 
+/** The golden heart, 11 by 10 pixels. */
+export function drawGoldenHeart(c: CanvasRenderingContext2D, x: number, y: number) {
+  const rect = (left: number, top: number, w: number, h: number, colour: string) => {
+    c.fillStyle = colour;
+    c.fillRect(Math.round(left), Math.round(top), w, h);
+  };
+  const rows = [[1, 3], [0, 11], [0, 11], [0, 11], [0, 11], [1, 9], [2, 7], [3, 5], [4, 3], [5, 1]];
+  rows.forEach(([offset, length], row) => {
+    rect(x + offset, y + row, length, 1, petrol);
+    if (row === 0) rect(x + 7, y, 3, 1, petrol);
+  });
+  rect(x + 1, y + 1, 3, 1, "#fbc44f"); rect(x + 7, y + 1, 3, 1, "#fbc44f");
+  rect(x + 1, y + 2, 9, 3, "#fbc44f");
+  rect(x + 2, y + 5, 7, 1, "#fbc44f"); rect(x + 3, y + 6, 5, 1, "#fbc44f");
+  rect(x + 4, y + 7, 3, 1, "#fbc44f"); rect(x + 5, y + 8, 1, 1, "#fbc44f");
+  rect(x + 2, y + 2, 2, 1, "#fff0af"); rect(x + 2, y + 3, 1, 1, "#fff0af");
+}
+
 /** The lion brings the golden heart home and the windows light up. Drawn at native pixel resolution. */
 export function drawSupportScene(c: CanvasRenderingContext2D, lion: HTMLImageElement, width: number, time: number) {
   const t = Math.min(time, SUPPORT_SCENE_DURATION);
@@ -24,16 +42,7 @@ export function drawSupportScene(c: CanvasRenderingContext2D, lion: HTMLImageEle
       rect(x, y + 1, 5, 2, gold); rect(x + 1, y + 3, 3, 1, gold); rect(x + 2, y + 4, 1, 1, gold);
       return;
     }
-    const rows = [[1, 3], [0, 11], [0, 11], [0, 11], [0, 11], [1, 9], [2, 7], [3, 5], [4, 3], [5, 1]];
-    rows.forEach(([offset, length], row) => {
-      rect(x + offset, y + row, length, 1, petrol);
-      if (row === 0) rect(x + 7, y, 3, 1, petrol);
-    });
-    rect(x + 1, y + 1, 3, 1, "#fbc44f"); rect(x + 7, y + 1, 3, 1, "#fbc44f");
-    rect(x + 1, y + 2, 9, 3, "#fbc44f");
-    rect(x + 2, y + 5, 7, 1, "#fbc44f"); rect(x + 3, y + 6, 5, 1, "#fbc44f");
-    rect(x + 4, y + 7, 3, 1, "#fbc44f"); rect(x + 5, y + 8, 1, 1, "#fbc44f");
-    rect(x + 2, y + 2, 2, 1, "#fff0af"); rect(x + 2, y + 3, 1, 1, "#fff0af");
+    drawGoldenHeart(c, x, y);
   }
 
   function windowPane(x: number, y: number, w: number, h: number, lit: boolean) {

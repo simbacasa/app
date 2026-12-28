@@ -1,3 +1,5 @@
+import { drawGoldenHeart } from "@/lib/support-scene";
+
 // Choreography from the approved My Posts prototype. Draw at native pixel resolution.
 const W = 240;
 export const sceneHeight = 82;
@@ -282,100 +284,73 @@ function search(c, w, t, sprite) {
     if (lens)
         floatingLens(c, X(Math.round(lens.x)), Math.round(lens.y), lens.scale);
 }
-const heartRows = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
-function heart(c, x, y, color) { heartRows.forEach((row, dy) => { for (let dx = 0; dx < row.length; dx++)
-    if (row[dx] === '#')
-        rect(c, x + dx, y + dy, 1, 1, color); }); rect(c, x + 1, y + 1, 2, 1, '#f4c9a0'); }
-function mug(c, x, y, color, t) {
-    rect(c, x, y, 6, 6, color);
-    rect(c, x, y, 6, 1, '#f4e3ba');
-    rect(c, x + 6, y + 1, 2, 3, color);
-    const drift = Math.floor(t * 3) % 4;
-    rect(c, x + 1 + (drift % 2), y - 3 - drift, 1, 2, '#f4ecd6');
-    rect(c, x + 4 - (drift % 2), y - 5 - drift, 1, 2, '#f4ecd6');
+// The room reuses the lamp, rug, tea table, cups and pictures of the joining scenes (application-journey-art.tsx).
+function lamp(c, x, y) {
+    const r = (dx, dy, w, h, color) => rect(c, x + dx, y + dy, w, h, color);
+    r(17, 25, 2, 30, '#7d664c'); r(13, 54, 10, 3, '#7d664c'); r(11, 57, 14, 1, '#b8a78c');
+    r(12, 16, 12, 2, '#af864b'); r(10, 18, 16, 3, '#d2a15a'); r(8, 21, 20, 7, '#e2b875');
+    r(6, 28, 24, 2, '#9f794a'); r(12, 20, 12, 7, '#efd6a2'); r(9, 28, 18, 1, '#d9b477');
 }
-function cityWindow(c, x) {
-    rect(c, x, 7, 46, 33, '#e6dcc0');
-    rect(c, x + 2, 9, 42, 29, P.dark);
-    for (let y = 11; y < 36; y += 5)
-        rect(c, x + 4, y, 38, 5, blend('#8f9fbd', '#efc09a', (y - 11) / 20));
-    rect(c, x + 6, 27, 11, 9, '#6f8791');
-    rect(c, x + 17, 23, 9, 13, '#7d939a');
-    rect(c, x + 29, 26, 12, 10, '#6f8791');
-    for (const [dx, y] of [[106, 30], [116, 26], [119, 30], [129, 29], [134, 32]])
-        rect(c, x + dx - 97, y, 2, 2, '#f3c269');
-    rect(c, x + 22, 9, 2, 29, P.dark);
-    rect(c, x - 2, 39, 50, 3, '#e6dcc0');
-    rect(c, x - 1, 42, 48, 1, '#a9b397');
+function teaTable(c, x, y, t) {
+    const r = (dx, dy, w, h, color) => rect(c, x + dx, y + dy, w, h, color);
+    r(5, 4, 4, 11, '#7d664c'); r(34, 4, 4, 11, '#7d664c'); r(5, 13, 4, 3, '#a28160'); r(34, 13, 4, 3, '#a28160');
+    r(2, 2, 39, 4, '#7d664c'); r(0, 0, 43, 4, '#ba9b73'); r(2, 1, 39, 1, '#d1b28b');
+    const steam = Math.floor(t * 2) % 3;
+    for (const dx of [7, 26]) {
+        r(dx, -1, 10, 1, '#927655'); r(dx + 1, -6, 7, 5, '#f8e9ca'); r(dx + 2, -6, 5, 1, '#ad7f51');
+        r(dx + 8, -5, 2, 1, '#f8e9ca'); r(dx + 9, -4, 1, 1, '#f8e9ca'); r(dx + 3, -1, 5, 1, '#c5ad84');
+        r(dx + 3, -9 - steam, 1, 2, '#fff7e4'); r(dx + 4, -11 - steam, 1, 2, '#fff7e4');
+    }
+}
+function rug(c, x, y) {
+    rect(c, x + 4, y, 121, 1, '#c7a583');
+    rect(c, x, y + 1, 129, 9, '#c7a583');
+    rect(c, x + 4, y + 10, 121, 1, '#c7a583');
+    rect(c, x + 4, y + 2, 121, 7, '#e9d8bd');
+    rect(c, x + 6, y + 3, 2, 5, '#d2b998');
+    rect(c, x + 121, y + 3, 2, 5, '#d2b998');
+}
+function framedHeart(c, x, y, shown) {
+    rect(c, x, y, 24, 17, '#ab8b6b');
+    rect(c, x + 2, y + 2, 20, 13, '#f1e4c9');
+    if (shown)
+        drawGoldenHeart(c, x + 6, y + 3);
+}
+function pictureAndShelf(c, x, y) {
+    const r = (dx, dy, w, h, color) => rect(c, x + dx, y + dy, w, h, color);
+    r(2, 0, 24, 21, '#9c7d60'); r(4, 2, 20, 17, '#f1e4c9'); r(7, 5, 14, 10, '#9ab9ac'); r(8, 11, 12, 4, '#648b83'); r(16, 6, 3, 3, '#e4bb9e');
+    r(0, 25, 44, 3, '#ab8b6b'); r(6, 19, 20, 6, '#658e77'); r(8, 20, 16, 3, '#ead9b5');
+    r(33, 17, 9, 8, '#c69777'); r(32, 16, 11, 2, '#a77b5c'); r(37, 7, 2, 9, '#658e77'); r(32, 9, 5, 3, '#8da98d'); r(39, 6, 5, 4, '#86a78a');
 }
 function experience(c, w, t, sprite) {
     const o = Math.round((w - W) / 2), X = x => o + x;
-    // An evening indoors: sage wall, wooden floor and a dusky window.
-    rect(c, 0, 0, w, 62, '#c3cdb4');
-    for (let x = X(120) % 24 - 24; x < w; x += 24)
-        rect(c, x, 0, 1, 58, '#b9c5aa');
-    rect(c, 0, 57, w, 5, '#e6dcc0');
-    rect(c, 0, 57, w, 1, '#a9b397');
-    rect(c, 0, 62, w, 20, '#c99b6d');
-    for (let y = 62, i = 0; y < 82; y += 5, i++) {
-        rect(c, 0, y, w, 1, '#b48658');
-        for (let x = X(120 + i * 19) % 52 - 52; x < w; x += 52)
-            rect(c, x, y, 1, 5, '#b48658');
+    rect(c, 0, 0, w, 61, '#dfd0bc');
+    rect(c, 0, 61, w, 21, '#d5c5a7');
+    rect(c, 0, 61, w, 2, '#b8a88a');
+    for (let x = X(120) % 37 - 37; x < w; x += 37) {
+        rect(c, x + 6, 75, 8, 1, '#bfae8d');
+        rect(c, x + 22, 66, 5, 1, '#bfae8d');
     }
-    cityWindow(c, X(97));
+    window(c, X(97), 9, 45, 30);
+    pictureAndShelf(c, X(18), 14);
+    lamp(c, X(206), 6);
+    plant(c, X(-3), 66);
     // Wide screens also show a second window and the way in.
-    cityWindow(c, X(-96));
-    rect(c, X(253), 10, 36, 52, '#e6dcc0');
-    rect(c, X(256), 13, 30, 49, '#6d7f6c');
-    rect(c, X(256), 13, 30, 2, '#5b6c5b');
-    rect(c, X(256), 57, 30, 5, '#b48658');
-    // Bookshelf and floor lamp frame the pair.
-    rect(c, X(4), 22, 34, 42, '#7d553a');
-    for (const y of [25, 38, 51]) {
-        rect(c, X(7), y, 28, 10, '#5f4030');
-        for (const [x, bw, h, col] of [[8, 4, 8, '#72968d'], [13, 3, 7, '#f3c269'], [17, 5, 9, '#c0694a'], [23, 3, 6, '#f1e7c9'], [27, 4, 8, '#a9c2bd']])
-            rect(c, X(7 + (x - 7 + y) % 24), y + 10 - h, bw, h, col);
-    }
-    rect(c, X(217), 24, 2, 40, P.dark);
-    rect(c, X(211), 63, 14, 2, P.dark);
-    poly(c, [[X(212), 13], [X(224), 13], [X(229), 26], [X(207), 26]], P.gold);
-    rect(c, X(207), 25, 22, 1, '#d59b45');
-    plant(c, X(-32), 66);
+    window(c, X(-88), 9, 45, 30);
+    rect(c, X(253), 10, 36, 52, '#c4a78a');
+    rect(c, X(256), 13, 30, 49, '#8f7f69');
+    rect(c, X(256), 57, 30, 5, '#b8a88a');
     plant(c, X(298), 66);
-    // Framed memories: the last one joins the wall during each visit.
-    const hung = t >= 6.4 && t < 12.2;
-    for (const [x, y, shown, col] of [[56, 12, true, '#a9c2bd'], [76, 19, true, '#e7bfa1'], [168, 12, hung, '#f7d68a']]) {
-        if (!shown)
-            continue;
-        rect(c, X(x + 1), y + 1, 15, 18, '#a3ae93');
-        rect(c, X(x), y, 15, 18, '#f9f3e3');
-        rect(c, X(x + 2), y + 2, 11, 10, col);
-        rect(c, X(x + 6), y - 1, 3, 2, '#d59b45');
-        if (x === 168)
-            heart(c, X(x + 4), y + 4, '#c0694a');
-        else {
-            rect(c, X(x + 4), y + 7, 3, 5, P.gold);
-            rect(c, X(x + 8), y + 7, 3, 5, '#c9824a');
-        }
-    }
-    // Rug and a low table with two mugs.
-    rect(c, X(58), 69, 124, 9, '#72968d');
-    rect(c, X(61), 70, 118, 7, '#a9c2bd');
-    rect(c, X(64), 72, 112, 1, '#f4e3ba');
-    rect(c, X(64), 75, 112, 1, '#f4e3ba');
-    rect(c, X(105), 56, 30, 3, '#986c48');
-    rect(c, X(105), 56, 30, 1, '#c28c57');
-    rect(c, X(108), 59, 2, 13, '#7d553a');
-    rect(c, X(130), 59, 2, 13, '#7d553a');
-    mug(c, X(110), 50, '#c0694a', t);
-    if (t >= 3.4 && t < 11)
-        mug(c, X(122), 50, P.dark, t + .6);
-    // The host waits at home. A guest walks in, stays for tea and heads off again.
+    // During each visit the picture on the wall gets its heart.
+    framedHeart(c, X(163), 13, t >= 6.4 && t < 12.2);
+    rug(c, X(55), 68);
+    teaTable(c, X(98), 56, t);
+    // The host waits at home. A guest comes in, stays for tea and heads off again.
     const together = t >= 3.8 && t < 10;
-    rect(c, X(72), 71, 26, 2, '#7f9f95');
-    lion(c, sprite, X(64), together ? 47 : 45, together ? 5 : 0, Math.floor(t * 4) % 6, 1);
-    // Comes in through the door, which sits just outside a narrow picture.
-    const seat = 136, away = 286;
+    rect(c, X(66), 71, 26, 2, '#c7ae8f');
+    lion(c, sprite, X(58), together ? 49 : 47, together ? 5 : 0, Math.floor(t * 4) % 6, 1);
+    // The door sits just outside a narrow picture.
+    const seat = 142, away = 286;
     let gx = seat, row = 5, frame = Math.floor(t * 4 + 3) % 6, face = -1;
     if (t < 3.4) {
         gx = away + (seat - away) * t / 3.4;
@@ -395,12 +370,12 @@ function experience(c, w, t, sprite) {
     c.beginPath();
     c.rect(0, 0, X(286), sceneHeight);
     c.clip();
-    rect(c, X(gx + 6), 71, 26, 2, gx > 150 ? '#a97b50' : '#7f9f95');
-    lion(c, sprite, X(gx), row === 5 ? 47 : 45, row, frame, face);
+    rect(c, X(gx + 6), 71, 26, 2, gx > 150 ? '#b8a88a' : '#c7ae8f');
+    lion(c, sprite, X(gx), row === 5 ? 49 : 47, row, frame, face);
     c.restore();
     if (t >= 5 && t < 6.4) {
         const rise = ease((t - 5) / 1.4);
-        heart(c, X(Math.round(117 + 55 * rise)), Math.round(42 - 26 * rise), '#c0694a');
+        drawGoldenHeart(c, X(114 + 55 * rise), 38 - 22 * rise);
     }
 }
 /**
