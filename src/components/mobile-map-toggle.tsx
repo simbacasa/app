@@ -8,6 +8,7 @@ import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { ListingPhotograph } from "@/components/listing-photograph";
+import { coverPosition } from "@/lib/property-details";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { pageScrollRegion } from "@/lib/app-scroll";
@@ -143,7 +144,7 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
         <Link href={{ pathname: `/listing/${listing.id}`, query: { fromSearch: searchUrl } }} className="flex gap-3 p-3">
           <div className="w-20 shrink-0 self-start rounded-lg bg-paper border border-line overflow-hidden">
             {listing.coverPhotoKey ? (
-              <ListingPhotograph src={photoUrl(listing.coverPhotoKey, 400)} alt=""
+              <ListingPhotograph src={photoUrl(listing.coverPhotoKey, 400)} position={coverPosition(listing.coverFraming)} alt=""
                    className="block aspect-square w-full object-cover" />
             ) : (
               <IllustratedHomeOffer city={listing.city} country={listing.country} compact />

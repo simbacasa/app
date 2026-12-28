@@ -21,7 +21,7 @@ import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { Suspense } from "react";
 import { utilityLabels } from "@/lib/utilities";
-import { amenityLabels, retainedHomeFeatures, type HomeAmenity } from "@/lib/property-details";
+import { amenityLabels, coverPosition, retainedHomeFeatures, type HomeAmenity } from "@/lib/property-details";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listings, users } from "@/db/schema";
@@ -296,7 +296,7 @@ export default async function ListingPage({ params, searchParams }: {
 
         <div className={`${styles.media} ${styles.frame}`}>
           {photos.length > 0 ? (
-            <PhotoCarousel editorial preserveProportions aspectClass="aspect-[3/2]"
+            <PhotoCarousel editorial aspectClass="aspect-[4/3]" coverPosition={coverPosition(listing.propertyDetails?.coverFraming)}
               urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale} />
           ) : (
             <IllustratedHomeOffer city={listing.city} country={listing.country} />

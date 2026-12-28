@@ -5,6 +5,7 @@ import { formatDay, formatRange } from "@/lib/dates";
 import { reviewWindowDays, type MemberArrangement } from "@/lib/home-sharing-experiences";
 import { photoUrl } from "@/lib/photos";
 import { stayLine, stayMoment } from "@/lib/stay-line";
+import { coverPosition } from "@/lib/property-details";
 import { ListingPhotograph, MissingListingPhotograph } from "./listing-photograph";
 import { RecordOwnStay } from "./record-own-stay";
 import { Notification } from "./v6/notification";
@@ -62,7 +63,7 @@ export function MyPostExperiences({ arrangements, locale, today, canAdd }: Props
         className={`grid min-w-0 items-start gap-3 p-2 hover:bg-paper focus-visible:bg-paper ${cancelled ? "grid-cols-[4rem_minmax(0,1fr)]" : "grid-cols-[clamp(6rem,30vw,8rem)_minmax(0,1fr)]"}`}>
         <span data-sticker-art className="block min-w-0">
           {arrangement.photo_key
-            ? <ListingPhotograph src={photoUrl(arrangement.photo_key, 400)} className={photoClassName} locale={locale} />
+            ? <ListingPhotograph src={photoUrl(arrangement.photo_key, 400)} position={coverPosition(arrangement.photo_framing)} className={photoClassName} locale={locale} />
             : <MissingListingPhotograph className={photoClassName} locale={locale} />}
         </span>
         <span className="block min-w-0 [overflow-wrap:anywhere]">

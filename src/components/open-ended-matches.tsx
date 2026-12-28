@@ -5,6 +5,7 @@ import type { HousingRequest } from "@/lib/requests";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { approximatePrices, formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { photoUrl } from "@/lib/photos";
+import { coverPosition } from "@/lib/property-details";
 
 export async function OpenEndedMatches({ request, locale, filters, browsing = false }: { request: HousingRequest; locale: "en" | "de"; filters?: OpenEndedFilters; browsing?: boolean }) {
   const matches = await runOpenEndedSearch(request, { filters });
@@ -16,7 +17,7 @@ export async function OpenEndedMatches({ request, locale, filters, browsing = fa
     <ul className="mt-3 space-y-3">
       {matches.map(home => <li key={home.id} className="border border-line bg-paper p-3">
         <Link href={`/listing/${home.id}${locale === "de" ? "?lang=de" : ""}`} className="flex items-start gap-3 hover:underline">
-          {home.cover && <img src={photoUrl(home.cover, 400)} alt="" className="aspect-[4/3] w-20 shrink-0 border-4 border-paper object-cover sm:w-28" />}
+          {home.cover && <img src={photoUrl(home.cover, 400)} alt="" style={{ objectPosition: coverPosition(home.coverFraming) }} className="aspect-[4/3] w-20 shrink-0 border-4 border-paper object-cover sm:w-28" />}
           <div className="min-w-0">
             <h3 className="public-card-title text-petrol">{home.title}</h3>
             <p className="text-sm">{home.location} · {formatOpenEnded(home.startDay, home.minimumNights > 1 ? home.minimumNights : null, locale)}</p>
