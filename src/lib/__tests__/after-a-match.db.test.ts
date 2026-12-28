@@ -260,6 +260,24 @@ describe.skipIf(!hasTestDatabase)("after a match (database, fake Telegram)", () 
     expect((await change(guest, { action: "deny" })).status).toBe(409);
   });
 
+  it("lets HQ close a disagreement when the stay didn't take place", async () => {
+    await recordDates(12, 20);
+    const { arrangement_id: id } = await latest();
+    await sql`UPDATE stays SET starts_on=${today - 20},ends_on=${today - 1} WHERE arrangement_id=${id}`;
+    const lib = await import("@/lib/home-sharing-experiences");
+    await change(guest, { action: "deny" });
+    expect(await lib.submitExperience(id, host, review)).toBe("waiting");
+    expect(await lib.disputedStayCount()).toBe(1);
+    const { POST } = await import("@/app/api/admin/experiences/route");
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ action: "stay-not-counted", arrangement: id, reason: "Both say so" })) form.set(key, value);
+    expect((await POST(new Request("http://localhost/api", { method: "POST", body: form }))).status).toBe(303);
+    expect(await lib.disputedStayCount()).toBe(0);
+    expect(await lib.completedExperienceCount(guest)).toBe(0);
+    await sql`UPDATE stays SET ends_on=${today - 14} WHERE arrangement_id=${id}`;
+    expect(await lib.publishedExperiences(guest)).toEqual([]);
+  });
+
   it("keeps the stay page when the other member is suspended, without their name", async () => {
     await recordDates(12, 20);
     const { id, arrangement_id } = await latest();

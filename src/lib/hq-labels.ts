@@ -13,7 +13,7 @@ const actions: Record<string, string> = {
   "telegram-group-needs-review": "Telegram group: couldn’t change access, trying again daily",
   "telegram-group-remove-by-hand": "Telegram group: couldn’t take a deleted member out, remove them by hand",
   "stay-claim-confirm": "Recorded a guest’s stay", "stay-claim-close": "Couldn’t confirm a guest’s stay",
-  "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review", "review-writer-asked": "Asked the writer of a reported review", "review-removed": "Removed a reported review", "review-kept": "Kept a reported review", "experience-seen": "Looked at a “No”", "experience-remove-reply": "Removed a reply", "stay-counts": "Confirmed a stay took place",
+  "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review", "review-writer-asked": "Asked the writer of a reported review", "review-removed": "Removed a reported review", "review-kept": "Kept a reported review", "experience-seen": "Looked at a “No”", "experience-remove-reply": "Removed a reply", "stay-counts": "Confirmed a stay took place", "stay-not-counted": "Left out a stay that didn’t take place",
 };
 
 const plain = (value: string) => {

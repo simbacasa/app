@@ -267,10 +267,14 @@ export async function unseenNoCount() {
   return row.total;
 }
 
-/** Stays one person reviewed and the other says never happened. HQ decides whether they count. */
+/** A stay `s` one person reviewed and the other says never happened, until HQ decides whether it counts. */
+export const openDisagreement = (db: ReturnType<typeof getSql>) => db`(s.denied AND s.cancelled_at IS NULL
+  AND EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=s.arrangement_id)
+  AND NOT EXISTS (SELECT 1 FROM hq_audit a WHERE a.action='stay-not-counted' AND a.target=s.arrangement_id::text))`;
+
 export async function disputedStayCount() {
-  const [row] = await getSql()<{ total: number }[]>`SELECT count(DISTINCT s.arrangement_id)::integer AS total FROM stays s
-    WHERE s.denied AND s.cancelled_at IS NULL AND EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=s.arrangement_id)`;
+  const db = getSql();
+  const [row] = await db<{ total: number }[]>`SELECT count(DISTINCT s.arrangement_id)::integer AS total FROM stays s WHERE ${openDisagreement(db)}`;
   return row.total;
 }
 
