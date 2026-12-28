@@ -241,7 +241,7 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
         (typeof snapshot.cityHint === "string" ? snapshot.cityHint : typeof snapshot.suggestedCity === "string" ? snapshot.suggestedCity : "");
       const title = kind === "offer" && typeof snapshot.title === "string" && snapshot.title.trim()
         ? snapshot.title : kind === "search" && location ? `Looking for a home in ${location}` :
-          kind === "offer" ? "Untitled Home Offer" : "Unfinished Home Search";
+          kind === "offer" ? "Untitled home offer" : "Unfinished home search";
       const photo = Array.isArray(snapshot.photoKeys) && typeof snapshot.photoKeys[0] === "string" ? snapshot.photoKeys[0] : null;
       const framing = propertyDetailsSchema.shape.coverFraming.safeParse(
         snapshot.propertyDetails && typeof snapshot.propertyDetails === "object" && "coverFraming" in snapshot.propertyDetails

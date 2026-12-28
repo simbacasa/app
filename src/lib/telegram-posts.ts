@@ -268,7 +268,7 @@ async function deleteOrStrike(chatId: string, messageId: number, key: PostKey) {
     await botCall("editMessageText", {
       chat_id: chatId, message_id: messageId,
       reply_markup: { inline_keyboard: [] }, link_preview_options: { is_disabled: true },
-      text: key.includes("search:") ? "This home search is closed." : "This place is no longer available.",
+      text: key.includes("search:") ? "This home search is closed." : "This home is no longer available.",
     }).catch((e) => { if (!isMessageGone(e)) throw e; });
   }
 }

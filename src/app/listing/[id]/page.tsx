@@ -266,7 +266,7 @@ export default async function ListingPage({ params, searchParams }: {
       {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}
       {listing.status === "taken" && (
         <p className="card bg-paper px-4 py-3 mb-6 text-sm text-ink-soft">
-          This place has been taken. It&apos;s kept here for reference.
+          This home has been taken. It&apos;s kept here for reference.
         </p>
       )}
 

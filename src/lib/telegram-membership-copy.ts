@@ -44,7 +44,7 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
           : `Your payment hasn't gone through yet. Your posts stay online until ${grace}. Please check your payment details before then.`)
         : (de ? `Deine Beiträge bleiben bis zum ${grace} online. Mit einer neuen Mitgliedschaft bleiben sie auch danach sichtbar.`
           : `Your posts stay online until ${grace}. Renew your membership to keep them up after that.`), membership, "/profile/membership"],
-    hidden: [de ? "Deine Beiträge machen eine kleine Pause." : "Your posts are taking a little break.",
+    hidden: [de ? "Deine Beiträge sind vorerst ausgeblendet." : "Your posts are hidden for now.",
       de ? `Wir haben ${d.count === 1 ? "einen" : d.count} deiner Beiträge ausgeblendet und für dich gespeichert. ${d.unpaid ? "Sobald deine Zahlung eingegangen ist," : "Mit einer aktiven Mitgliedschaft"} ${d.count === 1 ? "kann er" : "können sie"} wieder online gehen, wenn die Termine noch passen.`
         : `We've hidden ${d.count === 1 ? "one" : d.count} of your posts and saved ${d.count === 1 ? "it" : "them"} for you. ${d.count === 1 ? "It" : "They"} can go back online ${d.unpaid ? "once your payment goes through" : "when you renew your membership"}, as long as the dates still work.`, posts, "/my-listings"],
     reactivated: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
@@ -64,7 +64,7 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
         : `Thanks for being part of our launch! From ${end}, new posts will need an annual membership from €20. The posts you've already published during our launch stay free. You can still browse and connect without a membership.`, explore, "/membership"],
     transition: [de ? "Auf das nächste Kapitel! ☀️" : "Here's to the next chapter! ☀️",
       de ? "Die kostenlose Phase für neue Beiträge ist vorbei. Du kannst weiterhin stöbern und andere Mitglieder kontaktieren."
-        : "The free publishing period has ended. You can still browse and contact members without a publishing membership.", de ? "Wie es weitergeht" : "What's next", "/membership"],
+        : "The free publishing period has ended. You can still browse and contact members without a membership.", de ? "Wie es weitergeht" : "What's next", "/membership"],
     combinedOffer: [de ? "Danke für deinen Beitrag! 🦁" : "Thanks for your roar! 🦁",
       (de ? "Deine Mitgliedschaft ist aktiv und dein Zuhause ist auf dem NoticeGlobe!" : "Your membership is active and your home is on the NoticeGlobe!")
         + (d.title ? `\n\n${d.title}` : ""), de ? "Meinen Beitrag ansehen" : "View my post", `/listing/${d.id}`],

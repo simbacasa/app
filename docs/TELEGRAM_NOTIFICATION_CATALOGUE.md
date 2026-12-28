@@ -310,7 +310,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 ### English
 
-**Your posts are taking a little break.**
+**Your posts are hidden for now.**
 
 We've hidden 2 of your posts and saved them for you. They can go back online when your membership is active and the dates are still valid.
 
@@ -318,7 +318,7 @@ Button **My posts** · `/my-listings`
 
 ### Deutsch
 
-**Deine Beiträge machen eine kleine Pause.**
+**Deine Beiträge sind vorerst ausgeblendet.**
 
 Wir haben 2 deiner Beiträge ausgeblendet. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen.
 
