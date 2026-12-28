@@ -2219,7 +2219,9 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   --publishing-entry-height: min(35rem, max(0px, calc(var(--compact-available-height) - 7rem)));
 }
 
-/* Longer forms fill a phone's screen. While its keyboard is open, only the
+.window-back { display: none; }
+
+/* Tall windows fill a phone's screen. While its keyboard is open, only the
    title bar stays and the rest of the space goes to the field. */
 @media (width < 640px), (max-height: 480px) and (orientation: landscape) {
   dialog[data-writing-window].member-window {
@@ -2250,6 +2252,37 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   dialog[data-writing-window] [data-dialog-footer] {
     padding-block-end: max(0.5rem, env(safe-area-inset-bottom));
   }
+
+  /* A window over another one says where closing leads. */
+  dialog[data-writing-window][data-nested] .window-back { display: inline-flex; }
+  dialog[data-writing-window][data-nested] .window-title-icon { display: none; }
+
+  dialog[data-writing-window].rules-clipboard-dialog {
+    inset: 0;
+    margin: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100dvh;
+    max-block-size: none;
+  }
+
+  dialog[data-writing-window] .rules-clipboard {
+    block-size: 100%;
+    max-block-size: none;
+    padding-block: calc(1.5rem + env(safe-area-inset-top)) max(0.5625rem, env(safe-area-inset-bottom));
+    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+    filter: none;
+  }
+
+  dialog[data-writing-window] .rules-clipboard-clip { inset-block-start: calc(0.1875rem + env(safe-area-inset-top)); }
+  /* The buttons keep a row of their own, so the text never runs below them. */
+  dialog[data-writing-window] .rules-clipboard > div:last-child {
+    flex: 1;
+    padding-block-start: 3rem;
+    background-image: var(--v3-grain), var(--v3-fibre);
+  }
+  dialog[data-writing-window] .rules-clipboard-close { inset-block-start: 0.25rem; inset-inline-end: 0.25rem; }
+  dialog[data-writing-window] .rules-clipboard-paper { flex: 1; background-image: none; }
 
   @supports (field-sizing: content) {
     dialog[data-writing-window] textarea.field:not([class*="field-sizing"]) {
@@ -2740,8 +2773,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   text-align: left;
   color: var(--color-petrol);
   font: 1.125rem/1.1 var(--font-retro);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .explore-location-panel {
@@ -2792,7 +2823,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     border: 1px solid var(--color-petrol);
     background: var(--color-petrol-tint);
     padding-inline: 12px;
-    text-decoration: none;
   }
 }
 

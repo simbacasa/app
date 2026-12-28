@@ -4,7 +4,7 @@ import { trackApplicationSubmitted } from "@/lib/launch-analytics";
 
 import { applicationSavedKey } from "@/components/v6/application-transmission";
 import { IdPhotoPrivacy } from "@/components/id-photo-privacy";
-import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -35,7 +35,7 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const inputId = useId();
-  const privacyDialog = useRef<HTMLDialogElement>(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const camera = useRef<MediaStream | null>(null);
   const cameraRequest = useRef(0);
@@ -259,27 +259,19 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
       <button type="button" className="v6-link inline-flex min-h-11 items-center text-sm" aria-haspopup="dialog"
               onClick={() => {
                 if (cameraState !== null) closeCamera();
-                privacyDialog.current?.showModal();
+                setPrivacyOpen(true);
               }}>
         {de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
       </button>
-      <dialog ref={privacyDialog} aria-labelledby={`${inputId}-privacy`}
-              className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-hidden border border-petrol bg-background text-ink shadow-[3px_3px_0_var(--color-line-strong)] backdrop:bg-ink/40">
-        <div className="flex max-h-[calc(85dvh-2px)] flex-col">
-          <div className="shrink-0">
-            <WindowTitleBar label={<span id={`${inputId}-privacy`}>{de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}</span>} />
-          </div>
-          <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 text-sm leading-relaxed text-ink-muted">
-            <IdPhotoPrivacy de={de} />
-          </div>
-          <div className="shrink-0 border-t border-line px-5 py-3">
-            <button type="button" className="btn btn-secondary gap-1" onClick={() => privacyDialog.current?.close()}>
-              <BackChevron />
-              {de ? "Zurück" : "Back"}
-            </button>
-          </div>
-        </div>
-      </dialog>
+      {privacyOpen && <RetroDialog lockScroll title={de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
+        onClose={() => setPrivacyOpen(false)} closeLabel={de ? "Dialog schließen" : "Close dialog"}
+        bodyClassName="space-y-3 px-5 py-5 text-sm leading-relaxed text-ink-muted"
+        footer={<button type="button" className="btn btn-secondary gap-1" onClick={() => setPrivacyOpen(false)}>
+          <BackChevron />
+          {de ? "Zurück" : "Back"}
+        </button>}>
+        <IdPhotoPrivacy de={de} />
+      </RetroDialog>}
       {error && <RetroError>{error}</RetroError>}
       <div className="flex flex-wrap justify-between gap-2">
         {slot === "selfie" ? (

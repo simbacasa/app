@@ -2,17 +2,27 @@
 
 import { PixelIcon } from "@/components/brand/v2/analog";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageScrollRegion } from "@/lib/app-scroll";
 import { followKeyboard } from "@/lib/typing-room";
+import { openWindow } from "@/lib/window-history";
+import { BackChevron } from "./back-link";
+import { LionSeal } from "./lion-seal";
 import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", writing = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
+  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", writing = false, page = false, keepsText = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
 }: {
-  /** A longer form: fills a phone's screen, and only the title bar stays while the keyboard is open. */
+  /**
+   * Fills a phone's screen. For steps with a text field and steps that need more than about 60% of that screen.
+   * Shorter steps stay a small pop-up, so that they don't leave most of the screen empty.
+   */
   writing?: boolean;
+  /** The window is a page of its own, so closing it leaves the page. */
+  page?: boolean;
+  /** Closing doesn't lose the text, or the window asks about it itself. */
+  keepsText?: boolean;
   wide?: boolean;
   lockScroll?: boolean;
   fullscreen?: boolean;
@@ -40,6 +50,26 @@ export function RetroDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [discarding, setDiscarding] = useState(false);
+  /** What was in each text before someone changed it. */
+  const texts = useRef(new Map<HTMLTextAreaElement, string>());
+
+  function requestClose() {
+    if (busy) return;
+    const unsent = !keepsText && [...texts.current].some(([field, before]) => field.isConnected && field.value.trim() && field.value !== before);
+    if (unsent) setDiscarding(true);
+    else onClose();
+  }
+
+  const latest = useRef({ busy, requestClose });
+  useEffect(() => { latest.current = { busy, requestClose }; });
+  const history = useRef<ReturnType<typeof openWindow> | null>(null);
+  useEffect(() => {
+    const opened = openWindow({ page, busy: () => latest.current.busy, close: () => latest.current.requestClose() });
+    history.current = opened;
+    ref.current?.toggleAttribute("data-nested", opened.nested);
+    return () => opened.remove();
+  }, [page]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -81,9 +111,15 @@ export function RetroDialog({
     if (writing && ref.current) return followKeyboard(ref.current);
   }, [writing]);
 
-  return (
+  return <>
     <dialog
       ref={ref}
+      onFocus={(event) => {
+        const field = event.target;
+        if (field instanceof HTMLTextAreaElement && !texts.current.has(field)) texts.current.set(field, field.value);
+      }}
+      onInput={() => history.current?.hold()}
+      onPointerDown={() => history.current?.resume()}
       data-writing-window={writing || undefined}
       aria-labelledby={clipboard ? undefined : titleId}
       aria-label={clipboard ? title : undefined}
@@ -91,25 +127,34 @@ export function RetroDialog({
         // File inputs also emit a bubbling cancel when their native picker closes.
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (!busy) onClose();
+        requestClose();
+      }}
+      onClose={(event) => {
+        // Android closes a window by itself when someone goes back twice.
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
+        event.currentTarget.showModal();
+        requestClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
       // A dialog can be opened from centred or pixel-font controls. It must not inherit their text style.
       className={`text-left font-sans text-base font-normal whitespace-normal ${clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] ${softBackdrop ? "backdrop:bg-ink/30" : "backdrop:bg-ink/50"}`}`}
     >
       {clipboard ? (
-        <Clipboard close={<RetroWindowCloseButton label={closeLabel} onClose={onClose} autoFocus
-          className="rules-clipboard-close absolute right-1 top-1 z-10" />}>
+        <Clipboard close={<>
+          <WindowBackButton onClick={requestClose} className="absolute left-1 top-1 z-10" />
+          <RetroWindowCloseButton label={closeLabel} onClose={requestClose} autoFocus
+            className="rules-clipboard-close absolute right-1 top-1 z-10" />
+        </>}>
           {children}
         </Clipboard>
       ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
-        <WindowTitleBar className={compactTitleBar ? "shrink-0 !py-0.5" : "shrink-0"} icon={titleIcon}
+        <WindowTitleBar className={compactTitleBar ? "shrink-0 !py-0.5" : "shrink-0"} icon={<><WindowBackButton onClick={requestClose} disabled={busy} /><span className="window-title-icon contents">{titleIcon ?? <LionSeal size={28} />}</span></>}
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={titleAction
-            ? <div className="flex shrink-0 items-center gap-2">{titleAction}<RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus /></div>
-            : <RetroWindowCloseButton label={closeLabel} onClose={onClose} disabled={busy} autoFocus />}
+            ? <div className="flex shrink-0 items-center gap-2">{titleAction}<RetroWindowCloseButton label={closeLabel} onClose={requestClose} disabled={busy} autoFocus /></div>
+            : <RetroWindowCloseButton label={closeLabel} onClose={requestClose} disabled={busy} autoFocus />}
         />
         {subheader && <div data-dialog-subheader className="shrink-0 border-b border-line px-4 py-2 sm:px-6">{subheader}</div>}
         <div data-dialog-body className={`min-h-0 overflow-y-auto overscroll-contain ${framed && !compactFrame ? "flex-1" : ""} ${bodyClassName}`}>
@@ -118,7 +163,22 @@ export function RetroDialog({
         {footer && <div data-dialog-footer className={`shrink-0 border-t border-line-strong bg-paper px-4 sm:px-5 ${compactFooter ? "py-2" : "py-3"} ${footerClassName}`}>{footer}</div>}
       </div>}
     </dialog>
-  );
+    {discarding && <RetroDialog title="Discard your text?" onClose={() => setDiscarding(false)} compactFooter closeLabel="Keep writing"
+      footer={<div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary" type="button" onClick={() => setDiscarding(false)}>Keep writing</button>
+        <button className="btn btn-secondary" type="button" onClick={() => { setDiscarding(false); onClose(); }}>Discard</button>
+      </div>}>
+      <p>What you’ve written isn’t saved yet.</p>
+    </RetroDialog>}
+  </>;
+}
+
+/** Only shows on phones, in a full-screen window that covers another one. */
+function WindowBackButton({ onClick, disabled, className = "" }: { onClick: () => void; disabled?: boolean; className?: string }) {
+  return <button type="button" aria-label="Back" disabled={disabled} onClick={onClick}
+    className={`window-back btn btn-secondary size-[44px] shrink-0 !p-0 !min-h-11 !min-w-11 !rounded-none ${className}`}>
+    <BackChevron />
+  </button>;
 }
 
 

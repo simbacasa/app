@@ -114,6 +114,12 @@ export function accommodationQuote(offer: Prices & AccommodationCosts, stay: Sta
 }
 
 export const unknownRecurringCostCopy = {
-  en: "Comparison covers rent only. Mandatory costs outside rent could not be calculated.",
-  de: "Der Vergleich berücksichtigt nur die Miete. Verpflichtende Zusatzkosten konnten nicht berechnet werden.",
+  en: "Only the rent was compared. Ask the host about other costs.",
+  de: "Nur die Miete wurde verglichen. Frag nach weiteren Kosten.",
+};
+
+/** The same, for the host whose post leaves the costs open. */
+export const ownUnknownCostCopy = {
+  en: "Only the rent was compared. Your post doesn’t say what the other costs are.",
+  de: "Nur die Miete wurde verglichen. In deinem Beitrag fehlen die weiteren Kosten.",
 };

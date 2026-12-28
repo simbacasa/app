@@ -5,6 +5,7 @@ import { LegalLanguageSelector } from "./legal-language-selector";
 import { RetroError } from "./v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
 import { useRouter } from "next/navigation";
+import { leaveWindow } from "@/lib/window-history";
 import Link from "next/link";
 import { PixelScene } from "./pixel-scene";
 import { drawGoodbyeScene, GOODBYE_SCENE_DURATION, GOODBYE_SCENE_HEIGHT, GOODBYE_SCENE_MIN_WIDTH } from "@/lib/goodbye-scene";
@@ -62,7 +63,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
   }
   const title = withdraw ? (de ? "Vertrag widerrufen" : "Withdraw from contract")
     : (de ? "Verträge hier kündigen" : "Cancel membership");
-  const dismiss = () => onDismiss ? onDismiss(Boolean(receipt)) : router.replace(back);
+  const dismiss = () => onDismiss ? onDismiss(Boolean(receipt)) : leaveWindow(() => router.replace(back));
   const actions = <div lang={locale} className="flex flex-wrap items-center justify-between gap-2">
     {onDismiss ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={dismiss}>
       {de ? "‹ Zurück" : "‹ Back"}
@@ -136,7 +137,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
       </div>
   );
   if (inline) return <div className="space-y-3 text-left">{content}{actions}</div>;
-  return <RetroDialog title={title} onClose={dismiss} busy={busy} framed writing compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
+  return <RetroDialog title={title} onClose={dismiss} busy={busy} framed writing page compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
     bodyClassName="px-4 py-3 sm:px-5"
     closeLabel={de ? "Dialog schließen" : "Close dialog"} footer={actions}
     titleAction={!receipt && <LegalLanguageSelector locale={locale} disabled={busy} onChange={onLanguageChange} titleBar />}>{content}</RetroDialog>;

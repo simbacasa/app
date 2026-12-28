@@ -6,6 +6,7 @@ import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
 import { exploreRadius } from "@/lib/explore-radius";
 import { postPrefillQuery } from "@/lib/post-prefill";
+import { postEditorHref } from "@/lib/my-posts-navigation";
 import Link from "next/link";
 import { PersonRow } from "@/components/v6/person-row";
 import { readHomeTypes } from "@/lib/explore-filters";
@@ -125,9 +126,9 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
     const own = searchCurrencyFor(r.currency, c.currency, rates, today);
     return own && r.maxBudgetCents !== null ? approximateAmount(r.maxBudgetCents, own, locale) : null;
   };
-  const card = ({ request: r, reasons, fit, unknown }: PeopleMatch<Flat>, meter: boolean) => (
+  const card = ({ request: r, reasons, fit, unknown, homeIncomplete }: PeopleMatch<Flat>, meter: boolean) => (
     <PersonRow key={r.id} request={r} approximateBudget={approximateBudget(r)} member={r.member} viewer={viewer} locale={locale}
-      match={(meter || reasons.length > 0) && <MatchSummary fit={fit} unknown={unknown} reasons={reasons} locale={locale} />}
+      match={(meter || reasons.length > 0) && <MatchSummary against={offer ? "home" : "filters"} editHref={offer && homeIncomplete ? postEditorHref(`/listing/${offer.id}`, null, "detail", locale === "de") : null} fit={fit} unknown={unknown} reasons={reasons} locale={locale} />}
       href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ ...(locale === "de" ? { lang: locale } : {}), fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
   );
 

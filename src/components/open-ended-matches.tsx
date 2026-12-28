@@ -1,4 +1,5 @@
 import { neighbourhoodFitReason } from "@/lib/neighbourhood-fit";
+import { matchConfirmationReasons } from "@/lib/match-certainty";
 import Link from "next/link";
 import { runOpenEndedSearch, type OpenEndedFilters } from "@/lib/search";
 import type { HousingRequest } from "@/lib/requests";
@@ -23,9 +24,9 @@ export async function OpenEndedMatches({ request, locale, filters, browsing = fa
             <p className="text-sm">{home.location} · {formatOpenEnded(home.startDay, home.minimumNights > 1 ? home.minimumNights : null, locale)}</p>
             <p className="text-sm font-medium">{formatAdvertisedPrice(home.amounts, home.currency, locale, true)}{home.searchCurrency && <span className="font-normal text-ink-muted"> ({approximatePrices(home.amounts, home.searchCurrency, locale, true).join(" · ")})</span>}</p>
             {neighbourhoodFitReason(home.neighbourhoodFit, locale) && <p className="text-sm text-ink-muted">{neighbourhoodFitReason(home.neighbourhoodFit, locale)}</p>}
-            {home.capacityUnknown && <p className="text-sm text-ink-muted">The host hasn’t specified how many people can stay.</p>}
-            {home.budgetFit === "over" && <p className="text-sm text-ink-muted">The recurring cost is above your budget.</p>}
-            {home.budgetFit === "unknown" && request.maxBudgetCents !== null && <p className="text-sm text-ink-muted">The recurring cost could not be fully compared.</p>}
+            {home.capacityUnknown && <p className="text-sm text-ink-muted">{matchConfirmationReasons(0, true, locale)[0]}</p>}
+            {home.budgetFit === "over" && <p className="text-sm text-ink-muted">The price is above your budget.</p>}
+            {home.budgetFit === "unknown" && request.maxBudgetCents !== null && <p className="text-sm text-ink-muted">We couldn’t fully compare the price with your budget.</p>}
           </div>
         </Link>
       </li>)}
