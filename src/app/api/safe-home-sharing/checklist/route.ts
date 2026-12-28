@@ -1,5 +1,5 @@
 import content from "@/app/safe-home-sharing/content.json";
-import { renderHomeSharingChecklist } from "@/lib/home-sharing-checklist-pdf";
+import { renderHomeSharingChecklist } from "@/lib/home-sharing-pdf";
 import { membershipContractOrigin } from "@/lib/membership-contract-pdf";
 
 /** Public, like the guide itself. `done` lists the ticked items, so a download keeps them. */
