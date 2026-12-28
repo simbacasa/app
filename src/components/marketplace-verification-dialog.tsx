@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { marketplaceOnboardingHref } from "@/lib/marketplace-onboarding-link";
+import { WelcomeScene } from "@/components/home-scenes";
 import { RetroWindowCloseButton } from "@/components/v6/retro-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
@@ -60,6 +61,7 @@ export function MarketplaceVerificationDialog({ step }: { step: VerificationStep
       <WindowTitleBar label={<span id="marketplace-verification-title">{de ? "Werde Teil der Community" : "Join the community"}</span>}
         action={<RetroWindowCloseButton label={de ? "Dialog schließen" : "Close dialog"} onClose={dismiss} />} />
       <div className="space-y-3 px-5 py-5 sm:px-6">
+        {destination && <WelcomeScene />}
         <h2 className="display text-2xl">{de ? "Werde Teil der SimbaCasa-Community." : "Join the SimbaCasa community."}</h2>
         <p className="text-sm leading-relaxed">{de
           ? "SimbaCasa ist eine ausgewählte Community. Sobald dein Antrag angenommen und dein Konto aktiviert ist, kannst du alle Beiträge ansehen und andere Mitglieder kontaktieren."
