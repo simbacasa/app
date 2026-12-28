@@ -59,7 +59,7 @@ export function HqActions({ choices, target }: {
       {choices.map(choice => <button key={choice.action} type="button" className={choice.danger ? "btn btn-danger" : choice.primary ? "btn btn-primary" : "btn btn-secondary"}
         onClick={() => { setReason(""); setReasonCode(""); setNotes(""); setQuestion(""); setMemberExplanation(""); setError(""); select(choice); }}>{choice.label}</button>)}
     </div>
-    {selected && <RetroDialog title={selected.label} onClose={() => select(null)} busy={busy} lockScroll>
+    {selected && <RetroDialog title={selected.label} onClose={() => select(null)} busy={busy} writing lockScroll>
       <form className="space-y-3" onSubmit={submit}>
         {selected.action === "approve-and-welcome" && <div className="space-y-2 text-sm">
           <p>Confirm that you have reviewed the application and that the ID and selfie show the same person.</p>

@@ -44,7 +44,7 @@ export function RecordOwnStay() {
       </div>
     </div>
     <button type="button" className="btn btn-primary min-h-11 self-start max-sm:ml-[3.75rem] sm:self-center" onClick={() => setOpen(true)}>Add your stay</button>
-    {open && <RetroDialog title="Your stay" onClose={close} busy={busy} lockScroll footer={<div className="btn-row">
+    {open && <RetroDialog title="Your stay" onClose={close} busy={busy} writing={!note} lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>
         <button type="button" className="btn btn-primary" disabled={busy || !home || !datesReady(dates)} onClick={() => void save()}>{busy ? "Sending…" : "Ask the host"}</button>

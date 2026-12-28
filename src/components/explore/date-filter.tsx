@@ -91,7 +91,7 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
       </button>
       {activeMode !== "flexible" && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply("flexible")}
         className="min-h-11 min-w-11 border-l border-petrol text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {open && <RetroDialog title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} lockScroll footer={
+      {open && <RetroDialog title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} writing lockScroll footer={
         <button type="button" disabled={invalid} onClick={() => apply(mode)} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
       }>
         <fieldset className="mb-4 grid gap-2">

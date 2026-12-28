@@ -263,7 +263,7 @@ export function RequestPostInvitation({ kind, postId }: { kind: SharedPostKind; 
 
   return <>
     <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={() => { setOpen(true); setError(""); }}>Request an invitation</button>
-    {open && <RetroDialog title="Request an invitation" lockScroll onClose={() => { if (!busy) setOpen(false); }} busy={busy}>
+    {open && <RetroDialog title="Request an invitation" writing={!sent} lockScroll onClose={() => { if (!busy) setOpen(false); }} busy={busy}>
       {sent ? <div role="status" className="space-y-2"><h2 className="v6-h2">Check your email.</h2><p>Confirm your email address to send your request.</p></div>
         : <form onSubmit={submit} className="space-y-3">
           <p>Your request will be sent to the member who created this post.</p>

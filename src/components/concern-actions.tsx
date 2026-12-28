@@ -51,7 +51,7 @@ export function ConcernActions({ feedbackId, open, hold, accountGone, dates }: {
       {actions.map(name => <button key={name} type="button" className="btn btn-secondary"
         onClick={() => { setError(""); setAction(name); }}>{label(name)}</button>)}
     </div>
-    {action && <RetroDialog title={label(action)} onClose={() => setAction(null)} busy={busy} lockScroll>
+    {action && <RetroDialog title={label(action)} onClose={() => setAction(null)} busy={busy} writing lockScroll>
       <form className="space-y-3" onSubmit={submit}>
         {action === "feedback-handled" && <label className="block">
           <span className="label">How did it end?</span>

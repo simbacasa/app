@@ -77,7 +77,7 @@ function ContactWindow({ email, topic, context, onClose }: {
   );
 
   return <RetroDialog title="Contact us" onClose={onClose} busy={busy}
-    framed compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
+    framed writing compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
     bodyClassName="px-4 py-3 text-left font-sans sm:px-5"
     titleIcon={<svg aria-hidden="true" focusable="false" className="shrink-0" width="22" height="22"
       viewBox="0 0 22 22" shapeRendering="crispEdges">
