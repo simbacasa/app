@@ -1,4 +1,4 @@
-/** The house and the letter from the lion scenes. Every scene uses these same drawings. */
+/** The house, the letter and the key from the lion scenes. Every scene uses these same drawings. */
 const petrol = "#164b4b", gold = "#f3c269", roof = "#d59b45", wall = "#f4e3ba";
 
 /** The house stands on the ground at y 74 and takes up x 73 to 137, counted from `left`. */
@@ -63,4 +63,22 @@ export function drawLetter(c: CanvasRenderingContext2D, x: number, y: number) {
     rect(x + 15 - offset - length, y + row, length, 1, "#b9894d");
   }
   rect(x + 6, y + 5, 3, 2, "#c68c43");
+}
+
+/** The key from the joining pictures, pixel for pixel. It is 13 wide and 7 high. */
+export function drawKey(c: CanvasRenderingContext2D, x: number, y: number) {
+  const brown = "#845a32", yellow = "#e6ac3c";
+  const pixels: [number, number, number, string][] = [
+    [1, 0, 4, brown],
+    [0, 1, 1, brown], [1, 1, 4, "#ffe2a0"], [5, 1, 1, brown], [8, 1, 4, "#efb34d"],
+    [0, 2, 1, brown], [1, 2, 1, yellow], [2, 2, 4, brown], [6, 2, 6, yellow],
+    [0, 3, 13, brown], [4, 3, 1, yellow],
+    [0, 4, 1, brown], [1, 4, 4, yellow], [5, 4, 8, brown], [10, 4, 1, yellow],
+    [1, 5, 4, brown], [7, 5, 2, brown], [10, 5, 2, brown],
+    [10, 6, 2, brown],
+  ];
+  for (const [dx, dy, length, colour] of pixels) {
+    c.fillStyle = colour;
+    c.fillRect(x + dx, y + dy, length, 1);
+  }
 }

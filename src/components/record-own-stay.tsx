@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { claimNote } from "@/lib/stay-claim-copy";
+import { KeysScene } from "./keys-scene";
 import { HomePicker, type Choice } from "./member-picker";
 import { datesReady, StayDateFields } from "./stay-date-fields";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -51,7 +52,8 @@ export function RecordOwnStay() {
       </>}
     </div>}>
       {note ? <p role="status">{note}</p> : <>
-        <p className="mb-4 text-sm text-ink-soft">We’ll ask your host to confirm it. Then you can both write a review after the stay.</p>
+        <KeysScene picked={home !== null} />
+        <p className="mb-3 text-sm text-ink-soft">We’ll ask your host to confirm it. Then you can both write a review after the stay.</p>
         <HomePicker choice={home} onChoose={setHome} outside={false} />
         <StayDateFields className="mt-4" value={dates} onChange={setDates} />
         {error && <RetroError className="mt-3">{error}</RetroError>}

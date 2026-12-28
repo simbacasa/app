@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatRange, toDayNumber } from "@/lib/dates";
 import { claimNote } from "@/lib/stay-claim-copy";
+import { KeysScene } from "./keys-scene";
 import { HomePicker, MemberPicker, type Choice } from "./member-picker";
 import { datesReady, StayDateFields, type StayDates } from "./stay-date-fields";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -59,7 +60,8 @@ export function OutcomeWindow({ id, kind, title, city, dates, saidNo, sayNo }: {
     {step === "ask" ? <div className="space-y-3">
       <h1 className="v6-h2 text-petrol">{kind === "offer" ? "Did you find someone?" : "Did you find a home?"}</h1>
       <p>{kind === "offer" ? <>The dates of “{title}” have passed: {range}.</> : <>The dates of your search in {city} have passed: {range}.</>}</p>
-    </div> : step === "who" ? <div className="space-y-4">
+    </div> : step === "who" ? <div className="space-y-3">
+      <KeysScene picked={choice !== null} />
       <h1 className="v6-h2 text-petrol">{kind === "offer" ? "Who stayed with you?" : "How lovely! Where did you stay?"}</h1>
       {kind === "offer" ? <MemberPicker searchUrl={`/api/found/${id}?q=`} suggested={[]} suggestedTitle="" choice={choice} onChoose={setChoice} />
         : <HomePicker choice={choice} onChoose={setChoice} />}
