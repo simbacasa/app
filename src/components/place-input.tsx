@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dropdownStyles from "./retro-dropdown.module.css";
 import { Icon } from "@/components/v3/kit";
-import { addPlaces, popularMatches, startingWith, type PopularCity } from "@/lib/city-suggestions";
+import { addPlaces, loadPopularPlaces, popularMatches, startingWith, type PopularCity } from "@/lib/city-suggestions";
 import type { PlaceSuggestion } from "@/lib/geo";
 
 /**
@@ -195,7 +195,7 @@ export function PlaceInput({
         }}
         onFocus={() => {
           if (!localPlaces && !popularCities.length) {
-            import("@/lib/popular-cities.json").then(cities => setPopularCities(cities.default), () => {});
+            loadPopularPlaces(destinationSearch).then(setPopularCities, () => {});
           }
           if (text.trim() && suggestions.length > 0) setOpen(true);
         }}

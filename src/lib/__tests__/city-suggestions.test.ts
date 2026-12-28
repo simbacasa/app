@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addPlaces, popularMatches, startingWith } from "@/lib/city-suggestions";
+import { addPlaces, loadPopularPlaces, popularMatches, startingWith } from "@/lib/city-suggestions";
 import popularCities from "@/lib/popular-cities.json";
 
 const labels = (query: string) => startingWith(popularCities, query).map(city => city.label);
@@ -26,4 +26,10 @@ it("keeps what is on screen in place and adds other places of the same name", ()
 
 it("hands over a popular city without its other spellings", () => {
   expect(popularMatches(popularCities, "münchen")).toEqual([expect.not.objectContaining({ aliases: expect.anything() })]);
+});
+
+it("offers islands and regions where asked, but not in the posting forms", async () => {
+  const bali = (places: Awaited<ReturnType<typeof loadPopularPlaces>>) => popularMatches(places, "Bali").map(({ label, region }) => ({ label, region }));
+  expect(bali(await loadPopularPlaces(true))[0]).toEqual({ label: "Bali, Indonesia", region: true });
+  expect(bali(await loadPopularPlaces())).toEqual([]);
 });

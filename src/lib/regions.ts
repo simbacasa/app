@@ -97,15 +97,19 @@ const searchable = [
   })),
 ];
 
+const suggestion = ({ name, country }: { name: string; country: string }): PlaceSuggestion => {
+  const { lat, lng, bbox } = popularRegion(name, country)
+    ?? configuredDestinations.find(place => place.name === name && place.country === country)!;
+  return { name, country, label: `${name}, ${countryName(country)}`, lat, lng, bbox, region: true };
+};
+
+/** Every region with its other spellings. popular-regions.json is a copy of this for the browser, which can't load the outlines. */
+export const regionSuggestions = () => searchable.map(region =>
+  ({ ...suggestion(region), ...(region.aliases && { aliases: [...region.aliases] }) }));
+
 /** Puts our regions among the suggestions: first for the full name, second for the start of one. */
 export function withRegions(query: string, places: PlaceSuggestion[]): PlaceSuggestion[] {
   const typed = words(query);
-  const suggestion = ({ name, country }: { name: string; country: string }): PlaceSuggestion => {
-    const known = popularRegion(name, country)
-      ?? configuredDestinations.find(place => place.name === name && place.country === country)!;
-    const { lat, lng, bbox } = known;
-    return { name, country, label: `${name}, ${countryName(country)}`, lat, lng, bbox, region: true };
-  };
   const spellings = (region: typeof searchable[number]) =>
     namesOf(region).flatMap(name => [words(name), words(`${name} ${countryName(region.country)}`)]);
   const full = searchable.filter(region => spellings(region).includes(typed));
