@@ -221,8 +221,19 @@ export function PhotoUploader({
               >
                 <PixelIcon name="close" size={14} className="mx-auto" />
               </button>
-              <div className="flex flex-wrap justify-between text-xs text-petrol">
-                {i > 0 && keys.length > 2 && <button type="button" className={styles.touchReorder}
+              <div className="flex flex-col items-start px-1 text-xs text-petrol">
+                {i === 0
+                  ? <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => setFramingOpen(true)}>{de ? "Ausschnitt anpassen" : "Adjust framing"}</button>
+                  : <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => updateOrder([key, ...keys.filter(photo => photo !== key)])}>Make cover photo</button>}
+                <label className="inline-flex min-h-11 cursor-pointer items-center underline focus-within:outline-2">
+                  <input type="file" accept={PHOTO_ACCEPT} className="sr-only" aria-label={`Replace photo ${i + 1}`} disabled={busy}
+                    onChange={event => { void addFiles(event.target.files, key); event.target.value = ""; }} />
+                  Replace photo
+                </label>
+              </div>
+              {i > 0 && keys.length > 2 && <div className="flex justify-between text-petrol">
+                <button type="button" className="grid min-h-11 min-w-11 place-items-center disabled:opacity-35" disabled={busy || i <= 1} onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}><PixelIcon name="arrow" size={14} className="rotate-180" /></button>
+                <button type="button" className={styles.touchReorder}
                   disabled={busy} aria-label={`Drag photo ${i + 1} to reorder`}
                   onPointerDown={event => {
                     if (event.pointerType === "mouse" || !event.isPrimary) return;
@@ -246,20 +257,10 @@ export function PhotoUploader({
                     finishDrag();
                   }}
                   onLostPointerCapture={finishDrag}>
-                  <PixelIcon name="arrow" size={14} aria-hidden="true" />
-                </button>}
-                {i === 0 ? <button type="button" className="inline-flex min-h-11 items-center gap-1 underline" disabled={busy} onClick={() => setFramingOpen(true)}>
-                  <span aria-hidden="true" className="inline-block size-3 border-l-2 border-b-2 border-petrol before:block before:size-2 before:-translate-y-0.5 before:translate-x-1 before:border-r-2 before:border-t-2 before:border-petrol" />
-                  {de ? "Ausschnitt anpassen" : "Adjust framing"}
-                </button> : <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => updateOrder([key, ...keys.filter(photo => photo !== key)])}>Make cover photo</button>}
-                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i <= 1} onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}><PixelIcon name="arrow" size={14} className="rotate-180" /></button>
-                <button type="button" className="grid min-h-11 min-w-11 place-items-center" disabled={busy || i === 0 || i === keys.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`}><PixelIcon name="arrow" size={14} /></button>
-                <label className="inline-flex min-h-11 cursor-pointer items-center underline focus-within:outline-2">
-                  <input type="file" accept={PHOTO_ACCEPT} className="sr-only" aria-label={`Replace photo ${i + 1}`} disabled={busy}
-                    onChange={event => { void addFiles(event.target.files, key); event.target.value = ""; }} />
-                  Replace photo
-                </label>
-              </div>
+                  <PixelIcon name="grip" size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="grid min-h-11 min-w-11 place-items-center disabled:opacity-35" disabled={busy || i === keys.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`}><PixelIcon name="arrow" size={14} /></button>
+              </div>}
             </div>
           ))}
         </div>

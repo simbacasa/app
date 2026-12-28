@@ -1,7 +1,8 @@
 import { Icon, type IconName } from "@/components/v3/kit";
 import type { PropertyDetails } from "@/lib/property-details";
 
-const featureIcons = ["armchair", "bedrooms", "floor-plan", "floor-level", "paw", "document", "smoking", "smoke-free", "dishwasher", "garden", "step-free"] as const;
+const featureIcons = ["armchair", "bedrooms", "floor-plan", "floor-level", "paw", "document", "smoking", "smoke-free", "dishwasher", "garden", "step-free",
+  "utilities", "costs", "swap", "preferences"] as const;
 type FeatureIcon = typeof featureIcons[number];
 const isFeatureIcon = (name: string): name is FeatureIcon => featureIcons.some(icon => icon === name);
 

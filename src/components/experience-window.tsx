@@ -150,7 +150,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
     } finally { setBusy(false); }
   }
 
-  return <RetroDialog title="Your home-sharing experience" onClose={() => router.push("/my-posts")} busy={busy} lockScroll wide
+  return <RetroDialog title="Your home-sharing experience" onClose={() => router.push("/my-posts")} busy={busy} writing={showReview && !status} lockScroll wide
     footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
       disabled={busy || !draft.recommendation || (needsWords && !draft.body.trim())}>Share your experience ›</button> : undefined}>
     {status ? <div className="space-y-3">

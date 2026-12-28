@@ -4,14 +4,17 @@ import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { pageScrollRegion } from "@/lib/app-scroll";
+import { followKeyboard } from "@/lib/typing-room";
 import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
+  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, writing = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
 }: {
   /** On a phone, fill the screen (forms); a centred window from sm up. */
   sheet?: boolean;
+  /** A longer form: fills a phone's screen, and only the title bar stays while the keyboard is open. */
+  writing?: boolean;
   wide?: boolean;
   lockScroll?: boolean;
   fullscreen?: boolean;
@@ -50,7 +53,7 @@ export function RetroDialog({
     function fitVisibleHeight() {
       if (!viewport || !dialog) return;
       dialog.style.setProperty("--dialog-viewport-height", `${viewport.height}px`);
-      if (framed || clipboard) {
+      if (framed || clipboard || writing) {
         dialog.style.setProperty("--dialog-top", `${viewport.offsetTop}px`);
         dialog.style.setProperty("--dialog-bottom", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
       }
@@ -60,11 +63,11 @@ export function RetroDialog({
     if (lockScroll) root.scrollTop = previousScroll;
     fitVisibleHeight();
     viewport?.addEventListener("resize", fitVisibleHeight);
-    if (framed || clipboard) viewport?.addEventListener("scroll", fitVisibleHeight);
+    if (framed || clipboard || writing) viewport?.addEventListener("scroll", fitVisibleHeight);
     return () => {
       dialog?.close();
       viewport?.removeEventListener("resize", fitVisibleHeight);
-      if (framed || clipboard) viewport?.removeEventListener("scroll", fitVisibleHeight);
+      if (framed || clipboard || writing) viewport?.removeEventListener("scroll", fitVisibleHeight);
       if (lockScroll) {
         root.style.overflow = previousOverflow;
         root.scrollTop = previousScroll;
@@ -74,11 +77,16 @@ export function RetroDialog({
         opener.focus({ preventScroll: true });
       }
     };
-  }, [clipboard, framed, lockScroll]);
+  }, [clipboard, framed, lockScroll, writing]);
+
+  useEffect(() => {
+    if (writing && ref.current) return followKeyboard(ref.current);
+  }, [writing]);
 
   return (
     <dialog
       ref={ref}
+      data-writing-window={writing || undefined}
       aria-labelledby={clipboard ? undefined : titleId}
       aria-label={clipboard ? title : undefined}
       onCancel={(event) => {

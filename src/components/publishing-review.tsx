@@ -8,7 +8,7 @@ export type ReviewMember = { name: string | null; image: string | null; profileS
 
 export function PublishingReview({ title, media, price, facts, children }: {
   title: string; media?: ReactNode; price?: ReactNode;
-  facts: { label: string; value: ReactNode; icon?: ListingFactIconName }[]; children?: ReactNode;
+  facts: { label: string; value: ReactNode; icon: ListingFactIconName }[]; children?: ReactNode;
 }) {
   return <article className="space-y-5" data-publishing-review>
     <div className={media ? "grid min-w-0 items-center gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "min-w-0"}>
@@ -23,7 +23,7 @@ export function PublishingReview({ title, media, price, facts, children }: {
       <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-3 min-[480px]:grid-cols-2">
         {facts.filter(fact => Boolean(fact.value)).map(({ label, value, icon }) => (
           <div className="min-w-0 break-words" key={label}>
-            <dt className="flex items-center gap-1.5 font-retro text-sm text-petrol">{icon && <ListingFactIcon name={icon} />}{label}</dt>
+            <dt className="flex items-center gap-1.5 font-retro text-sm text-petrol"><ListingFactIcon name={icon} />{label}</dt>
             <dd className="mt-0.5 text-sm text-ink-soft">{value}</dd>
           </div>
         ))}
