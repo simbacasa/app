@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { PixelScene } from "@/components/pixel-scene";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
+import { CONTACT_SCENE_HEIGHT, CONTACT_SCENE_MIN_WIDTH, CONTACT_SCENE_SENT, CONTACT_SCENE_WAITING, drawContactScene } from "@/lib/contact-scene";
 import { supportTopicKeys, supportTopics, type SupportContext, type SupportTopic } from "@/lib/support-topics";
 
 export function ContactUs({ email, topic = "general", context, label = "Contact us", defaultOpen = false, className = "v6-link inline-flex min-h-11 items-center" }: {
@@ -84,6 +86,10 @@ function ContactWindow({ email, topic, context, onClose }: {
       <path fill="var(--color-gold)" d="M3 7h16v1h-2v1h-2v1h-2v1H9v-1H7V9H5V8H3zm0 8h16v1H3z" />
       <path fill="currentColor" d="M3 7h2v1h2v1h2v1h4V9h2V8h2V7h2v1h-2v1h-2v1h-2v1H9v-1H7V9H5V8H3z" />
     </svg>} footer={send}>
+    {/* On very low screens the form matters more than the picture. */}
+    <PixelScene draw={drawContactScene} until={sent ? CONTACT_SCENE_SENT : CONTACT_SCENE_WAITING}
+      height={CONTACT_SCENE_HEIGHT} minWidth={CONTACT_SCENE_MIN_WIDTH}
+      className="-mt-1 mb-1.5 [@media(max-height:600px)]:hidden" />
     {sent ? <p role="status">Thanks for reaching out! We'll get back to you by email.</p> :
       <form id={formId} className="space-y-3" onSubmit={submit}>
         <h3 className="v6-h3 text-petrol">How can we help?</h3>
