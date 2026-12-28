@@ -6,7 +6,7 @@ export function PublicSharingOption({ checked, onChange }: {
     <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
       <input type="checkbox" checked={checked} className="mt-1 size-4 shrink-0" onChange={event => onChange(event.target.checked)} />
       <span className="space-y-1">
-        <span className="block font-retro text-lg text-petrol">Allow sharing beyond the community</span>
+        <span className="block font-medium text-petrol">Allow sharing beyond the community</span>
         <span className="block text-sm text-ink-muted">Anyone with the link can view a preview without being a SimbaCasa member. Your profile and contact details remain private.</span>
       </span>
     </label>

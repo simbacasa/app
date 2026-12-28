@@ -615,7 +615,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </>}
 
       {tab === "stays" && <>
-      <h2 id="stay-feedback" className="mt-12 scroll-mt-6 text-xl font-medium tracking-tight">After stays</h2>
+      <h2 id="stay-feedback" className="v6-h2 mt-12 scroll-mt-6">After stays</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Private check-ins from both members. Each response is visible only to the team.
         {openFlags > 0 && <span className="font-medium text-delete"> {openFlags} to look at.</span>}

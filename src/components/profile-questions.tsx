@@ -19,7 +19,7 @@ export function ProfileQuestions({ answers, locale, heading, illustrated = false
               {illustrated && <ProfilePromptIcon prompt={key} />}
               <span>{prompts[key]}</span>
             </dt>
-            <dd className={illustrated ? "ml-9 mt-0.5 whitespace-pre-wrap font-sans text-sm leading-relaxed text-ink-soft" : "mt-1 whitespace-pre-wrap font-serif text-lg leading-relaxed text-ink-soft"}>{answer}</dd>
+            <dd className={illustrated ? "ml-9 mt-0.5 whitespace-pre-wrap font-sans text-sm leading-relaxed text-ink-soft" : "mt-1 whitespace-pre-wrap font-display text-lg leading-relaxed text-ink-soft"}>{answer}</dd>
           </div>
         ))}
       </dl>

@@ -176,7 +176,7 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
 
       {!offer && near.length > 0 && (
         <section aria-labelledby="people-close" className="mt-8 border-t border-dashed border-line-strong pt-5">
-          <h2 id="people-close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
+          <h2 id="people-close" className="v6-h3">Not quite, but close</h2>
           <p className="mt-1 max-w-prose text-sm text-ink-muted">
             {raw.sort === "newest" ? "Newest first. " : "Best fit first. "}Each one says what doesn&apos;t fit; plans are sometimes flexible, so it can be worth asking.
           </p>

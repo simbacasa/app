@@ -235,7 +235,7 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
   if (!matching.length) return null;
   const name = (value: unknown) => value && typeof value === "object" && "name" in value && typeof value.name === "string" ? value.name : "";
   return <section id={draftsAnchor[kind]} className="mt-5 scroll-mt-6 space-y-3">
-    <h3 className="text-xl text-petrol">Drafts</h3>
+    <h3 className="v6-h3 text-petrol">Drafts</h3>
     {matching.map(draft => {
       const snapshot = draft.snapshot ?? {};
       const location = name(snapshot.addressCity) || name(snapshot.place) ||
@@ -251,7 +251,7 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
         {photo ? <Image alt="" width={100} height={75} unoptimized src={photoUrl(photo, 400)}
           className="aspect-[4/3] w-20 shrink-0 object-cover" style={{ objectPosition: coverPosition(framing.data) }} /> : <PostIcon kind={kind} />}
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <h4 className="text-lg text-petrol">{title}</h4>
+          <h4 className="display text-lg leading-tight text-petrol">{title}</h4>
           {location && <p className="text-sm">{location}</p>}
           <p className="text-sm text-ink-muted">Not published · Last edited <time dateTime={draft.updatedAt.toISOString()}>
             {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Europe/Berlin" }).format(draft.updatedAt)}

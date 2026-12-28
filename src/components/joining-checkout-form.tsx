@@ -30,7 +30,7 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
       {returnFields}
       <label className="flex flex-col items-center gap-2 text-center">
         <span className="text-sm font-medium">{de ? "Wähle deinen Betrag" : "Choose your amount"}</span>
-        <span className="flex items-center justify-center gap-2 font-serif text-3xl text-petrol">
+        <span className="flex items-center justify-center gap-2 font-display text-3xl text-petrol">
           <span aria-hidden>€</span>
           <input name="amount" type="number" inputMode="numeric" min={0} max={MAX_JOINING_CENTS / 100}
             step={1} value={amount} onChange={(event) => setAmount(event.target.value)} required

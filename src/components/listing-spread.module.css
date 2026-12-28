@@ -73,7 +73,9 @@
     column-gap: clamp(1.4rem, 3vw, 2.5rem);
   }
   .offerSidebar[data-can-stick] { position: sticky; top: 1rem; align-self: start; }
-  .offerHeader { padding-block-start: .55rem; }
+  /* The column is narrow here, so size the title to it and keep names like Friedrichshain on one line. */
+  .offerHeader { container-type: inline-size; padding-block-start: .55rem; }
+  .offerHeader .headline:not([data-long-title]) { font-size: min(clamp(2.15rem, 3.8vw, 3.5rem), 14cqi); }
 }
 
 .layout {

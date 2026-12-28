@@ -275,16 +275,16 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
         </section>
 
         {unconfirmed.length > 0 && <section aria-labelledby="needs-confirmation" className="mt-8">
-          <h2 id="needs-confirmation" className="text-[1.0625rem] font-medium">{locale === "de" ? "Noch zu klären" : "Needs confirmation"}</h2>
+          <h2 id="needs-confirmation" className="v6-h3">{locale === "de" ? "Noch zu klären" : "Needs confirmation"}</h2>
           <div className="mt-2"><ProgressiveList hideCounts grid>{unconfirmed.map(listing => renderCard(listing))}</ProgressiveList></div>
         </section>}
         {unknown.length > 0 && <section aria-labelledby="unknown-budget" className="mt-8">
-          <h2 id="unknown-budget" className="text-[1.0625rem] font-medium">{locale === "de" ? "Budgetvergleich offen" : "Budget comparison unavailable"}</h2>
+          <h2 id="unknown-budget" className="v6-h3">{locale === "de" ? "Budgetvergleich offen" : "Budget comparison unavailable"}</h2>
           <div className="mt-2"><ProgressiveList hideCounts grid>{unknown.map(listing => renderCard(listing, true))}</ProgressiveList></div>
         </section>}
         {restNear.length > 0 && (
           <section aria-labelledby="close" className="mt-8 border-t border-dashed border-line-strong pt-5">
-            <h2 id="close" className="text-[1.0625rem] font-medium">Not quite, but close</h2>
+            <h2 id="close" className="v6-h3">Not quite, but close</h2>
             <p className="mt-1 max-w-prose text-sm text-ink-muted">
               Best fit first. Each one says what doesn&apos;t fit; dates and other details can sometimes be flexible, so it can be worth asking.
             </p>

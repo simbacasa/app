@@ -308,7 +308,7 @@ export default async function ListingPage({ params, searchParams }: {
             {(listing.minNights !== null || listing.maxNights !== null) && <p className="text-sm text-ink-soft">
               {listingStayLength(listing.minNights, listing.maxNights, locale)}
             </p>}
-            <div className="border-t border-line pt-3 sm:[&>div]:flex sm:[&>div]:items-start sm:[&>div]:justify-between sm:[&>div]:gap-2">
+            <div className="border-t border-line pt-3 sm:[&>div]:flex sm:[&>div]:flex-wrap sm:[&>div]:items-start sm:[&>div]:justify-between sm:[&>div]:gap-2">
               <AvailabilityCalendar blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale} popup />
             </div>
             {(facts.length > 0 || hasSharedLiving) && <div className="border-t border-line pt-3">

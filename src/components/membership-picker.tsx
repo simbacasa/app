@@ -98,7 +98,7 @@ export function MembershipPicker({ onContinue, locale = "en", initial, initialOp
                     {de ? "Gesamtbeitrag pro Jahr" : "Total contribution per year"}
                   </label>
                   <span aria-hidden="true" className="display text-3xl leading-none">€</span>
-                  <input id={`${id}-supporter-amount`} className="field min-h-11 w-20 min-w-0 px-2 font-serif text-2xl"
+                  <input id={`${id}-supporter-amount`} className="field min-h-11 w-20 min-w-0 px-2 font-display text-2xl"
                     inputMode="numeric" value={value} onChange={event => changeAmount(event.target.value)}
                     aria-invalid={Boolean(value && cents === null)} aria-describedby={`${id}-supporter-minimum`} />
                   <span className="text-xs">/ {period}</span>

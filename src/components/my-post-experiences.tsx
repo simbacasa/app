@@ -48,7 +48,7 @@ export function MyPostExperiences({ arrangements, locale, today }: {
                 preferences={arrangement.other_sticker} />}
             </div>
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              <h2 className="font-serif text-lg leading-tight text-petrol">{arrangement.title}</h2>
+              <h2 className="display text-lg leading-tight text-petrol">{arrangement.title}</h2>
               <ul className="mt-1 space-y-0.5 text-sm text-ink-soft">
                 {arrangement.dates.map(({ id, starts_on: start, ends_on: end }) => <li key={id}>
                   {start !== null && end !== null ? formatRange(start, end, locale)

@@ -138,7 +138,7 @@ export function DateRangeCalendar({
       <div className="grid grid-cols-7 gap-0.5 text-center select-none"
            onPointerLeave={() => { if (!drag.current && anchor === null) setHover(null); }}>
         {month.weekdays.map((d, i) => (
-          <span key={i} className="text-[10px] text-ink-faint pb-1">{d}</span>
+          <span key={i} className="text-xs text-ink-faint pb-1">{d}</span>
         ))}
         {month.days.map((day, i) => {
           if (day === null) return <span key={i} />;

@@ -50,7 +50,7 @@ export function AvailabilityCalendar({
           <p className="text-sm font-medium mb-2">{g.label}</p>
           <div className="grid grid-cols-7 gap-y-1 text-center">
             {g.weekdays.map((d, i) => (
-              <span key={i} className="text-[10px] text-ink-faint pb-1">{d}</span>
+              <span key={i} className="text-xs text-ink-faint pb-1">{d}</span>
             ))}
             {g.days.map((day, i) =>
               day === null ? (

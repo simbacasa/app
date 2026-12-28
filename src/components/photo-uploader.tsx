@@ -203,14 +203,16 @@ export function PhotoUploader({
                 move(dragged.current, i);
                 finishDrag();
               }} className="relative min-w-0 border border-line bg-paper p-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {/* Just uploaded: the local preview. Already saved: the stored photo. */}
-              <img src={previews[key] ?? photoUrl(key, 400)} alt="" draggable={false} style={i === 0 ? { objectPosition: coverPosition(framing) } : undefined} className="aspect-[4/3] w-full object-cover bg-paper" />
-              {i === 0 && (
-                <span className="absolute left-1 top-1 bg-paper px-1 text-[10px] text-ink">
-                  Cover photo
-                </span>
-              )}
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* Just uploaded: the local preview. Already saved: the stored photo. */}
+                <img src={previews[key] ?? photoUrl(key, 400)} alt="" draggable={false} style={i === 0 ? { objectPosition: coverPosition(framing) } : undefined} className="block aspect-[4/3] w-full object-cover bg-paper" />
+                {i === 0 && (
+                  <span className="absolute bottom-0 left-0 bg-paper px-1 text-xs text-ink">
+                    Cover photo
+                  </span>
+                )}
+              </div>
               <button
                 type="button" disabled={busy || (keepPhoto && keys.length === 1)}
                 onClick={() => updateOrder(keys.filter((k) => k !== key))}

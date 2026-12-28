@@ -34,7 +34,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
           <Image data-sticker-art src="/icons/navigation/explore.png" alt="" width={28} height={28} unoptimized className="[image-rendering:pixelated]" />
         </span>}
         <span className="min-w-0 [overflow-wrap:anywhere]">
-          <span data-interaction-label className="display listing-preview-title text-lg font-medium leading-tight underline-offset-2 group-hover/profile-post:underline group-focus-visible/profile-post:underline">{title}</span>
+          <span data-interaction-label className="display listing-preview-title text-lg leading-tight underline-offset-2 group-hover/profile-post:underline group-focus-visible/profile-post:underline">{title}</span>
           <span className="mt-0.5 block text-sm leading-snug text-ink-muted">{location}</span>
           {first && (
             <span className="mt-0.5 block text-sm leading-snug text-petrol">
