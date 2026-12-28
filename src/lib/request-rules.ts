@@ -10,4 +10,4 @@ export const REQUEST_NOTE_MAX = 600;
 export const MAX_ACTIVE_SEARCHES = 2;
 
 export const TOO_MANY_SEARCHES =
-  `You can edit or close an existing search before posting another one.`;
+  "You already have two searches online. Take one offline first.";

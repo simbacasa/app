@@ -17,6 +17,8 @@ export type PublishingSteps = {
   onEditStep?: (step: 0 | 1, target?: string) => void;
   onPublished: (id: number, publicSharing: boolean) => void;
   setBusy: (busy: boolean) => void;
+  /** Saves the draft, closes the editor and opens My Posts. */
+  onManagePosts: () => void;
 };
 
 export function publishingStep({ currentTarget }: FormEvent<HTMLFormElement>) {

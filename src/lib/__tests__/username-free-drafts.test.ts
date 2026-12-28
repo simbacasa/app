@@ -25,6 +25,9 @@ vi.mock("@/db", () => ({ getDb: () => ({}) }));
 vi.mock("../publishing-rights", async original => ({
   ...await original<typeof import("../publishing-rights")>(), hasActiveMembership: async () => false,
 }));
+vi.mock("../post-limits", async original => ({
+  ...await original<typeof import("../post-limits")>(), countActiveOffers: async () => 0, countActiveSearches: async () => 0,
+}));
 vi.mock("../search-alert-settings", () => ({ searchAlertOptions: async () => ({}) }));
 vi.mock("../swap", () => ({ ownPublishedPlaces: async () => [] }));
 

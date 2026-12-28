@@ -96,7 +96,7 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     expect(await activeSearches()).toBe(2);
     expect(results.filter((r) => r.status === 409)).toHaveLength(8);
     const body = await results.find((r) => r.status === 409)!.json();
-    expect(body.error).toMatch(/edit or close an existing search/);
+    expect(body.error).toMatch(/already have two searches online/);
   });
 
   it("keeps the offer and search limits independent under mixed concurrent writes", async () => {

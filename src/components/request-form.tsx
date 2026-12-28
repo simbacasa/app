@@ -55,6 +55,7 @@ import { PeopleCounter } from "./people-counter";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatRate } from "@/lib/pricing";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { PostLimitHelp } from "./post-limit-notice";
 import { PublicSharingOption } from "./public-sharing-option";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
@@ -413,6 +414,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     return issue && <p className="publishing-clarification mt-1 text-xs text-petrol">{issue.label}</p>;
   }
 
+  // Publishing saves the draft first, so a new post refused for the limit is always kept.
+  const overLimit = error === TOO_MANY_SEARCHES && wizard;
   const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={setAllowPublicSharing} />;
   return (
     <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
@@ -660,9 +663,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </div>
 
       <div ref={errorBox} className="scroll-mb-3">{error && (
-        <RetroError className="mt-6" title={error === TOO_MANY_SEARCHES ? "You already have two active home searches." : needsPublishingAccess ? "Publishing access needed" : undefined}>
-          <p>{error}</p>
-          {error === TOO_MANY_SEARCHES && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
+        <RetroError className="mt-6" title={overLimit ? "You already have two searches online." : needsPublishingAccess ? "Publishing access needed" : undefined}>
+          {overLimit ? <PostLimitHelp kind="search" onManagePosts={overLimit.onManagePosts} /> : <p>{error}</p>}
+          {error === TOO_MANY_SEARCHES && !overLimit && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
