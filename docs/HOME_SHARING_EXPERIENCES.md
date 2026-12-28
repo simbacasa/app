@@ -102,6 +102,8 @@ Decided by Boris on 28 Dec 2026. The code is in `src/lib/stay-claims.ts`, `src/l
 - **The host confirms.** Until then it is a row in `stay_claims`, never in `stays`, so it doesn't count and can't be reviewed. Otherwise
   anyone could claim a stay and review a stranger. The host can put the dates right first. A yes records the stay like any other and
   takes the nights out of the offer. If the host records the same stay the usual way, the guest's request is settled with it.
+- **One message per guest.** The host gets one message about the same guest in 30 days, however often the guest corrects the dates, takes
+  it back or asks again. My Posts always shows the current question. Once the host has confirmed a stay, the next one is a new message.
 - **Our team helps** if the host says no or hasn't answered after three days. HQ shows these stays under Connections. A stay our team
   records counts straight away and can't be undone by one of the two.
 - **"Did you find someone?"** goes out once when a home's or a search's last dates have passed and no stay, claim or found dates are

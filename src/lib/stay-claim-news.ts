@@ -11,6 +11,8 @@ import type { EmailScenario } from "./transactional-email/render";
 type Copy = DirectCopy & { scenario: EmailScenario };
 type ClaimNews = { id: string; guest: string | null; host: string | null; title: string; periods: ClaimPeriod[]; arrangement: string | null;
   /** What the guest's searches still show as found although this stay doesn't cover it. */ found?: { startDay: number; endDay: number }[] };
+/** How long a host doesn't get another message about the same guest. */
+const HOST_MESSAGE_DAYS = 30;
 const first = (name: string | null, otherwise: string) => name?.trim().split(/\s+/)[0] || otherwise;
 
 export const claimNewsCopy = {
@@ -69,10 +71,12 @@ async function send(userId: string, key: string, { scenario, ...copy }: Copy, st
 export async function tellAboutClaim(id: string) {
   try {
     const [row] = await getSql()<(ClaimNews & { guest_id: string; host_id: string; answer: "confirmed" | "declined" | null; answered_by: "host" | "team" | null;
-      team_asked_at: Date | null; created_at: Date | string; stay_id: number | null; guest_active: boolean })[]>`
+      team_asked_at: Date | null; created_at: Date | string; stay_id: number | null; guest_active: boolean; question: string })[]>`
       SELECT c.id,c.guest_id,c.host_id,g.name AS guest,h.name AS host,c.listing_title AS title,c.periods,c.arrangement_id AS arrangement,
         c.answer,c.answered_by,c.team_asked_at,c.created_at,(SELECT min(s.id) FROM stays s WHERE s.arrangement_id=c.arrangement_id) AS stay_id,
         g.member_status='member' AND NOT g.is_banned AS guest_active,
+        md5(c.guest_id) || ':' || floor(extract(epoch FROM c.created_at)/${HOST_MESSAGE_DAYS * 86_400})::text || ':' ||
+          (SELECT count(*) FROM stay_claims y WHERE y.guest_id=c.guest_id AND y.host_id=c.host_id AND y.answer='confirmed')::text AS question,
         (SELECT jsonb_agg(jsonb_build_object('startDay',f.start_day,'endDay',f.end_day) ORDER BY f.start_day)
           FROM housing_request_periods f JOIN housing_requests q ON q.id=f.request_id
           WHERE q.seeker_id=c.guest_id AND q.status IN ('open','paused','found') AND f.kind='covered' AND f.end_day>${todayInBerlin()}
@@ -85,7 +89,9 @@ export async function tellAboutClaim(id: string) {
     const byTeam = row.answered_by === "team";
     switch (claimState({ answer: row.answer, answeredBy: row.answered_by, teamAskedAt: row.team_asked_at })) {
       case "waiting":
-        await send(row.host_id, `stay-claim:${id}`, claimNewsCopy.question(row));
+        // One message per guest, however often they correct the dates, take it back or ask again. My Posts always shows the
+        // current question. Once the host has confirmed a stay of theirs, the next one is news again.
+        await send(row.host_id, `stay-claim:${row.question}`, claimNewsCopy.question(row));
         if (Date.now() - new Date(row.created_at).getTime() >= HOST_ANSWER_DAYS * 86_400_000) await send(row.guest_id, `stay-claim-quiet:${id}`, claimNewsCopy.quiet(row));
         break;
       case "declined": await send(row.guest_id, `stay-claim-no:${id}`, claimNewsCopy.declined(row)); break;

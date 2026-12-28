@@ -174,6 +174,31 @@ describe.skipIf(!hasTestDatabase)("stays a guest tells us about (database, fake 
     expect((await answer(host, id, { action: "confirm" })).status).toBe(404);
   });
 
+  it("messages the host once, however often the guest takes it back and asks again", async () => {
+    const ask = async (from: number, to: number) => (await claim(from, to)).claim.id;
+    let id = await ask(12, 20);
+    for (const [from, to] of [[12, 20], [12, 21], [13, 21]]) {
+      expect((await answer(guest, id, { action: "withdraw" })).status).toBe(204);
+      id = await ask(from, to);
+    }
+    // Without taking anything back, and after a no.
+    await ask(25, 28);
+    await answer(host, id, { action: "decline" });
+    await answer(guest, id, { action: "withdraw" });
+    id = await ask(13, 21);
+    const { retryClaimNews } = await import("@/lib/stay-claim-news");
+    await retryClaimNews();
+    expect(messagesTo(882001)).toHaveLength(1);
+    // My Posts has the corrected question, somebody else's stay is news, and so is the next one after a yes.
+    const { openClaims } = await import("@/lib/stay-claims");
+    expect((await openClaims(host)).map(open => open.periods[0].startDay - today).sort((a, b) => a - b)).toEqual([13, 25]);
+    await claim(30, 33, other);
+    expect(messagesTo(882001)).toHaveLength(2);
+    expect((await answer(host, id, { action: "confirm" })).status).toBe(200);
+    await ask(34, 36);
+    expect(messagesTo(882001)).toHaveLength(3);
+  });
+
   it("refuses your own home, a hidden one and a suspended host, and finds homes by name or contact", async () => {
     expect((await claim(12, 20, host)).status).toBe(400);
     const { homesForGuest, openClaims } = await import("@/lib/stay-claims");

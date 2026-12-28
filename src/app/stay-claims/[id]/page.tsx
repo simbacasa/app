@@ -15,7 +15,8 @@ export default async function StayClaimPage({ params }: { params: Promise<{ id: 
   requireMarketplaceAdmission(viewer, path);
   if (!isMember(viewer) || viewer.isBanned) notFound();
   const claim = await claimForMember(id, viewer.id);
-  if (!claim) notFound();
+  // The guest took it back or corrected it, so an older message leads to what is open now.
+  if (!claim) redirect("/my-posts");
   if (claim.state === "confirmed") redirect(claim.arrangement ? `/experiences/${claim.arrangement}` : "/my-posts");
   const [only] = claim.periods.length === 1 ? claim.periods : [];
   return <StayClaimWindow id={claim.id} asHost={claim.asHost} name={claim.name} image={claim.image} title={claim.title} state={claim.state}
