@@ -60,6 +60,7 @@ import { PublishingSection as Section } from "./publishing-section";
 import { formatMoney, formatRate, quotedRates } from "@/lib/pricing";
 import { rentalDateRange } from "@/lib/dates";
 import { homeSharingGuideHref } from "@/lib/home-sharing-guide";
+import { PostLimitHelp } from "./post-limit-notice";
 import { PublicSharingOption } from "./public-sharing-option";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
 import { StepBar } from "./v6/post-steps";
@@ -558,6 +559,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     recurringMandatoryCost: recurringAmount ? { cents: recurringAmount, period: recurringCostPeriod } : null,
   };
   const previewPrice = advertisedPrice(previewAmounts, currency, de ? "de" : "en", true);
+  // Publishing saves the draft first, so a new post refused for the limit is always kept.
+  const overLimit = error === TOO_MANY_LISTINGS && wizard;
   const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={setAllowPublicSharing} />;
   const previewLabel = recurringCostsUnknown(previewAmounts) ? "Advertised rent" : "Advertised price";
 
@@ -1020,9 +1023,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </fieldset>
       )}
       <div ref={errorBox} className="scroll-mb-3">{error && (
-        <RetroError className="mt-6" title={error === TOO_MANY_LISTINGS ? "You already have two active home offers." : needsPublishingAccess ? "Publishing access needed" : undefined}>
-          <p>{error}</p>
-          {error === TOO_MANY_LISTINGS && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
+        <RetroError className="mt-6" title={overLimit ? "You already have two homes online." : needsPublishingAccess ? "Publishing access needed" : undefined}>
+          {overLimit ? <PostLimitHelp kind="offer" onManagePosts={overLimit.onManagePosts} /> : <p>{error}</p>}
+          {error === TOO_MANY_LISTINGS && !overLimit && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
