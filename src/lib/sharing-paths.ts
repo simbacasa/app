@@ -4,6 +4,8 @@ export const sharingFormats = {
   landscape: { width: 1200, height: 630 },
   portrait: { width: 1080, height: 1350 },
   story: { width: 1080, height: 1920 },
+  /** For our own public page, which writes the text itself. */
+  page: { width: 1080, height: 1040 },
 } as const;
 
 /** Raise this when the design changes, so chats fetch the new picture and prepared ones aren't reused. */

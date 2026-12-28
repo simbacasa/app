@@ -5,8 +5,9 @@ import SharedPostPage, { generateMetadata } from "@/app/share/[kind]/[id]/page";
 import { GET as cover } from "@/app/api/shared-cover/[id]/route";
 import { GET as image } from "@/app/api/sharing/share/[kind]/[id]/[format]/route";
 
-const { viewer, readCover, readPost } = vi.hoisted(() => ({
-  viewer: vi.fn(async () => null),
+const { viewer, ready, readCover, readPost } = vi.hoisted(() => ({
+  viewer: vi.fn(async (): Promise<{ id: string } | null> => null),
+  ready: vi.fn(() => false),
   readCover: vi.fn(async () => null),
   readPost: vi.fn(),
 }));
@@ -14,6 +15,7 @@ const { viewer, readCover, readPost } = vi.hoisted(() => ({
 vi.mock("next/link", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/post-sharing", () => ({ SharePost: () => null, RequestPostInvitation: () => null }));
 vi.mock("@/lib/session", () => ({ currentUser: viewer }));
+vi.mock("@/lib/onboarding-progress", () => ({ onboardingReady: ready }));
 vi.mock("@/lib/sharing-artwork", () => ({ readSharedCover: readCover, sharingIllustration: () => "/city-art.webp" }));
 vi.mock("@/lib/shared-posts", () => ({
   loadSharedPost: readPost,
@@ -36,11 +38,25 @@ it.each(["offer", "search"])("serves a limited shared %s preview without signing
   const { openGraph } = await generateMetadata({ params, searchParams });
   expect(openGraph?.title).toBe(kind === "offer" ? "My home in Lisbon is available" : "I’m looking for a home in Lisbon");
   expect(openGraph?.description).toBe("March 2027");
-  const page = await SharedPostPage({ params, searchParams });
-  expect(renderToStaticMarkup(page)).toContain("Test public preview");
-  expect(renderToStaticMarkup(page)).toContain("Sign in");
-  expect(renderToStaticMarkup(page)).not.toContain("950");
+  const page = renderToStaticMarkup(await SharedPostPage({ params, searchParams }));
+  expect(page).toContain("Lisbon");
+  expect(page).toContain("March 2027");
+  expect(page).toContain("Sign in");
+  expect(page).not.toContain("950");
   expect(readPost).toHaveBeenCalledWith(kind, 12);
+});
+
+it.each([["offer", "/listing/12"], ["search", "/requests/12"]])("takes members from the shared %s link to the full post", async (kind, path) => {
+  viewer.mockResolvedValueOnce({ id: "member" });
+  ready.mockReturnValueOnce(true);
+  await expect(SharedPostPage({ params: Promise.resolve({ kind, id: "12" }), searchParams })).rejects.toMatchObject({ digest: expect.stringContaining(`;${path};`) });
+  expect(readPost).not.toHaveBeenCalled();
+});
+
+it("shows people who are still joining the public page", async () => {
+  viewer.mockResolvedValueOnce({ id: "applicant" });
+  readPost.mockResolvedValue({ title: "Loft", place: "Lisbon", city: "Lisbon", country: "PT", dates: "March 2027", cover: null, version: 1 });
+  expect(renderToStaticMarkup(await SharedPostPage({ params: Promise.resolve({ kind: "offer", id: "12" }), searchParams }))).toContain("Finish joining");
 });
 
 it("shows the chosen sky in the link preview and ignores unknown ones", async () => {

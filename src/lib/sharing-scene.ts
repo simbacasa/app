@@ -72,6 +72,10 @@ export function sceneLayout(format: SharingFormat, textEnd: number, caption: boo
   if (format === "landscape") {
     return { width: 400, height: 210, pixel: 3, ground: 0, picture: { x: 14, y: 17, width: 248, height: caption ? 164 : 172 }, captionHeight: caption ? 14 : border };
   }
+  if (format === "page") {
+    const captionHeight = caption ? 14 : border;
+    return { width: 270, height: 260, pixel: 4, ground: 0, picture: { x: 12, y: 24, width: 246, height: 170 - captionHeight }, captionHeight };
+  }
   const story = format === "story";
   const pixel = 4;
   const height = story ? 480 : 338;

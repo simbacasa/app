@@ -33,11 +33,10 @@ export async function GET(request: Request, context: Context) {
   const sky = sharingSky(new URL(request.url).searchParams.get("sky"), kind);
   const post = await loadSharedPost(kind, id);
   if (!post) return unavailable();
-  if (imageFormat !== "landscape") return draw(kind, id, imageFormat, sky, post);
-  // Chat apps give up quickly, so the link preview is kept ready. The post was checked above,
+  // Chat apps give up quickly and the share window shows every sky, so pictures are kept ready. The post was checked above,
   // so a link that was turned off stops at once.
   try {
-    const jpeg = await linkPreview(kind, id, sky, post, post.cover && await sharedCoverKey(id), sharingDesign);
+    const jpeg = await sharedPicture(kind, id, imageFormat, sky, post, post.cover && await sharedCoverKey(id), sharingDesign);
     return new Response(Buffer.from(jpeg, "base64"), { headers: { ...sharingHeaders, "Content-Type": "image/jpeg" } });
   } catch {
     // The photo couldn't be read just now. Show the illustration, but don't keep it.
@@ -46,8 +45,8 @@ export async function GET(request: Request, context: Context) {
 }
 
 // The cover key and design aren't read. They make a new photo or design a new picture.
-const linkPreview = unstable_cache(async (kind: SharedPostKind, id: number, sky: SharingSky, post: SharedPost, _cover: string | null, _design: number) =>
-  Buffer.from(await (await draw(kind, id, "landscape", sky, post, true)).arrayBuffer()).toString("base64"), ["link-preview"], { revalidate: 86_400 });
+const sharedPicture = unstable_cache(async (kind: SharedPostKind, id: number, format: SharingFormat, sky: SharingSky, post: SharedPost, _cover: string | null, _design: number) =>
+  Buffer.from(await (await draw(kind, id, format, sky, post, true)).arrayBuffer()).toString("base64"), ["shared-picture"], { revalidate: 86_400 });
 
 async function draw(kind: SharedPostKind, id: number, imageFormat: SharingFormat, sky: SharingSky, post: SharedPost, needsCover = false) {
   if (kind === "offer" && post.cover) {

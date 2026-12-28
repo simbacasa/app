@@ -86,7 +86,7 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
     {after && <div>{after}</div>}
   </div>;
 
-  const text = wide
+  const text = format === "page" ? null : wide
     ? <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 836, top: 24, width: 344, gap: 16 }}>
       {wordmark}
       {sentence}
@@ -110,8 +110,7 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
 
   const response = new ImageResponse(design, { ...size, fonts: fontData, headers: sharingHeaders });
   const png = await response.arrayBuffer();
-  if (!wide) return new Response(png, response);
-  // WhatsApp wants link preview pictures under 600 KB, which a PNG can exceed.
-  const jpeg = await sharp(Buffer.from(png)).jpeg({ quality: 82, chromaSubsampling: "4:4:4" }).toBuffer();
+  // WhatsApp wants link preview pictures under 600 KB, which a PNG can exceed. The others load faster on a phone too.
+  const jpeg = await sharp(Buffer.from(png)).jpeg({ quality: wide ? 82 : 90, chromaSubsampling: "4:4:4" }).toBuffer();
   return new Response(new Uint8Array(jpeg), { headers: { ...sharingHeaders, "Content-Type": "image/jpeg" } });
 }
