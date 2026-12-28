@@ -426,7 +426,7 @@ export async function runOpenEndedSearch(request: HousingRequest, options: { lis
     if (budget.fit === "over" && !withinNearBudget(budget.share)) return [];
     return [ { id: offer.id, startDay, title: offer.title, currency: offer.currency, amounts,
       searchCurrency: searchCurrencyFor(offer.currency, request.currency, rates, todayInBerlin()),
-      matchChangedAt: Number(offer.match_changed_at), cover: photos.get(offer.id)?.[0], location: areaOf(offer.address, offer.city, offer.neighbourhood),
+      matchChangedAt: Number(offer.match_changed_at), cover: photos.get(offer.id)?.[0], coverFraming: offer.cover_framing, location: areaOf(offer.address, offer.city, offer.neighbourhood),
       minimumNights: Math.max(request.openEndedMinimumNights ?? 1, offer.min_nights ?? 1), capacityUnknown: offer.max_guests === null,
       neighbourhoodFit: neighbourhoodFit(request.areas, offer.neighbourhood, offer.city),
       budgetFit: budget.fit } ];

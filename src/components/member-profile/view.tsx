@@ -17,6 +17,7 @@ import { ShareOwnPost } from "@/components/post-sharing";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import type { SharedPostKind } from "@/lib/shared-posts";
+import { coverPosition } from "@/lib/property-details";
 import { MemberListingRow } from "@/components/member-listing-row";
 import { todayInBerlin } from "@/lib/dates";
 import { formatRate, readFixedStayPrice } from "@/lib/pricing";
@@ -83,7 +84,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
       id: listings.id, isPublic: listings.allowPublicSharing, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
-      currency: listings.currency, openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents,
+      propertyDetails: listings.propertyDetails, currency: listings.currency, openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents,
       fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, priceNightCents: listings.priceNightCents,
       priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
       mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded,
@@ -209,6 +210,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
                   title={place.title} location={areaOf(place.address, place.city, place.neighbourhood)}
                   city={place.city} country={place.country}
                   cover={photos.find((photo) => photo.listingId === place.id)?.key ?? null}
+                  position={coverPosition(place.propertyDetails?.coverFraming)}
                   periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
                     startDay: Math.max(period.startDay, today), endDay: period.endDay,
                   }))}

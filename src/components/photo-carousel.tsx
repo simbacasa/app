@@ -34,7 +34,6 @@ type GalleryProps = {
   listingTitle?: string;
   locale?: keyof typeof galleryCopy;
   sharedAt?: number;
-  preserveProportions?: boolean;
   polaroid?: boolean;
   editorial?: boolean;
   startIndex?: number;
@@ -43,7 +42,7 @@ type GalleryProps = {
 
 export function PhotoCarousel({
   urls, fullUrls, variant = "detail", aspectClass, coverPosition, className = "", href, listingTitle,
-  locale = "en", sharedAt, preserveProportions = false, polaroid = false, editorial = false, startIndex = 0, onPhotoChange,
+  locale = "en", sharedAt, polaroid = false, editorial = false, startIndex = 0, onPhotoChange,
 }: GalleryProps) {
   const count = urls.length;
   const [index, setIndex] = useState(startIndex);
@@ -149,8 +148,8 @@ export function PhotoCarousel({
             const slide = `block w-full shrink-0 snap-center ${expanded ? "h-full" : ratio}`;
             const label = copy.photo(i + 1, count);
             const photo = (
-              <ListingPhotograph src={url} position={!expanded && !preserveProportions && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
-                className={expanded ? "block h-[calc(100dvh-7rem)] w-full object-contain" : preserveProportions ? "block size-full object-contain" : "block size-full object-cover"} />
+              <ListingPhotograph src={url} position={!expanded && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
+                className={expanded ? "block h-[calc(100dvh-7rem)] w-full object-contain" : "block size-full object-cover"} />
             );
 
             if (compact && href) {
@@ -165,6 +164,9 @@ export function PhotoCarousel({
             return <div key={`${i}-${url}`} className={slide}>{photo}</div>;
           })}
         </div>
+        {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
+          <PixelIcon name="expand" size={16} />
+        </span>}
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
 

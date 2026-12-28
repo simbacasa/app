@@ -43,7 +43,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
   denied, canDeny, askWhatsWrong, free, rented, available }: {
   id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; 
   /** Where the stay was. `href` only while the post can be opened. */
-  home: { title: string; city: string | null; photo: string | null; href: string | null };
+  home: { title: string; city: string | null; photo: string | null; photoPosition?: string; href: string | null };
   /** "You stayed with Cleo" */
   line: string;
   dates: { id: number; label: string; cancelled: boolean; canCancel: boolean; change: { startsOn: string; endsOn: string; earliestEnd: string } | null }[];
@@ -155,7 +155,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
     } finally { setBusy(false); }
   }
 
-  const photo = home.photo && <ListingPhotograph src={home.photo} className={`mb-2 w-full object-cover ${showReview ? "h-28" : "h-40 sm:h-56"}`} />;
+  const photo = home.photo && <ListingPhotograph src={home.photo} position={home.photoPosition} className={`mb-2 w-full object-cover ${showReview ? "h-28" : "h-40 sm:h-56"}`} />;
 
   return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={() => router.push("/my-posts")} busy={busy} writing={!status} page keepsText lockScroll wide
     footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
