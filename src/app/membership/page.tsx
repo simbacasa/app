@@ -205,7 +205,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
 
       <div className="mt-7 space-y-7 sm:mt-8 sm:space-y-8">
         <section aria-labelledby="membership-community">
-          <h2 id="membership-community" className="v6-h2 text-petrol">{de ? "Teil der Community sein" : "Being part of the community."}</h2>
+          <h2 id="membership-community" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Teil der Community sein" : "Being part of the community."}</h2>
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
             <p>{de ? "Als verifiziertes Mitglied von SimbaCasa kannst du nach einem Zuhause suchen, mit anderen Mitgliedern in Kontakt treten und Freunde einladen. Dafür brauchst du keine Jahresmitgliedschaft."
               : "Once you're a verified member of SimbaCasa, you can explore homes, connect with other members and invite friends without an annual membership."}</p>
@@ -219,7 +219,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         </section>
 
         {lastFree && <section aria-labelledby="membership-launch">
-          <h2 id="membership-launch" className="v6-h2 text-petrol">
+          <h2 id="membership-launch" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">
             {de ? "Eine Kleinigkeit zum Start." : "A little something to get us started."}
           </h2>
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
@@ -232,8 +232,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </div>
         </section>}
 
-        <section aria-labelledby="membership-hardship" className="bg-[#f3e7c7] pt-4 pr-4 pb-1 sm:pt-5 sm:pr-5">
-          <h2 id="membership-hardship" className="v6-h2 text-petrol">{de ? "Geld sollte kein Hindernis sein." : "Money shouldn't stand in the way."}</h2>
+        <section aria-labelledby="membership-hardship">
+          <h2 id="membership-hardship" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Geld sollte kein Hindernis sein." : "Money shouldn't stand in the way."}</h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
             {de ? "Wenn du dir eine Roaring Membership nicht leisten kannst, melde dich bei uns. Wir schauen gemeinsam, was möglich ist."
               : "If you can't afford a Roaring Membership, get in touch with us. We'll see what we can do, together."}
@@ -243,7 +243,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         </section>
 
         <section aria-labelledby="membership-details" className="text-left">
-          <h2 id="membership-details" className="v6-h2">{de ? "Gut zu wissen." : "Good to know."}</h2>
+          <h2 id="membership-details" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Gut zu wissen." : "Good to know."}</h2>
           <div className="mt-3">
             {membershipDetails[locale].map(([title, copy]) => (
               <details key={title} className="group border-b border-line">
