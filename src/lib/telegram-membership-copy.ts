@@ -46,14 +46,14 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
           : `Your posts stay online until ${grace}. Renew your membership to keep them up after that.`), membership, "/profile/membership"],
     hidden: [de ? "Deine Beiträge sind vorerst ausgeblendet." : "Your posts are hidden for now.",
       de ? `Wir haben ${d.count === 1 ? "einen" : d.count} deiner Beiträge ausgeblendet und für dich gespeichert. ${d.unpaid ? "Sobald deine Zahlung eingegangen ist," : "Mit einer aktiven Mitgliedschaft"} ${d.count === 1 ? "kann er" : "können sie"} wieder online gehen, wenn die Termine noch passen.`
-        : `We've hidden ${d.count === 1 ? "one" : d.count} of your posts and saved ${d.count === 1 ? "it" : "them"} for you. ${d.count === 1 ? "It" : "They"} can go back online ${d.unpaid ? "once your payment goes through" : "when you renew your membership"}, as long as the dates still work.`, posts, "/my-listings"],
+        : `We've hidden ${d.count === 1 ? "one" : d.count} of your posts and saved ${d.count === 1 ? "it" : "them"} for you. ${d.count === 1 ? "It" : "They"} can go back online ${d.unpaid ? "once your payment goes through" : "when you renew your membership"}, as long as the dates still work.`, posts, "/my-posts"],
     reactivated: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
       de ? "Deine Mitgliedschaft ist wieder aktiv. Du kannst wieder ein Zuhause anbieten oder eine Suche veröffentlichen." : "Your membership is active again. You can share a home or post a search.", membership, "/profile/membership"],
     restored: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
       de ? (d.count === 1 ? "Deine Mitgliedschaft ist wieder aktiv und einer deiner Beiträge ist wieder online."
         : `Deine Mitgliedschaft ist wieder aktiv und ${d.count} deiner Beiträge sind wieder online.`)
         : (d.count === 1 ? "Your membership is active again and one of your posts is back online."
-          : `Your membership is active again and your ${d.count} posts are back online.`), posts, "/my-listings"],
+          : `Your membership is active again and your ${d.count} posts are back online.`), posts, "/my-posts"],
     recovered: [de ? "Alles wieder gut! 🦁" : "All sorted! 🦁",
       (de ? "Deine Zahlung ist eingegangen und deine Mitgliedschaft läuft weiter." : "Your payment went through and your membership continues.") + backOnline(de, d.count),
       membership, "/profile/membership"],

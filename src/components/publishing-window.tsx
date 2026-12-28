@@ -110,7 +110,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     try {
       await draft.save(draft.snapshot);
       onNavigate();
-      router.push("/my-listings");
+      router.push("/my-posts");
       router.refresh();
     } catch (error) {
       setClosingError(error instanceof Error ? error.message : "Couldn’t save. Try again.");
@@ -125,7 +125,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     try {
       await draft.discard();
       onNavigate();
-      router.push("/my-listings");
+      router.push("/my-posts");
       router.refresh();
     } catch (error) {
       setClosingError(error instanceof Error ? error.message : "Couldn’t discard the draft. Try again.");

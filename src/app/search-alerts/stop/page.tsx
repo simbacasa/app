@@ -16,7 +16,7 @@ export default async function StopSearchAlertsPage({ searchParams }: { searchPar
     redirect(`/search-alerts/stop?done=${await stopSearchAlerts(token) ? "1" : "0"}`);
   }
 
-  const settings = <Link href="/my-listings?searchAlerts=manage#my-posts-search" className="v6-link">My Posts</Link>;
+  const settings = <Link href="/my-posts?searchAlerts=manage#my-posts-search" className="v6-link">My Posts</Link>;
   return <section className="mx-auto max-w-xl px-5 py-8">
     <h1 className="v6-h1 text-petrol">{done === "1" ? "Your search alerts are off." : "Turn off search alerts"}</h1>
     {done === "1" ? <p role="status" className="mt-3 text-ink-soft">You won’t get any more alerts about new homes. You can turn them on again in {settings}.</p>

@@ -14,7 +14,7 @@ export default function NotificationReview() {
       <h2 id="notification-types" className="v6-h2 text-petrol">Four notification categories</h2>
       <ApplicationNotice notice="application-review" />
       <Notification tone="success" title="Your home is out there!" announce="off"
-        action={<Link href="/my-listings">My Posts <span aria-hidden="true">›</span></Link>} />
+        action={<Link href="/my-posts">My Posts <span aria-hidden="true">›</span></Link>} />
       <Notification tone="action" title="Is your home still available?" announce="off">
         Please confirm that your home is still available.
       </Notification>

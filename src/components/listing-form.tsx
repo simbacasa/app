@@ -1051,7 +1051,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>
         ) : (
-          <Link data-edit-cancel={existing ? "" : undefined} href={existing ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
+          <Link data-edit-cancel={existing ? "" : undefined} href={existing ? withMyPostsOrigin("/my-posts", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
           {saving ? (existing ? "Saving…" : "Publishing…") : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}

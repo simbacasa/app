@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
     // not Next's optimiser.
     unoptimized: true,
   },
+  // The old address of My Posts, still in emails and Telegram messages already sent.
+  async redirects() {
+    return [{ source: "/my-listings", destination: "/my-posts", permanent: true }];
+  },
   // Keep every environment (production included) out of search results.
   // Link previews still work: they don't read this header.
   async headers() {

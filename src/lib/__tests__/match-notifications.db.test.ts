@@ -454,7 +454,7 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   expect(mail[1].textbody).toContain("Based on your home search for");
   expect(mail[1].htmlbody).not.toMatch(/shared-cover|api\/sharing|altbau-main/);
   expect(mail[1].htmlbody).toContain("See all matching homes");
-  expect(mail[1].htmlbody).toContain("/my-listings");
+  expect(mail[1].htmlbody).toContain("/my-posts");
   expect(mail[1].textbody.split(`/listing/${offer}`)).toHaveLength(2);
   expect(messages(891044)).toHaveLength(1);
   await db!`DELETE FROM housing_requests WHERE id = ${primary}`;

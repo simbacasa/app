@@ -16,7 +16,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   if (!reviewsEnabled()) notFound();
   const [route, { from }] = await Promise.all([params, searchParams]);
   const id = Number(route.id);
-  const postsHref = withMyPostsOrigin("/my-listings", from);
+  const postsHref = withMyPostsOrigin("/my-posts", from);
   const user = await currentUser();
   if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/stays/${id}/review`, from) })}`);
 

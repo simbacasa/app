@@ -13,7 +13,7 @@ export const metadata = { title: "How did the stay go? · SimbaCasa" };
 export default async function StayFeedbackPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; concern?: string }> }) {
   const [route, { from, concern }] = await Promise.all([params, searchParams]);
   const id = Number(route.id);
-  const postsHref = withMyPostsOrigin("/my-listings", from);
+  const postsHref = withMyPostsOrigin("/my-posts", from);
   const user = await currentUser();
   if (!user) redirect(`/sign-in?${new URLSearchParams({ next: withMyPostsOrigin(`/stays/${id}/feedback`, from) })}`);
 
@@ -48,7 +48,7 @@ export default async function StayFeedbackPage({ params, searchParams }: { param
                 Thanks, we have your answer. You can change it for {FEEDBACK_EDIT_DAYS} days.
               </p>
             )}
-            <StayFeedbackForm stayId={stay.id} initial={stay.mine} concern={confidential} onSavedHref={withMyPostsOrigin("/my-listings?feedback=sent", from)} />
+            <StayFeedbackForm stayId={stay.id} initial={stay.mine} concern={confidential} onSavedHref={withMyPostsOrigin("/my-posts?feedback=sent", from)} />
           </>
         ) : stay.mine ? (
           <p className="text-[0.9375rem] text-ink">Thanks, the SimbaCasa team has your answer.</p>

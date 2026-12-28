@@ -174,7 +174,7 @@ Button **Meine Kontakte** · `/profile`
 
 Thanks for sharing a little part of your world.
 
-Button **My posts** · `/my-listings`
+Button **My posts** · `/my-posts`
 
 ### Deutsch
 
@@ -182,7 +182,7 @@ Button **My posts** · `/my-listings`
 
 Danke, dass du ein kleines Stück deiner Welt teilst.
 
-Button **Meine Beiträge** · `/my-listings`
+Button **Meine Beiträge** · `/my-posts`
 
 ## Successful new offer publication
 
@@ -314,7 +314,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 We've hidden 2 of your posts and saved them for you. They can go back online when your membership is active and the dates are still valid.
 
-Button **My posts** · `/my-listings`
+Button **My posts** · `/my-posts`
 
 ### Deutsch
 
@@ -322,7 +322,7 @@ Button **My posts** · `/my-listings`
 
 Wir haben 2 deiner Beiträge ausgeblendet. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen.
 
-Button **Meine Beiträge** · `/my-listings`
+Button **Meine Beiträge** · `/my-posts`
 
 ## Confirmed reactivation or renewal recovery without restored posts
 
@@ -350,7 +350,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 Your membership is active again and your 2 posts are back online.
 
-Button **My posts** · `/my-listings`
+Button **My posts** · `/my-posts`
 
 ### Deutsch
 
@@ -358,7 +358,7 @@ Button **My posts** · `/my-listings`
 
 Deine Mitgliedschaft ist wieder aktiv und 2 deiner Beiträge sind wieder online.
 
-Button **Meine Beiträge** · `/my-listings`
+Button **Meine Beiträge** · `/my-posts`
 
 ## Founding members before configured free publishing ends
 

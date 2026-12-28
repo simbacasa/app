@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MyPostsAnimation } from "@/app/my-listings/my-posts-animation";
+import { MyPostsAnimation } from "@/app/my-posts/my-posts-animation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
 export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, illustration }: {

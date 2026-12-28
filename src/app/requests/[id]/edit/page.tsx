@@ -17,7 +17,7 @@ export default async function EditRequestPage({ params, searchParams }: { params
   const [route, query] = await Promise.all([params, searchParams]);
   const id = Number(route.id);
   const from = myPostsOrigin(query.from);
-  const postsHref = withMyPostsOrigin("/my-listings", from);
+  const postsHref = withMyPostsOrigin("/my-posts", from);
   const back = postEditorReturn(`/requests/${id}`, from, query.return, query.lang === "de");
   const context = query.return === "posts" || query.return === "profile" ? query.return : "detail";
   if (!Number.isInteger(id)) notFound();

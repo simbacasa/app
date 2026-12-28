@@ -92,14 +92,14 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
 
   const deny = () => save({ action: "deny" }, () => { setAskingWrong(false); confirmStay(false); });
 
-  return <RetroDialog title="Your home-sharing experience" onClose={() => router.push("/my-listings")} busy={busy} lockScroll wide
+  return <RetroDialog title="Your home-sharing experience" onClose={() => router.push("/my-posts")} busy={busy} lockScroll wide
     footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
       disabled={busy || draft.answers.some(answer => !answer) || !draft.recommendation}>Share your experience ›</button> : undefined}>
     {status ? <div className="space-y-3">
       <h1 className="v6-h2">Thanks for sharing your experience.</h1>
       <p>Your experience helps us build a community where everyone can feel a little more at home.</p>
       <p role="status">{status === "published" ? "Your experience has been published." : `Your review stays private until you’ve both submitted. If only you submit, it becomes visible to approved members on ${reviewDeadline}. You can edit it from My Posts until it’s published.`}</p>
-      <Link href="/my-listings" className="btn btn-primary">My Posts</Link>
+      <Link href="/my-posts" className="btn btn-primary">My Posts</Link>
     </div> : <div className="space-y-4">
       <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
       <div className="flex items-start gap-4">
@@ -140,14 +140,14 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {putBack ? <div role="status" className="border border-line bg-paper p-3">
         <p>{putBack === "online" ? "Your dates are back online." : putBack === "price"
           ? "Your dates are back in your post. Check the price, then it can go online again." : "Your dates are back in your post."}</p>
-        <Link href="/my-listings" className="v6-link inline-flex min-h-11 items-center">My Posts</Link>
+        <Link href="/my-posts" className="v6-link inline-flex min-h-11 items-center">My Posts</Link>
       </div> : free.length > 0 && <section className="space-y-2 border border-line bg-paper p-3" aria-labelledby="free-dates">
         <h2 id="free-dates" className="v6-h3 text-petrol">These dates are free again</h2>
         <p className="text-sm">{free.join(" · ")}</p>
         <button type="button" className="btn btn-primary" disabled={busy}
           onClick={() => save({ action: "put-back" }, result => setPutBack((result?.status ?? "online") as "online"))}>Put them back online</button>
       </section>}
-      {rented && <p className="text-sm">Your home is marked as rented. When it’s free again, choose “Available again” in <Link href="/my-listings" className="v6-link">My Posts</Link>.</p>}
+      {rented && <p className="text-sm">Your home is marked as rented. When it’s free again, choose “Available again” in <Link href="/my-posts" className="v6-link">My Posts</Link>.</p>}
       {denied.other && !denied.mine && <p role="status" className="border border-line bg-paper p-3">
         {name} told us this stay didn’t take place. {reviewOpen ? "If it did, you can still write your review." : "If it did, you can write your review once it’s over."} Our team will have a look before it’s shown.</p>}
       {askingWrong && !denied.mine ? <section className="space-y-2 border border-line bg-paper p-3" aria-labelledby="not-right">
@@ -168,7 +168,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {denied.mine && <div className="space-y-2">
         <p role="status">You told us this stay didn’t take place. There’s no review to write and it won’t count as a stay.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/my-listings" className="btn btn-primary">Back to My Posts</Link>
+          <Link href="/my-posts" className="btn btn-primary">Back to My Posts</Link>
           {canDeny && <button type="button" className="v6-link min-h-11" disabled={busy}
             onClick={() => save({ action: "undo-deny" }, () => confirmStay(true))}>It did take place</button>}
         </div>

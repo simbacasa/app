@@ -8,7 +8,7 @@ import { useState } from "react";
  * Confirm deletion in place for a home offer or search.
  * It asks once more in place, since there's no undo.
  */
-export function DeleteButton({ endpoint, what, returnHref = "/my-listings", secondary = false }: { endpoint: string; what: string; returnHref?: string; secondary?: boolean }) {
+export function DeleteButton({ endpoint, what, returnHref = "/my-posts", secondary = false }: { endpoint: string; what: string; returnHref?: string; secondary?: boolean }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
