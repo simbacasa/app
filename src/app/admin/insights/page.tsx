@@ -128,7 +128,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
           <p className="mt-3 text-sm">{data.connectionTimes.samples >= 3
             ? `Time to connection · Average ${Number(data.connectionTimes.mean).toFixed(1)} days · Median ${Number(data.connectionTimes.median).toFixed(1)} days (${data.connectionTimes.samples} linked offers)`
             : "Time to connection needs at least three confirmed connections linked to an offer."}</p>
-          <Link href="/admin#applications" className="v6-link mt-2 inline-block">View applications</Link>
+          <Link href="/admin?view=applications" className="v6-link mt-2 inline-block">View applications</Link>
         </div>
       </div>
       <details className={`${card} mt-3 text-sm`}>

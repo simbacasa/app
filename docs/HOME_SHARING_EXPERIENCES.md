@@ -79,7 +79,8 @@ Decided by Boris on 27 Dec 2026. The code is in `src/lib/home-sharing-experience
   A price for the whole stay needs a look unless exactly that period is open again.
 - **"No, it didn't"** is saved. The stay then doesn't count, nobody is reminded and no review is shown. It can be taken back
   until the review window closes. The other person can still write a review. If they do, HQ sees the disagreement and can
-  count the stay, so nobody can hide an honest review by saying it never happened.
+  count the stay, so nobody can hide an honest review by saying it never happened. If it really didn't take place, HQ leaves
+  the stay out and the disagreement is closed.
 - **Open-ended homes** ask who is staying too. The move-out day can be added later by either of them.
 - **An entire period that already began** is recorded from today.
 - **A suspended member** loses their name and picture on the other person's stay page. The page itself stays, with the dates

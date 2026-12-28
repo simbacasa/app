@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Avatar } from "./avatar";
 import { useEffect, useRef, useState } from "react";
 import { HouseRulesDialog } from "./house-rules-dialog";
+import { PixelScene } from "@/components/pixel-scene";
+import { drawInviteScene, INVITE_SCENE_HEIGHT, INVITE_SCENE_MIN_WIDTH, INVITE_SCENE_SHARED, INVITE_SCENE_WAITING } from "@/lib/invite-scene";
 import { RetroDialog } from "./v6/retro-dialog";
 import { SharedInvitationInbox } from "./shared-invitation-inbox";
 import { RetroError } from "./v6/retro-error";
@@ -28,6 +30,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [shared, setShared] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const rulesTrigger = useRef<HTMLButtonElement>(null);
   const url = invitation?.url;
@@ -68,9 +71,11 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
     try {
       if (native && navigator.share) {
         await navigator.share({ title: "Join SimbaCasa", url });
+        setShared(true);
         return;
       }
       await navigator.clipboard.writeText(url);
+      setShared(true);
       setStatus(native ? "Link copied. Paste it into a message to share." : "Link copied.");
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn’t share the link. You can select and copy it above.");
@@ -79,6 +84,10 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
 
   return (
     <div className="space-y-3">
+      {/* On very low screens the link matters more than the picture. */}
+      <PixelScene draw={drawInviteScene} until={shared ? INVITE_SCENE_SHARED : INVITE_SCENE_WAITING}
+        height={INVITE_SCENE_HEIGHT} minWidth={INVITE_SCENE_MIN_WIDTH}
+        className="-mt-1 [@media(max-height:600px)]:hidden" />
       <Heading className="v6-h1 text-balance text-petrol">Good things are worth sharing.</Heading>
       <p className="text-sm leading-relaxed text-ink-muted">Know someone who would feel at home here? Invite them to become part of SimbaCasa.</p>
       <p className="text-sm leading-relaxed text-ink-muted">Your personal invitation link can be shared with as many friends as you like.</p>
@@ -88,7 +97,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary gap-2" onClick={() => share(url)}><InviteIcon kind="copy" /> Copy link</button>
             <button type="button" className="btn btn-secondary gap-2" onClick={() => share(url, true)}><InviteIcon kind="share" /> Share</button>
-            <a className="btn btn-secondary gap-2" target="_blank" rel="noopener noreferrer"
+            <a className="btn btn-secondary gap-2" target="_blank" rel="noopener noreferrer" onClick={() => setShared(true)}
                href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent("Join me on SimbaCasa")}`}><InviteIcon kind="telegram" /> Telegram</a>
           </div>
         </div>
