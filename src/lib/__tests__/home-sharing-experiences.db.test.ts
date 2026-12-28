@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
 import { saveFeedback } from "../stay-feedback";
 import { todayInBerlin } from "../dates";
-import { cancelExperiencePeriod, completedExperienceCount, experienceForParticipant, experienceNotices, listMemberArrangements, publishedExperiences, submitExperience } from "../home-sharing-experiences";
+import { cancelExperiencePeriod, completedExperienceCount, experienceForParticipant, experienceNotices, listMemberArrangements, publishedExperiences, publishedPair, submitExperience } from "../home-sharing-experiences";
 
 describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
   const db = hasTestDatabase ? testSql() : null!;
@@ -42,7 +42,12 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     expect(await publishedExperiences(guest)).toEqual([]);
     expect((await experienceForParticipant(id, guest))?.own).toBeUndefined();
     expect(await submitExperience(id, host, { ...draft, body: "Edited" })).toBe("waiting");
+    expect(await publishedPair(id, guest, host)).toEqual({ own: null, theirs: null });
     expect(await submitExperience(id, guest, draft)).toBe("published");
+    expect(await publishedPair(id, guest, host)).toEqual({
+      own: { body: draft.body, recommendation: "no" }, theirs: { body: "Edited", recommendation: "no" },
+    });
+    expect(await publishedPair(randomUUID(), guest, host)).toEqual({ own: null, theirs: null });
     expect(await submitExperience(id, guest, draft)).toBe("closed");
     const [review] = await publishedExperiences(guest);
     expect(review).toMatchObject({ body: "Edited", recommendation: "no", author_name: "Mira", author_sticker: { colour: "lavender", pattern: "plain" } });

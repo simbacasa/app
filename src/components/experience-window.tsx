@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ResponseIcon, sharingAgain } from "./experience-breakdown";
 import { ProfileSticker } from "./profile-sticker";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -16,11 +17,26 @@ const questions = {
 const answerChoices = [["yes", "Yes"], ["partly", "Partly"], ["no", "No"]] as const;
 const recommendationChoices = [["absolutely", "Absolutely"], ["maybe", "Maybe"], ["no", "No"]] as const;
 
-export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reportHref,
+type PublishedReview = Pick<ExperienceReview, "body" | "recommendation">;
+
+function ReviewText({ title, shownOn, review }: { title: string; shownOn: string | null; review: PublishedReview }) {
+  return <section className="space-y-1 [overflow-wrap:anywhere]">
+    <h2 className="v6-h3 text-petrol">{title}</h2>
+    {review.body && <blockquote className="whitespace-pre-wrap font-display leading-relaxed">{review.body}</blockquote>}
+    <p className="flex items-start gap-2 text-sm text-petrol">
+      <span className="mt-0.5 shrink-0"><ResponseIcon response={review.recommendation} /></span>{sharingAgain[review.recommendation]}
+    </p>
+    {shownOn && <p className="text-sm text-ink-muted">{shownOn}</p>}
+  </section>;
+}
+
+export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reviews, reportHref,
   denied, canDeny, askWhatsWrong, free, rented, available }: {
   id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; city: string | null;
   dates: { id: number; label: string; cancelled: boolean; canCancel: boolean; change: { startsOn: string; endsOn: string; earliestEnd: string } | null }[];
   asHost: boolean; reviewOpen: boolean; reviewDeadline: string | null; reviewOpensOn: string | null; initial?: ExperienceReview; published: boolean; reportHref: string | null;
+  /** Both are null until they're published. */
+  reviews: { own: PublishedReview | null; theirs: PublishedReview | null };
   /** Who told us that the stay didn't take place. */
   denied: { mine: boolean; other: boolean }; canDeny: boolean; askWhatsWrong: boolean;
   /** Dates the host can put back online. */
@@ -86,9 +102,15 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
   function submitReview() {
     if (showReview) void request("POST", { ...draft, stayHappened: true }, result => {
       setStatus(result?.status ?? "waiting");
+      if (result?.status === "published") router.refresh();
       try { sessionStorage.removeItem(key); } catch {}
     });
   }
+
+  const writtenReviews = (reviews.theirs || reviews.own) && <div className="space-y-5 border-t border-line pt-4">
+    {reviews.theirs && <ReviewText title={`${name}’s review`} shownOn="Shown on your profile" review={reviews.theirs} />}
+    {reviews.own && <ReviewText title="Your review" shownOn={available ? `Shown on ${name}’s profile` : null} review={reviews.own} />}
+  </div>;
 
   const deny = () => save({ action: "deny" }, () => { setAskingWrong(false); confirmStay(false); });
 
@@ -99,6 +121,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       <h1 className="v6-h2">Thanks for sharing your experience.</h1>
       <p>Your experience helps us build a community where everyone can feel a little more at home.</p>
       <p role="status">{status === "published" ? "Your experience has been published." : `Your review stays private until you’ve both submitted. If only you submit, it becomes visible to approved members on ${reviewDeadline}. You can edit it from My Posts until it’s published.`}</p>
+      {writtenReviews}
       <Link href="/my-listings" className="btn btn-primary">My Posts</Link>
     </div> : <div className="space-y-4">
       <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
@@ -202,7 +225,8 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
           </label>
         </section>
       </form>}
-      {!reviewOpen && !denied.mine && available && dates.some(date => !date.cancelled) && <p>{published ? "Your experience has been published."
+      {writtenReviews}
+      {!reviewOpen && !reviews.own && !denied.mine && available && dates.some(date => !date.cancelled) && <p>{published ? "Your experience has been published."
         : reviewOpensOn ? `You can write a review from ${reviewOpensOn}, once the stay ends.`
         : reviewDeadline ? `The review window closed on ${reviewDeadline}.`
         : dates.some(date => date.change) ? "Add the move-out day and you can write a review once the stay ends."
