@@ -2508,13 +2508,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   --cookie-consent-bottom: calc(var(--v6-nav-row) + env(safe-area-inset-bottom) + .75rem);
 }
 
-.membership-goodbye-lion { width: 3.5rem; }
-@media (prefers-reduced-motion: no-preference) {
-  .membership-goodbye-lion .simba-mascot-sprite {
-    animation: mascot-stride .84s steps(6, jump-none) 2;
-  }
-}
-
 .explore-toolbar button[aria-haspopup="dialog"] { min-height: 44px; }
 .explore-toolbar .v3-retro-btn { border: 1px solid var(--color-petrol); }
 .explore-toolbar .explore-budget-active { background: var(--special-turquoise); }

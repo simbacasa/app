@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ProfileSticker } from "@/components/profile-sticker";
-import { ResponseIcon } from "@/components/experience-breakdown";
+import { ResponseIcon, sharingAgain } from "@/components/experience-breakdown";
 import { ExperienceReflection } from "@/components/experience-reflection";
 import { ExperienceStoriesDialog } from "@/components/experience-stories-dialog";
 import { fromDayNumber } from "@/lib/dates";
@@ -30,11 +30,7 @@ function ExperienceStory({ review, hostName, ownProfile }: { review: Review; hos
     absolutely: `Would stay with ${hostName} again.`,
     maybe: `Might stay with ${hostName} again.`,
     no: `Would not stay with ${hostName} again.`,
-  } : {
-    absolutely: "Would share a home again.",
-    maybe: "Might share a home again.",
-    no: "Would not share a home again.",
-  };
+  } : sharingAgain;
   const author = review.author_name || "A member";
   const role = review.by_host
     ? ownProfile ? "Hosted you" : "Hosted this member"

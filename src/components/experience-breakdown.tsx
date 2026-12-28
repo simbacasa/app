@@ -19,6 +19,13 @@ export function ResponseIcon({ response }: { response: ResponseKey }) {
   );
 }
 
+/** One review's answer, wherever it isn't about one particular home. */
+export const sharingAgain: Record<ResponseKey, string> = {
+  absolutely: "Would share a home again.",
+  maybe: "Might share a home again.",
+  no: "Would not share a home again.",
+};
+
 const personalLabels = {
   absolutely: "Would share a home again",
   maybe: "Maybe",

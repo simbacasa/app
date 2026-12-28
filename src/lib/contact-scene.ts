@@ -1,3 +1,5 @@
+import { drawLetter } from "./scene-objects";
+
 export const CONTACT_SCENE_HEIGHT = 41;
 /** The lion and the mailbox fit in this width. Anything wider gives the lion a longer walk. */
 export const CONTACT_SCENE_MIN_WIDTH = 120;
@@ -20,16 +22,6 @@ export function drawContactScene(c: CanvasRenderingContext2D, lion: HTMLImageEle
     c.fillStyle = colour;
     c.fillRect(Math.round(x), Math.round(y), w, h);
   };
-
-  function letter(x: number, y: number) {
-    rect(x, y, 14, 10, petrol);
-    rect(x + 1, y + 1, 12, 8, "#fffaf0");
-    for (let step = 0; step < 5; step++) {
-      rect(x + 1 + step, y + 1 + step, 1, 1, "#b99c82");
-      rect(x + 12 - step, y + 1 + step, 1, 1, "#b99c82");
-    }
-    rect(x + 6, y + 4, 2, 3, "#d59b45");
-  }
 
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, width, CONTACT_SCENE_HEIGHT);
@@ -86,7 +78,7 @@ export function drawContactScene(c: CanvasRenderingContext2D, lion: HTMLImageEle
     c.beginPath();
     c.rect(0, 0, box + 7, CONTACT_SCENE_HEIGHT);
     c.clip();
-    letter(mouthX + (box + 7 - mouthX) * flight, mouthY + (12 - mouthY) * flight - Math.sin(Math.PI * flight) * 6);
+    drawLetter(c, mouthX + (box + 7 - mouthX) * flight, mouthY + (12 - mouthY) * flight - Math.sin(Math.PI * flight) * 6);
     c.restore();
   }
 

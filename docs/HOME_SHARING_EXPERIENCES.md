@@ -110,5 +110,5 @@ The local Brand Lab offer-location page compares the real form with a known neig
 
 ## Where members find their experiences
 
-- Profiles list reviews on the page background, like the homes above them. The author's photo and first name light up together and lead to their profile. The rest of the review isn't a link and a long review unfolds in place with "Read more". On My Posts a click anywhere on an experience opens the stay (`/experiences/<id>`), which only its two members can see. The photo and first name in the stay window lead to the other member's profile. The summary leaves out answers nobody gave.
+- Profiles list reviews on the page background, like the homes above them. The author's photo and first name light up together and lead to their profile. The rest of the review isn't a link and a long review unfolds in place with "Read more". On My Posts a click anywhere on an experience opens the stay (`/experiences/<id>`), which only its two members can see. The photo and first name in the stay window lead to the other member's profile. Once published, both reviews are shown in it, under the same rules as on the profiles. The summary leaves out answers nobody gave.
 - **My Posts** shows the member's own stays below their homes and searches. A note at the top appears only while a review can be written or dates of a stay are free again.

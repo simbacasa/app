@@ -187,7 +187,9 @@ Promise<"changed" | "unchanged" | "closed" | "invalid"> {
   });
 }
 
-export async function publishedExperiences(member: string, listingId?: number) {
+export type PublishedExperience = Awaited<ReturnType<typeof publishedExperiences>>[number];
+
+export async function publishedExperiences(member: string, listingId?: number, arrangement?: string) {
   const today = todayInBerlin();
   const db = getSql();
   return db<{
@@ -197,6 +199,7 @@ export async function publishedExperiences(member: string, listingId?: number) {
     WITH ended AS (
       SELECT arrangement_id,max(ends_on)::integer AS end_day,max(host_id) AS host_id
       FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND NOT denied
+        ${arrangement === undefined ? db`` : db`AND arrangement_id=${arrangement}`}
       GROUP BY arrangement_id HAVING count(ends_on)=count(*) AND max(ends_on)<=${today}
         ${listingId === undefined ? db`` : db`AND bool_and(listing_id IS NOT DISTINCT FROM ${listingId}::integer)
           AND bool_and(host_id=${member})`}
@@ -211,6 +214,16 @@ export async function publishedExperiences(member: string, listingId?: number) {
       AND (r.published_at IS NOT NULL OR e.end_day+${reviewWindowDays}<=${today})
     ORDER BY e.end_day DESC,r.id DESC
   `;
+}
+
+/** What the two wrote about each other in one stay, once it's published. The same rules as on their profiles. */
+export async function publishedPair(arrangement: string, member: string, other: string | null) {
+  if (!other) return { own: null, theirs: null };
+  const [[own], [theirs]] = await Promise.all([
+    publishedExperiences(other, undefined, arrangement), publishedExperiences(member, undefined, arrangement),
+  ]);
+  const text = (review?: PublishedExperience) => review ? { body: review.body, recommendation: review.recommendation } : null;
+  return { own: text(own), theirs: text(theirs) };
 }
 
 export async function completedExperienceCount(member: string) {
